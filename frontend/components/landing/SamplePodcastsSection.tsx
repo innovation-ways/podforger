@@ -16,6 +16,7 @@ export function SamplePodcastsSection({ className }: SamplePodcastsSectionProps)
 
   return (
     <section
+      id="explore"
       className={cn("py-16 px-4 md:py-24 bg-gray-50 dark:bg-gray-900/50", className)}
       data-testid="sample-podcasts-section"
     >
