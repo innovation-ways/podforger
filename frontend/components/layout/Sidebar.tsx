@@ -73,7 +73,7 @@ export function Sidebar({ className }: SidebarProps) {
     <aside
       data-testid="sidebar"
       className={cn(
-        'fixed left-0 top-16 bottom-0 bg-slate-800 dark:bg-slate-900 border-r border-slate-700 dark:border-slate-800 transition-all duration-300 hidden lg:block',
+        'fixed left-0 top-16 bottom-0 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 transition-all duration-300 hidden lg:block',
         collapsed ? 'w-16' : 'w-64',
         className
       )}
@@ -82,14 +82,14 @@ export function Sidebar({ className }: SidebarProps) {
         {/* Collapse/Expand Toggle Button */}
         <button
           onClick={toggleCollapsed}
-          className="absolute -right-3 top-20 z-10 bg-slate-800 dark:bg-slate-900 border border-slate-700 dark:border-slate-800 rounded-full p-1 hover:bg-slate-700 dark:hover:bg-slate-800 transition-colors"
+          className="absolute -right-3 top-20 z-10 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-full p-1 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
           aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
         >
           {collapsed ? (
-            <ChevronRight className="w-4 h-4 text-white" />
+            <ChevronRight className="w-4 h-4 text-slate-700 dark:text-white" />
           ) : (
-            <ChevronLeft className="w-4 h-4 text-white" />
+            <ChevronLeft className="w-4 h-4 text-slate-700 dark:text-white" />
           )}
         </button>
 
@@ -109,10 +109,10 @@ export function Sidebar({ className }: SidebarProps) {
                   <Link
                     href={item.href}
                     className={cn(
-                      'flex items-center gap-3 px-3 py-2 rounded-lg transition-colors text-white',
+                      'flex items-center gap-3 px-3 py-2 rounded-lg transition-colors',
                       isActive
                         ? 'bg-purple-600 dark:bg-purple-700 text-white'
-                        : 'hover:bg-slate-700 dark:hover:bg-slate-800',
+                        : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800',
                       item.disabled && 'opacity-50 cursor-not-allowed',
                       collapsed && 'justify-center'
                     )}
