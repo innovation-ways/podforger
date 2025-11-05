@@ -9,6 +9,11 @@ export const AUTH_ENDPOINTS = {
   VERIFY: '/auth/verify',
 } as const;
 
+export const USER_ENDPOINTS = {
+  ME: '/users/me', // Get current user
+  UPDATE_ME: '/users/me', // Update current user (PATCH)
+} as const;
+
 export const PODCAST_ENDPOINTS = {
   LIST: '/f004/podcasts',
   DETAIL: (id: number) => `/f004/podcasts/${id}`,
