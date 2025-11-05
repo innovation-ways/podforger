@@ -1,14 +1,17 @@
 /**
  * React-Admin Main Application
  * Configured with all PodForger admin resources
+ * Supports light and dark themes matching main app
  */
 
 'use client';
 
+import { useEffect, useState } from 'react';
 import { Admin, Resource } from 'react-admin';
+import { useTheme } from 'next-themes';
 import { dataProvider } from './dataProvider';
 import { authProvider } from './authProvider';
-import { theme } from './theme';
+import { lightTheme, darkTheme } from './theme';
 
 // Resource components
 import { RSSSourceList, RSSSourceCreate, RSSSourceEdit, RSSSourceShow } from './resources/rssSources';
@@ -93,3 +96,78 @@ export const AdminApp = () => (
     />
   </Admin>
 );
+export const AdminApp = () => {
+  const { theme: currentTheme, resolvedTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
+
+  // Avoid hydration mismatch by waiting for client-side mount
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  // Determine which theme to use
+  // resolvedTheme accounts for 'system' preference
+  const activeTheme = mounted && (resolvedTheme === 'dark' || currentTheme === 'dark') ? 'dark' : 'light';
+
+  return (
+    <Admin
+      dataProvider={dataProvider}
+      authProvider={authProvider}
+      theme={activeTheme === 'dark' ? darkTheme : lightTheme}
+      darkTheme={darkTheme}
+      lightTheme={lightTheme}
+      requireAuth
+    >
+      <Resource
+        name="rss-sources"
+        list={RSSSourceList}
+        create={RSSSourceCreate}
+        edit={RSSSourceEdit}
+        show={RSSSourceShow}
+        icon={RssIcon}
+        options={{ label: 'RSS Sources' }}
+      />
+      <Resource
+        name="casters"
+        list={CasterList}
+        create={CasterCreate}
+        edit={CasterEdit}
+        show={CasterShow}
+        icon={PeopleIcon}
+        options={{ label: 'Casters' }}
+      />
+      <Resource
+        name="llm-configs"
+        list={LLMConfigList}
+        create={LLMConfigCreate}
+        edit={LLMConfigEdit}
+        show={LLMConfigShow}
+        icon={SettingsIcon}
+        options={{ label: 'LLM Configurations' }}
+      />
+      <Resource
+        name="users"
+        list={UserList}
+        create={UserCreate}
+        edit={UserEdit}
+        show={UserShow}
+        icon={PersonIcon}
+        options={{ label: 'Users' }}
+      />
+      <Resource
+        name="podcasts"
+        list={PodcastList}
+        show={PodcastShow}
+        icon={PodcastIcon}
+        options={{ label: 'Podcasts' }}
+      />
+      <Resource
+        name="episodes"
+        list={EpisodeList}
+        show={EpisodeShow}
+        icon={MovieIcon}
+        options={{ label: 'Episodes' }}
+      />
+    </Admin>
+  );
+};
