@@ -1,0 +1,96 @@
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
+// Auth endpoints are at root level, not under /api/v1
+const AUTH_BASE_URL = process.env.NEXT_PUBLIC_AUTH_URL || 'http://localhost:8000';
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    public statusText: string,
+    message?: string
+  ) {
+    super(message || statusText);
+    this.name = 'ApiError';
+  }
+}
+
+export async function apiClient<T>(
+  endpoint: string,
+  options?: RequestInit
+): Promise<T> {
+  // Auth and user endpoints go to root URL, others to /api/v1
+  const isRootEndpoint = endpoint.startsWith('/auth') || endpoint.startsWith('/users');
+  const baseUrl = isRootEndpoint ? AUTH_BASE_URL : API_BASE_URL;
+  const url = `${baseUrl}${endpoint}`;
+
+  try {
+    // Get token from localStorage if available
+    const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
+
+    // Build headers object from options
+    const customHeaders = options?.headers || {};
+    const headers: Record<string, string> = {};
+
+    // Copy custom headers
+    if (customHeaders instanceof Headers) {
+      customHeaders.forEach((value, key) => {
+        headers[key] = value;
+      });
+    } else if (Array.isArray(customHeaders)) {
+      customHeaders.forEach(([key, value]) => {
+        headers[key] = value;
+      });
+    } else {
+      Object.assign(headers, customHeaders);
+    }
+
+    // Only set Content-Type if not already set
+    const hasContentType = Object.keys(headers).some(key => key.toLowerCase() === 'content-type');
+    if (!hasContentType) {
+      headers['Content-Type'] = 'application/json';
+    }
+
+    // Add Authorization header if token exists
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+
+    const response = await fetch(url, {
+      ...options,
+      headers,
+      credentials: 'include', // Send cookies (JWT)
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+
+      // Handle FastAPI validation errors (detail is an array)
+      let errorMessage = errorData.message || response.statusText;
+      if (Array.isArray(errorData.detail)) {
+        // Format validation errors
+        errorMessage = errorData.detail
+          .map((err: any) => err.msg || err.message)
+          .join(', ');
+      } else if (typeof errorData.detail === 'string') {
+        errorMessage = errorData.detail;
+      }
+
+      throw new ApiError(
+        response.status,
+        response.statusText,
+        errorMessage
+      );
+    }
+
+    return response.json();
+  } catch (error) {
+    // Handle network errors
+    if (error instanceof ApiError) {
+      throw error;
+    }
+    // Network or fetch error
+    console.error('API Client Error:', { url, error });
+    throw new Error(
+      `Failed to connect to server. Please check if the API is running at ${baseUrl}`
+    );
+  }
+}
