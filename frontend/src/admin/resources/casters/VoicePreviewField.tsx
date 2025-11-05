@@ -4,7 +4,7 @@ import StopIcon from '@mui/icons-material/Stop';
 import { useState } from 'react';
 import { useRecordContext, useNotify } from 'react-admin';
 
-export const VoicePreviewField = ({ source }: { source: string }) => {
+export const VoicePreviewField = ({ source }: { source: string; label?: string }) => {
   const record = useRecordContext();
   const notify = useNotify();
   const [playing, setPlaying] = useState(false);
