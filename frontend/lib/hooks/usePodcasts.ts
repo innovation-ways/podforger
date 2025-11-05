@@ -17,6 +17,24 @@ import {
 } from '@/lib/types/podcast';
 
 /**
+ * Transform camelCase object to snake_case for API
+ */
+function toSnakeCase(obj: any): any {
+  if (obj === null || obj === undefined) return obj;
+  if (Array.isArray(obj)) return obj.map(toSnakeCase);
+  if (typeof obj !== 'object') return obj;
+
+  const snakeObj: any = {};
+  for (const key in obj) {
+    if (obj.hasOwnProperty(key)) {
+      const snakeKey = key.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`);
+      snakeObj[snakeKey] = toSnakeCase(obj[key]);
+    }
+  }
+  return snakeObj;
+}
+
+/**
  * Fetch all podcasts with optional filtering
  */
 export function usePodcasts(filters?: { status?: 'active' | 'archived' }) {
@@ -63,9 +81,12 @@ export function useCreatePodcast() {
 
   return useMutation({
     mutationFn: async (data: PodcastCreateRequest) => {
+      // Transform camelCase to snake_case for backend
+      const snakeCaseData = toSnakeCase(data);
+
       return apiClient<Podcast>(PODCAST_ENDPOINTS.CREATE, {
         method: 'POST',
-        body: JSON.stringify(data),
+        body: JSON.stringify(snakeCaseData),
       });
     },
     onSuccess: (newPodcast) => {
@@ -91,9 +112,12 @@ export function useUpdatePodcast(podcastId: number) {
 
   return useMutation({
     mutationFn: async (data: PodcastUpdateRequest) => {
+      // Transform camelCase to snake_case for backend
+      const snakeCaseData = toSnakeCase(data);
+
       return apiClient<Podcast>(PODCAST_ENDPOINTS.UPDATE(podcastId), {
         method: 'PUT',
-        body: JSON.stringify(data),
+        body: JSON.stringify(snakeCaseData),
       });
     },
     onSuccess: () => {
@@ -116,9 +140,12 @@ export function useTogglePodcastStatus(podcastId: number) {
 
   return useMutation({
     mutationFn: async (data: PodcastStatusUpdate) => {
+      // Transform camelCase to snake_case for backend
+      const snakeCaseData = toSnakeCase(data);
+
       return apiClient<Podcast>(PODCAST_ENDPOINTS.STATUS(podcastId), {
         method: 'PATCH',
-        body: JSON.stringify(data),
+        body: JSON.stringify(snakeCaseData),
       });
     },
     onSuccess: (_, variables) => {
