@@ -17,6 +17,7 @@ import { LLMConfigList, LLMConfigCreate, LLMConfigEdit, LLMConfigShow } from './
 import { UserList, UserCreate, UserEdit, UserShow } from './resources/users';
 import { PodcastList, PodcastShow } from './resources/podcasts';
 import { EpisodeList, EpisodeShow } from './resources/episodes';
+import { LaunchProcessList } from './resources/launchProcesses';
 
 // Icons
 import RssIcon from '@mui/icons-material/RssFeed';
@@ -25,6 +26,7 @@ import SettingsIcon from '@mui/icons-material/Settings';
 import PersonIcon from '@mui/icons-material/Person';
 import PodcastIcon from '@mui/icons-material/Podcasts';
 import MovieIcon from '@mui/icons-material/Movie';
+import PlayCircleOutlineIcon from '@mui/icons-material/PlayCircleOutline';
 
 export const AdminApp = () => (
   <Admin
@@ -82,6 +84,12 @@ export const AdminApp = () => (
       show={EpisodeShow}
       icon={MovieIcon}
       options={{ label: 'Episodes' }}
+    />
+    <Resource
+      name="launch-processes"
+      list={LaunchProcessList}
+      icon={PlayCircleOutlineIcon}
+      options={{ label: 'Launch Process' }}
     />
   </Admin>
 );

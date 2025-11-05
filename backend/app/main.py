@@ -12,7 +12,7 @@ from app.core.config import settings
 from app.middleware.request_tracing import RequestTracingMiddleware
 from app.api.routes import auth, users
 from app.api.v1 import audio, rss_sources, casters, llm_configs, podcasts, articles, episodes, topics, podcast_schedules, admin_schedules, public_podcasts, user_podcasts, caster_references, user_profile, content_areas, podcasts_f004
-from app.api.v1.admin import rss_sources as admin_rss, casters as admin_casters, llm_configs as admin_llm, users as admin_users, podcasts as admin_podcasts, episodes as admin_episodes
+from app.api.v1.admin import rss_sources as admin_rss, casters as admin_casters, llm_configs as admin_llm, users as admin_users, podcasts as admin_podcasts, episodes as admin_episodes, launch_processes
 
 
 @asynccontextmanager
@@ -96,6 +96,7 @@ app.include_router(admin_llm.router)
 app.include_router(admin_users.router)
 app.include_router(admin_podcasts.router)
 app.include_router(admin_episodes.router)
+app.include_router(launch_processes.router)
 
 
 @app.get("/")
