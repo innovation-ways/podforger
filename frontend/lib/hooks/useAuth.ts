@@ -3,13 +3,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { apiClient } from '@/lib/api/client';
-import { AUTH_ENDPOINTS } from '@/lib/api/endpoints';
+import { AUTH_ENDPOINTS, USER_ENDPOINTS } from '@/lib/api/endpoints';
 import type {
   RegisterRequest,
   LoginRequest,
   ResetPasswordRequest,
   AuthResponse,
   User,
+  UserUpdateRequest,
 } from '@/lib/api/types';
 
 // Query key factory
@@ -144,5 +145,23 @@ export function useResetPassword() {
         method: 'POST',
         body: JSON.stringify(data),
       }),
+  });
+}
+
+// Update user mutation
+export function useUpdateUser() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (data: UserUpdateRequest) => {
+      return apiClient<User>(USER_ENDPOINTS.UPDATE_ME, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      });
+    },
+    onSuccess: (updatedUser) => {
+      // Update the user in cache
+      queryClient.setQueryData(authKeys.me, updatedUser);
+    },
   });
 }

@@ -81,6 +81,12 @@ export async function apiClient<T>(
       );
     }
 
+    // Handle empty responses (e.g., 204 No Content from logout endpoint)
+    const contentType = response.headers.get('content-type');
+    if (response.status === 204 || !contentType?.includes('application/json')) {
+      return {} as T;
+    }
+
     return response.json();
   } catch (error) {
     // Handle network errors

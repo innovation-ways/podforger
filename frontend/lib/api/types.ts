@@ -33,3 +33,9 @@ export interface User {
   is_superuser: boolean;
   created_at: string;
 }
+
+export interface UserUpdateRequest {
+  email?: string;
+  full_name?: string;
+  password?: string;
+}
