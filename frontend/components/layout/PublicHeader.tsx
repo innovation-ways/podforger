@@ -49,18 +49,18 @@ export function PublicHeader({ className }: PublicHeaderProps) {
             Features
           </Link>
           <Link
+            href="/#explore"
+            className="text-sm font-medium hover:text-purple-600 dark:hover:text-purple-400 transition-colors"
+            onClick={(e) => handleSmoothScroll(e, 'explore')}
+          >
+            Explore
+          </Link>
+          <Link
             href="/#pricing"
             className="text-sm font-medium hover:text-purple-600 dark:hover:text-purple-400 transition-colors"
             onClick={(e) => handleSmoothScroll(e, 'pricing')}
           >
             Pricing
-          </Link>
-          <Link
-            href="/#demo"
-            className="text-sm font-medium hover:text-purple-600 dark:hover:text-purple-400 transition-colors"
-            onClick={(e) => handleSmoothScroll(e, 'demo')}
-          >
-            Demo
           </Link>
         </div>
 
@@ -112,18 +112,18 @@ export function PublicHeader({ className }: PublicHeaderProps) {
               Features
             </Link>
             <Link
+              href="/#explore"
+              className="block text-sm font-medium hover:text-purple-600 dark:hover:text-purple-400 transition-colors py-2"
+              onClick={(e) => handleSmoothScroll(e, 'explore')}
+            >
+              Explore
+            </Link>
+            <Link
               href="/#pricing"
               className="block text-sm font-medium hover:text-purple-600 dark:hover:text-purple-400 transition-colors py-2"
               onClick={(e) => handleSmoothScroll(e, 'pricing')}
             >
               Pricing
-            </Link>
-            <Link
-              href="/#demo"
-              className="block text-sm font-medium hover:text-purple-600 dark:hover:text-purple-400 transition-colors py-2"
-              onClick={(e) => handleSmoothScroll(e, 'demo')}
-            >
-              Demo
             </Link>
 
             <div className="pt-4 border-t border-gray-200 dark:border-gray-800 space-y-2">
