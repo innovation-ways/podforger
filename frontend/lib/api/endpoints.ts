@@ -33,3 +33,14 @@ export const CASTER_ENDPOINTS = {
   LIST: '/casters',
   DETAIL: (id: number) => `/casters/${id}`,
 } as const;
+
+export const EPISODE_ENDPOINTS = {
+  LIST: (podcastId: number) => `/episodes/podcasts/${podcastId}/episodes`,
+  DETAIL: (episodeId: number) => `/episodes/${episodeId}`,
+  GENERATE: '/episodes/generate',
+  STATUS: (episodeId: number) => `/episodes/${episodeId}/status`,
+  RETRY: (episodeId: number) => `/episodes/${episodeId}/retry`,
+  DELETE: (episodeId: number) => `/episodes/${episodeId}`,
+  DOWNLOAD: (episodeId: number) => `/episodes/${episodeId}/download`,
+  STATISTICS: (episodeId: number) => `/episodes/${episodeId}/statistics`,
+} as const;
