@@ -155,6 +155,159 @@ test.describe('Admin Panel', () => {
     // Verify success notification
     await expect(page.locator('text=2 users updated')).toBeVisible();
   });
+
+  test('admin can delete individual user', async ({ page }) => {
+    // Navigate to Users
+    await page.click('text=Users');
+    await page.waitForURL('**/admin/users');
+
+    // Click delete button on first row (not admin user)
+    const firstRow = page.locator('tbody tr').first();
+    await firstRow.locator('button[aria-label="Delete"]').click();
+
+    // Confirm deletion in modal
+    await page.click('button:has-text("Confirm")');
+
+    // Wait for deletion to complete
+    await page.waitForTimeout(1000);
+
+    // Verify success notification
+    await expect(page.locator('div[role="alert"]')).toBeVisible();
+  });
+
+  test('admin can bulk delete users', async ({ page }) => {
+    // Navigate to Users
+    await page.click('text=Users');
+    await page.waitForURL('**/admin/users');
+
+    // Select multiple users via checkboxes
+    await page.click('tbody tr:nth-child(1) input[type="checkbox"]');
+    await page.click('tbody tr:nth-child(2) input[type="checkbox"]');
+
+    // Click bulk delete button
+    await page.click('button[aria-label="Delete"]');
+
+    // Confirm deletion in modal
+    await page.click('button:has-text("Confirm")');
+
+    // Wait for deletion to complete
+    await page.waitForTimeout(1000);
+
+    // Verify success notification
+    await expect(page.locator('div[role="alert"]')).toBeVisible();
+  });
+
+  test('admin can edit user via edit button', async ({ page }) => {
+    // Navigate to Users
+    await page.click('text=Users');
+    await page.waitForURL('**/admin/users');
+
+    // Click edit button on first row
+    const firstRow = page.locator('tbody tr').first();
+    await firstRow.locator('button[aria-label="Edit"]').click();
+
+    // Wait for edit page to load
+    await page.waitForURL('**/admin/users/*');
+
+    // Update name
+    await page.fill('input[name="name"]', 'Updated User Name');
+
+    // Submit form
+    await page.click('button:has-text("Save")');
+
+    // Wait for redirect to list
+    await page.waitForURL('**/admin/users');
+
+    // Verify success notification
+    await expect(page.locator('div[role="alert"]')).toBeVisible();
+  });
+
+  test('admin can toggle user status by clicking chip', async ({ page }) => {
+    // Navigate to Users
+    await page.click('text=Users');
+    await page.waitForURL('**/admin/users');
+
+    // Get the first user row
+    const firstRow = page.locator('tbody tr').first();
+
+    // Click on status chip
+    const statusChip = firstRow.locator('div.MuiChip-label').filter({ hasText: /active|inactive/ }).first();
+    await statusChip.click();
+
+    // Wait for update to complete
+    await page.waitForTimeout(1000);
+
+    // Verify success notification
+    await expect(page.locator('div[role="alert"]')).toBeVisible();
+  });
+
+  test('admin can toggle user role by clicking chip', async ({ page }) => {
+    // Navigate to Users
+    await page.click('text=Users');
+    await page.waitForURL('**/admin/users');
+
+    // Get a non-admin user row
+    const userRow = page.locator('tbody tr').filter({ hasText: 'user' }).first();
+
+    // Click on role chip
+    const roleChip = userRow.locator('div.MuiChip-label').filter({ hasText: /user|admin/ }).first();
+    await roleChip.click();
+
+    // Wait for update to complete
+    await page.waitForTimeout(1000);
+
+    // Verify success notification
+    await expect(page.locator('div[role="alert"]')).toBeVisible();
+  });
+
+  test('user list displays last login datetime', async ({ page }) => {
+    // Navigate to Users
+    await page.click('text=Users');
+    await page.waitForURL('**/admin/users');
+
+    // Check that Last Login column header exists
+    await expect(page.locator('th:has-text("Last Login")')).toBeVisible();
+
+    // Verify at least one row has a last login value (or "-" if never logged in)
+    const firstRow = page.locator('tbody tr').first();
+    const lastLoginCell = firstRow.locator('td').nth(6); // Last Login is the 7th column
+    await expect(lastLoginCell).toBeVisible();
+  });
+
+  test('email field is plain text not a link', async ({ page }) => {
+    // Navigate to Users
+    await page.click('text=Users');
+    await page.waitForURL('**/admin/users');
+
+    // Get first email cell
+    const firstRow = page.locator('tbody tr').first();
+    const emailCell = firstRow.locator('td').first();
+
+    // Verify it's not a link (no <a> tag)
+    const hasLink = await emailCell.locator('a').count();
+    expect(hasLink).toBe(0);
+
+    // Verify it contains text
+    const emailText = await emailCell.textContent();
+    expect(emailText).toBeTruthy();
+    expect(emailText).toContain('@'); // Should contain @ symbol
+  });
+
+  test('user list displays podcast count', async ({ page }) => {
+    // Navigate to Users
+    await page.click('text=Users');
+    await page.waitForURL('**/admin/users');
+
+    // Check that Podcasts column header exists
+    await expect(page.locator('th:has-text("Podcasts")')).toBeVisible();
+
+    // Verify at least one row has a podcast count value (number)
+    const firstRow = page.locator('tbody tr').first();
+    const podcastCountCell = firstRow.locator('td').nth(4); // Podcasts is the 5th column
+    await expect(podcastCountCell).toBeVisible();
+    const countText = await podcastCountCell.textContent();
+    expect(countText).toMatch(/^\d+$/); // Should be a number
+  });
 });
 
 test.describe('Admin Access Control', () => {
