@@ -1,0 +1,737 @@
+"""
+Episode Service - Lifecycle Management
+
+Manages episode creation, state transitions, and article associations.
+Integrates with state machine and article selection services.
+"""
+from typing import Dict, List, Optional
+from datetime import datetime, timezone
+from sqlalchemy import select, func, and_
+from sqlalchemy.ext.asyncio import AsyncSession
+from app.models import Episode, Podcast, EpisodeArticle, RSSArticleClassification
+from app.services.episode_state_machine import (
+    EpisodeStateMachine,
+    InvalidTransitionError,
+    EpisodeStatus
+)
+from app.services.article_selection_service import ArticleSelectionService
+from app.core.metrics import (
+    episode_state_transitions,
+    episode_state_transition_failures,
+    episodes_created,
+    episodes_completed,
+    episodes_failed,
+    articles_selected,
+)
+from app.core.langfuse_client import langfuse_client
+import structlog
+
+logger = structlog.get_logger(__name__)
+
+
+class EpisodeService:
+    """
+    Episode lifecycle management service
+
+    Responsibilities:
+    - Episode creation with auto-incrementing episode numbers
+    - State transitions with validation
+    - Article selection and association
+    - Episode retrieval with related data
+    """
+
+    def __init__(self, session: AsyncSession):
+        self.session = session
+        self.state_machine = EpisodeStateMachine()
+        self.article_selector = ArticleSelectionService(session)
+
+    async def create_episode(
+        self,
+        podcast_id: int,
+        title: Optional[str] = None,
+        description: Optional[str] = None
+    ) -> Episode:
+        """
+        Create new episode with auto-incremented episode number
+
+        Args:
+            podcast_id: Podcast ID
+            title: Optional episode title
+            description: Optional episode description
+
+        Returns:
+            Created Episode instance
+        """
+        # Get next episode number for podcast
+        next_number = await self._get_next_episode_number(podcast_id)
+
+        episode = Episode(
+            podcast_id=podcast_id,
+            episode_number=next_number,
+            title=title,
+            description=description,
+            status=EpisodeStatus.PENDING.value,
+            created_date=datetime.now(timezone.utc),
+            updated_at=datetime.now(timezone.utc)
+        )
+
+        self.session.add(episode)
+        await self.session.commit()
+        await self.session.refresh(episode)
+
+        # Metrics
+        episodes_created.labels(podcast_id=str(podcast_id)).inc()
+
+        logger.info(
+            "episode_created",
+            episode_id=episode.episode_id,
+            podcast_id=podcast_id,
+            episode_number=next_number,
+            status=episode.status
+        )
+
+        return episode
+
+    async def _get_next_episode_number(self, podcast_id: int) -> int:
+        """Get next episode number for podcast"""
+        query = select(func.max(Episode.episode_number)).where(
+            Episode.podcast_id == podcast_id
+        )
+        result = await self.session.execute(query)
+        max_number = result.scalar()
+
+        return (max_number or 0) + 1
+
+    async def transition_state(
+        self,
+        episode_id: int,
+        new_state: str
+    ) -> Episode:
+        """
+        Transition episode to new state with validation
+
+        Args:
+            episode_id: Episode ID
+            new_state: Target state
+
+        Returns:
+            Updated Episode instance
+
+        Raises:
+            InvalidTransitionError: If transition is invalid
+        """
+        episode = await self.session.get(Episode, episode_id)
+        if not episode:
+            raise ValueError(f"Episode {episode_id} not found")
+
+        current_state = episode.status
+
+        # Validate transition via state machine
+        try:
+            self.state_machine.transition(current_state, new_state)
+        except InvalidTransitionError as e:
+            # Metrics: Track failed transitions
+            episode_state_transition_failures.labels(
+                from_state=current_state,
+                to_state=new_state,
+                error_type="invalid_transition"
+            ).inc()
+
+            # Langfuse: Log failed transition
+            langfuse_client.log_state_transition(
+                episode_id=episode_id,
+                from_state=current_state,
+                to_state=new_state,
+                podcast_id=episode.podcast_id,
+                success=False,
+                error=str(e),
+            )
+
+            raise
+
+        # Update episode state
+        episode.status = new_state
+        episode.updated_at = datetime.now(timezone.utc)
+
+        # Set completed_date for completed state
+        if new_state == EpisodeStatus.COMPLETED.value:
+            episode.completed_date = datetime.now(timezone.utc)
+            # Metrics: Track completed episodes
+            episodes_completed.labels(podcast_id=str(episode.podcast_id)).inc()
+        elif new_state == EpisodeStatus.FAILED.value:
+            # Metrics: Track failed episodes
+            episodes_failed.labels(
+                podcast_id=str(episode.podcast_id),
+                failed_state=current_state
+            ).inc()
+
+        await self.session.commit()
+        await self.session.refresh(episode)
+
+        # Metrics: Track successful transitions
+        episode_state_transitions.labels(
+            from_state=current_state,
+            to_state=new_state,
+            podcast_id=str(episode.podcast_id)
+        ).inc()
+
+        # Langfuse: Log state transition
+        trace_id = langfuse_client.log_state_transition(
+            episode_id=episode_id,
+            from_state=current_state,
+            to_state=new_state,
+            podcast_id=episode.podcast_id,
+            success=True,
+        )
+
+        logger.info(
+            "episode_state_transitioned",
+            episode_id=episode_id,
+            previous_state=current_state,
+            new_state=new_state,
+            langfuse_trace_id=trace_id
+        )
+
+        return episode
+
+    async def select_and_associate_articles(
+        self,
+        episode_id: int,
+        target_count: Optional[int] = None,
+        min_confidence_score: int = 75
+    ) -> Dict:
+        """
+        Select articles and associate with episode
+
+        Args:
+            episode_id: Episode ID
+            target_count: Optional article count (calculated if not provided)
+            min_confidence_score: Minimum classification confidence
+
+        Returns:
+            Dict with selected_count and article_ids
+        """
+        episode = await self.session.get(Episode, episode_id)
+        if not episode:
+            raise ValueError(f"Episode {episode_id} not found")
+
+        # Get podcast for target duration
+        podcast = await self.session.get(Podcast, episode.podcast_id)
+        if not podcast:
+            raise ValueError(f"Podcast {episode.podcast_id} not found")
+
+        # Calculate target count if not provided
+        if target_count is None:
+            # Use 2/3 of episode duration for news segment
+            news_segment_duration = int(podcast.target_duration_minutes * 0.66)
+            target_count = self.article_selector.calculate_target_article_count(
+                target_duration_minutes=news_segment_duration
+            )
+
+        # Select articles
+        selected_articles = await self.article_selector.select_articles_for_episode(
+            podcast_id=podcast.podcast_id,
+            target_article_count=target_count,
+            min_confidence_score=min_confidence_score
+        )
+
+        # Create associations
+        article_ids = []
+        for article in selected_articles:
+            association = EpisodeArticle(
+                episode_id=episode_id,
+                article_id=article.article_id,
+                assigned_date=datetime.now(timezone.utc)
+            )
+            self.session.add(association)
+            article_ids.append(article.article_id)
+
+        await self.session.commit()
+
+        # Metrics: Track articles selected
+        articles_selected.labels(podcast_id=str(podcast.podcast_id)).inc(len(article_ids))
+
+        logger.info(
+            "articles_associated_with_episode",
+            episode_id=episode_id,
+            article_count=len(article_ids),
+            article_ids=article_ids
+        )
+
+        return {
+            "selected_count": len(article_ids),
+            "article_ids": article_ids
+        }
+
+    async def get_episode_with_articles(
+        self,
+        episode_id: int
+    ) -> Optional[Dict]:
+        """
+        Retrieve episode with associated articles
+
+        Args:
+            episode_id: Episode ID
+
+        Returns:
+            Dict with episode, articles, and article_count, or None if not found
+        """
+        episode = await self.session.get(Episode, episode_id)
+        if not episode:
+            return None
+
+        # Get associated articles
+        articles = await self.article_selector.get_episode_articles(episode_id)
+
+        return {
+            "episode": episode,
+            "articles": articles,
+            "article_count": len(articles)
+        }
+
+    async def get_episode_status(self, episode_id: int) -> Optional[str]:
+        """Get current episode status"""
+        episode = await self.session.get(Episode, episode_id)
+        return episode.status if episode else None
+
+    async def can_transition_to(self, episode_id: int, new_state: str) -> bool:
+        """Check if episode can transition to new state"""
+        episode = await self.session.get(Episode, episode_id)
+        if not episode:
+            return False
+
+        return self.state_machine.can_transition(episode.status, new_state)
+
+    async def get_allowed_transitions(self, episode_id: int) -> List[str]:
+        """Get list of allowed state transitions for episode"""
+        episode = await self.session.get(Episode, episode_id)
+        if not episode:
+            return []
+
+        return self.state_machine.get_allowed_transitions(episode.status)
+
+    # DD-12: Additional methods for Episode Management API
+
+    async def list_episodes(
+        self,
+        podcast_id: int,
+        page: int = 1,
+        per_page: int = 20,
+        status_filter: Optional[str] = None,
+        created_after: Optional[datetime] = None,
+        created_before: Optional[datetime] = None,
+    ) -> Dict:
+        """
+        List episodes for a podcast with filtering and pagination.
+
+        Args:
+            podcast_id: Podcast ID to list episodes for.
+            page: Page number (1-indexed).
+            per_page: Results per page (max 100).
+            status_filter: Filter by episode status (optional).
+            created_after: Filter episodes created after date (optional).
+            created_before: Filter episodes created before date (optional).
+
+        Returns:
+            Dictionary with total, page, per_page, and items.
+        """
+        logger.info(
+            "listing_episodes",
+            podcast_id=podcast_id,
+            page=page,
+            per_page=per_page,
+            status_filter=status_filter,
+        )
+
+        # Build query
+        query = select(Episode).where(Episode.podcast_id == podcast_id)
+
+        # Apply filters
+        if status_filter:
+            query = query.where(Episode.status == status_filter)
+
+        if created_after:
+            query = query.where(Episode.created_date >= created_after)
+
+        if created_before:
+            query = query.where(Episode.created_date <= created_before)
+
+        # Get total count
+        count_query = select(func.count()).select_from(query.subquery())
+        total_result = await self.session.execute(count_query)
+        total = total_result.scalar() or 0
+
+        # Apply sorting (most recent first)
+        from sqlalchemy import desc
+        query = query.order_by(desc(Episode.episode_number))
+
+        # Apply pagination
+        per_page = min(per_page, 100)  # Max 100 per page
+        offset = (page - 1) * per_page
+        query = query.offset(offset).limit(per_page)
+
+        # Execute
+        result = await self.session.execute(query)
+        episodes = result.scalars().all()
+
+        # Convert to dictionaries
+        items = [
+            {
+                "episode_id": ep.episode_id,
+                "podcast_id": ep.podcast_id,
+                "episode_number": ep.episode_number,
+                "title": ep.title,
+                "description": ep.description,
+                "status": ep.status,
+                "audio_file_path": ep.audio_file_path,
+                "audio_duration_seconds": ep.audio_duration_seconds,
+                "total_cost_usd": float(ep.total_cost_usd) if ep.total_cost_usd else 0.0,
+                "created_date": ep.created_date.isoformat() if ep.created_date else None,
+                "completed_date": ep.completed_date.isoformat() if ep.completed_date else None,
+            }
+            for ep in episodes
+        ]
+
+        logger.info("episodes_listed", total=total, returned=len(items))
+
+        return {"total": total, "page": page, "per_page": per_page, "items": items}
+
+    async def get_episode_detail(self, episode_id: int) -> Dict:
+        """
+        Get detailed episode information with all relationships.
+
+        Args:
+            episode_id: Episode ID to retrieve.
+
+        Returns:
+            Dictionary with episode details including segments, topics, and articles.
+
+        Raises:
+            ValueError: If episode not found.
+        """
+        logger.info("getting_episode_detail", episode_id=episode_id)
+
+        # Query with relationships
+        from sqlalchemy.orm import selectinload
+        from app.models.episode import EpisodeSegment
+        from app.models.podcast import Podcast
+
+        query = (
+            select(Episode, Podcast.title)
+            .join(Podcast, Episode.podcast_id == Podcast.podcast_id)
+            .where(Episode.episode_id == episode_id)
+        )
+
+        result = await self.session.execute(query)
+        row = result.one_or_none()
+
+        if not row:
+            raise ValueError(f"Episode {episode_id} not found")
+
+        episode, podcast_title = row
+
+        # Get segments separately
+        segments_query = (
+            select(EpisodeSegment)
+            .where(EpisodeSegment.episode_id == episode_id)
+            .order_by(EpisodeSegment.segment_order)
+        )
+        segments_result = await self.session.execute(segments_query)
+        segments = segments_result.scalars().all()
+
+        # Build response
+        response = {
+            "episode_id": episode.episode_id,
+            "podcast_id": episode.podcast_id,
+            "podcast_title": podcast_title,
+            "episode_number": episode.episode_number,
+            "title": episode.title,
+            "description": episode.description,
+            "status": episode.status,
+            "script_content": episode.script_content,
+            "audio_file_path": episode.audio_file_path,
+            "audio_duration_seconds": episode.audio_duration_seconds,
+            "audio_file_size_bytes": episode.audio_file_size_bytes,
+            "total_cost_usd": float(episode.total_cost_usd) if episode.total_cost_usd else 0.0,
+            "created_date": episode.created_date.isoformat() if episode.created_date else None,
+            "completed_date": episode.completed_date.isoformat() if episode.completed_date else None,
+            "published_date": episode.published_date.isoformat() if episode.published_date else None,
+            "segments": [
+                {
+                    "segment_id": seg.segment_id,
+                    "episode_id": seg.episode_id,
+                    "topic_id": seg.topic_id,
+                    "segment_type": seg.segment_type,
+                    "segment_order": seg.segment_order,
+                    "script_text": seg.script_text,
+                    "participating_casters": seg.participating_casters,
+                    "audio_file_path": seg.audio_file_path,
+                    "duration_seconds": seg.audio_duration_seconds,
+                    "status": seg.status,
+                    "llm_config_id": seg.llm_config_id,
+                    "llm_cost": seg.llm_cost,
+                    "created_at": seg.created_at,
+                    "updated_at": seg.updated_at,
+                }
+                for seg in segments
+            ],
+            "articles": [],  # TODO: Add article relationship when podcast_rss_articles table is created
+        }
+
+        logger.info("episode_detail_retrieved", episode_id=episode_id)
+
+        return response
+
+    async def trigger_episode_generation(self, podcast_id: int) -> Dict:
+        """
+        Trigger asynchronous episode generation for a podcast.
+
+        Args:
+            podcast_id: Podcast ID to generate episode for.
+
+        Returns:
+            Dictionary with episode_id, podcast_id, episode_number, and status.
+        """
+        logger.info("triggering_episode_generation", podcast_id=podcast_id)
+
+        # Create episode using existing method
+        episode = await self.create_episode(podcast_id=podcast_id)
+
+        logger.info("episode_generation_triggered", episode_id=episode.episode_id)
+
+        return {
+            "episode_id": episode.episode_id,
+            "podcast_id": episode.podcast_id,
+            "episode_number": episode.episode_number,
+            "status": episode.status,
+        }
+
+    async def get_episode_status_detail(self, episode_id: int) -> Dict:
+        """
+        Get episode generation status with progress tracking.
+
+        Args:
+            episode_id: Episode ID to check status for.
+
+        Returns:
+            Dictionary with status, progress, and segment completion info.
+
+        Raises:
+            ValueError: If episode not found.
+        """
+        logger.info("getting_episode_status", episode_id=episode_id)
+
+        from app.models.episode import EpisodeSegment
+        from sqlalchemy.orm import selectinload
+
+        # Get episode with segments
+        query = (
+            select(Episode)
+            .where(Episode.episode_id == episode_id)
+        )
+
+        result = await self.session.execute(query)
+        episode = result.scalar_one_or_none()
+
+        if not episode:
+            raise ValueError(f"Episode {episode_id} not found")
+
+        # Get segments separately
+        segments_query = select(EpisodeSegment).where(EpisodeSegment.episode_id == episode_id)
+        segments_result = await self.session.execute(segments_query)
+        segments = segments_result.scalars().all()
+
+        # Calculate progress
+        total_segments = len(segments)
+        completed_segments = sum(1 for seg in segments if seg.status == "completed")
+
+        progress_percent = 0
+        if total_segments > 0:
+            progress_percent = int((completed_segments / total_segments) * 100)
+
+        return {
+            "episode_id": episode.episode_id,
+            "status": episode.status,
+            "total_segments": total_segments,
+            "completed_segments": completed_segments,
+            "progress_percent": progress_percent,
+        }
+
+    async def retry_episode(self, episode_id: int) -> Dict:
+        """
+        Retry failed episode generation.
+
+        Args:
+            episode_id: Episode ID to retry.
+
+        Returns:
+            Dictionary with episode_id and new status.
+
+        Raises:
+            ValueError: If episode not found or not in failed state.
+        """
+        logger.info("retrying_episode", episode_id=episode_id)
+
+        # Get episode
+        result = await self.session.execute(select(Episode).where(Episode.episode_id == episode_id))
+        episode = result.scalar_one_or_none()
+
+        if not episode:
+            raise ValueError(f"Episode {episode_id} not found")
+
+        if episode.status != "failed":
+            raise ValueError("Only failed episodes can be retried")
+
+        # Reset status to pending
+        episode.status = "pending"
+        episode.updated_at = datetime.now(timezone.utc)
+        await self.session.commit()
+
+        logger.info("episode_retried", episode_id=episode_id)
+
+        return {"episode_id": episode.episode_id, "status": episode.status}
+
+    async def delete_episode(self, episode_id: int) -> None:
+        """
+        Delete episode and cascade to segments, topics, articles.
+
+        Args:
+            episode_id: Episode ID to delete.
+
+        Raises:
+            ValueError: If episode not found.
+        """
+        logger.info("deleting_episode", episode_id=episode_id)
+
+        # Get episode
+        result = await self.session.execute(select(Episode).where(Episode.episode_id == episode_id))
+        episode = result.scalar_one_or_none()
+
+        if not episode:
+            raise ValueError(f"Episode {episode_id} not found")
+
+        # Delete (cascade will handle segments, articles)
+        await self.session.delete(episode)
+        await self.session.commit()
+
+        logger.info("episode_deleted", episode_id=episode_id)
+
+    async def calculate_episode_statistics(self, episode_id: int) -> Dict:
+        """
+        Calculate episode statistics from segments.
+
+        Args:
+            episode_id: Episode ID to calculate stats for.
+
+        Returns:
+            Dictionary with total_segments, total_duration_seconds, and total_cost_usd.
+
+        Raises:
+            ValueError: If episode not found.
+        """
+        logger.info("calculating_episode_statistics", episode_id=episode_id)
+
+        from app.models.episode import EpisodeSegment
+        from decimal import Decimal
+
+        # Get segments
+        result = await self.session.execute(
+            select(EpisodeSegment).where(EpisodeSegment.episode_id == episode_id)
+        )
+        segments = result.scalars().all()
+
+        if not segments:
+            # Check if episode exists
+            episode_result = await self.session.execute(
+                select(Episode).where(Episode.episode_id == episode_id)
+            )
+            if not episode_result.scalar_one_or_none():
+                raise ValueError(f"Episode {episode_id} not found")
+
+        # Calculate totals
+        total_segments = len(segments)
+        total_duration = sum(seg.audio_duration_seconds or 0 for seg in segments)
+        total_cost = sum(seg.llm_cost or Decimal("0.0") for seg in segments)
+
+        stats = {
+            "total_segments": total_segments,
+            "total_duration_seconds": total_duration,
+            "total_cost_usd": float(total_cost),
+        }
+
+        logger.info("episode_statistics_calculated", episode_id=episode_id, **stats)
+
+        return stats
+
+    async def get_next_episode_number(self, podcast_id: int) -> int:
+        """
+        Get next episode number for podcast (wrapper for _get_next_episode_number).
+
+        Args:
+            podcast_id: Podcast ID to get next episode number for.
+
+        Returns:
+            Next episode number (auto-incremented).
+        """
+        return await self._get_next_episode_number(podcast_id)
+
+    async def check_podcast_access(
+        self, user_id: int, podcast_id: int, required_role: str = "viewer"
+    ) -> bool:
+        """
+        Check if user has access to podcast with required role.
+
+        Args:
+            user_id: User ID to check access for.
+            podcast_id: Podcast ID to check access to.
+            required_role: Minimum required role (owner, editor, viewer).
+
+        Returns:
+            True if user has access, False otherwise.
+        """
+        logger.debug("checking_podcast_access", user_id=user_id, podcast_id=podcast_id, required_role=required_role)
+
+        from app.models.associations import UserPodcast
+
+        # Get user-podcast relationship
+        result = await self.session.execute(
+            select(UserPodcast).where(
+                UserPodcast.user_id == user_id, UserPodcast.podcast_id == podcast_id
+            )
+        )
+
+        user_podcast = result.scalar_one_or_none()
+
+        if not user_podcast:
+            return False
+
+        # Role hierarchy: owner > editor > viewer
+        role_hierarchy = {"owner": 3, "editor": 2, "viewer": 1}
+
+        user_role_level = role_hierarchy.get(user_podcast.role, 0)
+        required_role_level = role_hierarchy.get(required_role, 0)
+
+        return user_role_level >= required_role_level
+
+    async def validate_episode_podcast(self, episode_id: int, podcast_id: int) -> bool:
+        """
+        Validate that episode belongs to specified podcast.
+
+        Args:
+            episode_id: Episode ID to validate.
+            podcast_id: Expected podcast ID.
+
+        Returns:
+            True if episode belongs to podcast, False otherwise.
+        """
+        logger.debug("validating_episode_podcast", episode_id=episode_id, podcast_id=podcast_id)
+
+        result = await self.session.execute(
+            select(Episode).where(
+                Episode.episode_id == episode_id, Episode.podcast_id == podcast_id
+            )
+        )
+
+        episode = result.scalar_one_or_none()
+
+        return episode is not None

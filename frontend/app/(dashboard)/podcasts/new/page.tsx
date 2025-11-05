@@ -1,0 +1,234 @@
+/**
+ * Podcast Creation Wizard Page
+ * Multi-step form for creating a new podcast
+ */
+
+'use client';
+
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Button } from '@/components/ui/button';
+import { Progress } from '@/components/ui/progress';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@/components/ui/dialog';
+import { WizardFormData, WizardStep } from '@/lib/types/podcast';
+import { validateWizardStep } from '@/lib/validation/podcast-schemas';
+import { BasicInfoStep } from '@/components/podcasts/wizard/BasicInfoStep';
+import { EpisodeConfigStep } from '@/components/podcasts/wizard/EpisodeConfigStep';
+import { CastersStep } from '@/components/podcasts/wizard/CastersStep';
+import { ContentAreasStep } from '@/components/podcasts/wizard/ContentAreasStep';
+import { ReviewStep } from '@/components/podcasts/wizard/ReviewStep';
+import { toast } from 'sonner';
+
+const STEP_TITLES: Record<WizardStep, string> = {
+  1: 'Basic Info',
+  2: 'Episode Configuration',
+  3: 'Casters',
+  4: 'Content Areas',
+  5: 'Review & Submit',
+};
+
+export default function CreatePodcastPage() {
+  const router = useRouter();
+  const [currentStep, setCurrentStep] = useState<WizardStep>(1);
+  const [showCancelDialog, setShowCancelDialog] = useState(false);
+  const [formData, setFormData] = useState<WizardFormData>({
+    // Step 1: Basic Info
+    title: '',
+    description: '',
+    language: 'en',
+
+    // Step 2: Episode Config
+    targetDurationMinutes: 20,
+    segmentMix: {
+      includeIntro: true,
+      includeNews: true,
+      includeTopics: true,
+      includeOutro: true,
+    },
+    episodeFrequency: 'manual',
+
+    // Step 3: Casters
+    guestCasterIds: [],
+
+    // Step 4: Content Areas
+    contentAreaIds: [],
+  });
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  const handleFieldChange = (field: string, value: any) => {
+    setFormData((prev) => {
+      // Handle nested fields (e.g., "segmentMix.includeIntro", "publicationSchedule.timeOfDay")
+      if (field.includes('.')) {
+        const [parent, child] = field.split('.');
+        return {
+          ...prev,
+          [parent]: {
+            ...(prev[parent as keyof WizardFormData] as any),
+            [child]: value,
+          },
+        };
+      }
+
+      return { ...prev, [field]: value };
+    });
+
+    // Clear error for this field
+    if (errors[field]) {
+      setErrors((prev) => {
+        const newErrors = { ...prev };
+        delete newErrors[field];
+        return newErrors;
+      });
+    }
+  };
+
+  const validateCurrentStep = (): boolean => {
+    const result = validateWizardStep(currentStep, formData);
+    if (!result.success && result.errors) {
+      setErrors(result.errors);
+      return false;
+    }
+    setErrors({});
+    return true;
+  };
+
+  const handleNext = () => {
+    if (!validateCurrentStep()) {
+      toast.error('Please fix validation errors before continuing');
+      return;
+    }
+
+    if (currentStep < 5) {
+      setCurrentStep((currentStep + 1) as WizardStep);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const handleBack = () => {
+    if (currentStep > 1) {
+      setCurrentStep((currentStep - 1) as WizardStep);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const handleCancel = () => {
+    setShowCancelDialog(true);
+  };
+
+  const confirmCancel = () => {
+    router.push('/podcasts');
+  };
+
+  const handleEditStep = (step: WizardStep) => {
+    setCurrentStep(step);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const renderStep = () => {
+    switch (currentStep) {
+      case 1:
+        return <BasicInfoStep data={formData} onChange={handleFieldChange} errors={errors} />;
+      case 2:
+        return <EpisodeConfigStep data={formData} onChange={handleFieldChange} errors={errors} />;
+      case 3:
+        return <CastersStep data={formData} onChange={handleFieldChange} errors={errors} />;
+      case 4:
+        return <ContentAreasStep data={formData} onChange={handleFieldChange} errors={errors} />;
+      case 5:
+        return <ReviewStep data={formData} onEditStep={handleEditStep} />;
+      default:
+        return null;
+    }
+  };
+
+  const progress = (currentStep / 5) * 100;
+  const isFirstStep = currentStep === 1;
+  const isLastStep = currentStep === 5;
+
+  return (
+    <div className="container max-w-4xl mx-auto py-8">
+      {/* Progress Indicator */}
+      <div className="mb-8" data-testid="wizard-progress">
+        <div className="flex justify-between items-center mb-2">
+          <h1 className="text-2xl font-bold">Create New Podcast</h1>
+          <span className="text-sm text-muted-foreground">
+            Step {currentStep} of 5: {STEP_TITLES[currentStep]}
+          </span>
+        </div>
+        <Progress value={progress} className="h-2" />
+      </div>
+
+      {/* Step Content */}
+      <div
+        className="bg-card rounded-lg border p-6 mb-6 min-h-[400px]"
+        data-testid={`wizard-step-${currentStep}`}
+      >
+        {renderStep()}
+      </div>
+
+      {/* Navigation Buttons */}
+      <div className="flex justify-between">
+        <Button
+          variant="outline"
+          onClick={handleCancel}
+          data-testid="wizard-cancel-button"
+        >
+          Cancel
+        </Button>
+
+        <div className="flex gap-3">
+          {!isFirstStep && (
+            <Button
+              variant="outline"
+              onClick={handleBack}
+              data-testid="wizard-back-button"
+            >
+              Back
+            </Button>
+          )}
+
+          {!isLastStep && (
+            <Button onClick={handleNext} data-testid="wizard-next-button">
+              Next
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* Cancel Confirmation Dialog */}
+      <Dialog open={showCancelDialog} onOpenChange={setShowCancelDialog}>
+        <DialogContent data-testid="cancel-dialog">
+          <DialogHeader>
+            <DialogTitle>Cancel Podcast Creation?</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to cancel? All your progress will be lost.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setShowCancelDialog(false)}
+              data-testid="cancel-confirm-no"
+            >
+              No, Continue Editing
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={confirmCancel}
+              data-testid="cancel-confirm-yes"
+            >
+              Yes, Cancel
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

@@ -1,0 +1,199 @@
+"""
+Admin API endpoints for RSS Source management.
+React-Admin CRUD interface for RSS feed sources.
+"""
+
+from typing import Optional
+import structlog
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select, func, or_
+
+from app.core.database import get_db
+from app.models.user import User
+from app.models.rss import RSSSource
+from app.auth.permissions import require_admin
+# Import schemas from existing rss_sources API
+from app.api.v1.rss_sources import RSSSourceCreate, RSSSourceUpdate, RSSSourceResponse
+
+logger = structlog.get_logger()
+
+router = APIRouter(
+    prefix="/api/v1/admin/rss-sources",
+    tags=["admin-rss-sources"],
+    dependencies=[Depends(require_admin)]
+)
+
+
+@router.get("", response_model=dict)
+@router.get("/", response_model=dict)
+async def list_rss_sources(
+    page: int = Query(1, ge=1),
+    limit: int = Query(10, ge=1, le=100),
+    sort_field: str = Query("created_date"),
+    sort_order: str = Query("DESC"),
+    q: Optional[str] = Query(None, description="Search query"),
+    is_active: Optional[bool] = Query(None),
+    session: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """List RSS sources with pagination, sorting, and filtering."""
+
+    # Base query
+    query = select(RSSSource)
+
+    # Apply search filter
+    if q:
+        query = query.where(
+            or_(
+                RSSSource.rss_name.ilike(f"%{q}%"),
+                RSSSource.feed_url.ilike(f"%{q}%")
+            )
+        )
+
+    # Apply is_active filter
+    if is_active is not None:
+        query = query.where(RSSSource.is_active == is_active)
+
+    # Get total count
+    count_query = select(func.count()).select_from(query.subquery())
+    total_result = await session.execute(count_query)
+    total = total_result.scalar() or 0
+
+    # Apply sorting
+    sort_column = getattr(RSSSource, sort_field, RSSSource.created_date)
+    if sort_order.upper() == "DESC":
+        query = query.order_by(sort_column.desc())
+    else:
+        query = query.order_by(sort_column.asc())
+
+    # Apply pagination
+    offset = (page - 1) * limit
+    query = query.offset(offset).limit(limit)
+
+    result = await session.execute(query)
+    sources = result.scalars().all()
+
+    return {
+        "items": [RSSSourceResponse.model_validate(source) for source in sources],
+        "total": total,
+    }
+
+
+@router.get("/{rss_id}", response_model=RSSSourceResponse)
+async def get_rss_source(
+    rss_id: int,
+    session: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """Get single RSS source by ID."""
+    result = await session.execute(
+        select(RSSSource).where(RSSSource.rss_id == rss_id)
+    )
+    source = result.scalar_one_or_none()
+
+    if not source:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"RSS Source {rss_id} not found"
+        )
+
+    return RSSSourceResponse.model_validate(source)
+
+
+@router.post("", status_code=status.HTTP_201_CREATED, response_model=RSSSourceResponse)
+@router.post("/", status_code=status.HTTP_201_CREATED, response_model=RSSSourceResponse)
+async def create_rss_source(
+    data: RSSSourceCreate,
+    session: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """Create new RSS source."""
+
+    # Check for duplicate feed URL
+    existing = await session.execute(
+        select(RSSSource).where(RSSSource.feed_url == data.feed_url)
+    )
+    if existing.scalar_one_or_none():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="RSS source with this feed URL already exists"
+        )
+
+    source = RSSSource(**data.model_dump())
+    session.add(source)
+    await session.commit()
+    await session.refresh(source)
+
+    logger.info(
+        "admin_rss_source_created",
+        source_id=source.rss_id,
+        admin_id=admin.id,
+        name=source.rss_name
+    )
+
+    return RSSSourceResponse.model_validate(source)
+
+
+@router.put("/{rss_id}", response_model=RSSSourceResponse)
+async def update_rss_source(
+    rss_id: int,
+    data: RSSSourceUpdate,
+    session: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """Update RSS source."""
+    result = await session.execute(
+        select(RSSSource).where(RSSSource.rss_id == rss_id)
+    )
+    source = result.scalar_one_or_none()
+
+    if not source:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"RSS Source {rss_id} not found"
+        )
+
+    # Update fields
+    update_data = data.model_dump(exclude_unset=True)
+    for field, value in update_data.items():
+        setattr(source, field, value)
+
+    await session.commit()
+    await session.refresh(source)
+
+    logger.info(
+        "admin_rss_source_updated",
+        source_id=rss_id,
+        admin_id=admin.id
+    )
+
+    return RSSSourceResponse.model_validate(source)
+
+
+@router.delete("/{rss_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_rss_source(
+    rss_id: int,
+    session: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """Delete RSS source."""
+    result = await session.execute(
+        select(RSSSource).where(RSSSource.rss_id == rss_id)
+    )
+    source = result.scalar_one_or_none()
+
+    if not source:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"RSS Source {rss_id} not found"
+        )
+
+    await session.delete(source)
+    await session.commit()
+
+    logger.info(
+        "admin_rss_source_deleted",
+        source_id=rss_id,
+        admin_id=admin.id
+    )

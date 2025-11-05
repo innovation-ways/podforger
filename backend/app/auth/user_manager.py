@@ -1,0 +1,95 @@
+"""FastAPI-Users User Manager implementation."""
+from typing import Optional
+from fastapi import Request
+from fastapi_users import BaseUserManager, IntegerIDMixin
+import structlog
+
+from app.models.user import User
+from app.core.config import settings
+
+logger = structlog.get_logger(__name__)
+
+
+class UserManager(IntegerIDMixin, BaseUserManager[User, int]):
+    """
+    User manager for FastAPI-Users.
+
+    Handles user lifecycle events and password resets.
+    """
+
+    reset_password_token_secret = settings.SECRET_KEY
+    verification_token_secret = settings.SECRET_KEY
+
+    async def on_after_register(
+        self, user: User, request: Optional[Request] = None
+    ) -> None:
+        """
+        Called after successful user registration.
+
+        Args:
+            user: Newly registered user
+            request: HTTP request (if available)
+        """
+        logger.info(
+            "user_registered",
+            user_id=user.user_id,
+            email=user.email
+        )
+
+    async def on_after_login(
+        self,
+        user: User,
+        request: Optional[Request] = None,
+        response = None
+    ) -> None:
+        """
+        Called after successful login.
+
+        Args:
+            user: Logged in user
+            request: HTTP request (if available)
+            response: HTTP response (if available)
+        """
+        logger.info(
+            "user_login_success",
+            user_id=user.user_id,
+            email=user.email
+        )
+
+    async def on_after_forgot_password(
+        self, user: User, token: str, request: Optional[Request] = None
+    ) -> None:
+        """
+        Called after password reset is requested.
+
+        Args:
+            user: User requesting password reset
+            token: Reset token
+            request: HTTP request (if available)
+        """
+        logger.info(
+            "password_reset_requested",
+            user_id=user.user_id,
+            email=user.email
+        )
+        # TODO: Send email with reset token
+        # In production, integrate with email service
+
+    async def on_after_request_verify(
+        self, user: User, token: str, request: Optional[Request] = None
+    ) -> None:
+        """
+        Called after email verification is requested.
+
+        Args:
+            user: User requesting verification
+            token: Verification token
+            request: HTTP request (if available)
+        """
+        logger.info(
+            "email_verification_requested",
+            user_id=user.user_id,
+            email=user.email
+        )
+        # TODO: Send email with verification token
+        # In production, integrate with email service

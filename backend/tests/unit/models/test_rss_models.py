@@ -1,0 +1,205 @@
+"""
+Unit tests for RSS-related models.
+
+Tests RSS sources, articles, fetch jobs, and classification.
+"""
+
+import pytest
+from sqlalchemy.exc import IntegrityError
+from datetime import datetime, timezone
+
+
+@pytest.mark.asyncio
+class TestRSSSourceModel:
+    """Test RSSSource model functionality."""
+
+    async def test_rss_source_creation(self, session):
+        """Test creating RSS source."""
+        from app.models.rss import RSSSource
+
+        source = RSSSource(
+            rss_name="TechCrunch",
+            feed_url="https://techcrunch.com/feed/",
+            rss_areas=["technology", "startups"]
+        )
+        session.add(source)
+        await session.commit()
+        await session.refresh(source)
+
+        assert source.rss_id is not None
+        assert source.rss_name == "TechCrunch"
+        assert source.feed_url == "https://techcrunch.com/feed/"
+        assert source.rss_areas == ["technology", "startups"]
+        assert source.is_active is True
+        assert source.fetch_interval_minutes == 60  # Default
+
+    async def test_rss_source_custom_interval(self, session):
+        """Test RSS source with custom fetch interval."""
+        from app.models.rss import RSSSource
+
+        source = RSSSource(
+            rss_name="Fast News",
+            feed_url="https://fastnews.com/feed/",
+            fetch_interval_minutes=15
+        )
+        session.add(source)
+        await session.commit()
+        await session.refresh(source)
+
+        assert source.fetch_interval_minutes == 15
+
+
+@pytest.mark.asyncio
+class TestRSSArticleModel:
+    """Test RSSArticle model functionality."""
+
+    async def test_rss_article_creation(self, session):
+        """Test creating RSS article."""
+        from app.models.rss import RSSSource, RSSArticle
+
+        source = RSSSource(
+            rss_name="Test Source",
+            feed_url="https://test.com/feed/"
+        )
+        session.add(source)
+        await session.commit()
+        await session.refresh(source)
+
+        article = RSSArticle(
+            source_id=source.rss_id,
+            title="Test Article",
+            url="https://test.com/article-1",
+            published_date=datetime.now(timezone.utc)
+        )
+        session.add(article)
+        await session.commit()
+        await session.refresh(article)
+
+        assert article.article_id is not None
+        assert article.title == "Test Article"
+        assert article.url == "https://test.com/article-1"
+        assert article.source_id == source.rss_id
+
+    async def test_rss_article_url_unique_per_source(self, session):
+        """Test article URL is unique per source."""
+        from app.models.rss import RSSSource, RSSArticle
+
+        source = RSSSource(
+            rss_name="Test Source",
+            feed_url="https://test.com/feed/"
+        )
+        session.add(source)
+        await session.commit()
+        await session.refresh(source)
+
+        article1 = RSSArticle(
+            source_id=source.rss_id,
+            title="Article 1",
+            url="https://test.com/article",
+            published_date=datetime.now(timezone.utc)
+        )
+        session.add(article1)
+        await session.commit()
+
+        # Try duplicate URL
+        article2 = RSSArticle(
+            source_id=source.rss_id,
+            title="Article 2",
+            url="https://test.com/article",  # Duplicate
+            published_date=datetime.now(timezone.utc)
+        )
+        session.add(article2)
+
+        with pytest.raises(IntegrityError):
+            await session.commit()
+
+    async def test_rss_article_with_content(self, session):
+        """Test article with full content."""
+        from app.models.rss import RSSSource, RSSArticle
+
+        source = RSSSource(
+            rss_name="Test",
+            feed_url="https://test.com/feed/"
+        )
+        session.add(source)
+        await session.commit()
+        await session.refresh(source)
+
+        article = RSSArticle(
+            source_id=source.rss_id,
+            title="Full Article",
+            url="https://test.com/full",
+            published_date=datetime.now(timezone.utc),
+            summary="Short summary",
+            content="Full article content with 1500+ words...",
+            author="John Doe"
+        )
+        session.add(article)
+        await session.commit()
+        await session.refresh(article)
+
+        assert article.summary == "Short summary"
+        assert article.content is not None
+        assert article.author == "John Doe"
+
+
+@pytest.mark.asyncio
+class TestRSSFetchJobModel:
+    """Test RSSFetchJob model functionality."""
+
+    async def test_fetch_job_creation(self, session):
+        """Test creating fetch job."""
+        from app.models.rss import RSSSource, RSSFetchJob
+
+        source = RSSSource(
+            rss_name="Test",
+            feed_url="https://test.com/feed/"
+        )
+        session.add(source)
+        await session.commit()
+        await session.refresh(source)
+
+        job = RSSFetchJob(
+            source_id=source.rss_id,
+            status="pending",
+            started_at=datetime.now(timezone.utc)
+        )
+        session.add(job)
+        await session.commit()
+        await session.refresh(job)
+
+        assert job.job_id is not None
+        assert job.source_id == source.rss_id
+        assert job.status == "pending"
+        assert job.articles_fetched == 0  # Default
+
+    async def test_fetch_job_with_results(self, session):
+        """Test fetch job with result counts."""
+        from app.models.rss import RSSSource, RSSFetchJob
+
+        source = RSSSource(
+            rss_name="Test",
+            feed_url="https://test.com/feed/"
+        )
+        session.add(source)
+        await session.commit()
+        await session.refresh(source)
+
+        job = RSSFetchJob(
+            source_id=source.rss_id,
+            status="completed",
+            started_at=datetime.now(timezone.utc),
+            completed_at=datetime.now(timezone.utc),
+            articles_fetched=100,
+            articles_new=20,
+            articles_duplicate=75,
+            articles_error=5
+        )
+        session.add(job)
+        await session.commit()
+        await session.refresh(job)
+
+        assert job.articles_fetched == 100
+        assert job.articles_new == 20
+        assert job.articles_duplicate == 75
+        assert job.articles_error == 5

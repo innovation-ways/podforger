@@ -1,0 +1,637 @@
+"""
+Unit tests for PodcastService (DD-11).
+
+Following strict TDD - write tests FIRST, implementation SECOND.
+Tests cover CRUD operations, ownership validation, caster assignment, and statistics.
+"""
+
+import pytest
+import pytest_asyncio
+from sqlalchemy.ext.asyncio import AsyncSession
+
+# Service to be implemented
+# from app.services.podcast_service import PodcastService
+
+
+class TestPodcastCreation:
+    """Test podcast creation with user ownership via UserPodcast junction table."""
+
+    @pytest.mark.asyncio
+    async def test_create_podcast_basic(self, session: AsyncSession, regular_user):
+        """Test creating podcast with minimal required fields."""
+        from app.services.podcast_service import PodcastService
+
+        service = PodcastService(session)
+
+        podcast = await service.create_podcast(
+            user_id=regular_user.user_id,
+            title="Tech News Daily"
+        )
+
+        assert podcast is not None
+        assert podcast.title == "Tech News Daily"
+        assert podcast.language_code == "en"  # default
+        assert podcast.target_duration_minutes == 15  # default
+        assert podcast.is_active is True
+
+    @pytest.mark.asyncio
+    async def test_create_podcast_full_config(self, session: AsyncSession, regular_user):
+        """Test creating podcast with all configuration fields."""
+        from app.services.podcast_service import PodcastService
+
+        service = PodcastService(session)
+
+        podcast = await service.create_podcast(
+            user_id=regular_user.user_id,
+            title="Tech News Daily",
+            description="Daily tech news podcast",
+            language_code="en",
+            target_duration_minutes=20,
+            topic_focus="Technology, startups, AI"
+        )
+
+        assert podcast.title == "Tech News Daily"
+        assert podcast.description == "Daily tech news podcast"
+        assert podcast.language_code == "en"
+        assert podcast.target_duration_minutes == 20
+        assert podcast.topic_focus == "Technology, startups, AI"
+
+    @pytest.mark.asyncio
+    async def test_create_podcast_creates_ownership_entry(self, session: AsyncSession, regular_user):
+        """Test that creating podcast creates UserPodcast entry with owner role."""
+        from app.services.podcast_service import PodcastService
+        from app.models.associations import UserPodcast
+        from sqlalchemy import select
+
+        service = PodcastService(session)
+
+        podcast = await service.create_podcast(
+            user_id=regular_user.user_id,
+            title="My Podcast"
+        )
+
+        # Verify UserPodcast ownership entry exists
+        result = await session.execute(
+            select(UserPodcast).where(
+                UserPodcast.user_id == regular_user.user_id,
+                UserPodcast.podcast_id == podcast.podcast_id
+            )
+        )
+        user_podcast = result.scalar_one_or_none()
+
+        assert user_podcast is not None
+        assert user_podcast.role == "owner"
+
+    @pytest.mark.asyncio
+    async def test_create_podcast_with_casters(self, session: AsyncSession, regular_user, sample_casters):
+        """Test creating podcast with caster assignments."""
+        from app.services.podcast_service import PodcastService
+
+        service = PodcastService(session)
+
+        podcast = await service.create_podcast(
+            user_id=regular_user.user_id,
+            title="Podcast with Casters",
+            eligible_host_casters=[sample_casters[0].caster_id],
+            eligible_guest_casters=[sample_casters[1].caster_id]
+        )
+
+        assert len(podcast.eligible_host_casters) == 1
+        assert podcast.eligible_host_casters[0] == sample_casters[0].caster_id
+        assert len(podcast.eligible_guest_casters) == 1
+        assert podcast.eligible_guest_casters[0] == sample_casters[1].caster_id
+
+
+class TestPodcastValidation:
+    """Test input validation for podcast creation and updates."""
+
+    @pytest.mark.asyncio
+    async def test_create_invalid_language_code(self, session: AsyncSession, regular_user):
+        """Test creating podcast with invalid language code."""
+        from app.services.podcast_service import PodcastService
+
+        service = PodcastService(session)
+
+        with pytest.raises(ValueError, match="Invalid language code"):
+            await service.create_podcast(
+                user_id=regular_user.user_id,
+                title="Podcast",
+                language_code="invalid"
+            )
+
+    @pytest.mark.asyncio
+    async def test_create_invalid_duration_too_short(self, session: AsyncSession, regular_user):
+        """Test creating podcast with duration below minimum."""
+        from app.services.podcast_service import PodcastService
+
+        service = PodcastService(session)
+
+        with pytest.raises(ValueError, match="Duration must be between"):
+            await service.create_podcast(
+                user_id=regular_user.user_id,
+                title="Podcast",
+                target_duration_minutes=3
+            )
+
+    @pytest.mark.asyncio
+    async def test_create_invalid_duration_too_long(self, session: AsyncSession, regular_user):
+        """Test creating podcast with duration above maximum."""
+        from app.services.podcast_service import PodcastService
+
+        service = PodcastService(session)
+
+        with pytest.raises(ValueError, match="Duration must be between"):
+            await service.create_podcast(
+                user_id=regular_user.user_id,
+                title="Podcast",
+                target_duration_minutes=200
+            )
+
+    @pytest.mark.asyncio
+    async def test_create_podcast_nonexistent_casters(self, session: AsyncSession, regular_user):
+        """Test creating podcast with non-existent caster IDs."""
+        from app.services.podcast_service import PodcastService
+
+        service = PodcastService(session)
+
+        with pytest.raises(ValueError, match="Caster.*not found"):
+            await service.create_podcast(
+                user_id=regular_user.user_id,
+                title="Podcast",
+                eligible_host_casters=[99999]
+            )
+
+
+class TestPodcastRetrieval:
+    """Test podcast retrieval operations."""
+
+    @pytest.mark.asyncio
+    async def test_get_podcast(self, session: AsyncSession, user_podcast):
+        """Test retrieving podcast by ID."""
+        from app.services.podcast_service import PodcastService
+
+        service = PodcastService(session)
+
+        retrieved = await service.get_podcast(user_podcast.podcast_id)
+
+        assert retrieved is not None
+        assert retrieved.podcast_id == user_podcast.podcast_id
+        assert retrieved.title == user_podcast.title
+
+    @pytest.mark.asyncio
+    async def test_get_nonexistent_podcast(self, session: AsyncSession):
+        """Test retrieving non-existent podcast returns None."""
+        from app.services.podcast_service import PodcastService
+
+        service = PodcastService(session)
+
+        result = await service.get_podcast(99999)
+
+        assert result is None
+
+    @pytest.mark.asyncio
+    async def test_list_user_podcasts(self, session: AsyncSession, regular_user):
+        """Test listing podcasts owned by user."""
+        from app.services.podcast_service import PodcastService
+
+        service = PodcastService(session)
+
+        # Create 3 podcasts for user
+        for i in range(3):
+            await service.create_podcast(
+                user_id=regular_user.user_id,
+                title=f"Podcast {i}"
+            )
+
+        result = await service.list_podcasts(user_id=regular_user.user_id)
+
+        assert len(result["items"]) == 3
+        assert result["total_count"] == 3
+
+    @pytest.mark.asyncio
+    async def test_list_podcasts_pagination(self, session: AsyncSession, regular_user):
+        """Test listing podcasts with pagination."""
+        from app.services.podcast_service import PodcastService
+
+        service = PodcastService(session)
+
+        # Create 25 podcasts
+        for i in range(25):
+            await service.create_podcast(
+                user_id=regular_user.user_id,
+                title=f"Podcast {i}"
+            )
+
+        # Get first page
+        result = await service.list_podcasts(
+            user_id=regular_user.user_id,
+            page=1,
+            page_size=10
+        )
+
+        assert len(result["items"]) == 10
+        assert result["total_count"] == 25
+        assert result["page"] == 1
+        assert result["page_size"] == 10
+
+    @pytest.mark.asyncio
+    async def test_list_podcasts_filter_active(self, session: AsyncSession, regular_user):
+        """Test listing podcasts filtered by active status."""
+        from app.services.podcast_service import PodcastService
+
+        service = PodcastService(session)
+
+        # Create 3 active and 2 inactive podcasts
+        for i in range(3):
+            await service.create_podcast(
+                user_id=regular_user.user_id,
+                title=f"Active Podcast {i}"
+            )
+
+        for i in range(2):
+            podcast = await service.create_podcast(
+                user_id=regular_user.user_id,
+                title=f"Inactive Podcast {i}"
+            )
+            await service.delete_podcast(podcast.podcast_id)  # soft delete
+
+        # Get only active podcasts
+        result = await service.list_podcasts(
+            user_id=regular_user.user_id,
+            is_active=True
+        )
+
+        assert len(result["items"]) == 3
+
+
+class TestPodcastOwnership:
+    """Test user ownership and access control via UserPodcast junction table."""
+
+    @pytest.mark.asyncio
+    async def test_check_user_access_owner(self, session: AsyncSession, regular_user):
+        """Test ownership check for owner role."""
+        from app.services.podcast_service import PodcastService
+
+        service = PodcastService(session)
+
+        podcast = await service.create_podcast(
+            user_id=regular_user.user_id,
+            title="My Podcast"
+        )
+
+        has_access = await service.check_user_access(
+            user_id=regular_user.user_id,
+            podcast_id=podcast.podcast_id,
+            required_role="owner"
+        )
+
+        assert has_access is True
+
+    @pytest.mark.asyncio
+    async def test_check_user_access_non_owner(self, session: AsyncSession, regular_user, user_podcast):
+        """Test ownership check for non-owner returns False."""
+        from app.services.podcast_service import PodcastService
+        from app.models.user import User
+        from app.auth.password import hash_password
+
+        # Create different user
+        other_user = User(
+            email="other@example.com",
+            hashed_password=hash_password("OtherPass123!"),
+            full_name="Other User",
+            is_active=True,
+            is_verified=True
+        )
+        session.add(other_user)
+        await session.commit()
+        await session.refresh(other_user)
+
+        service = PodcastService(session)
+
+        has_access = await service.check_user_access(
+            user_id=other_user.user_id,
+            podcast_id=user_podcast.podcast_id,
+            required_role="owner"
+        )
+
+        assert has_access is False
+
+    @pytest.mark.asyncio
+    async def test_add_collaborator_editor_role(self, session: AsyncSession, regular_user):
+        """Test adding collaborator with editor role."""
+        from app.services.podcast_service import PodcastService
+        from app.models.user import User
+        from app.auth.password import hash_password
+
+        # Create collaborator user
+        editor_user = User(
+            email="editor@example.com",
+            hashed_password=hash_password("EditorPass123!"),
+            full_name="Editor User",
+            is_active=True,
+            is_verified=True
+        )
+        session.add(editor_user)
+        await session.commit()
+        await session.refresh(editor_user)
+
+        service = PodcastService(session)
+
+        podcast = await service.create_podcast(
+            user_id=regular_user.user_id,
+            title="Collaborative Podcast"
+        )
+
+        await service.add_user_to_podcast(
+            podcast_id=podcast.podcast_id,
+            user_id=editor_user.user_id,
+            role="editor"
+        )
+
+        # Verify editor has editor access
+        has_editor_access = await service.check_user_access(
+            user_id=editor_user.user_id,
+            podcast_id=podcast.podcast_id,
+            required_role="editor"
+        )
+        assert has_editor_access is True
+
+        # Verify editor does NOT have owner access
+        has_owner_access = await service.check_user_access(
+            user_id=editor_user.user_id,
+            podcast_id=podcast.podcast_id,
+            required_role="owner"
+        )
+        assert has_owner_access is False
+
+    @pytest.mark.asyncio
+    async def test_add_collaborator_viewer_role(self, session: AsyncSession, regular_user):
+        """Test adding collaborator with viewer role."""
+        from app.services.podcast_service import PodcastService
+        from app.models.user import User
+        from app.auth.password import hash_password
+
+        # Create viewer user
+        viewer_user = User(
+            email="viewer@example.com",
+            hashed_password=hash_password("ViewerPass123!"),
+            full_name="Viewer User",
+            is_active=True,
+            is_verified=True
+        )
+        session.add(viewer_user)
+        await session.commit()
+        await session.refresh(viewer_user)
+
+        service = PodcastService(session)
+
+        podcast = await service.create_podcast(
+            user_id=regular_user.user_id,
+            title="Podcast"
+        )
+
+        await service.add_user_to_podcast(
+            podcast_id=podcast.podcast_id,
+            user_id=viewer_user.user_id,
+            role="viewer"
+        )
+
+        # Verify viewer has viewer access
+        has_viewer_access = await service.check_user_access(
+            user_id=viewer_user.user_id,
+            podcast_id=podcast.podcast_id,
+            required_role="viewer"
+        )
+        assert has_viewer_access is True
+
+    @pytest.mark.asyncio
+    async def test_get_user_podcast_role(self, session: AsyncSession, regular_user):
+        """Test retrieving user's role for podcast."""
+        from app.services.podcast_service import PodcastService
+
+        service = PodcastService(session)
+
+        podcast = await service.create_podcast(
+            user_id=regular_user.user_id,
+            title="My Podcast"
+        )
+
+        role = await service.get_user_podcast_role(
+            user_id=regular_user.user_id,
+            podcast_id=podcast.podcast_id
+        )
+
+        assert role == "owner"
+
+    @pytest.mark.asyncio
+    async def test_remove_collaborator(self, session: AsyncSession, regular_user):
+        """Test removing collaborator from podcast."""
+        from app.services.podcast_service import PodcastService
+        from app.models.user import User
+        from app.auth.password import hash_password
+
+        # Create editor user
+        editor_user = User(
+            email="editor@example.com",
+            hashed_password=hash_password("EditorPass123!"),
+            full_name="Editor User",
+            is_active=True,
+            is_verified=True
+        )
+        session.add(editor_user)
+        await session.commit()
+        await session.refresh(editor_user)
+
+        service = PodcastService(session)
+
+        podcast = await service.create_podcast(
+            user_id=regular_user.user_id,
+            title="Podcast"
+        )
+
+        # Add editor
+        await service.add_user_to_podcast(
+            podcast_id=podcast.podcast_id,
+            user_id=editor_user.user_id,
+            role="editor"
+        )
+
+        # Remove editor
+        await service.remove_user_from_podcast(
+            podcast_id=podcast.podcast_id,
+            user_id=editor_user.user_id
+        )
+
+        # Verify editor no longer has access
+        has_access = await service.check_user_access(
+            user_id=editor_user.user_id,
+            podcast_id=podcast.podcast_id,
+            required_role="viewer"
+        )
+        assert has_access is False
+
+    @pytest.mark.asyncio
+    async def test_cannot_remove_last_owner(self, session: AsyncSession, regular_user):
+        """Test that last owner cannot be removed from podcast."""
+        from app.services.podcast_service import PodcastService
+
+        service = PodcastService(session)
+
+        podcast = await service.create_podcast(
+            user_id=regular_user.user_id,
+            title="Podcast"
+        )
+
+        # Try to remove owner (should fail)
+        with pytest.raises(ValueError, match="Cannot remove last owner"):
+            await service.remove_user_from_podcast(
+                podcast_id=podcast.podcast_id,
+                user_id=regular_user.user_id
+            )
+
+
+class TestPodcastUpdate:
+    """Test podcast update operations."""
+
+    @pytest.mark.asyncio
+    async def test_update_podcast_title(self, session: AsyncSession, user_podcast):
+        """Test updating podcast title."""
+        from app.services.podcast_service import PodcastService
+
+        service = PodcastService(session)
+
+        updated = await service.update_podcast(
+            podcast_id=user_podcast.podcast_id,
+            title="Updated Title"
+        )
+
+        assert updated.title == "Updated Title"
+        assert updated.podcast_id == user_podcast.podcast_id
+
+    @pytest.mark.asyncio
+    async def test_update_podcast_multiple_fields(self, session: AsyncSession, user_podcast):
+        """Test updating multiple podcast fields."""
+        from app.services.podcast_service import PodcastService
+
+        service = PodcastService(session)
+
+        updated = await service.update_podcast(
+            podcast_id=user_podcast.podcast_id,
+            title="Updated Title",
+            target_duration_minutes=30,
+            topic_focus="New focus"
+        )
+
+        assert updated.title == "Updated Title"
+        assert updated.target_duration_minutes == 30
+        assert updated.topic_focus == "New focus"
+
+    @pytest.mark.asyncio
+    async def test_update_podcast_casters(self, session: AsyncSession, user_podcast, sample_casters):
+        """Test updating caster assignments."""
+        from app.services.podcast_service import PodcastService
+
+        service = PodcastService(session)
+
+        updated = await service.update_podcast(
+            podcast_id=user_podcast.podcast_id,
+            eligible_host_casters=[sample_casters[0].caster_id, sample_casters[1].caster_id]
+        )
+
+        assert len(updated.eligible_host_casters) == 2
+
+    @pytest.mark.asyncio
+    async def test_update_nonexistent_podcast(self, session: AsyncSession):
+        """Test updating non-existent podcast raises error."""
+        from app.services.podcast_service import PodcastService
+
+        service = PodcastService(session)
+
+        with pytest.raises(ValueError, match="not found"):
+            await service.update_podcast(
+                podcast_id=99999,
+                title="Updated Title"
+            )
+
+    @pytest.mark.asyncio
+    async def test_update_validates_language_code(self, session: AsyncSession, user_podcast):
+        """Test update validates language code."""
+        from app.services.podcast_service import PodcastService
+
+        service = PodcastService(session)
+
+        with pytest.raises(ValueError, match="Invalid language code"):
+            await service.update_podcast(
+                podcast_id=user_podcast.podcast_id,
+                language_code="invalid"
+            )
+
+
+class TestPodcastDeletion:
+    """Test podcast deletion (soft delete)."""
+
+    @pytest.mark.asyncio
+    async def test_delete_podcast_soft(self, session: AsyncSession, user_podcast):
+        """Test soft delete sets is_active=false."""
+        from app.services.podcast_service import PodcastService
+
+        service = PodcastService(session)
+
+        await service.delete_podcast(user_podcast.podcast_id)
+
+        deleted = await service.get_podcast(user_podcast.podcast_id)
+
+        assert deleted is not None
+        assert deleted.is_active is False
+
+    @pytest.mark.asyncio
+    async def test_delete_nonexistent_podcast(self, session: AsyncSession):
+        """Test deleting non-existent podcast raises error."""
+        from app.services.podcast_service import PodcastService
+
+        service = PodcastService(session)
+
+        with pytest.raises(ValueError, match="not found"):
+            await service.delete_podcast(99999)
+
+
+class TestPodcastStatistics:
+    """Test podcast statistics retrieval."""
+
+    @pytest.mark.asyncio
+    async def test_get_podcast_stats_with_episodes(self, session: AsyncSession, user_podcast):
+        """Test retrieving podcast statistics with episodes."""
+        from app.services.podcast_service import PodcastService
+        from app.models.episode import Episode
+        from datetime import date
+
+        # Create episodes
+        for i in range(3):
+            episode = Episode(
+                podcast_id=user_podcast.podcast_id,
+                episode_number=i + 1,
+                title=f"Episode {i}",
+                status="completed",
+                audio_duration_seconds=1800  # 30 minutes
+            )
+            session.add(episode)
+        await session.commit()
+
+        service = PodcastService(session)
+        stats = await service.get_podcast_stats(user_podcast.podcast_id)
+
+        assert stats["episode_count"] == 3
+        assert stats["last_episode_date"] is not None
+        assert stats["total_duration_minutes"] == 90  # 3 episodes * 30 min
+
+    @pytest.mark.asyncio
+    async def test_get_stats_no_episodes(self, session: AsyncSession, user_podcast):
+        """Test statistics for podcast with no episodes."""
+        from app.services.podcast_service import PodcastService
+
+        service = PodcastService(session)
+        stats = await service.get_podcast_stats(user_podcast.podcast_id)
+
+        assert stats["episode_count"] == 0
+        assert stats["last_episode_date"] is None
+        assert stats["total_duration_minutes"] == 0

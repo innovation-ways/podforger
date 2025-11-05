@@ -1,0 +1,1203 @@
+# PodForger Database Model Documentation
+
+**Purpose**: Central source of truth for all database objects in the PodForger system.
+
+**Last Updated**: 2025-11-04
+**Status**: ✅ Aligned with Alembic migrations (revision: fcc830c64c71 - Fix scheduled_tasks boolean type)
+
+**Table Count**: 38 tables (excluding alembic_version) across 7 categories:
+- Core Platform: 7 tables (podcasts, casters, content_areas, podcast_content_areas, content_area_rss_sources, scheduled_episodes, scheduled_tasks)
+- Authentication & User Management: 4 tables
+- Task Processing & Queue: 2 tables
+- Audit & Security: 3 tables
+- RSS & Content: 5 tables
+- Episodes & Audio: 9 tables
+- LLM & Classification: 5 tables
+- Topics & Research: 3 tables
+
+---
+
+## Important Notes
+
+⚠️ **Schema Alignment**: This documentation is now synchronized with the actual Alembic migration schema (revision 962d5e257b03). All column names, types, and relationships match the deployed database.
+
+⚠️ **Sequence Names**: PostgreSQL sequences follow the pattern `tablename_columnname_seq` (e.g., `podcasts_podcast_id_seq`, not `podcasts_id_seq`).
+
+⚠️ **Junction Tables**: Many-to-many relationships use junction tables (e.g., `podcast_rss_sources`, `episode_segment_casters`).
+
+---
+
+## Database Objects Inventory
+
+### Core Platform Tables
+
+#### Table: `podcasts`
+- **Type**: Table
+- **Description**: Podcast configuration and metadata
+
+**Fields**:
+| Field                   | Type                     | Nullable | Default           | Description                         |
+|-------------------------|--------------------------|----------|-------------------|-------------------------------------|
+| podcast_id              | INTEGER (PK)             | NO       | auto              | Primary key                         |
+| title                   | VARCHAR(200)             | NO       | -                 | Podcast title                       |
+| description             | TEXT                     | YES      | NULL              | Podcast description                 |
+| language_code           | VARCHAR(10)              | NO       | 'en'              | Language code (ISO 639-1)           |
+| target_duration_minutes | INTEGER                  | NO       | 15                | Target episode duration             |
+| topic_focus             | TEXT                     | YES      | NULL              | Topic focus description (free text) |
+| eligible_host_casters   | INTEGER[]                | YES      | NULL              | Array of caster IDs for hosts       |
+| eligible_guest_casters  | INTEGER[]                | YES      | NULL              | Array of caster IDs for guests      |
+| is_public               | BOOLEAN                  | NO       | false             | Public visibility for discovery     |
+| is_active               | BOOLEAN                  | NO       | true              | Active status                       |
+| created_date            | TIMESTAMP WITH TIME ZONE | NO       | now()             | Creation timestamp                  |
+
+**Indexes**:
+- PRIMARY KEY: `pk_podcasts` on (podcast_id)
+- INDEX: `idx_podcasts_is_public` on (is_public)
+
+**Referenced By**:
+- `classification_jobs` (podcast_id)
+- `episodes` (podcast_id)
+- `podcast_rss_sources` (podcast_id)
+- `podcast_topics` (podcast_id)
+- `rss_article_classifications` (podcast_id)
+- `scheduled_episodes` (podcast_id)
+
+---
+
+#### Table: `casters`
+- **Type**: Table
+- **Description**: Podcast hosts and guests with voice configurations
+
+**Fields**:
+| Field              | Type                     | Nullable | Default           | Description                         |
+|--------------------|--------------------------|----------|-------------------|-------------------------------------|
+| caster_id          | INTEGER (PK)             | NO       | auto              | Primary key                         |
+| podcast_id         | INTEGER (FK)             | NO       | auto              | Foreign key                         |
+| caster_name        | VARCHAR(200)             | NO       | -                 | Caster display name                 |
+| caster_bio         | TEXT                     | NO       | -                 | Caster biography (REQUIRED)         |
+| role               | VARCHAR(50)              | NO       | -                 | Role: 'host' or 'guest'             |
+| personality_traits | TEXT                     | YES      | NULL              | Personality description             |
+| expertise_areas    | TEXT[]                   | YES      | NULL              | Array of expertise areas            |
+| voice_provider     | VARCHAR(50)              | NO       | -                 | Voice provider (e.g., 'elevenlabs') |
+| voice_id           | VARCHAR(200)             | NO       | -                 | Voice ID from provider              |
+| voice_speed        | INTEGER                  | NO       | 100               | Voice speed (100 = normal)          |
+| voice_pitch        | INTEGER                  | NO       | 100               | Voice pitch (100 = normal)          |
+| language_code      | VARCHAR(10)              | NO       | 'en'              | Language code                       |
+| is_active          | BOOLEAN                  | NO       | true              | Active status                       |
+| created_date       | TIMESTAMP WITH TIME ZONE | NO       | now()             | Creation timestamp                  |
+
+**Indexes**:
+- PRIMARY KEY: `pk_casters` on (caster_id)
+
+**Constraints**:
+- CHECK: `ck_casters_ck_caster_role` - role IN ('host', 'guest')
+
+**Referenced By**:
+- `episode_segment_casters` (caster_id)
+
+**Notes**:
+- ⚠️ **No podcast_id FK**: Casters are NOT tied to specific podcasts (global caster pool)
+- Use `podcasts.eligible_host_casters` and `podcasts.eligible_guest_casters` arrays to link casters to podcasts
+
+---
+
+#### Table: `casters_reference`
+- **Type**: Table
+- **Description**: Global caster templates library for podcast creation (seeded with default voices)
+
+**Fields**:
+| Field              | Type                     | Nullable | Default           | Description                            |
+|--------------------|--------------------------|----------|-------------------|----------------------------------------|
+| caster_ref_id      | INTEGER (PK)             | NO       | auto              | Primary key                            |
+| caster_name        | VARCHAR(100)             | NO       | -                 | Template caster name                   |
+| voice_provider     | VARCHAR(50)              | NO       | -                 | Voice provider (e.g., 'edge-tts')      |
+| voice_model        | VARCHAR(100)             | YES      | NULL              | Voice model identifier                 |
+| voice_filename     | VARCHAR(255)             | YES      | NULL              | Voice file reference                   |
+| personality_traits | TEXT                     | YES      | NULL              | Personality description                |
+| speaking_style     | TEXT                     | YES      | NULL              | Speaking style characteristics         |
+| bio                | TEXT                     | YES      | NULL              | Caster biography/background            |
+| gender             | VARCHAR(20)              | YES      | NULL              | Gender identifier                      |
+| age_range          | VARCHAR(20)              | YES      | NULL              | Age range (e.g., '30-40')              |
+| accent             | VARCHAR(50)              | YES      | NULL              | Accent type (e.g., 'American Standard')|
+| language           | VARCHAR(10)              | NO       | -                 | Language code (ISO 639-1)              |
+| is_active          | BOOLEAN                  | NO       | true              | Active status                          |
+| created_at         | TIMESTAMP WITH TIME ZONE | NO       | CURRENT_TIMESTAMP | Creation timestamp                     |
+| updated_at         | TIMESTAMP WITH TIME ZONE | NO       | CURRENT_TIMESTAMP | Last update timestamp                  |
+
+**Indexes**:
+- PRIMARY KEY: `pk_casters_reference` on (caster_ref_id)
+- INDEX: `idx_casters_reference_name` on (caster_name)
+- INDEX: `idx_casters_reference_active` on (is_active)
+- INDEX: `idx_casters_reference_language` on (language)
+
+**Notes**:
+- ⚠️ **Global Template Library**: Contains pre-configured caster templates that users can browse
+- ⚠️ **Seed Data**: Comes with 20 default caster templates (see backend/scripts/seed_casters_reference.sql)
+- Users select from these templates when creating podcasts via frontend
+- Templates provide diverse voices across genders, ages, accents, and speaking styles
+
+---
+
+#### Table: `rss_sources`
+- **Type**: Table
+- **Description**: RSS feed sources for content ingestion
+
+**Fields**:
+| Field                  | Type                     | Nullable | Default           | Description                     |
+|------------------------|--------------------------|----------|-------------------|---------------------------------|
+| rss_id                 | INTEGER (PK)             | NO       | auto              | Primary key                     |
+| rss_name               | VARCHAR(200)             | NO       | -                 | RSS source name                 |
+| rss_areas              | TEXT[]                   | YES      | NULL              | Content categories/areas        |
+| feed_url               | TEXT                     | NO       | -                 | RSS feed URL                    |
+| fetch_interval_minutes | INTEGER                  | NO       | 60                | Fetch frequency (minutes)       |
+| is_active              | BOOLEAN                  | NO       | true              | Active status                   |
+| created_date           | TIMESTAMP WITH TIME ZONE | NO       | now()             | Creation timestamp              |
+| last_fetched_date      | TIMESTAMP WITH TIME ZONE | YES      | NULL              | Last successful fetch timestamp |
+
+**Indexes**:
+- PRIMARY KEY: `pk_rss_sources` on (rss_id)
+
+**Referenced By**:
+- `podcast_rss_sources` (rss_id)
+- `rss_articles` (source_id → rss_id)
+- `rss_fetch_jobs` (source_id → rss_id)
+
+**Notes**:
+- ⚠️ **No podcast_id FK**: RSS sources are NOT directly tied to podcasts
+- Use junction table `podcast_rss_sources` to link RSS sources to podcasts (many-to-many)
+
+---
+
+### Junction Tables
+
+#### Table: `podcast_rss_sources`
+- **Type**: Junction Table
+- **Description**: Links podcasts to RSS sources (many-to-many)
+
+**Fields**:
+| Field           | Type         | Nullable | Default | Description                 |
+|-----------------|--------------|----------|---------|-----------------------------|
+| podcast_rss_id  | INTEGER (PK) | NO       | auto    | Primary key                 |
+| podcast_id      | INTEGER (FK) | NO       | -       | Foreign key to podcasts     |
+| rss_id          | INTEGER (FK) | NO       | -       | Foreign key to rss_sources  |
+
+**Indexes**:
+- PRIMARY KEY: `pk_podcast_rss_sources` on (podcast_rss_id)
+- UNIQUE: `uq_podcast_rss` on (podcast_id, rss_id)
+
+**Foreign Keys**:
+- podcast_id → podcasts(podcast_id) ON DELETE CASCADE
+- rss_id → rss_sources(rss_id) ON DELETE CASCADE
+
+---
+
+#### Table: `episode_segment_casters`
+- **Type**: Junction Table
+- **Description**: Links episode segments to casters (many-to-many)
+
+**Fields**:
+| Field              | Type         | Nullable | Default | Description                     |
+|--------------------|--------------|----------|---------|---------------------------------|
+| segment_caster_id  | INTEGER (PK) | NO       | auto    | Primary key                     |
+| segment_id         | INTEGER (FK) | NO       | -       | Foreign key to episode_segments |
+| caster_id          | INTEGER (FK) | NO       | -       | Foreign key to casters          |
+
+**Indexes**:
+- PRIMARY KEY: `pk_episode_segment_casters` on (segment_caster_id)
+- UNIQUE: `uq_segment_caster` on (segment_id, caster_id)
+
+**Foreign Keys**:
+- segment_id → episode_segments(segment_id) ON DELETE CASCADE
+- caster_id → casters(caster_id) ON DELETE CASCADE
+
+---
+
+### Episodes & Audio Tables
+
+#### Table: `episodes`
+- **Type**: Table
+- **Description**: Podcast episodes with state and metadata
+
+**Fields**:
+| Field                  | Type                     | Nullable | Default           | Description                   |
+|------------------------|--------------------------|----------|-------------------|-------------------------------|
+| episode_id             | INTEGER (PK)             | NO       | auto              | Primary key                   |
+| podcast_id             | INTEGER (FK)             | NO       | -                 | Foreign key to podcasts       |
+| episode_number         | INTEGER                  | NO       | -                 | Episode number within podcast |
+| title                  | VARCHAR(200)             | YES      | NULL              | Episode title                 |
+| description            | TEXT                     | YES      | NULL              | Episode description           |
+| status                 | VARCHAR(20)              | NO       | 'pending'         | Episode status                |
+| script_content         | TEXT                     | YES      | NULL              | Full episode script           |
+| audio_file_path        | VARCHAR(500)             | YES      | NULL              | Path to final audio file      |
+| audio_duration_seconds | INTEGER                  | YES      | NULL              | Audio duration                |
+| audio_file_size_bytes  | BIGINT                   | YES      | NULL              | Audio file size               |
+| total_cost_usd         | NUMERIC(10,4)            | NO       | 0.0000            | Total generation cost         |
+| created_date           | TIMESTAMP WITH TIME ZONE | NO       | now()             | Creation timestamp            |
+| completed_date         | TIMESTAMP WITH TIME ZONE | YES      | NULL              | Completion timestamp          |
+| published_date         | TIMESTAMP WITH TIME ZONE | YES      | NULL              | Publication timestamp         |
+| updated_at             | TIMESTAMP WITH TIME ZONE | NO       | now()             | Last update timestamp         |
+
+**Indexes**:
+- PRIMARY KEY: `pk_episodes` on (episode_id)
+- UNIQUE: `uq_podcast_episode_number` on (podcast_id, episode_number)
+
+**Constraints**:
+- CHECK: `ck_episodes_ck_episode_status` - status IN ('pending', 'script_generation', 'audio_generation', 'completed', 'failed', 'generating_content', 'generating_topics', 'writing_script', 'generating_audio', 'processing_audio', 'concatenating_audio')
+
+**Foreign Keys**:
+- podcast_id → podcasts(podcast_id) ON DELETE CASCADE
+
+**Referenced By**:
+- `episode_articles` (episode_id)
+- `episode_publishing_jobs` (episode_id)
+- `episode_segments` (episode_id)
+- `episode_topics` (episode_id)
+- `audio_files` (episode_id)
+
+---
+
+#### Table: `episode_segments`
+- **Type**: Table
+- **Description**: Individual segments within an episode
+
+**Fields**:
+| Field                  | Type                     | Nullable | Default           | Description                       |
+|------------------------|--------------------------|----------|-------------------|-----------------------------------|
+| segment_id             | INTEGER (PK)             | NO       | auto              | Primary key                       |
+| episode_id             | INTEGER (FK)             | NO       | -                 | Foreign key to episodes           |
+| segment_order          | INTEGER                  | NO       | -                 | Order within episode              |
+| segment_type           | VARCHAR(50)              | NO       | -                 | Segment type                      |
+| script_text            | TEXT                     | NO       | -                 | Script text for segment           |
+| audio_file_path        | VARCHAR(500)             | YES      | NULL              | Path to segment audio file        |
+| audio_duration_seconds | INTEGER                  | YES      | NULL              | Segment audio duration            |
+| created_date           | TIMESTAMP WITH TIME ZONE | NO       | now()             | Creation timestamp                |
+| job_id                 | VARCHAR(100)             | YES      | NULL              | Audio generation job ID           |
+| participating_casters  | INTEGER[]                | YES      | NULL              | Array of caster IDs (deprecated)  |
+| status                 | VARCHAR(20)              | NO       | 'pending'         | Segment status                    |
+| llm_attempts           | INTEGER                  | NO       | 0                 | Number of LLM generation attempts |
+| llm_cost               | NUMERIC(10,4)            | NO       | 0.0000            | LLM generation cost               |
+| processing_stage       | VARCHAR(50)              | YES      | 'queued'          | **[DD-14]** Current processing stage |
+| progress_percent       | INTEGER                  | YES      | 0                 | **[DD-14]** Progress percentage (0-100) |
+| retry_count            | INTEGER                  | YES      | 0                 | **[DD-14]** Number of retry attempts |
+| last_updated           | TIMESTAMP                | YES      | now()             | **[DD-14]** Last status update timestamp |
+| crossfade_duration_ms  | INTEGER                  | YES      | 500               | **[DD-14]** Crossfade duration in milliseconds |
+| error_message          | TEXT                     | YES      | NULL              | **[DD-14]** Error message if failed |
+
+**Indexes**:
+- PRIMARY KEY: `pk_episode_segments` on (segment_id)
+- UNIQUE: `uq_episode_segment_order` on (episode_id, segment_order)
+- **[DD-14]** INDEX: `idx_episode_segments_pending` on (status, episode_id, segment_order) WHERE status = 'pending'
+- **[DD-14]** INDEX: `idx_episode_segments_episode_status` on (episode_id, status)
+
+**Constraints**:
+- CHECK: `ck_episode_segments_ck_segment_type` - segment_type IN ('intro', 'news', 'main_transition', 'topic', 'quick_transition', 'outro')
+- CHECK: `ck_episode_segments_ck_segment_status` - status IN ('pending', 'script_generated', 'audio_generating', 'audio_generated', 'failed')
+- **[DD-14]** CHECK: `progress_percent_range` - progress_percent >= 0 AND progress_percent <= 100
+
+**Foreign Keys**:
+- episode_id → episodes(episode_id) ON DELETE CASCADE
+
+**Referenced By**:
+- `audio_files` (segment_id)
+- `audio_generation_jobs` (segment_id)
+- `episode_segment_casters` (segment_id)
+- `tts_jobs` (segment_id)
+
+**Notes**:
+- ⚠️ `participating_casters` is deprecated - use `episode_segment_casters` junction table instead
+- **[DD-14]** `processing_stage` values: 'queued', 'vibevoice_generation', 'ffmpeg_processing', 'storage_upload', 'done', 'error'
+- **[DD-14]** `retry_count` tracks number of retry attempts for failed segments (max 3)
+- **[DD-14]** `crossfade_duration_ms` configurable per segment for episode concatenation
+
+---
+
+#### Table: `audio_files`
+- **Type**: Table
+- **Description**: Generated audio files for segments and episodes
+
+**Fields**:
+| Field                  | Type                     | Nullable | Default           | Description                     |
+|------------------------|--------------------------|----------|-------------------|---------------------------------|
+| audio_id               | INTEGER (PK)             | NO       | auto              | Primary key                     |
+| episode_id             | INTEGER (FK)             | YES      | NULL              | Foreign key to episodes         |
+| segment_id             | INTEGER (FK)             | YES      | NULL              | Foreign key to episode_segments |
+| file_path              | VARCHAR(500)             | NO       | -                 | Path to audio file              |
+| file_size_bytes        | BIGINT                   | YES      | NULL              | File size                       |
+| duration_seconds       | INTEGER                  | YES      | NULL              | Audio duration                  |
+| format                 | VARCHAR(20)              | NO       | 'mp3'             | Audio format                    |
+| sample_rate            | INTEGER                  | YES      | NULL              | Sample rate (Hz)                |
+| bit_rate               | INTEGER                  | YES      | NULL              | Bit rate (bps)                  |
+| channels               | INTEGER                  | YES      | NULL              | Number of channels              |
+| created_date           | TIMESTAMP WITH TIME ZONE | NO       | now()             | Creation timestamp              |
+
+**Indexes**:
+- PRIMARY KEY: `pk_audio_files` on (audio_id)
+
+**Foreign Keys**:
+- episode_id → episodes(episode_id) ON DELETE CASCADE
+- segment_id → episode_segments(segment_id) ON DELETE CASCADE
+
+---
+
+#### Table: `audio_generation_jobs`
+- **Type**: Table
+- **Description**: Tracks audio generation jobs for segments
+
+**Fields**:
+| Field          | Type                     | Nullable | Default           | Description                     |
+|----------------|--------------------------|----------|-------------------|---------------------------------|
+| job_id         | INTEGER (PK)             | NO       | auto              | Primary key                     |
+| segment_id     | INTEGER (FK)             | NO       | -                 | Foreign key to episode_segments |
+| status         | VARCHAR(20)              | NO       | 'pending'         | Job status                      |
+| tts_provider   | VARCHAR(50)              | YES      | NULL              | TTS provider used               |
+| voice_id       | VARCHAR(200)             | YES      | NULL              | Voice ID used                   |
+| started_at     | TIMESTAMP WITH TIME ZONE | YES      | NULL              | Job start timestamp             |
+| completed_at   | TIMESTAMP WITH TIME ZONE | YES      | NULL              | Job completion timestamp        |
+| error_message  | TEXT                     | YES      | NULL              | Error message if failed         |
+| retry_count    | INTEGER                  | NO       | 0                 | Number of retry attempts        |
+| created_date   | TIMESTAMP WITH TIME ZONE | NO       | now()             | Creation timestamp              |
+
+**Indexes**:
+- PRIMARY KEY: `pk_audio_generation_jobs` on (job_id)
+
+**Constraints**:
+- CHECK: `ck_audio_generation_jobs_ck_audio_job_status` - status IN ('pending', 'running', 'completed', 'failed')
+
+**Foreign Keys**:
+- segment_id → episode_segments(segment_id) ON DELETE CASCADE
+
+---
+
+#### Table: `tts_jobs`
+- **Type**: Table
+- **Description**: **[DD-16]** Async TTS audio generation jobs with job queue pattern
+
+**Fields**:
+| Field                        | Type                     | Nullable | Default           | Description                                    |
+|------------------------------|--------------------------|----------|-------------------|------------------------------------------------|
+| job_id                       | INTEGER (PK)             | NO       | auto              | Primary key                                    |
+| segment_id                   | INTEGER (FK)             | NO       | -                 | Foreign key to episode_segments                |
+| status                       | VARCHAR(50)              | NO       | 'pending'         | Job status (pending/processing/completed/failed) |
+| script_text                  | TEXT                     | NO       | -                 | Script text to synthesize                      |
+| voice_files                  | JSONB                    | NO       | -                 | Array of voice file configurations             |
+| num_speakers                 | INTEGER                  | NO       | 1                 | Number of speakers (1-4)                       |
+| language_code                | VARCHAR(10)              | NO       | 'en'              | Language code (ISO 639-1)                      |
+| audio_file_path              | TEXT                     | YES      | NULL              | Path to generated audio file (NULL until completed) |
+| audio_duration_seconds       | FLOAT                    | YES      | NULL              | Duration of audio in seconds                   |
+| audio_file_size_bytes        | BIGINT                   | YES      | NULL              | File size in bytes                             |
+| error_message                | TEXT                     | YES      | NULL              | Error message if failed                        |
+| error_details                | JSONB                    | YES      | NULL              | Detailed error information                     |
+| retry_count                  | INTEGER                  | NO       | 0                 | Number of retry attempts                       |
+| max_retries                  | INTEGER                  | NO       | 3                 | Maximum retry attempts allowed                 |
+| submitted_at                 | TIMESTAMP WITH TIME ZONE | NO       | now()             | Job submission timestamp                       |
+| started_at                   | TIMESTAMP WITH TIME ZONE | YES      | NULL              | Processing start timestamp                     |
+| completed_at                 | TIMESTAMP WITH TIME ZONE | YES      | NULL              | Completion timestamp                           |
+| processing_time_seconds      | FLOAT                    | YES      | NULL              | Total processing time                          |
+| created_at                   | TIMESTAMP WITH TIME ZONE | NO       | now()             | Record creation timestamp                      |
+| updated_at                   | TIMESTAMP WITH TIME ZONE | NO       | now()             | Last update timestamp                          |
+
+**Indexes**:
+- PRIMARY KEY: `pk_tts_jobs` on (job_id)
+- INDEX: `idx_tts_jobs_status` on (status) - Query jobs by status
+- INDEX: `idx_tts_jobs_segment_id` on (segment_id) - Lookup jobs by segment
+- INDEX: `idx_tts_jobs_submitted_at` on (submitted_at) - Time-based queries
+
+**Constraints**:
+- CHECK: `tts_jobs_status_check` - status IN ('pending', 'processing', 'completed', 'failed')
+- CHECK: `tts_jobs_num_speakers_check` - num_speakers >= 1 AND num_speakers <= 4
+- CHECK: `tts_jobs_retry_count_check` - retry_count >= 0
+- CHECK: `tts_jobs_max_retries_check` - max_retries >= 0
+
+**Foreign Keys**:
+- segment_id → episode_segments(segment_id) ON DELETE CASCADE
+
+**Triggers**:
+- `update_tts_jobs_updated_at` - Auto-update updated_at timestamp on UPDATE
+
+**Status State Machine**:
+```
+pending → processing → completed
+                    ↘ failed (with retry_count < max_retries) → pending (retry)
+                    ↘ failed (with retry_count >= max_retries) → failed (terminal)
+```
+
+**Notes**:
+- **[DD-16]** Implements async job pattern for TTS audio generation
+- Worker submits job → receives job_id → polls for completion → retrieves audio_file_path
+- TTS service processes jobs from queue: pending → processing → completed/failed
+- Failed jobs can be retried up to max_retries times
+- Audio files written to shared storage (/output directory or MinIO)
+- Replaces synchronous HTTP blocking pattern (30-90s connections)
+- Job lifecycle fully tracked with timestamps and metrics
+
+---
+
+### RSS & Content Tables
+
+#### Table: `rss_articles`
+- **Type**: Table
+- **Description**: Articles fetched from RSS sources
+
+**Fields**:
+| Field          | Type                     | Nullable | Default           | Description                 |
+|----------------|--------------------------|----------|-------------------|-----------------------------|
+| article_id     | INTEGER (PK)             | NO       | auto              | Primary key                 |
+| source_id      | INTEGER (FK)             | NO       | -                 | Foreign key to rss_sources  |
+| title          | TEXT                     | NO       | -                 | Article title               |
+| url            | TEXT                     | NO       | -                 | Article URL                 |
+| summary        | TEXT                     | YES      | NULL              | Article summary (from RSS)  |
+| description    | TEXT                     | YES      | NULL              | Article description         |
+| content        | TEXT                     | YES      | NULL              | Full article content        |
+| author         | VARCHAR(200)             | YES      | NULL              | Article author              |
+| published_date | TIMESTAMP WITH TIME ZONE | NO       | -                 | Article publication date    |
+| fetched_date   | TIMESTAMP WITH TIME ZONE | NO       | now()             | Fetch timestamp             |
+
+**Indexes**:
+- PRIMARY KEY: `pk_rss_articles` on (article_id)
+- UNIQUE: `uq_rss_article_source_url` on (source_id, url)
+
+**Foreign Keys**:
+- source_id → rss_sources(rss_id) ON DELETE CASCADE
+
+**Referenced By**:
+- `episode_articles` (article_id)
+- `rss_article_classifications` (article_id)
+
+---
+
+#### Table: `rss_fetch_jobs`
+- **Type**: Table
+- **Description**: Tracks RSS feed fetch jobs
+
+**Fields**:
+| Field              | Type                     | Nullable | Default           | Description                  |
+|--------------------|--------------------------|----------|-------------------|------------------------------|
+| job_id             | INTEGER (PK)             | NO       | auto              | Primary key                  |
+| source_id          | INTEGER (FK)             | YES      | NULL              | Foreign key to rss_sources   |
+| status             | VARCHAR(20)              | NO       | -                 | Job status                   |
+| started_at         | TIMESTAMP WITH TIME ZONE | NO       | -                 | Job start timestamp          |
+| completed_at       | TIMESTAMP WITH TIME ZONE | YES      | NULL              | Job completion timestamp     |
+| articles_fetched   | INTEGER                  | NO       | 0                 | Number of articles fetched   |
+| articles_new       | INTEGER                  | NO       | 0                 | Number of new articles       |
+| articles_duplicate | INTEGER                  | NO       | 0                 | Number of duplicate articles |
+| articles_error     | INTEGER                  | NO       | 0                 | Number of articles with errors |
+| error_message      | TEXT                     | YES      | NULL              | Error message if failed      |
+
+**Indexes**:
+- PRIMARY KEY: `pk_rss_fetch_jobs` on (job_id)
+
+**Constraints**:
+- CHECK: `ck_rss_fetch_jobs_ck_fetch_job_status` - status IN ('pending', 'running', 'completed', 'failed')
+
+**Foreign Keys**:
+- source_id → rss_sources(rss_id) ON DELETE SET NULL
+
+---
+
+#### Table: `rss_article_classifications`
+- **Type**: Table
+- **Description**: LLM-based article relevance classifications
+
+**Fields**:
+| Field                | Type                     | Nullable | Default           | Description                      |
+|----------------------|--------------------------|----------|-------------------|----------------------------------|
+| classification_id    | INTEGER (PK)             | NO       | auto              | Primary key                      |
+| article_id           | INTEGER (FK)             | NO       | -                 | Foreign key to rss_articles      |
+| podcast_id           | INTEGER (FK)             | NO       | -                 | Foreign key to podcasts          |
+| llm_config_id        | INTEGER (FK)             | YES      | NULL              | Foreign key to llm_configurations |
+| is_relevant          | BOOLEAN                  | NO       | -                 | Relevance classification result  |
+| confidence_score     | INTEGER                  | YES      | NULL              | Confidence score (0-100)         |
+| classification_reason | TEXT                    | YES      | NULL              | LLM reasoning for classification |
+| input_tokens         | INTEGER                  | YES      | NULL              | Number of input tokens used      |
+| output_tokens        | INTEGER                  | YES      | NULL              | Number of output tokens used     |
+| cost_usd             | NUMERIC(10,4)            | YES      | NULL              | Classification cost              |
+| classified_date      | TIMESTAMP WITH TIME ZONE | NO       | now()             | Classification timestamp         |
+
+**Indexes**:
+- PRIMARY KEY: `pk_rss_article_classifications` on (classification_id)
+- UNIQUE: `uq_article_podcast_classification` on (article_id, podcast_id)
+
+**Foreign Keys**:
+- article_id → rss_articles(article_id) ON DELETE CASCADE
+- podcast_id → podcasts(podcast_id) ON DELETE CASCADE
+- llm_config_id → llm_configurations(llm_config_id) ON DELETE SET NULL
+
+---
+
+#### Table: `episode_articles`
+- **Type**: Junction Table
+- **Description**: Links episodes to articles used in generation
+
+**Fields**:
+| Field              | Type                     | Nullable | Default           | Description                    |
+|--------------------|--------------------------|----------|-------------------|--------------------------------|
+| episode_article_id | INTEGER (PK)             | NO       | auto              | Primary key                    |
+| episode_id         | INTEGER (FK)             | NO       | -                 | Foreign key to episodes        |
+| article_id         | INTEGER (FK)             | NO       | -                 | Foreign key to rss_articles    |
+| used_in_segment    | VARCHAR(50)              | YES      | NULL              | Segment where article was used |
+| assigned_date      | TIMESTAMP WITH TIME ZONE | NO       | now()             | Assignment timestamp           |
+
+**Indexes**:
+- PRIMARY KEY: `pk_episode_articles` on (episode_article_id)
+- UNIQUE: `uq_episode_article` on (episode_id, article_id)
+
+**Foreign Keys**:
+- episode_id → episodes(episode_id) ON DELETE CASCADE
+- article_id → rss_articles(article_id) ON DELETE CASCADE
+
+---
+
+### LLM & Classification Tables
+
+#### Table: `llm_configurations`
+- **Type**: Table
+- **Description**: LLM provider configurations for different use cases
+
+**Fields**:
+| Field                     | Type                     | Nullable | Default | Description                          |
+|---------------------------|--------------------------|----------|---------|--------------------------------------|
+| llm_config_id             | INTEGER (PK)             | NO       | auto    | Primary key                          |
+| config_name               | VARCHAR(200)             | NO       | -       | Configuration name (unique)          |
+| provider_name             | VARCHAR(50)              | NO       | -       | Provider: 'ollama', 'openai', 'anthropic' |
+| model_name                | VARCHAR(200)             | NO       | -       | Model name                           |
+| usage_context             | VARCHAR(50)              | YES      | NULL    | Usage context                        |
+| temperature               | DOUBLE PRECISION         | YES      | NULL    | Temperature parameter                |
+| max_tokens                | INTEGER                  | YES      | NULL    | Max tokens parameter                 |
+| top_p                     | DOUBLE PRECISION         | YES      | NULL    | Top-p parameter                      |
+| cost_per_1k_input_tokens  | DOUBLE PRECISION         | NO       | 0.0     | Cost per 1K input tokens (USD)       |
+| cost_per_1k_output_tokens | DOUBLE PRECISION         | NO       | 0.0     | Cost per 1K output tokens (USD)      |
+| priority                  | INTEGER                  | NO       | 0       | Priority (higher = preferred)        |
+| is_active                 | BOOLEAN                  | NO       | true    | Active status                        |
+| created_date              | TIMESTAMP WITH TIME ZONE | NO       | now()   | Creation timestamp                   |
+
+**Indexes**:
+- PRIMARY KEY: `pk_llm_configurations` on (llm_config_id)
+- UNIQUE: `uq_llm_configurations_config_name` on (config_name)
+
+**Constraints**:
+- CHECK: `ck_llm_configurations_ck_llm_provider` - provider_name IN ('ollama', 'openai', 'anthropic')
+- CHECK: `ck_llm_configurations_ck_llm_usage_context` - usage_context IS NULL OR usage_context IN ('classification', 'topic_generation', 'script_generation', 'topic_research')
+
+**Referenced By**:
+- `classification_jobs` (llm_config_id)
+- `llm_usage_logs` (llm_config_id)
+- `prompt_templates` (suggested_llm_config_id)
+- `rss_article_classifications` (llm_config_id)
+- `topic_research_jobs` (llm_config_id)
+
+---
+
+#### Table: `llm_usage_logs`
+- **Type**: Table
+- **Description**: Detailed logs of LLM API usage for cost tracking
+
+**Fields**:
+| Field         | Type                     | Nullable | Default | Description                       |
+|---------------|--------------------------|----------|---------|-----------------------------------|
+| log_id        | INTEGER (PK)             | NO       | auto    | Primary key                       |
+| llm_config_id | INTEGER (FK)             | YES      | NULL    | Foreign key to llm_configurations |
+| operation_type | VARCHAR(100)            | NO       | -       | Operation type                    |
+| model_used    | VARCHAR(200)             | NO       | -       | Model name used                   |
+| provider      | VARCHAR(50)              | NO       | -       | Provider name                     |
+| input_tokens  | INTEGER                  | NO       | -       | Number of input tokens            |
+| output_tokens | INTEGER                  | NO       | -       | Number of output tokens           |
+| total_tokens  | INTEGER                  | NO       | -       | Total tokens used                 |
+| cost_usd      | NUMERIC(10,4)            | NO       | -       | Cost in USD                       |
+| latency_ms    | INTEGER                  | YES      | NULL    | API latency (milliseconds)        |
+| request_id    | VARCHAR(100)             | YES      | NULL    | Request ID from provider          |
+| user_id       | INTEGER (FK)             | YES      | NULL    | Foreign key to users              |
+| created_date  | TIMESTAMP WITH TIME ZONE | NO       | now()   | Creation timestamp                |
+
+**Indexes**:
+- PRIMARY KEY: `pk_llm_usage_logs` on (log_id)
+
+**Foreign Keys**:
+- llm_config_id → llm_configurations(llm_config_id) ON DELETE SET NULL
+- user_id → users(user_id) ON DELETE SET NULL
+
+---
+
+#### Table: `classification_jobs`
+- **Type**: Table
+- **Description**: Batch classification jobs for articles
+
+**Fields**:
+| Field                       | Type                     | Nullable | Default   | Description                       |
+|-----------------------------|--------------------------|----------|-----------|-----------------------------------|
+| job_id                      | INTEGER (PK)             | NO       | auto      | Primary key                       |
+| podcast_id                  | INTEGER (FK)             | NO       | -         | Foreign key to podcasts           |
+| llm_config_id               | INTEGER (FK)             | YES      | NULL      | Foreign key to llm_configurations |
+| job_type                    | VARCHAR(50)              | NO       | -         | Job type                          |
+| status                      | VARCHAR(20)              | NO       | -         | Job status                        |
+| total_articles              | INTEGER                  | NO       | 0         | Total articles to classify        |
+| articles_processed          | INTEGER                  | NO       | 0         | Articles processed                |
+| articles_classified_relevant | INTEGER                 | NO       | 0         | Articles classified as relevant   |
+| articles_failed             | INTEGER                  | NO       | 0         | Failed classifications            |
+| started_at                  | TIMESTAMP WITH TIME ZONE | YES      | NULL      | Job start timestamp               |
+| completed_at                | TIMESTAMP WITH TIME ZONE | YES      | NULL      | Job completion timestamp          |
+| error_message               | TEXT                     | YES      | NULL      | Error message if failed           |
+
+**Indexes**:
+- PRIMARY KEY: `pk_classification_jobs` on (job_id)
+
+**Constraints**:
+- CHECK: `ck_classification_jobs_ck_classification_job_type` - job_type IN ('scheduled', 'manual', 'backfill')
+- CHECK: `ck_classification_jobs_ck_classification_job_status` - status IN ('pending', 'running', 'completed', 'failed')
+
+**Foreign Keys**:
+- podcast_id → podcasts(podcast_id) ON DELETE CASCADE
+- llm_config_id → llm_configurations(llm_config_id) ON DELETE SET NULL
+
+---
+
+#### Table: `prompt_templates`
+- **Type**: Table
+- **Description**: Reusable prompt templates for LLM operations
+
+**Fields**:
+| Field                  | Type                     | Nullable | Default           | Description                        |
+|------------------------|--------------------------|----------|-------------------|------------------------------------|
+| template_id            | INTEGER (PK)             | NO       | auto              | Primary key                        |
+| template_name          | VARCHAR(200)             | NO       | -                 | Template name (unique)             |
+| template_type          | VARCHAR(100)             | NO       | -                 | Template type                      |
+| description            | TEXT                     | YES      | NULL              | Template description               |
+| system_prompt          | TEXT                     | YES      | NULL              | System prompt text                 |
+| user_prompt_template   | TEXT                     | NO       | -                 | User prompt template with variables |
+| variables              | JSON                     | YES      | NULL              | Template variables definition      |
+| suggested_llm_config_id | INTEGER (FK)            | YES      | NULL              | Suggested LLM configuration        |
+| version                | INTEGER                  | NO       | 1                 | Template version                   |
+| is_active              | INTEGER                  | NO       | 1                 | Active status (0/1)                |
+| created_date           | TIMESTAMP WITH TIME ZONE | NO       | now()             | Creation timestamp                 |
+| updated_date           | TIMESTAMP WITH TIME ZONE | NO       | now()             | Last update timestamp              |
+
+**Indexes**:
+- PRIMARY KEY: `pk_prompt_templates` on (template_id)
+- UNIQUE: `uq_prompt_templates_template_name` on (template_name)
+
+**Foreign Keys**:
+- suggested_llm_config_id → llm_configurations(llm_config_id) ON DELETE SET NULL
+
+---
+
+### Topics & Research Tables
+
+#### Table: `topics`
+- **Type**: Table
+- **Description**: Podcast-scoped topics for episode generation. Topics can be created manually by users or automatically discovered by LLM from classified articles. Manual topics have priority in episode selection.
+
+**Fields**:
+| Field                | Type                     | Nullable | Default  | Description                                    |
+|----------------------|--------------------------|----------|----------|------------------------------------------------|
+| topic_id             | INTEGER (PK)             | NO       | auto     | Primary key                                    |
+| podcast_id           | INTEGER (FK)             | NO       | -        | Foreign key to podcasts (CASCADE)              |
+| used_in_episode_id   | INTEGER (FK)             | YES      | NULL     | Foreign key to episodes (SET NULL)             |
+| topic_title          | VARCHAR(300)             | NO       | -        | Topic title                                    |
+| topic_description    | TEXT                     | YES      | NULL     | Topic description                              |
+| relevance_score      | INTEGER                  | YES      | NULL     | Relevance score (0-100)                        |
+| topic_source         | VARCHAR(20)              | NO       | 'llm'    | Topic source: 'manual', 'llm', 'search'        |
+| is_used              | BOOLEAN                  | NO       | false    | Whether topic has been used in an episode      |
+| status               | VARCHAR(20)              | NO       | 'active' | Status: 'active', 'used', 'archived'           |
+| source_article_count | INTEGER                  | NO       | 0        | Number of source articles                      |
+| created_date         | TIMESTAMP WITH TIME ZONE | NO       | now()    | Creation timestamp                             |
+
+**Indexes**:
+- PRIMARY KEY: `pk_topics` on (topic_id)
+- INDEX: `ix_topics_podcast_id` on (podcast_id)
+- INDEX: `ix_topics_status` on (status)
+- INDEX: `ix_topics_topic_source` on (topic_source)
+
+**Constraints**:
+- CHECK: `ck_topics_topic_source` - topic_source IN ('manual', 'llm', 'search')
+- CHECK: `ck_topics_status` - status IN ('active', 'used', 'archived')
+
+**Foreign Keys**:
+- podcast_id → podcasts(podcast_id) ON DELETE CASCADE
+- used_in_episode_id → episodes(episode_id) ON DELETE SET NULL
+
+**Referenced By**:
+- `episode_topics` (topic_id)
+- `topic_research_jobs` (topic_id)
+- `topic_search_results` (topic_id)
+
+---
+
+#### Table: `episode_topics`
+- **Type**: Junction Table
+- **Description**: Links episodes to topics
+
+**Fields**:
+| Field           | Type                     | Nullable | Default | Description                |
+|-----------------|--------------------------|----------|---------|----------------------------|
+| episode_topic_id | INTEGER (PK)            | NO       | auto    | Primary key                |
+| episode_id      | INTEGER (FK)             | NO       | -       | Foreign key to episodes    |
+| topic_id        | INTEGER (FK)             | NO       | -       | Foreign key to topics      |
+| topic_order     | INTEGER                  | YES      | NULL    | Topic order in episode     |
+| assigned_date   | TIMESTAMP WITH TIME ZONE | NO       | now()   | Assignment timestamp       |
+
+**Indexes**:
+- PRIMARY KEY: `pk_episode_topics` on (episode_topic_id)
+- UNIQUE: `uq_episode_topic` on (episode_id, topic_id)
+
+**Foreign Keys**:
+- episode_id → episodes(episode_id) ON DELETE CASCADE
+- topic_id → topics(topic_id) ON DELETE CASCADE
+
+---
+
+#### Table: `topic_research_jobs`
+- **Type**: Table
+- **Description**: Tracks topic research jobs using external APIs (e.g., Tavily)
+
+**Fields**:
+| Field                   | Type                     | Nullable | Default | Description                        |
+|-------------------------|--------------------------|----------|---------|------------------------------------|
+| job_id                  | INTEGER (PK)             | NO       | auto    | Primary key                        |
+| topic_id                | INTEGER (FK)             | NO       | -       | Foreign key to topics              |
+| llm_config_id           | INTEGER (FK)             | YES      | NULL    | Foreign key to llm_configurations  |
+| status                  | VARCHAR(20)              | NO       | -       | Job status                         |
+| search_queries_generated | INTEGER                 | NO       | 0       | Number of search queries generated |
+| search_results_fetched  | INTEGER                  | NO       | 0       | Number of search results fetched   |
+| research_summary        | TEXT                     | YES      | NULL    | Research summary                   |
+| started_at              | TIMESTAMP WITH TIME ZONE | YES      | NULL    | Job start timestamp                |
+| completed_at            | TIMESTAMP WITH TIME ZONE | YES      | NULL    | Job completion timestamp           |
+| error_message           | TEXT                     | YES      | NULL    | Error message if failed            |
+
+**Indexes**:
+- PRIMARY KEY: `pk_topic_research_jobs` on (job_id)
+
+**Foreign Keys**:
+- topic_id → topics(topic_id) ON DELETE CASCADE
+- llm_config_id → llm_configurations(llm_config_id) ON DELETE SET NULL
+
+---
+
+#### Table: `topic_search_results`
+- **Type**: Table
+- **Description**: Search results from topic research
+
+**Fields**:
+| Field           | Type                     | Nullable | Default | Description                  |
+|-----------------|--------------------------|----------|---------|------------------------------|
+| result_id       | INTEGER (PK)             | NO       | auto    | Primary key                  |
+| topic_id        | INTEGER (FK)             | NO       | -       | Foreign key to topics        |
+| search_query    | VARCHAR(500)             | NO       | -       | Search query used            |
+| result_title    | VARCHAR(500)             | NO       | -       | Result title                 |
+| result_url      | TEXT                     | NO       | -       | Result URL                   |
+| result_snippet  | TEXT                     | YES      | NULL    | Result snippet               |
+| result_content  | TEXT                     | YES      | NULL    | Full result content          |
+| relevance_score | INTEGER                  | YES      | NULL    | Relevance score (0-100)      |
+| fetched_date    | TIMESTAMP WITH TIME ZONE | NO       | now()   | Fetch timestamp              |
+
+**Indexes**:
+- PRIMARY KEY: `pk_topic_search_results` on (result_id)
+
+**Foreign Keys**:
+- topic_id → topics(topic_id) ON DELETE CASCADE
+
+---
+
+### Authentication & User Management Tables
+
+#### Table: `users`
+- **Type**: Table
+- **Description**: User accounts for authentication
+
+**Fields**:
+| Field             | Type                     | Nullable | Default | Description                    |
+|-------------------|--------------------------|----------|---------|--------------------------------|
+| user_id           | INTEGER (PK)             | NO       | auto    | Primary key                    |
+| email             | VARCHAR(255)             | NO       | -       | User email (unique)            |
+| hashed_password   | VARCHAR(255)             | NO       | -       | Hashed password                |
+| full_name         | VARCHAR(200)             | YES      | NULL    | User full name                 |
+| role              | VARCHAR(20)              | NO       | 'user'  | User role                      |
+| is_active         | BOOLEAN                  | NO       | true    | Active status                  |
+| is_verified       | BOOLEAN                  | NO       | false   | Email verification status      |
+| verification_token | VARCHAR(255)            | YES      | NULL    | Email verification token       |
+| reset_token       | VARCHAR(255)             | YES      | NULL    | Password reset token           |
+| reset_token_exp   | TIMESTAMP WITH TIME ZONE | YES      | NULL    | Reset token expiration         |
+| last_login        | TIMESTAMP WITH TIME ZONE | YES      | NULL    | Last login timestamp           |
+| created_date      | TIMESTAMP WITH TIME ZONE | NO       | now()   | Creation timestamp             |
+| updated_date      | TIMESTAMP WITH TIME ZONE | NO       | now()   | Last update timestamp          |
+
+**Indexes**:
+- PRIMARY KEY: `pk_users` on (user_id)
+- UNIQUE INDEX: `ix_users_email` on (email)
+
+**Constraints**:
+- CHECK: `ck_users_ck_user_email_format` - email LIKE '%_@_%.__%'
+- CHECK: `ck_users_ck_user_role` - role IN ('user', 'admin')
+
+**Referenced By**:
+- `audit_logs` (user_id)
+- `llm_usage_logs` (user_id)
+- `security_incidents` (user_id, resolved_by)
+- `user_api_keys` (user_id)
+- `user_roles` (user_id, granted_by)
+- `user_sessions` (user_id)
+
+---
+
+#### Table: `user_sessions`
+- **Type**: Table
+- **Description**: Active user sessions
+
+**Fields**:
+| Field         | Type                     | Nullable | Default | Description              |
+|---------------|--------------------------|----------|---------|--------------------------|
+| session_id    | INTEGER (PK)             | NO       | auto    | Primary key              |
+| user_id       | INTEGER (FK)             | NO       | -       | Foreign key to users     |
+| session_token | VARCHAR(255)             | NO       | -       | Session token (unique)   |
+| ip_address    | VARCHAR(45)              | YES      | NULL    | IP address               |
+| user_agent    | TEXT                     | YES      | NULL    | User agent string        |
+| created_date  | TIMESTAMP WITH TIME ZONE | NO       | now()   | Creation timestamp       |
+| expires_at    | TIMESTAMP WITH TIME ZONE | NO       | -       | Expiration timestamp     |
+| last_activity | TIMESTAMP WITH TIME ZONE | YES      | NULL    | Last activity timestamp  |
+
+**Indexes**:
+- PRIMARY KEY: `pk_user_sessions` on (session_id)
+- UNIQUE: `uq_user_sessions_session_token` on (session_token)
+
+**Foreign Keys**:
+- user_id → users(user_id) ON DELETE CASCADE
+
+---
+
+#### Table: `user_api_keys`
+- **Type**: Table
+- **Description**: API keys for programmatic access
+
+**Fields**:
+| Field          | Type                     | Nullable | Default | Description                |
+|----------------|--------------------------|----------|---------|----------------------------|
+| api_key_id     | INTEGER (PK)             | NO       | auto    | Primary key                |
+| user_id        | INTEGER (FK)             | NO       | -       | Foreign key to users       |
+| key_name       | VARCHAR(200)             | NO       | -       | API key name               |
+| api_key        | VARCHAR(255)             | NO       | -       | API key (unique, hashed)   |
+| is_active      | INTEGER                  | NO       | 1       | Active status (0/1)        |
+| created_date   | TIMESTAMP WITH TIME ZONE | NO       | now()   | Creation timestamp         |
+| last_used_date | TIMESTAMP WITH TIME ZONE | YES      | NULL    | Last usage timestamp       |
+| expires_at     | TIMESTAMP WITH TIME ZONE | YES      | NULL    | Expiration timestamp       |
+
+**Indexes**:
+- PRIMARY KEY: `pk_user_api_keys` on (api_key_id)
+- UNIQUE: `uq_user_api_keys_api_key` on (api_key)
+
+**Foreign Keys**:
+- user_id → users(user_id) ON DELETE CASCADE
+
+---
+
+#### Table: `user_roles`
+- **Type**: Table
+- **Description**: User role assignments
+
+**Fields**:
+| Field        | Type                     | Nullable | Default | Description                |
+|--------------|--------------------------|----------|---------|----------------------------|
+| user_role_id | INTEGER (PK)             | NO       | auto    | Primary key                |
+| user_id      | INTEGER (FK)             | NO       | -       | Foreign key to users       |
+| role_name    | VARCHAR(50)              | NO       | -       | Role name                  |
+| granted_by   | INTEGER (FK)             | YES      | NULL    | Foreign key to users (granter) |
+| granted_date | TIMESTAMP WITH TIME ZONE | NO       | now()   | Grant timestamp            |
+
+**Indexes**:
+- PRIMARY KEY: `pk_user_roles` on (user_role_id)
+
+**Foreign Keys**:
+- user_id → users(user_id) ON DELETE CASCADE
+- granted_by → users(user_id) ON DELETE SET NULL
+
+---
+
+### Task Processing & Queue Tables
+
+#### Table: `task_queue`
+- **Type**: Table
+- **Description**: General-purpose task queue for async operations
+
+**Fields**:
+| Field              | Type                     | Nullable | Default   | Description                  |
+|--------------------|--------------------------|----------|-----------|------------------------------|
+| task_id            | INTEGER (PK)             | NO       | auto      | Primary key                  |
+| task_type          | VARCHAR(100)             | NO       | -         | Task type                    |
+| task_payload       | JSON                     | YES      | NULL      | Task payload data            |
+| status             | VARCHAR(20)              | NO       | 'pending' | Task status                  |
+| priority           | INTEGER                  | NO       | 0         | Task priority                |
+| progress_percentage | INTEGER                 | NO       | 0         | Progress (0-100)             |
+| result             | JSON                     | YES      | NULL      | Task result data             |
+| error_message      | TEXT                     | YES      | NULL      | Error message if failed      |
+| retry_count        | INTEGER                  | NO       | 0         | Retry attempts               |
+| max_retries        | INTEGER                  | NO       | 3         | Maximum retry attempts       |
+| scheduled_for      | TIMESTAMP WITH TIME ZONE | YES      | NULL      | Scheduled execution time     |
+| started_at         | TIMESTAMP WITH TIME ZONE | YES      | NULL      | Start timestamp              |
+| completed_at       | TIMESTAMP WITH TIME ZONE | YES      | NULL      | Completion timestamp         |
+| created_date       | TIMESTAMP WITH TIME ZONE | NO       | now()     | Creation timestamp           |
+
+**Indexes**:
+- PRIMARY KEY: `pk_task_queue` on (task_id)
+
+**Constraints**:
+- CHECK: `ck_task_queue_ck_task_status` - status IN ('pending', 'running', 'completed', 'failed', 'cancelled')
+
+---
+
+#### Table: `scheduled_tasks`
+- **Type**: Table
+- **Description**: Recurring scheduled tasks (DD-15 updated schema)
+
+**Fields**:
+| Field            | Type                     | Nullable | Default | Description                          |
+|------------------|--------------------------|----------|---------|--------------------------------------|
+| schedule_id      | INTEGER (PK)             | NO       | auto    | Primary key                          |
+| task_type        | VARCHAR(100)             | NO       | -       | Type of task to enqueue when triggered |
+| payload_template | JSONB                    | NO       | {}      | Payload template for enqueued tasks  |
+| cron_expression  | VARCHAR(100)             | NO       | -       | Cron expression for schedule         |
+| is_active        | INTEGER                  | NO       | 1       | Whether this schedule is active      |
+| description      | TEXT                     | YES      | NULL    | Human-readable description           |
+| last_run         | TIMESTAMP WITH TIME ZONE | YES      | NULL    | When this schedule last triggered    |
+| next_run         | TIMESTAMP WITH TIME ZONE | YES      | NULL    | When this schedule will next trigger |
+| run_count        | INTEGER                  | NO       | 0       | Total number of times triggered      |
+| last_task_id     | INTEGER                  | YES      | NULL    | Task ID of last enqueued task        |
+| created_date     | TIMESTAMP WITH TIME ZONE | NO       | now()   | When this schedule was created       |
+| updated_date     | TIMESTAMP WITH TIME ZONE | NO       | now()   | When this schedule was last updated  |
+
+**Indexes**:
+- PRIMARY KEY: `pk_scheduled_tasks` on (schedule_id)
+- INDEX: `ix_scheduled_tasks_is_active` on (is_active)
+- INDEX: `ix_scheduled_tasks_next_run` on (next_run)
+- INDEX: `ix_scheduled_tasks_task_type` on (task_type)
+
+---
+
+### Audit & Security Tables
+
+#### Table: `audit_logs`
+- **Type**: Table
+- **Description**: Audit trail for user actions
+
+**Fields**:
+| Field          | Type                     | Nullable | Default | Description               |
+|----------------|--------------------------|----------|---------|---------------------------|
+| log_id         | INTEGER (PK)             | NO       | auto    | Primary key               |
+| user_id        | INTEGER (FK)             | YES      | NULL    | Foreign key to users      |
+| action_type    | VARCHAR(100)             | NO       | -       | Action type               |
+| resource_type  | VARCHAR(100)             | YES      | NULL    | Resource type             |
+| resource_id    | INTEGER                  | YES      | NULL    | Resource ID               |
+| action_details | JSON                     | YES      | NULL    | Action details            |
+| ip_address     | VARCHAR(45)              | YES      | NULL    | IP address                |
+| user_agent     | TEXT                     | YES      | NULL    | User agent string         |
+| success        | INTEGER                  | NO       | -       | Success status (0/1)      |
+| error_message  | TEXT                     | YES      | NULL    | Error message if failed   |
+| created_date   | TIMESTAMP WITH TIME ZONE | NO       | now()   | Creation timestamp        |
+
+**Indexes**:
+- PRIMARY KEY: `pk_audit_logs` on (log_id)
+
+**Foreign Keys**:
+- user_id → users(user_id) ON DELETE SET NULL
+
+---
+
+#### Table: `security_incidents`
+- **Type**: Table
+- **Description**: Security incident tracking
+
+**Fields**:
+| Field            | Type                     | Nullable | Default | Description                 |
+|------------------|--------------------------|----------|---------|-----------------------------|
+| incident_id      | INTEGER (PK)             | NO       | auto    | Primary key                 |
+| incident_type    | VARCHAR(100)             | NO       | -       | Incident type               |
+| severity         | VARCHAR(20)              | NO       | -       | Severity level              |
+| description      | TEXT                     | NO       | -       | Incident description        |
+| source_ip        | VARCHAR(45)              | YES      | NULL    | Source IP address           |
+| user_id          | INTEGER (FK)             | YES      | NULL    | Foreign key to users        |
+| status           | VARCHAR(20)              | NO       | 'open'  | Incident status             |
+| resolved_by      | INTEGER (FK)             | YES      | NULL    | Foreign key to users (resolver) |
+| resolved_date    | TIMESTAMP WITH TIME ZONE | YES      | NULL    | Resolution timestamp        |
+| resolution_notes | TEXT                     | YES      | NULL    | Resolution notes            |
+| detected_date    | TIMESTAMP WITH TIME ZONE | NO       | now()   | Detection timestamp         |
+
+**Indexes**:
+- PRIMARY KEY: `pk_security_incidents` on (incident_id)
+
+**Foreign Keys**:
+- user_id → users(user_id) ON DELETE SET NULL
+- resolved_by → users(user_id) ON DELETE SET NULL
+
+---
+
+#### Table: `metrics`
+- **Type**: Table
+- **Description**: System metrics and monitoring data
+
+**Fields**:
+| Field         | Type                     | Nullable | Default | Description            |
+|---------------|--------------------------|----------|---------|------------------------|
+| metric_id     | INTEGER (PK)             | NO       | auto    | Primary key            |
+| metric_name   | VARCHAR(200)             | NO       | -       | Metric name            |
+| metric_type   | VARCHAR(20)              | NO       | -       | Metric type            |
+| metric_value  | DOUBLE PRECISION         | NO       | -       | Metric value           |
+| unit          | VARCHAR(50)              | YES      | NULL    | Measurement unit       |
+| labels        | JSON                     | YES      | NULL    | Metric labels/tags     |
+| source        | VARCHAR(100)             | YES      | NULL    | Metric source          |
+| recorded_date | TIMESTAMP WITH TIME ZONE | NO       | now()   | Recording timestamp    |
+
+**Indexes**:
+- PRIMARY KEY: `pk_metrics` on (metric_id)
+
+---
+
+### Additional Tables
+
+#### Table: `podcast_topics`
+- **Type**: Table
+- **Description**: **DEPRECATED** - Podcast-specific topic configurations. This table is being phased out in favor of the enhanced `topics` table which now includes podcast_id and topic_source fields. Manual topics should be created directly in the `topics` table with topic_source='manual'.
+
+**Fields**:
+| Field           | Type                     | Nullable | Default | Description                 |
+|-----------------|--------------------------|----------|---------|-----------------------------|
+| podcast_topic_id | INTEGER (PK)            | NO       | auto    | Primary key                 |
+| podcast_id      | INTEGER (FK)             | NO       | -       | Foreign key to podcasts     |
+| topic_name      | VARCHAR(200)             | NO       | -       | Topic name                  |
+| topic_keywords  | TEXT                     | NO       | -       | Topic keywords              |
+| topic_priority  | INTEGER                  | NO       | 0       | Topic priority              |
+| created_date    | TIMESTAMP WITH TIME ZONE | NO       | now()   | Creation timestamp          |
+
+**Indexes**:
+- PRIMARY KEY: `pk_podcast_topics` on (podcast_topic_id)
+- UNIQUE: `uq_podcast_topic_name` on (podcast_id, topic_name)
+
+**Foreign Keys**:
+- podcast_id → podcasts(podcast_id) ON DELETE CASCADE
+
+---
+
+#### Table: `scheduled_episodes`
+- **Type**: Table
+- **Description**: Scheduled episode generation configurations
+
+**Fields**:
+| Field                  | Type                     | Nullable | Default | Description                  |
+|------------------------|--------------------------|----------|---------|------------------------------|
+| schedule_id            | INTEGER (PK)             | NO       | auto    | Primary key                  |
+| podcast_id             | INTEGER (FK)             | NO       | -       | Foreign key to podcasts      |
+| schedule_type          | VARCHAR(20)              | NO       | -       | Schedule type                |
+| schedule_interval_hours | INTEGER                 | YES      | NULL    | Interval in hours            |
+| schedule_time          | VARCHAR(8)               | YES      | NULL    | Time of day (HH:MM:SS)       |
+| schedule_days          | VARCHAR(50)              | YES      | NULL    | Days of week                 |
+| is_active              | INTEGER                  | NO       | 1       | Active status (0/1)          |
+| next_run_date          | TIMESTAMP WITH TIME ZONE | YES      | NULL    | Next run timestamp           |
+| created_date           | TIMESTAMP WITH TIME ZONE | NO       | now()   | Creation timestamp           |
+
+**Indexes**:
+- PRIMARY KEY: `pk_scheduled_episodes` on (schedule_id)
+
+**Foreign Keys**:
+- podcast_id → podcasts(podcast_id) ON DELETE CASCADE
+
+---
+
+#### Table: `episode_publishing_jobs`
+- **Type**: Table
+- **Description**: Episode publishing/distribution jobs
+
+**Fields**:
+| Field              | Type                     | Nullable | Default   | Description                  |
+|--------------------|--------------------------|----------|-----------|------------------------------|
+| job_id             | INTEGER (PK)             | NO       | auto      | Primary key                  |
+| episode_id         | INTEGER (FK)             | NO       | -         | Foreign key to episodes      |
+| publish_target     | VARCHAR(100)             | NO       | -         | Publishing target platform   |
+| status             | VARCHAR(20)              | NO       | -         | Job status                   |
+| published_url      | TEXT                     | YES      | NULL      | Published URL                |
+| publishing_metadata | JSON                    | YES      | NULL      | Publishing metadata          |
+| retry_count        | INTEGER                  | NO       | 0         | Retry attempts               |
+| error_message      | TEXT                     | YES      | NULL      | Error message if failed      |
+| started_at         | TIMESTAMP WITH TIME ZONE | YES      | NULL      | Start timestamp              |
+| completed_at       | TIMESTAMP WITH TIME ZONE | YES      | NULL      | Completion timestamp         |
+| created_date       | TIMESTAMP WITH TIME ZONE | NO       | now()     | Creation timestamp           |
+
+**Indexes**:
+- PRIMARY KEY: `pk_episode_publishing_jobs` on (job_id)
+
+**Constraints**:
+- CHECK: `ck_episode_publishing_jobs_ck_publishing_job_status` - status IN ('pending', 'uploading', 'completed', 'failed')
+
+**Foreign Keys**:
+- episode_id → episodes(episode_id) ON DELETE CASCADE
+
+---
+
+## Key Schema Changes from Original Design
+
+### Major Differences
+
+1. **Casters Table**:
+   - ❌ REMOVED: `podcast_id` foreign key (casters are now global, not podcast-specific)
+   - ✅ ADDED: `caster_bio` (required field)
+   - ✅ CHANGED: `voice_file` → `voice_provider` + `voice_id` (supports multiple TTS providers)
+   - ✅ ADDED: `voice_speed`, `voice_pitch` for fine-grained voice control
+
+2. **RSS Sources Table**:
+   - ❌ REMOVED: `podcast_id` foreign key
+   - ✅ ADDED: Junction table `podcast_rss_sources` for many-to-many relationship
+   - ✅ CHANGED: Column names (`name` → `rss_name`, `url` → `feed_url`, `category` → `rss_areas`)
+   - ✅ CHANGED: `rss_areas` is now an ARRAY instead of single string
+
+3. **LLM Configurations Table**:
+   - ✅ CHANGED: Column names (`name` → `config_name`, `provider` → `provider_name`)
+   - ❌ REMOVED: `api_key` field (security: moved to environment variables)
+   - ❌ REMOVED: `frequency_penalty`, `presence_penalty` (moved to optional configs)
+
+4. **Podcasts Table**:
+   - ✅ CHANGED: `topic_keywords` ARRAY → `topic_focus` TEXT (simplified)
+   - ❌ REMOVED: `episode_duration_min`, `episode_duration_max`
+   - ✅ ADDED: `target_duration_minutes` (single target instead of range)
+   - ✅ ADDED: `eligible_host_casters`, `eligible_guest_casters` arrays
+
+5. **Episode Segments Table**:
+   - ✅ ADDED: `participating_casters` array (deprecated - use junction table)
+   - ✅ ADDED: Junction table `episode_segment_casters` for proper many-to-many relationship
+   - ✅ ADDED: `llm_attempts`, `llm_cost` for generation tracking
+
+### Sequence Naming Convention
+
+All sequences follow the pattern: `tablename_columnname_seq`
+
+Examples:
+- `podcasts_podcast_id_seq` (NOT `podcasts_id_seq`)
+- `casters_caster_id_seq` (NOT `casters_id_seq`)
+- `llm_configurations_llm_config_id_seq` (NOT `llm_configurations_id_seq`)
+
+---
+
+## Migration Status
+
+**Current Revision**: `962d5e257b03` (Initial schema with 38 tables)
+**Migration Status**: ✅ Complete
+**Schema Sync**: ✅ Documentation aligned with database
+
+To check current migration status:
+```bash
+alembic current
+alembic history
+```
+
+To apply migrations:
+```bash
+cd backend
+alembic upgrade head
+```
+
+---
+
+## Related Documentation
+
+- **Alembic Migrations**: `backend/alembic/versions/`
+- **Seed Data**: `database/seed/seed_data.sql`
+- **Setup Guide**: `SETUP_VENV.md`, `INSTALL.md`
+- **Architecture**: `docs/architecture.md`
+- **API Design**: `docs/api-design.md`
+
+---
+
+**Document End**

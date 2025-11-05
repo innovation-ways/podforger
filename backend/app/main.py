@@ -1,0 +1,121 @@
+"""
+PodForger FastAPI application entry point.
+
+This is the main application file that initializes FastAPI and configures middleware.
+"""
+
+from contextlib import asynccontextmanager
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.core.config import settings
+from app.middleware.request_tracing import RequestTracingMiddleware
+from app.api.routes import auth, users
+from app.api.v1 import audio, rss_sources, casters, llm_configs, podcasts, articles, episodes, topics, podcast_schedules, admin_schedules, public_podcasts, user_podcasts, caster_references, user_profile, content_areas, podcasts_f004
+from app.api.v1.admin import rss_sources as admin_rss, casters as admin_casters, llm_configs as admin_llm, users as admin_users, podcasts as admin_podcasts, episodes as admin_episodes
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """
+    Lifespan context manager for application startup and shutdown.
+    Replaces deprecated on_event handlers.
+    """
+    # Startup: Initialize structured logging
+    from app.core.logging import configure_logging, get_logger
+
+    # Configure logging based on environment
+    environment = settings.ENVIRONMENT.lower()
+    if environment not in ("development", "production"):
+        environment = "production"  # Default to production for safety
+
+    configure_logging(environment)
+
+    # Log startup event
+    logger = get_logger(__name__)
+    logger.info(
+        "application_started",
+        app_name=settings.APP_NAME,
+        environment=settings.ENVIRONMENT,
+        debug_mode=settings.DEBUG
+    )
+
+    yield  # Application is running
+
+    # Shutdown: Add cleanup logic here if needed in future
+    logger.info("application_shutdown", app_name=settings.APP_NAME)
+
+
+# Create FastAPI application with lifespan handler
+app = FastAPI(
+    title=settings.APP_NAME,
+    description="AI-powered news podcast generation platform",
+    version="0.1.0",
+    debug=settings.DEBUG,
+    lifespan=lifespan,
+    redirect_slashes=False,  # Disable automatic redirects to prevent CORS issues
+)
+
+# Configure request tracing middleware (must be added before CORS)
+app.add_middleware(RequestTracingMiddleware)
+
+# Configure CORS
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins_list,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Include routers
+app.include_router(auth.router)
+app.include_router(users.router)
+app.include_router(audio.router, prefix="/api/v1")
+app.include_router(rss_sources.router)
+app.include_router(casters.router)
+app.include_router(llm_configs.router, prefix="/api/v1")
+app.include_router(podcasts.router)
+app.include_router(podcast_schedules.router)
+app.include_router(admin_schedules.router)
+app.include_router(articles.router)
+app.include_router(episodes.router, prefix="/api/v1")
+app.include_router(topics.router)
+app.include_router(public_podcasts.router)
+app.include_router(user_podcasts.router)
+app.include_router(user_podcasts.dashboard_router)
+app.include_router(caster_references.router)
+app.include_router(user_profile.router)
+app.include_router(content_areas.router, prefix="/api/v1")
+app.include_router(podcasts_f004.router, prefix="/api/v1/f004")
+
+# Admin interface routers (React-Admin)
+app.include_router(admin_rss.router)
+app.include_router(admin_casters.router)
+app.include_router(admin_llm.router)
+app.include_router(admin_users.router)
+app.include_router(admin_podcasts.router)
+app.include_router(admin_episodes.router)
+
+
+@app.get("/")
+async def root() -> dict[str, str]:
+    """Root endpoint - health check."""
+    return {"message": "PodForger API is running", "version": "0.1.0"}
+
+
+@app.get("/health")
+async def health_check() -> dict[str, str]:
+    """Health check endpoint for monitoring."""
+    return {"status": "healthy"}
+
+
+@app.get("/metrics")
+async def metrics():
+    """Metrics endpoint for Prometheus scraping."""
+    from prometheus_client import generate_latest, CONTENT_TYPE_LATEST
+    from fastapi.responses import Response
+
+    # Generate Prometheus metrics in text format
+    metrics_output = generate_latest()
+    return Response(content=metrics_output, media_type=CONTENT_TYPE_LATEST)

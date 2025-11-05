@@ -1,0 +1,311 @@
+"""
+Caster Service for managing podcast casters (hosts/guests).
+
+Handles CRUD operations with voice file management and personality traits.
+"""
+
+from typing import Any, Dict, List, Optional
+
+import structlog
+from fastapi import UploadFile
+from sqlalchemy import and_, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.caster import Caster
+from app.services.voice_file_service import VoiceFileService
+
+logger = structlog.get_logger()
+
+
+class CasterService:
+    """
+    Service for caster management.
+
+    Features:
+    - CRUD operations with voice file upload
+    - Personality traits management (JSON)
+    - Role validation (host/guest)
+    - Language code validation
+    - Soft delete (is_active flag)
+    - Pagination and filtering
+    """
+
+    def __init__(self, session: AsyncSession, voice_service: VoiceFileService) -> None:
+        """
+        Initialize CasterService.
+
+        Args:
+            session: Async SQLAlchemy session
+            voice_service: Voice file service for upload/delete operations
+        """
+        self.session = session
+        self.voice_service = voice_service
+
+    async def create_caster(
+        self,
+        caster_name: str,
+        caster_bio: str,
+        role: str,
+        voice_file: UploadFile,
+        language_code: str = "en",
+        personality_traits: Optional[dict] = None,
+        expertise_areas: Optional[List[str]] = None,
+    ) -> Caster:
+        """
+        Create caster with voice file upload.
+
+        Args:
+            caster_name: Name of the caster
+            caster_bio: Biography
+            role: 'host' or 'guest'
+            voice_file: WAV voice file
+            language_code: ISO 639-1 code (e.g., 'en', 'es')
+            personality_traits: JSON personality traits
+            expertise_areas: List of expertise areas
+
+        Returns:
+            Created Caster
+
+        Raises:
+            ValueError: Invalid role, language code, or voice file
+        """
+        # Validate role
+        if role not in ("host", "guest"):
+            logger.warning("invalid_caster_role", role=role, caster_name=caster_name)
+            raise ValueError(f"Invalid role: {role}. Must be 'host' or 'guest'")
+
+        # Validate language code (2-letter ISO 639-1)
+        if not (isinstance(language_code, str) and len(language_code) == 2):
+            logger.warning(
+                "invalid_language_code", language_code=language_code, caster_name=caster_name
+            )
+            raise ValueError(
+                f"Invalid language code: {language_code}. "
+                "Must be 2-letter ISO 639-1 code (e.g., 'en', 'es')"
+            )
+
+        # Upload voice file
+        voice_filename = await self.voice_service.upload_voice_file(voice_file, caster_name)
+
+        # Create caster
+        caster = Caster(
+            caster_name=caster_name,
+            caster_bio=caster_bio,
+            role=role,
+            voice_file=voice_filename,
+            language_code=language_code,
+            personality_traits=str(personality_traits or {}),  # Store as Text
+            expertise_areas=expertise_areas or [],
+            is_active=True,
+        )
+
+        self.session.add(caster)
+        await self.session.commit()
+        await self.session.refresh(caster)
+
+        logger.info(
+            "caster_created",
+            caster_id=caster.caster_id,
+            caster_name=caster_name,
+            role=role,
+            voice_file=voice_filename,
+        )
+
+        return caster
+
+    async def get_caster(self, caster_id: int) -> Optional[Caster]:
+        """
+        Get caster by ID.
+
+        Args:
+            caster_id: Caster ID
+
+        Returns:
+            Caster or None if not found
+        """
+        result = await self.session.execute(select(Caster).where(Caster.caster_id == caster_id))
+        return result.scalar_one_or_none()
+
+    async def update_caster(
+        self,
+        caster_id: int,
+        caster_name: Optional[str] = None,
+        caster_bio: Optional[str] = None,
+        role: Optional[str] = None,
+        voice_file: Optional[UploadFile] = None,
+        language_code: Optional[str] = None,
+        personality_traits: Optional[dict] = None,
+        expertise_areas: Optional[List[str]] = None,
+    ) -> Caster:
+        """
+        Update caster with optional voice file replacement.
+
+        Args:
+            caster_id: Caster ID
+            caster_name: New name (optional)
+            caster_bio: New bio (optional)
+            role: New role (optional)
+            voice_file: New voice file (optional)
+            language_code: New language code (optional)
+            personality_traits: New personality traits (optional)
+            expertise_areas: New expertise areas (optional)
+
+        Returns:
+            Updated Caster
+
+        Raises:
+            ValueError: Caster not found or invalid data
+        """
+        caster = await self.get_caster(caster_id)
+        if not caster:
+            raise ValueError(f"Caster {caster_id} not found")
+
+        # Update fields with validation
+        if caster_name is not None:
+            caster.caster_name = caster_name
+
+        if caster_bio is not None:
+            caster.caster_bio = caster_bio
+
+        if role is not None:
+            if role not in ("host", "guest"):
+                raise ValueError(f"Invalid role: {role}. Must be 'host' or 'guest'")
+            caster.role = role
+
+        if language_code is not None:
+            if not (isinstance(language_code, str) and len(language_code) == 2):
+                raise ValueError(
+                    f"Invalid language code: {language_code}. " "Must be 2-letter ISO 639-1 code"
+                )
+            caster.language_code = language_code
+
+        if personality_traits is not None:
+            caster.personality_traits = str(personality_traits)
+
+        if expertise_areas is not None:
+            caster.expertise_areas = expertise_areas
+
+        # Replace voice file if provided
+        if voice_file is not None:
+            # Delete old voice file
+            if caster.voice_file:
+                try:
+                    await self.voice_service.delete_voice_file(caster.voice_file)
+                except Exception as e:
+                    logger.warning(
+                        "old_voice_file_delete_failed",
+                        caster_id=caster_id,
+                        voice_file=caster.voice_file,
+                        error=str(e),
+                    )
+
+            # Upload new voice file
+            new_voice_filename = await self.voice_service.upload_voice_file(
+                voice_file, caster.caster_name
+            )
+            caster.voice_file = new_voice_filename
+
+        await self.session.commit()
+        await self.session.refresh(caster)
+
+        logger.info("caster_updated", caster_id=caster_id)
+        return caster
+
+    async def delete_caster(self, caster_id: int) -> None:
+        """
+        Soft delete caster (set is_active=false).
+
+        Note: Voice file is NOT deleted to preserve historical data
+
+        Args:
+            caster_id: Caster ID
+
+        Raises:
+            ValueError: Caster not found
+        """
+        caster = await self.get_caster(caster_id)
+        if not caster:
+            raise ValueError(f"Caster {caster_id} not found")
+
+        caster.is_active = False
+        await self.session.commit()
+
+        logger.info("caster_deleted", caster_id=caster_id)
+
+    async def list_casters(
+        self,
+        page: int = 1,
+        page_size: int = 20,
+        is_active: Optional[bool] = None,
+        role: Optional[str] = None,
+        language_code: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """
+        List casters with pagination and filtering.
+
+        Args:
+            page: Page number (1-indexed)
+            page_size: Number of items per page
+            is_active: Filter by active status
+            role: Filter by role ('host' or 'guest')
+            language_code: Filter by language code
+
+        Returns:
+            Dictionary with items, total_count, page, page_size
+
+        Raises:
+            ValueError: Invalid role filter
+        """
+        # Build query
+        query = select(Caster)
+        filters = []
+
+        # Filter by active status
+        if is_active is not None:
+            filters.append(Caster.is_active == is_active)
+
+        # Filter by role
+        if role is not None:
+            if role not in ("host", "guest"):
+                raise ValueError(f"Invalid role filter: {role}. Must be 'host' or 'guest'")
+            filters.append(Caster.role == role)
+
+        # Filter by language
+        if language_code is not None:
+            filters.append(Caster.language_code == language_code)
+
+        if filters:
+            query = query.where(and_(*filters))
+
+        # Get total count
+        count_query = select(func.count()).select_from(Caster)
+        if filters:
+            count_query = count_query.where(and_(*filters))
+
+        total_count_result = await self.session.execute(count_query)
+        total_count = total_count_result.scalar()
+
+        # Apply pagination
+        offset = (page - 1) * page_size
+        query = query.offset(offset).limit(page_size)
+
+        # Execute query
+        result = await self.session.execute(query)
+        items = list(result.scalars().all())
+
+        logger.info(
+            "casters_listed",
+            page=page,
+            page_size=page_size,
+            total_count=total_count,
+            is_active=is_active,
+            role=role,
+            language_code=language_code,
+        )
+
+        return {
+            "items": items,
+            "total_count": total_count,
+            "page": page,
+            "page_size": page_size,
+        }

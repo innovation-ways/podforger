@@ -1,0 +1,176 @@
+# Docker Compose configuration for TTS Service (Development)
+# DD-16: Includes both API service and async job worker
+
+services:
+  tts-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        BUILDKIT_INLINE_CACHE: 1
+        # Set to "true" for production builds with 16GB+ RAM
+        # Development default: "false" to avoid compilation errors
+        INSTALL_FLASH_ATTN: ${INSTALL_FLASH_ATTN:-false}
+      shm_size: '2gb'
+    container_name: podforger-tts-api
+    restart: unless-stopped
+
+    # NVIDIA GPU runtime
+    runtime: nvidia
+
+    # Load environment variables from .env file
+    env_file:
+      - .env
+
+    # Override environment variables for development
+    environment:
+      # Use host.docker.internal for accessing host PostgreSQL in development
+      DATABASE_URL: ${DATABASE_URL:-postgresql://podforger:dev_password@host.docker.internal:5432/podforger}
+
+    # API server command
+    command: python -m tts_service.api_server
+
+    # Expose API port
+    ports:
+      - "5000:5000"
+
+    volumes:
+      # Mount VibeVoice models
+      - ./models:/models:ro
+
+      # Mount voice samples
+      - ./voices:/voices:ro
+
+      # Mount output directory (SHARED with worker)
+      - ./output:/output
+
+      # Mount source code for development (hot reload)
+      # COMMENTED OUT: Mounting local directory overwrites /app/tts_service structure
+      # - .:/app
+
+    # GPU access and resource limits
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 4G
+        reservations:
+          cpus: '1'
+          memory: 2G
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+    # Health check
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+    # Network configuration (bridge mode for better isolation)
+    networks:
+      - podforger-network
+
+    # Logging configuration
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+        compress: "true"
+
+  # DD-16: TTS Job Worker - processes async TTS jobs from database queue
+  tts-job-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        BUILDKIT_INLINE_CACHE: 1
+        # Set to "true" for production builds with 16GB+ RAM
+        # Development default: "false" to avoid compilation errors
+        INSTALL_FLASH_ATTN: ${INSTALL_FLASH_ATTN:-false}
+      shm_size: '2gb'
+    container_name: podforger-tts-worker
+    restart: unless-stopped
+
+    # NVIDIA GPU runtime
+    runtime: nvidia
+
+    # Load environment variables from .env file
+    env_file:
+      - .env
+
+    # Override environment variables for development
+    environment:
+      # Use host.docker.internal for accessing host PostgreSQL in development
+      DATABASE_URL: ${DATABASE_URL:-postgresql://podforger:dev_password@host.docker.internal:5432/podforger}
+
+      # Worker-specific settings
+      POLL_INTERVAL_SECONDS: ${POLL_INTERVAL_SECONDS:-5}
+      MAX_RETRIES: ${MAX_RETRIES:-3}
+
+    # Worker command
+    command: python -m tts_service.worker.tts_job_worker
+
+    volumes:
+      # Mount VibeVoice models
+      - ./models:/models:ro
+
+      # Mount voice samples
+      - ./voices:/voices:ro
+
+      # Mount output directory (SHARED with API service)
+      - ./output:/output
+
+      # Mount source code for development (hot reload)
+      # COMMENTED OUT: Mounting local directory overwrites /app/tts_service structure
+      # - .:/app
+
+    # GPU access and resource limits
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 4G
+        reservations:
+          cpus: '1'
+          memory: 2G
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+    # Health check (checks if worker process is running and can connect to DB)
+    healthcheck:
+      test: ["CMD", "python", "-c", "import psycopg2; conn = psycopg2.connect('${DATABASE_URL}'); conn.close()"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+    # Network configuration (bridge mode for better isolation)
+    networks:
+      - podforger-network
+
+    # Dependencies
+    depends_on:
+      - tts-service
+
+    # Logging configuration
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+        compress: "true"
+
+# Network definition
+# Use the external network created by backend/docker-compose.yml
+# This ensures TTS service can communicate with backend services
+networks:
+  podforger-network:
+    external: true
+    name: backend_podforger-network

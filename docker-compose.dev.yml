@@ -1,0 +1,461 @@
+# PodForger Development Environment - Unified Docker Compose
+#
+# This configuration brings together all services (frontend, backend, TTS)
+# while maintaining separation to match production architecture.
+#
+# Network Architecture:
+# - All services on shared 'podforger-network' bridge network
+# - Services communicate via container names (e.g., http://api:8000)
+# - Frontend exposed on :3000, Backend on :8000, TTS on :5000
+#
+# Usage:
+#   docker-compose -f docker-compose.dev.yml up -d
+#   docker-compose -f docker-compose.dev.yml down
+
+services:
+  # ==================== DATABASE LAYER ====================
+
+  # PostgreSQL - Main Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: podforger-postgres
+    environment:
+      POSTGRES_USER: podforger
+      POSTGRES_PASSWORD: podforger_dev
+      POSTGRES_DB: podforger
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U podforger"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - podforger-network
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+        compress: "true"
+
+  # PostgreSQL Test - Test Database
+  postgres-test:
+    image: postgres:15-alpine
+    container_name: podforger-postgres-test
+    environment:
+      POSTGRES_USER: podforger
+      POSTGRES_PASSWORD: test
+      POSTGRES_DB: podforger_test
+    ports:
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U podforger"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    tmpfs:
+      - /var/lib/postgresql/data
+    networks:
+      - podforger-network
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+        compress: "true"
+
+  # MinIO - S3-compatible storage for audio files
+  minio:
+    image: minio/minio:latest
+    container_name: podforger-minio
+    ports:
+      - "9000:9000"      # API
+      - "9001:9001"      # Console
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    volumes:
+      - minio_data:/data
+    command: server /data --console-address ":9001"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+    networks:
+      - podforger-network
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+        compress: "true"
+
+  # ==================== BACKEND SERVICES ====================
+
+  # FastAPI Backend - Main API
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: podforger-api
+    environment:
+      # Database - use container name 'postgres'
+      DATABASE_URL: postgresql+asyncpg://podforger:podforger_dev@postgres:5432/podforger
+
+      # API Configuration
+      APP_NAME: "PodForger API"
+      DEBUG: "true"
+      ENVIRONMENT: "development"
+
+      # External services (host machine)
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+
+      # TTS Service - use container name 'tts-api'
+      AUDIO_API_URL: http://tts-api:5000
+
+      # MinIO - use container name 'minio'
+      S3_ENDPOINT_URL: http://minio:9000
+      S3_ACCESS_KEY: minioadmin
+      S3_SECRET_KEY: minioadmin
+      S3_BUCKET_NAME: podcast-audio
+      S3_REGION: us-east-1
+
+      # Optional services
+      TAVILY_API_KEY: ${TAVILY_API_KEY:-}
+      LANGFUSE_URL: ${LANGFUSE_URL:-http://localhost:3000}
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+
+      # Email alerts (disabled in dev)
+      ENABLE_EMAIL_ALERTS: "false"
+
+      # CORS - Allow both localhost (browser) and container name (SSR)
+      # Include 127.0.0.1 as browsers may use it instead of localhost
+      CORS_ORIGINS: "http://localhost:3000,http://127.0.0.1:3000,http://frontend:3000,http://localhost:8000,http://127.0.0.1:8000"
+
+      # JWT
+      SECRET_KEY: ${SECRET_KEY:-dev-secret-key-change-in-production}
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend/app:/app/app
+      - ./backend/alembic:/app/alembic
+      - ./backend/tests:/app/tests
+      - audio_files:/app/audio_files
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - podforger-network
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+        compress: "true"
+
+  # Background Worker - Database-backed task queue
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: podforger-worker
+    environment:
+      # Database - use container name 'postgres'
+      DATABASE_URL: postgresql+asyncpg://podforger:podforger_dev@postgres:5432/podforger
+
+      # External services
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+
+      # TTS Service - use container name 'tts-api'
+      AUDIO_API_URL: http://tts-api:5000
+
+      # MinIO - use container name 'minio'
+      S3_ENDPOINT_URL: http://minio:9000
+      S3_ACCESS_KEY: minioadmin
+      S3_SECRET_KEY: minioadmin
+      S3_BUCKET_NAME: podcast-audio
+      S3_REGION: us-east-1
+
+      # Optional services
+      TAVILY_API_KEY: ${TAVILY_API_KEY:-}
+      LANGFUSE_URL: ${LANGFUSE_URL:-http://localhost:3000}
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+
+      # Email alerts (disabled in dev)
+      ENABLE_EMAIL_ALERTS: "false"
+    volumes:
+      - ./backend/app:/app/app
+      - audio_files:/app/audio_files
+    depends_on:
+      postgres:
+        condition: service_healthy
+      tts-api:
+        condition: service_healthy
+    networks:
+      - podforger-network
+    command: python -m app.workers.queue_worker
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+        compress: "true"
+
+  # Scheduler Daemon - DD-15 Task Scheduling System
+  scheduler:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: podforger-scheduler
+    environment:
+      DATABASE_URL: postgresql+asyncpg://podforger:podforger_dev@postgres:5432/podforger
+      POLL_INTERVAL: ${SCHEDULER_POLL_INTERVAL:-60}
+      ENVIRONMENT: "development"
+    volumes:
+      - ./backend/app:/app/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - podforger-network
+    command: python -m app.workers.scheduler_daemon
+    healthcheck:
+      test: ["CMD-SHELL", "ps aux | grep scheduler_daemon | grep -v grep || exit 1"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+        compress: "true"
+
+  # ==================== TTS SERVICES ====================
+
+  # TTS API Service - DD-16 Async TTS Architecture
+  tts-api:
+    build:
+      context: ./tts_service
+      dockerfile: Dockerfile
+      args:
+        INSTALL_FLASH_ATTN: ${INSTALL_FLASH_ATTN:-false}
+      shm_size: '2gb'
+    container_name: podforger-tts-api
+    restart: unless-stopped
+    runtime: nvidia
+    environment:
+      # Database - use container name 'postgres'
+      DATABASE_URL: postgresql://podforger:podforger_dev@postgres:5432/podforger
+
+      # TTS Configuration - Settings.py required fields
+      MODELS_DIR: /models/vibevoice-1.5b
+      VOICES_DIR: /voices
+      MODEL_PATH: /models/vibevoice-1.5b
+      VOICE_SAMPLES_PATH: /voices
+      OUTPUT_PATH: /output
+
+      # API Configuration
+      HOST: 0.0.0.0
+      PORT: 5000
+      WORKERS: 1
+    command: python -m tts_service.api_server
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./tts_service/models:/models:ro
+      - ./tts_service/voices:/voices:ro
+      - ./tts_service/output:/output
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 4G
+        reservations:
+          cpus: '1'
+          memory: 2G
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    networks:
+      - podforger-network
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+        compress: "true"
+
+  # TTS Job Worker - DD-16 Async TTS Job Processing
+  tts-worker:
+    build:
+      context: ./tts_service
+      dockerfile: Dockerfile
+      args:
+        INSTALL_FLASH_ATTN: ${INSTALL_FLASH_ATTN:-false}
+      shm_size: '2gb'
+    container_name: podforger-tts-worker
+    restart: unless-stopped
+    runtime: nvidia
+    environment:
+      # Database - use container name 'postgres'
+      DATABASE_URL: postgresql://podforger:podforger_dev@postgres:5432/podforger
+
+      # TTS Configuration - Settings.py required fields
+      MODELS_DIR: /models/vibevoice-1.5b
+      VOICES_DIR: /voices
+      MODEL_PATH: /models/vibevoice-1.5b
+      VOICE_SAMPLES_PATH: /voices
+      OUTPUT_PATH: /output
+
+      # Worker Configuration
+      POLL_INTERVAL_SECONDS: ${POLL_INTERVAL_SECONDS:-5}
+      MAX_RETRIES: ${MAX_RETRIES:-3}
+    command: python -m tts_service.worker.tts_job_worker
+    volumes:
+      - ./tts_service/models:/models:ro
+      - ./tts_service/voices:/voices:ro
+      - ./tts_service/output:/output
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 4G
+        reservations:
+          cpus: '1'
+          memory: 2G
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      tts-api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import psycopg2; conn = psycopg2.connect('postgresql://podforger:podforger_dev@postgres:5432/podforger'); conn.close()"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    networks:
+      - podforger-network
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+        compress: "true"
+
+  # ==================== FRONTEND ====================
+
+  # Next.js Frontend
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.dev
+    container_name: podforger-frontend
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=development
+      # Runtime variable for server-side rendering
+      # For SSR: use container name 'api'
+      - API_URL=http://api:8000/api/v1
+      # Client-side variable (browser uses localhost)
+      - NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1
+      - NEXT_PUBLIC_AUTH_URL=http://localhost:8000
+    volumes:
+      # Mount source for hot reload in development
+      - ./frontend:/app
+      # Use named volume to preserve node_modules from image
+      - frontend_node_modules:/app/node_modules
+      - frontend_next:/app/.next
+    command: npm run dev
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - podforger-network
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+        compress: "true"
+
+  # ==================== OBSERVABILITY ====================
+
+  # Dozzle - Real-time Docker log viewer
+  dozzle:
+    image: amir20/dozzle:latest
+    container_name: podforger-dozzle
+    ports:
+      - "8888:8080"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    environment:
+      DOZZLE_LEVEL: info
+      DOZZLE_TAILSIZE: 300
+      DOZZLE_FILTER: "name=podforger-*"
+    networks:
+      - podforger-network
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8080"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+        compress: "true"
+
+# ==================== VOLUMES ====================
+
+volumes:
+  postgres_data:
+    driver: local
+  minio_data:
+    driver: local
+  audio_files:
+    driver: local
+  frontend_node_modules:
+    driver: local
+  frontend_next:
+    driver: local
+
+# ==================== NETWORKS ====================
+
+networks:
+  podforger-network:
+    driver: bridge
+    name: podforger-network

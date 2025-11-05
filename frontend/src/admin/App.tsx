@@ -1,0 +1,87 @@
+/**
+ * React-Admin Main Application
+ * Configured with all PodForger admin resources
+ */
+
+'use client';
+
+import { Admin, Resource } from 'react-admin';
+import { dataProvider } from './dataProvider';
+import { authProvider } from './authProvider';
+import { theme } from './theme';
+
+// Resource components
+import { RSSSourceList, RSSSourceCreate, RSSSourceEdit, RSSSourceShow } from './resources/rssSources';
+import { CasterList, CasterCreate, CasterEdit, CasterShow } from './resources/casters';
+import { LLMConfigList, LLMConfigCreate, LLMConfigEdit, LLMConfigShow } from './resources/llmConfigs';
+import { UserList, UserCreate, UserEdit, UserShow } from './resources/users';
+import { PodcastList, PodcastShow } from './resources/podcasts';
+import { EpisodeList, EpisodeShow } from './resources/episodes';
+
+// Icons
+import RssIcon from '@mui/icons-material/RssFeed';
+import PeopleIcon from '@mui/icons-material/People';
+import SettingsIcon from '@mui/icons-material/Settings';
+import PersonIcon from '@mui/icons-material/Person';
+import PodcastIcon from '@mui/icons-material/Podcasts';
+import MovieIcon from '@mui/icons-material/Movie';
+
+export const AdminApp = () => (
+  <Admin
+    dataProvider={dataProvider}
+    authProvider={authProvider}
+    theme={theme}
+    requireAuth
+  >
+    <Resource
+      name="rss-sources"
+      list={RSSSourceList}
+      create={RSSSourceCreate}
+      edit={RSSSourceEdit}
+      show={RSSSourceShow}
+      icon={RssIcon}
+      options={{ label: 'RSS Sources' }}
+    />
+    <Resource
+      name="casters"
+      list={CasterList}
+      create={CasterCreate}
+      edit={CasterEdit}
+      show={CasterShow}
+      icon={PeopleIcon}
+      options={{ label: 'Casters' }}
+    />
+    <Resource
+      name="llm-configs"
+      list={LLMConfigList}
+      create={LLMConfigCreate}
+      edit={LLMConfigEdit}
+      show={LLMConfigShow}
+      icon={SettingsIcon}
+      options={{ label: 'LLM Configurations' }}
+    />
+    <Resource
+      name="users"
+      list={UserList}
+      create={UserCreate}
+      edit={UserEdit}
+      show={UserShow}
+      icon={PersonIcon}
+      options={{ label: 'Users' }}
+    />
+    <Resource
+      name="podcasts"
+      list={PodcastList}
+      show={PodcastShow}
+      icon={PodcastIcon}
+      options={{ label: 'Podcasts' }}
+    />
+    <Resource
+      name="episodes"
+      list={EpisodeList}
+      show={EpisodeShow}
+      icon={MovieIcon}
+      options={{ label: 'Episodes' }}
+    />
+  </Admin>
+);

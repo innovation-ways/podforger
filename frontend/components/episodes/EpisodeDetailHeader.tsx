@@ -1,0 +1,121 @@
+/**
+ * Episode Detail Header Component
+ * Displays episode number, title, status, and action buttons
+ */
+
+'use client';
+
+import { Download, Share2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { useMockRetryEpisode } from '@/lib/mock-data/episodes';
+import { ShareButton } from '@/components/shared/ShareButton';
+import type { EpisodeDetail } from '@/lib/types/episode';
+import {
+  formatEpisodeStatus,
+  getEpisodeStatusColor,
+  formatDuration,
+} from '@/lib/types/episode';
+
+interface EpisodeDetailHeaderProps {
+  episode: EpisodeDetail;
+}
+
+export function EpisodeDetailHeader({ episode }: EpisodeDetailHeaderProps) {
+  const { mutate: retryEpisode, isLoading: isRetrying } = useMockRetryEpisode();
+
+  const handleDownload = () => {
+    if (!episode.audio_url) return;
+
+    // Trigger download
+    const link = document.createElement('a');
+    link.href = episode.audio_url;
+    link.download = `${episode.title}.mp3`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const handleRetry = () => {
+    retryEpisode(episode.episode_id);
+  };
+
+  const statusColor = getEpisodeStatusColor(episode.status);
+  const statusLabel = formatEpisodeStatus(episode.status);
+
+  return (
+    <div data-testid="episode-detail-header" className="mb-8">
+      {/* Episode Number and Status */}
+      <div className="flex items-center gap-3 mb-2">
+        <span className="text-sm text-muted-foreground">
+          Episode {episode.episode_number}
+        </span>
+        <Badge
+          data-testid="episode-status-badge"
+          className={`
+            ${statusColor === 'green' ? 'bg-green-500/10 text-green-500 hover:bg-green-500/20' : ''}
+            ${statusColor === 'blue' ? 'bg-blue-500/10 text-blue-500 hover:bg-blue-500/20' : ''}
+            ${statusColor === 'red' ? 'bg-red-500/10 text-red-500 hover:bg-red-500/20' : ''}
+            ${statusColor === 'gray' ? 'bg-gray-500/10 text-gray-500 hover:bg-gray-500/20' : ''}
+          `}
+        >
+          {statusLabel}
+        </Badge>
+      </div>
+
+      {/* Episode Title */}
+      <h1 className="text-4xl font-bold mb-4">{episode.title}</h1>
+
+      {/* Episode Metadata */}
+      <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground mb-6">
+        {episode.publish_date && (
+          <span>
+            Published:{' '}
+            {new Date(episode.publish_date).toLocaleDateString('en-US', {
+              year: 'numeric',
+              month: 'short',
+              day: 'numeric',
+            })}
+          </span>
+        )}
+        {episode.duration_seconds && (
+          <span>Duration: {formatDuration(episode.duration_seconds)}</span>
+        )}
+      </div>
+
+      {/* Action Buttons */}
+      <div className="flex flex-wrap gap-3">
+        {/* Download Button */}
+        {episode.audio_url && (
+          <Button
+            data-testid="download-button"
+            onClick={handleDownload}
+            variant="outline"
+            disabled={!episode.audio_url}
+          >
+            <Download className="w-4 h-4 mr-2" />
+            Download
+          </Button>
+        )}
+
+        {/* Share Button */}
+        <ShareButton
+          title={episode.title}
+          url={typeof window !== 'undefined' ? window.location.href : ''}
+        />
+
+        {/* Retry Button (for failed episodes) */}
+        {episode.status === 'failed' && (
+          <Button
+            data-testid="retry-button"
+            onClick={handleRetry}
+            disabled={isRetrying}
+            variant="default"
+          >
+            {isRetrying ? 'Retrying...' : 'Retry Generation'}
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}

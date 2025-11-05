@@ -1,0 +1,308 @@
+/**
+ * Step 5: Review & Submit - Review all data and submit
+ */
+
+'use client';
+
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
+import { Separator } from '@/components/ui/separator';
+import { useCreatePodcast, useUploadCoverImage } from '@/lib/hooks/usePodcasts';
+import { useCasters } from '@/lib/hooks/useCasters';
+import { useContentAreas } from '@/lib/hooks/useContentAreas';
+import { WizardFormData, PodcastCreateRequest, LANGUAGE_OPTIONS, DAY_OF_WEEK_OPTIONS } from '@/lib/types/podcast';
+import { Loader2, Edit, CheckCircle } from 'lucide-react';
+import { toast } from 'sonner';
+import { useRouter } from 'next/navigation';
+
+interface ReviewStepProps {
+  data: WizardFormData;
+  onEditStep: (step: 1 | 2 | 3 | 4 | 5) => void;
+}
+
+export function ReviewStep({ data, onEditStep }: ReviewStepProps) {
+  const router = useRouter();
+  const createMutation = useCreatePodcast();
+  const uploadMutation = useUploadCoverImage();
+  const { data: casters } = useCasters();
+  const { data: contentAreas } = useContentAreas();
+
+  const isSubmitting = createMutation.isPending || uploadMutation.isPending;
+
+  const languageLabel = LANGUAGE_OPTIONS.find(opt => opt.value === data.language)?.label || data.language;
+
+  const handleCreatePodcast = async () => {
+    try {
+      let coverImageUrl = data.coverImageUrl;
+
+      // Upload cover image first if exists
+      if (data.coverImageFile) {
+        const uploadResult = await uploadMutation.mutateAsync(data.coverImageFile);
+        coverImageUrl = uploadResult.url;
+      }
+
+      // Prepare podcast data
+      const podcastData: PodcastCreateRequest = {
+        title: data.title,
+        description: data.description,
+        language: data.language,
+        coverImageUrl,
+        targetDurationMinutes: data.targetDurationMinutes,
+        segmentMix: data.segmentMix,
+        episodeFrequency: data.episodeFrequency,
+        publicationSchedule: data.publicationSchedule,
+        hostCasterId: data.hostCasterId!,
+        guestCasterIds: data.guestCasterIds,
+        contentAreaIds: data.contentAreaIds,
+        status: 'active',
+      };
+
+      await createMutation.mutateAsync(podcastData);
+
+      // Success - redirect to podcasts list
+      router.push('/podcasts');
+    } catch (error) {
+      // Error handling done in mutation callbacks
+      console.error('Failed to create podcast:', error);
+    }
+  };
+
+  const handleSaveAsDraft = async () => {
+    try {
+      let coverImageUrl = data.coverImageUrl;
+
+      // Upload cover image first if exists
+      if (data.coverImageFile) {
+        const uploadResult = await uploadMutation.mutateAsync(data.coverImageFile);
+        coverImageUrl = uploadResult.url;
+      }
+
+      // Prepare podcast data with draft status
+      const podcastData: PodcastCreateRequest = {
+        title: data.title,
+        description: data.description,
+        language: data.language,
+        coverImageUrl,
+        targetDurationMinutes: data.targetDurationMinutes,
+        segmentMix: data.segmentMix,
+        episodeFrequency: data.episodeFrequency,
+        publicationSchedule: data.publicationSchedule,
+        hostCasterId: data.hostCasterId!,
+        guestCasterIds: data.guestCasterIds,
+        contentAreaIds: data.contentAreaIds,
+        status: 'archived', // Using archived status for draft
+      };
+
+      await createMutation.mutateAsync(podcastData);
+
+      // Success - redirect to podcasts list
+      router.push('/podcasts');
+    } catch (error) {
+      console.error('Failed to save draft:', error);
+    }
+  };
+
+  // Get selected casters
+  const hostCaster = casters?.find(c => c.casterId === data.hostCasterId);
+  const guestCasters = casters?.filter(c => data.guestCasterIds.includes(c.casterId)) || [];
+
+  // Get selected content areas
+  const selectedContentAreas = contentAreas?.filter(ca => data.contentAreaIds.includes(ca.contentAreaId)) || [];
+
+  // Get day of week label
+  const dayOfWeekLabel = data.publicationSchedule?.dayOfWeek !== undefined
+    ? DAY_OF_WEEK_OPTIONS.find(d => d.value === data.publicationSchedule?.dayOfWeek)?.label
+    : null;
+
+  return (
+    <div className="space-y-6" data-testid="wizard-step-5">
+      <div>
+        <h3 className="text-lg font-semibold mb-2">Review Your Podcast</h3>
+        <p className="text-sm text-muted-foreground">
+          Review all information before creating your podcast. You can edit any section by clicking the Edit button.
+        </p>
+      </div>
+
+      {/* Section 1: Basic Info */}
+      <Card className="p-6">
+        <div className="flex items-start justify-between mb-4">
+          <h4 className="font-semibold">Basic Information</h4>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => onEditStep(1)}
+            data-testid="edit-basic-info"
+          >
+            <Edit className="w-4 h-4 mr-1" />
+            Edit
+          </Button>
+        </div>
+        <div className="space-y-3">
+          <div>
+            <span className="text-sm text-muted-foreground">Title:</span>
+            <p className="font-medium" data-testid="review-title">{data.title}</p>
+          </div>
+          <div>
+            <span className="text-sm text-muted-foreground">Description:</span>
+            <p className="text-sm" data-testid="review-description">{data.description}</p>
+          </div>
+          <div>
+            <span className="text-sm text-muted-foreground">Language:</span>
+            <p className="text-sm" data-testid="review-language">{languageLabel}</p>
+          </div>
+          {data.coverImagePreview && (
+            <div>
+              <span className="text-sm text-muted-foreground">Cover Image:</span>
+              <img
+                src={data.coverImagePreview}
+                alt="Cover preview"
+                className="w-32 h-32 rounded-lg border mt-2"
+                data-testid="review-cover-image"
+              />
+            </div>
+          )}
+        </div>
+      </Card>
+
+      {/* Section 2: Episode Configuration */}
+      <Card className="p-6">
+        <div className="flex items-start justify-between mb-4">
+          <h4 className="font-semibold">Episode Configuration</h4>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => onEditStep(2)}
+            data-testid="edit-episode-config"
+          >
+            <Edit className="w-4 h-4 mr-1" />
+            Edit
+          </Button>
+        </div>
+        <div className="space-y-3">
+          <div>
+            <span className="text-sm text-muted-foreground">Duration:</span>
+            <p className="text-sm" data-testid="review-duration">{data.targetDurationMinutes} minutes</p>
+          </div>
+          <div>
+            <span className="text-sm text-muted-foreground">Segments:</span>
+            <div className="flex flex-wrap gap-2 mt-1" data-testid="review-segments">
+              {data.segmentMix.includeIntro && <Badge variant="secondary">Intro</Badge>}
+              {data.segmentMix.includeNews && <Badge variant="secondary">News</Badge>}
+              {data.segmentMix.includeTopics && <Badge variant="secondary">Topics</Badge>}
+              {data.segmentMix.includeOutro && <Badge variant="secondary">Outro</Badge>}
+            </div>
+          </div>
+          <div>
+            <span className="text-sm text-muted-foreground">Frequency:</span>
+            <p className="text-sm capitalize" data-testid="review-frequency">{data.episodeFrequency}</p>
+          </div>
+          {data.episodeFrequency !== 'manual' && data.publicationSchedule && (
+            <div>
+              <span className="text-sm text-muted-foreground">Schedule:</span>
+              <p className="text-sm" data-testid="review-schedule">
+                {dayOfWeekLabel && `${dayOfWeekLabel}s at `}
+                {data.publicationSchedule.timeOfDay}
+              </p>
+            </div>
+          )}
+        </div>
+      </Card>
+
+      {/* Section 3: Casters */}
+      <Card className="p-6">
+        <div className="flex items-start justify-between mb-4">
+          <h4 className="font-semibold">Casters</h4>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => onEditStep(3)}
+            data-testid="edit-casters"
+          >
+            <Edit className="w-4 h-4 mr-1" />
+            Edit
+          </Button>
+        </div>
+        <div className="space-y-3">
+          <div>
+            <span className="text-sm text-muted-foreground">Host:</span>
+            <p className="text-sm" data-testid="review-host">
+              {hostCaster?.name || 'Not selected'}
+            </p>
+          </div>
+          {guestCasters.length > 0 && (
+            <div>
+              <span className="text-sm text-muted-foreground">Guests:</span>
+              <div className="flex flex-wrap gap-2 mt-1" data-testid="review-guests">
+                {guestCasters.map(guest => (
+                  <Badge key={guest.casterId} variant="outline">
+                    {guest.name}
+                  </Badge>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </Card>
+
+      {/* Section 4: Content Areas */}
+      <Card className="p-6">
+        <div className="flex items-start justify-between mb-4">
+          <h4 className="font-semibold">Content Areas</h4>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => onEditStep(4)}
+            data-testid="edit-content-areas"
+          >
+            <Edit className="w-4 h-4 mr-1" />
+            Edit
+          </Button>
+        </div>
+        <div>
+          <span className="text-sm text-muted-foreground">Selected Areas:</span>
+          <div className="flex flex-wrap gap-2 mt-2" data-testid="review-content-areas">
+            {selectedContentAreas.map(area => (
+              <Badge key={area.contentAreaId} variant="secondary">
+                {area.name}
+              </Badge>
+            ))}
+          </div>
+        </div>
+      </Card>
+
+      <Separator />
+
+      {/* Action Buttons */}
+      <div className="flex gap-3">
+        <Button
+          onClick={handleCreatePodcast}
+          disabled={isSubmitting}
+          className="flex-1"
+          data-testid="create-podcast-button"
+        >
+          {isSubmitting ? (
+            <>
+              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              Creating...
+            </>
+          ) : (
+            <>
+              <CheckCircle className="w-4 h-4 mr-2" />
+              Create Podcast
+            </>
+          )}
+        </Button>
+
+        <Button
+          variant="outline"
+          onClick={handleSaveAsDraft}
+          disabled={isSubmitting}
+          data-testid="save-draft-button"
+        >
+          Save as Draft
+        </Button>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,559 @@
+"""
+Podcast Management API endpoints (DD-11).
+
+Provides REST API for podcast CRUD operations with multi-user ownership support.
+Implements owner/editor/viewer roles via UserPodcast junction table.
+"""
+
+import structlog
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.api.dependencies import get_current_user
+from app.core.database import get_db
+from app.models.user import User
+from app.schemas.podcast import (
+    PodcastCreate,
+    PodcastList,
+    PodcastResponse,
+    PodcastStats,
+    PodcastUpdate,
+    UserPodcastCreate,
+    UserPodcastResponse,
+)
+from app.services.podcast_service import PodcastService
+
+logger = structlog.get_logger()
+
+router = APIRouter(prefix="/api/v1/podcasts", tags=["podcasts"])
+
+
+# Helper functions
+async def get_podcast_with_access_check(
+    podcast_id: int, user: User, session: AsyncSession, required_role: str = "viewer"
+) -> PodcastResponse:
+    """
+    Get podcast and verify user has required access.
+
+    Args:
+        podcast_id: Podcast ID
+        user: Current user
+        session: Database session
+        required_role: Required role (owner/editor/viewer)
+
+    Returns:
+        Podcast if found and user has access
+
+    Raises:
+        HTTPException: 404 if not found, 403 if no access
+    """
+    service = PodcastService(session)
+
+    podcast = await service.get_podcast(podcast_id)
+    if not podcast:
+        logger.warning("podcast_not_found_api", podcast_id=podcast_id, user_id=user.user_id)
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"Podcast {podcast_id} not found"
+        )
+
+    # Check access (admins bypass ownership checks)
+    if not user.is_superuser:
+        has_access = await service.check_user_access(
+            user_id=user.user_id, podcast_id=podcast_id, required_role=required_role
+        )
+        if not has_access:
+            logger.warning(
+                "podcast_access_denied",
+                podcast_id=podcast_id,
+                user_id=user.user_id,
+                required_role=required_role,
+            )
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You do not have access to this podcast",
+            )
+
+    return PodcastResponse.model_validate(podcast)
+
+
+# Endpoints
+@router.post(
+    "/",
+    status_code=status.HTTP_201_CREATED,
+    response_model=PodcastResponse,
+    summary="Create podcast",
+    description="Create new podcast with user as owner. Creates UserPodcast ownership entry.",
+)
+async def create_podcast(
+    podcast_data: PodcastCreate,
+    session: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> PodcastResponse:
+    """Create podcast with current user as owner."""
+    logger.info("api_create_podcast", user_id=current_user.user_id, title=podcast_data.title)
+
+    service = PodcastService(session)
+
+    try:
+        podcast = await service.create_podcast(
+            user_id=current_user.user_id,
+            title=podcast_data.title,
+            description=podcast_data.description,
+            language_code=podcast_data.language_code,
+            target_duration_minutes=podcast_data.target_duration_minutes,
+            topic_focus=podcast_data.topic_focus,
+            eligible_host_casters=podcast_data.eligible_host_casters,
+            eligible_guest_casters=podcast_data.eligible_guest_casters,
+        )
+
+        logger.info(
+            "api_podcast_created", podcast_id=podcast.podcast_id, user_id=current_user.user_id
+        )
+
+        return PodcastResponse.model_validate(podcast)
+
+    except ValueError as e:
+        logger.warning(
+            "api_create_podcast_validation_error", error=str(e), user_id=current_user.user_id
+        )
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e)) from e
+
+
+@router.get(
+    "/{podcast_id}",
+    response_model=PodcastResponse,
+    summary="Get podcast",
+    description="Get podcast by ID. Requires viewer access (owner/editor/viewer role).",
+)
+async def get_podcast(
+    podcast_id: int,
+    session: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> PodcastResponse:
+    """Get podcast by ID with access check."""
+    logger.debug("api_get_podcast", podcast_id=podcast_id, user_id=current_user.user_id)
+
+    return await get_podcast_with_access_check(
+        podcast_id=podcast_id, user=current_user, session=session, required_role="viewer"
+    )
+
+
+@router.get(
+    "/",
+    response_model=PodcastList,
+    summary="List podcasts",
+    description="List podcasts owned or shared with current user. Admins see all podcasts.",
+)
+async def list_podcasts(
+    page: int = Query(1, ge=1, description="Page number"),
+    page_size: int = Query(20, ge=1, le=100, description="Items per page"),
+    is_active: bool | None = Query(None, description="Filter by active status"),
+    session: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> PodcastList:
+    """List podcasts for current user with pagination."""
+    logger.debug(
+        "api_list_podcasts",
+        user_id=current_user.user_id,
+        page=page,
+        page_size=page_size,
+        is_active=is_active,
+    )
+
+    service = PodcastService(session)
+
+    # Admins can see all podcasts, regular users only see their own
+    user_id = None if current_user.is_superuser else current_user.user_id
+
+    result = await service.list_podcasts(
+        user_id=user_id, page=page, page_size=page_size, is_active=is_active
+    )
+
+    # Convert items to PodcastResponse
+    podcast_responses = [PodcastResponse.model_validate(item) for item in result["items"]]
+
+    return PodcastList(
+        items=podcast_responses,
+        total_count=result["total_count"],
+        page=result["page"],
+        page_size=result["page_size"],
+    )
+
+
+@router.put(
+    "/{podcast_id}",
+    response_model=PodcastResponse,
+    summary="Update podcast",
+    description="Update podcast. Requires editor or owner role.",
+)
+async def update_podcast(
+    podcast_id: int,
+    podcast_data: PodcastUpdate,
+    session: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> PodcastResponse:
+    """Update podcast with access check."""
+    logger.info("api_update_podcast", podcast_id=podcast_id, user_id=current_user.user_id)
+
+    # Check access (editor or owner)
+    await get_podcast_with_access_check(
+        podcast_id=podcast_id, user=current_user, session=session, required_role="editor"
+    )
+
+    service = PodcastService(session)
+
+    try:
+        podcast = await service.update_podcast(
+            podcast_id=podcast_id,
+            title=podcast_data.title,
+            description=podcast_data.description,
+            language_code=podcast_data.language_code,
+            target_duration_minutes=podcast_data.target_duration_minutes,
+            topic_focus=podcast_data.topic_focus,
+            eligible_host_casters=podcast_data.eligible_host_casters,
+            eligible_guest_casters=podcast_data.eligible_guest_casters,
+        )
+
+        logger.info("api_podcast_updated", podcast_id=podcast_id, user_id=current_user.user_id)
+
+        return PodcastResponse.model_validate(podcast)
+
+    except ValueError as e:
+        logger.warning("api_update_podcast_validation_error", error=str(e), podcast_id=podcast_id)
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e)) from e
+
+
+@router.delete(
+    "/{podcast_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Delete podcast",
+    description="Soft delete podcast (set is_active=false). Requires owner role.",
+)
+async def delete_podcast(
+    podcast_id: int,
+    session: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> None:
+    """Soft delete podcast with access check."""
+    logger.info("api_delete_podcast", podcast_id=podcast_id, user_id=current_user.user_id)
+
+    # Check access (owner only)
+    await get_podcast_with_access_check(
+        podcast_id=podcast_id, user=current_user, session=session, required_role="owner"
+    )
+
+    service = PodcastService(session)
+
+    try:
+        await service.delete_podcast(podcast_id)
+
+        logger.info("api_podcast_deleted", podcast_id=podcast_id, user_id=current_user.user_id)
+
+    except ValueError as e:
+        logger.warning("api_delete_podcast_error", error=str(e), podcast_id=podcast_id)
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
+
+
+@router.get(
+    "/{podcast_id}/stats",
+    response_model=PodcastStats,
+    summary="Get podcast statistics",
+    description="Get podcast statistics (episode count, duration, last episode). Requires viewer access.",
+)
+async def get_podcast_statistics(
+    podcast_id: int,
+    session: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> PodcastStats:
+    """Get podcast statistics with access check."""
+    logger.debug("api_get_podcast_stats", podcast_id=podcast_id, user_id=current_user.user_id)
+
+    # Check access (viewer or higher)
+    await get_podcast_with_access_check(
+        podcast_id=podcast_id, user=current_user, session=session, required_role="viewer"
+    )
+
+    service = PodcastService(session)
+    stats = await service.get_podcast_stats(podcast_id)
+
+    return PodcastStats(**stats)
+
+
+# Collaboration endpoints
+@router.post(
+    "/{podcast_id}/users",
+    status_code=status.HTTP_201_CREATED,
+    response_model=UserPodcastResponse,
+    summary="Add user to podcast",
+    description="Add user as collaborator (owner/editor/viewer). Requires owner role.",
+)
+async def add_user_to_podcast(
+    podcast_id: int,
+    user_data: UserPodcastCreate,
+    session: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> UserPodcastResponse:
+    """Add user to podcast as collaborator."""
+    logger.info(
+        "api_add_user_to_podcast",
+        podcast_id=podcast_id,
+        target_user_id=user_data.user_id,
+        role=user_data.role,
+        current_user_id=current_user.user_id,
+    )
+
+    # Check access (owner only)
+    await get_podcast_with_access_check(
+        podcast_id=podcast_id, user=current_user, session=session, required_role="owner"
+    )
+
+    service = PodcastService(session)
+
+    try:
+        user_podcast = await service.add_user_to_podcast(
+            podcast_id=podcast_id, user_id=user_data.user_id, role=user_data.role
+        )
+
+        logger.info(
+            "api_user_added_to_podcast",
+            podcast_id=podcast_id,
+            user_id=user_data.user_id,
+            role=user_data.role,
+        )
+
+        return UserPodcastResponse.model_validate(user_podcast)
+
+    except ValueError as e:
+        logger.warning("api_add_user_validation_error", error=str(e), podcast_id=podcast_id)
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e)) from e
+
+
+@router.delete(
+    "/{podcast_id}/users/{user_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Remove user from podcast",
+    description="Remove user's access to podcast. Requires owner role. Cannot remove last owner.",
+)
+async def remove_user_from_podcast(
+    podcast_id: int,
+    user_id: int,
+    session: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> None:
+    """Remove user from podcast."""
+    logger.info(
+        "api_remove_user_from_podcast",
+        podcast_id=podcast_id,
+        target_user_id=user_id,
+        current_user_id=current_user.user_id,
+    )
+
+    # Check access (owner only)
+    await get_podcast_with_access_check(
+        podcast_id=podcast_id, user=current_user, session=session, required_role="owner"
+    )
+
+    service = PodcastService(session)
+
+    try:
+        await service.remove_user_from_podcast(podcast_id=podcast_id, user_id=user_id)
+
+        logger.info("api_user_removed_from_podcast", podcast_id=podcast_id, user_id=user_id)
+
+    except ValueError as e:
+        logger.warning(
+            "api_remove_user_error", error=str(e), podcast_id=podcast_id, user_id=user_id
+        )
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
+
+
+@router.post(
+    "/{podcast_id}/classify-articles",
+    status_code=status.HTTP_200_OK,
+    summary="Classify articles for podcast",
+    description="""
+    Trigger article classification for a podcast.
+
+    Classifies all unclassified articles from RSS sources associated with this podcast.
+    Uses LLM to determine relevance based on podcast topics.
+    """,
+)
+async def classify_articles(
+    podcast_id: int,
+    session: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict:
+    """
+    Classify articles for podcast relevance.
+
+    Args:
+        podcast_id: Podcast ID to classify articles for
+        session: Database session
+        current_user: Current authenticated user
+
+    Returns:
+        Dict with classification results including counts and costs
+    """
+    from sqlalchemy import select, and_, exists
+    from app.models.rss import RSSArticle
+    from app.models.classification import RSSArticleClassification, ClassificationJob
+    from app.models.llm import LLMConfiguration
+    from app.models.associations import PodcastRSSSource
+    from app.services.article_classification_service import ArticleClassificationService
+
+    logger.info(
+        "api_classify_articles",
+        podcast_id=podcast_id,
+        user_id=current_user.user_id,
+    )
+
+    # Check podcast access
+    await get_podcast_with_access_check(
+        podcast_id=podcast_id, user=current_user, session=session, required_role="editor"
+    )
+
+    # Get LLM config for classification
+    llm_config_query = select(LLMConfiguration).where(
+        and_(
+            LLMConfiguration.is_active == True,
+            LLMConfiguration.usage_context == "classification",
+        )
+    ).order_by(LLMConfiguration.priority.desc())
+
+    result = await session.execute(llm_config_query)
+    llm_config = result.scalars().first()
+
+    if not llm_config:
+        logger.error("no_llm_config_for_classification", podcast_id=podcast_id)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="No LLM configuration available for classification",
+        )
+
+    # Create classification job
+    job = ClassificationJob(
+        podcast_id=podcast_id,
+        llm_config_id=llm_config.llm_config_id,
+        job_type="manual",
+        status="running",
+    )
+    session.add(job)
+    await session.commit()
+    await session.refresh(job)
+
+    logger.info("classification_job_created", job_id=job.job_id, podcast_id=podcast_id)
+
+    try:
+        # Get unclassified articles
+        unclassified_query = (
+            select(RSSArticle)
+            .join(
+                PodcastRSSSource,
+                RSSArticle.source_id == PodcastRSSSource.rss_id,
+            )
+            .where(PodcastRSSSource.podcast_id == podcast_id)
+            .where(
+                ~exists(
+                    select(1)
+                    .select_from(RSSArticleClassification)
+                    .where(
+                        and_(
+                            RSSArticleClassification.article_id == RSSArticle.article_id,
+                            RSSArticleClassification.podcast_id == podcast_id,
+                        )
+                    )
+                )
+            )
+        )
+
+        result = await session.execute(unclassified_query)
+        articles = result.scalars().all()
+
+        job.total_articles = len(articles)
+        await session.commit()
+
+        if not articles:
+            job.status = "completed"
+            job.articles_processed = 0
+            await session.commit()
+
+            logger.info(
+                "classification_job_no_articles",
+                job_id=job.job_id,
+                podcast_id=podcast_id,
+            )
+
+            return {
+                "job_id": job.job_id,
+                "status": "completed",
+                "classified_count": 0,
+                "relevant_count": 0,
+                "total_cost_eur": 0.0,
+            }
+
+        # Classify each article
+        classification_service = ArticleClassificationService(session)
+        classified_count = 0
+        relevant_count = 0
+        total_cost = 0.0
+
+        for article in articles:
+            result = await classification_service.classify_article(
+                article_id=article.article_id,
+                podcast_id=podcast_id,
+                llm_config_id=llm_config.llm_config_id,
+                job_id=job.job_id,
+            )
+
+            if result["status"] == "completed":
+                classified_count += 1
+                if result.get("is_relevant"):
+                    relevant_count += 1
+                total_cost += result.get("cost_eur", 0.0)
+            elif result["status"] == "skipped":
+                classified_count += 1
+
+            job.articles_processed += 1
+            await session.commit()
+
+        # Update job status
+        job.status = "completed"
+        job.articles_classified_relevant = relevant_count
+        await session.commit()
+
+        logger.info(
+            "classification_job_completed",
+            job_id=job.job_id,
+            podcast_id=podcast_id,
+            classified=classified_count,
+            relevant=relevant_count,
+            cost_eur=total_cost,
+        )
+
+        return {
+            "job_id": job.job_id,
+            "status": "completed",
+            "classified_count": classified_count,
+            "relevant_count": relevant_count,
+            "total_cost_eur": round(total_cost, 4),
+            "llm_usage": {
+                "model": llm_config.model_name,
+                "provider": llm_config.provider_name,
+            },
+        }
+
+    except Exception as e:
+        logger.exception(
+            "classification_job_failed",
+            job_id=job.job_id,
+            error=str(e),
+        )
+
+        job.status = "failed"
+        job.error_message = str(e)
+        await session.commit()
+
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Classification failed: {str(e)}",
+        ) from e

@@ -1,0 +1,135 @@
+"""Integration tests for authentication API endpoints.
+
+TDD: Write tests FIRST - these will fail until implementation.
+"""
+import pytest
+from httpx import AsyncClient
+
+
+@pytest.mark.asyncio
+class TestRegistrationAPI:
+    """Test user registration endpoints."""
+
+    async def test_register_new_user_success(self, client: AsyncClient):
+        """Should successfully register new user."""
+        response = await client.post("/auth/register", json={
+            "email": "newuser@example.com",
+            "password": "SecurePass123!",
+            "full_name": "New User"
+        })
+
+        assert response.status_code == 201
+        data = response.json()
+        assert data["email"] == "newuser@example.com"
+        assert "user_id" in data
+        assert "hashed_password" not in data  # Should not expose password
+
+    async def test_register_duplicate_email_fails(self, client: AsyncClient, existing_user):
+        """Should reject registration with duplicate email."""
+        response = await client.post("/auth/register", json={
+            "email": existing_user.email,
+            "password": "SecurePass123!",
+            "full_name": "Duplicate User"
+        })
+
+        assert response.status_code == 400
+        data = response.json()
+        assert "already exists" in data["detail"].lower()
+
+    async def test_register_weak_password_fails(self, client: AsyncClient):
+        """Should reject registration with weak password."""
+        response = await client.post("/auth/register", json={
+            "email": "weakpass@example.com",
+            "password": "weak",
+            "full_name": "Weak Pass User"
+        })
+
+        assert response.status_code == 422
+        data = response.json()
+        assert "password" in str(data).lower()
+
+
+@pytest.mark.asyncio
+class TestLoginAPI:
+    """Test user login endpoints."""
+
+    async def test_login_with_valid_credentials(self, client: AsyncClient, verified_user):
+        """Should successfully login with valid credentials."""
+        response = await client.post("/auth/jwt/login", data={
+            "username": verified_user.email,
+            "password": "TestPassword123!"
+        })
+
+        assert response.status_code == 200
+        data = response.json()
+        assert "access_token" in data
+        assert data["token_type"] == "bearer"
+
+    async def test_login_with_invalid_password(self, client: AsyncClient, verified_user):
+        """Should reject login with invalid password."""
+        response = await client.post("/auth/jwt/login", data={
+            "username": verified_user.email,
+            "password": "WrongPassword123!"
+        })
+
+        assert response.status_code == 400
+        data = response.json()
+        assert "credentials" in data["detail"].lower()
+
+    async def test_login_with_nonexistent_user(self, client: AsyncClient):
+        """Should reject login for nonexistent user."""
+        response = await client.post("/auth/jwt/login", data={
+            "username": "nonexistent@example.com",
+            "password": "SomePassword123!"
+        })
+
+        assert response.status_code == 400
+
+    async def test_login_with_inactive_user(self, client: AsyncClient, inactive_user):
+        """Should reject login for inactive user."""
+        response = await client.post("/auth/jwt/login", data={
+            "username": inactive_user.email,
+            "password": "TestPassword123!"
+        })
+
+        assert response.status_code == 400
+
+
+@pytest.mark.asyncio
+class TestProtectedEndpoints:
+    """Test protected endpoint access."""
+
+    async def test_access_protected_endpoint_with_valid_token(self, client: AsyncClient, user_token):
+        """Should access protected endpoint with valid token."""
+        response = await client.get(
+            "/users/me",
+            headers={"Authorization": f"Bearer {user_token}"}
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert "email" in data
+
+    async def test_access_protected_endpoint_without_token(self, client: AsyncClient):
+        """Should reject access without token."""
+        response = await client.get("/users/me")
+
+        assert response.status_code == 401
+
+    async def test_access_protected_endpoint_with_invalid_token(self, client: AsyncClient):
+        """Should reject access with invalid token."""
+        response = await client.get(
+            "/users/me",
+            headers={"Authorization": "Bearer invalid.token.here"}
+        )
+
+        assert response.status_code == 401
+
+    async def test_access_admin_endpoint_as_regular_user(self, client: AsyncClient, user_token):
+        """Should reject admin endpoint access for regular user."""
+        response = await client.get(
+            "/admin/users",
+            headers={"Authorization": f"Bearer {user_token}"}
+        )
+
+        assert response.status_code == 403

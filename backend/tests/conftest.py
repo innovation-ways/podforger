@@ -1,0 +1,598 @@
+"""
+Pytest configuration and shared fixtures.
+
+Provides database setup/teardown and common test fixtures.
+"""
+
+import asyncio
+from collections.abc import AsyncGenerator
+import pytest
+import pytest_asyncio
+from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
+from sqlalchemy.pool import NullPool
+
+from app.core.database import Base
+
+# Import all models to register them with Base.metadata
+import app.models  # noqa: F401
+
+# Test database URL
+TEST_DATABASE_URL = "postgresql+asyncpg://podforger:test@localhost:5433/podforger_test"
+
+
+@pytest.fixture(scope="session")
+def event_loop():
+    """Create an event loop for the test session."""
+    loop = asyncio.new_event_loop()
+    yield loop
+    loop.close()
+
+
+@pytest_asyncio.fixture(scope="session", autouse=True)
+async def setup_test_db():
+    """Create all tables at session start, drop at session end."""
+    engine = create_async_engine(TEST_DATABASE_URL, echo=False, poolclass=NullPool)
+
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.drop_all)
+        await conn.run_sync(Base.metadata.create_all)
+
+    yield
+
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.drop_all)
+
+    await engine.dispose()
+
+
+@pytest_asyncio.fixture(scope="function")
+async def session() -> AsyncGenerator[AsyncSession, None]:
+    """
+    Create clean database session for each test.
+
+    Each test gets a fresh session. Changes are committed during the test
+    but all tables are truncated after to ensure clean state.
+    """
+    # Create fresh engine for this test
+    engine = create_async_engine(TEST_DATABASE_URL, echo=False, poolclass=NullPool)
+
+    # Create connection
+    conn = await engine.connect()
+
+    # Create session bound to this connection
+    sess = AsyncSession(bind=conn, expire_on_commit=False)
+
+    yield sess
+
+    # Close session
+    await sess.close()
+
+    # Clean up all data from tables after test
+    async with engine.begin() as cleanup_conn:
+        # Get all table names
+        from app.core.database import Base
+        # Truncate all tables in reverse order (respects foreign keys)
+        for table in reversed(Base.metadata.sorted_tables):
+            await cleanup_conn.execute(table.delete())
+
+    await conn.close()
+    await engine.dispose()
+
+
+# Authentication test fixtures
+from httpx import AsyncClient
+from app.main import app
+from app.core.database import get_db
+
+
+@pytest_asyncio.fixture
+async def client(session: AsyncSession) -> AsyncGenerator[AsyncClient, None]:
+    """HTTP client for API testing with test database override."""
+    from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession as AS
+    from sqlalchemy.pool import NullPool
+
+    # Create engine for test database
+    test_engine = create_async_engine(TEST_DATABASE_URL, echo=False, poolclass=NullPool)
+
+    # Override get_db dependency to create new sessions on test database
+    async def override_get_db():
+        async with AS(test_engine, expire_on_commit=False) as test_session:
+            try:
+                yield test_session
+                await test_session.commit()
+            except Exception:
+                await test_session.rollback()
+                raise
+
+    app.dependency_overrides[get_db] = override_get_db
+
+    async with AsyncClient(app=app, base_url="http://test") as ac:
+        yield ac
+
+    # Clean up override and engine
+    app.dependency_overrides.clear()
+    await test_engine.dispose()
+
+
+@pytest_asyncio.fixture
+async def db_session(session: AsyncSession):
+    """Alias for session fixture for auth tests."""
+    return session
+
+
+@pytest_asyncio.fixture
+async def admin_user(session: AsyncSession):
+    """Create admin user for testing."""
+    from app.models.user import User
+    from app.auth.password import hash_password
+
+    user = User(
+        email="admin@example.com",
+        hashed_password=hash_password("AdminPass123!"),
+        full_name="Admin User",
+        is_active=True,
+        is_verified=True,
+        is_superuser=True
+    )
+    session.add(user)
+    await session.commit()
+    await session.refresh(user)
+    return user
+
+
+@pytest_asyncio.fixture
+async def regular_user(session: AsyncSession):
+    """Create regular user for testing."""
+    from app.models.user import User
+    from app.auth.password import hash_password
+
+    user = User(
+        email="user@example.com",
+        hashed_password=hash_password("UserPass123!"),
+        full_name="Regular User",
+        is_active=True,
+        is_verified=True,
+        is_superuser=False
+    )
+    session.add(user)
+    await session.commit()
+    await session.refresh(user)
+    return user
+
+
+@pytest_asyncio.fixture
+async def verified_user(regular_user):
+    """Alias for verified regular user."""
+    return regular_user
+
+
+@pytest_asyncio.fixture
+async def inactive_user(session: AsyncSession):
+    """Create inactive user for testing."""
+    from app.models.user import User
+    from app.auth.password import hash_password
+
+    user = User(
+        email="inactive@example.com",
+        hashed_password=hash_password("InactivePass123!"),
+        full_name="Inactive User",
+        is_active=False,
+        is_verified=True,
+        is_superuser=False
+    )
+    session.add(user)
+    await session.commit()
+    await session.refresh(user)
+    return user
+
+
+@pytest_asyncio.fixture
+async def user_token(regular_user):
+    """Generate JWT token for regular user."""
+    from app.auth.jwt_manager import JWTManager
+
+    jwt_manager = JWTManager()
+    return jwt_manager.create_access_token(user_id=regular_user.user_id)
+
+
+@pytest_asyncio.fixture
+async def test_user_token(user_token):
+    """Alias for user_token for DD-F004 tests."""
+    return user_token
+
+
+@pytest_asyncio.fixture
+async def other_user_token():
+    """Generate JWT token for another user for ownership tests."""
+    from app.auth.jwt_manager import JWTManager
+
+    jwt_manager = JWTManager()
+    # Use a different user ID that exists
+    return jwt_manager.create_access_token(user_id=999)
+
+
+@pytest_asyncio.fixture
+async def admin_token(admin_user):
+    """Generate JWT token for admin user."""
+    from app.auth.jwt_manager import JWTManager
+
+    jwt_manager = JWTManager()
+    return jwt_manager.create_access_token(user_id=admin_user.user_id)
+
+
+@pytest_asyncio.fixture
+async def viewer_user(session: AsyncSession):
+    """Create viewer user (no special permissions)."""
+    from app.models.user import User
+    from app.auth.password import hash_password
+
+    user = User(
+        email="viewer@example.com",
+        hashed_password=hash_password("ViewerPass123!"),
+        full_name="Viewer User",
+        is_active=True,
+        is_verified=True,
+        is_superuser=False
+    )
+    session.add(user)
+    await session.flush()  # Get the user_id
+    await session.commit()  # Commit so it's visible to all sessions
+    await session.refresh(user)
+    return user
+
+
+@pytest_asyncio.fixture
+async def viewer_token(viewer_user):
+    """Generate JWT token for viewer (regular user without owner/admin permissions)."""
+    from app.auth.jwt_manager import JWTManager
+
+    jwt_manager = JWTManager()
+    return jwt_manager.create_access_token(user_id=viewer_user.user_id)
+
+
+@pytest_asyncio.fixture
+async def user_podcast(session: AsyncSession, regular_user):
+    """Create podcast owned by regular user."""
+    from app.models.podcast import Podcast
+
+    podcast = Podcast(
+        title="User's Podcast",
+        user_id=regular_user.user_id,
+        description="Test podcast",
+        is_active=True
+    )
+    session.add(podcast)
+    await session.commit()
+    await session.refresh(podcast)
+    return podcast
+
+
+@pytest_asyncio.fixture
+async def test_podcast(session: AsyncSession, regular_user):
+    """Create test podcast with content areas for DD-F004 tests."""
+    from app.models.podcast import Podcast
+    from app.models.content_area import PodcastContentArea
+
+    podcast = Podcast(
+        title="Test Podcast for DD-F004",
+        user_id=regular_user.user_id,
+        description="Test podcast",
+        status="active",
+        target_duration_minutes=20,
+        language_code="en",
+        is_active=True
+    )
+    session.add(podcast)
+    await session.flush()
+
+    # Add content areas
+    for content_area_id in [1, 2]:
+        pca = PodcastContentArea(
+            podcast_id=podcast.podcast_id,
+            content_area_id=content_area_id
+        )
+        session.add(pca)
+
+    await session.commit()
+    await session.refresh(podcast)
+
+    # Return in dict format for tests
+    return {
+        "podcast_id": podcast.podcast_id,
+        "title": podcast.title,
+        "user_id": podcast.user_id,
+        "status": podcast.status
+    }
+
+
+@pytest_asyncio.fixture
+async def other_user_podcast(session: AsyncSession):
+    """Create podcast owned by another user."""
+    from app.models.user import User
+    from app.models.podcast import Podcast
+    from app.auth.password import hash_password
+
+    other_user = User(
+        email="other@example.com",
+        hashed_password=hash_password("OtherPass123!"),
+        full_name="Other User",
+        is_active=True,
+        is_verified=True
+    )
+    session.add(other_user)
+    await session.flush()
+
+    podcast = Podcast(
+        title="Other's Podcast",
+        user_id=other_user.user_id,
+        description="Other user's podcast",
+        is_active=True
+    )
+    session.add(podcast)
+    await session.commit()
+    await session.refresh(podcast)
+    return podcast
+
+
+# Legacy fixtures - keep for compatibility
+@pytest.fixture
+async def test_user(regular_user):
+    """Legacy alias for regular_user."""
+    return regular_user
+
+
+@pytest_asyncio.fixture
+async def async_session(session: AsyncSession):
+    """Alias for session fixture for DD-05 classification tests."""
+    return session
+
+
+@pytest_asyncio.fixture
+async def classified_articles(session: AsyncSession):
+    """Create classified articles for testing article selection."""
+    from datetime import datetime, timedelta, timezone
+    from app.models import Podcast, RSSSource, RSSArticle, RSSArticleClassification
+
+    # Create user first (required for podcast)
+    from app.models.user import User
+    from app.auth.password import hash_password
+
+    user = User(
+        email="test@example.com",
+        hashed_password=hash_password("TestPass123!"),
+        full_name="Test User",
+        is_active=True,
+        is_verified=True
+    )
+    session.add(user)
+    await session.flush()
+
+    # Create podcast
+    podcast = Podcast(
+        user_id=user.user_id,
+        title="Test Podcast",
+        description="Test podcast for article selection",
+        target_duration_minutes=30,
+        language_code="en"
+    )
+    session.add(podcast)
+    await session.flush()
+
+    # Create RSS source
+    source = RSSSource(
+        rss_name="Tech Feed",
+        feed_url="https://example.com/feed",
+        rss_areas=["technology"],
+        is_active=True
+    )
+    session.add(source)
+    await session.flush()
+
+    articles = []
+    base_date = datetime.now(timezone.utc)
+
+    # High relevance, recent articles
+    for i in range(5):
+        article = RSSArticle(
+            source_id=source.rss_id,
+            title=f"Recent AI Article {i}",
+            url=f"https://example.com/recent{i}",
+            published_date=base_date - timedelta(hours=i),
+            content="Article content about AI and technology. " * 100
+        )
+        session.add(article)
+        await session.flush()
+
+        classification = RSSArticleClassification(
+            article_id=article.article_id,
+            podcast_id=podcast.podcast_id,
+            is_relevant=True,
+            confidence_score=90 + i,
+            extracted_topics=["AI", "Cloud"],
+            status="completed"
+        )
+        session.add(classification)
+        articles.append((article, classification))
+
+    await session.commit()
+    return {
+        "podcast": podcast,
+        "articles": articles
+    }
+
+
+# DD-07 Topic Selection & Script Generation Fixtures
+
+@pytest_asyncio.fixture
+async def sample_podcast(session: AsyncSession, regular_user):
+    """Create sample podcast for DD-07 tests."""
+    from app.models.podcast import Podcast
+
+    podcast = Podcast(
+        user_id=regular_user.user_id,
+        title="Tech News Daily",
+        description="Daily technology news podcast",
+        language_code="en",
+        target_duration_minutes=30,
+        topic_focus="technology, AI, software",
+        is_active=True,
+    )
+    session.add(podcast)
+    await session.commit()
+    await session.refresh(podcast)
+    return podcast
+
+
+@pytest_asyncio.fixture
+async def sample_episode(session: AsyncSession, sample_podcast):
+    """Create sample episode for DD-07 tests."""
+    from datetime import datetime, date
+    from app.models.episode import Episode
+
+    episode = Episode(
+        podcast_id=sample_podcast.podcast_id,
+        episode_number=1,
+        title="Tech News - Test Episode",
+        description="Test episode description",
+        status="pending",
+    )
+    session.add(episode)
+    await session.commit()
+    await session.refresh(episode)
+    return episode
+
+
+@pytest_asyncio.fixture
+async def sample_casters(session: AsyncSession, sample_podcast):
+    """Create sample casters for DD-07 tests."""
+    from app.models.caster import Caster, CasterRole
+
+    casters = [
+        Caster(
+            podcast_id=sample_podcast.podcast_id,
+            caster_name="Alex",
+            caster_bio="Enthusiastic host",
+            role=CasterRole.HOST.value,
+            personality_traits='{"traits": ["enthusiastic", "knowledgeable"]}',
+            voice_provider="VibeVoice",
+            voice_filename="voice_alex_001.wav",
+            language_code="en",
+            is_active=True,
+        ),
+        Caster(
+            podcast_id=sample_podcast.podcast_id,
+            caster_name="Sam",
+            caster_bio="Analytical co-host",
+            role=CasterRole.GUEST.value,  # Changed from COHOST to GUEST (valid role)
+            personality_traits='{"traits": ["analytical", "humorous"]}',
+            voice_provider="VibeVoice",
+            voice_filename="voice_sam_002.wav",
+            language_code="en",
+            is_active=True,
+        ),
+    ]
+
+    session.add_all(casters)
+    await session.commit()
+
+    for caster in casters:
+        await session.refresh(caster)
+
+    return casters
+
+
+@pytest_asyncio.fixture
+async def sample_classified_articles(session: AsyncSession, sample_podcast):
+    """Create sample classified articles for DD-07 tests."""
+    from datetime import datetime, timedelta, timezone
+    from app.models.rss import RSSSource, RSSArticle
+    from app.models.classification import RSSArticleClassification
+
+    # Create RSS source
+    source = RSSSource(
+        rss_name="TechCrunch",
+        feed_url="https://techcrunch.com/feed/",
+        rss_areas=["technology"],
+        is_active=True,
+    )
+    session.add(source)
+    await session.flush()
+
+    articles_with_classifications = []
+    base_date = datetime.now(timezone.utc)
+
+    article_data = [
+        {
+            "title": "AI Breakthrough in Healthcare",
+            "content": "Major advancement in AI-powered diagnostics. " * 50,
+            "score": 95,
+        },
+        {
+            "title": "Quantum Computing Milestone",
+            "content": "Google achieves quantum supremacy. " * 50,
+            "score": 92,
+        },
+        {
+            "title": "Climate Tech Innovation",
+            "content": "New carbon capture technology. " * 50,
+            "score": 88,
+        },
+    ]
+
+    for i, data in enumerate(article_data):
+        article = RSSArticle(
+            source_id=source.rss_id,
+            title=data["title"],
+            url=f"https://example.com/article{i}",
+            published_date=base_date - timedelta(hours=i),
+            content=data["content"],
+        )
+        session.add(article)
+        await session.flush()
+
+        classification = RSSArticleClassification(
+            article_id=article.article_id,
+            podcast_id=sample_podcast.podcast_id,
+            is_relevant=True,
+            confidence_score=data["score"],
+            status="completed",
+        )
+        session.add(classification)
+        articles_with_classifications.append((article, classification))
+
+    await session.commit()
+    return articles_with_classifications
+
+
+@pytest_asyncio.fixture
+async def sample_topic(session: AsyncSession, sample_podcast):
+    """Create sample topic for DD-07 tests."""
+    from app.models.topic import Topic
+
+    topic = Topic(
+        podcast_id=sample_podcast.podcast_id,
+        topic_title="AI Healthcare Revolution",
+        topic_description="How AI is transforming medical diagnostics",
+        topic_source="llm",
+        status="active",
+        is_used=False,
+    )
+    session.add(topic)
+    await session.commit()
+    await session.refresh(topic)
+    return topic
+
+
+# Task Registry Cleanup Fixture
+@pytest.fixture(autouse=True)
+def clear_task_registry():
+    """Clear task registry before each test to avoid registration conflicts."""
+    from app.tasks.registry import clear_registry
+
+    # Clear before test
+    clear_registry()
+
+    yield
+
+    # Clear after test
+    clear_registry()

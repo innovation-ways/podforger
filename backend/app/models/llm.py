@@ -1,0 +1,99 @@
+"""
+LLM configuration models.
+
+Represents LLM configurations and usage logging.
+"""
+
+import enum
+
+from sqlalchemy import Column, Integer, String, Float, Boolean, TIMESTAMP, Text, CheckConstraint, JSON, Index
+from sqlalchemy.sql import func
+
+from app.core.database import Base
+
+
+class LLMProvider(str, enum.Enum):
+    """LLM provider types."""
+
+    OLLAMA = "ollama"
+    OPENAI = "openai"
+    ANTHROPIC = "anthropic"
+
+
+class LLMUsageContext(str, enum.Enum):
+    """LLM usage contexts."""
+
+    CLASSIFICATION = "classification"
+    TOPIC_GENERATION = "topic_generation"
+    SCRIPT_GENERATION = "script_generation"
+    CONTENT_EXTRACTION = "content_extraction"
+    DEFAULT = "default"
+
+
+class LLMConfiguration(Base):
+    """
+    LLM configuration for multi-provider support.
+
+    Supports Ollama (local), OpenAI, and Anthropic with
+    context-specific configurations and fallback chains.
+    """
+
+    __tablename__ = "llm_configurations"
+
+    # Primary Key
+    llm_config_id = Column(Integer, primary_key=True, autoincrement=True)
+
+    # Configuration
+    config_name = Column(String(200), nullable=False, unique=True)
+    provider_name = Column(String(50), nullable=False)
+    model_name = Column(String(200), nullable=False)
+    usage_context = Column(String(50), nullable=True)
+
+    # API Configuration
+    api_endpoint = Column(String(500), nullable=True)
+    api_key_env_var = Column(String(200), nullable=True)
+    additional_parameters = Column(JSON, nullable=True, server_default='{}')
+
+    # Model Parameters
+    temperature = Column(Float, nullable=True)
+    max_tokens = Column(Integer, nullable=True)
+    top_p = Column(Float, nullable=True)
+
+    # Cost Tracking
+    cost_per_1k_input_tokens = Column(Float, nullable=False, server_default="0.0")
+    cost_per_1k_output_tokens = Column(Float, nullable=False, server_default="0.0")
+
+    # Priority & Status
+    priority = Column(Integer, nullable=False, server_default="0")
+    is_default_for_context = Column(Boolean, nullable=False, server_default="false")
+    is_active = Column(Boolean, nullable=False, server_default="true")
+
+    # Timestamps
+    created_date = Column(
+        TIMESTAMP(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_date = Column(
+        TIMESTAMP(timezone=True), nullable=True, onupdate=func.now()
+    )
+
+    # Constraints
+    __table_args__ = (
+        CheckConstraint(
+            "provider_name IN ('ollama', 'openai', 'anthropic')",
+            name="ck_llm_configurations_ck_llm_provider",
+        ),
+        CheckConstraint(
+            "usage_context IS NULL OR usage_context IN ('classification', 'topic_generation', 'script_generation', 'content_extraction', 'default')",
+            name="ck_llm_configurations_ck_llm_usage_context",
+        ),
+        # Unique constraint: only one default per context
+        Index(
+            'idx_llm_config_unique_default',
+            'usage_context',
+            unique=True,
+            postgresql_where=(is_default_for_context == True)
+        ),
+    )
+
+    def __repr__(self) -> str:
+        return f"<LLMConfiguration(id={self.llm_config_id}, provider={self.provider_name}, model='{self.model_name}', context={self.usage_context})>"

@@ -1,0 +1,314 @@
+"""
+Casters API endpoints.
+
+Provides REST API for managing podcast casters (hosts/guests) with voice file uploads.
+"""
+
+from datetime import datetime
+from typing import Optional
+
+import structlog
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from pydantic import BaseModel, Field, ConfigDict
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.api.dependencies import get_current_user, require_role
+from app.core.config import settings
+from app.core.database import get_db
+from app.core.metrics import caster_operations_total
+from app.models.user import User
+from app.services.caster_service import CasterService
+from app.services.voice_file_service import VoiceFileService
+
+logger = structlog.get_logger()
+
+router = APIRouter(prefix="/api/v1/casters", tags=["casters"])
+
+
+# Response Models
+class CasterResponse(BaseModel):
+    """Response schema for caster."""
+
+    caster_id: int
+    caster_name: str
+    caster_bio: str
+    role: str
+    voice_file: Optional[str] = None
+    voice_provider: Optional[str] = None
+    voice_filename: Optional[str] = None
+    voice_speed: int
+    voice_pitch: int
+    language_code: str
+    personality_traits: Optional[str] = None
+    expertise_areas: Optional[list[str]] = None
+    is_active: bool
+    created_date: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class CasterList(BaseModel):
+    """Response schema for paginated caster list."""
+
+    items: list[CasterResponse]
+    total_count: int
+    page: int
+    page_size: int
+
+
+# Endpoints
+@router.post(
+    "/",
+    status_code=status.HTTP_201_CREATED,
+    response_model=CasterResponse,
+    summary="Create caster",
+    description="Create caster with voice file upload. Requires system_admin or podcast_owner role.",
+)
+async def create_caster(
+    caster_name: str = Form(..., min_length=1, max_length=200, description="Caster name"),
+    caster_bio: str = Form(..., description="Caster biography"),
+    role: str = Form(..., description="Caster role: 'host' or 'guest'"),
+    voice_file: UploadFile = File(..., description="Voice file (WAV format, max 10MB)"),
+    language_code: str = Form(default="en", description="Language code (2-letter ISO 639-1)"),
+    personality_traits: Optional[str] = Form(None, description="Personality traits (JSON string)"),
+    expertise_areas: Optional[str] = Form(None, description="Expertise areas (comma-separated)"),
+    session: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_role(["system_admin", "podcast_owner"])),
+) -> CasterResponse:
+    """Create caster with voice file upload."""
+    # Parse expertise_areas from comma-separated string
+    expertise_list = None
+    if expertise_areas:
+        expertise_list = [area.strip() for area in expertise_areas.split(",") if area.strip()]
+
+    # Parse personality_traits (expecting JSON string)
+    traits_dict = None
+    if personality_traits:
+        import json
+
+        try:
+            traits_dict = json.loads(personality_traits)
+        except json.JSONDecodeError as e:
+            logger.warning("invalid_personality_traits_json", error=str(e))
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"Invalid personality_traits JSON: {e}",
+            )
+
+    # Initialize services
+    voice_service = VoiceFileService(
+        s3_bucket=settings.S3_BUCKET_NAME,
+        s3_prefix=settings.S3_VOICE_PREFIX,
+        max_file_size_mb=settings.MAX_VOICE_FILE_SIZE_MB,
+    )
+    caster_service = CasterService(session, voice_service)
+
+    try:
+        caster = await caster_service.create_caster(
+            caster_name=caster_name,
+            caster_bio=caster_bio,
+            role=role,
+            voice_file=voice_file,
+            language_code=language_code,
+            personality_traits=traits_dict,
+            expertise_areas=expertise_list,
+        )
+
+        caster_operations_total.labels(operation="create", status="success").inc()
+        logger.info(
+            "caster_created_via_api",
+            caster_id=caster.caster_id,
+            caster_name=caster.caster_name,
+            user_id=current_user.id,
+        )
+
+        return CasterResponse.model_validate(caster)
+
+    except ValueError as e:
+        caster_operations_total.labels(operation="create", status="failure").inc()
+        logger.warning("caster_creation_failed", error=str(e), user_id=current_user.id)
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e))
+
+
+@router.get(
+    "/{caster_id}",
+    response_model=CasterResponse,
+    summary="Get caster",
+    description="Retrieve caster by ID.",
+)
+async def get_caster(
+    caster_id: int,
+    session: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> CasterResponse:
+    """Get caster by ID."""
+    voice_service = VoiceFileService(
+        s3_bucket=settings.S3_BUCKET_NAME,
+        s3_prefix=settings.S3_VOICE_PREFIX,
+        max_file_size_mb=settings.MAX_VOICE_FILE_SIZE_MB,
+    )
+    caster_service = CasterService(session, voice_service)
+
+    caster = await caster_service.get_caster(caster_id)
+
+    if not caster:
+        logger.warning("caster_not_found", caster_id=caster_id, user_id=current_user.id)
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"Caster {caster_id} not found"
+        )
+
+    return CasterResponse.model_validate(caster)
+
+
+@router.put(
+    "/{caster_id}",
+    response_model=CasterResponse,
+    summary="Update caster",
+    description="Update caster with optional voice file replacement. Requires system_admin or podcast_owner role.",
+)
+async def update_caster(
+    caster_id: int,
+    caster_name: Optional[str] = Form(None, min_length=1, max_length=200),
+    caster_bio: Optional[str] = Form(None),
+    role: Optional[str] = Form(None, description="'host' or 'guest'"),
+    voice_file: Optional[UploadFile] = File(None, description="New voice file (WAV, max 10MB)"),
+    language_code: Optional[str] = Form(None, description="2-letter ISO 639-1 code"),
+    personality_traits: Optional[str] = Form(None, description="Personality traits (JSON string)"),
+    expertise_areas: Optional[str] = Form(None, description="Expertise areas (comma-separated)"),
+    session: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_role(["system_admin", "podcast_owner"])),
+) -> CasterResponse:
+    """Update caster with optional voice file replacement."""
+    # Parse expertise_areas
+    expertise_list = None
+    if expertise_areas is not None:
+        expertise_list = [area.strip() for area in expertise_areas.split(",") if area.strip()]
+
+    # Parse personality_traits
+    traits_dict = None
+    if personality_traits is not None:
+        import json
+
+        try:
+            traits_dict = json.loads(personality_traits)
+        except json.JSONDecodeError as e:
+            logger.warning("invalid_personality_traits_json", error=str(e))
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"Invalid personality_traits JSON: {e}",
+            )
+
+    # Initialize services
+    voice_service = VoiceFileService(
+        s3_bucket=settings.S3_BUCKET_NAME,
+        s3_prefix=settings.S3_VOICE_PREFIX,
+        max_file_size_mb=settings.MAX_VOICE_FILE_SIZE_MB,
+    )
+    caster_service = CasterService(session, voice_service)
+
+    try:
+        caster = await caster_service.update_caster(
+            caster_id=caster_id,
+            caster_name=caster_name,
+            caster_bio=caster_bio,
+            role=role,
+            voice_file=voice_file,
+            language_code=language_code,
+            personality_traits=traits_dict,
+            expertise_areas=expertise_list,
+        )
+
+        logger.info(
+            "caster_updated_via_api",
+            caster_id=caster_id,
+            user_id=current_user.id,
+        )
+
+        return CasterResponse.model_validate(caster)
+
+    except ValueError as e:
+        if "not found" in str(e):
+            logger.warning("caster_not_found", caster_id=caster_id, user_id=current_user.id)
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+        else:
+            logger.warning("caster_update_failed", caster_id=caster_id, error=str(e))
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e))
+
+
+@router.delete(
+    "/{caster_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Delete caster",
+    description="Soft delete caster (sets is_active=false). Requires system_admin or podcast_owner role.",
+)
+async def delete_caster(
+    caster_id: int,
+    session: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_role(["system_admin", "podcast_owner"])),
+) -> None:
+    """Soft delete caster."""
+    voice_service = VoiceFileService(
+        s3_bucket=settings.S3_BUCKET_NAME,
+        s3_prefix=settings.S3_VOICE_PREFIX,
+        max_file_size_mb=settings.MAX_VOICE_FILE_SIZE_MB,
+    )
+    caster_service = CasterService(session, voice_service)
+
+    try:
+        await caster_service.delete_caster(caster_id)
+
+        logger.info(
+            "caster_deleted_via_api",
+            caster_id=caster_id,
+            user_id=current_user.id,
+        )
+
+    except ValueError as e:
+        logger.warning("caster_not_found", caster_id=caster_id, user_id=current_user.id)
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+
+
+@router.get(
+    "/",
+    response_model=CasterList,
+    summary="List casters",
+    description="List casters with pagination and filtering.",
+)
+async def list_casters(
+    page: int = 1,
+    page_size: int = 20,
+    is_active: Optional[bool] = None,
+    role: Optional[str] = None,
+    language_code: Optional[str] = None,
+    session: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> CasterList:
+    """List casters with pagination and filtering."""
+    voice_service = VoiceFileService(
+        s3_bucket=settings.S3_BUCKET_NAME,
+        s3_prefix=settings.S3_VOICE_PREFIX,
+        max_file_size_mb=settings.MAX_VOICE_FILE_SIZE_MB,
+    )
+    caster_service = CasterService(session, voice_service)
+
+    try:
+        result = await caster_service.list_casters(
+            page=page,
+            page_size=page_size,
+            is_active=is_active,
+            role=role,
+            language_code=language_code,
+        )
+
+        items = [CasterResponse.model_validate(item) for item in result["items"]]
+
+        return CasterList(
+            items=items,
+            total_count=result["total_count"],
+            page=result["page"],
+            page_size=result["page_size"],
+        )
+
+    except ValueError as e:
+        logger.warning("caster_list_failed", error=str(e))
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e))

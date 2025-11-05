@@ -1,0 +1,194 @@
+"""
+Admin API endpoints for Caster management.
+React-Admin CRUD interface for podcast casters (hosts/guests).
+"""
+
+from typing import Optional
+import structlog
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select, func, or_
+
+from app.core.database import get_db
+from app.models.user import User
+from app.models.caster import Caster
+from app.auth.permissions import require_admin
+# Import schemas from existing casters API
+from app.api.v1.casters import CasterResponse
+
+logger = structlog.get_logger()
+
+router = APIRouter(
+    prefix="/api/v1/admin/casters",
+    tags=["admin-casters"],
+    dependencies=[Depends(require_admin)]
+)
+
+
+@router.get("", response_model=dict)
+@router.get("/", response_model=dict)
+async def list_casters(
+    page: int = Query(1, ge=1),
+    limit: int = Query(10, ge=1, le=100),
+    sort_field: str = Query("caster_name"),
+    sort_order: str = Query("ASC"),
+    q: Optional[str] = Query(None, description="Search query"),
+    role: Optional[str] = Query(None),
+    is_active: Optional[bool] = Query(None),
+    session: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """List casters with pagination, sorting, and filtering."""
+
+    # Base query
+    query = select(Caster)
+
+    # Apply search filter
+    if q:
+        query = query.where(
+            or_(
+                Caster.caster_name.ilike(f"%{q}%"),
+                Caster.voice_filename.ilike(f"%{q}%")
+            )
+        )
+
+    # Apply role filter
+    if role:
+        query = query.where(Caster.role == role)
+
+    # Apply is_active filter
+    if is_active is not None:
+        query = query.where(Caster.is_active == is_active)
+
+    # Get total count
+    count_query = select(func.count()).select_from(query.subquery())
+    total_result = await session.execute(count_query)
+    total = total_result.scalar() or 0
+
+    # Apply sorting
+    sort_column = getattr(Caster, sort_field, Caster.caster_name)
+    if sort_order.upper() == "DESC":
+        query = query.order_by(sort_column.desc())
+    else:
+        query = query.order_by(sort_column.asc())
+
+    # Apply pagination
+    offset = (page - 1) * limit
+    query = query.offset(offset).limit(limit)
+
+    result = await session.execute(query)
+    casters = result.scalars().all()
+
+    return {
+        "items": [CasterResponse.model_validate(caster) for caster in casters],
+        "total": total,
+    }
+
+
+@router.get("/{caster_id}", response_model=CasterResponse)
+async def get_caster(
+    caster_id: int,
+    session: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """Get single caster by ID."""
+    result = await session.execute(
+        select(Caster).where(Caster.caster_id == caster_id)
+    )
+    caster = result.scalar_one_or_none()
+
+    if not caster:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Caster {caster_id} not found"
+        )
+
+    return CasterResponse.model_validate(caster)
+
+
+@router.post("", status_code=status.HTTP_201_CREATED, response_model=CasterResponse)
+@router.post("/", status_code=status.HTTP_201_CREATED, response_model=CasterResponse)
+async def create_caster(
+    data: dict,
+    session: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """Create new caster."""
+
+    caster = Caster(**data)
+    session.add(caster)
+    await session.commit()
+    await session.refresh(caster)
+
+    logger.info(
+        "admin_caster_created",
+        caster_id=caster.caster_id,
+        admin_id=admin.id,
+        name=caster.caster_name
+    )
+
+    return CasterResponse.model_validate(caster)
+
+
+@router.put("/{caster_id}", response_model=CasterResponse)
+async def update_caster(
+    caster_id: int,
+    data: dict,
+    session: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """Update caster."""
+    result = await session.execute(
+        select(Caster).where(Caster.caster_id == caster_id)
+    )
+    caster = result.scalar_one_or_none()
+
+    if not caster:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Caster {caster_id} not found"
+        )
+
+    # Update fields
+    for field, value in data.items():
+        if hasattr(caster, field):
+            setattr(caster, field, value)
+
+    await session.commit()
+    await session.refresh(caster)
+
+    logger.info(
+        "admin_caster_updated",
+        caster_id=caster_id,
+        admin_id=admin.id
+    )
+
+    return CasterResponse.model_validate(caster)
+
+
+@router.delete("/{caster_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_caster(
+    caster_id: int,
+    session: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """Delete caster."""
+    result = await session.execute(
+        select(Caster).where(Caster.caster_id == caster_id)
+    )
+    caster = result.scalar_one_or_none()
+
+    if not caster:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Caster {caster_id} not found"
+        )
+
+    await session.delete(caster)
+    await session.commit()
+
+    logger.info(
+        "admin_caster_deleted",
+        caster_id=caster_id,
+        admin_id=admin.id
+    )

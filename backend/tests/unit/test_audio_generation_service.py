@@ -1,0 +1,242 @@
+"""
+Unit tests for Audio Generation Service
+"""
+
+import pytest
+from unittest.mock import Mock, AsyncMock, patch, MagicMock
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.services.audio_generation_service import AudioGenerationService
+from app.models.episode import EpisodeSegment, Episode
+from app.models.caster import Caster
+
+
+@pytest.fixture
+def mock_db_session():
+    """Mock database session"""
+    session = AsyncMock(spec=AsyncSession)
+    session.commit = AsyncMock()
+    session.refresh = AsyncMock()
+    session.get = AsyncMock()
+    session.execute = AsyncMock()
+    return session
+
+
+@pytest.fixture
+def mock_tts_client():
+    """Mock VibeVoice TTS client"""
+    client = AsyncMock()
+    client.generate_audio = AsyncMock(return_value=b"test audio data")
+    return client
+
+
+@pytest.fixture
+def mock_storage_service():
+    """Mock audio storage service"""
+    storage = AsyncMock()
+    storage.upload_audio = AsyncMock(return_value="s3://bucket/test.wav")
+    storage.get_audio_duration = AsyncMock(return_value=120)
+    storage.file_exists = Mock(return_value=False)
+    return storage
+
+
+@pytest.fixture
+def sample_segment():
+    """Sample episode segment"""
+    segment = Mock(spec=EpisodeSegment)
+    segment.segment_id = 1
+    segment.episode_id = 100
+    segment.script_text = "CASTER_1: Hello everyone!"
+    segment.participating_casters = [1]
+    segment.status = "pending"
+    segment.audio_file_path = None
+    segment.audio_duration_seconds = None
+    segment.error_message = None
+    return segment
+
+
+@pytest.fixture
+def sample_caster():
+    """Sample caster"""
+    caster = Mock(spec=Caster)
+    caster.caster_id = 1
+    caster.caster_name = "Alex"
+    caster.voice_filename = "/voices/alex.wav"
+    caster.language_code = "en"
+    return caster
+
+
+class TestAudioGenerationService:
+    """Unit tests for Audio Generation Service"""
+
+    @pytest.mark.asyncio
+    async def test_generate_segment_audio_success(
+        self,
+        mock_db_session,
+        mock_tts_client,
+        mock_storage_service,
+        sample_segment,
+        sample_caster,
+    ):
+        """Test successful audio generation for single segment"""
+        # Setup
+        service = AudioGenerationService(
+            mock_db_session,
+            tts_client=mock_tts_client,
+            storage_service=mock_storage_service,
+        )
+
+        mock_db_session.get.side_effect = [sample_segment, sample_caster]
+
+        # Execute
+        s3_uri = await service.generate_segment_audio(segment_id=1)
+
+        # Verify
+        assert s3_uri == "s3://bucket/test.wav"
+        assert sample_segment.status == "completed"
+        assert sample_segment.audio_file_path == "s3://bucket/test.wav"
+        assert sample_segment.audio_duration_seconds == 120
+        mock_db_session.commit.assert_called()
+
+    @pytest.mark.asyncio
+    async def test_generate_segment_audio_not_found(self, mock_db_session):
+        """Test error when segment not found"""
+        service = AudioGenerationService(mock_db_session)
+        mock_db_session.get.return_value = None
+
+        with pytest.raises(ValueError, match="Segment 999 not found"):
+            await service.generate_segment_audio(segment_id=999)
+
+    @pytest.mark.asyncio
+    async def test_generate_segment_audio_no_script(
+        self,
+        mock_db_session,
+        sample_segment,
+    ):
+        """Test error when segment has no script"""
+        sample_segment.script_text = None
+        mock_db_session.get.return_value = sample_segment
+
+        service = AudioGenerationService(mock_db_session)
+
+        with pytest.raises(ValueError, match="has no script text"):
+            await service.generate_segment_audio(segment_id=1)
+
+    @pytest.mark.asyncio
+    async def test_generate_segment_audio_failure_updates_status(
+        self,
+        mock_db_session,
+        mock_tts_client,
+        sample_segment,
+        sample_caster,
+    ):
+        """Test segment status updated to failed on error"""
+        service = AudioGenerationService(
+            mock_db_session,
+            tts_client=mock_tts_client,
+        )
+
+        mock_db_session.get.side_effect = [sample_segment, sample_caster]
+        mock_tts_client.generate_audio.side_effect = Exception("TTS failed")
+
+        with pytest.raises(RuntimeError, match="Audio generation failed"):
+            await service.generate_segment_audio(segment_id=1)
+
+        assert sample_segment.status == "failed"
+        assert "TTS failed" in sample_segment.error_message
+
+    @pytest.mark.asyncio
+    async def test_parse_multi_speaker_script(self, mock_db_session):
+        """Test multi-speaker script parsing"""
+        service = AudioGenerationService(mock_db_session)
+
+        script = """
+        CASTER_1: Hello and welcome!
+        CASTER_2: Thanks for having me.
+        CASTER_1: Let's get started.
+        """
+
+        caster_scripts = await service._parse_multi_speaker_script(
+            script,
+            participating_casters=[10, 20],
+        )
+
+        assert 10 in caster_scripts
+        assert 20 in caster_scripts
+        assert "Hello and welcome!" in caster_scripts[10]
+        assert "Let's get started." in caster_scripts[10]
+        assert "Thanks for having me." in caster_scripts[20]
+
+    @pytest.mark.asyncio
+    async def test_parse_script_single_caster(self, mock_db_session):
+        """Test script parsing with single caster"""
+        service = AudioGenerationService(mock_db_session)
+
+        script = "Welcome to the podcast. Today we discuss important topics."
+
+        caster_scripts = await service._parse_multi_speaker_script(
+            script,
+            participating_casters=[5],
+        )
+
+        assert 5 in caster_scripts
+        assert "Welcome to the podcast" in caster_scripts[5]
+
+    @pytest.mark.asyncio
+    async def test_generate_all_segments_success(
+        self,
+        mock_db_session,
+        mock_tts_client,
+        mock_storage_service,
+    ):
+        """Test generating audio for all episode segments"""
+        # Create mock segments
+        segment1 = Mock(spec=EpisodeSegment)
+        segment1.segment_id = 1
+        segment1.script_text = "CASTER_1: Hello"
+        segment1.participating_casters = [1]
+        segment1.status = "pending"
+
+        segment2 = Mock(spec=EpisodeSegment)
+        segment2.segment_id = 2
+        segment2.script_text = "CASTER_1: Goodbye"
+        segment2.participating_casters = [1]
+        segment2.status = "pending"
+
+        # Mock database response
+        mock_result = Mock()
+        mock_result.scalars.return_value.all.return_value = [segment1, segment2]
+        mock_db_session.execute.return_value = mock_result
+
+        # Mock caster
+        caster = Mock(spec=Caster)
+        caster.voice_filename = "/voices/test.wav"
+        caster.language_code = "en"
+        mock_db_session.get.side_effect = [segment1, caster, segment2, caster]
+
+        # Create service
+        service = AudioGenerationService(
+            mock_db_session,
+            tts_client=mock_tts_client,
+            storage_service=mock_storage_service,
+        )
+
+        # Execute
+        s3_uris = await service.generate_all_segments(episode_id=100)
+
+        # Verify
+        assert len(s3_uris) == 2
+        assert all(uri == "s3://bucket/test.wav" for uri in s3_uris)
+
+    @pytest.mark.asyncio
+    async def test_generate_all_segments_no_segments(self, mock_db_session):
+        """Test episode with no segments"""
+        mock_result = Mock()
+        mock_result.scalars.return_value.all.return_value = []
+        mock_db_session.execute.return_value = mock_result
+
+        service = AudioGenerationService(mock_db_session)
+
+        s3_uris = await service.generate_all_segments(episode_id=100)
+
+        assert s3_uris == []

@@ -1,0 +1,546 @@
+"""
+Podcast Management Service (DD-11).
+
+Provides CRUD operations for podcasts with multi-user ownership support
+via UserPodcast junction table (owner/editor/viewer roles).
+
+Features:
+- CRUD operations with user ownership validation
+- Caster assignment validation
+- Collaboration management (owner/editor/viewer roles)
+- Role-based access control with hierarchy
+- Soft delete (is_active flag)
+- Statistics (episode count, last episode date, duration)
+"""
+
+from typing import Any
+
+import structlog
+from sqlalchemy import and_, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.associations import UserPodcast
+from app.models.caster import Caster
+from app.models.episode import Episode
+from app.models.podcast import Podcast
+
+logger = structlog.get_logger()
+
+
+class PodcastService:
+    """
+    Service for podcast management with multi-user ownership.
+
+    Implements owner/editor/viewer roles via UserPodcast junction table.
+    All ownership operations use UserPodcast, not direct podcast.user_id.
+    """
+
+    # Valid ISO 639-1 language codes
+    VALID_LANGUAGE_CODES = {"en", "es", "fr", "de", "pt", "it", "nl", "pl", "ja", "ko", "zh"}
+
+    # Duration constraints (minutes)
+    MIN_DURATION = 5
+    MAX_DURATION = 120
+
+    # Role hierarchy for access control
+    ROLE_HIERARCHY = {"owner": 3, "editor": 2, "viewer": 1}
+
+    def __init__(self, session: AsyncSession):
+        """
+        Initialize service with database session.
+
+        Args:
+            session: Async SQLAlchemy session
+        """
+        self.session = session
+
+    async def create_podcast(
+        self,
+        user_id: int,
+        title: str,
+        description: str | None = None,
+        language_code: str = "en",
+        target_duration_minutes: int = 15,
+        topic_focus: str | None = None,
+        eligible_host_casters: list[int] | None = None,
+        eligible_guest_casters: list[int] | None = None,
+    ) -> Podcast:
+        """
+        Create podcast with user ownership.
+
+        Creates both Podcast record and UserPodcast ownership entry with owner role.
+
+        Args:
+            user_id: Owner user ID
+            title: Podcast title (required)
+            description: Podcast description
+            language_code: ISO 639-1 language code (default: en)
+            target_duration_minutes: Target episode duration (5-120, default: 15)
+            topic_focus: Topic focus description
+            eligible_host_casters: List of caster IDs for hosts
+            eligible_guest_casters: List of caster IDs for guests
+
+        Returns:
+            Created Podcast
+
+        Raises:
+            ValueError: Invalid parameters or caster IDs
+        """
+        # Validate language code
+        if language_code not in self.VALID_LANGUAGE_CODES:
+            logger.warning(
+                "invalid_language_code", language_code=language_code, title=title, user_id=user_id
+            )
+            raise ValueError(
+                f"Invalid language code: {language_code}. "
+                f"Must be one of {self.VALID_LANGUAGE_CODES}"
+            )
+
+        # Validate duration
+        if not (self.MIN_DURATION <= target_duration_minutes <= self.MAX_DURATION):
+            logger.warning(
+                "invalid_duration",
+                target_duration_minutes=target_duration_minutes,
+                title=title,
+                user_id=user_id,
+            )
+            raise ValueError(
+                f"Duration must be between {self.MIN_DURATION} and " f"{self.MAX_DURATION} minutes"
+            )
+
+        # Validate caster IDs exist
+        if eligible_host_casters:
+            await self._validate_casters(eligible_host_casters, "host")
+        if eligible_guest_casters:
+            await self._validate_casters(eligible_guest_casters, "guest")
+
+        # Create podcast
+        podcast = Podcast(
+            user_id=user_id,  # Keep for backward compatibility
+            title=title,
+            description=description,
+            language_code=language_code,
+            target_duration_minutes=target_duration_minutes,
+            topic_focus=topic_focus,
+            eligible_host_casters=eligible_host_casters or [],
+            eligible_guest_casters=eligible_guest_casters or [],
+            is_active=True,
+        )
+
+        self.session.add(podcast)
+        await self.session.flush()  # Get podcast_id
+
+        # Create ownership entry in UserPodcast
+        user_podcast = UserPodcast(user_id=user_id, podcast_id=podcast.podcast_id, role="owner")
+        self.session.add(user_podcast)
+
+        await self.session.commit()
+        await self.session.refresh(podcast)
+
+        logger.info(
+            "podcast_created",
+            podcast_id=podcast.podcast_id,
+            user_id=user_id,
+            title=title,
+            language=language_code,
+            duration=target_duration_minutes,
+        )
+
+        return podcast
+
+    async def _validate_casters(self, caster_ids: list[int], role: str) -> None:
+        """
+        Validate that caster IDs exist and are active.
+
+        Args:
+            caster_ids: List of caster IDs to validate
+            role: Caster role (host/guest) for logging
+
+        Raises:
+            ValueError: If any caster not found or inactive
+        """
+        for caster_id in caster_ids:
+            result = await self.session.execute(
+                select(Caster).where(and_(Caster.caster_id == caster_id, Caster.is_active))
+            )
+            caster = result.scalar_one_or_none()
+
+            if not caster:
+                logger.warning("invalid_caster_id", caster_id=caster_id, role=role)
+                raise ValueError(f"Caster {caster_id} not found or inactive")
+
+    async def get_podcast(self, podcast_id: int) -> Podcast | None:
+        """
+        Get podcast by ID.
+
+        Args:
+            podcast_id: Podcast ID
+
+        Returns:
+            Podcast if found, None otherwise
+        """
+        result = await self.session.execute(select(Podcast).where(Podcast.podcast_id == podcast_id))
+        return result.scalar_one_or_none()
+
+    async def check_user_access(
+        self, user_id: int, podcast_id: int, required_role: str = "viewer"
+    ) -> bool:
+        """
+        Check if user has access to podcast with required role.
+
+        Role hierarchy: owner > editor > viewer
+
+        Args:
+            user_id: User ID to check
+            podcast_id: Podcast ID
+            required_role: Required role level (owner, editor, viewer)
+
+        Returns:
+            True if user has required access, False otherwise
+        """
+        result = await self.session.execute(
+            select(UserPodcast).where(
+                and_(UserPodcast.user_id == user_id, UserPodcast.podcast_id == podcast_id)
+            )
+        )
+        user_podcast = result.scalar_one_or_none()
+
+        if not user_podcast:
+            return False
+
+        # Check role hierarchy
+        user_level = self.ROLE_HIERARCHY.get(user_podcast.role, 0)
+        required_level = self.ROLE_HIERARCHY.get(required_role, 0)
+
+        return user_level >= required_level
+
+    async def get_user_podcast_role(self, user_id: int, podcast_id: int) -> str | None:
+        """
+        Get user's role for podcast.
+
+        Args:
+            user_id: User ID
+            podcast_id: Podcast ID
+
+        Returns:
+            Role string (owner/editor/viewer) or None if no relationship
+        """
+        result = await self.session.execute(
+            select(UserPodcast.role).where(
+                and_(UserPodcast.user_id == user_id, UserPodcast.podcast_id == podcast_id)
+            )
+        )
+        return result.scalar_one_or_none()
+
+    async def list_podcasts(
+        self,
+        user_id: int | None = None,
+        page: int = 1,
+        page_size: int = 20,
+        is_active: bool | None = None,
+    ) -> dict[str, Any]:
+        """
+        List podcasts with optional user filtering.
+
+        Args:
+            user_id: Filter by user ownership (None for all podcasts)
+            page: Page number (1-indexed)
+            page_size: Items per page
+            is_active: Filter by active status
+
+        Returns:
+            {
+                "items": [Podcast],
+                "total_count": int,
+                "page": int,
+                "page_size": int
+            }
+        """
+        # Build query
+        query = select(Podcast)
+        filters = []
+
+        # Filter by user ownership via UserPodcast
+        if user_id is not None:
+            query = query.join(UserPodcast, Podcast.podcast_id == UserPodcast.podcast_id).where(
+                UserPodcast.user_id == user_id
+            )
+
+        # Filter by active status
+        if is_active is not None:
+            filters.append(Podcast.is_active == is_active)
+
+        if filters:
+            query = query.where(and_(*filters))
+
+        # Get total count
+        count_query = select(func.count()).select_from(Podcast)
+        if user_id is not None:
+            count_query = count_query.join(
+                UserPodcast, Podcast.podcast_id == UserPodcast.podcast_id
+            ).where(UserPodcast.user_id == user_id)
+        if filters:
+            count_query = count_query.where(and_(*filters))
+
+        total_count_result = await self.session.execute(count_query)
+        total_count = total_count_result.scalar()
+
+        # Apply pagination
+        offset = (page - 1) * page_size
+        query = query.offset(offset).limit(page_size)
+        query = query.order_by(Podcast.created_date.desc())
+
+        # Execute query
+        result = await self.session.execute(query)
+        items = list(result.scalars().all())
+
+        logger.info(
+            "podcasts_listed",
+            page=page,
+            page_size=page_size,
+            total_count=total_count,
+            user_id=user_id,
+            is_active=is_active,
+        )
+
+        return {"items": items, "total_count": total_count, "page": page, "page_size": page_size}
+
+    async def update_podcast(
+        self,
+        podcast_id: int,
+        title: str | None = None,
+        description: str | None = None,
+        language_code: str | None = None,
+        target_duration_minutes: int | None = None,
+        topic_focus: str | None = None,
+        eligible_host_casters: list[int] | None = None,
+        eligible_guest_casters: list[int] | None = None,
+    ) -> Podcast:
+        """
+        Update podcast with validation.
+
+        Args:
+            podcast_id: Podcast ID to update
+            title: New title
+            description: New description
+            language_code: New language code
+            target_duration_minutes: New duration
+            topic_focus: New topic focus
+            eligible_host_casters: New host caster IDs
+            eligible_guest_casters: New guest caster IDs
+
+        Returns:
+            Updated Podcast
+
+        Raises:
+            ValueError: Podcast not found or invalid parameters
+        """
+        podcast = await self.get_podcast(podcast_id)
+        if not podcast:
+            logger.warning("podcast_not_found", podcast_id=podcast_id)
+            raise ValueError(f"Podcast {podcast_id} not found")
+
+        # Update fields with validation
+        if title is not None:
+            podcast.title = title
+
+        if description is not None:
+            podcast.description = description
+
+        if language_code is not None:
+            if language_code not in self.VALID_LANGUAGE_CODES:
+                logger.warning(
+                    "invalid_language_code_update",
+                    language_code=language_code,
+                    podcast_id=podcast_id,
+                )
+                raise ValueError(
+                    f"Invalid language code: {language_code}. "
+                    f"Must be one of {self.VALID_LANGUAGE_CODES}"
+                )
+            podcast.language_code = language_code
+
+        if target_duration_minutes is not None:
+            if not (self.MIN_DURATION <= target_duration_minutes <= self.MAX_DURATION):
+                logger.warning(
+                    "invalid_duration_update",
+                    target_duration_minutes=target_duration_minutes,
+                    podcast_id=podcast_id,
+                )
+                raise ValueError(
+                    f"Duration must be between {self.MIN_DURATION} and "
+                    f"{self.MAX_DURATION} minutes"
+                )
+            podcast.target_duration_minutes = target_duration_minutes
+
+        if topic_focus is not None:
+            podcast.topic_focus = topic_focus
+
+        if eligible_host_casters is not None:
+            await self._validate_casters(eligible_host_casters, "host")
+            podcast.eligible_host_casters = eligible_host_casters
+
+        if eligible_guest_casters is not None:
+            await self._validate_casters(eligible_guest_casters, "guest")
+            podcast.eligible_guest_casters = eligible_guest_casters
+
+        await self.session.commit()
+        await self.session.refresh(podcast)
+
+        logger.info("podcast_updated", podcast_id=podcast_id)
+        return podcast
+
+    async def delete_podcast(self, podcast_id: int) -> None:
+        """
+        Soft delete podcast (set is_active=false).
+
+        Args:
+            podcast_id: Podcast ID to delete
+
+        Raises:
+            ValueError: Podcast not found
+        """
+        podcast = await self.get_podcast(podcast_id)
+        if not podcast:
+            logger.warning("podcast_not_found_delete", podcast_id=podcast_id)
+            raise ValueError(f"Podcast {podcast_id} not found")
+
+        podcast.is_active = False
+        await self.session.commit()
+
+        logger.info("podcast_deleted", podcast_id=podcast_id)
+
+    async def add_user_to_podcast(
+        self, podcast_id: int, user_id: int, role: str = "viewer"
+    ) -> UserPodcast:
+        """
+        Add user to podcast with role (collaboration).
+
+        Args:
+            podcast_id: Podcast ID
+            user_id: User ID to add
+            role: Role (owner, editor, viewer)
+
+        Returns:
+            Created UserPodcast
+
+        Raises:
+            ValueError: Invalid role or duplicate entry
+        """
+        if role not in ("owner", "editor", "viewer"):
+            logger.warning("invalid_role", role=role, podcast_id=podcast_id, user_id=user_id)
+            raise ValueError(f"Invalid role: {role}. Must be owner, editor, or viewer")
+
+        # Check if already exists
+        existing = await self.get_user_podcast_role(user_id, podcast_id)
+        if existing:
+            logger.warning(
+                "user_already_added", user_id=user_id, podcast_id=podcast_id, existing_role=existing
+            )
+            raise ValueError(
+                f"User {user_id} already has role '{existing}' for podcast {podcast_id}"
+            )
+
+        user_podcast = UserPodcast(user_id=user_id, podcast_id=podcast_id, role=role)
+
+        self.session.add(user_podcast)
+        await self.session.commit()
+        await self.session.refresh(user_podcast)
+
+        logger.info("user_added_to_podcast", podcast_id=podcast_id, user_id=user_id, role=role)
+
+        return user_podcast
+
+    async def remove_user_from_podcast(self, podcast_id: int, user_id: int) -> None:
+        """
+        Remove user from podcast.
+
+        Args:
+            podcast_id: Podcast ID
+            user_id: User ID to remove
+
+        Raises:
+            ValueError: User not associated with podcast or last owner removal
+        """
+        result = await self.session.execute(
+            select(UserPodcast).where(
+                and_(UserPodcast.user_id == user_id, UserPodcast.podcast_id == podcast_id)
+            )
+        )
+        user_podcast = result.scalar_one_or_none()
+
+        if not user_podcast:
+            logger.warning("user_not_associated", user_id=user_id, podcast_id=podcast_id)
+            raise ValueError(f"User {user_id} is not associated with podcast {podcast_id}")
+
+        # Don't allow removing last owner
+        if user_podcast.role == "owner":
+            owner_count_result = await self.session.execute(
+                select(func.count())
+                .select_from(UserPodcast)
+                .where(and_(UserPodcast.podcast_id == podcast_id, UserPodcast.role == "owner"))
+            )
+            owner_count = owner_count_result.scalar()
+
+            if owner_count <= 1:
+                logger.warning("cannot_remove_last_owner", user_id=user_id, podcast_id=podcast_id)
+                raise ValueError(
+                    "Cannot remove last owner from podcast. "
+                    "Transfer ownership first or delete podcast."
+                )
+
+        await self.session.delete(user_podcast)
+        await self.session.commit()
+
+        logger.info("user_removed_from_podcast", podcast_id=podcast_id, user_id=user_id)
+
+    async def get_podcast_stats(self, podcast_id: int) -> dict[str, Any]:
+        """
+        Get podcast statistics.
+
+        Args:
+            podcast_id: Podcast ID
+
+        Returns:
+            {
+                "episode_count": int,
+                "last_episode_date": datetime,
+                "total_duration_minutes": int
+            }
+        """
+        # Episode count
+        episode_count_result = await self.session.execute(
+            select(func.count()).select_from(Episode).where(Episode.podcast_id == podcast_id)
+        )
+        episode_count = episode_count_result.scalar()
+
+        # Last episode date
+        last_episode_result = await self.session.execute(
+            select(Episode.created_date)
+            .where(Episode.podcast_id == podcast_id)
+            .order_by(Episode.created_date.desc())
+            .limit(1)
+        )
+        last_episode_date = last_episode_result.scalar_one_or_none()
+
+        # Total duration (sum of all episode durations)
+        total_duration_result = await self.session.execute(
+            select(func.coalesce(func.sum(Episode.audio_duration_seconds), 0)).where(
+                Episode.podcast_id == podcast_id
+            )
+        )
+        total_duration_seconds = total_duration_result.scalar()
+        total_duration_minutes = int(total_duration_seconds / 60) if total_duration_seconds else 0
+
+        logger.debug(
+            "podcast_stats_retrieved",
+            podcast_id=podcast_id,
+            episode_count=episode_count,
+            total_duration_minutes=total_duration_minutes,
+        )
+
+        return {
+            "episode_count": episode_count,
+            "last_episode_date": last_episode_date,
+            "total_duration_minutes": total_duration_minutes,
+        }

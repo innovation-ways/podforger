@@ -1,0 +1,99 @@
+"""
+Application configuration management.
+
+Uses Pydantic Settings for type-safe environment variable handling.
+"""
+
+from typing import Optional
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """
+    Application settings loaded from environment variables.
+
+    All settings can be overridden via environment variables or .env file.
+    """
+
+    model_config = SettingsConfigDict(
+        env_file=".env.dev",
+        env_file_encoding="utf-8",
+        case_sensitive=True,
+        extra="ignore",
+    )
+
+    # Application
+    APP_NAME: str = "PodForger"
+    DEBUG: bool = False
+    ENVIRONMENT: str = "development"
+
+    # Database
+    DATABASE_URL: str
+
+    # Ollama (Self-hosted LLM)
+    OLLAMA_URL: str = "http://iw-dev-01:11434"
+
+    # Audio API (Self-hosted TTS)
+    AUDIO_API_URL: str = "http://localhost:5055"
+
+    # Langfuse (Observability)
+    LANGFUSE_URL: str = "http://localhost:3000"
+    LANGFUSE_PUBLIC_KEY: Optional[str] = None
+    LANGFUSE_SECRET_KEY: Optional[str] = None
+
+    # OpenAI (Fallback LLM)
+    OPENAI_API_KEY: Optional[str] = None
+
+    # Anthropic (Fallback LLM)
+    ANTHROPIC_API_KEY: Optional[str] = None
+
+    # Task Queue (Celery with Redis)
+    CELERY_BROKER_URL: str = "redis://localhost:6379/0"
+    CELERY_RESULT_BACKEND: str = "redis://localhost:6379/1"
+
+    # JWT Secret for authentication (use strong random key in production)
+    SECRET_KEY: str = "your-secret-key-here-change-in-production"
+    JWT_ALGORITHM: str = "HS256"
+
+    @property
+    def secret_key(self) -> str:
+        """Alias for SECRET_KEY for compatibility."""
+        return self.SECRET_KEY
+
+    # CORS Settings
+    CORS_ORIGINS: str = "http://localhost:3000,http://localhost:8000"
+
+    @property
+    def cors_origins_list(self) -> list[str]:
+        """Parse CORS origins string into list."""
+        return [origin.strip() for origin in self.CORS_ORIGINS.split(",")]
+
+    # S3 Configuration (for voice file storage)
+    AWS_ACCESS_KEY_ID: Optional[str] = None
+    AWS_SECRET_ACCESS_KEY: Optional[str] = None
+    AWS_REGION: str = "us-east-1"
+    S3_BUCKET_NAME: str = "podforger-voices"
+    S3_VOICE_PREFIX: str = "voices/"
+
+    # S3 Episode Audio Configuration
+    S3_EPISODE_BUCKET: str = "podforger-audio"
+    S3_EPISODE_PREFIX: str = "episodes/"
+    AUDIO_URL_EXPIRATION_HOURS: int = 24
+
+    # Storage Configuration
+    # Set to "local" for development (uses /output directory)
+    # Set to "s3" for production (uses S3/MinIO)
+    STORAGE_MODE: str = "local"
+    LOCAL_STORAGE_PATH: str = "/output"
+    LOCAL_STORAGE_BASE_URL: Optional[str] = None  # Set to HTTP URL if serving files via web server
+
+    # Upload Limits
+    MAX_VOICE_FILE_SIZE_MB: float = 10.0
+
+    # File Upload Configuration
+    UPLOAD_DIR: str = "./uploads"  # Base directory for all uploads (relative to project root)
+
+
+# Global settings instance
+settings = Settings()

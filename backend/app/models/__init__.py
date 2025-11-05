@@ -1,0 +1,127 @@
+"""
+Models package.
+
+Imports all SQLAlchemy models for registration with Base metadata.
+"""
+
+# Base class
+from app.core.database import Base
+
+# Core models
+from app.models.podcast import Podcast
+from app.models.caster import Caster, CasterRole
+from app.models.caster_reference import CasterReference
+from app.models.episode import Episode, EpisodeSegment, EpisodeStatus, SegmentType
+from app.models.user import User
+from app.models.content_area import ContentArea, PodcastContentArea, ContentAreaRSSSource
+
+# RSS models
+from app.models.rss import RSSSource, RSSArticle, RSSFetchJob
+
+# LLM models
+from app.models.llm import LLMConfiguration
+from app.models.llm_extended import (
+    LLMUsageLog,
+    PromptTemplate,
+    TopicResearchJob,
+    TopicSearchResult,
+)
+
+# Classification models
+from app.models.classification import ClassificationJob, RSSArticleClassification
+# Alias for compatibility
+ClassifiedArticle = RSSArticleClassification
+
+# Topic models
+from app.models.topic import Topic, EpisodeTopic, PodcastTopic, EpisodeArticle
+
+# Association models
+from app.models.associations import (
+    PodcastRSSSource,
+    EpisodeSegmentCaster,
+    ScheduledEpisode,
+    UserRole,
+    UserSession,
+    UserAPIKey,
+    UserPodcast,
+    UserSubscription,
+    MinutePurchase,
+    PodcastRSSArticle,
+    PodcastConfig,
+)
+
+# Task system models
+from app.models.task_queue import TaskQueue, TaskStatus
+from app.models.scheduled_task import ScheduledTask
+
+# Audit & monitoring models
+from app.models.audit import AuditLog, SecurityIncident, Metric
+
+# Audio models
+from app.models.audio import AudioGenerationJob, AudioFile, EpisodePublishingJob
+
+# TTS models
+from app.models.tts_job import TTSJob
+
+__all__ = [
+    # Base
+    "Base",
+    # Core
+    "Podcast",
+    "Caster",
+    "CasterRole",
+    "CasterReference",
+    "Episode",
+    "EpisodeSegment",
+    "EpisodeStatus",
+    "SegmentType",
+    "User",
+    "ContentArea",
+    "PodcastContentArea",
+    "ContentAreaRSSSource",
+    # RSS
+    "RSSSource",
+    "RSSArticle",
+    "RSSFetchJob",
+    # LLM
+    "LLMConfiguration",
+    "LLMUsageLog",
+    "PromptTemplate",
+    "TopicResearchJob",
+    "TopicSearchResult",
+    # Classification
+    "ClassificationJob",
+    "RSSArticleClassification",
+    "ClassifiedArticle",
+    # Topics
+    "Topic",
+    "EpisodeTopic",
+    "PodcastTopic",
+    "EpisodeArticle",
+    # Associations
+    "PodcastRSSSource",
+    "EpisodeSegmentCaster",
+    "ScheduledEpisode",
+    "UserRole",
+    "UserSession",
+    "UserAPIKey",
+    "UserPodcast",
+    "UserSubscription",
+    "MinutePurchase",
+    "PodcastRSSArticle",
+    "PodcastConfig",
+    # Task System
+    "TaskQueue",
+    "TaskStatus",
+    "ScheduledTask",
+    # Audit
+    "AuditLog",
+    "SecurityIncident",
+    "Metric",
+    # Audio
+    "AudioGenerationJob",
+    "AudioFile",
+    "EpisodePublishingJob",
+    # TTS
+    "TTSJob",
+]
