@@ -15,6 +15,7 @@ from app.models.caster import Caster
 from app.auth.permissions import require_admin
 # Import schemas from existing casters API
 from app.api.v1.casters import CasterResponse
+from app.schemas.caster import CasterCreateRequest, CasterUpdateRequest
 
 logger = structlog.get_logger()
 
@@ -109,13 +110,13 @@ async def get_caster(
 @router.post("", status_code=status.HTTP_201_CREATED, response_model=CasterResponse)
 @router.post("/", status_code=status.HTTP_201_CREATED, response_model=CasterResponse)
 async def create_caster(
-    data: dict,
+    data: CasterCreateRequest,
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
 ):
     """Create new caster."""
 
-    caster = Caster(**data)
+    caster = Caster(**data.model_dump())
     session.add(caster)
     await session.commit()
     await session.refresh(caster)
@@ -133,11 +134,11 @@ async def create_caster(
 @router.put("/{caster_id}", response_model=CasterResponse)
 async def update_caster(
     caster_id: int,
-    data: dict,
+    data: CasterUpdateRequest,
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
 ):
-    """Update caster."""
+    """Update caster with validated fields."""
     result = await session.execute(
         select(Caster).where(Caster.caster_id == caster_id)
     )
@@ -149,18 +150,30 @@ async def update_caster(
             detail=f"Caster {caster_id} not found"
         )
 
-    # Update fields
-    for field, value in data.items():
+    # Update only fields that were provided (exclude None values)
+    update_data = data.model_dump(exclude_unset=True)
+
+    logger.debug(
+        "admin_caster_update_received",
+        caster_id=caster_id,
+        fields_to_update=list(update_data.keys()),
+        admin_id=admin.id
+    )
+
+    for field, value in update_data.items():
         if hasattr(caster, field):
             setattr(caster, field, value)
 
+    # Explicitly flush to ensure changes are sent to database
+    await session.flush()
     await session.commit()
     await session.refresh(caster)
 
     logger.info(
         "admin_caster_updated",
         caster_id=caster_id,
-        admin_id=admin.id
+        admin_id=admin.id,
+        updated_fields=list(update_data.keys())
     )
 
     return CasterResponse.model_validate(caster)
