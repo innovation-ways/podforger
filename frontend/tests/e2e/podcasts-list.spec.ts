@@ -49,7 +49,8 @@ test.describe('Podcast List Page', () => {
 
     // Verify podcast cards are displayed
     const cards = page.locator('[data-testid="podcast-card"]');
-    await expect(cards).toHaveCount.greaterThanOrEqual(1); // At least one podcast
+    const count = await cards.count();
+    expect(count).toBeGreaterThanOrEqual(1); // At least one podcast
 
     // Verify card content (first card)
     const firstCard = cards.first();
