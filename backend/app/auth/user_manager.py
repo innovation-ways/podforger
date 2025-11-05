@@ -1,5 +1,6 @@
 """FastAPI-Users User Manager implementation."""
 from typing import Optional
+from datetime import datetime
 from fastapi import Request
 from fastapi_users import BaseUserManager, IntegerIDMixin
 import structlog
@@ -45,11 +46,17 @@ class UserManager(IntegerIDMixin, BaseUserManager[User, int]):
         """
         Called after successful login.
 
+        Updates last_login timestamp and logs the event.
+
         Args:
             user: Logged in user
             request: HTTP request (if available)
             response: HTTP response (if available)
         """
+        # Update last_login timestamp
+        user.last_login = datetime.utcnow()
+        await self.user_db.update(user)
+
         logger.info(
             "user_login_success",
             user_id=user.user_id,

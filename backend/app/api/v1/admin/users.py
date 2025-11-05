@@ -3,14 +3,16 @@ Admin API endpoints for User management.
 React-Admin CRUD interface for user accounts.
 """
 
-from typing import Optional
+from typing import Optional, List
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, or_
+from sqlalchemy.orm import selectinload
 
 from app.core.database import get_db
 from app.models.user import User
+from app.models.podcast import Podcast
 from app.auth.permissions import require_admin
 
 logger = structlog.get_logger()
@@ -76,6 +78,17 @@ async def list_users(
     result = await session.execute(query)
     users = result.scalars().all()
 
+    # Get podcast counts for all users
+    podcast_count_query = select(
+        Podcast.user_id,
+        func.count(Podcast.podcast_id).label('podcast_count')
+    ).where(
+        Podcast.user_id.in_([user.user_id for user in users])
+    ).group_by(Podcast.user_id)
+
+    podcast_count_result = await session.execute(podcast_count_query)
+    podcast_counts = {row.user_id: row.podcast_count for row in podcast_count_result}
+
     # Transform users to match React-Admin expected format
     user_data = []
     for user in users:
@@ -86,6 +99,7 @@ async def list_users(
             "role": user.role,
             "status": "active" if user.is_active else "inactive",
             "is_verified": user.is_verified,
+            "podcast_count": podcast_counts.get(user.user_id, 0),
             "last_login_at": user.last_login.isoformat() if user.last_login else None,
             "created_at": user.created_date.isoformat() if user.created_date else None,
         })
@@ -262,3 +276,78 @@ async def delete_user(
         user_id=user_id,
         admin_id=admin.id
     )
+
+
+@router.delete("", response_model=dict)
+async def delete_many_users(
+    ids: List[int] = Query(..., description="User IDs to delete"),
+    session: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """Delete multiple users (bulk delete)."""
+    # Filter out admin's own ID to prevent self-deletion
+    user_ids_to_delete = [user_id for user_id in ids if user_id != admin.id]
+
+    if not user_ids_to_delete:
+        return {"deleted_count": 0}
+
+    # Get users to delete
+    result = await session.execute(
+        select(User).where(User.user_id.in_(user_ids_to_delete))
+    )
+    users_to_delete = result.scalars().all()
+
+    # Delete users
+    for user in users_to_delete:
+        await session.delete(user)
+
+    await session.commit()
+
+    deleted_count = len(users_to_delete)
+
+    logger.info(
+        "admin_users_bulk_deleted",
+        deleted_count=deleted_count,
+        admin_id=admin.id
+    )
+
+    return {"deleted_count": deleted_count}
+
+
+@router.put("", response_model=dict)
+async def update_many_users(
+    ids: List[int] = Query(..., description="User IDs to update"),
+    data: dict = {},
+    session: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """Update multiple users (bulk update)."""
+    # Get users to update
+    result = await session.execute(
+        select(User).where(User.user_id.in_(ids))
+    )
+    users_to_update = result.scalars().all()
+
+    if not users_to_update:
+        return {"updated_count": 0}
+
+    # Update each user
+    for user in users_to_update:
+        if "name" in data:
+            user.full_name = data["name"]
+        if "role" in data:
+            user.role = data["role"]
+        if "status" in data:
+            user.is_active = data["status"] == "active"
+
+    await session.commit()
+
+    updated_count = len(users_to_update)
+
+    logger.info(
+        "admin_users_bulk_updated",
+        updated_count=updated_count,
+        admin_id=admin.id
+    )
+
+    return {"updated_count": updated_count}
