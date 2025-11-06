@@ -37,7 +37,7 @@ export const lightTheme = createTheme({
       contrastText: '#ffffff',
     },
     background: {
-      default: '#ffffff',
+      default: '#f9fafb', // gray-50 - matches main app
       paper: '#ffffff',
     },
     text: {
@@ -82,7 +82,7 @@ export const darkTheme = createTheme({
       contrastText: '#0f172a',
     },
     background: {
-      default: '#0f172a', // Dark slate background
+      default: '#111827', // gray-900 - matches main app
       paper: '#1e293b', // Slightly lighter slate for cards
     },
     text: {
