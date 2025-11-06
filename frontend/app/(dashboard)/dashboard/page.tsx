@@ -11,7 +11,7 @@ export default function DashboardPage() {
 
   // Convert user data to match DashboardHeader interface
   const headerUser = {
-    name: user?.full_name || null,
+    name: user ? [user.first_name, user.last_name].filter(Boolean).join(' ') || null : null,
     email: user?.email || '',
   };
 
