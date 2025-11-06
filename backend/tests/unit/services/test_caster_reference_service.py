@@ -15,8 +15,6 @@ class TestCasterReferenceListing:
     @pytest.mark.asyncio
     async def test_list_active_casters(self, session: AsyncSession):
         """Test fetching all active caster references."""
-        pytest.skip("Service not implemented yet - TDD Red phase")
-
         from app.services.caster_reference_service import CasterReferenceService
 
         service = CasterReferenceService(session)
@@ -34,8 +32,6 @@ class TestCasterReferenceListing:
     @pytest.mark.asyncio
     async def test_list_casters_with_language_filter(self, session: AsyncSession):
         """Test filtering casters by language."""
-        pytest.skip("Service not implemented yet - TDD Red phase")
-
         from app.services.caster_reference_service import CasterReferenceService
 
         service = CasterReferenceService(session)
@@ -50,8 +46,6 @@ class TestCasterReferenceListing:
     @pytest.mark.asyncio
     async def test_list_casters_with_pagination(self, session: AsyncSession):
         """Test pagination for caster reference listing."""
-        pytest.skip("Service not implemented yet - TDD Red phase")
-
         from app.services.caster_reference_service import CasterReferenceService
 
         service = CasterReferenceService(session)
@@ -71,8 +65,6 @@ class TestCasterReferenceListing:
     @pytest.mark.asyncio
     async def test_get_caster_reference_by_id(self, session: AsyncSession):
         """Test getting single caster reference by ID."""
-        pytest.skip("Service not implemented yet - TDD Red phase")
-
         from app.services.caster_reference_service import CasterReferenceService
 
         service = CasterReferenceService(session)
@@ -88,8 +80,6 @@ class TestCasterReferenceListing:
     @pytest.mark.asyncio
     async def test_get_nonexistent_caster_returns_none(self, session: AsyncSession):
         """Test getting nonexistent caster reference returns None."""
-        pytest.skip("Service not implemented yet - TDD Red phase")
-
         from app.services.caster_reference_service import CasterReferenceService
 
         service = CasterReferenceService(session)
@@ -106,8 +96,6 @@ class TestCasterReferenceSearch:
     @pytest.mark.asyncio
     async def test_search_casters_by_name(self, session: AsyncSession):
         """Test searching casters by name."""
-        pytest.skip("Service not implemented yet - TDD Red phase")
-
         from app.services.caster_reference_service import CasterReferenceService
 
         service = CasterReferenceService(session)
@@ -121,8 +109,6 @@ class TestCasterReferenceSearch:
     @pytest.mark.asyncio
     async def test_search_casters_case_insensitive(self, session: AsyncSession):
         """Test search is case insensitive."""
-        pytest.skip("Service not implemented yet - TDD Red phase")
-
         from app.services.caster_reference_service import CasterReferenceService
 
         service = CasterReferenceService(session)
@@ -143,8 +129,6 @@ class TestCasterReferenceFiltering:
     @pytest.mark.asyncio
     async def test_filter_by_voice_provider(self, session: AsyncSession):
         """Test filtering casters by voice provider."""
-        pytest.skip("Service not implemented yet - TDD Red phase")
-
         from app.services.caster_reference_service import CasterReferenceService
 
         service = CasterReferenceService(session)
@@ -159,8 +143,6 @@ class TestCasterReferenceFiltering:
     @pytest.mark.asyncio
     async def test_filter_by_gender(self, session: AsyncSession):
         """Test filtering casters by gender."""
-        pytest.skip("Service not implemented yet - TDD Red phase")
-
         from app.services.caster_reference_service import CasterReferenceService
 
         service = CasterReferenceService(session)
@@ -175,8 +157,6 @@ class TestCasterReferenceFiltering:
     @pytest.mark.asyncio
     async def test_filter_by_accent(self, session: AsyncSession):
         """Test filtering casters by accent."""
-        pytest.skip("Service not implemented yet - TDD Red phase")
-
         from app.services.caster_reference_service import CasterReferenceService
 
         service = CasterReferenceService(session)
@@ -195,8 +175,6 @@ class TestCasterReferenceStatistics:
     @pytest.mark.asyncio
     async def test_get_caster_statistics(self, session: AsyncSession):
         """Test getting overall caster statistics."""
-        pytest.skip("Service not implemented yet - TDD Red phase")
-
         from app.services.caster_reference_service import CasterReferenceService
 
         service = CasterReferenceService(session)

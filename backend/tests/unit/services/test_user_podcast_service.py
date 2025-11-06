@@ -15,8 +15,6 @@ class TestUserPodcastListing:
     @pytest.mark.asyncio
     async def test_get_user_podcasts(self, session: AsyncSession):
         """Test fetching all podcasts owned by a user."""
-        pytest.skip("Service not implemented yet - TDD Red phase")
-
         from app.services.user_podcast_service import UserPodcastService
 
         service = UserPodcastService(session)
@@ -32,8 +30,6 @@ class TestUserPodcastListing:
     @pytest.mark.asyncio
     async def test_get_user_podcasts_with_pagination(self, session: AsyncSession):
         """Test pagination for user podcast listing."""
-        pytest.skip("Service not implemented yet - TDD Red phase")
-
         from app.services.user_podcast_service import UserPodcastService
 
         service = UserPodcastService(session)
@@ -54,8 +50,6 @@ class TestUserPodcastListing:
     @pytest.mark.asyncio
     async def test_get_user_podcast_by_id(self, session: AsyncSession):
         """Test getting single podcast with ownership check."""
-        pytest.skip("Service not implemented yet - TDD Red phase")
-
         from app.services.user_podcast_service import UserPodcastService
 
         service = UserPodcastService(session)
@@ -71,8 +65,6 @@ class TestUserPodcastListing:
     @pytest.mark.asyncio
     async def test_get_user_podcast_access_denied(self, session: AsyncSession):
         """Test getting podcast user doesn't own returns None."""
-        pytest.skip("Service not implemented yet - TDD Red phase")
-
         from app.services.user_podcast_service import UserPodcastService
 
         service = UserPodcastService(session)
@@ -89,8 +81,6 @@ class TestPodcastPrivacy:
     @pytest.mark.asyncio
     async def test_make_podcast_public(self, session: AsyncSession):
         """Test setting podcast to public."""
-        pytest.skip("Service not implemented yet - TDD Red phase")
-
         from app.services.user_podcast_service import UserPodcastService
 
         service = UserPodcastService(session)
@@ -105,8 +95,6 @@ class TestPodcastPrivacy:
     @pytest.mark.asyncio
     async def test_make_podcast_private(self, session: AsyncSession):
         """Test setting podcast to private."""
-        pytest.skip("Service not implemented yet - TDD Red phase")
-
         from app.services.user_podcast_service import UserPodcastService
 
         service = UserPodcastService(session)
@@ -120,8 +108,6 @@ class TestPodcastPrivacy:
     @pytest.mark.asyncio
     async def test_set_privacy_non_owner_fails(self, session: AsyncSession):
         """Test that non-owners cannot change privacy."""
-        pytest.skip("Service not implemented yet - TDD Red phase")
-
         from app.services.user_podcast_service import UserPodcastService
 
         service = UserPodcastService(session)
@@ -139,8 +125,6 @@ class TestCollaboratorManagement:
     @pytest.mark.asyncio
     async def test_add_collaborator(self, session: AsyncSession):
         """Test adding collaborator to podcast."""
-        pytest.skip("Service not implemented yet - TDD Red phase")
-
         from app.services.user_podcast_service import UserPodcastService
 
         service = UserPodcastService(session)
@@ -160,8 +144,6 @@ class TestCollaboratorManagement:
     @pytest.mark.asyncio
     async def test_add_collaborator_invalid_role(self, session: AsyncSession):
         """Test adding collaborator with invalid role fails."""
-        pytest.skip("Service not implemented yet - TDD Red phase")
-
         from app.services.user_podcast_service import UserPodcastService
 
         service = UserPodcastService(session)
@@ -177,8 +159,6 @@ class TestCollaboratorManagement:
     @pytest.mark.asyncio
     async def test_remove_collaborator(self, session: AsyncSession):
         """Test removing collaborator from podcast."""
-        pytest.skip("Service not implemented yet - TDD Red phase")
-
         from app.services.user_podcast_service import UserPodcastService
 
         service = UserPodcastService(session)
@@ -195,8 +175,6 @@ class TestCollaboratorManagement:
     @pytest.mark.asyncio
     async def test_list_collaborators(self, session: AsyncSession):
         """Test listing all collaborators for a podcast."""
-        pytest.skip("Service not implemented yet - TDD Red phase")
-
         from app.services.user_podcast_service import UserPodcastService
 
         service = UserPodcastService(session)
@@ -213,8 +191,6 @@ class TestCollaboratorManagement:
     @pytest.mark.asyncio
     async def test_update_collaborator_role(self, session: AsyncSession):
         """Test updating collaborator role."""
-        pytest.skip("Service not implemented yet - TDD Red phase")
-
         from app.services.user_podcast_service import UserPodcastService
 
         service = UserPodcastService(session)
@@ -236,8 +212,6 @@ class TestPodcastStatistics:
     @pytest.mark.asyncio
     async def test_get_podcast_stats(self, session: AsyncSession):
         """Test getting podcast statistics."""
-        pytest.skip("Service not implemented yet - TDD Red phase")
-
         from app.services.user_podcast_service import UserPodcastService
 
         service = UserPodcastService(session)
@@ -252,8 +226,6 @@ class TestPodcastStatistics:
     @pytest.mark.asyncio
     async def test_get_user_dashboard_summary(self, session: AsyncSession):
         """Test getting user dashboard summary."""
-        pytest.skip("Service not implemented yet - TDD Red phase")
-
         from app.services.user_podcast_service import UserPodcastService
 
         service = UserPodcastService(session)

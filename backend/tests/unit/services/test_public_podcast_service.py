@@ -20,8 +20,6 @@ class TestPublicPodcastDiscovery:
     @pytest.mark.asyncio
     async def test_get_all_public_podcasts(self, session: AsyncSession):
         """Test fetching all public podcasts with basic pagination."""
-        pytest.skip("Service not implemented yet - TDD Red phase")
-
         from app.services.public_podcast_service import PublicPodcastService
 
         service = PublicPodcastService(session)
@@ -44,8 +42,6 @@ class TestPublicPodcastDiscovery:
     @pytest.mark.asyncio
     async def test_get_public_podcast_by_id(self, session: AsyncSession):
         """Test fetching a single public podcast by ID."""
-        pytest.skip("Service not implemented yet - TDD Red phase")
-
         from app.services.public_podcast_service import PublicPodcastService
 
         service = PublicPodcastService(session)
@@ -64,8 +60,6 @@ class TestPublicPodcastDiscovery:
     @pytest.mark.asyncio
     async def test_get_public_podcast_by_id_not_found(self, session: AsyncSession):
         """Test fetching non-existent podcast returns None."""
-        pytest.skip("Service not implemented yet - TDD Red phase")
-
         from app.services.public_podcast_service import PublicPodcastService
 
         service = PublicPodcastService(session)
@@ -77,8 +71,6 @@ class TestPublicPodcastDiscovery:
     @pytest.mark.asyncio
     async def test_get_private_podcast_by_id_returns_none(self, session: AsyncSession):
         """Test fetching a private podcast by ID returns None (not exposed publicly)."""
-        pytest.skip("Service not implemented yet - TDD Red phase")
-
         from app.services.public_podcast_service import PublicPodcastService
 
         service = PublicPodcastService(session)
@@ -95,8 +87,6 @@ class TestPublicPodcastSearch:
     @pytest.mark.asyncio
     async def test_search_podcasts_by_title(self, session: AsyncSession):
         """Test searching public podcasts by title keyword."""
-        pytest.skip("Service not implemented yet - TDD Red phase")
-
         from app.services.public_podcast_service import PublicPodcastService
 
         service = PublicPodcastService(session)
@@ -121,8 +111,6 @@ class TestPublicPodcastSearch:
     @pytest.mark.asyncio
     async def test_filter_podcasts_by_language(self, session: AsyncSession):
         """Test filtering public podcasts by language code."""
-        pytest.skip("Service not implemented yet - TDD Red phase")
-
         from app.services.public_podcast_service import PublicPodcastService
 
         service = PublicPodcastService(session)
@@ -143,8 +131,6 @@ class TestPublicPodcastSearch:
     @pytest.mark.asyncio
     async def test_filter_podcasts_by_topic(self, session: AsyncSession):
         """Test filtering public podcasts by topic keyword."""
-        pytest.skip("Service not implemented yet - TDD Red phase")
-
         from app.services.public_podcast_service import PublicPodcastService
 
         service = PublicPodcastService(session)
@@ -169,8 +155,6 @@ class TestPublicPodcastPagination:
     @pytest.mark.asyncio
     async def test_pagination_with_limit_and_offset(self, session: AsyncSession):
         """Test pagination works correctly with limit and offset."""
-        pytest.skip("Service not implemented yet - TDD Red phase")
-
         from app.services.public_podcast_service import PublicPodcastService
 
         service = PublicPodcastService(session)
@@ -193,8 +177,6 @@ class TestPublicPodcastPagination:
     @pytest.mark.asyncio
     async def test_order_by_creation_date_desc(self, session: AsyncSession):
         """Test ordering public podcasts by creation date (newest first)."""
-        pytest.skip("Service not implemented yet - TDD Red phase")
-
         from app.services.public_podcast_service import PublicPodcastService
 
         service = PublicPodcastService(session)
@@ -216,8 +198,6 @@ class TestPublicPodcastPagination:
     @pytest.mark.asyncio
     async def test_empty_results_for_no_public_podcasts(self, session: AsyncSession):
         """Test handling when no public podcasts exist."""
-        pytest.skip("Service not implemented yet - TDD Red phase")
-
         from app.services.public_podcast_service import PublicPodcastService
 
         service = PublicPodcastService(session)
@@ -236,8 +216,6 @@ class TestPublicPodcastPerformance:
     @pytest.mark.asyncio
     async def test_large_dataset_pagination(self, session: AsyncSession):
         """Test pagination performance with large offset values."""
-        pytest.skip("Service not implemented yet - TDD Red phase")
-
         from app.services.public_podcast_service import PublicPodcastService
 
         service = PublicPodcastService(session)
