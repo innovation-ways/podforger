@@ -12,6 +12,7 @@ import { useTheme } from 'next-themes';
 import { dataProvider } from './dataProvider';
 import { authProvider } from './authProvider';
 import { lightTheme, darkTheme } from './theme';
+import { CustomLoginPage } from './components/CustomLoginPage';
 
 // Resource components
 import { RSSSourceList, RSSSourceCreate, RSSSourceEdit, RSSSourceShow } from './resources/rssSources';
@@ -51,6 +52,7 @@ export const AdminApp = () => {
       theme={activeTheme === 'dark' ? darkTheme : lightTheme}
       darkTheme={darkTheme}
       lightTheme={lightTheme}
+      loginPage={CustomLoginPage}
       requireAuth
     >
       <Resource
