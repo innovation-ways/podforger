@@ -32,7 +32,7 @@ from app.services.user_profile_service import UserProfileService
 
 logger = structlog.get_logger()
 
-router = APIRouter(prefix="/api/v1/users/me", tags=["user-profile"])
+router = APIRouter(prefix="/users/me", tags=["user-profile"])
 
 
 @router.get(
@@ -283,7 +283,7 @@ async def get_avatar_info(
 
     return AvatarInfoResponse(
         has_avatar=profile["has_avatar"],
-        avatar_url=f"/api/v1/users/me/avatar" if profile["has_avatar"] else None,
+        avatar_url=f"/users/me/avatar" if profile["has_avatar"] else None,
         avatar_updated_date=profile["avatar_updated_date"],
     )
 
