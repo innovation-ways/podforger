@@ -13,6 +13,13 @@ COPY package.json package-lock.json ./
 # Install all dependencies (including devDependencies)
 RUN npm ci
 
+# Create .next directory with proper permissions for the node user
+# This ensures Turbopack can write to it when using named volumes
+RUN mkdir -p .next && chown -R node:node .next
+
+# Switch to node user for security and permission consistency
+USER node
+
 # Expose Next.js development port
 EXPOSE 3000
 
