@@ -96,6 +96,67 @@ class TestLoginAPI:
 
 
 @pytest.mark.asyncio
+class TestLogoutAPI:
+    """Test user logout endpoints."""
+
+    async def test_logout_with_valid_token(self, client: AsyncClient, user_token):
+        """Should successfully logout with valid token."""
+        response = await client.post(
+            "/auth/jwt/logout",
+            headers={"Authorization": f"Bearer {user_token}"}
+        )
+
+        # FastAPI-Users JWT logout returns 200 or 204
+        assert response.status_code in [200, 204]
+
+    async def test_logout_without_token(self, client: AsyncClient):
+        """Should reject logout without token."""
+        response = await client.post("/auth/jwt/logout")
+
+        assert response.status_code == 401
+
+    async def test_logout_with_invalid_token(self, client: AsyncClient):
+        """Should reject logout with invalid token."""
+        response = await client.post(
+            "/auth/jwt/logout",
+            headers={"Authorization": "Bearer invalid.token.here"}
+        )
+
+        assert response.status_code == 401
+
+    async def test_token_remains_valid_after_logout_jwt(self, client: AsyncClient, verified_user):
+        """
+        Should document JWT logout behavior (stateless).
+
+        With JWT bearer transport, tokens remain technically valid until expiration
+        since there's no server-side session. The logout endpoint exists for
+        client-side cleanup and potential future stateful implementations.
+        """
+        # Login first
+        login_response = await client.post("/auth/jwt/login", data={
+            "username": verified_user.email,
+            "password": "TestPassword123!"
+        })
+        assert login_response.status_code == 200
+        token = login_response.json()["access_token"]
+
+        # Logout
+        logout_response = await client.post(
+            "/auth/jwt/logout",
+            headers={"Authorization": f"Bearer {token}"}
+        )
+        assert logout_response.status_code in [200, 204]
+
+        # With JWT (stateless), token still works until expiration
+        # This documents expected behavior - clients should discard token
+        me_response = await client.get(
+            "/users/me",
+            headers={"Authorization": f"Bearer {token}"}
+        )
+        assert me_response.status_code == 200  # JWT still valid
+
+
+@pytest.mark.asyncio
 class TestProtectedEndpoints:
     """Test protected endpoint access."""
 
