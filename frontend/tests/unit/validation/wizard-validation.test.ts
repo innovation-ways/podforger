@@ -199,8 +199,10 @@ describe('Wizard Validation', () => {
       it('should pass when news enabled and topics enabled', () => {
         const segmentMix: SegmentMixConfiguration = {
           totalTargetDuration: 30,
-          newsSegment: { enabled: true, targetDuration: 10 },
-          topicSegments: [{ enabled: true, targetDuration: 15 }],
+          segments: {
+            newsSegment: { enabled: true, targetDuration: 10 },
+            topicSegments: [{ enabled: true, targetDuration: 15 }],
+          },
         };
 
         const result = validateSegmentMix(segmentMix);
@@ -210,8 +212,10 @@ describe('Wizard Validation', () => {
       it('should fail when news enabled but no topics enabled', () => {
         const segmentMix: SegmentMixConfiguration = {
           totalTargetDuration: 30,
-          newsSegment: { enabled: true, targetDuration: 10 },
-          topicSegments: [{ enabled: false, targetDuration: 15 }],
+          segments: {
+            newsSegment: { enabled: true, targetDuration: 10 },
+            topicSegments: [{ enabled: false, targetDuration: 15 }],
+          },
         };
 
         const result = validateSegmentMix(segmentMix);
@@ -224,10 +228,12 @@ describe('Wizard Validation', () => {
       it('should pass when at least one topic is enabled', () => {
         const segmentMix: SegmentMixConfiguration = {
           totalTargetDuration: 30,
-          topicSegments: [
-            { enabled: true, targetDuration: 15 },
-            { enabled: false, targetDuration: 10 },
-          ],
+          segments: {
+            topicSegments: [
+              { enabled: true, targetDuration: 15 },
+              { enabled: false, targetDuration: 10 },
+            ],
+          },
         };
 
         const result = validateSegmentMix(segmentMix);
@@ -237,10 +243,12 @@ describe('Wizard Validation', () => {
       it('should fail when no topics are enabled', () => {
         const segmentMix: SegmentMixConfiguration = {
           totalTargetDuration: 30,
-          topicSegments: [
-            { enabled: false, targetDuration: 15 },
-            { enabled: false, targetDuration: 10 },
-          ],
+          segments: {
+            topicSegments: [
+              { enabled: false, targetDuration: 15 },
+              { enabled: false, targetDuration: 10 },
+            ],
+          },
         };
 
         const result = validateSegmentMix(segmentMix);
@@ -253,10 +261,12 @@ describe('Wizard Validation', () => {
       it('should calculate total content duration correctly', () => {
         const segmentMix: SegmentMixConfiguration = {
           totalTargetDuration: 30,
-          segments: { introSegment: { enabled: true, targetDuration: 2 },
-          newsSegment: { enabled: true, targetDuration: 10 },
-          topicSegments: [{ enabled: true, targetDuration: 15 }],
-          outroSegment: { enabled: true, targetDuration: 1 },
+          segments: {
+            introSegment: { enabled: true, targetDuration: 2 },
+            newsSegment: { enabled: true, targetDuration: 10 },
+            topicSegments: [{ enabled: true, targetDuration: 15 }],
+            outroSegment: { enabled: true, targetDuration: 1 },
+          },
         };
 
         const result = validateSegmentMix(segmentMix);
@@ -266,10 +276,12 @@ describe('Wizard Validation', () => {
       it('should add transition overhead (0.5 min per topic)', () => {
         const segmentMix: SegmentMixConfiguration = {
           totalTargetDuration: 30,
-          topicSegments: [
-            { enabled: true, targetDuration: 10 },
-            { enabled: true, targetDuration: 10 },
-          ],
+          segments: {
+            topicSegments: [
+              { enabled: true, targetDuration: 10 },
+              { enabled: true, targetDuration: 10 },
+            ],
+          },
         };
 
         const result = validateSegmentMix(segmentMix);
@@ -280,10 +292,12 @@ describe('Wizard Validation', () => {
       it('should fail when total exceeds target duration', () => {
         const segmentMix: SegmentMixConfiguration = {
           totalTargetDuration: 10, // Too short
-          segments: { introSegment: { enabled: true, targetDuration: 2 },
-          newsSegment: { enabled: true, targetDuration: 10 },
-          topicSegments: [{ enabled: true, targetDuration: 15 }],
-          outroSegment: { enabled: true, targetDuration: 1 },
+          segments: {
+            introSegment: { enabled: true, targetDuration: 2 },
+            newsSegment: { enabled: true, targetDuration: 10 },
+            topicSegments: [{ enabled: true, targetDuration: 15 }],
+            outroSegment: { enabled: true, targetDuration: 1 },
+          },
         };
 
         const result = validateSegmentMix(segmentMix);
@@ -296,8 +310,10 @@ describe('Wizard Validation', () => {
       it('should fail if intro exceeds 5 minutes', () => {
         const segmentMix: SegmentMixConfiguration = {
           totalTargetDuration: 30,
-          segments: { introSegment: { enabled: true, targetDuration: 6 },
-          topicSegments: [{ enabled: true, targetDuration: 15 }],
+          segments: {
+            introSegment: { enabled: true, targetDuration: 6 },
+            topicSegments: [{ enabled: true, targetDuration: 15 }],
+          },
         };
 
         const result = validateSegmentMix(segmentMix);
@@ -308,8 +324,10 @@ describe('Wizard Validation', () => {
       it('should fail if outro exceeds 3 minutes', () => {
         const segmentMix: SegmentMixConfiguration = {
           totalTargetDuration: 30,
-          outroSegment: { enabled: true, targetDuration: 4 },
-          topicSegments: [{ enabled: true, targetDuration: 15 }],
+          segments: {
+            outroSegment: { enabled: true, targetDuration: 4 },
+            topicSegments: [{ enabled: true, targetDuration: 15 }],
+          },
         };
 
         const result = validateSegmentMix(segmentMix);
@@ -320,7 +338,9 @@ describe('Wizard Validation', () => {
       it('should fail if topic less than 3 minutes', () => {
         const segmentMix: SegmentMixConfiguration = {
           totalTargetDuration: 30,
-          topicSegments: [{ enabled: true, targetDuration: 2 }],
+          segments: {
+            topicSegments: [{ enabled: true, targetDuration: 2 }],
+          },
         };
 
         const result = validateSegmentMix(segmentMix);
@@ -331,7 +351,9 @@ describe('Wizard Validation', () => {
       it('should fail if topic exceeds 20 minutes', () => {
         const segmentMix: SegmentMixConfiguration = {
           totalTargetDuration: 30,
-          topicSegments: [{ enabled: true, targetDuration: 25 }],
+          segments: {
+            topicSegments: [{ enabled: true, targetDuration: 25 }],
+          },
         };
 
         const result = validateSegmentMix(segmentMix);
@@ -350,9 +372,11 @@ describe('Wizard Validation', () => {
       topicKeywords: ['tech', 'news'],
       segmentMix: {
         totalTargetDuration: 30,
-        segments: { introSegment: { enabled: true, targetDuration: 2 },
-        topicSegments: [{ enabled: true, targetDuration: 15 }],
-        outroSegment: { enabled: true, targetDuration: 1 },
+        segments: {
+          introSegment: { enabled: true, targetDuration: 2 },
+          topicSegments: [{ enabled: true, targetDuration: 15 }],
+          outroSegment: { enabled: true, targetDuration: 1 },
+        },
       },
       episodeFrequency: 'manual',
       hostId: 1,

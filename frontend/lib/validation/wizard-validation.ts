@@ -14,6 +14,7 @@ import type {
   ValidationResult,
   SegmentMixValidationResult,
   EpisodeFrequency,
+  SegmentConfig,
 } from '@/lib/types/wizard';
 
 /**

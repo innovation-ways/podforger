@@ -62,7 +62,11 @@ export function usePodcastCreation(): UsePodcastCreationReturn {
   }, []);
 
   const validateBeforeCreate = useCallback((data: PodcastCreateRequest) => {
-    return validatePodcastCreateRequest(data);
+    const result = validatePodcastCreateRequest(data);
+    return {
+      valid: result.isValid,
+      errors: result.errors,
+    };
   }, []);
 
   return {
