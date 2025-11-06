@@ -119,25 +119,26 @@ export function validateSegmentMix(
 
   // Calculate total content duration
   let totalContentMinutes = 0;
+  const segments = segmentMix.segments;
 
   // Add intro segment
-  if (segmentMix.introSegment?.enabled) {
-    totalContentMinutes += segmentMix.introSegment.targetDuration;
+  if (segments.introSegment?.enabled) {
+    totalContentMinutes += segments.introSegment.targetDuration;
 
     // Rule 4: Intro should not exceed 5 minutes
-    if (segmentMix.introSegment.targetDuration > 5) {
+    if (segments.introSegment.targetDuration > 5) {
       errors.push('Intro segment duration should not exceed 5 minutes');
     }
   }
 
   // Add news segment
-  if (segmentMix.newsSegment?.enabled) {
-    totalContentMinutes += segmentMix.newsSegment.targetDuration;
+  if (segments.newsSegment?.enabled) {
+    totalContentMinutes += segments.newsSegment.targetDuration;
   }
 
   // Add topic segments
-  const enabledTopics = segmentMix.topicSegments.filter(t => t.enabled);
-  enabledTopics.forEach((topic, index) => {
+  const enabledTopics = segments.topicSegments.filter((t: SegmentConfig) => t.enabled);
+  enabledTopics.forEach((topic: SegmentConfig, index: number) => {
     totalContentMinutes += topic.targetDuration;
 
     // Rule 4: Topics should be 3-20 minutes
@@ -150,17 +151,17 @@ export function validateSegmentMix(
   });
 
   // Add outro segment
-  if (segmentMix.outroSegment?.enabled) {
-    totalContentMinutes += segmentMix.outroSegment.targetDuration;
+  if (segments.outroSegment?.enabled) {
+    totalContentMinutes += segments.outroSegment.targetDuration;
 
     // Rule 4: Outro should not exceed 3 minutes
-    if (segmentMix.outroSegment.targetDuration > 3) {
+    if (segments.outroSegment.targetDuration > 3) {
       errors.push('Outro segment duration should not exceed 3 minutes');
     }
   }
 
   // Rule 1: If news enabled, at least 1 topic must be enabled
-  if (segmentMix.newsSegment?.enabled && enabledTopics.length === 0) {
+  if (segments.newsSegment?.enabled && enabledTopics.length === 0) {
     errors.push('When news segment is enabled, at least one topic segment must be enabled');
   }
 

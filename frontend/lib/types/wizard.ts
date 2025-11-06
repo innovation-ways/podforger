@@ -52,10 +52,12 @@ export interface SegmentConfig {
  */
 export interface SegmentMixConfiguration {
   totalTargetDuration: number;             // Total episode duration (minutes)
-  introSegment?: SegmentConfig;
-  newsSegment?: SegmentConfig;
-  topicSegments: SegmentConfig[];          // At least 1 enabled required
-  outroSegment?: SegmentConfig;
+  segments: {
+    introSegment?: SegmentConfig;
+    newsSegment?: SegmentConfig;
+    topicSegments: SegmentConfig[];        // At least 1 enabled required
+    outroSegment?: SegmentConfig;
+  };
 }
 
 /**
@@ -309,23 +311,25 @@ export const PODCAST_CATEGORIES = [
 export function getDefaultSegmentMix(): SegmentMixConfiguration {
   return {
     totalTargetDuration: 30,
-    introSegment: {
-      enabled: true,
-      targetDuration: 2,
-    },
-    newsSegment: {
-      enabled: true,
-      targetDuration: 10,
-    },
-    topicSegments: [
-      {
+    segments: {
+      introSegment: {
         enabled: true,
-        targetDuration: 15,
+        targetDuration: 2,
       },
-    ],
-    outroSegment: {
-      enabled: true,
-      targetDuration: 1,
+      newsSegment: {
+        enabled: true,
+        targetDuration: 10,
+      },
+      topicSegments: [
+        {
+          enabled: true,
+          targetDuration: 15,
+        },
+      ],
+      outroSegment: {
+        enabled: true,
+        targetDuration: 1,
+      },
     },
   };
 }
