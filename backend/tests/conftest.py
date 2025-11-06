@@ -129,7 +129,8 @@ async def admin_user(session: AsyncSession):
     user = User(
         email="admin@example.com",
         hashed_password=hash_password("AdminPass123!"),
-        full_name="Admin User",
+        first_name="Admin",
+        last_name="User",
         is_active=True,
         is_verified=True,
         is_superuser=True
@@ -149,7 +150,8 @@ async def regular_user(session: AsyncSession):
     user = User(
         email="user@example.com",
         hashed_password=hash_password("UserPass123!"),
-        full_name="Regular User",
+        first_name="Regular",
+        last_name="User",
         is_active=True,
         is_verified=True,
         is_superuser=False
@@ -175,7 +177,8 @@ async def inactive_user(session: AsyncSession):
     user = User(
         email="inactive@example.com",
         hashed_password=hash_password("InactivePass123!"),
-        full_name="Inactive User",
+        first_name="Inactive",
+        last_name="User",
         is_active=False,
         is_verified=True,
         is_superuser=False
@@ -229,7 +232,8 @@ async def viewer_user(session: AsyncSession):
     user = User(
         email="viewer@example.com",
         hashed_password=hash_password("ViewerPass123!"),
-        full_name="Viewer User",
+        first_name="Viewer",
+        last_name="User",
         is_active=True,
         is_verified=True,
         is_superuser=False
@@ -315,7 +319,8 @@ async def other_user_podcast(session: AsyncSession):
     other_user = User(
         email="other@example.com",
         hashed_password=hash_password("OtherPass123!"),
-        full_name="Other User",
+        first_name="Other",
+        last_name="User",
         is_active=True,
         is_verified=True
     )
@@ -360,7 +365,8 @@ async def classified_articles(session: AsyncSession):
     user = User(
         email="test@example.com",
         hashed_password=hash_password("TestPass123!"),
-        full_name="Test User",
+        first_name="Test",
+        last_name="User",
         is_active=True,
         is_verified=True
     )
