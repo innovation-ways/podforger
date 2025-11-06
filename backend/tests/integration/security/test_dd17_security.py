@@ -18,7 +18,7 @@ class TestAuthenticationRequirements:
         """Test user profile endpoint requires authentication."""
         pytest.skip("Security tests - TDD Red phase")
 
-        response = await client.get("/api/v1/users/me/profile")
+        response = await client.get("/users/me/profile")
 
         assert response.status_code == 401
         assert "detail" in response.json()
@@ -28,7 +28,7 @@ class TestAuthenticationRequirements:
         """Test activity stats endpoint requires authentication."""
         pytest.skip("Security tests - TDD Red phase")
 
-        response = await client.get("/api/v1/users/me/activity")
+        response = await client.get("/users/me/activity")
 
         assert response.status_code == 401
 
@@ -37,7 +37,7 @@ class TestAuthenticationRequirements:
         """Test preferences endpoint requires authentication."""
         pytest.skip("Security tests - TDD Red phase")
 
-        response = await client.get("/api/v1/users/me/preferences")
+        response = await client.get("/users/me/preferences")
 
         assert response.status_code == 401
 
@@ -47,7 +47,7 @@ class TestAuthenticationRequirements:
         pytest.skip("Security tests - TDD Red phase")
 
         response = await client.patch(
-            "/api/v1/users/me/profile",
+            "/users/me/profile",
             json={"full_name": "Hacker"}
         )
 
@@ -156,7 +156,7 @@ class TestInputValidation:
         pytest.skip("Security tests - TDD Red phase")
 
         response = await client.patch(
-            "/api/v1/users/me/profile",
+            "/users/me/profile",
             json={"email": "not-an-email"}
         )
 
@@ -186,7 +186,7 @@ class TestRateLimiting:
         # Make 100 rapid requests
         responses = []
         for _ in range(100):
-            response = await client.get("/api/v1/users/me/profile")
+            response = await client.get("/users/me/profile")
             responses.append(response)
 
         # Should eventually get 429 Too Many Requests
@@ -217,7 +217,7 @@ class TestTokenExpiration:
 
         # Use expired token
         response = await client.get(
-            "/api/v1/users/me/profile",
+            "/users/me/profile",
             headers={"Authorization": "Bearer expired_token"}
         )
 
