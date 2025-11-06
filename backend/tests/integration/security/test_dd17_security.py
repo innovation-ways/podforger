@@ -160,7 +160,7 @@ class TestRateLimiting:
         # Make 100 rapid requests
         responses = []
         for _ in range(100):
-            response = await client.get("/api/v1/users/me/profile")
+            response = await client.get("/users/me/profile")
             responses.append(response)
 
         # Should eventually get 429 Too Many Requests
@@ -189,7 +189,7 @@ class TestTokenExpiration:
 
         # Use expired token
         response = await client.get(
-            "/api/v1/users/me/profile",
+            "/users/me/profile",
             headers={"Authorization": "Bearer expired_token"}
         )
 
