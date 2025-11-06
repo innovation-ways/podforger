@@ -53,7 +53,9 @@ Langfuse is now configured as a dedicated containerized service for LLM observab
 
 ## Deployment
 
-### 1. Start Langfuse Services
+### 1. Start Langfuse Services (Fully Automated)
+
+**No manual steps required!** The database is created automatically.
 
 ```bash
 # Start only Langfuse services (if other services are already running)
@@ -63,10 +65,29 @@ docker-compose -f docker-compose.dev.yml up -d langfuse-web langfuse-worker
 docker-compose -f docker-compose.dev.yml up -d
 ```
 
+**What happens automatically:**
+1. ✅ **langfuse-db-init** container runs first
+2. ✅ Checks if `langfuse` database exists
+3. ✅ Creates it if missing (safe if already exists)
+4. ✅ **langfuse-web** starts after database is ready
+5. ✅ **langfuse-worker** starts after web is ready
+
+**Monitor the automatic setup:**
+```bash
+# Watch init container (should complete in seconds)
+docker logs -f podforger-langfuse-db-init
+
+# Expected output:
+# ✅ PostgreSQL is ready
+# 📝 Creating Langfuse database...
+# ✅ Langfuse database created successfully
+# 🎉 Database initialization complete
+```
+
 ### 2. Wait for Services to Initialize
 
 Langfuse requires 2-3 minutes to initialize on first start. It will:
-- Create database tables in the shared PostgreSQL database
+- Create database tables in the dedicated `langfuse` database
 - Initialize NextAuth configuration
 - Start the web server and worker
 
