@@ -34,6 +34,7 @@ from app.services.cover_image_service import (
     decode_base64_image,
     generate_placeholder_image,
 )
+from app.services.episode_scheduling_service import EpisodeSchedulingService
 from app.services.caster_reference_service import (
     get_casters_by_content_areas,
     get_all_active_casters,
@@ -186,6 +187,18 @@ async def create_podcast(
     await db.commit()
     await db.refresh(podcast)
 
+    # Create episode schedules if not manual (Phase 4)
+    if request.episodeFrequency != 'manual' and request.publicationSchedule:
+        scheduling_service = EpisodeSchedulingService(db)
+        schedule_ids = await scheduling_service.create_episode_schedules(
+            podcast_id=podcast.podcast_id,
+            episode_frequency=request.episodeFrequency,
+            publication_schedule=request.publicationSchedule.model_dump()
+        )
+        # Note: Using print for logging since logger not imported
+        # In production, import structlog.get_logger
+        print(f"Created schedules {schedule_ids} for podcast {podcast.podcast_id}")
+
     return await build_podcast_response(db, podcast)
 
 
@@ -289,6 +302,22 @@ async def update_podcast(
     await db.commit()
     await db.refresh(podcast)
 
+    # Update episode schedules if frequency or schedule changed (Phase 4)
+    if request.episodeFrequency is not None or request.publicationSchedule is not None:
+        scheduling_service = EpisodeSchedulingService(db)
+
+        # Get current values (use updated if provided, otherwise use existing)
+        current_frequency = request.episodeFrequency if request.episodeFrequency is not None else podcast.episode_frequency
+        current_schedule = request.publicationSchedule.model_dump() if request.publicationSchedule is not None else podcast.publication_schedule
+
+        # Update schedules (delete old, create new)
+        schedule_ids = await scheduling_service.update_episode_schedules(
+            podcast_id=podcast.podcast_id,
+            episode_frequency=current_frequency,
+            publication_schedule=current_schedule
+        )
+        print(f"Updated schedules for podcast {podcast.podcast_id}: {schedule_ids}")
+
     return await build_podcast_response(db, podcast)
 
 
@@ -306,6 +335,12 @@ async def delete_podcast(
     podcast.archived_at = func.now()
 
     await db.commit()
+
+    # Delete all episode schedules (Phase 4)
+    scheduling_service = EpisodeSchedulingService(db)
+    deleted_count = await scheduling_service.delete_episode_schedules(podcast_id)
+    print(f"Deleted {deleted_count} schedules for archived podcast {podcast_id}")
+
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
