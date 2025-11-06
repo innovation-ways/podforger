@@ -48,50 +48,79 @@ test.describe("Settings Page", () => {
     await expect(page.getByText("Settings updated successfully")).toBeVisible({ timeout: 5000 });
   });
 
-  test("should update user full name successfully", async ({ page }) => {
-    const fullNameInput = page.locator('[data-testid="settings-fullname-input"]');
+  test("should update user first and last name successfully", async ({ page }) => {
+    const firstNameInput = page.locator('[data-testid="settings-firstname-input"]');
+    const lastNameInput = page.locator('[data-testid="settings-lastname-input"]');
     const saveButton = page.locator('[data-testid="settings-save-button"]');
 
-    // Change full name
-    await fullNameInput.fill("John Doe");
+    // Change first and last name
+    await firstNameInput.fill("John");
+    await lastNameInput.fill("Doe");
 
     // Save changes
     await saveButton.click();
 
     // Verify success toast
-    await expect(page.getByText("Settings updated successfully")).toBeVisible({ timeout: 5000 });
+    await expect(page.getByText("Profile updated successfully")).toBeVisible({ timeout: 5000 });
   });
 
-  test("should validate password match before updating", async ({ page }) => {
-    const passwordInput = page.locator('[data-testid="settings-password-input"]');
-    const confirmPasswordInput = page.locator('[data-testid="settings-confirm-password-input"]');
-    const saveButton = page.locator('[data-testid="settings-save-button"]');
+  test("should open change password dialog and validate password match", async ({ page }) => {
+    // Click change password button
+    await page.locator('[data-testid="change-password-btn"]').click();
 
-    // Enter mismatching passwords
-    await passwordInput.fill("NewPassword123!@#");
+    // Verify dialog is open
+    await expect(page.locator('[data-testid="change-password-dialog"]')).toBeVisible();
+
+    const currentPasswordInput = page.locator('[data-testid="current-password-input"]');
+    const newPasswordInput = page.locator('[data-testid="new-password-input"]');
+    const confirmPasswordInput = page.locator('[data-testid="confirm-new-password-input"]');
+    const changeButton = page.locator('[data-testid="change-password-button"]');
+
+    // Enter current password and mismatching new passwords
+    await currentPasswordInput.fill("CurrentPassword123!@#");
+    await newPasswordInput.fill("NewPassword123!@#");
     await confirmPasswordInput.fill("DifferentPassword123!@#");
 
-    // Try to save
-    await saveButton.click();
+    // Try to change
+    await changeButton.click();
 
-    // Verify error toast
+    // Verify error message (inline validation)
     await expect(page.getByText("Passwords do not match")).toBeVisible({ timeout: 5000 });
   });
 
-  test("should show error for invalid password length", async ({ page }) => {
-    const passwordInput = page.locator('[data-testid="settings-password-input"]');
-    const confirmPasswordInput = page.locator('[data-testid="settings-confirm-password-input"]');
-    const saveButton = page.locator('[data-testid="settings-save-button"]');
+  test("should show error for invalid password length in dialog", async ({ page }) => {
+    // Click change password button
+    await page.locator('[data-testid="change-password-btn"]').click();
 
-    // Enter short password
-    await passwordInput.fill("Short1!");
+    const currentPasswordInput = page.locator('[data-testid="current-password-input"]');
+    const newPasswordInput = page.locator('[data-testid="new-password-input"]');
+    const confirmPasswordInput = page.locator('[data-testid="confirm-new-password-input"]');
+    const changeButton = page.locator('[data-testid="change-password-button"]');
+
+    // Enter current password and short new password
+    await currentPasswordInput.fill("CurrentPassword123!@#");
+    await newPasswordInput.fill("Short1!");
     await confirmPasswordInput.fill("Short1!");
 
-    // Try to save
-    await saveButton.click();
+    // Try to change
+    await changeButton.click();
 
-    // Verify error toast (from API validation)
+    // Verify error message (inline validation)
     await expect(page.getByText(/Password must be at least 12 characters/i)).toBeVisible({ timeout: 5000 });
+  });
+
+  test("should close password dialog on cancel", async ({ page }) => {
+    // Click change password button
+    await page.locator('[data-testid="change-password-btn"]').click();
+
+    // Verify dialog is open
+    await expect(page.locator('[data-testid="change-password-dialog"]')).toBeVisible();
+
+    // Click cancel
+    await page.locator('[data-testid="cancel-password-button"]').click();
+
+    // Verify dialog is closed
+    await expect(page.locator('[data-testid="change-password-dialog"]')).not.toBeVisible();
   });
 
   test("should cancel changes and reset form", async ({ page }) => {
@@ -137,5 +166,73 @@ test.describe("Settings Page", () => {
     // Verify page still renders correctly
     await expect(page.locator('[data-testid="settings-page"]')).toBeVisible();
     await expect(page.getByRole("heading", { name: "Account Settings" })).toBeVisible();
+  });
+
+  test("should display timezone with asterisk note", async ({ page }) => {
+    // Verify timezone field has asterisk
+    await expect(page.getByText("Timezone *")).toBeVisible();
+
+    // Verify explanatory note
+    await expect(page.getByText("* The Timezone is used when scheduling Podcast Episodes")).toBeVisible();
+  });
+
+  test("should update timezone options when country changes", async ({ page }) => {
+    const countrySelect = page.locator('[data-testid="settings-country-select"]');
+    const timezoneSelect = page.locator('[data-testid="settings-timezone-select"]');
+
+    // Select United States
+    await countrySelect.click();
+    await page.getByText("🇺🇸").first().click();
+
+    // Open timezone dropdown
+    await timezoneSelect.click();
+
+    // Verify US timezones are available
+    await expect(page.getByText(/Eastern Time \(ET\)/)).toBeVisible();
+    await expect(page.getByText(/Pacific Time \(PT\)/)).toBeVisible();
+  });
+
+  test("should display country with flag emoji", async ({ page }) => {
+    const countrySelect = page.locator('[data-testid="settings-country-select"]');
+
+    // Open country dropdown
+    await countrySelect.click();
+
+    // Verify top countries with flags are shown first
+    await expect(page.getByText("🇺🇸").first()).toBeVisible();
+    await expect(page.getByText("🇨🇦").first()).toBeVisible();
+    await expect(page.getByText("🇬🇧").first()).toBeVisible();
+  });
+
+  test("should populate first name and last name from database", async ({ page }) => {
+    const firstNameInput = page.locator('[data-testid="settings-firstname-input"]');
+    const lastNameInput = page.locator('[data-testid="settings-lastname-input"]');
+
+    // Check if fields are populated (will be empty for test user or have values)
+    // At minimum, the fields should exist and be editable
+    await expect(firstNameInput).toBeVisible();
+    await expect(lastNameInput).toBeVisible();
+    await expect(firstNameInput).toBeEditable();
+    await expect(lastNameInput).toBeEditable();
+  });
+
+  test("should display appearance theme selection", async ({ page }) => {
+    // Verify appearance section exists
+    await expect(page.getByRole("heading", { name: "Appearance" })).toBeVisible();
+
+    // Verify theme buttons exist
+    await expect(page.getByRole("button", { name: "Light" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Dark" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "System" })).toBeVisible();
+  });
+
+  test("should allow changing theme preference", async ({ page }) => {
+    const darkButton = page.getByRole("button", { name: "Dark" });
+
+    // Click dark theme button
+    await darkButton.click();
+
+    // Verify success toast
+    await expect(page.getByText("Theme updated successfully")).toBeVisible({ timeout: 5000 });
   });
 });

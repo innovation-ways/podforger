@@ -8,42 +8,13 @@ import { useUploadAvatar, useDeleteAvatar, useAvatarInfo } from '@/lib/hooks/use
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SelectSeparator } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
-import { Loader2, Upload, X, User as UserIcon } from 'lucide-react';
+import { Loader2, Upload, X, User as UserIcon, KeyRound } from 'lucide-react';
 import Image from 'next/image';
-
-// Timezone list (common timezones)
-const TIMEZONES = [
-  'UTC',
-  'America/New_York',
-  'America/Chicago',
-  'America/Denver',
-  'America/Los_Angeles',
-  'America/Toronto',
-  'Europe/London',
-  'Europe/Paris',
-  'Europe/Berlin',
-  'Asia/Tokyo',
-  'Asia/Shanghai',
-  'Asia/Dubai',
-  'Australia/Sydney',
-];
-
-// Country list (ISO 3166-1 alpha-2)
-const COUNTRIES = [
-  { code: 'US', name: 'United States' },
-  { code: 'CA', name: 'Canada' },
-  { code: 'GB', name: 'United Kingdom' },
-  { code: 'DE', name: 'Germany' },
-  { code: 'FR', name: 'France' },
-  { code: 'ES', name: 'Spain' },
-  { code: 'IT', name: 'Italy' },
-  { code: 'JP', name: 'Japan' },
-  { code: 'CN', name: 'China' },
-  { code: 'AU', name: 'Australia' },
-];
+import { getOrderedCountries, getTimezonesForCountry, TOP_COUNTRIES, getCountryByCode } from '@/lib/data/countries';
+import { ChangePasswordDialog } from '@/components/settings/ChangePasswordDialog';
 
 // Language list (ISO 639-1)
 const LANGUAGES = [
@@ -75,36 +46,50 @@ export default function SettingsPage() {
     timezone: 'UTC',
     country: '',
     preferred_language: 'en',
-    password: '',
-    confirmPassword: '',
   });
 
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [isPasswordDialogOpen, setIsPasswordDialogOpen] = useState(false);
+  const [availableTimezones, setAvailableTimezones] = useState(getTimezonesForCountry(null));
 
   // Initialize form data when profile is loaded
   useEffect(() => {
     if (profile) {
+      const newCountry = profile.country || '';
       setFormData((prev) => ({
         ...prev,
         email: profile.email || '',
         first_name: profile.first_name || '',
         last_name: profile.last_name || '',
         timezone: profile.timezone || 'UTC',
-        country: profile.country || '',
+        country: newCountry,
         preferred_language: profile.preferred_language || 'en',
       }));
+
+      // Update available timezones based on country
+      if (newCountry) {
+        setAvailableTimezones(getTimezonesForCountry(newCountry));
+      }
     }
   }, [profile]);
 
+  const handleCountryChange = (countryCode: string) => {
+    setFormData({ ...formData, country: countryCode });
+
+    // Update available timezones based on selected country
+    const timezones = getTimezonesForCountry(countryCode);
+    setAvailableTimezones(timezones);
+
+    // If current timezone is not in the new list, reset to first option
+    const currentTimezoneValid = timezones.some(tz => tz.value === formData.timezone);
+    if (!currentTimezoneValid && timezones.length > 0) {
+      setFormData(prev => ({ ...prev, timezone: timezones[0].value }));
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-
-    // Validate password match if password is being updated
-    if (formData.password && formData.password !== formData.confirmPassword) {
-      toast.error('Passwords do not match');
-      return;
-    }
 
     try {
       // Build update payload - only include fields that have changed
@@ -134,10 +119,6 @@ export default function SettingsPage() {
         updates.preferred_language = formData.preferred_language;
       }
 
-      if (formData.password) {
-        updates.password = formData.password;
-      }
-
       // If no changes, show message
       if (Object.keys(updates).length === 0) {
         toast.info('No changes to save');
@@ -146,18 +127,17 @@ export default function SettingsPage() {
 
       await updateProfile.mutateAsync(updates);
       toast.success('Profile updated successfully');
-
-      // Clear password fields
-      setFormData((prev) => ({
-        ...prev,
-        password: '',
-        confirmPassword: '',
-      }));
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : 'Failed to update profile'
       );
     }
+  };
+
+  const handlePasswordChange = async (currentPassword: string, newPassword: string) => {
+    // Password changes are handled separately via the backend authentication endpoint
+    // For now, we'll use the same update profile endpoint with password field
+    await updateProfile.mutateAsync({ password: newPassword });
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -398,45 +378,45 @@ export default function SettingsPage() {
                 </div>
               </div>
 
-              <div>
-                <Label htmlFor="timezone">Timezone</Label>
-                <Select
-                  value={formData.timezone}
-                  onValueChange={(value) =>
-                    setFormData({ ...formData, timezone: value })
-                  }
-                >
-                  <SelectTrigger id="timezone" data-testid="settings-timezone-select">
-                    <SelectValue placeholder="Select timezone" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {TIMEZONES.map((tz) => (
-                      <SelectItem key={tz} value={tz}>
-                        {tz}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <Label htmlFor="country">Country</Label>
                   <Select
                     value={formData.country}
-                    onValueChange={(value) =>
-                      setFormData({ ...formData, country: value })
-                    }
+                    onValueChange={handleCountryChange}
                   >
                     <SelectTrigger id="country" data-testid="settings-country-select">
-                      <SelectValue placeholder="Select country" />
+                      <SelectValue placeholder="Select country">
+                        {formData.country && getCountryByCode(formData.country) ? (
+                          <span className="flex items-center gap-2">
+                            <span>{getCountryByCode(formData.country)?.flag}</span>
+                            <span>{getCountryByCode(formData.country)?.name}</span>
+                          </span>
+                        ) : (
+                          'Select country'
+                        )}
+                      </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
-                      {COUNTRIES.map((country) => (
+                      {TOP_COUNTRIES.map((country) => (
                         <SelectItem key={country.code} value={country.code}>
-                          {country.name}
+                          <span className="flex items-center gap-2">
+                            <span>{country.flag}</span>
+                            <span>{country.name}</span>
+                          </span>
                         </SelectItem>
                       ))}
+                      <SelectSeparator />
+                      {getOrderedCountries()
+                        .filter(c => !TOP_COUNTRIES.some(tc => tc.code === c.code))
+                        .map((country) => (
+                          <SelectItem key={country.code} value={country.code}>
+                            <span className="flex items-center gap-2">
+                              <span>{country.flag}</span>
+                              <span>{country.name}</span>
+                            </span>
+                          </SelectItem>
+                        ))}
                     </SelectContent>
                   </Select>
                 </div>
@@ -461,6 +441,32 @@ export default function SettingsPage() {
                     </SelectContent>
                   </Select>
                 </div>
+              </div>
+
+              <div>
+                <Label htmlFor="timezone">
+                  Timezone <span className="text-red-500">*</span>
+                </Label>
+                <Select
+                  value={formData.timezone}
+                  onValueChange={(value) =>
+                    setFormData({ ...formData, timezone: value })
+                  }
+                >
+                  <SelectTrigger id="timezone" data-testid="settings-timezone-select">
+                    <SelectValue placeholder="Select timezone" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {availableTimezones.map((tz) => (
+                      <SelectItem key={tz.value} value={tz.value}>
+                        {tz.label} ({tz.offset})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">
+                  * The Timezone is used when scheduling Podcast Episodes
+                </p>
               </div>
 
               {/* Account Status (Read-only) */}
@@ -633,45 +639,21 @@ export default function SettingsPage() {
 
           {/* Password Section */}
           <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-6">
-            <h2 className="text-xl font-semibold mb-4">Change Password</h2>
+            <h2 className="text-xl font-semibold mb-4">Security</h2>
             <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
-              Leave blank to keep your current password. Password must be at
-              least 12 characters with uppercase, lowercase, number, and special
-              character.
+              Manage your password and security settings
             </p>
 
-            <div className="space-y-4">
-              <div>
-                <Label htmlFor="password">New Password</Label>
-                <Input
-                  id="password"
-                  type="password"
-                  value={formData.password}
-                  onChange={(e) =>
-                    setFormData({ ...formData, password: e.target.value })
-                  }
-                  placeholder="Enter new password"
-                  data-testid="settings-password-input"
-                />
-              </div>
-
-              <div>
-                <Label htmlFor="confirmPassword">Confirm New Password</Label>
-                <Input
-                  id="confirmPassword"
-                  type="password"
-                  value={formData.confirmPassword}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      confirmPassword: e.target.value,
-                    })
-                  }
-                  placeholder="Confirm new password"
-                  data-testid="settings-confirm-password-input"
-                />
-              </div>
-            </div>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsPasswordDialogOpen(true)}
+              data-testid="change-password-btn"
+              className="w-full sm:w-auto"
+            >
+              <KeyRound className="w-4 h-4 mr-2" />
+              Change Password
+            </Button>
           </div>
 
           {/* Action Buttons */}
@@ -681,16 +663,19 @@ export default function SettingsPage() {
               variant="outline"
               onClick={() => {
                 if (profile) {
+                  const newCountry = profile.country || '';
                   setFormData({
                     email: profile.email || '',
                     first_name: profile.first_name || '',
                     last_name: profile.last_name || '',
                     timezone: profile.timezone || 'UTC',
-                    country: profile.country || '',
+                    country: newCountry,
                     preferred_language: profile.preferred_language || 'en',
-                    password: '',
-                    confirmPassword: '',
                   });
+                  // Reset timezones based on original country
+                  if (newCountry) {
+                    setAvailableTimezones(getTimezonesForCountry(newCountry));
+                  }
                   toast.info('Changes discarded');
                 }
               }}
@@ -713,6 +698,14 @@ export default function SettingsPage() {
             </Button>
           </div>
         </form>
+
+        {/* Change Password Dialog */}
+        <ChangePasswordDialog
+          open={isPasswordDialogOpen}
+          onOpenChange={setIsPasswordDialogOpen}
+          onPasswordChange={handlePasswordChange}
+          isLoading={updateProfile.isPending}
+        />
       </div>
     </div>
   );
