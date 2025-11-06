@@ -12,7 +12,7 @@ import { useTheme } from 'next-themes';
 import { dataProvider } from './dataProvider';
 import { authProvider } from './authProvider';
 import { lightTheme, darkTheme } from './theme';
-import { CustomLoginPage } from './components/CustomLoginPage';
+import { CustomLoginPage, CustomLayout } from './components';
 
 // Resource components
 import { RSSSourceList, RSSSourceCreate, RSSSourceEdit, RSSSourceShow } from './resources/rssSources';
@@ -33,8 +33,44 @@ import MovieIcon from '@mui/icons-material/Movie';
 import PlayCircleOutlineIcon from '@mui/icons-material/PlayCircleOutline';
 
 export const AdminApp = () => {
-  const { theme: currentTheme, resolvedTheme } = useTheme();
+  const { theme: currentTheme, resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
+  const [preferencesLoaded, setPreferencesLoaded] = useState(false);
+
+  // Fetch user preferences from database and apply theme
+  useEffect(() => {
+    const loadUserPreferences = async () => {
+      try {
+        const token = localStorage.getItem('token');
+        if (!token) {
+          setPreferencesLoaded(true);
+          return;
+        }
+
+        const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
+        const response = await fetch(`${apiUrl}/users/me/preferences`, {
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+        });
+
+        if (response.ok) {
+          const preferences = await response.json();
+          // Apply theme from database: 'light', 'dark', or 'system'
+          if (preferences.theme) {
+            setTheme(preferences.theme);
+          }
+        }
+      } catch (error) {
+        console.error('Failed to load user preferences:', error);
+      } finally {
+        setPreferencesLoaded(true);
+      }
+    };
+
+    loadUserPreferences();
+  }, [setTheme]);
 
   // Avoid hydration mismatch by waiting for client-side mount
   useEffect(() => {
@@ -53,6 +89,7 @@ export const AdminApp = () => {
       darkTheme={darkTheme}
       lightTheme={lightTheme}
       loginPage={CustomLoginPage}
+      layout={CustomLayout}
       requireAuth
     >
       <Resource
