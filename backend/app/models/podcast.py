@@ -4,9 +4,10 @@ Podcast model.
 Represents podcast configuration and metadata.
 """
 
-from sqlalchemy import Column, Integer, String, Text, Boolean, TIMESTAMP, ARRAY, ForeignKey
+from sqlalchemy import Column, Integer, String, Text, Boolean, TIMESTAMP, ARRAY, ForeignKey, LargeBinary
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
+from sqlalchemy.dialects.postgresql import JSONB
 
 from app.core.database import Base
 
@@ -34,10 +35,20 @@ class Podcast(Base):
     target_duration_minutes = Column(Integer, nullable=False, server_default="15")
     topic_focus = Column(Text, nullable=True)
 
-    # New fields for DD-F004
-    cover_image_url = Column(String(500))
-    status = Column(String(20), default='active')
-    archived_at = Column(TIMESTAMP(timezone=True))
+    # Cover Image (DD-F004 Wizard - stored as BYTEA)
+    cover_image = Column(LargeBinary, nullable=True)
+    cover_image_content_type = Column(String(50), nullable=True)
+
+    # Status Management (DD-F004 Wizard)
+    status = Column(String(20), nullable=False, server_default='active')
+    archived_at = Column(TIMESTAMP(timezone=True), nullable=True)
+
+    # Segment Configuration (DD-F004 Wizard)
+    segment_mix = Column(JSONB, nullable=True)
+
+    # Episode Scheduling (DD-F004 Wizard)
+    episode_frequency = Column(String(20), nullable=False, server_default='manual')
+    publication_schedule = Column(JSONB, nullable=True)
 
     # Caster Configuration
     eligible_host_casters = Column(ARRAY(Integer), nullable=True)
