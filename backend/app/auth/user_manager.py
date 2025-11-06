@@ -54,8 +54,7 @@ class UserManager(IntegerIDMixin, BaseUserManager[User, int]):
             response: HTTP response (if available)
         """
         # Update last_login timestamp
-        user.last_login = datetime.utcnow()
-        await self.user_db.update(user)
+        await self.user_db.update(user, {"last_login": datetime.utcnow()})
 
         logger.info(
             "user_login_success",

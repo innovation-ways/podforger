@@ -2,12 +2,12 @@
 
 **Purpose**: Central source of truth for all database objects in the PodForger system.
 
-**Last Updated**: 2025-11-04
-**Status**: ✅ Aligned with Alembic migrations (revision: fcc830c64c71 - Fix scheduled_tasks boolean type)
+**Last Updated**: 2025-11-06
+**Status**: ✅ Aligned with Alembic migrations (revision: 0208a9ac0c9a - Split name, add user details and preferences)
 
-**Table Count**: 38 tables (excluding alembic_version) across 7 categories:
+**Table Count**: 39 tables (excluding alembic_version) across 7 categories:
 - Core Platform: 7 tables (podcasts, casters, content_areas, podcast_content_areas, content_area_rss_sources, scheduled_episodes, scheduled_tasks)
-- Authentication & User Management: 4 tables
+- Authentication & User Management: 5 tables (users, user_preferences, user_sessions, user_api_keys, user_roles)
 - Task Processing & Queue: 2 tables
 - Audit & Security: 3 tables
 - RSS & Content: 5 tables
@@ -803,21 +803,28 @@ pending → processing → completed
 - **Description**: User accounts for authentication
 
 **Fields**:
-| Field             | Type                     | Nullable | Default | Description                    |
-|-------------------|--------------------------|----------|---------|--------------------------------|
-| user_id           | INTEGER (PK)             | NO       | auto    | Primary key                    |
-| email             | VARCHAR(255)             | NO       | -       | User email (unique)            |
-| hashed_password   | VARCHAR(255)             | NO       | -       | Hashed password                |
-| full_name         | VARCHAR(200)             | YES      | NULL    | User full name                 |
-| role              | VARCHAR(20)              | NO       | 'user'  | User role                      |
-| is_active         | BOOLEAN                  | NO       | true    | Active status                  |
-| is_verified       | BOOLEAN                  | NO       | false   | Email verification status      |
-| verification_token | VARCHAR(255)            | YES      | NULL    | Email verification token       |
-| reset_token       | VARCHAR(255)             | YES      | NULL    | Password reset token           |
-| reset_token_exp   | TIMESTAMP WITH TIME ZONE | YES      | NULL    | Reset token expiration         |
-| last_login        | TIMESTAMP WITH TIME ZONE | YES      | NULL    | Last login timestamp           |
-| created_date      | TIMESTAMP WITH TIME ZONE | NO       | now()   | Creation timestamp             |
-| updated_date      | TIMESTAMP WITH TIME ZONE | NO       | now()   | Last update timestamp          |
+| Field                | Type                     | Nullable | Default | Description                         |
+|----------------------|--------------------------|----------|---------|-------------------------------------|
+| user_id              | INTEGER (PK)             | NO       | auto    | Primary key                         |
+| email                | VARCHAR(255)             | NO       | -       | User email (unique)                 |
+| hashed_password      | VARCHAR(255)             | NO       | -       | Hashed password                     |
+| first_name           | VARCHAR(100)             | YES      | NULL    | User first name                     |
+| last_name            | VARCHAR(100)             | YES      | NULL    | User last name                      |
+| role                 | VARCHAR(20)              | NO       | 'user'  | User role                           |
+| is_active            | BOOLEAN                  | NO       | true    | Active status                       |
+| is_verified          | BOOLEAN                  | NO       | false   | Email verification status           |
+| verification_token   | VARCHAR(255)             | YES      | NULL    | Email verification token            |
+| reset_token          | VARCHAR(255)             | YES      | NULL    | Password reset token                |
+| reset_token_exp      | TIMESTAMP WITH TIME ZONE | YES      | NULL    | Reset token expiration              |
+| timezone             | VARCHAR(50)              | NO       | 'UTC'   | User timezone (IANA format)         |
+| country              | CHAR(2)                  | YES      | NULL    | Country code (ISO 3166-1 alpha-2)   |
+| preferred_language   | VARCHAR(10)              | NO       | 'en'    | Language code (ISO 639-1)           |
+| avatar_data          | BYTEA                    | YES      | NULL    | Avatar image binary data            |
+| avatar_mime_type     | VARCHAR(50)              | YES      | NULL    | Avatar MIME type                    |
+| avatar_updated_date  | TIMESTAMP WITH TIME ZONE | YES      | NULL    | Avatar last update timestamp        |
+| last_login           | TIMESTAMP WITH TIME ZONE | YES      | NULL    | Last login timestamp                |
+| created_date         | TIMESTAMP WITH TIME ZONE | NO       | now()   | Creation timestamp                  |
+| updated_date         | TIMESTAMP WITH TIME ZONE | NO       | now()   | Last update timestamp               |
 
 **Indexes**:
 - PRIMARY KEY: `pk_users` on (user_id)
@@ -832,8 +839,36 @@ pending → processing → completed
 - `llm_usage_logs` (user_id)
 - `security_incidents` (user_id, resolved_by)
 - `user_api_keys` (user_id)
+- `user_preferences` (user_id)
 - `user_roles` (user_id, granted_by)
 - `user_sessions` (user_id)
+
+---
+
+#### Table: `user_preferences`
+- **Type**: Table
+- **Description**: User preferences for theme and email notifications
+
+**Fields**:
+| Field                      | Type                     | Nullable | Default  | Description                              |
+|----------------------------|--------------------------|----------|----------|------------------------------------------|
+| preference_id              | INTEGER (PK)             | NO       | auto     | Primary key                              |
+| user_id                    | INTEGER (FK)             | NO       | -        | Foreign key to users (unique)            |
+| theme                      | VARCHAR(20)              | NO       | 'system' | Theme preference (light/dark/system)     |
+| email_on_episode_complete  | BOOLEAN                  | NO       | true     | Email when episode generation completes  |
+| email_on_episode_error     | BOOLEAN                  | NO       | true     | Email when episode generation fails      |
+| email_on_podcast_invite    | BOOLEAN                  | NO       | true     | Email when invited to podcast            |
+| email_weekly_digest        | BOOLEAN                  | NO       | false    | Weekly activity summary email            |
+| email_marketing            | BOOLEAN                  | NO       | false    | Marketing and promotional emails         |
+| created_date               | TIMESTAMP WITH TIME ZONE | NO       | now()    | Creation timestamp                       |
+| updated_date               | TIMESTAMP WITH TIME ZONE | NO       | now()    | Last update timestamp                    |
+
+**Indexes**:
+- PRIMARY KEY: `pk_user_preferences` on (preference_id)
+- UNIQUE CONSTRAINT: `uq_user_preferences_user_id` on (user_id)
+
+**Foreign Keys**:
+- user_id → users(user_id) ON DELETE CASCADE
 
 ---
 

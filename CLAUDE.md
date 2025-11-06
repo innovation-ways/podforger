@@ -127,6 +127,8 @@ When creating code directories for the first time:
 4. **Don't hardcode LLM configs**: Use `llm_configurations` table
 5. **Don't skip status transitions**: Follow episode/segment state machines
 6. **Don't assume simple article text**: Implement full content extraction (1500+ words)
+7. **User model changes**: `full_name` has been split into `first_name` and `last_name` (migration 0208a9ac0c9a)
+8. **User preferences**: Use `user_preferences` table for theme and email notification settings
 
 ---
 

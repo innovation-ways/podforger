@@ -12,6 +12,12 @@ export const AUTH_ENDPOINTS = {
 export const USER_ENDPOINTS = {
   ME: '/users/me', // Get current user
   UPDATE_ME: '/users/me', // Update current user (PATCH)
+  PROFILE: '/users/me/profile', // Get user profile with extended info
+  UPDATE_PROFILE: '/users/me/profile', // Update user profile (PATCH)
+  ACTIVITY: '/users/me/activity', // Get user activity stats
+  PREFERENCES: '/users/me/preferences', // Get/Update user preferences (GET/PATCH/PUT)
+  AVATAR: '/users/me/avatar', // Upload/Get/Delete avatar (POST/GET/DELETE)
+  AVATAR_INFO: '/users/me/avatar/info', // Get avatar metadata
 } as const;
 
 export const PODCAST_ENDPOINTS = {

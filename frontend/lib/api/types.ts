@@ -28,14 +28,66 @@ export interface AuthResponse {
 export interface User {
   id: number;
   email: string;
-  full_name: string | null;
+  first_name: string | null;
+  last_name: string | null;
   is_active: boolean;
   is_superuser: boolean;
+
+  // User details
+  timezone: string;
+  country: string | null;
+  preferred_language: string;
+  has_avatar: boolean;
+
+  // Timestamps
   created_at: string;
 }
 
 export interface UserUpdateRequest {
   email?: string;
-  full_name?: string;
+  first_name?: string;
+  last_name?: string;
+  timezone?: string;
+  country?: string;
+  preferred_language?: string;
   password?: string;
+}
+
+// User Preferences
+export type ThemeType = 'light' | 'dark' | 'system';
+
+export interface UserPreferences {
+  preference_id: number;
+  user_id: number;
+  theme: ThemeType;
+  email_on_episode_complete: boolean;
+  email_on_episode_error: boolean;
+  email_on_podcast_invite: boolean;
+  email_weekly_digest: boolean;
+  email_marketing: boolean;
+  created_date: string;
+  updated_date: string;
+}
+
+export interface UserPreferencesUpdate {
+  theme?: ThemeType;
+  email_on_episode_complete?: boolean;
+  email_on_episode_error?: boolean;
+  email_on_podcast_invite?: boolean;
+  email_weekly_digest?: boolean;
+  email_marketing?: boolean;
+}
+
+// Avatar
+export interface AvatarUploadResponse {
+  success: boolean;
+  message: string;
+  has_avatar: boolean;
+  avatar_updated_date: string;
+}
+
+export interface AvatarInfoResponse {
+  has_avatar: boolean;
+  avatar_url: string | null;
+  avatar_updated_date: string | null;
 }

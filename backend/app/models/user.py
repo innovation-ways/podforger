@@ -7,8 +7,9 @@ Integrated with FastAPI-Users for authentication flows.
 
 import enum
 
-from sqlalchemy import Column, Integer, String, Boolean, TIMESTAMP, CheckConstraint
+from sqlalchemy import Column, Integer, String, Boolean, TIMESTAMP, CheckConstraint, LargeBinary, CHAR
 from sqlalchemy.sql import func
+from sqlalchemy.orm import relationship
 from fastapi_users.db import SQLAlchemyBaseUserTable
 
 from app.core.database import Base
@@ -42,9 +43,20 @@ class User(SQLAlchemyBaseUserTable[int], Base):
     is_verified = Column(Boolean, nullable=False, server_default="false")
     is_superuser = Column(Boolean, nullable=False, server_default="false")
 
-    # Custom Fields
-    full_name = Column(String(200), nullable=True)
+    # Custom Fields - Profile Information
+    first_name = Column(String(100), nullable=True)
+    last_name = Column(String(100), nullable=True)
     role = Column(String(20), nullable=False, server_default="user")
+
+    # User Details
+    timezone = Column(String(50), nullable=False, server_default="UTC")
+    country = Column(CHAR(2), nullable=True)  # ISO 3166-1 alpha-2 codes
+    preferred_language = Column(String(10), nullable=False, server_default="en")  # ISO 639-1 codes
+
+    # Avatar Storage
+    avatar_data = Column(LargeBinary, nullable=True)
+    avatar_mime_type = Column(String(50), nullable=True)
+    avatar_updated_date = Column(TIMESTAMP(timezone=True), nullable=True)
 
     # Password Reset (kept for compatibility)
     verification_token = Column(String(255), nullable=True)
@@ -63,16 +75,21 @@ class User(SQLAlchemyBaseUserTable[int], Base):
         onupdate=func.now(),
     )
 
+    # Relationships
+    preferences = relationship("UserPreference", back_populates="user", uselist=False, cascade="all, delete-orphan")
+
     # Constraints
     __table_args__ = (
         CheckConstraint("role IN ('user', 'admin')", name="ck_user_role"),
         CheckConstraint("email LIKE '%_@_%.__%'", name="ck_user_email_format"),
+        CheckConstraint("country IS NULL OR LENGTH(country) = 2", name="check_country_code"),
+        CheckConstraint("preferred_language ~ '^[a-z]{2}(-[A-Z]{2})?$'", name="check_language_code"),
     )
 
     def __repr__(self) -> str:
         return f"<User(id={self.id}, email='{self.email}', role={self.role})>"
 
-    # Add a property for backward compatibility with code that uses user_id
+    # Properties
     @property
     def user_id(self) -> int:
         """Alias for id to support legacy code."""
@@ -82,3 +99,19 @@ class User(SQLAlchemyBaseUserTable[int], Base):
     def user_id(self, value: int) -> None:
         """Set id via user_id property."""
         self.id = value
+
+    @property
+    def full_name(self) -> str | None:
+        """Construct full name from first and last name."""
+        if self.first_name and self.last_name:
+            return f"{self.first_name} {self.last_name}"
+        elif self.first_name:
+            return self.first_name
+        elif self.last_name:
+            return self.last_name
+        return None
+
+    @property
+    def has_avatar(self) -> bool:
+        """Check if user has an avatar uploaded."""
+        return self.avatar_data is not None

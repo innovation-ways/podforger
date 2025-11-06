@@ -126,7 +126,7 @@ services:
 
       # Optional services
       TAVILY_API_KEY: ${TAVILY_API_KEY:-}
-      LANGFUSE_URL: ${LANGFUSE_URL:-http://localhost:3000}
+      LANGFUSE_URL: ${LANGFUSE_URL:-http://langfuse-web:3000}
       LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
       LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
 
@@ -192,7 +192,7 @@ services:
 
       # Optional services
       TAVILY_API_KEY: ${TAVILY_API_KEY:-}
-      LANGFUSE_URL: ${LANGFUSE_URL:-http://localhost:3000}
+      LANGFUSE_URL: ${LANGFUSE_URL:-http://langfuse-web:3000}
       LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
       LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
 
@@ -433,6 +433,92 @@ services:
       timeout: 10s
       retries: 3
       start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+        compress: "true"
+
+  # Langfuse Web - LLM Observability Console & API
+  langfuse-web:
+    image: langfuse/langfuse:2
+    container_name: podforger-langfuse-web
+    ports:
+      - "3001:3000"
+    environment:
+      # Database - use existing PostgreSQL container
+      DATABASE_URL: postgresql://podforger:podforger_dev@postgres:5432/podforger
+      DIRECT_URL: postgresql://podforger:podforger_dev@postgres:5432/podforger
+
+      # NextAuth Configuration
+      NEXTAUTH_URL: http://localhost:3001
+      NEXTAUTH_SECRET: ${LANGFUSE_NEXTAUTH_SECRET:-0af9eb7c424063c1be6b18f6ff501c0635d97015bd553aa560a05d8052a99c36}
+
+      # Encryption Keys
+      SALT: ${LANGFUSE_SALT:-cb855e66e89993bb8ece93fd42e1227c86ce55b2e3eefb97b1fd7ae905494ad9}
+      ENCRYPTION_KEY: ${LANGFUSE_ENCRYPTION_KEY:-61b74f99f603f9dd945a53f4d8e8ab725962a7321c1031f08d24a5c496dfb44a}
+
+      # Application Configuration
+      HOSTNAME: 0.0.0.0
+      PORT: 3000
+      TELEMETRY_ENABLED: ${LANGFUSE_TELEMETRY_ENABLED:-true}
+      LANGFUSE_ENABLE_EXPERIMENTAL_FEATURES: ${LANGFUSE_ENABLE_EXPERIMENTAL_FEATURES:-false}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:3000/api/public/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    networks:
+      - podforger-network
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+        compress: "true"
+
+  # Langfuse Worker - Background task processor
+  langfuse-worker:
+    image: langfuse/langfuse:2
+    container_name: podforger-langfuse-worker
+    environment:
+      # Database - use existing PostgreSQL container
+      DATABASE_URL: postgresql://podforger:podforger_dev@postgres:5432/podforger
+      DIRECT_URL: postgresql://podforger:podforger_dev@postgres:5432/podforger
+
+      # NextAuth Configuration
+      NEXTAUTH_URL: http://localhost:3001
+      NEXTAUTH_SECRET: ${LANGFUSE_NEXTAUTH_SECRET:-0af9eb7c424063c1be6b18f6ff501c0635d97015bd553aa560a05d8052a99c36}
+
+      # Encryption Keys
+      SALT: ${LANGFUSE_SALT:-cb855e66e89993bb8ece93fd42e1227c86ce55b2e3eefb97b1fd7ae905494ad9}
+      ENCRYPTION_KEY: ${LANGFUSE_ENCRYPTION_KEY:-61b74f99f603f9dd945a53f4d8e8ab725962a7321c1031f08d24a5c496dfb44a}
+
+      # Worker Configuration
+      HOSTNAME: 0.0.0.0
+      TELEMETRY_ENABLED: ${LANGFUSE_TELEMETRY_ENABLED:-true}
+      LANGFUSE_ENABLE_EXPERIMENTAL_FEATURES: ${LANGFUSE_ENABLE_EXPERIMENTAL_FEATURES:-false}
+    command: worker
+    depends_on:
+      postgres:
+        condition: service_healthy
+      langfuse-web:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "ps aux | grep worker | grep -v grep || exit 1"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    networks:
+      - podforger-network
+    restart: unless-stopped
     logging:
       driver: json-file
       options:

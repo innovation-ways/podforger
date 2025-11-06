@@ -3,9 +3,12 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, Mic, Plus, Library, Settings, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Home, Mic, Plus, Library, Settings, ChevronLeft, ChevronRight, User as UserIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { useAuth } from '@/lib/hooks/useAuth';
+import { useAvatarInfo } from '@/lib/hooks/useUserProfile';
+import Image from 'next/image';
 
 interface SidebarProps {
   className?: string;
@@ -54,6 +57,8 @@ const NAV_ITEMS: NavItem[] = [
 
 export function Sidebar({ className }: SidebarProps) {
   const pathname = usePathname();
+  const { user } = useAuth();
+  const { data: avatarInfo } = useAvatarInfo();
 
   // Load collapsed state from localStorage during initialization
   const [collapsed, setCollapsed] = useState(() => {
@@ -68,6 +73,9 @@ export function Sidebar({ className }: SidebarProps) {
     setCollapsed(newState);
     localStorage.setItem('sidebar-collapsed', String(newState));
   };
+
+  const avatarUrl = avatarInfo?.has_avatar ? avatarInfo.avatar_url : null;
+  const displayName = user?.first_name || user?.email?.split('@')[0] || 'User';
 
   return (
     <aside
@@ -132,6 +140,44 @@ export function Sidebar({ className }: SidebarProps) {
             })}
           </ul>
         </nav>
+
+        {/* User Profile Section */}
+        <div className="px-3 py-4 border-t border-slate-200 dark:border-slate-800">
+          <Link
+            href="/dashboard/settings"
+            className={cn(
+              'flex items-center gap-3 px-3 py-2 rounded-lg transition-colors hover:bg-slate-100 dark:hover:bg-slate-800',
+              collapsed && 'justify-center'
+            )}
+            title={collapsed ? displayName : undefined}
+          >
+            {/* Avatar */}
+            <div className="relative w-8 h-8 rounded-full overflow-hidden bg-slate-200 dark:bg-slate-700 flex items-center justify-center shrink-0">
+              {avatarUrl ? (
+                <Image
+                  src={avatarUrl}
+                  alt={displayName}
+                  fill
+                  className="object-cover"
+                />
+              ) : (
+                <UserIcon className="w-4 h-4 text-slate-600 dark:text-slate-400" />
+              )}
+            </div>
+
+            {/* User Name */}
+            {!collapsed && (
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium text-slate-900 dark:text-white truncate">
+                  {displayName}
+                </p>
+                <p className="text-xs text-slate-600 dark:text-slate-400 truncate">
+                  {user?.email}
+                </p>
+              </div>
+            )}
+          </Link>
+        </div>
       </div>
     </aside>
   );

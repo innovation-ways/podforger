@@ -3,9 +3,10 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Mic, Menu, X, ChevronDown, LogOut } from 'lucide-react';
+import { Mic, Menu, X, ChevronDown, LogOut, User as UserIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth, useLogout } from '@/lib/hooks/useAuth';
+import { useAvatarInfo } from '@/lib/hooks/useUserProfile';
 import { ThemeToggle } from '@/components/shared/ThemeToggle';
 import { Button } from '@/components/ui/button';
 import {
@@ -16,7 +17,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
 
 interface AuthenticatedHeaderProps {
@@ -25,9 +26,16 @@ interface AuthenticatedHeaderProps {
 
 export function AuthenticatedHeader({ className }: AuthenticatedHeaderProps) {
   const { user } = useAuth();
+  const { data: avatarInfo } = useAvatarInfo();
   const { mutateAsync: logout } = useLogout();
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const avatarUrl = avatarInfo?.has_avatar ? avatarInfo.avatar_url : null;
+  const displayName = user?.first_name || user?.email?.split('@')[0] || 'User';
+  const initials = user?.first_name
+    ? user.first_name[0].toUpperCase()
+    : user?.email?.[0].toUpperCase() || 'U';
 
   const handleLibraryClick = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -110,11 +118,12 @@ export function AuthenticatedHeader({ className }: AuthenticatedHeaderProps) {
                 className="hidden md:flex items-center gap-2"
               >
                 <Avatar className="w-8 h-8">
+                  {avatarUrl && <AvatarImage src={avatarUrl} alt={displayName} />}
                   <AvatarFallback className="bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400">
-                    {user?.email?.[0].toUpperCase() || 'U'}
+                    {initials}
                   </AvatarFallback>
                 </Avatar>
-                <span className="text-sm">{user?.email || 'User'}</span>
+                <span className="text-sm">{displayName}</span>
                 <ChevronDown className="w-4 h-4" />
               </Button>
             </DropdownMenuTrigger>
@@ -195,8 +204,17 @@ export function AuthenticatedHeader({ className }: AuthenticatedHeaderProps) {
             </Link>
 
             <div className="pt-4 border-t border-gray-200 dark:border-gray-800">
-              <div className="text-sm text-gray-600 dark:text-gray-400 mb-2">
-                {user?.email || 'User'}
+              <div className="flex items-center gap-3 mb-3">
+                <Avatar className="w-10 h-10">
+                  {avatarUrl && <AvatarImage src={avatarUrl} alt={displayName} />}
+                  <AvatarFallback className="bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400">
+                    {initials}
+                  </AvatarFallback>
+                </Avatar>
+                <div>
+                  <div className="text-sm font-medium">{displayName}</div>
+                  <div className="text-xs text-gray-600 dark:text-gray-400">{user?.email}</div>
+                </div>
               </div>
               <Button variant="outline" className="w-full" onClick={handleLogout}>
                 <LogOut className="w-4 h-4 mr-2" />

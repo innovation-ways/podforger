@@ -13,6 +13,7 @@ from app.models.caster import Caster, CasterRole
 from app.models.caster_reference import CasterReference
 from app.models.episode import Episode, EpisodeSegment, EpisodeStatus, SegmentType
 from app.models.user import User
+from app.models.user_preference import UserPreference
 from app.models.content_area import ContentArea, PodcastContentArea, ContentAreaRSSSource
 
 # RSS models
@@ -76,6 +77,7 @@ __all__ = [
     "EpisodeStatus",
     "SegmentType",
     "User",
+    "UserPreference",
     "ContentArea",
     "PodcastContentArea",
     "ContentAreaRSSSource",

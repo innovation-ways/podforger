@@ -12,11 +12,22 @@ class UserRead(BaseModel):
 
     user_id: int = Field(..., alias="id")
     email: EmailStr
-    full_name: Optional[str] = None
+    first_name: Optional[str] = None
+    last_name: Optional[str] = None
     role: str
     is_active: bool
     is_verified: bool
     is_superuser: bool
+
+    # User details
+    timezone: str = "UTC"
+    country: Optional[str] = None
+    preferred_language: str = "en"
+
+    # Avatar info (computed fields, not direct database fields)
+    has_avatar: bool = False
+
+    # Timestamps
     created_date: datetime
     updated_date: datetime
 
@@ -28,7 +39,8 @@ class UserCreate(BaseModel):
 
     email: EmailStr
     password: str = Field(..., min_length=12, max_length=128)
-    full_name: Optional[str] = Field(None, max_length=200)
+    first_name: Optional[str] = Field(None, max_length=100)
+    last_name: Optional[str] = Field(None, max_length=100)
 
     def create_update_dict(self):
         """Compatibility method for FastAPI-Users (Pydantic v1 compatibility)."""
@@ -76,7 +88,35 @@ class UserUpdate(BaseModel):
 
     password: Optional[str] = Field(None, min_length=12, max_length=128)
     email: Optional[EmailStr] = None
-    full_name: Optional[str] = Field(None, max_length=200)
+    first_name: Optional[str] = Field(None, max_length=100)
+    last_name: Optional[str] = Field(None, max_length=100)
+
+    # User details
+    timezone: Optional[str] = Field(None, max_length=50)
+    country: Optional[str] = Field(None, min_length=2, max_length=2)  # ISO 3166-1 alpha-2
+    preferred_language: Optional[str] = Field(None, max_length=10)  # ISO 639-1
+
+    @field_validator("country")
+    @classmethod
+    def validate_country_code(cls, v: Optional[str]) -> Optional[str]:
+        """Validate country code is uppercase 2-letter ISO code."""
+        if v is None:
+            return v
+        if len(v) != 2 or not v.isalpha() or not v.isupper():
+            raise ValueError("Country must be a 2-letter uppercase ISO 3166-1 alpha-2 code (e.g., 'US', 'PT')")
+        return v
+
+    @field_validator("preferred_language")
+    @classmethod
+    def validate_language_code(cls, v: Optional[str]) -> Optional[str]:
+        """Validate language code format."""
+        if v is None:
+            return v
+        # ISO 639-1: 2-letter lowercase, optionally with region code (e.g., 'en', 'en-US', 'pt-BR')
+        pattern = r'^[a-z]{2}(-[A-Z]{2})?$'
+        if not re.match(pattern, v):
+            raise ValueError("Language must be ISO 639-1 format (e.g., 'en', 'en-US', 'pt', 'pt-BR')")
+        return v
 
     @field_validator("password")
     @classmethod
