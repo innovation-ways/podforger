@@ -253,7 +253,7 @@ describe('Wizard Validation', () => {
       it('should calculate total content duration correctly', () => {
         const segmentMix: SegmentMixConfiguration = {
           totalTargetDuration: 30,
-          introSegment: { enabled: true, targetDuration: 2 },
+          segments: { introSegment: { enabled: true, targetDuration: 2 },
           newsSegment: { enabled: true, targetDuration: 10 },
           topicSegments: [{ enabled: true, targetDuration: 15 }],
           outroSegment: { enabled: true, targetDuration: 1 },
@@ -280,7 +280,7 @@ describe('Wizard Validation', () => {
       it('should fail when total exceeds target duration', () => {
         const segmentMix: SegmentMixConfiguration = {
           totalTargetDuration: 10, // Too short
-          introSegment: { enabled: true, targetDuration: 2 },
+          segments: { introSegment: { enabled: true, targetDuration: 2 },
           newsSegment: { enabled: true, targetDuration: 10 },
           topicSegments: [{ enabled: true, targetDuration: 15 }],
           outroSegment: { enabled: true, targetDuration: 1 },
@@ -296,7 +296,7 @@ describe('Wizard Validation', () => {
       it('should fail if intro exceeds 5 minutes', () => {
         const segmentMix: SegmentMixConfiguration = {
           totalTargetDuration: 30,
-          introSegment: { enabled: true, targetDuration: 6 },
+          segments: { introSegment: { enabled: true, targetDuration: 6 },
           topicSegments: [{ enabled: true, targetDuration: 15 }],
         };
 
@@ -350,7 +350,7 @@ describe('Wizard Validation', () => {
       topicKeywords: ['tech', 'news'],
       segmentMix: {
         totalTargetDuration: 30,
-        introSegment: { enabled: true, targetDuration: 2 },
+        segments: { introSegment: { enabled: true, targetDuration: 2 },
         topicSegments: [{ enabled: true, targetDuration: 15 }],
         outroSegment: { enabled: true, targetDuration: 1 },
       },
