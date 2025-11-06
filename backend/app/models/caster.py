@@ -7,7 +7,8 @@ Represents podcast hosts and guests with voice profiles.
 import ast
 import enum
 from typing import Dict, Any
-from sqlalchemy import Column, Integer, String, Text, Boolean, TIMESTAMP, ARRAY, CheckConstraint, ForeignKey
+from sqlalchemy import Column, Integer, String, Text, Boolean, TIMESTAMP, ARRAY, CheckConstraint, ForeignKey, LargeBinary
+from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
 from app.core.database import Base
@@ -35,6 +36,12 @@ class Caster(Base):
 
     # Foreign Keys
     podcast_id = Column(Integer, ForeignKey("podcasts.podcast_id", ondelete="CASCADE"), nullable=True)
+    caster_ref_id = Column(
+        Integer,
+        ForeignKey("casters_ref.caster_ref_id", ondelete="SET NULL"),
+        nullable=True,
+        comment="Reference to master caster template (DD-F004)"
+    )
 
     # Core Fields
     caster_name = Column(String(200), nullable=False)
@@ -49,6 +56,10 @@ class Caster(Base):
     voice_speed = Column(Integer, nullable=False, server_default="100")
     voice_pitch = Column(Integer, nullable=False, server_default="100")
 
+    # Avatar Override (DD-F004) - optional override of caster_ref avatar
+    avatar = Column(LargeBinary, nullable=True)
+    avatar_content_type = Column(String(50), nullable=True)
+
     # Settings
     language_code = Column(String(10), nullable=False, server_default="en")
     is_active = Column(Boolean, nullable=False, server_default="true")
@@ -58,9 +69,16 @@ class Caster(Base):
         TIMESTAMP(timezone=True), nullable=False, server_default=func.now()
     )
 
+    # Relationships
+    caster_ref = relationship("CasterRef", back_populates="casters", foreign_keys=[caster_ref_id])
+
     # Constraints
     __table_args__ = (
         CheckConstraint("role IN ('host', 'guest')", name="ck_caster_role"),
+        CheckConstraint(
+            "avatar_content_type IN ('image/jpeg', 'image/png', 'image/webp') OR avatar_content_type IS NULL",
+            name="ck_casters_avatar_content_type"
+        ),
     )
 
     @property

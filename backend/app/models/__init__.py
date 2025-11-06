@@ -11,6 +11,8 @@ from app.core.database import Base
 from app.models.podcast import Podcast
 from app.models.caster import Caster, CasterRole
 from app.models.caster_reference import CasterReference
+from app.models.caster_ref import CasterRef
+from app.models.podforger_config import PodforgerConfig
 from app.models.episode import Episode, EpisodeSegment, EpisodeStatus, SegmentType
 from app.models.user import User
 from app.models.user_preference import UserPreference
@@ -72,6 +74,8 @@ __all__ = [
     "Caster",
     "CasterRole",
     "CasterReference",
+    "CasterRef",
+    "PodforgerConfig",
     "Episode",
     "EpisodeSegment",
     "EpisodeStatus",
