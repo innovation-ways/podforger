@@ -52,7 +52,7 @@ const STATUS_LABELS: Record<string, string> = {
 
 const EpisodeFilters = (props: any) => (
   <Filter {...props}>
-    <ReferenceInput source="podcastId" reference="podcasts" alwaysOn>
+    <ReferenceInput source="podcast_id" reference="podcasts" alwaysOn>
       <SelectInput optionText="title" />
     </ReferenceInput>
     <SelectInput
@@ -84,21 +84,30 @@ const ListActions = () => (
 export const EpisodeList = () => (
   <List
     filters={<EpisodeFilters />}
-    sort={{ field: "episodeNumber", order: "DESC" }}
+    sort={{ field: "episode_number", order: "DESC" }}
     perPage={25}
     actions={<ListActions />}
   >
     <Datagrid rowClick="show" bulkActionButtons={<BulkDeleteButton />}>
       <TextField source="id" label="ID" />
-      <TextField source="episodeNumber" label="Episode #" />
+      <TextField source="episode_number" label="Episode #" />
       <TextField source="title" label="Title" />
       <FunctionField
         label="Status"
         render={(record: any) => <StatusBadge record={record} />}
       />
-      <TextField source="durationSeconds" label="Duration (s)" />
-      <DateField source="createdAt" label="Created" showTime />
-      <DateField source="updatedAt" label="Updated" showTime />
+      <FunctionField
+        source="duration_seconds"
+        label="Duration"
+        render={(record: any) => {
+          if (!record.duration_seconds) return 'N/A';
+          const minutes = Math.floor(record.duration_seconds / 60);
+          const seconds = record.duration_seconds % 60;
+          return `${minutes}:${seconds.toString().padStart(2, '0')}`;
+        }}
+      />
+      <DateField source="created_at" label="Created" showTime />
+      <DateField source="updated_at" label="Updated" showTime />
       <EditButton />
       <ShowButton />
     </Datagrid>

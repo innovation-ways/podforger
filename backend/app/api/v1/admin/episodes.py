@@ -189,7 +189,7 @@ async def create_episode(
 
 @router.get(
     "",
-    response_model=EpisodeListResponse,
+    response_model=dict,
     summary="List episodes with filters",
     description="""
     Retrieve paginated list of episodes with optional filters.
@@ -200,20 +200,22 @@ async def create_episode(
     - date_from/date_to: Filter by date range
 
     **Pagination**:
-    - page: Zero-indexed page number (default: 0)
-    - page_size: Items per page (default: 25, max: 100)
+    - page: One-indexed page number (default: 1)
+    - limit: Items per page (default: 25, max: 100)
 
-    **Sorting**: By episode_date DESC (newest first)
+    **Sorting**: By episode_number DESC (newest first)
     """
 )
 async def list_episodes(
     podcast_id: Optional[int] = Query(None, description="Filter by podcast ID"),
     status: Optional[str] = Query(None, description="Filter by status"),
-    page: int = Query(0, ge=0, description="Page number (0-indexed)"),
-    page_size: int = Query(25, ge=1, le=100, description="Items per page"),
+    page: int = Query(1, ge=1, description="Page number (1-indexed)"),
+    limit: int = Query(25, ge=1, le=100, description="Items per page"),
+    sort_field: str = Query("episode_number", description="Field to sort by"),
+    sort_order: str = Query("DESC", regex="^(ASC|DESC)$", description="Sort order"),
     admin: User = Depends(require_admin),
     session: AsyncSession = Depends(get_db)
-) -> EpisodeListResponse:
+):
     """List episodes with filters and pagination"""
 
     # Build query
@@ -231,9 +233,16 @@ async def list_episodes(
     count_result = await session.execute(count_stmt)
     total = count_result.scalar()
 
-    # Apply sorting and pagination
-    stmt = stmt.order_by(Episode.episode_number.desc())
-    stmt = stmt.offset(page * page_size).limit(page_size)
+    # Apply sorting
+    sort_column = getattr(Episode, sort_field, Episode.episode_number)
+    if sort_order.upper() == "DESC":
+        stmt = stmt.order_by(sort_column.desc())
+    else:
+        stmt = stmt.order_by(sort_column.asc())
+
+    # Apply pagination (convert 1-indexed to 0-indexed)
+    offset = (page - 1) * limit
+    stmt = stmt.offset(offset).limit(limit)
 
     # Execute query
     result = await session.execute(stmt)
@@ -244,21 +253,35 @@ async def list_episodes(
         podcast_id=podcast_id,
         status=status,
         page=page,
-        page_size=page_size,
+        limit=limit,
         total=total,
         returned=len(episodes),
         admin_id=admin.user_id
     )
 
-    return EpisodeListResponse(
-        data=[
-            _episode_to_response(ep)
-            for ep in episodes
-        ],
-        total=total,
-        page=page,
-        page_size=page_size
-    )
+    # Format response for React-Admin (matching users endpoint format)
+    items = []
+    for ep in episodes:
+        item = {
+            "id": ep.episode_id,
+            "episode_id": ep.episode_id,
+            "podcast_id": ep.podcast_id,
+            "episode_number": ep.episode_number,
+            "title": ep.title,
+            "description": ep.description,
+            "status": ep.status,
+            "audio_file_path": ep.audio_file_path,
+            "duration_seconds": ep.audio_duration_seconds,
+            "file_size_bytes": ep.audio_file_size_bytes,
+            "created_at": ep.created_date.isoformat() if ep.created_date else None,
+            "updated_at": ep.updated_at.isoformat() if ep.updated_at else None,
+        }
+        items.append(item)
+
+    return {
+        "items": items,
+        "total": total,
+    }
 
 
 # ========================================================================
@@ -267,7 +290,7 @@ async def list_episodes(
 
 @router.get(
     "/{episode_id}",
-    response_model=EpisodeResponse,
+    response_model=dict,
     summary="Get episode details",
     description="Retrieve detailed information for specific episode by ID"
 )
@@ -275,7 +298,7 @@ async def get_episode(
     episode_id: int,
     admin: User = Depends(require_admin),
     session: AsyncSession = Depends(get_db)
-) -> EpisodeResponse:
+):
     """Get episode by ID"""
 
     stmt = select(Episode).where(Episode.episode_id == episode_id)
@@ -300,7 +323,25 @@ async def get_episode(
         admin_id=admin.user_id
     )
 
-    return _episode_to_response(episode)
+    # Format response for React-Admin
+    return {
+        "id": episode.episode_id,
+        "episode_id": episode.episode_id,
+        "podcast_id": episode.podcast_id,
+        "episode_number": episode.episode_number,
+        "title": episode.title,
+        "description": episode.description,
+        "status": episode.status,
+        "script_content": episode.script_content,
+        "audio_file_path": episode.audio_file_path,
+        "duration_seconds": episode.audio_duration_seconds,
+        "file_size_bytes": episode.audio_file_size_bytes,
+        "total_cost_usd": float(episode.total_cost_usd) if episode.total_cost_usd else 0.0,
+        "created_at": episode.created_date.isoformat() if episode.created_date else None,
+        "updated_at": episode.updated_at.isoformat() if episode.updated_at else None,
+        "completed_at": episode.completed_date.isoformat() if episode.completed_date else None,
+        "published_at": episode.published_date.isoformat() if episode.published_date else None,
+    }
 
 
 # ========================================================================
