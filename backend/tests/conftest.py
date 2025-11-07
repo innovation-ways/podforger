@@ -469,6 +469,43 @@ async def sample_episode(session: AsyncSession, sample_podcast):
 
 
 @pytest_asyncio.fixture
+async def sample_episodes(session: AsyncSession, sample_podcast):
+    """Create multiple sample episodes for bulk operation tests."""
+    from app.models.episode import Episode
+
+    episodes = []
+    for i in range(10):
+        episode = Episode(
+            podcast_id=sample_podcast.podcast_id,
+            episode_number=i + 1,
+            title=f"Tech News - Episode {i+1}",
+            description=f"Test episode {i+1} description",
+            status="pending" if i < 5 else "completed",
+        )
+        session.add(episode)
+        episodes.append(episode)
+
+    await session.commit()
+
+    for ep in episodes:
+        await session.refresh(ep)
+
+    return episodes
+
+
+@pytest_asyncio.fixture
+async def regular_user_token(user_token):
+    """Alias for regular user token for admin tests."""
+    return user_token
+
+
+@pytest_asyncio.fixture
+async def test_db(session: AsyncSession):
+    """Alias for session fixture for admin tests."""
+    return session
+
+
+@pytest_asyncio.fixture
 async def sample_casters(session: AsyncSession, sample_podcast):
     """Create sample casters for DD-07 tests."""
     from app.models.caster import Caster, CasterRole
