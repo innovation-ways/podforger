@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field, field_validator
 # Enums
 # ============================================================================
 
+
 class DateRangeFilter(str, Enum):
     """Date range filter options for analytics."""
 
@@ -31,6 +32,7 @@ class DateRangeFilter(str, Enum):
 # ============================================================================
 # LLM Cost Analytics Schemas
 # ============================================================================
+
 
 class ProviderCostBreakdown(BaseModel):
     """Cost breakdown for a single LLM provider."""
@@ -52,7 +54,7 @@ class ProviderCostBreakdown(BaseModel):
                 "total_output_tokens": 45000,
                 "total_tokens": 345000,
                 "total_cost": "11.70",
-                "average_cost_per_request": "0.078"
+                "average_cost_per_request": "0.078",
             }
         }
     }
@@ -61,7 +63,9 @@ class ProviderCostBreakdown(BaseModel):
 class LLMCostsResponse(BaseModel):
     """Response schema for LLM costs analytics."""
 
-    costs_by_provider: list[ProviderCostBreakdown] = Field(..., description="Cost breakdown by provider")
+    costs_by_provider: list[ProviderCostBreakdown] = Field(
+        ..., description="Cost breakdown by provider"
+    )
     total_cost: Decimal = Field(..., description="Total cost across all providers")
     total_requests: int = Field(..., description="Total number of requests")
     total_tokens: int = Field(..., description="Total tokens used")
@@ -73,18 +77,14 @@ class LLMCostsResponse(BaseModel):
         "json_schema_extra": {
             "example": {
                 "costs_by_provider": [
-                    {
-                        "provider": "ollama",
-                        "request_count": 500,
-                        "total_cost": "0.00"
-                    }
+                    {"provider": "ollama", "request_count": 500, "total_cost": "0.00"}
                 ],
                 "total_cost": "23.45",
                 "total_requests": 1000,
                 "total_tokens": 1500000,
                 "date_range": "30days",
                 "period_start": "2025-10-08",
-                "period_end": "2025-11-07"
+                "period_end": "2025-11-07",
             }
         }
     }
@@ -94,6 +94,7 @@ class LLMCostsResponse(BaseModel):
 # Episode Statistics Schemas
 # ============================================================================
 
+
 class EpisodeStatusCount(BaseModel):
     """Episode count by status."""
 
@@ -102,13 +103,7 @@ class EpisodeStatusCount(BaseModel):
     percentage: float = Field(..., description="Percentage of total episodes")
 
     model_config = {
-        "json_schema_extra": {
-            "example": {
-                "status": "completed",
-                "count": 850,
-                "percentage": 85.0
-            }
-        }
+        "json_schema_extra": {"example": {"status": "completed", "count": 850, "percentage": 85.0}}
     }
 
 
@@ -118,7 +113,9 @@ class EpisodeStatisticsResponse(BaseModel):
     total_episodes: int = Field(..., description="Total number of episodes")
     status_breakdown: list[EpisodeStatusCount] = Field(..., description="Episodes by status")
     success_rate: float = Field(..., description="Percentage of successfully completed episodes")
-    average_generation_time_minutes: float = Field(..., description="Average generation time in minutes")
+    average_generation_time_minutes: float = Field(
+        ..., description="Average generation time in minutes"
+    )
     date_range: str = Field(..., description="Date range filter applied")
     period_start: date | None = Field(None, description="Start date of analysis period")
     period_end: date | None = Field(None, description="End date of analysis period")
@@ -130,11 +127,11 @@ class EpisodeStatisticsResponse(BaseModel):
                 "status_breakdown": [
                     {"status": "completed", "count": 850, "percentage": 85.0},
                     {"status": "failed", "count": 50, "percentage": 5.0},
-                    {"status": "pending", "count": 100, "percentage": 10.0}
+                    {"status": "pending", "count": 100, "percentage": 10.0},
                 ],
                 "success_rate": 94.4,
                 "average_generation_time_minutes": 12.5,
-                "date_range": "30days"
+                "date_range": "30days",
             }
         }
     }
@@ -143,6 +140,7 @@ class EpisodeStatisticsResponse(BaseModel):
 # ============================================================================
 # RSS Health Monitoring Schemas
 # ============================================================================
+
 
 class RSSSourceHealth(BaseModel):
     """Health metrics for a single RSS source."""
@@ -172,7 +170,7 @@ class RSSSourceHealth(BaseModel):
                 "failed_fetches": 2,
                 "fetch_success_rate": 98.0,
                 "total_articles_fetched": 980,
-                "average_articles_per_fetch": 9.8
+                "average_articles_per_fetch": 9.8,
             }
         }
     }
@@ -183,8 +181,12 @@ class RSSHealthResponse(BaseModel):
 
     total_sources: int = Field(..., description="Total number of RSS sources")
     active_sources: int = Field(..., description="Number of recently active sources")
-    stale_sources: int = Field(..., description="Number of stale sources (not fetched in 48+ hours)")
-    overall_fetch_success_rate: float = Field(..., description="Overall fetch success rate percentage")
+    stale_sources: int = Field(
+        ..., description="Number of stale sources (not fetched in 48+ hours)"
+    )
+    overall_fetch_success_rate: float = Field(
+        ..., description="Overall fetch success rate percentage"
+    )
     source_stats: list[RSSSourceHealth] = Field(..., description="Per-source health statistics")
     date_range: str = Field(..., description="Date range filter applied")
     period_start: date | None = Field(None, description="Start date of analysis period")
@@ -198,7 +200,7 @@ class RSSHealthResponse(BaseModel):
                 "stale_sources": 2,
                 "overall_fetch_success_rate": 96.5,
                 "source_stats": [],
-                "date_range": "30days"
+                "date_range": "30days",
             }
         }
     }
@@ -208,20 +210,14 @@ class RSSHealthResponse(BaseModel):
 # User Activity Analytics Schemas
 # ============================================================================
 
+
 class UserGrowthDataPoint(BaseModel):
     """Single data point in user growth time series."""
 
     date: date = Field(..., description="Date of data point")
     count: int = Field(..., description="Cumulative user count at this date")
 
-    model_config = {
-        "json_schema_extra": {
-            "example": {
-                "date": "2025-11-07",
-                "count": 1250
-            }
-        }
-    }
+    model_config = {"json_schema_extra": {"example": {"date": "2025-11-07", "count": 1250}}}
 
 
 class UserActivityResponse(BaseModel):
@@ -251,9 +247,9 @@ class UserActivityResponse(BaseModel):
                 "new_users_30days": 123,
                 "user_growth_data": [
                     {"date": "2025-11-01", "count": 1180},
-                    {"date": "2025-11-07", "count": 1250}
+                    {"date": "2025-11-07", "count": 1250},
                 ],
-                "date_range": "30days"
+                "date_range": "30days",
             }
         }
     }
@@ -263,15 +259,16 @@ class UserActivityResponse(BaseModel):
 # CSV Export Request Schema
 # ============================================================================
 
+
 class CSVExportRequest(BaseModel):
     """Request schema for CSV export functionality."""
 
     export: str = Field(..., description="Export format (csv)")
 
-    @field_validator('export')
+    @field_validator("export")
     @classmethod
     def validate_export_format(cls, v: str) -> str:
         """Validate export format is 'csv'."""
-        if v != 'csv':
+        if v != "csv":
             raise ValueError("Only 'csv' export format is supported")
         return v
