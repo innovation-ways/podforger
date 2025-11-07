@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, status,
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
+from sqlalchemy.orm import selectinload
 from typing import List, Optional
 from io import BytesIO
 
@@ -77,6 +78,7 @@ async def upload_cover_image(
 @router.get("/{podcast_id}/cover")
 async def get_podcast_cover(
     podcast_id: int,
+    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
     """Stream podcast cover image"""
@@ -87,6 +89,10 @@ async def get_podcast_cover(
 
     if not podcast:
         raise HTTPException(404, "Podcast not found")
+
+    # Authorization: Must be public or owned by current user
+    if not podcast.is_public and podcast.user_id != current_user.user_id:
+        raise HTTPException(403, "Not authorized to access this podcast's cover image")
 
     if not podcast.cover_image:
         # Redirect to placeholder
@@ -223,9 +229,9 @@ async def list_podcasts(
     count_query = select(func.count()).select_from(query.subquery())
     total_count = await db.scalar(count_query)
 
-    # Paginate
+    # Paginate with eager loading to prevent N+1 queries
     offset = (page - 1) * pageSize
-    query = query.offset(offset).limit(pageSize).order_by(Podcast.created_date.desc())
+    query = query.options(selectinload(Podcast.content_areas)).offset(offset).limit(pageSize).order_by(Podcast.created_date.desc())
 
     result = await db.execute(query)
     podcasts = result.scalars().all()
@@ -457,18 +463,28 @@ async def get_podcast_or_404(db: AsyncSession, podcast_id: int, user_id: int) ->
 
 
 async def build_podcast_response(db: AsyncSession, podcast: Podcast) -> PodcastResponse:
-    """Build PodcastResponse from Podcast model"""
+    """Build PodcastResponse from Podcast model with optimized content area loading"""
     host_caster_id = podcast.eligible_host_casters[0] if podcast.eligible_host_casters else None
     guest_caster_ids = podcast.eligible_guest_casters or []
 
     cover_image_url = f"/api/v1/podcasts/{podcast.podcast_id}/cover"
 
-    # Get content area IDs
-    result = await db.execute(
-        select(PodcastContentArea.content_area_id)
-        .where(PodcastContentArea.podcast_id == podcast.podcast_id)
-    )
-    content_area_ids = [row[0] for row in result.all()]
+    # Get content area IDs - use eager loaded relationship if available to prevent N+1
+    from sqlalchemy.orm import object_session
+    from sqlalchemy.inspection import inspect
+
+    # Check if content_areas relationship is already loaded
+    state = inspect(podcast)
+    if 'content_areas' in state.unloaded:
+        # Not loaded - fetch explicitly
+        result = await db.execute(
+            select(PodcastContentArea.content_area_id)
+            .where(PodcastContentArea.podcast_id == podcast.podcast_id)
+        )
+        content_area_ids = [row[0] for row in result.all()]
+    else:
+        # Already loaded - use the relationship
+        content_area_ids = [ca.content_area_id for ca in podcast.content_areas]
 
     return PodcastResponse(
         podcastId=podcast.podcast_id,

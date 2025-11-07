@@ -41,6 +41,7 @@ class Podcast(Base):
 
     # Status Management (DD-F004 Wizard)
     status = Column(String(20), nullable=False, server_default='active')
+    is_public = Column(Boolean, nullable=False, server_default="false")
     archived_at = Column(TIMESTAMP(timezone=True), nullable=True)
 
     # Segment Configuration (DD-F004 Wizard)
