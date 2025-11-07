@@ -9,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Mic, Users } from 'lucide-react';
 import { useCaster } from '@/lib/hooks/useCasters';
-import { Podcast } from '@/lib/types/podcast';
+import { Podcast } from '@/lib/types/wizard';
 
 interface CastersDisplayProps {
   podcast: Podcast;

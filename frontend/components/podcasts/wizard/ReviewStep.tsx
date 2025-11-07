@@ -11,7 +11,7 @@ import { Separator } from '@/components/ui/separator';
 import { useCreatePodcast, useUploadCoverImage } from '@/lib/hooks/usePodcasts';
 import { useCasters } from '@/lib/hooks/useCasters';
 import { useContentAreas } from '@/lib/hooks/useContentAreas';
-import { WizardFormData, PodcastCreateRequest, LANGUAGE_OPTIONS, DAY_OF_WEEK_OPTIONS } from '@/lib/types/podcast';
+import { WizardFormData, PodcastCreateRequest, LANGUAGE_OPTIONS, DAY_OF_WEEK_OPTIONS } from '@/lib/types/wizard';
 import { Loader2, Edit, CheckCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';

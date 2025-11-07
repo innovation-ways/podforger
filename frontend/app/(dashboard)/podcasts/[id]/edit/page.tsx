@@ -17,7 +17,7 @@ import { useState, useEffect } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import Link from 'next/link';
 import { usePodcast, useUpdatePodcast } from '@/lib/hooks/usePodcasts';
-import { WizardFormData } from '@/lib/types/podcast';
+import { WizardFormData } from '@/lib/types/wizard';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, AlertCircle } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';

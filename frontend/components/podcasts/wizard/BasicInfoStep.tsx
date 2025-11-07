@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { CoverImageUpload } from './CoverImageUpload';
-import { LANGUAGE_OPTIONS } from '@/lib/types/podcast';
+import { LANGUAGE_OPTIONS } from '@/lib/types/wizard';
 
 interface BasicInfoStepProps {
   data: {

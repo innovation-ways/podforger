@@ -7,7 +7,7 @@
 
 import { useRouter } from 'next/navigation';
 import { PodcastCard } from './PodcastCard';
-import { Podcast } from '@/lib/types/podcast';
+import { Podcast } from '@/lib/types/wizard';
 
 interface PodcastGridProps {
   podcasts: Podcast[];

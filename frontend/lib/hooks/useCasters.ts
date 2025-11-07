@@ -5,7 +5,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api/client';
 import { CASTER_ENDPOINTS } from '@/lib/api/endpoints';
-import { Caster } from '@/lib/types/podcast';
+import { Caster } from '@/lib/types/wizard';
 
 /**
  * Fetch all available casters
