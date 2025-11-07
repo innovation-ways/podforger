@@ -3,7 +3,7 @@
  * Includes podcasts, content areas, and casters
  */
 
-import { Podcast, ContentArea, Caster } from '@/lib/types/podcast';
+import { Podcast, ContentArea, Caster } from '@/lib/types/wizard';
 
 /**
  * Mock podcasts for development and testing

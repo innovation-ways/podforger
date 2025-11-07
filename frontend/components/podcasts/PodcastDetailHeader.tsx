@@ -7,7 +7,7 @@
 
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import { Podcast } from '@/lib/types/podcast';
+import { Podcast } from '@/lib/types/wizard';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Pencil, Archive, Trash2, RotateCcw } from 'lucide-react';

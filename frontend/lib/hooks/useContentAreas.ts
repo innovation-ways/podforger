@@ -5,7 +5,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api/client';
 import { CONTENT_AREA_ENDPOINTS } from '@/lib/api/endpoints';
-import { ContentArea } from '@/lib/types/podcast';
+import { ContentArea } from '@/lib/types/wizard';
 
 /**
  * Fetch all active content areas

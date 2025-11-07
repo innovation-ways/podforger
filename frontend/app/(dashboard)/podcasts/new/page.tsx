@@ -17,7 +17,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog';
-import { WizardFormData, WizardStep } from '@/lib/types/podcast';
+import { WizardFormData, WizardStep } from '@/lib/types/wizard';
 import { validateWizardStep } from '@/lib/validation/podcast-schemas';
 import { BasicInfoStep } from '@/components/podcasts/wizard/BasicInfoStep';
 import { EpisodeConfigStep } from '@/components/podcasts/wizard/EpisodeConfigStep';

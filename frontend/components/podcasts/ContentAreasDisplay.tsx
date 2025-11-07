@@ -8,7 +8,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { FolderOpen, Cpu, TrendingUp, Flower, Home, HeartPulse, Briefcase } from 'lucide-react';
-import { Podcast } from '@/lib/types/podcast';
+import { Podcast } from '@/lib/types/wizard';
 import { MOCK_CONTENT_AREAS } from '@/lib/mock-data/podcasts-module';
 
 interface ContentAreasDisplayProps {
