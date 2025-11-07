@@ -223,13 +223,17 @@
 | rss_name               | VARCHAR(200)             | NO       | -                 | RSS source name                 |
 | rss_areas              | TEXT[]                   | YES      | NULL              | Content categories/areas        |
 | feed_url               | TEXT                     | NO       | -                 | RSS feed URL                    |
+| description            | TEXT                     | YES      | NULL              | RSS source description          |
+| category               | VARCHAR(100)             | YES      | NULL              | Primary category (single value) |
 | fetch_interval_minutes | INTEGER                  | NO       | 60                | Fetch frequency (minutes)       |
 | is_active              | BOOLEAN                  | NO       | true              | Active status                   |
 | created_date           | TIMESTAMP WITH TIME ZONE | NO       | now()             | Creation timestamp              |
+| updated_at             | TIMESTAMP WITH TIME ZONE | NO       | now()             | Last update timestamp           |
 | last_fetched_date      | TIMESTAMP WITH TIME ZONE | YES      | NULL              | Last successful fetch timestamp |
 
 **Indexes**:
 - PRIMARY KEY: `pk_rss_sources` on (rss_id)
+- INDEX: `ix_rss_sources_category` on (category)
 
 **Referenced By**:
 - `podcast_rss_sources` (rss_id)
@@ -239,6 +243,7 @@
 **Notes**:
 - ⚠️ **No podcast_id FK**: RSS sources are NOT directly tied to podcasts
 - Use junction table `podcast_rss_sources` to link RSS sources to podcasts (many-to-many)
+- **Admin API Field Mapping**: Frontend uses aliased field names (id, name, created_at, last_fetched_at) which map to database columns (rss_id, rss_name, created_date, last_fetched_date) via Pydantic schemas
 
 ---
 

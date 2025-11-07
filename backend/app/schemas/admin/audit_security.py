@@ -1,0 +1,390 @@
+"""
+Pydantic schemas for Audit & Security API endpoints.
+
+Supports:
+- Audit log listing, filtering, and export
+- Security incident management
+- User activity tracking
+"""
+
+from pydantic import BaseModel, Field, field_validator
+from typing import Optional, Dict, Any, List
+from datetime import datetime
+from enum import Enum
+
+
+# ============================================================================
+# ENUMS
+# ============================================================================
+
+
+class ActionTypeEnum(str, Enum):
+    """Valid action types for audit logs"""
+
+    CREATE = "create"
+    UPDATE = "update"
+    DELETE = "delete"
+    VIEW = "view"
+    LIST = "list"
+    LOGIN = "login"
+    LOGOUT = "logout"
+    EXPORT = "export"
+    IMPORT = "import"
+    APPROVE = "approve"
+    REJECT = "reject"
+    ARCHIVE = "archive"
+    RESTORE = "restore"
+    SYSTEM = "system"
+
+
+class ResourceTypeEnum(str, Enum):
+    """Valid resource types"""
+
+    USER = "user"
+    PODCAST = "podcast"
+    EPISODE = "episode"
+    CASTER = "caster"
+    RSS_SOURCE = "rss_source"
+    CONTENT_AREA = "content_area"
+    TASK_QUEUE = "task_queue"
+    SCHEDULED_TASK = "scheduled_task"
+    SYSTEM = "system"
+
+
+class SecuritySeverityEnum(str, Enum):
+    """Security event severity levels"""
+
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+    CRITICAL = "critical"
+
+
+class SecurityEventTypeEnum(str, Enum):
+    """Types of security events"""
+
+    FAILED_LOGIN = "failed_login"
+    UNAUTHORIZED_ACCESS = "unauthorized_access"
+    SUSPICIOUS_ACTIVITY = "suspicious_activity"
+    ACCOUNT_LOCKOUT = "account_lockout"
+    PERMISSION_ESCALATION = "permission_escalation"
+    DATA_EXFILTRATION = "data_exfiltration"
+
+
+# ============================================================================
+# NESTED SCHEMAS
+# ============================================================================
+
+
+class AuditLogUserInfo(BaseModel):
+    """Nested user information in audit log"""
+
+    id: int = Field(..., description="User ID")
+    email: str = Field(..., description="User email")
+    first_name: Optional[str] = Field(None, description="User first name")
+    last_name: Optional[str] = Field(None, description="User last name")
+
+    model_config = {
+        "json_schema_extra": {
+            "example": {
+                "id": 42,
+                "email": "admin@podforger.com",
+                "first_name": "Admin",
+                "last_name": "User",
+            }
+        }
+    }
+
+
+# ============================================================================
+# AUDIT LOG SCHEMAS
+# ============================================================================
+
+
+class AuditLogResponse(BaseModel):
+    """Response schema for single audit log entry"""
+
+    id: int = Field(..., description="Audit log ID")
+    user: Optional[AuditLogUserInfo] = Field(None, description="User who performed action")
+    action_type: str = Field(..., description="Action type performed")
+    resource_type: str = Field(..., description="Type of resource affected")
+    resource_id: Optional[int] = Field(None, description="ID of affected resource")
+    details: Dict[str, Any] = Field(default_factory=dict, description="Action details")
+    ip_address: Optional[str] = Field(None, description="IP address of request")
+    user_agent: Optional[str] = Field(None, description="User agent string")
+    created_at: datetime = Field(..., description="Timestamp of action")
+
+    model_config = {
+        "from_attributes": True,
+        "json_schema_extra": {
+            "example": {
+                "id": 12345,
+                "user": {
+                    "id": 42,
+                    "email": "admin@podforger.com",
+                    "first_name": "Admin",
+                    "last_name": "User",
+                },
+                "action_type": "update",
+                "resource_type": "podcast",
+                "resource_id": 123,
+                "details": {
+                    "changes": {
+                        "title": {"old": "Old Title", "new": "New Title"},
+                        "description": {"old": "Old desc", "new": "New desc"},
+                    }
+                },
+                "ip_address": "192.168.1.100",
+                "user_agent": "Mozilla/5.0...",
+                "created_at": "2025-11-07T10:30:00Z",
+            }
+        },
+    }
+
+
+class AuditLogListResponse(BaseModel):
+    """Response schema for paginated audit log list"""
+
+    data: List[AuditLogResponse] = Field(..., description="Audit log entries")
+    total: int = Field(..., description="Total number of entries matching filters")
+    page: int = Field(..., description="Current page number")
+    page_size: int = Field(..., description="Number of entries per page")
+    total_pages: int = Field(..., description="Total number of pages")
+
+    model_config = {
+        "json_schema_extra": {
+            "example": {
+                "data": [
+                    {
+                        "id": 12345,
+                        "user": {"id": 42, "email": "admin@podforger.com"},
+                        "action_type": "update",
+                        "resource_type": "podcast",
+                        "resource_id": 123,
+                        "details": {},
+                        "created_at": "2025-11-07T10:30:00Z",
+                    }
+                ],
+                "total": 150,
+                "page": 1,
+                "page_size": 25,
+                "total_pages": 6,
+            }
+        }
+    }
+
+
+class AuditLogStatsResponse(BaseModel):
+    """Statistics about audit logs"""
+
+    total_actions: int = Field(..., description="Total number of actions")
+    actions_by_type: Dict[str, int] = Field(..., description="Count of actions by type")
+    actions_by_resource: Dict[str, int] = Field(
+        ..., description="Count by resource type"
+    )
+    most_active_users: List[Dict[str, Any]] = Field(
+        ..., description="Users with most actions"
+    )
+    actions_per_day: List[Dict[str, Any]] = Field(..., description="Daily action counts")
+
+    model_config = {
+        "json_schema_extra": {
+            "example": {
+                "total_actions": 1523,
+                "actions_by_type": {
+                    "create": 234,
+                    "update": 456,
+                    "delete": 89,
+                    "view": 744,
+                },
+                "actions_by_resource": {
+                    "podcast": 456,
+                    "episode": 678,
+                    "user": 123,
+                },
+                "most_active_users": [
+                    {"user_id": 42, "email": "admin@podforger.com", "count": 345},
+                    {"user_id": 43, "email": "editor@podforger.com", "count": 234},
+                ],
+                "actions_per_day": [
+                    {"date": "2025-11-07", "count": 234},
+                    {"date": "2025-11-06", "count": 198},
+                ],
+            }
+        }
+    }
+
+
+class AuditLogExportRequest(BaseModel):
+    """Request schema for audit log export"""
+
+    format: str = Field(..., description="Export format: csv or json")
+    user_id: Optional[int] = Field(None, description="Filter by user ID")
+    action_type: Optional[str] = Field(None, description="Filter by action type")
+    resource_type: Optional[str] = Field(None, description="Filter by resource type")
+    date_from: Optional[datetime] = Field(None, description="Start date filter")
+    date_to: Optional[datetime] = Field(None, description="End date filter")
+
+    @field_validator("format")
+    @classmethod
+    def validate_format(cls, v: str) -> str:
+        if v.lower() not in ["csv", "json"]:
+            raise ValueError("Format must be 'csv' or 'json'")
+        return v.lower()
+
+    model_config = {
+        "json_schema_extra": {
+            "example": {
+                "format": "csv",
+                "user_id": 42,
+                "action_type": "update",
+                "resource_type": "podcast",
+                "date_from": "2025-11-01T00:00:00Z",
+                "date_to": "2025-11-07T23:59:59Z",
+            }
+        }
+    }
+
+
+# ============================================================================
+# SECURITY EVENT SCHEMAS
+# ============================================================================
+
+
+class SecurityEventResponse(BaseModel):
+    """Response schema for security event"""
+
+    id: int = Field(..., description="Security event ID")
+    event_type: str = Field(..., description="Type of security event")
+    severity: str = Field(..., description="Event severity level")
+    user: Optional[AuditLogUserInfo] = Field(
+        None, description="User associated with event"
+    )
+    ip_address: Optional[str] = Field(None, description="IP address")
+    user_agent: Optional[str] = Field(None, description="User agent")
+    details: Dict[str, Any] = Field(default_factory=dict, description="Event details")
+    resolved: bool = Field(..., description="Whether event has been resolved")
+    resolved_by: Optional[AuditLogUserInfo] = Field(
+        None, description="Admin who resolved"
+    )
+    resolved_at: Optional[datetime] = Field(None, description="When resolved")
+    created_at: datetime = Field(..., description="When event occurred")
+
+    model_config = {
+        "from_attributes": True,
+        "json_schema_extra": {
+            "example": {
+                "id": 789,
+                "event_type": "failed_login",
+                "severity": "medium",
+                "user": {"id": 42, "email": "admin@podforger.com"},
+                "ip_address": "192.168.1.100",
+                "user_agent": "Mozilla/5.0...",
+                "details": {"attempts": 5, "reason": "invalid_password"},
+                "resolved": False,
+                "created_at": "2025-11-07T10:30:00Z",
+            }
+        },
+    }
+
+
+class SecurityEventListResponse(BaseModel):
+    """Response schema for paginated security events"""
+
+    data: List[SecurityEventResponse] = Field(..., description="Security events")
+    total: int = Field(..., description="Total events matching filters")
+    page: int = Field(..., description="Current page")
+    page_size: int = Field(..., description="Entries per page")
+    total_pages: int = Field(..., description="Total pages")
+
+    model_config = {
+        "json_schema_extra": {
+            "example": {
+                "data": [
+                    {
+                        "id": 789,
+                        "event_type": "failed_login",
+                        "severity": "medium",
+                        "resolved": False,
+                        "created_at": "2025-11-07T10:30:00Z",
+                    }
+                ],
+                "total": 45,
+                "page": 1,
+                "page_size": 25,
+                "total_pages": 2,
+            }
+        }
+    }
+
+
+class SecurityEventResolveRequest(BaseModel):
+    """Request to resolve a security event"""
+
+    notes: Optional[str] = Field(None, description="Resolution notes")
+
+    model_config = {
+        "json_schema_extra": {
+            "example": {"notes": "Legitimate admin forgot password, reset completed"}
+        }
+    }
+
+
+# ============================================================================
+# USER ACTIVITY SCHEMAS
+# ============================================================================
+
+
+class UserActivityResponse(BaseModel):
+    """User activity timeline entry"""
+
+    timestamp: datetime = Field(..., description="When action occurred")
+    action_type: str = Field(..., description="Action performed")
+    resource_type: str = Field(..., description="Resource affected")
+    resource_id: Optional[int] = Field(None, description="Resource ID")
+    description: str = Field(..., description="Human-readable description")
+    details: Dict[str, Any] = Field(
+        default_factory=dict, description="Additional details"
+    )
+
+    model_config = {
+        "json_schema_extra": {
+            "example": {
+                "timestamp": "2025-11-07T10:30:00Z",
+                "action_type": "update",
+                "resource_type": "podcast",
+                "resource_id": 123,
+                "description": "Updated podcast 'Tech News Daily'",
+                "details": {"changes": ["title", "description"]},
+            }
+        }
+    }
+
+
+class UserActivityListResponse(BaseModel):
+    """Paginated user activity timeline"""
+
+    data: List[UserActivityResponse] = Field(..., description="Activity entries")
+    total: int = Field(..., description="Total activities")
+    page: int = Field(..., description="Current page")
+    page_size: int = Field(..., description="Entries per page")
+    total_pages: int = Field(..., description="Total pages")
+
+    model_config = {
+        "json_schema_extra": {
+            "example": {
+                "data": [
+                    {
+                        "timestamp": "2025-11-07T10:30:00Z",
+                        "action_type": "update",
+                        "resource_type": "podcast",
+                        "description": "Updated podcast",
+                    }
+                ],
+                "total": 234,
+                "page": 1,
+                "page_size": 25,
+                "total_pages": 10,
+            }
+        }
+    }

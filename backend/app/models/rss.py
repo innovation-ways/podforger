@@ -34,6 +34,8 @@ class RSSSource(Base):
     rss_name = Column(String(200), nullable=False)
     rss_areas = Column(ARRAY(Text), nullable=True)
     feed_url = Column(Text, nullable=False)
+    description = Column(Text, nullable=True)
+    category = Column(String(100), nullable=True)
     fetch_interval_minutes = Column(Integer, nullable=False, server_default="60")
 
     # Status
@@ -42,6 +44,9 @@ class RSSSource(Base):
     # Timestamps
     created_date = Column(
         TIMESTAMP(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at = Column(
+        TIMESTAMP(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
     )
     last_fetched_date = Column(TIMESTAMP(timezone=True), nullable=True)
 
