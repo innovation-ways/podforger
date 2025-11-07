@@ -20,7 +20,7 @@ from sqlalchemy.orm import selectinload
 
 from app.auth.permissions import require_admin
 from app.core.database import get_db
-from app.models.associations import PodcastRssSource
+from app.models.associations import PodcastRSSSource
 from app.models.audit import AuditLog
 from app.models.content_area import PodcastContentArea
 from app.models.podcast import Podcast
@@ -212,7 +212,10 @@ async def create_podcast(
         # Add RSS source relations
         if request.rss_source_ids:
             for rss_id in request.rss_source_ids:
-                prs = PodcastRssSource(podcast_id=podcast.podcast_id, rss_id=rss_id)
+                prs = PodcastRSSSource(
+                    podcast_id=podcast.podcast_id,
+                    rss_id=rss_id
+                )
                 session.add(prs)
 
         # Create scheduled tasks (if not manual)
@@ -340,11 +343,16 @@ async def update_podcast(
         if request.rss_source_ids is not None:
             # Delete existing
             await session.execute(
-                delete(PodcastRssSource).where(PodcastRssSource.podcast_id == podcast_id)
+                delete(PodcastRSSSource).where(
+                    PodcastRSSSource.podcast_id == podcast_id
+                )
             )
             # Add new
             for rss_id in request.rss_source_ids:
-                prs = PodcastRssSource(podcast_id=podcast_id, rss_id=rss_id)
+                prs = PodcastRSSSource(
+                    podcast_id=podcast_id,
+                    rss_id=rss_id
+                )
                 session.add(prs)
 
         # Update scheduled tasks if frequency changed
@@ -533,11 +541,16 @@ async def duplicate_podcast(
 
         # Copy RSS source relations
         result = await session.execute(
-            select(PodcastRssSource).where(PodcastRssSource.podcast_id == podcast_id)
+            select(PodcastRSSSource).where(
+                PodcastRSSSource.podcast_id == podcast_id
+            )
         )
         rss_sources = result.scalars().all()
         for prs in rss_sources:
-            new_prs = PodcastRssSource(podcast_id=duplicate.podcast_id, rss_id=prs.rss_id)
+            new_prs = PodcastRSSSource(
+                podcast_id=duplicate.podcast_id,
+                rss_id=prs.rss_id
+            )
             session.add(new_prs)
 
         # Create scheduled tasks (if not manual)

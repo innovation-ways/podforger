@@ -20,7 +20,7 @@ from app.auth.permissions import require_admin
 from app.models.user import User
 from app.models.episode import Episode
 from app.models.podcast import Podcast
-from app.models.audit_log import AuditLog
+from app.models.audit import AuditLog
 from app.schemas.admin.episodes import (
     EpisodeCreateRequest,
     EpisodeUpdateRequest,
@@ -33,6 +33,18 @@ from app.schemas.admin.episodes import (
     StateTransitionResponse,
 )
 from app.services.episode_state_service import EpisodeStateService
+from app.api.v1.admin.metrics import (
+    episodes_created_total,
+    episodes_deleted_total,
+    episodes_updated_total,
+    episode_state_transitions_total,
+    episode_retries_total,
+    episode_bulk_operations_total,
+    episode_operations_duration_seconds,
+    episode_list_operations_total,
+    episode_list_duration_seconds,
+)
+import time
 
 logger = structlog.get_logger(__name__)
 
@@ -90,97 +102,114 @@ async def create_episode(
     session: AsyncSession = Depends(get_db)
 ) -> EpisodeResponse:
     """Create new episode for podcast"""
+    start_time = time.time()
+    success = False
 
-    # Validate podcast exists
-    stmt = select(Podcast).where(Podcast.podcast_id == request.podcast_id)
-    result = await session.execute(stmt)
-    podcast = result.scalar_one_or_none()
+    try:
+        # Validate podcast exists
+        stmt = select(Podcast).where(Podcast.podcast_id == request.podcast_id)
+        result = await session.execute(stmt)
+        podcast = result.scalar_one_or_none()
 
-    if not podcast:
-        logger.warning(
-            "episode_create_failed_podcast_not_found",
-            podcast_id=request.podcast_id,
-            admin_id=admin.user_id
+        if not podcast:
+            logger.warning(
+                "episode_create_failed_podcast_not_found",
+                podcast_id=request.podcast_id,
+                admin_id=admin.user_id
+            )
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Podcast with ID {request.podcast_id} not found"
+            )
+
+        # Auto-assign episode number if not provided
+        episode_number = request.episode_number
+        if episode_number is None:
+            # Get max episode number for this podcast and increment
+            max_stmt = select(func.max(Episode.episode_number)).where(
+                Episode.podcast_id == request.podcast_id
+            )
+            max_result = await session.execute(max_stmt)
+            max_number = max_result.scalar()
+            episode_number = (max_number or 0) + 1
+
+        # Check for duplicate (podcast_id, episode_number)
+        stmt = select(Episode).where(
+            and_(
+                Episode.podcast_id == request.podcast_id,
+                Episode.episode_number == episode_number
+            )
         )
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Podcast with ID {request.podcast_id} not found"
-        )
+        result = await session.execute(stmt)
+        existing = result.scalar_one_or_none()
 
-    # Auto-assign episode number if not provided
-    episode_number = request.episode_number
-    if episode_number is None:
-        # Get max episode number for this podcast and increment
-        max_stmt = select(func.max(Episode.episode_number)).where(
-            Episode.podcast_id == request.podcast_id
-        )
-        max_result = await session.execute(max_stmt)
-        max_number = max_result.scalar()
-        episode_number = (max_number or 0) + 1
+        if existing:
+            logger.warning(
+                "episode_create_failed_duplicate",
+                podcast_id=request.podcast_id,
+                episode_number=episode_number,
+                existing_episode_id=existing.episode_id,
+                admin_id=admin.user_id
+            )
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Episode #{episode_number} already exists for podcast {request.podcast_id}"
+            )
 
-    # Check for duplicate (podcast_id, episode_number)
-    stmt = select(Episode).where(
-        and_(
-            Episode.podcast_id == request.podcast_id,
-            Episode.episode_number == episode_number
-        )
-    )
-    result = await session.execute(stmt)
-    existing = result.scalar_one_or_none()
-
-    if existing:
-        logger.warning(
-            "episode_create_failed_duplicate",
+        # Create episode
+        episode = Episode(
             podcast_id=request.podcast_id,
             episode_number=episode_number,
-            existing_episode_id=existing.episode_id,
+            title=request.title,
+            status=request.status
+        )
+
+        session.add(episode)
+        await session.flush()  # Get ID before commit
+
+        # Audit log
+        audit_log = AuditLog(
+            user_id=admin.user_id,
+            action_type="create_episode",
+            resource_type="episode",
+            resource_id=episode.episode_id,
+            action_details={
+                "podcast_id": request.podcast_id,
+                "episode_number": episode_number,
+                "title": request.title,
+                "initial_status": request.status
+            },
+            success=True
+        )
+        session.add(audit_log)
+
+        await session.commit()
+        await session.refresh(episode)
+
+        logger.info(
+            "episode_created",
+            episode_id=episode.episode_id,
+            podcast_id=request.podcast_id,
+            episode_number=episode_number,
+            status=request.status,
             admin_id=admin.user_id
         )
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=f"Episode #{episode_number} already exists for podcast {request.podcast_id}"
-        )
 
-    # Create episode
-    episode = Episode(
-        podcast_id=request.podcast_id,
-        episode_number=episode_number,
-        title=request.title,
-        status=request.status
-    )
+        success = True
+        # Track metrics
+        episodes_created_total.labels(
+            podcast_id=str(request.podcast_id),
+            status=request.status
+        ).inc()
 
-    session.add(episode)
-    await session.flush()  # Get ID before commit
-
-    # Audit log
-    audit_log = AuditLog(
-        user_id=admin.user_id,
-        action_type="create_episode",
-        resource_type="episode",
-        resource_id=episode.episode_id,
-        action_details={
-            "podcast_id": request.podcast_id,
-            "episode_number": episode_number,
-            "title": request.title,
-            "initial_status": request.status
-        },
-        success=True
-    )
-    session.add(audit_log)
-
-    await session.commit()
-    await session.refresh(episode)
-
-    logger.info(
-        "episode_created",
-        episode_id=episode.episode_id,
-        podcast_id=request.podcast_id,
-        episode_number=episode_number,
-        status=request.status,
-        admin_id=admin.user_id
-    )
-
-    return _episode_to_response(episode)
+        return _episode_to_response(episode)
+    finally:
+        # Record operation duration
+        duration = time.time() - start_time
+        episode_operations_duration_seconds.labels(
+            operation="create",
+            status="success" if success else "failure"
+        ).observe(duration)
 
 
 # ========================================================================
@@ -217,71 +246,83 @@ async def list_episodes(
     session: AsyncSession = Depends(get_db)
 ):
     """List episodes with filters and pagination"""
+    start_time = time.time()
+    has_filters = podcast_id is not None or status is not None
 
-    # Build query
-    stmt = select(Episode)
+    try:
+        # Build query
+        stmt = select(Episode)
 
-    # Apply filters
-    if podcast_id is not None:
-        stmt = stmt.where(Episode.podcast_id == podcast_id)
+        # Apply filters
+        if podcast_id is not None:
+            stmt = stmt.where(Episode.podcast_id == podcast_id)
 
-    if status is not None:
-        stmt = stmt.where(Episode.status == status)
+        if status is not None:
+            stmt = stmt.where(Episode.status == status)
 
-    # Get total count
-    count_stmt = select(func.count()).select_from(stmt.subquery())
-    count_result = await session.execute(count_stmt)
-    total = count_result.scalar()
+        # Get total count
+        count_stmt = select(func.count()).select_from(stmt.subquery())
+        count_result = await session.execute(count_stmt)
+        total = count_result.scalar()
 
-    # Apply sorting
-    sort_column = getattr(Episode, sort_field, Episode.episode_number)
-    if sort_order.upper() == "DESC":
-        stmt = stmt.order_by(sort_column.desc())
-    else:
-        stmt = stmt.order_by(sort_column.asc())
+        # Apply sorting
+        sort_column = getattr(Episode, sort_field, Episode.episode_number)
+        if sort_order.upper() == "DESC":
+            stmt = stmt.order_by(sort_column.desc())
+        else:
+            stmt = stmt.order_by(sort_column.asc())
 
-    # Apply pagination (convert 1-indexed to 0-indexed)
-    offset = (page - 1) * limit
-    stmt = stmt.offset(offset).limit(limit)
+        # Apply pagination (convert 1-indexed to 0-indexed)
+        offset = (page - 1) * limit
+        stmt = stmt.offset(offset).limit(limit)
 
-    # Execute query
-    result = await session.execute(stmt)
-    episodes = result.scalars().all()
+        # Execute query
+        result = await session.execute(stmt)
+        episodes = result.scalars().all()
 
-    logger.info(
-        "episodes_listed",
-        podcast_id=podcast_id,
-        status=status,
-        page=page,
-        limit=limit,
-        total=total,
-        returned=len(episodes),
-        admin_id=admin.user_id
-    )
+        logger.info(
+            "episodes_listed",
+            podcast_id=podcast_id,
+            status=status,
+            page=page,
+            limit=limit,
+            total=total,
+            returned=len(episodes),
+            admin_id=admin.user_id
+        )
 
-    # Format response for React-Admin (matching users endpoint format)
-    items = []
-    for ep in episodes:
-        item = {
-            "id": ep.episode_id,
-            "episode_id": ep.episode_id,
-            "podcast_id": ep.podcast_id,
-            "episode_number": ep.episode_number,
-            "title": ep.title,
-            "description": ep.description,
-            "status": ep.status,
-            "audio_file_path": ep.audio_file_path,
-            "duration_seconds": ep.audio_duration_seconds,
-            "file_size_bytes": ep.audio_file_size_bytes,
-            "created_at": ep.created_date.isoformat() if ep.created_date else None,
-            "updated_at": ep.updated_at.isoformat() if ep.updated_at else None,
+        # Track metrics
+        episode_list_operations_total.labels(
+            has_filters="true" if has_filters else "false"
+        ).inc()
+
+        # Format response for React-Admin (matching users endpoint format)
+        items = []
+        for ep in episodes:
+            item = {
+                "id": ep.episode_id,
+                "episode_id": ep.episode_id,
+                "podcast_id": ep.podcast_id,
+                "episode_number": ep.episode_number,
+                "title": ep.title,
+                "description": ep.description,
+                "status": ep.status,
+                "audio_file_path": ep.audio_file_path,
+                "duration_seconds": ep.audio_duration_seconds,
+                "file_size_bytes": ep.audio_file_size_bytes,
+                "created_at": ep.created_date.isoformat() if ep.created_date else None,
+                "updated_at": ep.updated_at.isoformat() if ep.updated_at else None,
+            }
+            items.append(item)
+
+        return {
+            "items": items,
+            "total": total,
         }
-        items.append(item)
-
-    return {
-        "items": items,
-        "total": total,
-    }
+    finally:
+        # Record operation duration
+        duration = time.time() - start_time
+        episode_list_duration_seconds.observe(duration)
 
 
 # ========================================================================
@@ -368,72 +409,91 @@ async def update_episode(
     session: AsyncSession = Depends(get_db)
 ) -> EpisodeResponse:
     """Update episode metadata"""
+    start_time = time.time()
+    success = False
+    podcast_id = None
 
-    # Get existing episode
-    stmt = select(Episode).where(Episode.episode_id == episode_id)
-    result = await session.execute(stmt)
-    episode = result.scalar_one_or_none()
+    try:
+        # Get existing episode
+        stmt = select(Episode).where(Episode.episode_id == episode_id)
+        result = await session.execute(stmt)
+        episode = result.scalar_one_or_none()
 
-    if not episode:
-        logger.warning(
-            "episode_update_failed_not_found",
+        if not episode:
+            logger.warning(
+                "episode_update_failed_not_found",
+                episode_id=episode_id,
+                admin_id=admin.user_id
+            )
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Episode with ID {episode_id} not found"
+            )
+
+        podcast_id = episode.podcast_id
+
+        # Track changes for audit log
+        changes = {}
+
+        # Update fields if provided
+        if request.title is not None:
+            changes["title"] = {
+                "old": episode.title,
+                "new": request.title
+            }
+            episode.title = request.title
+
+        if request.description is not None:
+            changes["description"] = {
+                "old": episode.description,
+                "new": request.description
+            }
+            episode.description = request.description
+
+        if request.status is not None:
+            changes["status"] = {
+                "old": episode.status,
+                "new": request.status
+            }
+            episode.status = request.status
+
+        episode.updated_at = datetime.utcnow()
+
+        # Audit log
+        audit_log = AuditLog(
+            user_id=admin.user_id,
+            action_type="update_episode",
+            resource_type="episode",
+            resource_id=episode.episode_id,
+            action_details={"changes": changes},
+            success=True
+        )
+        session.add(audit_log)
+
+        await session.commit()
+        await session.refresh(episode)
+
+        logger.info(
+            "episode_updated",
             episode_id=episode_id,
+            changes=list(changes.keys()),
             admin_id=admin.user_id
         )
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Episode with ID {episode_id} not found"
-        )
 
-    # Track changes for audit log
-    changes = {}
+        success = True
+        # Track update
+        episodes_updated_total.labels(
+            podcast_id=str(podcast_id)
+        ).inc()
 
-    # Update fields if provided
-    if request.title is not None:
-        changes["title"] = {
-            "old": episode.title,
-            "new": request.title
-        }
-        episode.title = request.title
-
-    if request.description is not None:
-        changes["description"] = {
-            "old": episode.description,
-            "new": request.description
-        }
-        episode.description = request.description
-
-    if request.status is not None:
-        changes["status"] = {
-            "old": episode.status,
-            "new": request.status
-        }
-        episode.status = request.status
-
-    episode.updated_at = datetime.utcnow()
-
-    # Audit log
-    audit_log = AuditLog(
-        user_id=admin.user_id,
-        action_type="update_episode",
-        resource_type="episode",
-        resource_id=episode.episode_id,
-        action_details={"changes": changes},
-        success=True
-    )
-    session.add(audit_log)
-
-    await session.commit()
-    await session.refresh(episode)
-
-    logger.info(
-        "episode_updated",
-        episode_id=episode_id,
-        changes=list(changes.keys()),
-        admin_id=admin.user_id
-    )
-
-    return _episode_to_response(episode)
+        return _episode_to_response(episode)
+    finally:
+        # Record operation duration
+        duration = time.time() - start_time
+        episode_operations_duration_seconds.labels(
+            operation="update",
+            status="success" if success else "failure"
+        ).observe(duration)
 
 
 # ========================================================================
@@ -465,82 +525,110 @@ async def transition_state(
     session: AsyncSession = Depends(get_db)
 ) -> StateTransitionResponse:
     """Manually transition episode state with validation"""
+    start_time = time.time()
+    success = False
+    from_state = None
+    to_state = None
 
-    # Get episode
-    stmt = select(Episode).where(Episode.episode_id == episode_id)
-    result = await session.execute(stmt)
-    episode = result.scalar_one_or_none()
-
-    if not episode:
-        logger.warning(
-            "state_transition_failed_not_found",
-            episode_id=episode_id,
-            admin_id=admin.user_id
-        )
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Episode with ID {episode_id} not found"
-        )
-
-    old_state = episode.status
-
-    # Validate transition using service
     try:
-        EpisodeStateService.validate_transition(old_state, request.new_state)
-    except ValueError as e:
-        logger.warning(
-            "state_transition_invalid",
+        # Get episode
+        stmt = select(Episode).where(Episode.episode_id == episode_id)
+        result = await session.execute(stmt)
+        episode = result.scalar_one_or_none()
+
+        if not episode:
+            logger.warning(
+                "state_transition_failed_not_found",
+                episode_id=episode_id,
+                admin_id=admin.user_id
+            )
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Episode with ID {episode_id} not found"
+            )
+
+        old_state = episode.status
+        from_state = old_state
+        to_state = request.new_state
+
+        # Validate transition using service
+        try:
+            EpisodeStateService.validate_transition(old_state, request.new_state)
+        except ValueError as e:
+            logger.warning(
+                "state_transition_invalid",
+                episode_id=episode_id,
+                old_state=old_state,
+                new_state=request.new_state,
+                error=str(e),
+                admin_id=admin.user_id
+            )
+            # Track failed transition
+            episode_state_transitions_total.labels(
+                from_state=old_state,
+                to_state=request.new_state,
+                success="false"
+            ).inc()
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=str(e)
+            )
+
+        # Perform transition
+        episode.status = request.new_state
+        episode.updated_at = datetime.utcnow()
+
+        # Clear error message if transitioning away from failed
+        # Note: error_message field may not exist in Episode model yet
+
+        # Audit log with detailed transition info
+        audit_log = AuditLog(
+            user_id=admin.user_id,
+            action_type="episode_state_transition",
+            resource_type="episode",
+            resource_id=episode.episode_id,
+            action_details={
+                "old_state": old_state,
+                "new_state": request.new_state,
+                "reason": request.reason,
+                "manual_transition": True
+            },
+            success=True
+        )
+        session.add(audit_log)
+
+        await session.commit()
+        await session.refresh(episode)
+
+        logger.info(
+            "episode_state_transitioned",
             episode_id=episode_id,
             old_state=old_state,
             new_state=request.new_state,
-            error=str(e),
+            reason=request.reason,
             admin_id=admin.user_id
         )
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(e)
+
+        success = True
+        # Track successful transition
+        episode_state_transitions_total.labels(
+            from_state=old_state,
+            to_state=request.new_state,
+            success="true"
+        ).inc()
+
+        return StateTransitionResponse(
+            episode=_episode_to_response(episode),
+            previous_state=old_state,
+            transition_reason=request.reason
         )
-
-    # Perform transition
-    episode.status = request.new_state
-    episode.updated_at = datetime.utcnow()
-
-    # Clear error message if transitioning away from failed
-    # Note: error_message field may not exist in Episode model yet
-
-    # Audit log with detailed transition info
-    audit_log = AuditLog(
-        user_id=admin.user_id,
-        action_type="episode_state_transition",
-        resource_type="episode",
-        resource_id=episode.episode_id,
-        action_details={
-            "old_state": old_state,
-            "new_state": request.new_state,
-            "reason": request.reason,
-            "manual_transition": True
-        },
-        success=True
-    )
-    session.add(audit_log)
-
-    await session.commit()
-    await session.refresh(episode)
-
-    logger.info(
-        "episode_state_transitioned",
-        episode_id=episode_id,
-        old_state=old_state,
-        new_state=request.new_state,
-        reason=request.reason,
-        admin_id=admin.user_id
-    )
-
-    return StateTransitionResponse(
-        episode=_episode_to_response(episode),
-        previous_state=old_state,
-        transition_reason=request.reason
-    )
+    finally:
+        # Record operation duration
+        duration = time.time() - start_time
+        episode_operations_duration_seconds.labels(
+            operation="state_transition",
+            status="success" if success else "failure"
+        ).observe(duration)
 
 
 # ========================================================================
@@ -572,78 +660,102 @@ async def retry_episode(
     session: AsyncSession = Depends(get_db)
 ) -> StateTransitionResponse:
     """Retry failed episode generation"""
+    start_time = time.time()
+    success = False
+    podcast_id = None
 
-    # Get episode
-    stmt = select(Episode).where(Episode.episode_id == episode_id)
-    result = await session.execute(stmt)
-    episode = result.scalar_one_or_none()
+    try:
+        # Get episode
+        stmt = select(Episode).where(Episode.episode_id == episode_id)
+        result = await session.execute(stmt)
+        episode = result.scalar_one_or_none()
 
-    if not episode:
-        logger.warning(
-            "retry_failed_not_found",
+        if not episode:
+            logger.warning(
+                "retry_failed_not_found",
+                episode_id=episode_id,
+                admin_id=admin.user_id
+            )
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Episode with ID {episode_id} not found"
+            )
+
+        podcast_id = episode.podcast_id
+
+        # Validate current state
+        if episode.status != "failed":
+            logger.warning(
+                "retry_invalid_state",
+                episode_id=episode_id,
+                current_status=episode.status,
+                admin_id=admin.user_id
+            )
+            episode_retries_total.labels(
+                podcast_id=str(podcast_id),
+                success="false"
+            ).inc()
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Only failed episodes can be retried (current status: {episode.status})"
+            )
+
+        old_state = episode.status
+        old_error = None  # Placeholder - Episode model may not have error_message field yet
+
+        # Reset to pending
+        episode.status = "pending"
+        # episode.error_message = None  # Clear error when field exists
+        episode.updated_at = datetime.utcnow()
+
+        # Audit log
+        audit_log = AuditLog(
+            user_id=admin.user_id,
+            action_type="episode_retry",
+            resource_type="episode",
+            resource_id=episode.episode_id,
+            action_details={
+                "old_state": old_state,
+                "new_state": "pending",
+                "previous_error": old_error,
+                "retry_action": True
+            },
+            success=True
+        )
+        session.add(audit_log)
+
+        await session.commit()
+        await session.refresh(episode)
+
+        # TODO: Enqueue to task queue for reprocessing
+        # await task_queue.enqueue("episode_generation", episode_id=episode.episode_id)
+
+        logger.info(
+            "episode_retried",
             episode_id=episode_id,
+            previous_error=old_error,
             admin_id=admin.user_id
         )
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Episode with ID {episode_id} not found"
+
+        success = True
+        # Track successful retry
+        episode_retries_total.labels(
+            podcast_id=str(podcast_id),
+            success="true"
+        ).inc()
+
+        return StateTransitionResponse(
+            episode=_episode_to_response(episode),
+            previous_state=old_state,
+            transition_reason="Admin-initiated retry from failed state"
         )
-
-    # Validate current state
-    if episode.status != "failed":
-        logger.warning(
-            "retry_invalid_state",
-            episode_id=episode_id,
-            current_status=episode.status,
-            admin_id=admin.user_id
-        )
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Only failed episodes can be retried (current status: {episode.status})"
-        )
-
-    old_state = episode.status
-    old_error = None  # Placeholder - Episode model may not have error_message field yet
-
-    # Reset to pending
-    episode.status = "pending"
-    # episode.error_message = None  # Clear error when field exists
-    episode.updated_at = datetime.utcnow()
-
-    # Audit log
-    audit_log = AuditLog(
-        user_id=admin.user_id,
-        action_type="episode_retry",
-        resource_type="episode",
-        resource_id=episode.episode_id,
-        action_details={
-            "old_state": old_state,
-            "new_state": "pending",
-            "previous_error": old_error,
-            "retry_action": True
-        },
-        success=True
-    )
-    session.add(audit_log)
-
-    await session.commit()
-    await session.refresh(episode)
-
-    # TODO: Enqueue to task queue for reprocessing
-    # await task_queue.enqueue("episode_generation", episode_id=episode.episode_id)
-
-    logger.info(
-        "episode_retried",
-        episode_id=episode_id,
-        previous_error=old_error,
-        admin_id=admin.user_id
-    )
-
-    return StateTransitionResponse(
-        episode=_episode_to_response(episode),
-        previous_state=old_state,
-        transition_reason="Admin-initiated retry from failed state"
-    )
+    finally:
+        # Record operation duration
+        duration = time.time() - start_time
+        episode_operations_duration_seconds.labels(
+            operation="retry",
+            status="success" if success else "failure"
+        ).observe(duration)
 
 
 # ========================================================================
@@ -674,54 +786,73 @@ async def delete_episode(
     session: AsyncSession = Depends(get_db)
 ) -> None:
     """Delete episode by ID"""
+    start_time = time.time()
+    success = False
+    podcast_id = None
 
-    # Get episode for audit log before deletion
-    stmt = select(Episode).where(Episode.episode_id == episode_id)
-    result = await session.execute(stmt)
-    episode = result.scalar_one_or_none()
+    try:
+        # Get episode for audit log before deletion
+        stmt = select(Episode).where(Episode.episode_id == episode_id)
+        result = await session.execute(stmt)
+        episode = result.scalar_one_or_none()
 
-    if not episode:
-        logger.warning(
-            "delete_failed_not_found",
+        if not episode:
+            logger.warning(
+                "delete_failed_not_found",
+                episode_id=episode_id,
+                admin_id=admin.user_id
+            )
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Episode with ID {episode_id} not found"
+            )
+
+        podcast_id = episode.podcast_id
+
+        # Capture details for audit log
+        episode_details = {
+            "podcast_id": episode.podcast_id,
+            "episode_number": episode.episode_number,
+            "title": episode.title,
+            "status": episode.status,
+            "audio_file_path": episode.audio_file_path
+        }
+
+        # Delete episode (cascade deletes segments and topics)
+        await session.delete(episode)
+
+        # Audit log
+        audit_log = AuditLog(
+            user_id=admin.user_id,
+            action_type="delete_episode",
+            resource_type="episode",
+            resource_id=episode_id,
+            action_details=episode_details,
+            success=True
+        )
+        session.add(audit_log)
+
+        await session.commit()
+
+        logger.info(
+            "episode_deleted",
             episode_id=episode_id,
+            podcast_id=episode_details["podcast_id"],
             admin_id=admin.user_id
         )
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Episode with ID {episode_id} not found"
-        )
 
-    # Capture details for audit log
-    episode_details = {
-        "podcast_id": episode.podcast_id,
-        "episode_number": episode.episode_number,
-        "title": episode.title,
-        "status": episode.status,
-        "audio_file_path": episode.audio_file_path
-    }
-
-    # Delete episode (cascade deletes segments and topics)
-    await session.delete(episode)
-
-    # Audit log
-    audit_log = AuditLog(
-        user_id=admin.user_id,
-        action_type="delete_episode",
-        resource_type="episode",
-        resource_id=episode_id,
-        action_details=episode_details,
-        success=True
-    )
-    session.add(audit_log)
-
-    await session.commit()
-
-    logger.info(
-        "episode_deleted",
-        episode_id=episode_id,
-        podcast_id=episode_details["podcast_id"],
-        admin_id=admin.user_id
-    )
+        success = True
+        # Track delete
+        episodes_deleted_total.labels(
+            podcast_id=str(podcast_id)
+        ).inc()
+    finally:
+        # Record operation duration
+        duration = time.time() - start_time
+        episode_operations_duration_seconds.labels(
+            operation="delete",
+            status="success" if success else "failure"
+        ).observe(duration)
 
 
 # ========================================================================
@@ -750,57 +881,78 @@ async def bulk_delete_episodes(
     session: AsyncSession = Depends(get_db)
 ) -> BulkOperationResponse:
     """Bulk delete multiple episodes"""
+    start_time = time.time()
+    success = False
 
-    episode_ids = request.episode_ids
+    try:
+        episode_ids = request.episode_ids
 
-    # Verify all episodes exist
-    stmt = select(Episode.episode_id).where(Episode.episode_id.in_(episode_ids))
-    result = await session.execute(stmt)
-    existing_ids = {row[0] for row in result.all()}
+        # Verify all episodes exist
+        stmt = select(Episode.episode_id).where(Episode.episode_id.in_(episode_ids))
+        result = await session.execute(stmt)
+        existing_ids = {row[0] for row in result.all()}
 
-    missing_ids = set(episode_ids) - existing_ids
-    if missing_ids:
-        logger.warning(
-            "bulk_delete_failed_missing_episodes",
-            missing_ids=list(missing_ids),
+        missing_ids = set(episode_ids) - existing_ids
+        if missing_ids:
+            logger.warning(
+                "bulk_delete_failed_missing_episodes",
+                missing_ids=list(missing_ids),
+                admin_id=admin.user_id
+            )
+            episode_bulk_operations_total.labels(
+                operation_type="delete",
+                success="false"
+            ).inc()
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Episodes not found: {list(missing_ids)}"
+            )
+
+        # Delete episodes
+        delete_stmt = delete(Episode).where(Episode.episode_id.in_(episode_ids))
+        result = await session.execute(delete_stmt)
+        deleted_count = result.rowcount
+
+        # Create audit log for each deletion
+        for episode_id in episode_ids:
+            audit_log = AuditLog(
+                user_id=admin.user_id,
+                action_type="bulk_delete_episode",
+                resource_type="episode",
+                resource_id=episode_id,
+                action_details={"bulk_operation": True, "total_deleted": deleted_count},
+                success=True
+            )
+            session.add(audit_log)
+
+        await session.commit()
+
+        logger.info(
+            "episodes_bulk_deleted",
+            count=deleted_count,
+            episode_ids=episode_ids,
             admin_id=admin.user_id
         )
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Episodes not found: {list(missing_ids)}"
+
+        success = True
+        # Track bulk delete
+        episode_bulk_operations_total.labels(
+            operation_type="delete",
+            success="true"
+        ).inc()
+
+        return BulkOperationResponse(
+            success=True,
+            affected_count=deleted_count,
+            episode_ids=episode_ids
         )
-
-    # Delete episodes
-    delete_stmt = delete(Episode).where(Episode.episode_id.in_(episode_ids))
-    result = await session.execute(delete_stmt)
-    deleted_count = result.rowcount
-
-    # Create audit log for each deletion
-    for episode_id in episode_ids:
-        audit_log = AuditLog(
-            user_id=admin.user_id,
-            action_type="bulk_delete_episode",
-            resource_type="episode",
-            resource_id=episode_id,
-            action_details={"bulk_operation": True, "total_deleted": deleted_count},
-            success=True
-        )
-        session.add(audit_log)
-
-    await session.commit()
-
-    logger.info(
-        "episodes_bulk_deleted",
-        count=deleted_count,
-        episode_ids=episode_ids,
-        admin_id=admin.user_id
-    )
-
-    return BulkOperationResponse(
-        success=True,
-        affected_count=deleted_count,
-        episode_ids=episode_ids
-    )
+    finally:
+        # Record operation duration
+        duration = time.time() - start_time
+        episode_operations_duration_seconds.labels(
+            operation="bulk_delete",
+            status="success" if success else "failure"
+        ).observe(duration)
 
 
 # ========================================================================
@@ -833,65 +985,86 @@ async def bulk_state_update(
     session: AsyncSession = Depends(get_db)
 ) -> BulkOperationResponse:
     """Bulk update episode states"""
+    start_time = time.time()
+    success = False
 
-    episode_ids = request.episode_ids
+    try:
+        episode_ids = request.episode_ids
 
-    # Verify all episodes exist
-    stmt = select(Episode.episode_id).where(Episode.episode_id.in_(episode_ids))
-    result = await session.execute(stmt)
-    existing_ids = {row[0] for row in result.all()}
+        # Verify all episodes exist
+        stmt = select(Episode.episode_id).where(Episode.episode_id.in_(episode_ids))
+        result = await session.execute(stmt)
+        existing_ids = {row[0] for row in result.all()}
 
-    missing_ids = set(episode_ids) - existing_ids
-    if missing_ids:
-        logger.warning(
-            "bulk_state_update_failed_missing_episodes",
-            missing_ids=list(missing_ids),
+        missing_ids = set(episode_ids) - existing_ids
+        if missing_ids:
+            logger.warning(
+                "bulk_state_update_failed_missing_episodes",
+                missing_ids=list(missing_ids),
+                admin_id=admin.user_id
+            )
+            episode_bulk_operations_total.labels(
+                operation_type="state_update",
+                success="false"
+            ).inc()
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Episodes not found: {list(missing_ids)}"
+            )
+
+        # Update states
+        update_stmt = (
+            update(Episode)
+            .where(Episode.episode_id.in_(episode_ids))
+            .values(status=request.new_state, updated_at=datetime.utcnow())
+        )
+        result = await session.execute(update_stmt)
+        updated_count = result.rowcount
+
+        # Create audit logs
+        for episode_id in episode_ids:
+            audit_log = AuditLog(
+                user_id=admin.user_id,
+                action_type="bulk_state_update",
+                resource_type="episode",
+                resource_id=episode_id,
+                action_details={
+                    "new_state": request.new_state,
+                    "reason": request.reason,
+                    "bulk_operation": True,
+                    "total_updated": updated_count
+                },
+                success=True
+            )
+            session.add(audit_log)
+
+        await session.commit()
+
+        logger.info(
+            "episodes_bulk_state_updated",
+            count=updated_count,
+            new_state=request.new_state,
+            reason=request.reason,
+            episode_ids=episode_ids,
             admin_id=admin.user_id
         )
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Episodes not found: {list(missing_ids)}"
+
+        success = True
+        # Track bulk state update
+        episode_bulk_operations_total.labels(
+            operation_type="state_update",
+            success="true"
+        ).inc()
+
+        return BulkOperationResponse(
+            success=True,
+            affected_count=updated_count,
+            episode_ids=episode_ids
         )
-
-    # Update states
-    update_stmt = (
-        update(Episode)
-        .where(Episode.episode_id.in_(episode_ids))
-        .values(status=request.new_state, updated_at=datetime.utcnow())
-    )
-    result = await session.execute(update_stmt)
-    updated_count = result.rowcount
-
-    # Create audit logs
-    for episode_id in episode_ids:
-        audit_log = AuditLog(
-            user_id=admin.user_id,
-            action_type="bulk_state_update",
-            resource_type="episode",
-            resource_id=episode_id,
-            action_details={
-                "new_state": request.new_state,
-                "reason": request.reason,
-                "bulk_operation": True,
-                "total_updated": updated_count
-            },
-            success=True
-        )
-        session.add(audit_log)
-
-    await session.commit()
-
-    logger.info(
-        "episodes_bulk_state_updated",
-        count=updated_count,
-        new_state=request.new_state,
-        reason=request.reason,
-        episode_ids=episode_ids,
-        admin_id=admin.user_id
-    )
-
-    return BulkOperationResponse(
-        success=True,
-        affected_count=updated_count,
-        episode_ids=episode_ids
-    )
+    finally:
+        # Record operation duration
+        duration = time.time() - start_time
+        episode_operations_duration_seconds.labels(
+            operation="bulk_state_update",
+            status="success" if success else "failure"
+        ).observe(duration)
