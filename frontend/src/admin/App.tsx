@@ -22,6 +22,7 @@ import { UserList, UserCreate, UserEdit, UserShow } from './resources/users';
 import { PodcastList, PodcastShow } from './resources/podcasts';
 import { EpisodeList, EpisodeShow } from './resources/episodes';
 import { LaunchProcessList } from './resources/launchProcesses';
+import { AuditLogList, AuditLogShow, SecurityEventList } from './resources/auditSecurity';
 
 // Icons
 import RssIcon from '@mui/icons-material/RssFeed';
@@ -31,6 +32,8 @@ import PersonIcon from '@mui/icons-material/Person';
 import PodcastIcon from '@mui/icons-material/Podcasts';
 import MovieIcon from '@mui/icons-material/Movie';
 import PlayCircleOutlineIcon from '@mui/icons-material/PlayCircleOutline';
+import SecurityIcon from '@mui/icons-material/Security';
+import DescriptionIcon from '@mui/icons-material/Description';
 
 export const AdminApp = () => {
   const { theme: currentTheme, resolvedTheme, setTheme } = useTheme();
@@ -142,11 +145,24 @@ export const AdminApp = () => {
         icon={MovieIcon}
         options={{ label: 'Episodes' }}
       />
-        <Resource
+      <Resource
         name="launch-processes"
         list={LaunchProcessList}
         icon={PlayCircleOutlineIcon}
         options={{ label: 'Launch Process' }}
+      />
+      <Resource
+        name="admin/audit-logs"
+        list={AuditLogList}
+        show={AuditLogShow}
+        icon={DescriptionIcon}
+        options={{ label: 'Audit Logs' }}
+      />
+      <Resource
+        name="admin/security-incidents"
+        list={SecurityEventList}
+        icon={SecurityIcon}
+        options={{ label: 'Security Events' }}
       />
     </Admin>
   );
