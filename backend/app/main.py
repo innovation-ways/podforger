@@ -12,7 +12,7 @@ from app.core.config import settings
 from app.middleware.request_tracing import RequestTracingMiddleware
 from app.api.routes import auth, users
 from app.api.v1 import audio, rss_sources, casters, llm_configs, podcasts, articles, episodes, topics, podcast_schedules, admin_schedules, public_podcasts, user_podcasts, caster_references, user_profile, content_areas, podcasts_f004, podcast_wizard
-from app.api.v1.admin import rss_sources as admin_rss, casters as admin_casters, llm_configs as admin_llm, users as admin_users, podcasts as admin_podcasts, episodes as admin_episodes, launch_processes
+from app.api.v1.admin import rss_sources as admin_rss, casters as admin_casters, llm_configs as admin_llm, users as admin_users, podcasts as admin_podcasts, episodes as admin_episodes, launch_processes, dashboard as admin_dashboard
 
 
 @asynccontextmanager
@@ -91,6 +91,7 @@ app.include_router(podcasts_f004.router, prefix="/api/v1/f004")
 app.include_router(podcast_wizard.router, prefix="/api/v1")
 
 # Admin interface routers (React-Admin)
+app.include_router(admin_dashboard.router, prefix="/api/v1")  # DD-F005 Admin Dashboard
 app.include_router(admin_rss.router)
 app.include_router(admin_casters.router)
 app.include_router(admin_llm.router)
@@ -98,6 +99,7 @@ app.include_router(admin_users.router)
 app.include_router(admin_podcasts.router)
 app.include_router(admin_episodes.router)
 app.include_router(launch_processes.router)
+app.include_router(task_queue.router)
 
 
 @app.get("/")
