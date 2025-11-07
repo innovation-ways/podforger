@@ -63,21 +63,40 @@ export const EpisodeShow = () => (
   <Show actions={<ShowActions />}>
     <SimpleShowLayout>
       <TextField source="id" label="Episode ID" />
-      <ReferenceField source="podcastId" reference="podcasts" label="Podcast">
+      <ReferenceField source="podcast_id" reference="podcasts" label="Podcast">
         <TextField source="title" />
       </ReferenceField>
-      <TextField source="episodeNumber" label="Episode #" />
+      <TextField source="episode_number" label="Episode #" />
       <TextField source="title" />
       <TextField source="description" />
       <FunctionField
         label="Status"
         render={(record: any) => <StatusBadge record={record} />}
       />
-      <TextField source="audioFilePath" label="Audio File" />
-      <TextField source="durationSeconds" label="Duration (seconds)" />
-      <TextField source="fileSizeBytes" label="File Size (bytes)" />
-      <DateField source="createdAt" label="Created" showTime />
-      <DateField source="updatedAt" label="Updated" showTime />
+      <TextField source="audio_file_path" label="Audio File" />
+      <FunctionField
+        source="duration_seconds"
+        label="Duration"
+        render={(record: any) => {
+          if (!record.duration_seconds) return 'N/A';
+          const minutes = Math.floor(record.duration_seconds / 60);
+          const seconds = record.duration_seconds % 60;
+          return `${minutes}:${seconds.toString().padStart(2, '0')} (${record.duration_seconds}s)`;
+        }}
+      />
+      <FunctionField
+        source="file_size_bytes"
+        label="File Size"
+        render={(record: any) => {
+          if (!record.file_size_bytes) return 'N/A';
+          const mb = (record.file_size_bytes / (1024 * 1024)).toFixed(2);
+          return `${mb} MB (${record.file_size_bytes} bytes)`;
+        }}
+      />
+      <DateField source="created_at" label="Created" showTime />
+      <DateField source="updated_at" label="Updated" showTime />
+      <DateField source="completed_at" label="Completed" showTime />
+      <DateField source="published_at" label="Published" showTime />
     </SimpleShowLayout>
   </Show>
 );
