@@ -358,7 +358,7 @@ export default function SettingsPage() {
                     onChange={(e) =>
                       setFormData({ ...formData, first_name: e.target.value })
                     }
-                    placeholder="John"
+                    placeholder=""
                     data-testid="settings-firstname-input"
                   />
                 </div>
@@ -372,7 +372,7 @@ export default function SettingsPage() {
                     onChange={(e) =>
                       setFormData({ ...formData, last_name: e.target.value })
                     }
-                    placeholder="Doe"
+                    placeholder=""
                     data-testid="settings-lastname-input"
                   />
                 </div>
