@@ -24,6 +24,7 @@ import { EpisodeList, EpisodeShow } from './resources/episodes';
 import { LaunchProcessList } from './resources/launchProcesses';
 import { TaskQueueList, TaskQueueShow } from './resources/task-queue';
 import { ScheduledTasksList, ScheduledTasksCreate, ScheduledTasksEdit, ScheduledTasksShow } from './resources/task-queue';
+import { AdminDashboard } from './resources/dashboard';
 
 // Icons
 import RssIcon from '@mui/icons-material/RssFeed';
@@ -94,6 +95,7 @@ export const AdminApp = () => {
       lightTheme={lightTheme}
       loginPage={CustomLoginPage}
       layout={CustomLayout}
+      dashboard={AdminDashboard}
       requireAuth
     >
       <Resource
