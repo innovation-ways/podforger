@@ -58,9 +58,25 @@ async def list_podcasts(
     sort_field: str = Query("created_date"),
     sort_order: str = Query("DESC"),
     session: AsyncSession = Depends(get_db),
-    admin: User = Depends(require_admin),
 ):
-    """List all podcasts with pagination (read-only)."""
+    """
+    List all podcasts with pagination and sorting (admin-only, read-only).
+
+    Authentication is handled at router level via dependencies=[Depends(require_admin)].
+
+    Query Parameters:
+        page: Page number (1-indexed)
+        limit: Items per page (1-100)
+        sort_field: Field to sort by (default: created_date)
+        sort_order: Sort direction (ASC/DESC, default: DESC)
+
+    Returns:
+        {
+            "items": [...],  # List of PodcastResponse objects
+            "total": int     # Total number of podcasts
+        }
+    """
+    logger.info("admin_podcasts_list_request", page=page, limit=limit, sort_field=sort_field, sort_order=sort_order)
 
     query = select(Podcast)
 
@@ -93,9 +109,23 @@ async def list_podcasts(
 async def get_podcast(
     podcast_id: int,
     session: AsyncSession = Depends(get_db),
-    admin: User = Depends(require_admin),
 ):
-    """Get single podcast by ID."""
+    """
+    Get single podcast by ID (admin-only, read-only).
+
+    Authentication is handled at router level via dependencies=[Depends(require_admin)].
+
+    Args:
+        podcast_id: Podcast ID to retrieve
+
+    Returns:
+        PodcastResponse object with complete podcast data
+
+    Raises:
+        404: Podcast not found
+    """
+    logger.info("admin_podcasts_get_request", podcast_id=podcast_id)
+
     result = await session.execute(
         select(Podcast).where(Podcast.podcast_id == podcast_id)
     )
