@@ -33,11 +33,18 @@ async def list_rss_sources(
     sort_field: str = Query("created_date"),
     sort_order: str = Query("DESC"),
     q: Optional[str] = Query(None, description="Search query"),
-    is_active: Optional[bool] = Query(None),
+    is_active: Optional[bool] = Query(None, description="Filter by active status"),
+    category: Optional[str] = Query(None, description="Filter by category"),
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
 ):
-    """List RSS sources with pagination, sorting, and filtering."""
+    """List RSS sources with pagination, sorting, and filtering.
+
+    Supports filtering by:
+    - q: Search in name and feed_url
+    - is_active: Filter by active status
+    - category: Filter by category
+    """
 
     # Base query
     query = select(RSSSource)
@@ -47,13 +54,18 @@ async def list_rss_sources(
         query = query.where(
             or_(
                 RSSSource.rss_name.ilike(f"%{q}%"),
-                RSSSource.feed_url.ilike(f"%{q}%")
+                RSSSource.feed_url.ilike(f"%{q}%"),
+                RSSSource.description.ilike(f"%{q}%"),
             )
         )
 
     # Apply is_active filter
     if is_active is not None:
         query = query.where(RSSSource.is_active == is_active)
+
+    # Apply category filter
+    if category is not None:
+        query = query.where(RSSSource.category == category)
 
     # Get total count
     count_query = select(func.count()).select_from(query.subquery())
@@ -75,12 +87,12 @@ async def list_rss_sources(
     sources = result.scalars().all()
 
     return {
-        "items": [RSSSourceResponse.model_validate(source) for source in sources],
+        "items": [RSSSourceResponse.model_validate(source).model_dump(by_alias=True) for source in sources],
         "total": total,
     }
 
 
-@router.get("/{rss_id}", response_model=RSSSourceResponse)
+@router.get("/{rss_id}", response_model=dict)
 async def get_rss_source(
     rss_id: int,
     session: AsyncSession = Depends(get_db),
@@ -98,17 +110,21 @@ async def get_rss_source(
             detail=f"RSS Source {rss_id} not found"
         )
 
-    return RSSSourceResponse.model_validate(source)
+    return RSSSourceResponse.model_validate(source).model_dump(by_alias=True)
 
 
-@router.post("", status_code=status.HTTP_201_CREATED, response_model=RSSSourceResponse)
-@router.post("/", status_code=status.HTTP_201_CREATED, response_model=RSSSourceResponse)
+@router.post("", status_code=status.HTTP_201_CREATED, response_model=dict)
+@router.post("/", status_code=status.HTTP_201_CREATED, response_model=dict)
 async def create_rss_source(
     data: RSSSourceCreate,
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
 ):
-    """Create new RSS source."""
+    """Create new RSS source.
+
+    Accepts field names as used by frontend (name, not rss_name).
+    Field aliases handle the mapping to database columns.
+    """
 
     # Check for duplicate feed URL
     existing = await session.execute(
@@ -120,7 +136,8 @@ async def create_rss_source(
             detail="RSS source with this feed URL already exists"
         )
 
-    source = RSSSource(**data.model_dump())
+    # Create source with mapped fields
+    source = RSSSource(**data.model_dump(by_alias=False))
     session.add(source)
     await session.commit()
     await session.refresh(source)
@@ -132,17 +149,21 @@ async def create_rss_source(
         name=source.rss_name
     )
 
-    return RSSSourceResponse.model_validate(source)
+    return RSSSourceResponse.model_validate(source).model_dump(by_alias=True)
 
 
-@router.put("/{rss_id}", response_model=RSSSourceResponse)
+@router.put("/{rss_id}", response_model=dict)
 async def update_rss_source(
     rss_id: int,
     data: RSSSourceUpdate,
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
 ):
-    """Update RSS source."""
+    """Update RSS source (supports partial updates).
+
+    Accepts field names as used by frontend (name, not rss_name).
+    Field aliases handle the mapping to database columns.
+    """
     result = await session.execute(
         select(RSSSource).where(RSSSource.rss_id == rss_id)
     )
@@ -154,8 +175,8 @@ async def update_rss_source(
             detail=f"RSS Source {rss_id} not found"
         )
 
-    # Update fields
-    update_data = data.model_dump(exclude_unset=True)
+    # Update fields - use by_alias=False to get database field names
+    update_data = data.model_dump(exclude_unset=True, by_alias=False)
     for field, value in update_data.items():
         setattr(source, field, value)
 
@@ -165,10 +186,11 @@ async def update_rss_source(
     logger.info(
         "admin_rss_source_updated",
         source_id=rss_id,
-        admin_id=admin.id
+        admin_id=admin.id,
+        fields_updated=list(update_data.keys())
     )
 
-    return RSSSourceResponse.model_validate(source)
+    return RSSSourceResponse.model_validate(source).model_dump(by_alias=True)
 
 
 @router.delete("/{rss_id}", status_code=status.HTTP_204_NO_CONTENT)
