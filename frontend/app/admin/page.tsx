@@ -1,4 +1,5 @@
-import { AdminApp } from '@/components/admin/AdminApp';
-  export default function AdminPage() {
-    return <AdminApp />;
+import { AdminApp } from '@/src/admin/App';
+
+export default function AdminPage() {
+  return <AdminApp />;
 }
