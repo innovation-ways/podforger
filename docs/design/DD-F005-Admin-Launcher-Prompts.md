@@ -76,7 +76,7 @@ TDD MANDATORY:
 
 TIME ESTIMATE: 6-8 hours
 
-Can you confirm you've read all documents and are ready to start with TDD?
+Proceed with the implementation using TDD methodology and dont stop until all your tasks are finished.
 ```
 
 ---
@@ -111,7 +111,7 @@ TDD MANDATORY:
 
 TIME ESTIMATE: 6-8 hours
 
-Can you confirm you've read all documents and are ready to start with TDD?
+Proceed with the implementation using TDD methodology and dont stop until all your tasks are finished.
 ```
 
 ---
@@ -148,7 +148,7 @@ TDD MANDATORY:
 
 TIME ESTIMATE: 8-10 hours
 
-Can you confirm you've read all documents and are ready to start with TDD?
+Proceed with the implementation using TDD methodology and dont stop until all your tasks are finished.
 ```
 
 ---
@@ -183,7 +183,7 @@ TDD MANDATORY:
 
 TIME ESTIMATE: 8-10 hours
 
-Can you confirm you've read all documents and are ready to start with TDD?
+Proceed with the implementation using TDD methodology and dont stop until all your tasks are finished.
 ```
 
 ---
@@ -218,7 +218,7 @@ TDD MANDATORY:
 
 TIME ESTIMATE: 6-8 hours
 
-Can you confirm you've read all documents and are ready to start with TDD?
+Proceed with the implementation using TDD methodology and dont stop until all your tasks are finished.
 ```
 
 ---
@@ -253,7 +253,7 @@ TDD MANDATORY:
 
 TIME ESTIMATE: 8-10 hours
 
-Can you confirm you've read all documents and are ready to start with TDD?
+Proceed with the implementation using TDD methodology and dont stop until all your tasks are finished.
 ```
 
 ---

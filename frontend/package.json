@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "dev:clean": "npm run clean && npm run dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
@@ -11,7 +12,9 @@
     "test:ui": "vitest --ui",
     "test:coverage": "vitest --coverage",
     "test:run": "vitest run",
-    "type-check": "tsc --noEmit"
+    "type-check": "tsc --noEmit",
+    "clean": "rm -rf .next .turbo node_modules/.cache",
+    "clean:full": "rm -rf .next .turbo node_modules/.cache node_modules && npm install"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",
