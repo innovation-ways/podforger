@@ -24,70 +24,53 @@ class PodcastAdminCreateRequest(BaseModel):
     title: str = Field(..., min_length=1, max_length=200, description="Podcast title")
     description: str | None = Field(None, description="Podcast description")
     language_code: str = Field(
-        default="en",
-        min_length=2,
-        max_length=10,
-        description="Language code (ISO 639-1)"
+        default="en", min_length=2, max_length=10, description="Language code (ISO 639-1)"
     )
     target_duration_minutes: int = Field(
-        default=15,
-        ge=5,
-        le=120,
-        description="Target episode duration"
+        default=15, ge=5, le=120, description="Target episode duration"
     )
     status: str | None = Field(default="active", description="Podcast status")
 
     # Segment configuration (DD-F004 validation)
     segment_mix: SegmentMix | None = Field(
-        None,
-        description="Episode segment configuration (optional for admin)"
+        None, description="Episode segment configuration (optional for admin)"
     )
 
     # Scheduling
     episode_frequency: str = Field(
         default="manual",
-        description="Episode frequency (daily/weekly/weekly_custom/monthly/manual)"
+        description="Episode frequency (daily/weekly/weekly_custom/monthly/manual)",
     )
     publication_schedule: PublicationSchedule | None = Field(
-        None,
-        description="Publication schedule configuration"
+        None, description="Publication schedule configuration"
     )
 
     # Relations
-    content_area_ids: list[int] = Field(
-        ...,
-        min_length=1,
-        description="Content area IDs"
-    )
-    rss_source_ids: list[int] | None = Field(
-        default_factory=list,
-        description="RSS source IDs"
-    )
+    content_area_ids: list[int] = Field(..., min_length=1, description="Content area IDs")
+    rss_source_ids: list[int] | None = Field(default_factory=list, description="RSS source IDs")
     eligible_host_casters: list[int] | None = Field(
-        default_factory=list,
-        description="Eligible host caster IDs"
+        default_factory=list, description="Eligible host caster IDs"
     )
     eligible_guest_casters: list[int] | None = Field(
-        default_factory=list,
-        description="Eligible guest caster IDs"
+        default_factory=list, description="Eligible guest caster IDs"
     )
 
-    @field_validator('episode_frequency')
+    @field_validator("episode_frequency")
     @classmethod
     def validate_frequency(cls, v: str) -> str:
         """Validate episode frequency enum"""
-        valid = ['daily', 'weekly', 'weekly_custom', 'monthly', 'manual']
+        valid = ["daily", "weekly", "weekly_custom", "monthly", "manual"]
         if v not in valid:
             raise ValueError(f"episode_frequency must be one of {valid}")
         return v
 
-    @field_validator('status')
+    @field_validator("status")
     @classmethod
     def validate_status(cls, v: str | None) -> str:
         """Validate podcast status"""
         if v is None:
             return "active"
-        valid = ['active', 'archived']
+        valid = ["active", "archived"]
         if v not in valid:
             raise ValueError(f"status must be one of {valid}")
         return v
@@ -108,13 +91,13 @@ class PodcastAdminCreateRequest(BaseModel):
                     "segments": {
                         "intro": {"included": True, "estimatedMinutes": 1},
                         "news": {"included": True, "targetMinutes": 15},
-                        "outro": {"included": True, "estimatedMinutes": 1}
-                    }
+                        "outro": {"included": True, "estimatedMinutes": 1},
+                    },
                 },
                 "content_area_ids": [1, 2],
                 "rss_source_ids": [1, 2],
                 "eligible_host_casters": [1],
-                "eligible_guest_casters": [2, 3]
+                "eligible_guest_casters": [2, 3],
             }
         }
     }
@@ -146,24 +129,24 @@ class PodcastAdminUpdateRequest(BaseModel):
     eligible_host_casters: list[int] | None = Field(None)
     eligible_guest_casters: list[int] | None = Field(None)
 
-    @field_validator('episode_frequency')
+    @field_validator("episode_frequency")
     @classmethod
     def validate_frequency(cls, v: str | None) -> str | None:
         """Validate episode frequency enum"""
         if v is None:
             return v
-        valid = ['daily', 'weekly', 'weekly_custom', 'monthly', 'manual']
+        valid = ["daily", "weekly", "weekly_custom", "monthly", "manual"]
         if v not in valid:
             raise ValueError(f"episode_frequency must be one of {valid}")
         return v
 
-    @field_validator('status')
+    @field_validator("status")
     @classmethod
     def validate_status(cls, v: str | None) -> str | None:
         """Validate podcast status"""
         if v is None:
             return v
-        valid = ['active', 'archived']
+        valid = ["active", "archived"]
         if v not in valid:
             raise ValueError(f"status must be one of {valid}")
         return v
@@ -174,7 +157,7 @@ class PodcastAdminUpdateRequest(BaseModel):
                 "title": "Updated Podcast Title",
                 "description": "Updated description",
                 "target_duration_minutes": 30,
-                "status": "active"
+                "status": "active",
             }
         }
     }
@@ -186,23 +169,16 @@ class BulkUpdateRequest(BaseModel):
     ids: list[int] = Field(..., min_length=1, description="Podcast IDs to update")
     status: str = Field(..., description="New status")
 
-    @field_validator('status')
+    @field_validator("status")
     @classmethod
     def validate_status(cls, v: str) -> str:
         """Validate podcast status"""
-        valid = ['active', 'archived']
+        valid = ["active", "archived"]
         if v not in valid:
             raise ValueError(f"status must be one of {valid}")
         return v
 
-    model_config = {
-        "json_schema_extra": {
-            "example": {
-                "ids": [1, 2, 3],
-                "status": "archived"
-            }
-        }
-    }
+    model_config = {"json_schema_extra": {"example": {"ids": [1, 2, 3], "status": "archived"}}}
 
 
 class PodcastAdminResponse(BaseModel):
@@ -229,12 +205,10 @@ class PodcastAdminResponse(BaseModel):
 
     # Relations
     eligible_host_casters: list[int] | None = Field(
-        default_factory=list,
-        description="Eligible host caster IDs"
+        default_factory=list, description="Eligible host caster IDs"
     )
     eligible_guest_casters: list[int] | None = Field(
-        default_factory=list,
-        description="Eligible guest caster IDs"
+        default_factory=list, description="Eligible guest caster IDs"
     )
 
     # Metadata
@@ -258,8 +232,8 @@ class PodcastAdminResponse(BaseModel):
                     "segments": {
                         "intro": {"included": True, "estimatedMinutes": 1},
                         "news": {"included": True, "targetMinutes": 15},
-                        "outro": {"included": True, "estimatedMinutes": 1}
-                    }
+                        "outro": {"included": True, "estimatedMinutes": 1},
+                    },
                 },
                 "episode_frequency": "daily",
                 "publication_schedule": {"timeOfDay": "09:00"},
@@ -267,9 +241,9 @@ class PodcastAdminResponse(BaseModel):
                 "eligible_guest_casters": [2, 3],
                 "is_active": True,
                 "created_date": "2025-11-07T10:00:00Z",
-                "archived_at": None
+                "archived_at": None,
             }
-        }
+        },
     }
 
 
@@ -286,7 +260,7 @@ class BulkOperationResponse(BaseModel):
             "example": {
                 "success": True,
                 "archived": 3,
-                "message": "Successfully archived 3 podcasts"
+                "message": "Successfully archived 3 podcasts",
             }
         }
     }

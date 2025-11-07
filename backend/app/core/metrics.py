@@ -4,7 +4,8 @@ Prometheus Metrics for Observability
 Provides counters, histograms, and gauges for monitoring episode generation,
 article selection, and state transitions.
 """
-from prometheus_client import Counter, Histogram, Gauge, Info
+
+from prometheus_client import Counter, Gauge, Histogram, Info
 
 # Episode State Transitions
 episode_state_transitions = Counter(
@@ -406,7 +407,10 @@ public_podcast_list_duration_seconds = Histogram(
 user_podcast_operations_total = Counter(
     "user_podcast_operations_total",
     "Total user podcast operations",
-    labelnames=["operation", "status"],  # operation: list, get, update_details, update_settings, archive, restore
+    labelnames=[
+        "operation",
+        "status",
+    ],  # operation: list, get, update_details, update_settings, archive, restore
 )
 
 user_podcast_list_duration_seconds = Histogram(
@@ -463,7 +467,10 @@ caster_reference_api_duration_seconds = Histogram(
 user_profile_operations_total = Counter(
     "user_profile_operations_total",
     "Total user profile operations",
-    labelnames=["operation", "status"],  # operation: get_profile, update_profile, get_activity, get_preferences, update_preferences
+    labelnames=[
+        "operation",
+        "status",
+    ],  # operation: get_profile, update_profile, get_activity, get_preferences, update_preferences
 )
 
 user_profile_update_fields_total = Counter(
@@ -477,4 +484,93 @@ user_profile_api_duration_seconds = Histogram(
     "User profile API response time",
     labelnames=["endpoint", "method"],
     buckets=[0.01, 0.05, 0.1, 0.5, 1.0, 2.0],
+)
+
+# ============================================================================
+# DD-F005 AUDIT & SECURITY METRICS
+# ============================================================================
+
+# Audit Log Operations
+audit_log_operations_total = Counter(
+    "audit_log_operations_total",
+    "Total audit log operations",
+    labelnames=["operation", "status"],  # operation: list, get, export
+)
+
+audit_log_filter_usage_total = Counter(
+    "audit_log_filter_usage_total",
+    "Filter usage patterns in audit log queries",
+    labelnames=["filter_type"],  # filter_type: user_id, action_type, resource_type, resource_id, date_range, search
+)
+
+audit_log_api_duration_seconds = Histogram(
+    "audit_log_api_duration_seconds",
+    "Audit log API response time",
+    labelnames=["endpoint"],
+    buckets=[0.01, 0.05, 0.1, 0.5, 1.0, 2.0, 5.0],
+)
+
+audit_log_export_total = Counter(
+    "audit_log_export_total",
+    "Total audit log export operations",
+    labelnames=["format", "status"],  # format: csv, json
+)
+
+audit_log_export_records_total = Counter(
+    "audit_log_export_records_total",
+    "Total records exported from audit logs",
+    labelnames=["format"],
+)
+
+# Security Event Operations
+security_event_operations_total = Counter(
+    "security_event_operations_total",
+    "Total security event operations",
+    labelnames=["operation", "status"],  # operation: list, get, resolve
+)
+
+security_events_by_severity = Gauge(
+    "security_events_by_severity",
+    "Number of security events by severity level",
+    labelnames=["severity"],  # severity: low, medium, high, critical
+)
+
+security_events_unresolved_total = Gauge(
+    "security_events_unresolved_total",
+    "Total number of unresolved security events",
+)
+
+security_event_resolution_duration_seconds = Histogram(
+    "security_event_resolution_duration_seconds",
+    "Time from security event detection to resolution",
+    buckets=[60, 300, 600, 1800, 3600, 7200, 86400],  # 1min to 1day
+)
+
+security_event_api_duration_seconds = Histogram(
+    "security_event_api_duration_seconds",
+    "Security event API response time",
+    labelnames=["endpoint"],
+    buckets=[0.01, 0.05, 0.1, 0.5, 1.0, 2.0, 5.0],
+# ADMIN DASHBOARD METRICS (DD-F005)
+# ============================================================================
+
+# Admin Dashboard Request Metrics
+admin_dashboard_requests_total = Counter(
+    "admin_dashboard_requests_total",
+    "Total requests to admin dashboard endpoints",
+    labelnames=["endpoint", "method", "status_code"],
+)
+
+admin_dashboard_latency_seconds = Histogram(
+    "admin_dashboard_latency_seconds",
+    "Admin dashboard endpoint latency in seconds",
+    labelnames=["endpoint"],
+    buckets=[0.01, 0.05, 0.1, 0.2, 0.5, 1.0, 2.0],
+)
+
+# Admin Quick Actions
+admin_actions_total = Counter(
+    "admin_actions_total",
+    "Total admin quick actions executed",
+    labelnames=["action_type", "success"],
 )

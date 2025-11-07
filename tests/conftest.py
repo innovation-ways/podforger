@@ -141,6 +141,151 @@ def sync_test_db(sync_test_engine) -> Generator[Session, None, None]:
 
 
 # ============================================================================
+# User Fixtures
+# ============================================================================
+
+
+@pytest_asyncio.fixture
+async def admin_user(test_db: AsyncSession):
+    """
+    Create an admin user for testing admin endpoints.
+
+    Returns:
+        User: Admin user with is_admin=True
+    """
+    from backend.app.models.user import User
+
+    user = User(
+        email="admin@test.com",
+        hashed_password="$2b$12$test_hash",  # Dummy hash
+        first_name="Admin",
+        last_name="User",
+        is_active=True,
+        is_verified=True,
+        is_superuser=True,  # Admin flag
+    )
+    test_db.add(user)
+    await test_db.commit()
+    await test_db.refresh(user)
+    return user
+
+
+@pytest_asyncio.fixture
+async def regular_user(test_db: AsyncSession):
+    """
+    Create a regular user for testing.
+
+    Returns:
+        User: Regular user with is_admin=False
+    """
+    from backend.app.models.user import User
+
+    user = User(
+        email="user@test.com",
+        hashed_password="$2b$12$test_hash",  # Dummy hash
+        first_name="Regular",
+        last_name="User",
+        is_active=True,
+        is_verified=True,
+        is_superuser=False,
+    )
+    test_db.add(user)
+    await test_db.commit()
+    await test_db.refresh(user)
+    return user
+
+
+# ============================================================================
+# Podcast Fixtures
+# ============================================================================
+
+
+@pytest_asyncio.fixture
+async def sample_podcast(test_db: AsyncSession, regular_user):
+    """
+    Create a sample podcast for testing.
+
+    Returns:
+        Podcast: Sample podcast with basic configuration
+    """
+    from backend.app.models.podcast import Podcast
+    from backend.app.models.content_area import PodcastContentArea
+
+    podcast = Podcast(
+        user_id=regular_user.id,
+        title="Sample Podcast",
+        description="Test podcast description",
+        language_code="en",
+        target_duration_minutes=15,
+        status="active",
+        episode_frequency="daily",
+        eligible_host_casters=[1],
+        eligible_guest_casters=[2],
+    )
+    test_db.add(podcast)
+    await test_db.flush()
+
+    # Add content areas
+    ca1 = PodcastContentArea(podcast_id=podcast.podcast_id, content_area_id=1)
+    ca2 = PodcastContentArea(podcast_id=podcast.podcast_id, content_area_id=2)
+    test_db.add_all([ca1, ca2])
+
+    await test_db.commit()
+    await test_db.refresh(podcast)
+    return podcast
+
+
+@pytest_asyncio.fixture
+async def sample_podcast_2(test_db: AsyncSession, regular_user):
+    """
+    Create a second sample podcast for testing bulk operations.
+
+    Returns:
+        Podcast: Second sample podcast
+    """
+    from backend.app.models.podcast import Podcast
+
+    podcast = Podcast(
+        user_id=regular_user.id,
+        title="Another Podcast",
+        description="Second test podcast",
+        language_code="en",
+        target_duration_minutes=20,
+        status="active",
+        episode_frequency="weekly",
+    )
+    test_db.add(podcast)
+    await test_db.commit()
+    await test_db.refresh(podcast)
+    return podcast
+
+
+@pytest_asyncio.fixture
+async def sample_podcast_3(test_db: AsyncSession, regular_user):
+    """
+    Create a third sample podcast for testing pagination.
+
+    Returns:
+        Podcast: Third sample podcast
+    """
+    from backend.app.models.podcast import Podcast
+
+    podcast = Podcast(
+        user_id=regular_user.id,
+        title="Third Podcast",
+        description="Third test podcast",
+        language_code="es",
+        target_duration_minutes=30,
+        status="active",
+        episode_frequency="monthly",
+    )
+    test_db.add(podcast)
+    await test_db.commit()
+    await test_db.refresh(podcast)
+    return podcast
+
+
+# ============================================================================
 # TTS Job Fixtures
 # ============================================================================
 

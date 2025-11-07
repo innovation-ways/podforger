@@ -20,7 +20,7 @@ from sqlalchemy.orm import selectinload
 
 from app.auth.permissions import require_admin
 from app.core.database import get_db
-from app.models.associations import PodcastRssSource
+from app.models.associations import PodcastRSSSource
 from app.models.audit import AuditLog
 from app.models.content_area import PodcastContentArea
 from app.models.podcast import Podcast
@@ -39,9 +39,7 @@ from app.services.episode_scheduling_service import EpisodeSchedulingService
 logger = structlog.get_logger()
 
 router = APIRouter(
-    prefix="/api/v1/admin/podcasts",
-    tags=["admin-podcasts"],
-    dependencies=[Depends(require_admin)]
+    prefix="/api/v1/admin/podcasts", tags=["admin-podcasts"], dependencies=[Depends(require_admin)]
 )
 
 
@@ -76,7 +74,13 @@ async def list_podcasts(
             "total": int     # Total number of podcasts
         }
     """
-    logger.info("admin_podcasts_list_request", page=page, limit=limit, sort_field=sort_field, sort_order=sort_order)
+    logger.info(
+        "admin_podcasts_list_request",
+        page=page,
+        limit=limit,
+        sort_field=sort_field,
+        sort_order=sort_order,
+    )
 
     query = select(Podcast)
 
@@ -126,15 +130,12 @@ async def get_podcast(
     """
     logger.info("admin_podcasts_get_request", podcast_id=podcast_id)
 
-    result = await session.execute(
-        select(Podcast).where(Podcast.podcast_id == podcast_id)
-    )
+    result = await session.execute(select(Podcast).where(Podcast.podcast_id == podcast_id))
     podcast = result.scalar_one_or_none()
 
     if not podcast:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Podcast {podcast_id} not found"
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"Podcast {podcast_id} not found"
         )
 
     return PodcastResponse.model_validate(podcast)
@@ -149,7 +150,7 @@ async def get_podcast(
 async def create_podcast(
     request: PodcastAdminCreateRequest,
     admin: User = Depends(require_admin),
-    session: AsyncSession = Depends(get_db)
+    session: AsyncSession = Depends(get_db),
 ):
     """
     Create new podcast with full configuration.
@@ -165,23 +166,18 @@ async def create_podcast(
         "admin_create_podcast_start",
         admin_id=admin.id,
         title=request.title,
-        user_id=request.user_id
+        user_id=request.user_id,
     )
 
     # Validate user exists
-    user_result = await session.execute(
-        select(User).where(User.id == request.user_id)
-    )
+    user_result = await session.execute(select(User).where(User.id == request.user_id))
     user = user_result.scalar_one_or_none()
     if not user:
         logger.error(
-            "admin_create_podcast_user_not_found",
-            admin_id=admin.id,
-            user_id=request.user_id
+            "admin_create_podcast_user_not_found", admin_id=admin.id, user_id=request.user_id
         )
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"User {request.user_id} not found"
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"User {request.user_id} not found"
         )
 
     try:
@@ -193,39 +189,46 @@ async def create_podcast(
             language_code=request.language_code,
             target_duration_minutes=request.target_duration_minutes,
             status=request.status or "active",
-            segment_mix=request.segment_mix.model_dump(by_alias=True) if request.segment_mix else None,
+            segment_mix=(
+                request.segment_mix.model_dump(by_alias=True) if request.segment_mix else None
+            ),
             episode_frequency=request.episode_frequency,
-            publication_schedule=request.publication_schedule.model_dump(by_alias=True) if request.publication_schedule else None,
+            publication_schedule=(
+                request.publication_schedule.model_dump(by_alias=True)
+                if request.publication_schedule
+                else None
+            ),
             eligible_host_casters=request.eligible_host_casters,
-            eligible_guest_casters=request.eligible_guest_casters
+            eligible_guest_casters=request.eligible_guest_casters,
         )
         session.add(podcast)
         await session.flush()
 
         # Add content area relations
         for ca_id in request.content_area_ids:
-            pca = PodcastContentArea(
-                podcast_id=podcast.podcast_id,
-                content_area_id=ca_id
-            )
+            pca = PodcastContentArea(podcast_id=podcast.podcast_id, content_area_id=ca_id)
             session.add(pca)
 
         # Add RSS source relations
         if request.rss_source_ids:
             for rss_id in request.rss_source_ids:
-                prs = PodcastRssSource(
+                prs = PodcastRSSSource(
                     podcast_id=podcast.podcast_id,
                     rss_id=rss_id
                 )
                 session.add(prs)
 
         # Create scheduled tasks (if not manual)
-        if request.episode_frequency != 'manual':
+        if request.episode_frequency != "manual":
             scheduling_service = EpisodeSchedulingService(session)
             await scheduling_service.create_episode_schedules(
                 podcast_id=podcast.podcast_id,
                 episode_frequency=request.episode_frequency,
-                publication_schedule=request.publication_schedule.model_dump(by_alias=True) if request.publication_schedule else None
+                publication_schedule=(
+                    request.publication_schedule.model_dump(by_alias=True)
+                    if request.publication_schedule
+                    else None
+                ),
             )
 
         # Create audit log
@@ -235,7 +238,7 @@ async def create_podcast(
             resource_type="podcast",
             resource_id=podcast.podcast_id,
             action_details={"title": podcast.title, "user_id": request.user_id},
-            success=1
+            success=1,
         )
         session.add(audit_log)
 
@@ -246,18 +249,14 @@ async def create_podcast(
             "admin_create_podcast_success",
             admin_id=admin.id,
             podcast_id=podcast.podcast_id,
-            title=podcast.title
+            title=podcast.title,
         )
 
         return PodcastAdminResponse.model_validate(podcast)
 
     except Exception as e:
         await session.rollback()
-        logger.error(
-            "admin_create_podcast_error",
-            admin_id=admin.id,
-            error=str(e)
-        )
+        logger.error("admin_create_podcast_error", admin_id=admin.id, error=str(e))
         # Log failed attempt
         audit_log = AuditLog(
             user_id=admin.id,
@@ -265,7 +264,7 @@ async def create_podcast(
             resource_type="podcast",
             action_details={"title": request.title},
             success=0,
-            error_message=str(e)
+            error_message=str(e),
         )
         session.add(audit_log)
         await session.commit()
@@ -282,53 +281,49 @@ async def update_podcast(
     podcast_id: int,
     request: PodcastAdminUpdateRequest,
     admin: User = Depends(require_admin),
-    session: AsyncSession = Depends(get_db)
+    session: AsyncSession = Depends(get_db),
 ):
     """
     Update existing podcast with optional relations update.
 
     Updates scheduled tasks if episode_frequency changes.
     """
-    logger.info(
-        "admin_update_podcast_start",
-        admin_id=admin.id,
-        podcast_id=podcast_id
-    )
+    logger.info("admin_update_podcast_start", admin_id=admin.id, podcast_id=podcast_id)
 
     # Get podcast
-    result = await session.execute(
-        select(Podcast).where(Podcast.podcast_id == podcast_id)
-    )
+    result = await session.execute(select(Podcast).where(Podcast.podcast_id == podcast_id))
     podcast = result.scalar_one_or_none()
 
     if not podcast:
-        logger.error(
-            "admin_update_podcast_not_found",
-            admin_id=admin.id,
-            podcast_id=podcast_id
-        )
+        logger.error("admin_update_podcast_not_found", admin_id=admin.id, podcast_id=podcast_id)
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Podcast {podcast_id} not found"
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"Podcast {podcast_id} not found"
         )
 
     try:
         # Track if frequency changed (for schedule updates)
         frequency_changed = (
-            request.episode_frequency is not None and
-            request.episode_frequency != podcast.episode_frequency
+            request.episode_frequency is not None
+            and request.episode_frequency != podcast.episode_frequency
         )
 
         # Update basic fields
-        update_data = request.model_dump(exclude_none=True, exclude={'content_area_ids', 'rss_source_ids'})
+        update_data = request.model_dump(
+            exclude_none=True, exclude={"content_area_ids", "rss_source_ids"}
+        )
 
         # Handle segment_mix serialization
-        if 'segment_mix' in update_data and update_data['segment_mix'] is not None:
-            update_data['segment_mix'] = request.segment_mix.model_dump(by_alias=True)
+        if "segment_mix" in update_data and update_data["segment_mix"] is not None:
+            update_data["segment_mix"] = request.segment_mix.model_dump(by_alias=True)
 
         # Handle publication_schedule serialization
-        if 'publication_schedule' in update_data and update_data['publication_schedule'] is not None:
-            update_data['publication_schedule'] = request.publication_schedule.model_dump(by_alias=True)
+        if (
+            "publication_schedule" in update_data
+            and update_data["publication_schedule"] is not None
+        ):
+            update_data["publication_schedule"] = request.publication_schedule.model_dump(
+                by_alias=True
+            )
 
         for field, value in update_data.items():
             setattr(podcast, field, value)
@@ -337,29 +332,24 @@ async def update_podcast(
         if request.content_area_ids is not None:
             # Delete existing
             await session.execute(
-                delete(PodcastContentArea).where(
-                    PodcastContentArea.podcast_id == podcast_id
-                )
+                delete(PodcastContentArea).where(PodcastContentArea.podcast_id == podcast_id)
             )
             # Add new
             for ca_id in request.content_area_ids:
-                pca = PodcastContentArea(
-                    podcast_id=podcast_id,
-                    content_area_id=ca_id
-                )
+                pca = PodcastContentArea(podcast_id=podcast_id, content_area_id=ca_id)
                 session.add(pca)
 
         # Update RSS sources if provided
         if request.rss_source_ids is not None:
             # Delete existing
             await session.execute(
-                delete(PodcastRssSource).where(
-                    PodcastRssSource.podcast_id == podcast_id
+                delete(PodcastRSSSource).where(
+                    PodcastRSSSource.podcast_id == podcast_id
                 )
             )
             # Add new
             for rss_id in request.rss_source_ids:
-                prs = PodcastRssSource(
+                prs = PodcastRSSSource(
                     podcast_id=podcast_id,
                     rss_id=rss_id
                 )
@@ -373,16 +363,20 @@ async def update_podcast(
             await session.execute(
                 delete(ScheduledTask).where(
                     ScheduledTask.task_type == "episode_generation",
-                    ScheduledTask.payload_template["podcast_id"].astext == str(podcast_id)
+                    ScheduledTask.payload_template["podcast_id"].astext == str(podcast_id),
                 )
             )
 
             # Create new schedules (if not manual)
-            if request.episode_frequency != 'manual':
+            if request.episode_frequency != "manual":
                 await scheduling_service.create_episode_schedules(
                     podcast_id=podcast_id,
                     episode_frequency=request.episode_frequency,
-                    publication_schedule=request.publication_schedule.model_dump(by_alias=True) if request.publication_schedule else None
+                    publication_schedule=(
+                        request.publication_schedule.model_dump(by_alias=True)
+                        if request.publication_schedule
+                        else None
+                    ),
                 )
 
         # Create audit log
@@ -392,28 +386,21 @@ async def update_podcast(
             resource_type="podcast",
             resource_id=podcast_id,
             action_details={"changes": request.model_dump(exclude_none=True)},
-            success=1
+            success=1,
         )
         session.add(audit_log)
 
         await session.commit()
         await session.refresh(podcast)
 
-        logger.info(
-            "admin_update_podcast_success",
-            admin_id=admin.id,
-            podcast_id=podcast_id
-        )
+        logger.info("admin_update_podcast_success", admin_id=admin.id, podcast_id=podcast_id)
 
         return PodcastAdminResponse.model_validate(podcast)
 
     except Exception as e:
         await session.rollback()
         logger.error(
-            "admin_update_podcast_error",
-            admin_id=admin.id,
-            podcast_id=podcast_id,
-            error=str(e)
+            "admin_update_podcast_error", admin_id=admin.id, podcast_id=podcast_id, error=str(e)
         )
         raise
 
@@ -425,36 +412,23 @@ async def update_podcast(
 
 @router.delete("/{podcast_id}", response_model=BulkOperationResponse)
 async def delete_podcast(
-    podcast_id: int,
-    admin: User = Depends(require_admin),
-    session: AsyncSession = Depends(get_db)
+    podcast_id: int, admin: User = Depends(require_admin), session: AsyncSession = Depends(get_db)
 ):
     """
     Archive podcast (soft delete).
 
     Sets archived_at timestamp and removes scheduled tasks.
     """
-    logger.info(
-        "admin_delete_podcast_start",
-        admin_id=admin.id,
-        podcast_id=podcast_id
-    )
+    logger.info("admin_delete_podcast_start", admin_id=admin.id, podcast_id=podcast_id)
 
     # Get podcast
-    result = await session.execute(
-        select(Podcast).where(Podcast.podcast_id == podcast_id)
-    )
+    result = await session.execute(select(Podcast).where(Podcast.podcast_id == podcast_id))
     podcast = result.scalar_one_or_none()
 
     if not podcast:
-        logger.error(
-            "admin_delete_podcast_not_found",
-            admin_id=admin.id,
-            podcast_id=podcast_id
-        )
+        logger.error("admin_delete_podcast_not_found", admin_id=admin.id, podcast_id=podcast_id)
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Podcast {podcast_id} not found"
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"Podcast {podcast_id} not found"
         )
 
     try:
@@ -465,7 +439,7 @@ async def delete_podcast(
         await session.execute(
             delete(ScheduledTask).where(
                 ScheduledTask.task_type == "episode_generation",
-                ScheduledTask.payload_template["podcast_id"].astext == str(podcast_id)
+                ScheduledTask.payload_template["podcast_id"].astext == str(podcast_id),
             )
         )
 
@@ -476,31 +450,22 @@ async def delete_podcast(
             resource_type="podcast",
             resource_id=podcast_id,
             action_details={"title": podcast.title},
-            success=1
+            success=1,
         )
         session.add(audit_log)
 
         await session.commit()
 
-        logger.info(
-            "admin_delete_podcast_success",
-            admin_id=admin.id,
-            podcast_id=podcast_id
-        )
+        logger.info("admin_delete_podcast_success", admin_id=admin.id, podcast_id=podcast_id)
 
         return BulkOperationResponse(
-            success=True,
-            archived=1,
-            message=f"Podcast {podcast_id} archived successfully"
+            success=True, archived=1, message=f"Podcast {podcast_id} archived successfully"
         )
 
     except Exception as e:
         await session.rollback()
         logger.error(
-            "admin_delete_podcast_error",
-            admin_id=admin.id,
-            podcast_id=podcast_id,
-            error=str(e)
+            "admin_delete_podcast_error", admin_id=admin.id, podcast_id=podcast_id, error=str(e)
         )
         raise
 
@@ -510,11 +475,13 @@ async def delete_podcast(
 # ============================================================================
 
 
-@router.post("/{podcast_id}/duplicate", response_model=PodcastAdminResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/{podcast_id}/duplicate",
+    response_model=PodcastAdminResponse,
+    status_code=status.HTTP_201_CREATED,
+)
 async def duplicate_podcast(
-    podcast_id: int,
-    admin: User = Depends(require_admin),
-    session: AsyncSession = Depends(get_db)
+    podcast_id: int, admin: User = Depends(require_admin), session: AsyncSession = Depends(get_db)
 ):
     """
     Create duplicate podcast with all relations.
@@ -526,32 +493,21 @@ async def duplicate_podcast(
     - Creates new scheduled tasks
     - Appends ' (Copy)' to title
     """
-    logger.info(
-        "admin_duplicate_podcast_start",
-        admin_id=admin.id,
-        podcast_id=podcast_id
-    )
+    logger.info("admin_duplicate_podcast_start", admin_id=admin.id, podcast_id=podcast_id)
 
     # Load original podcast with relations
     query = (
         select(Podcast)
-        .options(
-            selectinload(Podcast.content_areas)
-        )
+        .options(selectinload(Podcast.content_areas))
         .where(Podcast.podcast_id == podcast_id)
     )
     result = await session.execute(query)
     original = result.scalar_one_or_none()
 
     if not original:
-        logger.error(
-            "admin_duplicate_podcast_not_found",
-            admin_id=admin.id,
-            podcast_id=podcast_id
-        )
+        logger.error("admin_duplicate_podcast_not_found", admin_id=admin.id, podcast_id=podcast_id)
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Podcast {podcast_id} not found"
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"Podcast {podcast_id} not found"
         )
 
     try:
@@ -567,46 +523,43 @@ async def duplicate_podcast(
             episode_frequency=original.episode_frequency,
             publication_schedule=original.publication_schedule,
             eligible_host_casters=original.eligible_host_casters,
-            eligible_guest_casters=original.eligible_guest_casters
+            eligible_guest_casters=original.eligible_guest_casters,
         )
         session.add(duplicate)
         await session.flush()
 
         # Copy content area relations
         result = await session.execute(
-            select(PodcastContentArea).where(
-                PodcastContentArea.podcast_id == podcast_id
-            )
+            select(PodcastContentArea).where(PodcastContentArea.podcast_id == podcast_id)
         )
         content_areas = result.scalars().all()
         for pca in content_areas:
             new_pca = PodcastContentArea(
-                podcast_id=duplicate.podcast_id,
-                content_area_id=pca.content_area_id
+                podcast_id=duplicate.podcast_id, content_area_id=pca.content_area_id
             )
             session.add(new_pca)
 
         # Copy RSS source relations
         result = await session.execute(
-            select(PodcastRssSource).where(
-                PodcastRssSource.podcast_id == podcast_id
+            select(PodcastRSSSource).where(
+                PodcastRSSSource.podcast_id == podcast_id
             )
         )
         rss_sources = result.scalars().all()
         for prs in rss_sources:
-            new_prs = PodcastRssSource(
+            new_prs = PodcastRSSSource(
                 podcast_id=duplicate.podcast_id,
                 rss_id=prs.rss_id
             )
             session.add(new_prs)
 
         # Create scheduled tasks (if not manual)
-        if duplicate.episode_frequency != 'manual':
+        if duplicate.episode_frequency != "manual":
             scheduling_service = EpisodeSchedulingService(session)
             await scheduling_service.create_episode_schedules(
                 podcast_id=duplicate.podcast_id,
                 episode_frequency=duplicate.episode_frequency,
-                publication_schedule=duplicate.publication_schedule
+                publication_schedule=duplicate.publication_schedule,
             )
 
         # Create audit log
@@ -618,9 +571,9 @@ async def duplicate_podcast(
             action_details={
                 "original_id": podcast_id,
                 "original_title": original.title,
-                "duplicate_title": duplicate.title
+                "duplicate_title": duplicate.title,
             },
-            success=1
+            success=1,
         )
         session.add(audit_log)
 
@@ -631,7 +584,7 @@ async def duplicate_podcast(
             "admin_duplicate_podcast_success",
             admin_id=admin.id,
             original_id=podcast_id,
-            duplicate_id=duplicate.podcast_id
+            duplicate_id=duplicate.podcast_id,
         )
 
         return PodcastAdminResponse.model_validate(duplicate)
@@ -639,10 +592,7 @@ async def duplicate_podcast(
     except Exception as e:
         await session.rollback()
         logger.error(
-            "admin_duplicate_podcast_error",
-            admin_id=admin.id,
-            podcast_id=podcast_id,
-            error=str(e)
+            "admin_duplicate_podcast_error", admin_id=admin.id, podcast_id=podcast_id, error=str(e)
         )
         raise
 
@@ -656,7 +606,7 @@ async def duplicate_podcast(
 async def bulk_delete_podcasts(
     ids: str = Query(..., description="Comma-separated podcast IDs"),
     admin: User = Depends(require_admin),
-    session: AsyncSession = Depends(get_db)
+    session: AsyncSession = Depends(get_db),
 ):
     """
     Bulk archive podcasts.
@@ -665,18 +615,17 @@ async def bulk_delete_podcasts(
     """
     # Parse IDs
     try:
-        podcast_ids = [int(id_str.strip()) for id_str in ids.split(',')]
+        podcast_ids = [int(id_str.strip()) for id_str in ids.split(",")]
     except ValueError as e:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid podcast IDs format"
+            status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid podcast IDs format"
         ) from e
 
     logger.info(
         "admin_bulk_delete_podcasts_start",
         admin_id=admin.id,
         podcast_ids=podcast_ids,
-        count=len(podcast_ids)
+        count=len(podcast_ids),
     )
 
     try:
@@ -691,7 +640,9 @@ async def bulk_delete_podcasts(
         await session.execute(
             delete(ScheduledTask).where(
                 ScheduledTask.task_type == "episode_generation",
-                ScheduledTask.payload_template["podcast_id"].astext.in_([str(id) for id in podcast_ids])
+                ScheduledTask.payload_template["podcast_id"].astext.in_(
+                    [str(id) for id in podcast_ids]
+                ),
             )
         )
 
@@ -703,31 +654,23 @@ async def bulk_delete_podcasts(
                 resource_type="podcast",
                 resource_id=podcast_id,
                 action_details={"bulk_count": len(podcast_ids)},
-                success=1
+                success=1,
             )
             session.add(audit_log)
 
         await session.commit()
 
-        logger.info(
-            "admin_bulk_delete_podcasts_success",
-            admin_id=admin.id,
-            count=result.rowcount
-        )
+        logger.info("admin_bulk_delete_podcasts_success", admin_id=admin.id, count=result.rowcount)
 
         return BulkOperationResponse(
             success=True,
             archived=result.rowcount,
-            message=f"Successfully archived {result.rowcount} podcasts"
+            message=f"Successfully archived {result.rowcount} podcasts",
         )
 
     except Exception as e:
         await session.rollback()
-        logger.error(
-            "admin_bulk_delete_podcasts_error",
-            admin_id=admin.id,
-            error=str(e)
-        )
+        logger.error("admin_bulk_delete_podcasts_error", admin_id=admin.id, error=str(e))
         raise
 
 
@@ -735,7 +678,7 @@ async def bulk_delete_podcasts(
 async def bulk_update_podcasts(
     request: BulkUpdateRequest,
     admin: User = Depends(require_admin),
-    session: AsyncSession = Depends(get_db)
+    session: AsyncSession = Depends(get_db),
 ):
     """
     Bulk update podcast status.
@@ -747,15 +690,13 @@ async def bulk_update_podcasts(
         admin_id=admin.id,
         podcast_ids=request.ids,
         status=request.status,
-        count=len(request.ids)
+        count=len(request.ids),
     )
 
     try:
         # Update status
         result = await session.execute(
-            update(Podcast)
-            .where(Podcast.podcast_id.in_(request.ids))
-            .values(status=request.status)
+            update(Podcast).where(Podcast.podcast_id.in_(request.ids)).values(status=request.status)
         )
 
         # Create audit logs
@@ -765,33 +706,22 @@ async def bulk_update_podcasts(
                 action_type="bulk_update_podcast",
                 resource_type="podcast",
                 resource_id=podcast_id,
-                action_details={
-                    "status": request.status,
-                    "bulk_count": len(request.ids)
-                },
-                success=1
+                action_details={"status": request.status, "bulk_count": len(request.ids)},
+                success=1,
             )
             session.add(audit_log)
 
         await session.commit()
 
-        logger.info(
-            "admin_bulk_update_podcasts_success",
-            admin_id=admin.id,
-            count=result.rowcount
-        )
+        logger.info("admin_bulk_update_podcasts_success", admin_id=admin.id, count=result.rowcount)
 
         return BulkOperationResponse(
             success=True,
             updated=result.rowcount,
-            message=f"Successfully updated {result.rowcount} podcasts"
+            message=f"Successfully updated {result.rowcount} podcasts",
         )
 
     except Exception as e:
         await session.rollback()
-        logger.error(
-            "admin_bulk_update_podcasts_error",
-            admin_id=admin.id,
-            error=str(e)
-        )
+        logger.error("admin_bulk_update_podcasts_error", admin_id=admin.id, error=str(e))
         raise
