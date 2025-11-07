@@ -5,11 +5,11 @@ Admin-specific request/response schemas with full CRUD support.
 Reuses validation from DD-F004 podcast_wizard.py where applicable.
 """
 
-from pydantic import BaseModel, Field, field_validator
-from typing import Optional, List
 from datetime import datetime
 
-from app.schemas.podcast_wizard import SegmentMix, PublicationSchedule
+from pydantic import BaseModel, Field, field_validator
+
+from app.schemas.podcast_wizard import PublicationSchedule, SegmentMix
 
 
 class PodcastAdminCreateRequest(BaseModel):
@@ -22,7 +22,7 @@ class PodcastAdminCreateRequest(BaseModel):
 
     user_id: int = Field(..., description="Owner user ID", gt=0)
     title: str = Field(..., min_length=1, max_length=200, description="Podcast title")
-    description: Optional[str] = Field(None, description="Podcast description")
+    description: str | None = Field(None, description="Podcast description")
     language_code: str = Field(
         default="en",
         min_length=2,
@@ -35,10 +35,10 @@ class PodcastAdminCreateRequest(BaseModel):
         le=120,
         description="Target episode duration"
     )
-    status: Optional[str] = Field(default="active", description="Podcast status")
+    status: str | None = Field(default="active", description="Podcast status")
 
     # Segment configuration (DD-F004 validation)
-    segment_mix: Optional[SegmentMix] = Field(
+    segment_mix: SegmentMix | None = Field(
         None,
         description="Episode segment configuration (optional for admin)"
     )
@@ -48,26 +48,26 @@ class PodcastAdminCreateRequest(BaseModel):
         default="manual",
         description="Episode frequency (daily/weekly/weekly_custom/monthly/manual)"
     )
-    publication_schedule: Optional[PublicationSchedule] = Field(
+    publication_schedule: PublicationSchedule | None = Field(
         None,
         description="Publication schedule configuration"
     )
 
     # Relations
-    content_area_ids: List[int] = Field(
+    content_area_ids: list[int] = Field(
         ...,
         min_length=1,
         description="Content area IDs"
     )
-    rss_source_ids: Optional[List[int]] = Field(
+    rss_source_ids: list[int] | None = Field(
         default_factory=list,
         description="RSS source IDs"
     )
-    eligible_host_casters: Optional[List[int]] = Field(
+    eligible_host_casters: list[int] | None = Field(
         default_factory=list,
         description="Eligible host caster IDs"
     )
-    eligible_guest_casters: Optional[List[int]] = Field(
+    eligible_guest_casters: list[int] | None = Field(
         default_factory=list,
         description="Eligible guest caster IDs"
     )
@@ -83,7 +83,7 @@ class PodcastAdminCreateRequest(BaseModel):
 
     @field_validator('status')
     @classmethod
-    def validate_status(cls, v: Optional[str]) -> str:
+    def validate_status(cls, v: str | None) -> str:
         """Validate podcast status"""
         if v is None:
             return "active"
@@ -127,28 +127,28 @@ class PodcastAdminUpdateRequest(BaseModel):
     All fields optional for partial updates.
     """
 
-    title: Optional[str] = Field(None, min_length=1, max_length=200)
-    description: Optional[str] = Field(None)
-    language_code: Optional[str] = Field(None, min_length=2, max_length=10)
-    target_duration_minutes: Optional[int] = Field(None, ge=5, le=120)
-    status: Optional[str] = Field(None)
+    title: str | None = Field(None, min_length=1, max_length=200)
+    description: str | None = Field(None)
+    language_code: str | None = Field(None, min_length=2, max_length=10)
+    target_duration_minutes: int | None = Field(None, ge=5, le=120)
+    status: str | None = Field(None)
 
     # Segment configuration
-    segment_mix: Optional[SegmentMix] = Field(None)
+    segment_mix: SegmentMix | None = Field(None)
 
     # Scheduling
-    episode_frequency: Optional[str] = Field(None)
-    publication_schedule: Optional[PublicationSchedule] = Field(None)
+    episode_frequency: str | None = Field(None)
+    publication_schedule: PublicationSchedule | None = Field(None)
 
     # Relations (None means don't update, empty list means clear)
-    content_area_ids: Optional[List[int]] = Field(None)
-    rss_source_ids: Optional[List[int]] = Field(None)
-    eligible_host_casters: Optional[List[int]] = Field(None)
-    eligible_guest_casters: Optional[List[int]] = Field(None)
+    content_area_ids: list[int] | None = Field(None)
+    rss_source_ids: list[int] | None = Field(None)
+    eligible_host_casters: list[int] | None = Field(None)
+    eligible_guest_casters: list[int] | None = Field(None)
 
     @field_validator('episode_frequency')
     @classmethod
-    def validate_frequency(cls, v: Optional[str]) -> Optional[str]:
+    def validate_frequency(cls, v: str | None) -> str | None:
         """Validate episode frequency enum"""
         if v is None:
             return v
@@ -159,7 +159,7 @@ class PodcastAdminUpdateRequest(BaseModel):
 
     @field_validator('status')
     @classmethod
-    def validate_status(cls, v: Optional[str]) -> Optional[str]:
+    def validate_status(cls, v: str | None) -> str | None:
         """Validate podcast status"""
         if v is None:
             return v
@@ -183,7 +183,7 @@ class PodcastAdminUpdateRequest(BaseModel):
 class BulkUpdateRequest(BaseModel):
     """Request schema for bulk status update"""
 
-    ids: List[int] = Field(..., min_length=1, description="Podcast IDs to update")
+    ids: list[int] = Field(..., min_length=1, description="Podcast IDs to update")
     status: str = Field(..., description="New status")
 
     @field_validator('status')
@@ -215,24 +215,24 @@ class PodcastAdminResponse(BaseModel):
     podcast_id: int = Field(..., description="Podcast ID")
     user_id: int = Field(..., description="Owner user ID")
     title: str = Field(..., description="Podcast title")
-    description: Optional[str] = Field(None, description="Podcast description")
+    description: str | None = Field(None, description="Podcast description")
     language_code: str = Field(..., description="Language code")
     status: str = Field(..., description="Podcast status")
     target_duration_minutes: int = Field(..., description="Target episode duration")
 
     # Segment mix (returned as JSON)
-    segment_mix: Optional[dict] = Field(None, description="Segment configuration")
+    segment_mix: dict | None = Field(None, description="Segment configuration")
 
     # Scheduling
     episode_frequency: str = Field(..., description="Episode frequency")
-    publication_schedule: Optional[dict] = Field(None, description="Publication schedule")
+    publication_schedule: dict | None = Field(None, description="Publication schedule")
 
     # Relations
-    eligible_host_casters: Optional[List[int]] = Field(
+    eligible_host_casters: list[int] | None = Field(
         default_factory=list,
         description="Eligible host caster IDs"
     )
-    eligible_guest_casters: Optional[List[int]] = Field(
+    eligible_guest_casters: list[int] | None = Field(
         default_factory=list,
         description="Eligible guest caster IDs"
     )
@@ -240,7 +240,7 @@ class PodcastAdminResponse(BaseModel):
     # Metadata
     is_active: bool = Field(..., description="Active status")
     created_date: datetime = Field(..., description="Creation timestamp")
-    archived_at: Optional[datetime] = Field(None, description="Archive timestamp")
+    archived_at: datetime | None = Field(None, description="Archive timestamp")
 
     model_config = {
         "from_attributes": True,
@@ -277,9 +277,9 @@ class BulkOperationResponse(BaseModel):
     """Response schema for bulk operations"""
 
     success: bool = Field(..., description="Operation success status")
-    updated: Optional[int] = Field(None, description="Number of records updated")
-    archived: Optional[int] = Field(None, description="Number of records archived")
-    message: Optional[str] = Field(None, description="Operation message")
+    updated: int | None = Field(None, description="Number of records updated")
+    archived: int | None = Field(None, description="Number of records archived")
+    message: str | None = Field(None, description="Operation message")
 
     model_config = {
         "json_schema_extra": {

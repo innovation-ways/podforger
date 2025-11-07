@@ -10,31 +10,30 @@ Implements full CRUD operations with:
 - Authorization (admin-only)
 """
 
+from datetime import UTC, datetime
+
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func, delete, update
 from sqlalchemy.orm import selectinload
-from datetime import datetime, timezone
-from typing import List, Optional
 
-from app.core.database import get_db
-from app.models.user import User
-from app.models.podcast import Podcast
-from app.models.content_area import ContentArea, PodcastContentArea
-from app.models.rss import RSSSource
-from app.models.associations import PodcastRssSource
-from app.models.scheduled_task import ScheduledTask
-from app.models.audit import AuditLog
 from app.auth.permissions import require_admin
-from app.schemas.podcast import PodcastResponse
+from app.core.database import get_db
+from app.models.associations import PodcastRssSource
+from app.models.audit import AuditLog
+from app.models.content_area import PodcastContentArea
+from app.models.podcast import Podcast
+from app.models.scheduled_task import ScheduledTask
+from app.models.user import User
 from app.schemas.admin.podcast_admin import (
-    PodcastAdminCreateRequest,
-    PodcastAdminUpdateRequest,
+    BulkOperationResponse,
     BulkUpdateRequest,
+    PodcastAdminCreateRequest,
     PodcastAdminResponse,
-    BulkOperationResponse
+    PodcastAdminUpdateRequest,
 )
+from app.schemas.podcast import PodcastResponse
 from app.services.episode_scheduling_service import EpisodeSchedulingService
 
 logger = structlog.get_logger()
@@ -430,7 +429,7 @@ async def delete_podcast(
 
     try:
         # Soft delete (set archived_at)
-        podcast.archived_at = datetime.now(timezone.utc)
+        podcast.archived_at = datetime.now(UTC)
 
         # Delete scheduled tasks
         await session.execute(
@@ -637,11 +636,11 @@ async def bulk_delete_podcasts(
     # Parse IDs
     try:
         podcast_ids = [int(id_str.strip()) for id_str in ids.split(',')]
-    except ValueError:
+    except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid podcast IDs format"
-        )
+        ) from e
 
     logger.info(
         "admin_bulk_delete_podcasts_start",
@@ -655,7 +654,7 @@ async def bulk_delete_podcasts(
         result = await session.execute(
             update(Podcast)
             .where(Podcast.podcast_id.in_(podcast_ids))
-            .values(archived_at=datetime.now(timezone.utc))
+            .values(archived_at=datetime.now(UTC))
         )
 
         # Delete scheduled tasks

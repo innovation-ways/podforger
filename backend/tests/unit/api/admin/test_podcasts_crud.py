@@ -5,20 +5,20 @@ TDD RED Phase - All tests written before implementation.
 Tests follow strict TDD discipline with 80%+ coverage target.
 """
 
+from datetime import datetime
+
 import pytest
-from datetime import datetime, timezone
 from httpx import AsyncClient
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, delete
 
-from app.models.podcast import Podcast
-from app.models.user import User
-from app.models.content_area import ContentArea, PodcastContentArea
-from app.models.rss import RSSSource
 from app.models.associations import PodcastRssSource
-from app.models.scheduled_task import ScheduledTask
 from app.models.audit import AuditLog
-
+from app.models.content_area import ContentArea, PodcastContentArea
+from app.models.podcast import Podcast
+from app.models.rss import RSSSource
+from app.models.scheduled_task import ScheduledTask
+from app.models.user import User
 
 # ============================================================================
 # CREATE PODCAST TESTS (5 tests)
@@ -715,8 +715,7 @@ async def test_duplicate_podcast_creates_schedules(
 
     # Assert
     assert response.status_code == 201
-    data = response.json()
-    duplicate_id = data["podcast_id"]
+    _ = response.json()  # Verify response is valid JSON
 
     # Verify schedules created for duplicate
     result = await session.execute(
