@@ -22,6 +22,7 @@ import { UserList, UserCreate, UserEdit, UserShow } from './resources/users';
 import { PodcastList, PodcastShow } from './resources/podcasts';
 import { EpisodeList, EpisodeShow } from './resources/episodes';
 import { LaunchProcessList } from './resources/launchProcesses';
+import { AdminDashboard } from './resources/dashboard';
 
 // Icons
 import RssIcon from '@mui/icons-material/RssFeed';
@@ -90,6 +91,7 @@ export const AdminApp = () => {
       lightTheme={lightTheme}
       loginPage={CustomLoginPage}
       layout={CustomLayout}
+      dashboard={AdminDashboard}
       requireAuth
     >
       <Resource
