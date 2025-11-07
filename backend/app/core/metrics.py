@@ -4,7 +4,8 @@ Prometheus Metrics for Observability
 Provides counters, histograms, and gauges for monitoring episode generation,
 article selection, and state transitions.
 """
-from prometheus_client import Counter, Histogram, Gauge, Info
+
+from prometheus_client import Counter, Gauge, Histogram, Info
 
 # Episode State Transitions
 episode_state_transitions = Counter(
@@ -406,7 +407,10 @@ public_podcast_list_duration_seconds = Histogram(
 user_podcast_operations_total = Counter(
     "user_podcast_operations_total",
     "Total user podcast operations",
-    labelnames=["operation", "status"],  # operation: list, get, update_details, update_settings, archive, restore
+    labelnames=[
+        "operation",
+        "status",
+    ],  # operation: list, get, update_details, update_settings, archive, restore
 )
 
 user_podcast_list_duration_seconds = Histogram(
@@ -463,7 +467,10 @@ caster_reference_api_duration_seconds = Histogram(
 user_profile_operations_total = Counter(
     "user_profile_operations_total",
     "Total user profile operations",
-    labelnames=["operation", "status"],  # operation: get_profile, update_profile, get_activity, get_preferences, update_preferences
+    labelnames=[
+        "operation",
+        "status",
+    ],  # operation: get_profile, update_profile, get_activity, get_preferences, update_preferences
 )
 
 user_profile_update_fields_total = Counter(
@@ -477,4 +484,29 @@ user_profile_api_duration_seconds = Histogram(
     "User profile API response time",
     labelnames=["endpoint", "method"],
     buckets=[0.01, 0.05, 0.1, 0.5, 1.0, 2.0],
+)
+
+# ============================================================================
+# ADMIN DASHBOARD METRICS (DD-F005)
+# ============================================================================
+
+# Admin Dashboard Request Metrics
+admin_dashboard_requests_total = Counter(
+    "admin_dashboard_requests_total",
+    "Total requests to admin dashboard endpoints",
+    labelnames=["endpoint", "method", "status_code"],
+)
+
+admin_dashboard_latency_seconds = Histogram(
+    "admin_dashboard_latency_seconds",
+    "Admin dashboard endpoint latency in seconds",
+    labelnames=["endpoint"],
+    buckets=[0.01, 0.05, 0.1, 0.2, 0.5, 1.0, 2.0],
+)
+
+# Admin Quick Actions
+admin_actions_total = Counter(
+    "admin_actions_total",
+    "Total admin quick actions executed",
+    labelnames=["action_type", "success"],
 )
