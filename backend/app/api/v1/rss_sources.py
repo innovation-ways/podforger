@@ -25,10 +25,25 @@ router = APIRouter(prefix="/api/v1/rss-sources", tags=["rss-sources"])
 
 # Request/Response Models
 class RSSSourceCreate(BaseModel):
-    """Request schema for creating RSS source."""
+    """Request schema for creating RSS source.
 
-    rss_name: str = Field(..., min_length=1, max_length=200, description="RSS source name")
+    Uses field aliases to map frontend field names to backend database columns:
+    - name → rss_name
+    - created_at → created_date
+    - last_fetched_at → last_fetched_date
+    """
+
+    rss_name: str = Field(
+        ...,
+        min_length=1,
+        max_length=200,
+        description="RSS source name",
+        alias="name",
+        validation_alias="name",
+    )
     feed_url: str = Field(..., description="RSS feed URL (http/https only)")
+    description: Optional[str] = Field(None, description="RSS source description")
+    category: Optional[str] = Field(None, max_length=100, description="Content category")
     fetch_interval_minutes: int = Field(
         default=60,
         ge=15,
@@ -38,10 +53,13 @@ class RSSSourceCreate(BaseModel):
     is_active: bool = Field(default=True, description="Whether source is active")
 
     model_config = ConfigDict(
+        populate_by_name=True,
         json_schema_extra={
             "example": {
-                "rss_name": "TechCrunch",
+                "name": "TechCrunch",
                 "feed_url": "https://techcrunch.com/feed/",
+                "description": "Technology news and analysis",
+                "category": "Technology",
                 "fetch_interval_minutes": 60,
                 "is_active": True,
             }
@@ -50,17 +68,31 @@ class RSSSourceCreate(BaseModel):
 
 
 class RSSSourceUpdate(BaseModel):
-    """Request schema for updating RSS source."""
+    """Request schema for updating RSS source.
 
-    rss_name: Optional[str] = Field(None, min_length=1, max_length=200)
+    Uses field aliases to map frontend field names to backend database columns.
+    """
+
+    rss_name: Optional[str] = Field(
+        None,
+        min_length=1,
+        max_length=200,
+        alias="name",
+        validation_alias="name",
+    )
     feed_url: Optional[str] = Field(None, description="RSS feed URL (http/https only)")
+    description: Optional[str] = None
+    category: Optional[str] = Field(None, max_length=100)
     fetch_interval_minutes: Optional[int] = Field(None, ge=15, le=1440)
     is_active: Optional[bool] = None
 
     model_config = ConfigDict(
+        populate_by_name=True,
         json_schema_extra={
             "example": {
-                "rss_name": "TechCrunch Updated",
+                "name": "TechCrunch Updated",
+                "description": "Updated description",
+                "category": "Technology",
                 "fetch_interval_minutes": 120,
             }
         }
@@ -68,17 +100,35 @@ class RSSSourceUpdate(BaseModel):
 
 
 class RSSSourceResponse(BaseModel):
-    """Response schema for RSS source."""
+    """Response schema for RSS source.
 
-    rss_id: int
-    rss_name: str
+    Uses field aliases to map database columns to frontend-expected field names:
+    - rss_id → id
+    - rss_name → name
+    - created_date → created_at
+    - last_fetched_date → last_fetched_at
+    """
+
+    rss_id: int = Field(..., alias="id", serialization_alias="id")
+    rss_name: str = Field(..., alias="name", serialization_alias="name")
     feed_url: str
+    description: Optional[str] = None
+    category: Optional[str] = None
     fetch_interval_minutes: int
     is_active: bool
-    last_fetched_date: Optional[datetime] = None
-    created_date: datetime
+    last_fetched_date: Optional[datetime] = Field(
+        None,
+        alias="last_fetched_at",
+        serialization_alias="last_fetched_at",
+    )
+    created_date: datetime = Field(
+        ...,
+        alias="created_at",
+        serialization_alias="created_at",
+    )
+    updated_at: datetime
 
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
 
 class RSSSourceList(BaseModel):
