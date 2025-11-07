@@ -22,6 +22,8 @@ import { UserList, UserCreate, UserEdit, UserShow } from './resources/users';
 import { PodcastList, PodcastShow } from './resources/podcasts';
 import { EpisodeList, EpisodeShow } from './resources/episodes';
 import { LaunchProcessList } from './resources/launchProcesses';
+import { TaskQueueList, TaskQueueShow } from './resources/task-queue';
+import { ScheduledTasksList, ScheduledTasksCreate, ScheduledTasksEdit, ScheduledTasksShow } from './resources/task-queue';
 
 // Icons
 import RssIcon from '@mui/icons-material/RssFeed';
@@ -31,6 +33,8 @@ import PersonIcon from '@mui/icons-material/Person';
 import PodcastIcon from '@mui/icons-material/Podcasts';
 import MovieIcon from '@mui/icons-material/Movie';
 import PlayCircleOutlineIcon from '@mui/icons-material/PlayCircleOutline';
+import QueueIcon from '@mui/icons-material/Queue';
+import ScheduleIcon from '@mui/icons-material/Schedule';
 
 export const AdminApp = () => {
   const { theme: currentTheme, resolvedTheme, setTheme } = useTheme();
@@ -142,11 +146,27 @@ export const AdminApp = () => {
         icon={MovieIcon}
         options={{ label: 'Episodes' }}
       />
-        <Resource
+      <Resource
         name="launch-processes"
         list={LaunchProcessList}
         icon={PlayCircleOutlineIcon}
         options={{ label: 'Launch Process' }}
+      />
+      <Resource
+        name="task-queue"
+        list={TaskQueueList}
+        show={TaskQueueShow}
+        icon={QueueIcon}
+        options={{ label: 'Task Queue' }}
+      />
+      <Resource
+        name="scheduled-tasks"
+        list={ScheduledTasksList}
+        create={ScheduledTasksCreate}
+        edit={ScheduledTasksEdit}
+        show={ScheduledTasksShow}
+        icon={ScheduleIcon}
+        options={{ label: 'Scheduled Tasks' }}
       />
     </Admin>
   );
