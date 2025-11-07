@@ -22,6 +22,7 @@ import { UserList, UserCreate, UserEdit, UserShow } from './resources/users';
 import { PodcastList, PodcastShow } from './resources/podcasts';
 import { EpisodeList, EpisodeShow } from './resources/episodes';
 import { LaunchProcessList } from './resources/launchProcesses';
+import { AuditLogList, AuditLogShow, SecurityEventList } from './resources/auditSecurity';
 import { TaskQueueList, TaskQueueShow } from './resources/task-queue';
 import { ScheduledTasksList, ScheduledTasksCreate, ScheduledTasksEdit, ScheduledTasksShow } from './resources/task-queue';
 import { AdminDashboard } from './resources/dashboard';
@@ -34,6 +35,8 @@ import PersonIcon from '@mui/icons-material/Person';
 import PodcastIcon from '@mui/icons-material/Podcasts';
 import MovieIcon from '@mui/icons-material/Movie';
 import PlayCircleOutlineIcon from '@mui/icons-material/PlayCircleOutline';
+import SecurityIcon from '@mui/icons-material/Security';
+import DescriptionIcon from '@mui/icons-material/Description';
 import QueueIcon from '@mui/icons-material/Queue';
 import ScheduleIcon from '@mui/icons-material/Schedule';
 
@@ -155,6 +158,17 @@ export const AdminApp = () => {
         options={{ label: 'Launch Process' }}
       />
       <Resource
+        name="admin/audit-logs"
+        list={AuditLogList}
+        show={AuditLogShow}
+        icon={DescriptionIcon}
+        options={{ label: 'Audit Logs' }}
+      />
+      <Resource
+        name="admin/security-incidents"
+        list={SecurityEventList}
+        icon={SecurityIcon}
+        options={{ label: 'Security Events' }}
         name="task-queue"
         list={TaskQueueList}
         show={TaskQueueShow}
