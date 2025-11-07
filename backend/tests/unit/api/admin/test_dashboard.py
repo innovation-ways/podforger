@@ -17,17 +17,17 @@ Coverage (25 tests total):
 Authentication and authorization checks included.
 """
 
-import pytest
-from unittest.mock import AsyncMock, patch, MagicMock
 from datetime import datetime, timedelta
-from sqlalchemy import select, func
+
+import pytest
+from app.models.audit_log import AuditLog
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.podcast import Podcast
-from app.models.user import User
 from app.models.episode import Episode
+from app.models.podcast import Podcast
 from app.models.task_queue import TaskQueue
-from app.models.audit_log import AuditLog
+from app.models.user import User
 
 
 class TestDashboardStats:
@@ -44,7 +44,7 @@ class TestDashboardStats:
             description="Test",
             language_code="en",
             is_active=True,
-            archived_at=None
+            archived_at=None,
         )
         podcast2 = Podcast(
             user_id=admin_user.user_id,
@@ -52,7 +52,7 @@ class TestDashboardStats:
             description="Test",
             language_code="en",
             is_active=True,
-            archived_at=None
+            archived_at=None,
         )
         archived_podcast = Podcast(
             user_id=admin_user.user_id,
@@ -60,27 +60,15 @@ class TestDashboardStats:
             description="Test",
             language_code="en",
             is_active=False,
-            archived_at=datetime.utcnow()
+            archived_at=datetime.utcnow(),
         )
         session.add_all([podcast1, podcast2, archived_podcast])
         await session.flush()
 
         # Create episodes
-        episode1 = Episode(
-            podcast_id=podcast1.podcast_id,
-            episode_number=1,
-            status="completed"
-        )
-        episode2 = Episode(
-            podcast_id=podcast1.podcast_id,
-            episode_number=2,
-            status="pending"
-        )
-        episode3 = Episode(
-            podcast_id=podcast2.podcast_id,
-            episode_number=1,
-            status="failed"
-        )
+        episode1 = Episode(podcast_id=podcast1.podcast_id, episode_number=1, status="completed")
+        episode2 = Episode(podcast_id=podcast1.podcast_id, episode_number=2, status="pending")
+        episode3 = Episode(podcast_id=podcast2.podcast_id, episode_number=1, status="failed")
         session.add_all([episode1, episode2, episode3])
         await session.flush()
 
@@ -98,7 +86,7 @@ class TestDashboardStats:
             action_type="test_action",
             resource_type="test",
             success=1,
-            created_date=datetime.utcnow()
+            created_date=datetime.utcnow(),
         )
         session.add(audit_log)
         await session.commit()
@@ -123,33 +111,35 @@ class TestDashboardStats:
         assert result.recent_activity_count >= 1
 
     @pytest.mark.asyncio
-    async def test_get_dashboard_stats_active_podcasts_count(self, session: AsyncSession, admin_user: User):
+    async def test_get_dashboard_stats_active_podcasts_count(
+        self, session: AsyncSession, admin_user: User
+    ):
         """Should count only non-archived podcasts."""
         # Arrange
         active = Podcast(
-            user_id=admin_user.user_id,
-            title="Active",
-            language_code="en",
-            archived_at=None
+            user_id=admin_user.user_id, title="Active", language_code="en", archived_at=None
         )
         archived = Podcast(
             user_id=admin_user.user_id,
             title="Archived",
             language_code="en",
-            archived_at=datetime.utcnow()
+            archived_at=datetime.utcnow(),
         )
         session.add_all([active, archived])
         await session.commit()
 
         # Act
         from app.api.v1.admin.dashboard import get_dashboard_stats
+
         result = await get_dashboard_stats(admin=admin_user, session=session)
 
         # Assert
         assert result.active_podcasts == 1
 
     @pytest.mark.asyncio
-    async def test_get_dashboard_stats_task_queue_breakdown(self, session: AsyncSession, admin_user: User):
+    async def test_get_dashboard_stats_task_queue_breakdown(
+        self, session: AsyncSession, admin_user: User
+    ):
         """Should return task counts by status."""
         # Arrange
         tasks = [
@@ -166,6 +156,7 @@ class TestDashboardStats:
 
         # Act
         from app.api.v1.admin.dashboard import get_dashboard_stats
+
         result = await get_dashboard_stats(admin=admin_user, session=session)
 
         # Assert
@@ -175,7 +166,9 @@ class TestDashboardStats:
         assert result.task_queue_stats.failed == 1
 
     @pytest.mark.asyncio
-    async def test_get_dashboard_stats_user_counts(self, session: AsyncSession, admin_user: User, regular_user: User):
+    async def test_get_dashboard_stats_user_counts(
+        self, session: AsyncSession, admin_user: User, regular_user: User
+    ):
         """Should return total and active user counts."""
         # Arrange - admin_user and regular_user already created
         # Create inactive user
@@ -184,13 +177,14 @@ class TestDashboardStats:
             hashed_password="hash",
             first_name="Inactive",
             last_name="User",
-            is_active=False
+            is_active=False,
         )
         session.add(inactive)
         await session.commit()
 
         # Act
         from app.api.v1.admin.dashboard import get_dashboard_stats
+
         result = await get_dashboard_stats(admin=admin_user, session=session)
 
         # Assert
@@ -198,14 +192,12 @@ class TestDashboardStats:
         assert result.active_users == 2  # admin, regular (not inactive)
 
     @pytest.mark.asyncio
-    async def test_get_dashboard_stats_episode_counts(self, session: AsyncSession, admin_user: User):
+    async def test_get_dashboard_stats_episode_counts(
+        self, session: AsyncSession, admin_user: User
+    ):
         """Should return episodes by status including generating states."""
         # Arrange
-        podcast = Podcast(
-            user_id=admin_user.user_id,
-            title="Test",
-            language_code="en"
-        )
+        podcast = Podcast(user_id=admin_user.user_id, title="Test", language_code="en")
         session.add(podcast)
         await session.flush()
 
@@ -222,6 +214,7 @@ class TestDashboardStats:
 
         # Act
         from app.api.v1.admin.dashboard import get_dashboard_stats
+
         result = await get_dashboard_stats(admin=admin_user, session=session)
 
         # Assert
@@ -231,10 +224,13 @@ class TestDashboardStats:
         assert result.episode_stats.failed == 1
 
     @pytest.mark.asyncio
-    async def test_get_dashboard_stats_requires_admin(self, session: AsyncSession, regular_user: User):
+    async def test_get_dashboard_stats_requires_admin(
+        self, session: AsyncSession, regular_user: User
+    ):
         """Should reject non-admin users with 403."""
         # Act & Assert
         from app.api.v1.admin.dashboard import get_dashboard_stats
+
         with pytest.raises(Exception):  # Will fail auth dependency in real implementation
             await get_dashboard_stats(admin=regular_user, session=session)
 
@@ -243,6 +239,7 @@ class TestDashboardStats:
         """Should reject unauthenticated requests with 401."""
         # Act & Assert
         from app.api.v1.admin.dashboard import get_dashboard_stats
+
         with pytest.raises(Exception):  # Will fail auth dependency
             await get_dashboard_stats(admin=None, session=session)
 
@@ -251,11 +248,7 @@ class TestDashboardStats:
         """Should return within 200ms with 1000 records."""
         # Arrange - Create 1000 podcasts, episodes, tasks
         podcasts = [
-            Podcast(
-                user_id=admin_user.user_id,
-                title=f"Podcast {i}",
-                language_code="en"
-            )
+            Podcast(user_id=admin_user.user_id, title=f"Podcast {i}", language_code="en")
             for i in range(100)
         ]
         session.add_all(podcasts)
@@ -265,7 +258,7 @@ class TestDashboardStats:
             Episode(
                 podcast_id=podcasts[i % 100].podcast_id,
                 episode_number=i,
-                status="completed" if i % 2 == 0 else "pending"
+                status="completed" if i % 2 == 0 else "pending",
             )
             for i in range(500)
         ]
@@ -273,9 +266,7 @@ class TestDashboardStats:
 
         tasks = [
             TaskQueue(
-                task_type="test",
-                status="completed" if i % 3 == 0 else "pending",
-                task_payload={}
+                task_type="test", status="completed" if i % 3 == 0 else "pending", task_payload={}
             )
             for i in range(400)
         ]
@@ -284,6 +275,7 @@ class TestDashboardStats:
 
         # Act - Measure time
         import time
+
         from app.api.v1.admin.dashboard import get_dashboard_stats
 
         start = time.time()
@@ -308,7 +300,7 @@ class TestRecentActivityFeed:
                 action_type=f"action_{i}",
                 resource_type="test",
                 success=1,
-                created_date=datetime.utcnow() - timedelta(minutes=i)
+                created_date=datetime.utcnow() - timedelta(minutes=i),
             )
             for i in range(25)
         ]
@@ -317,12 +309,8 @@ class TestRecentActivityFeed:
 
         # Act
         from app.api.v1.admin.dashboard import get_recent_activity
-        result = await get_recent_activity(
-            limit=20,
-            offset=0,
-            admin=admin_user,
-            session=session
-        )
+
+        result = await get_recent_activity(limit=20, offset=0, admin=admin_user, session=session)
 
         # Assert
         assert len(result.activities) == 20
@@ -340,7 +328,7 @@ class TestRecentActivityFeed:
                 action_type=f"action_{i}",
                 resource_type="test",
                 success=1,
-                created_date=datetime.utcnow() - timedelta(minutes=i)
+                created_date=datetime.utcnow() - timedelta(minutes=i),
             )
             for i in range(50)
         ]
@@ -349,12 +337,8 @@ class TestRecentActivityFeed:
 
         # Act - Get second page
         from app.api.v1.admin.dashboard import get_recent_activity
-        result = await get_recent_activity(
-            limit=10,
-            offset=10,
-            admin=admin_user,
-            session=session
-        )
+
+        result = await get_recent_activity(limit=10, offset=10, admin=admin_user, session=session)
 
         # Assert
         assert len(result.activities) == 10
@@ -371,52 +355,43 @@ class TestRecentActivityFeed:
             action_type="old_action",
             resource_type="test",
             success=1,
-            created_date=datetime.utcnow() - timedelta(hours=5)
+            created_date=datetime.utcnow() - timedelta(hours=5),
         )
         new_log = AuditLog(
             user_id=admin_user.user_id,
             action_type="new_action",
             resource_type="test",
             success=1,
-            created_date=datetime.utcnow()
+            created_date=datetime.utcnow(),
         )
         session.add_all([old_log, new_log])
         await session.commit()
 
         # Act
         from app.api.v1.admin.dashboard import get_recent_activity
-        result = await get_recent_activity(
-            limit=20,
-            offset=0,
-            admin=admin_user,
-            session=session
-        )
+
+        result = await get_recent_activity(limit=20, offset=0, admin=admin_user, session=session)
 
         # Assert
         assert len(result.activities) >= 2
         assert result.activities[0].action_type == "new_action"  # Most recent first
 
     @pytest.mark.asyncio
-    async def test_get_recent_activity_includes_user_info(self, session: AsyncSession, admin_user: User):
+    async def test_get_recent_activity_includes_user_info(
+        self, session: AsyncSession, admin_user: User
+    ):
         """Should include user email and name in response."""
         # Arrange
         log = AuditLog(
-            user_id=admin_user.user_id,
-            action_type="test_action",
-            resource_type="test",
-            success=1
+            user_id=admin_user.user_id, action_type="test_action", resource_type="test", success=1
         )
         session.add(log)
         await session.commit()
 
         # Act
         from app.api.v1.admin.dashboard import get_recent_activity
-        result = await get_recent_activity(
-            limit=20,
-            offset=0,
-            admin=admin_user,
-            session=session
-        )
+
+        result = await get_recent_activity(limit=20, offset=0, admin=admin_user, session=session)
 
         # Assert
         assert len(result.activities) >= 1
@@ -425,29 +400,23 @@ class TestRecentActivityFeed:
         assert activity.user_name == f"{admin_user.first_name} {admin_user.last_name}"
 
     @pytest.mark.asyncio
-    async def test_get_recent_activity_requires_admin(self, session: AsyncSession, regular_user: User):
+    async def test_get_recent_activity_requires_admin(
+        self, session: AsyncSession, regular_user: User
+    ):
         """Should reject non-admin users with 403."""
         # Act & Assert
         from app.api.v1.admin.dashboard import get_recent_activity
+
         with pytest.raises(Exception):  # Will fail require_admin dependency
-            await get_recent_activity(
-                limit=20,
-                offset=0,
-                admin=regular_user,
-                session=session
-            )
+            await get_recent_activity(limit=20, offset=0, admin=regular_user, session=session)
 
     @pytest.mark.asyncio
     async def test_get_recent_activity_empty_list(self, session: AsyncSession, admin_user: User):
         """Should return empty list when no audit logs exist."""
         # Act - No audit logs created
         from app.api.v1.admin.dashboard import get_recent_activity
-        result = await get_recent_activity(
-            limit=20,
-            offset=0,
-            admin=admin_user,
-            session=session
-        )
+
+        result = await get_recent_activity(limit=20, offset=0, admin=admin_user, session=session)
 
         # Assert
         assert len(result.activities) == 0
@@ -462,6 +431,7 @@ class TestQuickActions:
         """Should enqueue RSS fetch task."""
         # Act
         from app.api.v1.admin.dashboard import launch_rss_fetch
+
         result = await launch_rss_fetch(admin=admin_user, session=session)
 
         # Assert
@@ -482,6 +452,7 @@ class TestQuickActions:
         """Should enqueue classification task."""
         # Act
         from app.api.v1.admin.dashboard import launch_classification
+
         result = await launch_classification(admin=admin_user, session=session)
 
         # Assert
@@ -501,12 +472,12 @@ class TestQuickActions:
         """Should log action in audit_logs table."""
         # Act
         from app.api.v1.admin.dashboard import launch_rss_fetch
+
         result = await launch_rss_fetch(admin=admin_user, session=session)
 
         # Assert - Check audit log was created
         stmt = select(AuditLog).where(
-            AuditLog.user_id == admin_user.user_id,
-            AuditLog.action_type == "launch_rss_fetch"
+            AuditLog.user_id == admin_user.user_id, AuditLog.action_type == "launch_rss_fetch"
         )
         audit_log = await session.scalar(stmt)
         assert audit_log is not None
@@ -518,6 +489,7 @@ class TestQuickActions:
         """Should return task_queue ID for tracking."""
         # Act
         from app.api.v1.admin.dashboard import launch_rss_fetch
+
         result = await launch_rss_fetch(admin=admin_user, session=session)
 
         # Assert
@@ -529,6 +501,7 @@ class TestQuickActions:
         """Should reject non-admin users with 403."""
         # Act & Assert
         from app.api.v1.admin.dashboard import launch_rss_fetch
+
         with pytest.raises(Exception):  # Will fail require_admin dependency
             await launch_rss_fetch(admin=regular_user, session=session)
 
@@ -536,16 +509,13 @@ class TestQuickActions:
     async def test_quick_action_duplicate_prevention(self, session: AsyncSession, admin_user: User):
         """Should prevent duplicate running tasks."""
         # Arrange - Create existing running task
-        existing_task = TaskQueue(
-            task_type="rss_fetch",
-            status="running",
-            task_payload={}
-        )
+        existing_task = TaskQueue(task_type="rss_fetch", status="running", task_payload={})
         session.add(existing_task)
         await session.commit()
 
         # Act
         from app.api.v1.admin.dashboard import launch_rss_fetch
+
         result = await launch_rss_fetch(admin=admin_user, session=session)
 
         # Assert
@@ -571,11 +541,7 @@ class TestChartData:
     async def test_get_episode_trends_success(self, session: AsyncSession, admin_user: User):
         """Should return episode counts by date."""
         # Arrange - Create episodes over last 7 days
-        podcast = Podcast(
-            user_id=admin_user.user_id,
-            title="Test",
-            language_code="en"
-        )
+        podcast = Podcast(user_id=admin_user.user_id, title="Test", language_code="en")
         session.add(podcast)
         await session.flush()
 
@@ -583,31 +549,34 @@ class TestChartData:
         episodes = []
         for i in range(7):
             date = base_date - timedelta(days=i)
-            episodes.extend([
-                Episode(
-                    podcast_id=podcast.podcast_id,
-                    episode_number=i * 3 + 1,
-                    status="completed",
-                    created_date=date
-                ),
-                Episode(
-                    podcast_id=podcast.podcast_id,
-                    episode_number=i * 3 + 2,
-                    status="failed",
-                    created_date=date
-                ),
-                Episode(
-                    podcast_id=podcast.podcast_id,
-                    episode_number=i * 3 + 3,
-                    status="pending",
-                    created_date=date
-                ),
-            ])
+            episodes.extend(
+                [
+                    Episode(
+                        podcast_id=podcast.podcast_id,
+                        episode_number=i * 3 + 1,
+                        status="completed",
+                        created_date=date,
+                    ),
+                    Episode(
+                        podcast_id=podcast.podcast_id,
+                        episode_number=i * 3 + 2,
+                        status="failed",
+                        created_date=date,
+                    ),
+                    Episode(
+                        podcast_id=podcast.podcast_id,
+                        episode_number=i * 3 + 3,
+                        status="pending",
+                        created_date=date,
+                    ),
+                ]
+            )
         session.add_all(episodes)
         await session.commit()
 
         # Act
         from app.api.v1.admin.dashboard import get_episode_trends
+
         result = await get_episode_trends(days=7, admin=admin_user, session=session)
 
         # Assert
@@ -635,6 +604,7 @@ class TestChartData:
 
         # Act
         from app.api.v1.admin.dashboard import get_task_breakdown
+
         result = await get_task_breakdown(admin=admin_user, session=session)
 
         # Assert
@@ -646,7 +616,9 @@ class TestChartData:
         assert status_counts["failed"] == 1
 
     @pytest.mark.asyncio
-    async def test_get_user_growth_success(self, session: AsyncSession, admin_user: User, regular_user: User):
+    async def test_get_user_growth_success(
+        self, session: AsyncSession, admin_user: User, regular_user: User
+    ):
         """Should return user registration trends."""
         # Arrange - Create users over time
         users = [
@@ -656,7 +628,7 @@ class TestChartData:
                 first_name=f"User{i}",
                 last_name="Test",
                 is_active=True,
-                created_date=datetime.utcnow() - timedelta(days=i)
+                created_date=datetime.utcnow() - timedelta(days=i),
             )
             for i in range(7)
         ]
@@ -665,6 +637,7 @@ class TestChartData:
 
         # Act
         from app.api.v1.admin.dashboard import get_user_growth
+
         result = await get_user_growth(days=7, admin=admin_user, session=session)
 
         # Assert
@@ -677,11 +650,7 @@ class TestChartData:
     async def test_chart_data_date_range_filtering(self, session: AsyncSession, admin_user: User):
         """Should filter data by date range parameters."""
         # Arrange - Create data over 60 days
-        podcast = Podcast(
-            user_id=admin_user.user_id,
-            title="Test",
-            language_code="en"
-        )
+        podcast = Podcast(user_id=admin_user.user_id, title="Test", language_code="en")
         session.add(podcast)
         await session.flush()
 
@@ -690,7 +659,7 @@ class TestChartData:
                 podcast_id=podcast.podcast_id,
                 episode_number=i,
                 status="completed",
-                created_date=datetime.utcnow() - timedelta(days=i)
+                created_date=datetime.utcnow() - timedelta(days=i),
             )
             for i in range(60)
         ]
@@ -699,7 +668,192 @@ class TestChartData:
 
         # Act - Request last 30 days
         from app.api.v1.admin.dashboard import get_episode_trends
+
         result = await get_episode_trends(days=30, admin=admin_user, session=session)
 
         # Assert - Should only return 30 days
         assert len(result.data) == 30
+
+
+class TestDashboardMetrics:
+    """Unit tests for Prometheus metrics instrumentation (DD-F005 Critical Fix)."""
+
+    @pytest.mark.asyncio
+    async def test_dashboard_stats_records_metrics(self, session: AsyncSession, admin_user: User):
+        """Should record request counter and latency histogram for /stats endpoint."""
+        # Arrange
+        from app.api.v1.admin.dashboard import get_dashboard_stats
+        from app.core.metrics import (
+            admin_dashboard_latency_seconds,
+            admin_dashboard_requests_total,
+        )
+
+        # Get initial metric values
+        initial_request_count = admin_dashboard_requests_total._metrics.get(("stats", "GET", "200"))
+        initial_request_value = initial_request_count._value._value if initial_request_count else 0
+
+        # Act
+        result = await get_dashboard_stats(admin=admin_user, session=session)
+
+        # Assert - Result should be valid
+        assert result is not None
+        assert result.active_podcasts >= 0
+
+        # Assert - Metrics should be recorded
+        final_request_count = admin_dashboard_requests_total._metrics.get(("stats", "GET", "200"))
+        final_request_value = final_request_count._value._value if final_request_count else 0
+
+        # Request counter should increment
+        assert final_request_value == initial_request_value + 1
+
+        # Latency histogram should have observation
+        latency_metric = admin_dashboard_latency_seconds._metrics.get(("stats",))
+        assert latency_metric is not None
+        assert latency_metric._sum._value > 0  # Some latency recorded
+
+    @pytest.mark.asyncio
+    async def test_activity_feed_records_metrics(self, session: AsyncSession, admin_user: User):
+        """Should record request counter and latency for /activity endpoint."""
+        from app.api.v1.admin.dashboard import get_recent_activity
+        from app.core.metrics import admin_dashboard_requests_total
+
+        initial_count = admin_dashboard_requests_total._metrics.get(("activity", "GET", "200"))
+        initial_value = initial_count._value._value if initial_count else 0
+
+        # Act
+        result = await get_recent_activity(limit=20, offset=0, admin=admin_user, session=session)
+
+        # Assert
+        assert result is not None
+        final_count = admin_dashboard_requests_total._metrics.get(("activity", "GET", "200"))
+        final_value = final_count._value._value if final_count else 0
+        assert final_value == initial_value + 1
+
+    @pytest.mark.asyncio
+    async def test_rss_fetch_action_records_metrics(self, session: AsyncSession, admin_user: User):
+        """Should record action counter with success=true label."""
+        from app.api.v1.admin.dashboard import launch_rss_fetch
+        from app.core.metrics import admin_actions_total
+
+        initial_count = admin_actions_total._metrics.get(("rss_fetch", "true"))
+        initial_value = initial_count._value._value if initial_count else 0
+
+        # Act
+        result = await launch_rss_fetch(admin=admin_user, session=session)
+
+        # Assert
+        assert result.success is True
+        final_count = admin_actions_total._metrics.get(("rss_fetch", "true"))
+        final_value = final_count._value._value if final_count else 0
+        assert final_value == initial_value + 1
+
+    @pytest.mark.asyncio
+    async def test_classification_action_records_metrics(
+        self, session: AsyncSession, admin_user: User
+    ):
+        """Should record action counter with success=true label."""
+        from app.api.v1.admin.dashboard import launch_classification
+        from app.core.metrics import admin_actions_total
+
+        initial_count = admin_actions_total._metrics.get(("classification", "true"))
+        initial_value = initial_count._value._value if initial_count else 0
+
+        # Act
+        result = await launch_classification(admin=admin_user, session=session)
+
+        # Assert
+        assert result.success is True
+        final_count = admin_actions_total._metrics.get(("classification", "true"))
+        final_value = final_count._value._value if final_count else 0
+        assert final_value == initial_value + 1
+
+    @pytest.mark.asyncio
+    async def test_episode_trends_records_metrics(self, session: AsyncSession, admin_user: User):
+        """Should record request counter for /charts/episode-trends."""
+        from app.api.v1.admin.dashboard import get_episode_trends
+        from app.core.metrics import admin_dashboard_requests_total
+
+        initial_count = admin_dashboard_requests_total._metrics.get(
+            ("charts/episode-trends", "GET", "200")
+        )
+        initial_value = initial_count._value._value if initial_count else 0
+
+        # Act
+        result = await get_episode_trends(days=30, admin=admin_user, session=session)
+
+        # Assert
+        assert result is not None
+        final_count = admin_dashboard_requests_total._metrics.get(
+            ("charts/episode-trends", "GET", "200")
+        )
+        final_value = final_count._value._value if final_count else 0
+        assert final_value == initial_value + 1
+
+    @pytest.mark.asyncio
+    async def test_task_breakdown_records_metrics(self, session: AsyncSession, admin_user: User):
+        """Should record request counter for /charts/task-breakdown."""
+        from app.api.v1.admin.dashboard import get_task_breakdown
+        from app.core.metrics import admin_dashboard_requests_total
+
+        initial_count = admin_dashboard_requests_total._metrics.get(
+            ("charts/task-breakdown", "GET", "200")
+        )
+        initial_value = initial_count._value._value if initial_count else 0
+
+        # Act
+        result = await get_task_breakdown(admin=admin_user, session=session)
+
+        # Assert
+        assert result is not None
+        final_count = admin_dashboard_requests_total._metrics.get(
+            ("charts/task-breakdown", "GET", "200")
+        )
+        final_value = final_count._value._value if final_count else 0
+        assert final_value == initial_value + 1
+
+    @pytest.mark.asyncio
+    async def test_user_growth_records_metrics(self, session: AsyncSession, admin_user: User):
+        """Should record request counter for /charts/user-growth."""
+        from app.api.v1.admin.dashboard import get_user_growth
+        from app.core.metrics import admin_dashboard_requests_total
+
+        initial_count = admin_dashboard_requests_total._metrics.get(
+            ("charts/user-growth", "GET", "200")
+        )
+        initial_value = initial_count._value._value if initial_count else 0
+
+        # Act
+        result = await get_user_growth(days=30, admin=admin_user, session=session)
+
+        # Assert
+        assert result is not None
+        final_count = admin_dashboard_requests_total._metrics.get(
+            ("charts/user-growth", "GET", "200")
+        )
+        final_value = final_count._value._value if final_count else 0
+        assert final_value == initial_value + 1
+
+    @pytest.mark.asyncio
+    async def test_failed_action_records_failure_metric(
+        self, session: AsyncSession, admin_user: User
+    ):
+        """Should record action counter with success=false when task already running."""
+        from app.api.v1.admin.dashboard import launch_rss_fetch
+        from app.core.metrics import admin_actions_total
+
+        # Arrange - Create existing running task
+        existing_task = TaskQueue(task_type="rss_fetch", status="running", task_payload={})
+        session.add(existing_task)
+        await session.commit()
+
+        initial_count = admin_actions_total._metrics.get(("rss_fetch", "false"))
+        initial_value = initial_count._value._value if initial_count else 0
+
+        # Act
+        result = await launch_rss_fetch(admin=admin_user, session=session)
+
+        # Assert - Should fail due to duplicate
+        assert result.success is False
+        final_count = admin_actions_total._metrics.get(("rss_fetch", "false"))
+        final_value = final_count._value._value if final_count else 0
+        assert final_value == initial_value + 1
