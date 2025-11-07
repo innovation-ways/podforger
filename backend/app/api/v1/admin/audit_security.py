@@ -9,30 +9,42 @@ Endpoints:
 5. PATCH /admin/security-incidents/{incident_id}/resolve - Resolve incident
 """
 
-from fastapi import APIRouter, Depends, Query, HTTPException, status
-from fastapi.responses import StreamingResponse
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func, and_, or_, desc
-from sqlalchemy.orm import joinedload
-from typing import Optional
-from datetime import datetime
-import structlog
 import csv
 import io
 import json
+import time
+from datetime import datetime
 
-from app.core.database import get_db
+import structlog
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import StreamingResponse
+from sqlalchemy import and_, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.auth.permissions import require_admin
-from app.models.user import User
+from app.core.database import get_db
+from app.core.metrics import (
+    audit_log_api_duration_seconds,
+    audit_log_export_records_total,
+    audit_log_export_total,
+    audit_log_filter_usage_total,
+    audit_log_operations_total,
+    security_event_api_duration_seconds,
+    security_event_operations_total,
+    security_event_resolution_duration_seconds,
+    security_events_by_severity,
+    security_events_unresolved_total,
+)
 from app.models.audit import AuditLog, SecurityIncident
+from app.models.user import User
 from app.schemas.admin.audit_security import (
+    AuditLogExportRequest,
     AuditLogListResponse,
     AuditLogResponse,
     AuditLogUserInfo,
-    AuditLogExportRequest,
     SecurityEventListResponse,
-    SecurityEventResponse,
     SecurityEventResolveRequest,
+    SecurityEventResponse,
 )
 
 router = APIRouter(prefix="/admin", tags=["admin-audit-security"])
@@ -44,8 +56,24 @@ logger = structlog.get_logger()
 # ============================================================================
 
 
-def format_user_info(user: Optional[User]) -> Optional[AuditLogUserInfo]:
-    """Format user information for response."""
+def format_user_info(user: User | None) -> AuditLogUserInfo | None:
+    """Format user information for API response.
+
+    Converts SQLAlchemy User model to Pydantic AuditLogUserInfo schema,
+    handling null users for system actions.
+
+    Args:
+        user: SQLAlchemy User model instance or None for system actions
+
+    Returns:
+        AuditLogUserInfo schema with user details or None if user is None
+
+    Example:
+        >>> user = User(user_id=42, email="admin@podforger.com")
+        >>> info = format_user_info(user)
+        >>> print(info.email)
+        "admin@podforger.com"
+    """
     if not user:
         return None
 
@@ -58,7 +86,23 @@ def format_user_info(user: Optional[User]) -> Optional[AuditLogUserInfo]:
 
 
 def format_audit_log(log: AuditLog) -> AuditLogResponse:
-    """Format audit log for response."""
+    """Format audit log for API response.
+
+    Converts SQLAlchemy AuditLog model to Pydantic AuditLogResponse schema,
+    including nested user information if available.
+
+    Args:
+        log: SQLAlchemy AuditLog model instance with optional user relationship
+
+    Returns:
+        AuditLogResponse schema with formatted audit log data
+
+    Example:
+        >>> log = AuditLog(log_id=123, action_type="update")
+        >>> response = format_audit_log(log)
+        >>> print(response.action_type)
+        "update"
+    """
     user_info = format_user_info(log.user) if hasattr(log, "user") else None
 
     return AuditLogResponse(
@@ -75,7 +119,27 @@ def format_audit_log(log: AuditLog) -> AuditLogResponse:
 
 
 def format_security_event(incident: SecurityIncident) -> SecurityEventResponse:
-    """Format security incident for response."""
+    """Format security incident for API response.
+
+    Converts SQLAlchemy SecurityIncident model to Pydantic SecurityEventResponse
+    schema, including user information and resolution details.
+
+    Args:
+        incident: SQLAlchemy SecurityIncident model with optional user relationships
+
+    Returns:
+        SecurityEventResponse schema with formatted security event data
+
+    Example:
+        >>> incident = SecurityIncident(
+        ...     incident_id=789,
+        ...     incident_type="failed_login",
+        ...     severity="medium"
+        ... )
+        >>> response = format_security_event(incident)
+        >>> print(response.severity)
+        "medium"
+    """
     user_info = format_user_info(incident.user) if hasattr(incident, "user") else None
     resolved_by_info = (
         format_user_info(incident.resolved_by_user)
@@ -110,13 +174,13 @@ def format_security_event(incident: SecurityIncident) -> SecurityEventResponse:
 
 @router.get("/audit-logs", response_model=AuditLogListResponse)
 async def list_audit_logs(
-    user_id: Optional[int] = Query(None, description="Filter by user ID"),
-    action_type: Optional[str] = Query(None, description="Filter by action type"),
-    resource_type: Optional[str] = Query(None, description="Filter by resource type"),
-    resource_id: Optional[int] = Query(None, description="Filter by resource ID"),
-    date_from: Optional[datetime] = Query(None, description="Start date (ISO 8601)"),
-    date_to: Optional[datetime] = Query(None, description="End date (ISO 8601)"),
-    search: Optional[str] = Query(None, description="Search in details"),
+    user_id: int | None = Query(None, description="Filter by user ID"),
+    action_type: str | None = Query(None, description="Filter by action type"),
+    resource_type: str | None = Query(None, description="Filter by resource type"),
+    resource_id: int | None = Query(None, description="Filter by resource ID"),
+    date_from: datetime | None = Query(None, description="Start date (ISO 8601)"),
+    date_to: datetime | None = Query(None, description="End date (ISO 8601)"),
+    search: str | None = Query(None, description="Search in details"),
     page: int = Query(1, ge=1, description="Page number"),
     page_size: int = Query(25, ge=1, le=100, description="Items per page"),
     sort_by: str = Query("created_date", description="Sort field"),
@@ -124,12 +188,58 @@ async def list_audit_logs(
     admin: User = Depends(require_admin),
     session: AsyncSession = Depends(get_db),
 ) -> AuditLogListResponse:
-    """
-    List audit logs with advanced filtering and pagination.
+    """List audit logs with advanced filtering and pagination.
 
-    Supports comprehensive filtering by user, action type, resource type,
-    date range, and full-text search in details JSON field.
+    Retrieves paginated audit logs with comprehensive filtering capabilities
+    including user, action type, resource type, date range, and full-text
+    search in JSON details field. Tracks filter usage and API performance
+    metrics via Prometheus.
+
+    Args:
+        user_id: Optional user ID filter
+        action_type: Optional action type filter (create, update, delete, etc.)
+        resource_type: Optional resource type filter (podcast, episode, user, etc.)
+        resource_id: Optional resource ID filter
+        date_from: Optional start date filter (ISO 8601 datetime)
+        date_to: Optional end date filter (ISO 8601 datetime)
+        search: Optional full-text search in details JSON field
+        page: Page number (default: 1)
+        page_size: Items per page (default: 25, max: 100)
+        sort_by: Sort field (default: "created_date")
+        sort_order: Sort order - "asc" or "desc" (default: "desc")
+        admin: Authenticated admin user (injected by require_admin dependency)
+        session: Database session (injected by get_db dependency)
+
+    Returns:
+        AuditLogListResponse with paginated audit log data including:
+        - data: List of audit log entries
+        - total: Total matching records
+        - page: Current page number
+        - page_size: Records per page
+        - total_pages: Total pages available
+
+    Raises:
+        HTTPException: 401 if not authenticated, 403 if not admin
+
+    Example:
+        GET /admin/audit-logs?action_type=update&page=1&page_size=25
+        Response: {"data": [...], "total": 150, "page": 1, ...}
     """
+    start_time = time.time()
+
+    # Track filter usage
+    if user_id is not None:
+        audit_log_filter_usage_total.labels(filter_type="user_id").inc()
+    if action_type:
+        audit_log_filter_usage_total.labels(filter_type="action_type").inc()
+    if resource_type:
+        audit_log_filter_usage_total.labels(filter_type="resource_type").inc()
+    if resource_id is not None:
+        audit_log_filter_usage_total.labels(filter_type="resource_id").inc()
+    if date_from or date_to:
+        audit_log_filter_usage_total.labels(filter_type="date_range").inc()
+    if search:
+        audit_log_filter_usage_total.labels(filter_type="search").inc()
 
     logger.info(
         "audit_logs_list_requested",
@@ -167,9 +277,7 @@ async def list_audit_logs(
 
     if search:
         # Search in action_details JSON field (PostgreSQL specific)
-        filters.append(
-            func.cast(AuditLog.action_details, func.TEXT).ilike(f"%{search}%")
-        )
+        filters.append(func.cast(AuditLog.action_details, func.TEXT).ilike(f"%{search}%"))
 
     if filters:
         query = query.where(and_(*filters))
@@ -204,9 +312,7 @@ async def list_audit_logs(
     # Fetch user info separately for each log (if not already loaded)
     for log in audit_logs:
         if log.user_id and not hasattr(log, "user"):
-            user_result = await session.execute(
-                select(User).where(User.user_id == log.user_id)
-            )
+            user_result = await session.execute(select(User).where(User.user_id == log.user_id))
             log.user = user_result.scalar_one_or_none()
 
     # Calculate total pages
@@ -221,6 +327,11 @@ async def list_audit_logs(
         total=total,
         returned=len(audit_log_responses),
     )
+
+    # Track metrics
+    duration = time.time() - start_time
+    audit_log_api_duration_seconds.labels(endpoint="list").observe(duration)
+    audit_log_operations_total.labels(operation="list", status="success").inc()
 
     return AuditLogListResponse(
         data=audit_log_responses,
@@ -242,9 +353,28 @@ async def show_audit_log(
     admin: User = Depends(require_admin),
     session: AsyncSession = Depends(get_db),
 ) -> AuditLogResponse:
+    """Show detailed information about specific audit log entry.
+
+    Retrieves complete details for a single audit log entry including
+    user information, action details, IP address, and user agent.
+
+    Args:
+        log_id: Audit log ID to retrieve
+        admin: Authenticated admin user (injected by require_admin dependency)
+        session: Database session (injected by get_db dependency)
+
+    Returns:
+        AuditLogResponse with complete audit log details
+
+    Raises:
+        HTTPException: 401 if not authenticated, 403 if not admin,
+                      404 if audit log not found
+
+    Example:
+        GET /admin/audit-logs/12345
+        Response: {"id": 12345, "action_type": "update", ...}
     """
-    Show detailed information about specific audit log entry.
-    """
+    start_time = time.time()
 
     logger.info(
         "audit_log_show_requested",
@@ -271,9 +401,7 @@ async def show_audit_log(
 
     # Fetch user info if user_id exists
     if audit_log.user_id:
-        user_result = await session.execute(
-            select(User).where(User.user_id == audit_log.user_id)
-        )
+        user_result = await session.execute(select(User).where(User.user_id == audit_log.user_id))
         audit_log.user = user_result.scalar_one_or_none()
 
     logger.info(
@@ -281,6 +409,11 @@ async def show_audit_log(
         admin_id=admin.user_id,
         log_id=log_id,
     )
+
+    # Track metrics
+    duration = time.time() - start_time
+    audit_log_api_duration_seconds.labels(endpoint="get").observe(duration)
+    audit_log_operations_total.labels(operation="get", status="success").inc()
 
     return format_audit_log(audit_log)
 
@@ -296,12 +429,30 @@ async def export_audit_logs(
     admin: User = Depends(require_admin),
     session: AsyncSession = Depends(get_db),
 ) -> StreamingResponse:
-    """
-    Export audit logs in CSV or JSON format.
+    """Export audit logs in CSV or JSON format.
 
-    Supports same filtering as list endpoint but without pagination.
-    Returns file download with appropriate Content-Type.
+    Generates downloadable export file with audit logs matching specified
+    filters. Supports CSV and JSON formats with automatic filename generation.
+    Limited to 10,000 records per export for performance and compliance.
+
+    Args:
+        request: AuditLogExportRequest with format and filter parameters
+        admin: Authenticated admin user (injected by require_admin dependency)
+        session: Database session (injected by get_db dependency)
+
+    Returns:
+        StreamingResponse with file download (text/csv or application/json)
+
+    Raises:
+        HTTPException: 401 if not authenticated, 403 if not admin
+        ValidationError: If format is not 'csv' or 'json'
+
+    Example:
+        POST /admin/audit-logs/export
+        Body: {"format": "csv", "action_type": "update"}
+        Response: StreamingResponse with audit_logs_20251107_103000.csv
     """
+    start_time = time.time()
 
     logger.info(
         "audit_logs_export_requested",
@@ -347,9 +498,7 @@ async def export_audit_logs(
     # Fetch user info for each log
     for log in audit_logs:
         if log.user_id:
-            user_result = await session.execute(
-                select(User).where(User.user_id == log.user_id)
-            )
+            user_result = await session.execute(select(User).where(User.user_id == log.user_id))
             log.user = user_result.scalar_one_or_none()
 
     # Format data for export
@@ -398,6 +547,13 @@ async def export_audit_logs(
             record_count=len(export_data),
         )
 
+        # Track metrics
+        duration = time.time() - start_time
+        audit_log_api_duration_seconds.labels(endpoint="export").observe(duration)
+        audit_log_export_total.labels(format="csv", status="success").inc()
+        audit_log_export_records_total.labels(format="csv").inc(len(export_data))
+        audit_log_operations_total.labels(operation="export", status="success").inc()
+
         return StreamingResponse(
             iter([csv_content]),
             media_type="text/csv",
@@ -416,6 +572,13 @@ async def export_audit_logs(
             record_count=len(export_data),
         )
 
+        # Track metrics
+        duration = time.time() - start_time
+        audit_log_api_duration_seconds.labels(endpoint="export").observe(duration)
+        audit_log_export_total.labels(format="json", status="success").inc()
+        audit_log_export_records_total.labels(format="json").inc(len(export_data))
+        audit_log_operations_total.labels(operation="export", status="success").inc()
+
         return StreamingResponse(
             iter([json_content]),
             media_type="application/json",
@@ -432,19 +595,46 @@ async def export_audit_logs(
 
 @router.get("/security-incidents", response_model=SecurityEventListResponse)
 async def list_security_incidents(
-    event_type: Optional[str] = Query(None, description="Filter by event type"),
-    severity: Optional[str] = Query(None, description="Filter by severity"),
-    resolved: Optional[bool] = Query(None, description="Filter by resolution status"),
-    date_from: Optional[datetime] = Query(None, description="Start date"),
-    date_to: Optional[datetime] = Query(None, description="End date"),
+    event_type: str | None = Query(None, description="Filter by event type"),
+    severity: str | None = Query(None, description="Filter by severity"),
+    resolved: bool | None = Query(None, description="Filter by resolution status"),
+    date_from: datetime | None = Query(None, description="Start date"),
+    date_to: datetime | None = Query(None, description="End date"),
     page: int = Query(1, ge=1, description="Page number"),
     page_size: int = Query(25, ge=1, le=100, description="Items per page"),
     admin: User = Depends(require_admin),
     session: AsyncSession = Depends(get_db),
 ) -> SecurityEventListResponse:
+    """List security incidents with filtering and pagination.
+
+    Retrieves paginated security incidents (failed logins, unauthorized access,
+    suspicious activity) with filtering by event type, severity, resolution
+    status, and date range. Results are sorted by severity (critical first)
+    and date (newest first). Updates Prometheus metrics for unresolved events
+    and severity distribution.
+
+    Args:
+        event_type: Optional event type filter (failed_login, unauthorized_access, etc.)
+        severity: Optional severity filter (low, medium, high, critical)
+        resolved: Optional resolution status filter (True/False)
+        date_from: Optional start date filter (ISO 8601 datetime)
+        date_to: Optional end date filter (ISO 8601 datetime)
+        page: Page number (default: 1)
+        page_size: Items per page (default: 25, max: 100)
+        admin: Authenticated admin user (injected by require_admin dependency)
+        session: Database session (injected by get_db dependency)
+
+    Returns:
+        SecurityEventListResponse with paginated security event data
+
+    Raises:
+        HTTPException: 401 if not authenticated, 403 if not admin
+
+    Example:
+        GET /admin/security-incidents?severity=high&resolved=false
+        Response: {"data": [...], "total": 5, ...}
     """
-    List security incidents with filtering and pagination.
-    """
+    start_time = time.time()
 
     logger.info(
         "security_incidents_list_requested",
@@ -455,9 +645,7 @@ async def list_security_incidents(
     )
 
     # Build query
-    query = select(SecurityIncident).outerjoin(
-        User, SecurityIncident.user_id == User.user_id
-    )
+    query = select(SecurityIncident).outerjoin(User, SecurityIncident.user_id == User.user_id)
 
     filters = []
 
@@ -535,6 +723,28 @@ async def list_security_incidents(
         returned=len(incident_responses),
     )
 
+    # Track metrics
+    duration = time.time() - start_time
+    security_event_api_duration_seconds.labels(endpoint="list").observe(duration)
+    security_event_operations_total.labels(operation="list", status="success").inc()
+
+    # Update severity gauge (count unresolved events by severity)
+    severity_counts = await session.execute(
+        select(SecurityIncident.severity, func.count(SecurityIncident.incident_id))
+        .where(SecurityIncident.status != "resolved")
+        .group_by(SecurityIncident.severity)
+    )
+    for severity_type, count in severity_counts.all():
+        security_events_by_severity.labels(severity=severity_type).set(count)
+
+    # Update unresolved total
+    unresolved_count = await session.execute(
+        select(func.count(SecurityIncident.incident_id)).where(
+            SecurityIncident.status != "resolved"
+        )
+    )
+    security_events_unresolved_total.set(unresolved_count.scalar() or 0)
+
     return SecurityEventListResponse(
         data=incident_responses,
         total=total,
@@ -549,18 +759,39 @@ async def list_security_incidents(
 # ============================================================================
 
 
-@router.patch(
-    "/security-incidents/{incident_id}/resolve", response_model=SecurityEventResponse
-)
+@router.patch("/security-incidents/{incident_id}/resolve", response_model=SecurityEventResponse)
 async def resolve_security_incident(
     incident_id: int,
     request: SecurityEventResolveRequest,
     admin: User = Depends(require_admin),
     session: AsyncSession = Depends(get_db),
 ) -> SecurityEventResponse:
+    """Resolve a security incident with optional resolution notes.
+
+    Marks a security incident as resolved, recording the admin who resolved
+    it and optional resolution notes. Tracks resolution duration metric
+    (time from detection to resolution) for observability. Operation is
+    idempotent - resolving an already-resolved incident is allowed.
+
+    Args:
+        incident_id: Security incident ID to resolve
+        request: SecurityEventResolveRequest with optional resolution notes
+        admin: Authenticated admin user (injected by require_admin dependency)
+        session: Database session (injected by get_db dependency)
+
+    Returns:
+        SecurityEventResponse with updated incident including resolution details
+
+    Raises:
+        HTTPException: 401 if not authenticated, 403 if not admin,
+                      404 if security incident not found
+
+    Example:
+        PATCH /admin/security-incidents/789/resolve
+        Body: {"notes": "Legitimate admin, password reset completed"}
+        Response: {"id": 789, "resolved": true, "resolved_by": {...}, ...}
     """
-    Resolve a security incident with optional notes.
-    """
+    start_time = time.time()
 
     logger.info(
         "security_incident_resolve_requested",
@@ -569,9 +800,7 @@ async def resolve_security_incident(
     )
 
     # Query incident
-    query = select(SecurityIncident).where(
-        SecurityIncident.incident_id == incident_id
-    )
+    query = select(SecurityIncident).where(SecurityIncident.incident_id == incident_id)
 
     result = await session.execute(query)
     incident = result.scalar_one_or_none()
@@ -607,9 +836,7 @@ async def resolve_security_incident(
 
     # Fetch user info
     if incident.user_id:
-        user_result = await session.execute(
-            select(User).where(User.user_id == incident.user_id)
-        )
+        user_result = await session.execute(select(User).where(User.user_id == incident.user_id))
         incident.user = user_result.scalar_one_or_none()
 
     # Fetch resolved_by user
@@ -623,5 +850,15 @@ async def resolve_security_incident(
         admin_id=admin.user_id,
         incident_id=incident_id,
     )
+
+    # Track metrics
+    duration = time.time() - start_time
+    security_event_api_duration_seconds.labels(endpoint="resolve").observe(duration)
+    security_event_operations_total.labels(operation="resolve", status="success").inc()
+
+    # Track resolution duration (time from detection to resolution)
+    if incident.detected_date and incident.resolved_date:
+        resolution_time = (incident.resolved_date - incident.detected_date).total_seconds()
+        security_event_resolution_duration_seconds.observe(resolution_time)
 
     return format_security_event(incident)
