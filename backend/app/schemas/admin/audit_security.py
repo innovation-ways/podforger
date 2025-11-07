@@ -7,11 +7,11 @@ Supports:
 - User activity tracking
 """
 
-from pydantic import BaseModel, Field, field_validator
-from typing import Optional, Dict, Any, List
 from datetime import datetime
 from enum import Enum
+from typing import Any
 
+from pydantic import BaseModel, Field, field_validator
 
 # ============================================================================
 # ENUMS
@@ -81,8 +81,8 @@ class AuditLogUserInfo(BaseModel):
 
     id: int = Field(..., description="User ID")
     email: str = Field(..., description="User email")
-    first_name: Optional[str] = Field(None, description="User first name")
-    last_name: Optional[str] = Field(None, description="User last name")
+    first_name: str | None = Field(None, description="User first name")
+    last_name: str | None = Field(None, description="User last name")
 
     model_config = {
         "json_schema_extra": {
@@ -105,13 +105,13 @@ class AuditLogResponse(BaseModel):
     """Response schema for single audit log entry"""
 
     id: int = Field(..., description="Audit log ID")
-    user: Optional[AuditLogUserInfo] = Field(None, description="User who performed action")
+    user: AuditLogUserInfo | None = Field(None, description="User who performed action")
     action_type: str = Field(..., description="Action type performed")
     resource_type: str = Field(..., description="Type of resource affected")
-    resource_id: Optional[int] = Field(None, description="ID of affected resource")
-    details: Dict[str, Any] = Field(default_factory=dict, description="Action details")
-    ip_address: Optional[str] = Field(None, description="IP address of request")
-    user_agent: Optional[str] = Field(None, description="User agent string")
+    resource_id: int | None = Field(None, description="ID of affected resource")
+    details: dict[str, Any] = Field(default_factory=dict, description="Action details")
+    ip_address: str | None = Field(None, description="IP address of request")
+    user_agent: str | None = Field(None, description="User agent string")
     created_at: datetime = Field(..., description="Timestamp of action")
 
     model_config = {
@@ -145,7 +145,7 @@ class AuditLogResponse(BaseModel):
 class AuditLogListResponse(BaseModel):
     """Response schema for paginated audit log list"""
 
-    data: List[AuditLogResponse] = Field(..., description="Audit log entries")
+    data: list[AuditLogResponse] = Field(..., description="Audit log entries")
     total: int = Field(..., description="Total number of entries matching filters")
     page: int = Field(..., description="Current page number")
     page_size: int = Field(..., description="Number of entries per page")
@@ -178,14 +178,10 @@ class AuditLogStatsResponse(BaseModel):
     """Statistics about audit logs"""
 
     total_actions: int = Field(..., description="Total number of actions")
-    actions_by_type: Dict[str, int] = Field(..., description="Count of actions by type")
-    actions_by_resource: Dict[str, int] = Field(
-        ..., description="Count by resource type"
-    )
-    most_active_users: List[Dict[str, Any]] = Field(
-        ..., description="Users with most actions"
-    )
-    actions_per_day: List[Dict[str, Any]] = Field(..., description="Daily action counts")
+    actions_by_type: dict[str, int] = Field(..., description="Count of actions by type")
+    actions_by_resource: dict[str, int] = Field(..., description="Count by resource type")
+    most_active_users: list[dict[str, Any]] = Field(..., description="Users with most actions")
+    actions_per_day: list[dict[str, Any]] = Field(..., description="Daily action counts")
 
     model_config = {
         "json_schema_extra": {
@@ -219,11 +215,11 @@ class AuditLogExportRequest(BaseModel):
     """Request schema for audit log export"""
 
     format: str = Field(..., description="Export format: csv or json")
-    user_id: Optional[int] = Field(None, description="Filter by user ID")
-    action_type: Optional[str] = Field(None, description="Filter by action type")
-    resource_type: Optional[str] = Field(None, description="Filter by resource type")
-    date_from: Optional[datetime] = Field(None, description="Start date filter")
-    date_to: Optional[datetime] = Field(None, description="End date filter")
+    user_id: int | None = Field(None, description="Filter by user ID")
+    action_type: str | None = Field(None, description="Filter by action type")
+    resource_type: str | None = Field(None, description="Filter by resource type")
+    date_from: datetime | None = Field(None, description="Start date filter")
+    date_to: datetime | None = Field(None, description="End date filter")
 
     @field_validator("format")
     @classmethod
@@ -257,17 +253,13 @@ class SecurityEventResponse(BaseModel):
     id: int = Field(..., description="Security event ID")
     event_type: str = Field(..., description="Type of security event")
     severity: str = Field(..., description="Event severity level")
-    user: Optional[AuditLogUserInfo] = Field(
-        None, description="User associated with event"
-    )
-    ip_address: Optional[str] = Field(None, description="IP address")
-    user_agent: Optional[str] = Field(None, description="User agent")
-    details: Dict[str, Any] = Field(default_factory=dict, description="Event details")
+    user: AuditLogUserInfo | None = Field(None, description="User associated with event")
+    ip_address: str | None = Field(None, description="IP address")
+    user_agent: str | None = Field(None, description="User agent")
+    details: dict[str, Any] = Field(default_factory=dict, description="Event details")
     resolved: bool = Field(..., description="Whether event has been resolved")
-    resolved_by: Optional[AuditLogUserInfo] = Field(
-        None, description="Admin who resolved"
-    )
-    resolved_at: Optional[datetime] = Field(None, description="When resolved")
+    resolved_by: AuditLogUserInfo | None = Field(None, description="Admin who resolved")
+    resolved_at: datetime | None = Field(None, description="When resolved")
     created_at: datetime = Field(..., description="When event occurred")
 
     model_config = {
@@ -291,7 +283,7 @@ class SecurityEventResponse(BaseModel):
 class SecurityEventListResponse(BaseModel):
     """Response schema for paginated security events"""
 
-    data: List[SecurityEventResponse] = Field(..., description="Security events")
+    data: list[SecurityEventResponse] = Field(..., description="Security events")
     total: int = Field(..., description="Total events matching filters")
     page: int = Field(..., description="Current page")
     page_size: int = Field(..., description="Entries per page")
@@ -321,7 +313,7 @@ class SecurityEventListResponse(BaseModel):
 class SecurityEventResolveRequest(BaseModel):
     """Request to resolve a security event"""
 
-    notes: Optional[str] = Field(None, description="Resolution notes")
+    notes: str | None = Field(None, description="Resolution notes")
 
     model_config = {
         "json_schema_extra": {
@@ -341,11 +333,9 @@ class UserActivityResponse(BaseModel):
     timestamp: datetime = Field(..., description="When action occurred")
     action_type: str = Field(..., description="Action performed")
     resource_type: str = Field(..., description="Resource affected")
-    resource_id: Optional[int] = Field(None, description="Resource ID")
+    resource_id: int | None = Field(None, description="Resource ID")
     description: str = Field(..., description="Human-readable description")
-    details: Dict[str, Any] = Field(
-        default_factory=dict, description="Additional details"
-    )
+    details: dict[str, Any] = Field(default_factory=dict, description="Additional details")
 
     model_config = {
         "json_schema_extra": {
@@ -364,7 +354,7 @@ class UserActivityResponse(BaseModel):
 class UserActivityListResponse(BaseModel):
     """Paginated user activity timeline"""
 
-    data: List[UserActivityResponse] = Field(..., description="Activity entries")
+    data: list[UserActivityResponse] = Field(..., description="Activity entries")
     total: int = Field(..., description="Total activities")
     page: int = Field(..., description="Current page")
     page_size: int = Field(..., description="Entries per page")
