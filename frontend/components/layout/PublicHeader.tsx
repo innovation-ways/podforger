@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { MicIcon, MenuIcon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/shared/ThemeToggle";
@@ -13,6 +14,10 @@ interface PublicHeaderProps {
 
 export function PublicHeader({ className }: PublicHeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const pathname = usePathname();
+
+  // Only show navigation links on the landing page
+  const showNavLinks = pathname === '/';
 
   const handleSmoothScroll = (e: React.MouseEvent<HTMLAnchorElement>, targetId: string) => {
     e.preventDefault();
@@ -39,30 +44,32 @@ export function PublicHeader({ className }: PublicHeaderProps) {
           <span className="text-xl font-bold">PodForger</span>
         </Link>
 
-        {/* Desktop Navigation */}
-        <div className="hidden md:flex items-center gap-6">
-          <Link
-            href="/#features"
-            className="text-sm font-medium hover:text-purple-600 dark:hover:text-purple-400 transition-colors"
-            onClick={(e) => handleSmoothScroll(e, 'features')}
-          >
-            Features
-          </Link>
-          <Link
-            href="/#explore"
-            className="text-sm font-medium hover:text-purple-600 dark:hover:text-purple-400 transition-colors"
-            onClick={(e) => handleSmoothScroll(e, 'explore')}
-          >
-            Explore
-          </Link>
-          <Link
-            href="/#pricing"
-            className="text-sm font-medium hover:text-purple-600 dark:hover:text-purple-400 transition-colors"
-            onClick={(e) => handleSmoothScroll(e, 'pricing')}
-          >
-            Pricing
-          </Link>
-        </div>
+        {/* Desktop Navigation - Only show on landing page */}
+        {showNavLinks && (
+          <div className="hidden md:flex items-center gap-6">
+            <Link
+              href="/#features"
+              className="text-sm font-medium hover:text-purple-600 dark:hover:text-purple-400 transition-colors"
+              onClick={(e) => handleSmoothScroll(e, 'features')}
+            >
+              Features
+            </Link>
+            <Link
+              href="/#explore"
+              className="text-sm font-medium hover:text-purple-600 dark:hover:text-purple-400 transition-colors"
+              onClick={(e) => handleSmoothScroll(e, 'explore')}
+            >
+              Explore
+            </Link>
+            <Link
+              href="/#pricing"
+              className="text-sm font-medium hover:text-purple-600 dark:hover:text-purple-400 transition-colors"
+              onClick={(e) => handleSmoothScroll(e, 'pricing')}
+            >
+              Pricing
+            </Link>
+          </div>
+        )}
 
         {/* Actions */}
         <div className="flex items-center gap-4">
@@ -104,29 +111,37 @@ export function PublicHeader({ className }: PublicHeaderProps) {
           data-testid="mobile-menu"
         >
           <div className="px-4 py-4 space-y-4">
-            <Link
-              href="/#features"
-              className="block text-sm font-medium hover:text-purple-600 dark:hover:text-purple-400 transition-colors py-2"
-              onClick={(e) => handleSmoothScroll(e, 'features')}
-            >
-              Features
-            </Link>
-            <Link
-              href="/#explore"
-              className="block text-sm font-medium hover:text-purple-600 dark:hover:text-purple-400 transition-colors py-2"
-              onClick={(e) => handleSmoothScroll(e, 'explore')}
-            >
-              Explore
-            </Link>
-            <Link
-              href="/#pricing"
-              className="block text-sm font-medium hover:text-purple-600 dark:hover:text-purple-400 transition-colors py-2"
-              onClick={(e) => handleSmoothScroll(e, 'pricing')}
-            >
-              Pricing
-            </Link>
+            {/* Only show navigation links on landing page */}
+            {showNavLinks && (
+              <>
+                <Link
+                  href="/#features"
+                  className="block text-sm font-medium hover:text-purple-600 dark:hover:text-purple-400 transition-colors py-2"
+                  onClick={(e) => handleSmoothScroll(e, 'features')}
+                >
+                  Features
+                </Link>
+                <Link
+                  href="/#explore"
+                  className="block text-sm font-medium hover:text-purple-600 dark:hover:text-purple-400 transition-colors py-2"
+                  onClick={(e) => handleSmoothScroll(e, 'explore')}
+                >
+                  Explore
+                </Link>
+                <Link
+                  href="/#pricing"
+                  className="block text-sm font-medium hover:text-purple-600 dark:hover:text-purple-400 transition-colors py-2"
+                  onClick={(e) => handleSmoothScroll(e, 'pricing')}
+                >
+                  Pricing
+                </Link>
+              </>
+            )}
 
-            <div className="pt-4 border-t border-gray-200 dark:border-gray-800 space-y-2">
+            <div className={cn(
+              "space-y-2",
+              showNavLinks && "pt-4 border-t border-gray-200 dark:border-gray-800"
+            )}>
               <Button variant="outline" className="w-full" asChild data-testid="mobile-login-button">
                 <Link href="/login">Log In</Link>
               </Button>
