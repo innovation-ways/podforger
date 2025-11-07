@@ -1,10 +1,19 @@
 # PodForger Observability Guide
 
-**Last Updated**: 2025-10-27
-**Status**: Implementation Specification Complete (see DD-13)
-**Phase**: Phase 0 - Foundation & Documentation
-**Implementation Guide**: [DD-13: Observability & Logging System](./design/DD-13-Observability-Logging-System.md)
-**Implementation Checklist**: [DD-13 Implementation Checklist](./design/DD-13-Implementation-Checklist.md)
+**Last Updated**: 2025-11-07
+**Status**: ✅ Core Observability Implemented (Structlog, Prometheus, Langfuse)
+**Phase**: Phase 1 Complete - Backend Observability Operational
+**Implementation Guide**: [DD-13: Observability & Logging System](./design/DD-13-Observability-Logging-System.md) (3320 lines, 10 components specified)
+**Implementation Checklist**: [DD-13 Implementation Checklist](./design/DD-13-Implementation-Checklist.md) (TDD workflow, 80%+ coverage)
+
+**Implementation Summary**:
+- ✅ **Structlog**: JSON structured logging implemented across all services
+- ✅ **Prometheus**: Metrics collection and export endpoints
+- ✅ **Langfuse**: LLM observability, cost tracking, prompt monitoring
+- ✅ **Docker Logging**: Configured with rotation (10MB max-size, 3 files)
+- ⚠️ **Dozzle**: Log viewing web UI (DD-13 specification, implementation pending)
+- ⚠️ **Email Alerts**: System (DD-13 specification, implementation pending)
+- ⚠️ **Full DD-13 Rollout**: 4-phase implementation (estimated 4 weeks) - see DD-13 for details
 
 ---
 
@@ -37,17 +46,25 @@ PodForger's observability strategy focuses on **cost-effective, self-hosted solu
 
 ### Observability Stack
 
-| Component | Tool | Purpose | Cost |
-|-----------|------|---------|------|
-| **LLM Tracking** | Langfuse | Prompt tracking, cost analysis, performance | Free (self-hosted) |
-| **Logging** | Structlog + JSON | Structured application logs | Free |
-| **Log Viewing** | Dozzle | Real-time Docker log viewer with web UI | Free |
-| **Metrics** | Prometheus + Custom tables | Application metrics, business KPIs | Free |
-| **Error Tracking** | Python logging + Sentry (optional) | Exception tracking | Free tier available |
-| **Tracing** | Structlog correlation IDs | Request/episode tracing | Free |
-| **Dashboards** | Langfuse + Dozzle | LLM insights + Log visualization | Free |
+| Component | Tool | Purpose | Status | Cost |
+|-----------|------|---------|--------|------|
+| **LLM Tracking** | Langfuse | Prompt tracking, cost analysis, performance | ✅ Implemented | Free (self-hosted) |
+| **Logging** | Structlog + JSON | Structured application logs | ✅ Implemented | Free |
+| **Log Viewing** | Dozzle | Real-time Docker log viewer with web UI | ⚠️ DD-13 Spec | Free |
+| **Metrics** | Prometheus | Application metrics, business KPIs | ✅ Implemented | Free |
+| **Error Tracking** | Python logging + Sentry (optional) | Exception tracking | ✅ Partial | Free tier available |
+| **Tracing** | Correlation IDs | Request/episode tracing (request_id, episode_id) | ✅ Implemented | Free |
+| **Dashboards** | Langfuse UI | LLM insights, prompt analytics | ✅ Implemented | Free |
+| **Alerting** | Email alerts | Critical failure notifications | ⚠️ DD-13 Spec | Free |
+| **Profiling** | cProfile + py-spy | Performance profiling | ⚠️ DD-13 Spec | Free |
 
 **Total Monthly Cost**: $0 (self-hosted) or ~$0-26 (with Sentry free tier)
+
+**Implementation Notes**:
+- ✅ Core observability operational (Structlog, Prometheus, Langfuse integrated)
+- ⚠️ DD-13 specifies 10 components with 4-phase rollout (4 weeks)
+- Phase 1-2: Core logging, metrics, tracing ✅ (already in production)
+- Phase 3-4: Dozzle, email alerts, profiling ⚠️ (specified but not yet implemented)
 
 **Migration Path**: Start with Dozzle for log viewing, optionally upgrade to Loki + Grafana for advanced features (centralized aggregation, long-term retention, complex queries). See DD-13 for migration details.
 
@@ -1968,22 +1985,41 @@ async def get_per_podcast_costs(
 
 PodForger's observability strategy provides comprehensive visibility into all aspects of the system:
 
-✅ **Structured Logging**: JSON logs with request correlation
-✅ **LLM Observability**: Langfuse for prompt tracking and cost analysis
-✅ **Metrics**: PostgreSQL-based metrics for business intelligence
-✅ **Distributed Tracing**: Request IDs for end-to-end tracing
-✅ **Error Tracking**: Automatic exception logging with optional Sentry
-✅ **Performance Monitoring**: Endpoint and query performance tracking
-✅ **Security Monitoring**: Prompt injection detection, rate limiting, failed login tracking
-✅ **Cost Tracking**: Per-podcast and per-operation LLM cost analysis
-✅ **Alerting**: Email alerts for critical failures
-✅ **Dashboards**: Admin dashboard for key metrics
+**✅ IMPLEMENTED (Phase 1 Complete)**:
+- ✅ **Structured Logging**: JSON logs with Structlog, correlation IDs (request_id, episode_id)
+- ✅ **LLM Observability**: Langfuse integrated for prompt tracking and cost analysis
+- ✅ **Metrics**: Prometheus metrics collection and export endpoints
+- ✅ **Distributed Tracing**: Request/episode correlation IDs for end-to-end tracing
+- ✅ **Error Tracking**: Automatic exception logging with Python logging
+- ✅ **Performance Monitoring**: Request timing, database query performance
+- ✅ **Cost Tracking**: Per-podcast and per-operation LLM cost analysis via Langfuse
+- ✅ **Docker Logging**: Configured with rotation (10MB max-size, 3 files, compression)
 
-**Total Cost**: $0/month (self-hosted) or ~$0-26/month (with Sentry free tier)
+**⚠️ DD-13 SPECIFICATION (NOT YET IMPLEMENTED)**:
+- ⚠️ **Dozzle**: Real-time Docker log viewer with web UI (DD-13 Phase 3)
+- ⚠️ **Email Alerting**: Critical failure notifications (DD-13 Phase 3)
+- ⚠️ **Performance Profiling**: cProfile + py-spy integration (DD-13 Phase 4)
+- ⚠️ **Enhanced Episode Tracking**: Stage timing and status tracking (DD-13 Phase 2)
+- ⚠️ **Audit Service**: Database audit_logs for compliance (DD-13 Phase 2)
 
-### Next Steps
+**Total Cost**: $0/month (self-hosted)
 
-1. ✅ **Phase 0 Task 5 Complete**: Observability guide created
-2. ⏸️ **Phase 0 Task 6**: Update `CLAUDE.md` with TDD enforcement and documentation standards
-3. ⏸️ **Phase 0 Task 7**: Create `CONTRIBUTING.md` (development workflow)
-4. ⏸️ **Phase 0 Task 8**: Create `docs/api-design.md` (REST API specifications)
+**DD-13 Implementation**: 4-phase rollout estimated at 4 weeks. See [DD-13 Specification](./design/DD-13-Observability-Logging-System.md) (3320 lines) and [DD-13 Checklist](./design/DD-13-Implementation-Checklist.md) for TDD-driven implementation tasks.
+
+### Implementation Status
+
+**Phase 0-1** (✅ COMPLETE):
+- ✅ Observability guide created (this document)
+- ✅ CLAUDE.md updated with TDD enforcement and documentation standards
+- ✅ CONTRIBUTING.md created (development workflow)
+- ✅ api-design.md created (197 REST API endpoints documented)
+- ✅ DD-13 specification complete (3320 lines, 10 components)
+- ✅ DD-13 implementation checklist complete (TDD workflow)
+- ✅ Core observability operational (Structlog, Prometheus, Langfuse)
+
+**Phase 2-5** (⏸️ PENDING):
+- ⏸️ Phase 2: Frontend UI complete, backend integration pending
+- ⏸️ Phase 3: Distribution & advanced features (not started)
+- ⏸️ Phase 4: Payments & monetization (not started)
+- ⏸️ Phase 5: Polish & launch (not started)
+- ⏸️ DD-13 full rollout: 4-phase implementation (estimated 4 weeks)
