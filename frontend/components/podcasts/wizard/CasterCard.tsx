@@ -8,7 +8,7 @@
 import { Card } from '@/components/ui/card';
 import { RadioGroupItem } from '@/components/ui/radio-group';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Caster } from '@/lib/types/podcast';
+import { Caster } from '@/lib/types/wizard';
 import { cn } from '@/lib/utils';
 
 interface CasterCardProps {

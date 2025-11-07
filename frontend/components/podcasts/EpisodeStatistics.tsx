@@ -9,7 +9,7 @@ import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { BarChart3, CheckCircle, FileText, Loader2, Eye } from 'lucide-react';
-import { Podcast } from '@/lib/types/podcast';
+import { Podcast } from '@/lib/types/wizard';
 
 interface EpisodeStatisticsProps {
   podcast: Podcast;

@@ -23,7 +23,7 @@ export type EpisodeFrequency =
  */
 export interface PublicationSchedule {
   timeOfDay: string;                       // "HH:MM" format (24-hour)
-  timezone: string;                        // IANA timezone (e.g., "America/New_York")
+  timezone?: string;                       // IANA timezone (e.g., "America/New_York"), optional for backward compatibility
   dayOfWeek?: DayOfWeek;                   // Required for weekly (1-7, ISO 8601)
   days?: DayOfWeek[];                      // Required for weekly_custom (1-7, ISO 8601)
   dayOfMonth?: number;                     // Required for monthly (1-31)
@@ -67,15 +67,24 @@ export interface PodcastCreateRequest {
   title: string;                           // 1-200 chars
   description: string;                     // 1-2000 chars
   language: string;                        // ISO 639-1 code (e.g., "en")
-  category: string;                        // Podcast category
-  topicKeywords: string[];                 // Search keywords for content discovery
+  category?: string;                       // Podcast category
+  topicKeywords?: string[];                // Search keywords for content discovery
   coverImageData?: string;                 // Base64 encoded image (optional)
+  coverImageUrl?: string;                  // Legacy field (optional)
+  status?: 'active' | 'archived';          // Legacy field (optional)
   targetDurationMinutes?: number;          // Total episode duration (optional, deprecated)
-  segmentMix: SegmentMixConfiguration;
+  segmentMix: SegmentMixConfiguration | {  // Support legacy format
+    includeIntro: boolean;
+    includeNews: boolean;
+    includeTopics: boolean;
+    includeOutro: boolean;
+  };
   episodeFrequency: EpisodeFrequency;
   publicationSchedule?: PublicationSchedule;
-  hostId: number;                          // Caster ID for host
-  guestIds: number[];                      // Array of caster IDs for guests
+  hostId?: number;                         // Caster ID for host
+  hostCasterId?: number;                   // Legacy field name
+  guestIds?: number[];                     // Array of caster IDs for guests
+  guestCasterIds?: number[];               // Legacy field name
   contentAreaIds: number[];                // 1-3 content area IDs
 }
 
@@ -149,14 +158,24 @@ export interface PodcastResponse {
 }
 
 /**
- * Wizard step identifiers
+ * Wizard step identifiers (string format for new code)
  */
-export type WizardStep =
+export type WizardStepString =
   | 'basic-info'
   | 'content-areas'
   | 'casters'
   | 'episode-config'
   | 'review';
+
+/**
+ * Wizard step identifiers (numeric format for legacy code)
+ */
+export type WizardStepNumber = 1 | 2 | 3 | 4 | 5;
+
+/**
+ * Wizard step identifiers (supports both string and numeric for compatibility)
+ */
+export type WizardStep = WizardStepString | WizardStepNumber;
 
 /**
  * Wizard step status
@@ -182,21 +201,30 @@ export interface WizardFormData {
   title: string;
   description: string;
   language: string;
-  category: string;
-  topicKeywords: string[];
+  category?: string;
+  topicKeywords?: string[];
   coverImageData?: string;
   coverImagePreview?: string;              // Data URL for preview
+  coverImageFile?: File;                   // Legacy field
+  coverImageUrl?: string;                  // Legacy field
 
   // Step 2: Content Areas
   contentAreaIds: number[];
 
-  // Step 3: Casters
-  hostId: number | null;
-  guestIds: number[];
+  // Step 3: Casters (support both new and legacy field names)
+  hostId?: number | null;
+  hostCasterId?: number;                   // Legacy field
+  guestIds?: number[];
+  guestCasterIds?: number[];               // Legacy field
 
   // Step 4: Episode Configuration
   targetDurationMinutes: number;
-  segmentMix: SegmentMixConfiguration;
+  segmentMix: SegmentMixConfiguration | {  // Support legacy format
+    includeIntro: boolean;
+    includeNews: boolean;
+    includeTopics: boolean;
+    includeOutro: boolean;
+  };
   episodeFrequency: EpisodeFrequency;
   publicationSchedule?: PublicationSchedule;
 }
@@ -352,3 +380,198 @@ export function getDefaultFormData(): WizardFormData {
     episodeFrequency: 'manual',
   };
 }
+
+/**
+ * Backward-compatible types (legacy field names)
+ * These map to the new PodcastResponse/ContentAreaResponse/CasterReference types
+ * but maintain old field names for compatibility with existing code
+ */
+
+/**
+ * Legacy Podcast type (backward compatible)
+ */
+export interface Podcast {
+  podcastId: number;
+  userId: number;
+  title: string;
+  description: string;
+  language: string;
+  category: string;
+  topicKeywords: string[];
+  coverImageUrl?: string;
+  status: 'active' | 'archived';
+  targetDurationMinutes: number;
+  segmentMix: {
+    includeIntro: boolean;
+    includeNews: boolean;
+    includeTopics: boolean;
+    includeOutro: boolean;
+  };
+  episodeFrequency: EpisodeFrequency;
+  publicationSchedule?: {
+    dayOfWeek?: DayOfWeek;      // ISO 8601: 1-7
+    days?: DayOfWeek[];          // For weekly_custom
+    dayOfMonth?: number;         // For monthly
+    timeOfDay: string;
+    timezone?: string;
+  };
+  hostCasterId: number;
+  guestCasterIds: number[];
+  contentAreaIds: number[];
+  isPublic: boolean;
+  episodeStats?: {
+    total: number;
+    published: number;
+    draft: number;
+    generating: number;
+  };
+  createdAt: string;
+  updatedAt: string;
+  archivedAt?: string;
+}
+
+/**
+ * Legacy ContentArea type (backward compatible)
+ */
+export interface ContentArea {
+  contentAreaId: number;
+  name: string;
+  slug: string;
+  description?: string;
+  iconName?: string;
+  displayOrder?: number;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * Legacy Caster type (backward compatible)
+ */
+export interface Caster {
+  casterId: number;
+  name: string;
+  bio?: string;
+  personalityTraits?: string;
+  personalityPrompt?: string;
+  expertiseAreas?: string[];
+  voiceId?: string;
+  voiceProvider?: string;
+  voiceFilename: string;
+  languageCode: string;
+  isActive: boolean;
+  avatarUrl?: string;
+  voiceSampleUrl?: string;
+  sampleAudioUrl?: string;
+}
+
+/**
+ * Podcast update request (partial updates allowed)
+ */
+export interface PodcastUpdateRequest {
+  title?: string;
+  description?: string;
+  language?: string;
+  category?: string;
+  topicKeywords?: string[];
+  coverImageData?: string;
+  segmentMix?: SegmentMixConfiguration;
+  episodeFrequency?: EpisodeFrequency;
+  publicationSchedule?: PublicationSchedule;
+  hostId?: number;
+  guestIds?: number[];
+  contentAreaIds?: number[];
+}
+
+/**
+ * Podcast status update request
+ */
+export interface PodcastStatusUpdate {
+  status?: 'active' | 'archived';  // Legacy field
+  isArchived?: boolean;
+  isPublic?: boolean;
+}
+
+/**
+ * Cover image upload response
+ */
+export interface CoverImageUploadResponse {
+  url: string;
+  previewData: string;
+}
+
+/**
+ * Language options for podcast creation (backward compatible)
+ */
+export const LANGUAGE_OPTIONS = SUPPORTED_LANGUAGES.map(lang => ({
+  value: lang.code,
+  label: lang.name,
+}));
+
+/**
+ * Episode frequency options with descriptions
+ */
+export const FREQUENCY_OPTIONS = [
+  {
+    value: 'daily',
+    label: 'Daily',
+    description: 'Publish new episode every day at scheduled time',
+  },
+  {
+    value: 'weekly',
+    label: 'Weekly',
+    description: 'Publish new episode once a week on selected day',
+  },
+  {
+    value: 'weekly_custom',
+    label: 'Weekly (Custom)',
+    description: 'Publish on multiple days of the week',
+  },
+  {
+    value: 'monthly',
+    label: 'Monthly',
+    description: 'Publish once a month on a specific day',
+  },
+  {
+    value: 'manual',
+    label: 'Manual',
+    description: 'Generate episodes on-demand (no automated schedule)',
+  },
+] as const;
+
+/**
+ * Days of the week using ISO 8601 standard (1=Monday, 7=Sunday)
+ * Compatible with backend API and international standards
+ */
+export const DAY_OF_WEEK_OPTIONS = [
+  { value: 1 as DayOfWeek, label: 'Monday' },
+  { value: 2 as DayOfWeek, label: 'Tuesday' },
+  { value: 3 as DayOfWeek, label: 'Wednesday' },
+  { value: 4 as DayOfWeek, label: 'Thursday' },
+  { value: 5 as DayOfWeek, label: 'Friday' },
+  { value: 6 as DayOfWeek, label: 'Saturday' },
+  { value: 7 as DayOfWeek, label: 'Sunday' },
+] as const;
+
+/**
+ * Target duration presets (in minutes)
+ */
+export const DURATION_PRESETS = [
+  { value: 10, label: '10 minutes', description: 'Quick daily digest' },
+  { value: 15, label: '15 minutes', description: 'Short commute length' },
+  { value: 20, label: '20 minutes', description: 'Standard news format' },
+  { value: 30, label: '30 minutes', description: 'Deep dive format' },
+  { value: 45, label: '45 minutes', description: 'Extended discussion' },
+  { value: 60, label: '60 minutes', description: 'Full hour show' },
+] as const;
+
+/**
+ * Wizard step constants (supports both numeric and string formats)
+ */
+export const WIZARD_STEPS = {
+  BASIC_INFO: 1 as WizardStep,           // or 'basic-info'
+  EPISODE_CONFIG: 2 as WizardStep,       // or 'episode-config'
+  CASTERS: 3 as WizardStep,              // or 'casters'
+  CONTENT_AREAS: 4 as WizardStep,        // or 'content-areas'
+  REVIEW: 5 as WizardStep,               // or 'review'
+} as const;

@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import Image from "next/image";
 import { Mic } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Podcast } from "@/lib/types/podcast";
+import { Podcast } from "@/lib/types/wizard";
 
 interface PodcastCardProps {
   podcast: Podcast;

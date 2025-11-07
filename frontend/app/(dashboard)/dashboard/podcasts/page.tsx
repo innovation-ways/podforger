@@ -29,7 +29,7 @@ import { EpisodeCard } from '@/components/episodes/EpisodeCard';
 import { EpisodeStatusBadge } from '@/components/episodes/EpisodeStatusBadge';
 import { formatDuration, isEpisodeInProgress } from '@/lib/types/episode';
 import { useRouter } from 'next/navigation';
-import type { Podcast } from '@/lib/types/podcast';
+import type { Podcast } from '@/lib/types/wizard';
 import type { EpisodeListItem } from '@/lib/types/episode';
 
 export default function MyPodcastsDashboardPage() {

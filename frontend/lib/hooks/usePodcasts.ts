@@ -14,7 +14,7 @@ import {
   PodcastUpdateRequest,
   PodcastStatusUpdate,
   CoverImageUploadResponse,
-} from '@/lib/types/podcast';
+} from '@/lib/types/wizard';
 
 /**
  * Transform camelCase object to snake_case for API

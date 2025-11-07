@@ -5,11 +5,11 @@
 
 'use client';
 
-import { Podcast } from '@/lib/types/podcast';
+import { Podcast } from '@/lib/types/wizard';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Clock, Calendar, Radio } from 'lucide-react';
-import { DAY_OF_WEEK_OPTIONS } from '@/lib/types/podcast';
+import { DAY_OF_WEEK_OPTIONS } from '@/lib/types/wizard';
 
 interface PodcastConfigurationDisplayProps {
   podcast: Podcast;

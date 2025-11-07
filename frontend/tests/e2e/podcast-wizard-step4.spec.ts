@@ -1,6 +1,6 @@
 /**
  * E2E tests for Podcast Wizard - Step 4: Content Areas Selection
- * Tests content area selection with 1-5 selection limit
+ * Tests content area selection with 1-3 selection limit
  */
 
 import { test, expect } from '@playwright/test';
@@ -31,7 +31,7 @@ test.describe('Podcast Wizard - Step 4: Content Areas Selection', () => {
 
   test('should display content areas selection section', async ({ page }) => {
     await expect(page.getByText('Select Content Areas')).toBeVisible();
-    await expect(page.getByText(/select 1-5 content areas/i)).toBeVisible();
+    await expect(page.getByText(/select 1-3 content areas/i)).toBeVisible();
   });
 
   test('should display all 6 content area cards', async ({ page }) => {
@@ -82,81 +82,73 @@ test.describe('Podcast Wizard - Step 4: Content Areas Selection', () => {
     // Next button should be enabled
     await expect(nextButton).toBeEnabled();
 
-    // Selection counter should show 1/5
-    await expect(page.getByText(/selected.*1.*5/i)).toBeVisible();
+    // Selection counter should show 1/3
+    await expect(page.getByText(/selected.*1.*3/i)).toBeVisible();
   });
 
-  test('should allow selecting up to 5 content areas', async ({ page }) => {
-    // Select 5 content areas
+  test('should allow selecting up to 3 content areas', async ({ page }) => {
+    // Select 3 content areas
     await page.getByTestId('content-area-checkbox-1').check();
     await page.getByTestId('content-area-checkbox-2').check();
     await page.getByTestId('content-area-checkbox-3').check();
-    await page.getByTestId('content-area-checkbox-4').check();
-    await page.getByTestId('content-area-checkbox-5').check();
 
     // All should be selected
     await expect(page.getByTestId('content-area-checkbox-1')).toBeChecked();
     await expect(page.getByTestId('content-area-checkbox-2')).toBeChecked();
     await expect(page.getByTestId('content-area-checkbox-3')).toBeChecked();
-    await expect(page.getByTestId('content-area-checkbox-4')).toBeChecked();
-    await expect(page.getByTestId('content-area-checkbox-5')).toBeChecked();
 
-    // Counter should show 5/5
-    await expect(page.getByText(/selected.*5.*5/i)).toBeVisible();
+    // Counter should show 3/3
+    await expect(page.getByText(/selected.*3.*3/i)).toBeVisible();
   });
 
-  test('should enforce maximum 5 content areas', async ({ page }) => {
-    // Select 5 content areas
+  test('should enforce maximum 3 content areas', async ({ page }) => {
+    // Select 3 content areas
     await page.getByTestId('content-area-checkbox-1').check();
     await page.getByTestId('content-area-checkbox-2').check();
     await page.getByTestId('content-area-checkbox-3').check();
-    await page.getByTestId('content-area-checkbox-4').check();
-    await page.getByTestId('content-area-checkbox-5').check();
 
-    // 6th checkbox should be disabled
-    await expect(page.getByTestId('content-area-checkbox-6')).toBeDisabled();
+    // 4th checkbox should be disabled
+    await expect(page.getByTestId('content-area-checkbox-4')).toBeDisabled();
 
     // Should show max reached message
-    await expect(page.getByText(/maximum 5 content areas/i)).toBeVisible();
+    await expect(page.getByText(/maximum 3 content areas/i)).toBeVisible();
   });
 
-  test('should re-enable checkboxes when deselecting from max 5', async ({ page }) => {
-    // Select 5 content areas
+  test('should re-enable checkboxes when deselecting from max 3', async ({ page }) => {
+    // Select 3 content areas
     await page.getByTestId('content-area-checkbox-1').check();
     await page.getByTestId('content-area-checkbox-2').check();
     await page.getByTestId('content-area-checkbox-3').check();
-    await page.getByTestId('content-area-checkbox-4').check();
-    await page.getByTestId('content-area-checkbox-5').check();
 
-    // 6th should be disabled
-    await expect(page.getByTestId('content-area-checkbox-6')).toBeDisabled();
+    // 4th should be disabled
+    await expect(page.getByTestId('content-area-checkbox-4')).toBeDisabled();
 
     // Uncheck one
     await page.getByTestId('content-area-checkbox-1').uncheck();
 
-    // 6th should now be enabled
-    await expect(page.getByTestId('content-area-checkbox-6')).toBeEnabled();
+    // 4th should now be enabled
+    await expect(page.getByTestId('content-area-checkbox-4')).toBeEnabled();
 
-    // Counter should show 4/5
-    await expect(page.getByText(/selected.*4.*5/i)).toBeVisible();
+    // Counter should show 2/3
+    await expect(page.getByText(/selected.*2.*3/i)).toBeVisible();
   });
 
-  test('should show selection counter (X/5)', async ({ page }) => {
+  test('should show selection counter (X/3)', async ({ page }) => {
     // Initially 0
-    await expect(page.getByText(/selected.*0.*5/i)).toBeVisible();
+    await expect(page.getByText(/selected.*0.*3/i)).toBeVisible();
 
     // Select 1
     await page.getByTestId('content-area-checkbox-1').check();
-    await expect(page.getByText(/selected.*1.*5/i)).toBeVisible();
+    await expect(page.getByText(/selected.*1.*3/i)).toBeVisible();
 
     // Select 2 more
     await page.getByTestId('content-area-checkbox-2').check();
     await page.getByTestId('content-area-checkbox-3').check();
-    await expect(page.getByText(/selected.*3.*5/i)).toBeVisible();
+    await expect(page.getByText(/selected.*3.*3/i)).toBeVisible();
 
     // Uncheck 1
     await page.getByTestId('content-area-checkbox-2').uncheck();
-    await expect(page.getByText(/selected.*2.*5/i)).toBeVisible();
+    await expect(page.getByText(/selected.*2.*3/i)).toBeVisible();
   });
 
   test('should enable Next button when at least 1 area selected', async ({ page }) => {

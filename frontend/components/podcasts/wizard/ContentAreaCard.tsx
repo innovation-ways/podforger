@@ -7,7 +7,7 @@
 
 import { Card } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
-import { ContentArea } from '@/lib/types/podcast';
+import { ContentArea } from '@/lib/types/wizard';
 import { cn } from '@/lib/utils';
 import * as LucideIcons from 'lucide-react';
 
