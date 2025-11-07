@@ -3,10 +3,11 @@
 **Purpose**: Central source of truth for all database objects in the PodForger system.
 
 **Last Updated**: 2025-11-06
-**Status**: ✅ Aligned with Alembic migrations (revision: 0208a9ac0c9a - Split name, add user details and preferences)
+**Status**: ✅ Aligned with Alembic migrations (revision: ddf004_wizard_tables - DD-F004 Podcast Wizard)
 
-**Table Count**: 39 tables (excluding alembic_version) across 7 categories:
-- Core Platform: 7 tables (podcasts, casters, content_areas, podcast_content_areas, content_area_rss_sources, scheduled_episodes, scheduled_tasks)
+**Table Count**: 41 tables (excluding alembic_version) across 7 categories:
+- Core Platform: 8 tables (podcasts, casters, casters_ref, content_areas, podcast_content_areas, content_area_rss_sources, scheduled_episodes, scheduled_tasks)
+- Configuration: 1 table (podforger_config)
 - Authentication & User Management: 5 tables (users, user_preferences, user_sessions, user_api_keys, user_roles)
 - Task Processing & Queue: 2 tables
 - Audit & Security: 3 tables
@@ -36,23 +37,38 @@
 - **Description**: Podcast configuration and metadata
 
 **Fields**:
-| Field                   | Type                     | Nullable | Default           | Description                         |
-|-------------------------|--------------------------|----------|-------------------|-------------------------------------|
-| podcast_id              | INTEGER (PK)             | NO       | auto              | Primary key                         |
-| title                   | VARCHAR(200)             | NO       | -                 | Podcast title                       |
-| description             | TEXT                     | YES      | NULL              | Podcast description                 |
-| language_code           | VARCHAR(10)              | NO       | 'en'              | Language code (ISO 639-1)           |
-| target_duration_minutes | INTEGER                  | NO       | 15                | Target episode duration             |
-| topic_focus             | TEXT                     | YES      | NULL              | Topic focus description (free text) |
-| eligible_host_casters   | INTEGER[]                | YES      | NULL              | Array of caster IDs for hosts       |
-| eligible_guest_casters  | INTEGER[]                | YES      | NULL              | Array of caster IDs for guests      |
-| is_public               | BOOLEAN                  | NO       | false             | Public visibility for discovery     |
-| is_active               | BOOLEAN                  | NO       | true              | Active status                       |
-| created_date            | TIMESTAMP WITH TIME ZONE | NO       | now()             | Creation timestamp                  |
+| Field                   | Type                     | Nullable | Default           | Description                                 |
+|-------------------------|--------------------------|----------|-------------------|---------------------------------------------|
+| podcast_id              | INTEGER (PK)             | NO       | auto              | Primary key                                 |
+| user_id                 | INTEGER (FK)             | NO       | -                 | Owner user ID (DD-F004: now NOT NULL)       |
+| title                   | VARCHAR(200)             | NO       | -                 | Podcast title                               |
+| description             | TEXT                     | YES      | NULL              | Podcast description                         |
+| language_code           | VARCHAR(10)              | NO       | 'en'              | Language code (ISO 639-1)                   |
+| cover_image             | BYTEA                    | YES      | NULL              | Cover image binary (DD-F004)                |
+| cover_image_content_type| VARCHAR(50)              | YES      | NULL              | Cover image MIME type (DD-F004)             |
+| target_duration_minutes | INTEGER                  | NO       | 15                | Target episode duration                     |
+| segment_mix             | JSONB                    | YES      | NULL              | Episode segment configuration (DD-F004)     |
+| episode_frequency       | VARCHAR(20)              | NO       | 'manual'          | Frequency: daily/weekly/weekly_custom/monthly/manual |
+| publication_schedule    | JSONB                    | YES      | NULL              | Publication schedule config (DD-F004)       |
+| topic_focus             | TEXT                     | YES      | NULL              | Topic focus description (free text)         |
+| eligible_host_casters   | INTEGER[]                | YES      | NULL              | Array of caster IDs for hosts               |
+| eligible_guest_casters  | INTEGER[]                | YES      | NULL              | Array of caster IDs for guests              |
+| status                  | VARCHAR(20)              | NO       | 'active'          | Status: active/archived (DD-F004)           |
+| is_public               | BOOLEAN                  | NO       | false             | Public visibility for discovery             |
+| is_active               | BOOLEAN                  | NO       | true              | Active status                               |
+| created_date            | TIMESTAMP WITH TIME ZONE | NO       | now()             | Creation timestamp                          |
+| archived_at             | TIMESTAMP WITH TIME ZONE | YES      | NULL              | Archive timestamp (DD-F004)                 |
 
 **Indexes**:
 - PRIMARY KEY: `pk_podcasts` on (podcast_id)
 - INDEX: `idx_podcasts_is_public` on (is_public)
+- INDEX: `idx_podcasts_user_id` on (user_id)
+
+**Constraints**:
+- CHECK: `ck_podcasts_episode_frequency` - episode_frequency IN ('daily', 'weekly', 'weekly_custom', 'monthly', 'manual')
+
+**Foreign Keys**:
+- user_id → users(user_id) ON DELETE CASCADE
 
 **Referenced By**:
 - `classification_jobs` (podcast_id)
@@ -85,12 +101,20 @@
 | language_code      | VARCHAR(10)              | NO       | 'en'              | Language code                       |
 | is_active          | BOOLEAN                  | NO       | true              | Active status                       |
 | created_date       | TIMESTAMP WITH TIME ZONE | NO       | now()             | Creation timestamp                  |
+| caster_ref_id      | INTEGER (FK)             | YES      | NULL              | Optional reference to casters_ref   |
+| avatar             | BYTEA                    | YES      | NULL              | Avatar image binary (DD-F004)       |
+| avatar_content_type| VARCHAR(50)              | YES      | NULL              | Avatar MIME type (DD-F004)          |
 
 **Indexes**:
 - PRIMARY KEY: `pk_casters` on (caster_id)
+- INDEX: `idx_casters_caster_ref_id` on (caster_ref_id)
 
 **Constraints**:
 - CHECK: `ck_casters_ck_caster_role` - role IN ('host', 'guest')
+- CHECK: `ck_casters_avatar_content_type` - avatar_content_type IN ('image/jpeg', 'image/png', 'image/webp') OR avatar_content_type IS NULL
+
+**Foreign Keys**:
+- caster_ref_id → casters_ref(caster_ref_id) ON DELETE SET NULL
 
 **Referenced By**:
 - `episode_segment_casters` (caster_id)
@@ -98,6 +122,7 @@
 **Notes**:
 - ⚠️ **No podcast_id FK**: Casters are NOT tied to specific podcasts (global caster pool)
 - Use `podcasts.eligible_host_casters` and `podcasts.eligible_guest_casters` arrays to link casters to podcasts
+- ⚠️ **DD-F004 Updates**: Added caster_ref_id FK and avatar override fields for podcast wizard
 
 ---
 
@@ -135,6 +160,55 @@
 - ⚠️ **Seed Data**: Comes with 20 default caster templates (see backend/scripts/seed_casters_reference.sql)
 - Users select from these templates when creating podcasts via frontend
 - Templates provide diverse voices across genders, ages, accents, and speaking styles
+
+---
+
+#### Table: `casters_ref`
+- **Type**: Table
+- **Description**: Master caster templates for podcast wizard (DD-F004)
+
+**Fields**:
+| Field                     | Type                     | Nullable | Default           | Description                                |
+|---------------------------|--------------------------|----------|-------------------|--------------------------------------------|
+| caster_ref_id             | INTEGER (PK)             | NO       | auto              | Primary key                                |
+| content_area_slug         | VARCHAR(50) (FK)         | NO       | -                 | Foreign key to content_areas               |
+| caster_name               | VARCHAR(100)             | NO       | -                 | Display name (e.g., "Alex Thompson")       |
+| caster_bio                | TEXT                     | NO       | -                 | Short biography describing the caster      |
+| personality_traits        | TEXT                     | YES      | NULL              | Text description of personality            |
+| expertise_areas           | TEXT[]                   | YES      | NULL              | Array of expertise topics                  |
+| voice_filename            | VARCHAR(255)             | NO       | -                 | Voice reference file for TTS               |
+| language_code             | VARCHAR(10)              | NO       | 'en'              | ISO language code (default: 'en')          |
+| avatar                    | BYTEA                    | YES      | NULL              | Binary image data (JPEG/PNG/WebP)          |
+| avatar_content_type       | VARCHAR(50)              | YES      | NULL              | MIME type for avatar                       |
+| voice_sample              | BYTEA                    | YES      | NULL              | Binary audio data (MP3/WAV/OGG)            |
+| voice_sample_content_type | VARCHAR(50)              | YES      | NULL              | MIME type for voice sample                 |
+| is_active                 | BOOLEAN                  | NO       | true              | Whether caster is available for selection  |
+| created_date              | TIMESTAMP WITH TIME ZONE | NO       | CURRENT_TIMESTAMP | Creation timestamp                         |
+| updated_date              | TIMESTAMP WITH TIME ZONE | NO       | CURRENT_TIMESTAMP | Last update timestamp (auto-updated)       |
+
+**Indexes**:
+- PRIMARY KEY on (caster_ref_id)
+- INDEX: `idx_casters_ref_content_area` on (content_area_slug)
+- INDEX: `idx_casters_ref_active` on (is_active)
+- INDEX: `idx_casters_ref_language` on (language_code)
+- UNIQUE: `uq_casters_ref_area_name` on (content_area_slug, caster_name)
+
+**Constraints**:
+- CHECK: `ck_casters_ref_avatar_content_type` - avatar_content_type IN ('image/jpeg', 'image/png', 'image/webp') OR avatar_content_type IS NULL
+- CHECK: `ck_casters_ref_voice_sample_content_type` - voice_sample_content_type IN ('audio/mpeg', 'audio/wav', 'audio/ogg') OR voice_sample_content_type IS NULL
+
+**Foreign Keys**:
+- content_area_slug → content_areas(slug) ON DELETE CASCADE
+
+**Referenced By**:
+- `casters` (caster_ref_id)
+
+**Notes**:
+- ⚠️ **DD-F004 Feature**: Caster templates browsable by users during podcast creation wizard
+- ⚠️ **Content Area Association**: Each caster is tied to a specific content area to help users find appropriate voices
+- ⚠️ **Binary Media Storage**: Avatars and voice samples stored directly in BYTEA columns
+- Model properties: `has_avatar` and `has_voice_sample` check for non-null binary data
+- Different from `casters_reference` (DD-17) - this is the wizard-specific template system
 
 ---
 
@@ -793,6 +867,53 @@ pending → processing → completed
 
 **Foreign Keys**:
 - topic_id → topics(topic_id) ON DELETE CASCADE
+
+---
+
+### Configuration Tables
+
+#### Table: `podforger_config`
+- **Type**: Table
+- **Description**: System-wide configuration settings for podcast wizard (DD-F004)
+
+**Fields**:
+| Field        | Type                     | Nullable | Default           | Description                                      |
+|--------------|--------------------------|----------|-------------------|--------------------------------------------------|
+| config_id    | INTEGER (PK)             | NO       | auto              | Primary key                                      |
+| module       | VARCHAR(50)              | NO       | -                 | Configuration module (e.g., 'global', 'wizard')  |
+| config_key   | VARCHAR(100)             | NO       | -                 | Configuration key                                |
+| config_value | TEXT                     | NO       | -                 | Configuration value (stored as text)             |
+| value_type   | VARCHAR(20)              | NO       | 'string'          | Type: 'string', 'integer', 'float', 'boolean', 'json' |
+| description  | TEXT                     | YES      | NULL              | Human-readable description of config             |
+| is_editable  | BOOLEAN                  | NO       | true              | Whether config can be edited via UI              |
+| created_date | TIMESTAMP WITH TIME ZONE | NO       | CURRENT_TIMESTAMP | Creation timestamp                               |
+| updated_date | TIMESTAMP WITH TIME ZONE | NO       | CURRENT_TIMESTAMP | Last update timestamp (auto-updated)             |
+
+**Indexes**:
+- PRIMARY KEY on (config_id)
+- INDEX: `idx_podforger_config_module` on (module)
+- INDEX: `idx_podforger_config_key` on (config_key)
+- UNIQUE: `uq_podforger_config_module_key` on (module, config_key)
+
+**Constraints**:
+- CHECK: `ck_podforger_config_value_type` - value_type IN ('string', 'integer', 'float', 'boolean', 'json')
+
+**Seed Data** (7 entries):
+| Module  | Key                              | Value | Type    | Description                                           |
+|---------|----------------------------------|-------|---------|-------------------------------------------------------|
+| global  | episode_launch_minutes_before    | 30    | integer | Minutes to launch episode generation before scheduled |
+| global  | max_cover_image_size_mb          | 4     | integer | Maximum cover image upload size in MB                 |
+| global  | max_avatar_size_mb               | 2     | integer | Maximum caster avatar upload size in MB               |
+| global  | max_voice_sample_size_mb         | 5     | integer | Maximum voice sample upload size in MB                |
+| global  | supported_image_types            | JSON  | json    | Supported cover image MIME types                      |
+| global  | supported_audio_types            | JSON  | json    | Supported voice sample MIME types                     |
+| wizard  | default_segment_overhead_minutes | 3     | integer | Default fixed overhead for transitions                |
+
+**Notes**:
+- ⚠️ **DD-F004 Feature**: Configuration storage for podcast wizard
+- ⚠️ **Type Conversion**: Model property `typed_value` converts `config_value` to proper Python type based on `value_type`
+- Example: `config_value="30"` + `value_type="integer"` → `typed_value=30`
+- Used by ConfigService with caching for performance
 
 ---
 

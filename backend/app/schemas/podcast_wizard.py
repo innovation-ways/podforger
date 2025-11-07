@@ -1,0 +1,348 @@
+"""
+Podcast Creation Wizard Schemas (DD-F004 Phase 2).
+
+All schemas use camelCase aliases for API responses/requests.
+Implements 4-rule segment mix validation.
+"""
+
+from pydantic import BaseModel, Field, field_validator, model_validator
+from typing import Optional, List, Dict, Any
+from datetime import datetime
+
+
+class SegmentConfig(BaseModel):
+    """
+    Configuration for a single segment.
+
+    Attributes:
+        included: Whether this segment is included in the episode
+        estimatedMinutes: Fixed overhead time (intro, outro, transitions)
+        targetMinutes: Target content duration (news, topics)
+    """
+
+    included: bool = Field(..., alias="included")
+    estimatedMinutes: Optional[int] = Field(None, alias="estimatedMinutes", ge=0, le=10)
+    targetMinutes: Optional[int] = Field(None, alias="targetMinutes", ge=0, le=120)
+
+    model_config = {
+        "populate_by_name": True,  # Accept both camelCase and snake_case
+        "str_strip_whitespace": True,
+    }
+
+
+class SegmentMix(BaseModel):
+    """
+    Complete segment configuration for an episode.
+
+    Implements 4 validation rules:
+    1. Intro and outro are mandatory
+    2. At least one of news OR topics must be included
+    3. Intermission only allowed if BOTH news and topics included
+    4. Content + overhead ≤ total duration
+    """
+
+    totalDurationMinutes: int = Field(..., alias="totalDurationMinutes", ge=5, le=120)
+    segments: Dict[str, SegmentConfig] = Field(..., alias="segments")
+
+    model_config = {
+        "populate_by_name": True,
+    }
+
+    @model_validator(mode='after')
+    def validate_segment_rules(self):
+        """Validate all 4 segment mix rules"""
+        segs = self.segments
+
+        # Rule 1: Intro and outro mandatory
+        if "intro" not in segs or not segs["intro"].included:
+            raise ValueError("Intro segment is required")
+
+        if "outro" not in segs or not segs["outro"].included:
+            raise ValueError("Outro segment is required")
+
+        # Rule 2: At least one of news or topics
+        news_included = "news" in segs and segs["news"].included
+        topics_included = "topics" in segs and segs["topics"].included
+
+        if not news_included and not topics_included:
+            raise ValueError("At least one of news or topics must be included")
+
+        # Rule 3: Intermission requires both news and topics
+        intermission_included = "intermission" in segs and segs["intermission"].included
+        if intermission_included and not (news_included and topics_included):
+            raise ValueError("Intermission requires both news and topics to be included")
+
+        # Rule 4: Content + overhead ≤ total duration
+        total_overhead = 0
+        total_content = 0
+
+        for seg_type, seg_config in segs.items():
+            if not seg_config.included:
+                continue
+
+            if seg_config.estimatedMinutes:
+                total_overhead += seg_config.estimatedMinutes
+
+            if seg_config.targetMinutes:
+                total_content += seg_config.targetMinutes
+
+        # Get default overhead from config (assume 3 minutes if not specified)
+        default_overhead = 3
+
+        if total_content + total_overhead + default_overhead > self.totalDurationMinutes:
+            raise ValueError(
+                f"Content duration ({total_content}m) + overhead ({total_overhead}m) + "
+                f"transitions ({default_overhead}m) exceeds total duration ({self.totalDurationMinutes}m)"
+            )
+
+        return self
+
+
+class PublicationSchedule(BaseModel):
+    """
+    Publication schedule configuration.
+
+    ISO 8601 weekday numbering: 1=Monday, 7=Sunday
+    """
+
+    timeOfDay: str = Field(..., alias="timeOfDay", pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    dayOfWeek: Optional[int] = Field(None, alias="dayOfWeek", ge=1, le=7)
+    days: Optional[List[int]] = Field(None, alias="days")
+    dayOfMonth: Optional[int] = Field(None, alias="dayOfMonth", ge=1, le=31)
+
+    model_config = {
+        "populate_by_name": True,
+    }
+
+    @field_validator('days')
+    @classmethod
+    def validate_days(cls, v):
+        """Validate each day is in ISO 8601 range (1-7)"""
+        if v is not None:
+            for day in v:
+                if not (1 <= day <= 7):
+                    raise ValueError("Each day must be 1-7 (Monday-Sunday, ISO 8601)")
+        return v
+
+
+class PodcastCreateRequest(BaseModel):
+    """Request schema for creating a podcast via wizard"""
+
+    title: str = Field(..., alias="title", min_length=1, max_length=200)
+    description: str = Field(..., alias="description", min_length=1)
+    language: str = Field(..., alias="language", min_length=2, max_length=10)
+    coverImageData: Optional[str] = Field(None, alias="coverImageData")
+    targetDurationMinutes: int = Field(..., alias="targetDurationMinutes", ge=5, le=120)
+    segmentMix: SegmentMix = Field(..., alias="segmentMix")
+    episodeFrequency: str = Field(..., alias="episodeFrequency")
+    publicationSchedule: Optional[PublicationSchedule] = Field(None, alias="publicationSchedule")
+    hostCasterId: int = Field(..., alias="hostCasterId", ge=1)
+    guestCasterIds: List[int] = Field(default_factory=list, alias="guestCasterIds")
+    contentAreaIds: List[int] = Field(..., alias="contentAreaIds", min_length=1, max_length=5)
+
+    model_config = {
+        "populate_by_name": True,
+    }
+
+    @field_validator('episodeFrequency')
+    @classmethod
+    def validate_frequency(cls, v):
+        """Validate episode frequency enum"""
+        valid = ["daily", "weekly", "weekly_custom", "monthly", "manual"]
+        if v not in valid:
+            raise ValueError(f"episodeFrequency must be one of: {', '.join(valid)}")
+        return v
+
+    @model_validator(mode='after')
+    def validate_schedule_for_frequency(self):
+        """Validate publication schedule matches frequency"""
+        freq = self.episodeFrequency
+        sched = self.publicationSchedule
+
+        if freq == "manual":
+            if sched is not None:
+                raise ValueError("Manual frequency should not have publication schedule")
+        else:
+            if sched is None:
+                raise ValueError(f"{freq} frequency requires publication schedule")
+
+            if freq == "daily":
+                if sched.dayOfWeek or sched.days or sched.dayOfMonth:
+                    raise ValueError("Daily frequency only requires timeOfDay")
+
+            elif freq == "weekly":
+                if sched.dayOfWeek is None:
+                    raise ValueError("Weekly frequency requires dayOfWeek")
+                if sched.days or sched.dayOfMonth:
+                    raise ValueError("Weekly frequency only requires timeOfDay and dayOfWeek")
+
+            elif freq == "weekly_custom":
+                if not sched.days or len(sched.days) == 0:
+                    raise ValueError("Weekly custom frequency requires days array")
+                if sched.dayOfWeek or sched.dayOfMonth:
+                    raise ValueError("Weekly custom frequency only requires timeOfDay and days")
+
+            elif freq == "monthly":
+                if sched.dayOfMonth is None:
+                    raise ValueError("Monthly frequency requires dayOfMonth")
+                if sched.dayOfWeek or sched.days:
+                    raise ValueError("Monthly frequency only requires timeOfDay and dayOfMonth")
+
+        return self
+
+
+class PodcastUpdateRequest(BaseModel):
+    """Request schema for updating a podcast (partial updates)"""
+
+    title: Optional[str] = Field(None, alias="title", min_length=1, max_length=200)
+    description: Optional[str] = Field(None, alias="description")
+    language: Optional[str] = Field(None, alias="language", min_length=2, max_length=10)
+    coverImageData: Optional[str] = Field(None, alias="coverImageData")
+    targetDurationMinutes: Optional[int] = Field(None, alias="targetDurationMinutes", ge=5, le=120)
+    segmentMix: Optional[SegmentMix] = Field(None, alias="segmentMix")
+    episodeFrequency: Optional[str] = Field(None, alias="episodeFrequency")
+    publicationSchedule: Optional[PublicationSchedule] = Field(None, alias="publicationSchedule")
+    hostCasterId: Optional[int] = Field(None, alias="hostCasterId", ge=1)
+    guestCasterIds: Optional[List[int]] = Field(None, alias="guestCasterIds")
+    contentAreaIds: Optional[List[int]] = Field(None, alias="contentAreaIds", min_length=1, max_length=5)
+
+    model_config = {
+        "populate_by_name": True,
+    }
+
+    @field_validator('episodeFrequency')
+    @classmethod
+    def validate_frequency(cls, v):
+        """Validate episode frequency enum"""
+        if v is not None:
+            valid = ["daily", "weekly", "weekly_custom", "monthly", "manual"]
+            if v not in valid:
+                raise ValueError(f"episodeFrequency must be one of: {', '.join(valid)}")
+        return v
+
+
+class PodcastPublishRequest(BaseModel):
+    """Request schema for toggling podcast public/private status"""
+
+    isPublic: bool = Field(..., alias="isPublic")
+
+    model_config = {
+        "populate_by_name": True,
+    }
+
+
+class PodcastResponse(BaseModel):
+    """Response schema for podcast with all wizard fields"""
+
+    podcastId: int = Field(..., alias="podcastId")
+    userId: int = Field(..., alias="userId")
+    title: str = Field(..., alias="title")
+    description: Optional[str] = Field(None, alias="description")
+    language: str = Field(..., alias="language")
+    coverImageUrl: Optional[str] = Field(None, alias="coverImageUrl")
+    status: str = Field(..., alias="status")
+    isPublic: bool = Field(..., alias="isPublic")
+    targetDurationMinutes: int = Field(..., alias="targetDurationMinutes")
+    segmentMix: Optional[Dict[str, Any]] = Field(None, alias="segmentMix")
+    episodeFrequency: str = Field(..., alias="episodeFrequency")
+    publicationSchedule: Optional[Dict[str, Any]] = Field(None, alias="publicationSchedule")
+    hostCasterId: Optional[int] = Field(None, alias="hostCasterId")
+    guestCasterIds: List[int] = Field(default_factory=list, alias="guestCasterIds")
+    contentAreaIds: List[int] = Field(default_factory=list, alias="contentAreaIds")
+    isActive: bool = Field(..., alias="isActive")
+    createdDate: datetime = Field(..., alias="createdDate")
+    archivedAt: Optional[datetime] = Field(None, alias="archivedAt")
+
+    model_config = {
+        "populate_by_name": True,
+        "from_attributes": True,
+    }
+
+
+class PodcastListResponse(BaseModel):
+    """Response schema for paginated podcast list"""
+
+    items: List[PodcastResponse] = Field(..., alias="items")
+    totalCount: int = Field(..., alias="totalCount")
+    page: int = Field(..., alias="page")
+    pageSize: int = Field(..., alias="pageSize")
+    totalPages: int = Field(..., alias="totalPages")
+
+    model_config = {
+        "populate_by_name": True,
+    }
+
+
+class CasterReferenceResponse(BaseModel):
+    """Response schema for caster reference"""
+
+    casterRefId: int = Field(..., alias="casterRefId")
+    contentAreaSlug: str = Field(..., alias="contentAreaSlug")
+    casterName: str = Field(..., alias="casterName")
+    casterBio: str = Field(..., alias="casterBio")
+    personalityTraits: Optional[str] = Field(None, alias="personalityTraits")
+    expertiseAreas: Optional[List[str]] = Field(None, alias="expertiseAreas")
+    voiceFilename: str = Field(..., alias="voiceFilename")
+    languageCode: str = Field(..., alias="languageCode")
+    isActive: bool = Field(..., alias="isActive")
+    hasAvatar: bool = Field(..., alias="hasAvatar")
+    hasVoiceSample: bool = Field(..., alias="hasVoiceSample")
+    avatarUrl: Optional[str] = Field(None, alias="avatarUrl")
+    voiceSampleUrl: Optional[str] = Field(None, alias="voiceSampleUrl")
+
+    model_config = {
+        "populate_by_name": True,
+        "from_attributes": True,
+    }
+
+
+class ContentAreaResponse(BaseModel):
+    """Response schema for content area"""
+
+    contentAreaId: int = Field(..., alias="contentAreaId")
+    name: str = Field(..., alias="name")
+    slug: str = Field(..., alias="slug")
+    description: Optional[str] = Field(None, alias="description")
+    iconName: Optional[str] = Field(None, alias="iconName")
+    displayOrder: int = Field(..., alias="displayOrder")
+    isActive: bool = Field(..., alias="isActive")
+
+    model_config = {
+        "populate_by_name": True,
+        "from_attributes": True,
+    }
+
+
+class CoverImageUploadResponse(BaseModel):
+    """Response schema for cover image upload"""
+
+    url: str = Field(..., alias="url", description="Base64 data URL for preview")
+    contentType: str = Field(..., alias="contentType")
+    sizeBytes: int = Field(..., alias="sizeBytes")
+
+    model_config = {
+        "populate_by_name": True,
+    }
+
+
+# Helper function for validation
+def validate_segment_mix(segment_mix: SegmentMix, default_overhead: int = 3) -> List[str]:
+    """
+    Validate segment mix and return list of error messages.
+
+    Args:
+        segment_mix: SegmentMix instance to validate
+        default_overhead: Default overhead for transitions
+
+    Returns:
+        List of error messages (empty if valid)
+    """
+    errors = []
+
+    try:
+        # This will trigger all validation rules
+        segment_mix.model_validate(segment_mix.model_dump())
+    except ValueError as e:
+        errors.append(str(e))
+
+    return errors

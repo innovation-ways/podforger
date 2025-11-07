@@ -56,6 +56,12 @@ class ContentArea(Base):
         secondary="content_area_rss_sources",
         back_populates="content_areas"
     )
+    caster_refs = relationship(
+        "CasterRef",
+        back_populates="content_area",
+        foreign_keys="CasterRef.content_area_slug",
+        primaryjoin="ContentArea.slug == foreign(CasterRef.content_area_slug)"
+    )
 
     def __repr__(self) -> str:
         return f"<ContentArea(id={self.content_area_id}, name='{self.name}')>"

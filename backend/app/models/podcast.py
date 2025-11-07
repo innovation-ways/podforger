@@ -26,7 +26,7 @@ class Podcast(Base):
     podcast_id = Column(Integer, primary_key=True, autoincrement=True)
 
     # Foreign Keys
-    user_id = Column(Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=True)
+    user_id = Column(Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False)
 
     # Core Fields
     title = Column(String(200), nullable=False)
