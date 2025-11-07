@@ -260,7 +260,7 @@ export function validatePodcastCreateRequest(
   // Segment mix validation
   if (!request.segmentMix) {
     errors.push('Segment mix configuration is required');
-  } else {
+  } else if ('segments' in request.segmentMix) {
     const segmentValidation = validateSegmentMix(request.segmentMix);
     if (!segmentValidation.isValid) {
       errors.push(...segmentValidation.errors);

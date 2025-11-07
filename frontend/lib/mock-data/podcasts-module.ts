@@ -15,6 +15,8 @@ export const MOCK_PODCASTS: Podcast[] = [
     title: "Tech News Daily",
     description: "Your daily dose of technology news and AI updates",
     language: "en",
+    category: "Technology",
+    topicKeywords: ["AI", "tech", "news", "innovation"],
     coverImageUrl: "https://placehold.co/400x400/8B5CF6/FFFFFF?text=Tech+News",
     status: "active",
     targetDurationMinutes: 20,
@@ -31,6 +33,7 @@ export const MOCK_PODCASTS: Podcast[] = [
     hostCasterId: 1,
     guestCasterIds: [2, 3],
     contentAreaIds: [1, 2], // Tech & AI, Finance
+    isPublic: true,
     episodeStats: {
       total: 45,
       published: 42,
@@ -46,6 +49,8 @@ export const MOCK_PODCASTS: Podcast[] = [
     title: "Garden Guru Weekly",
     description: "Weekly gardening tips, plant care, and landscaping ideas",
     language: "en",
+    category: "Leisure",
+    topicKeywords: ["gardening", "plants", "landscaping"],
     coverImageUrl: "https://placehold.co/400x400/10B981/FFFFFF?text=Garden+Guru",
     status: "active",
     targetDurationMinutes: 30,
@@ -63,6 +68,7 @@ export const MOCK_PODCASTS: Podcast[] = [
     hostCasterId: 2,
     guestCasterIds: [],
     contentAreaIds: [3], // Gardening
+    isPublic: true,
     episodeStats: {
       total: 12,
       published: 10,
@@ -78,6 +84,8 @@ export const MOCK_PODCASTS: Podcast[] = [
     title: "Home Improvement Hub",
     description: "DIY projects, renovation tips, and interior design inspiration",
     language: "en",
+    category: "Leisure",
+    topicKeywords: ["DIY", "renovation", "design"],
     status: "archived",
     targetDurationMinutes: 45,
     segmentMix: {
@@ -90,6 +98,7 @@ export const MOCK_PODCASTS: Podcast[] = [
     hostCasterId: 1,
     guestCasterIds: [3],
     contentAreaIds: [4, 5], // Home Renovations, Health
+    isPublic: false,
     episodeStats: {
       total: 8,
       published: 8,
@@ -106,6 +115,8 @@ export const MOCK_PODCASTS: Podcast[] = [
     title: "Finance & Investing Weekly",
     description: "Stock market analysis, investment strategies, and personal finance tips",
     language: "en",
+    category: "Business",
+    topicKeywords: ["stocks", "investing", "personal finance"],
     coverImageUrl: "https://placehold.co/400x400/3B82F6/FFFFFF?text=Finance+Weekly",
     status: "active",
     targetDurationMinutes: 25,
@@ -123,6 +134,7 @@ export const MOCK_PODCASTS: Podcast[] = [
     hostCasterId: 3,
     guestCasterIds: [1],
     contentAreaIds: [2], // Finance & Investing
+    isPublic: true,
     episodeStats: {
       total: 24,
       published: 22,
@@ -146,6 +158,8 @@ export const MOCK_CONTENT_AREAS: ContentArea[] = [
     iconName: "cpu",
     displayOrder: 1,
     isActive: true,
+    createdAt: "2025-06-01T00:00:00Z",
+    updatedAt: "2025-06-01T00:00:00Z",
   },
   {
     contentAreaId: 2,
@@ -155,6 +169,8 @@ export const MOCK_CONTENT_AREAS: ContentArea[] = [
     iconName: "trending-up",
     displayOrder: 2,
     isActive: true,
+    createdAt: "2025-06-01T00:00:00Z",
+    updatedAt: "2025-06-01T00:00:00Z",
   },
   {
     contentAreaId: 3,
@@ -164,6 +180,8 @@ export const MOCK_CONTENT_AREAS: ContentArea[] = [
     iconName: "flower",
     displayOrder: 3,
     isActive: true,
+    createdAt: "2025-06-01T00:00:00Z",
+    updatedAt: "2025-06-01T00:00:00Z",
   },
   {
     contentAreaId: 4,
@@ -173,6 +191,8 @@ export const MOCK_CONTENT_AREAS: ContentArea[] = [
     iconName: "home",
     displayOrder: 4,
     isActive: true,
+    createdAt: "2025-06-01T00:00:00Z",
+    updatedAt: "2025-06-01T00:00:00Z",
   },
   {
     contentAreaId: 5,
@@ -182,6 +202,8 @@ export const MOCK_CONTENT_AREAS: ContentArea[] = [
     iconName: "heart-pulse",
     displayOrder: 5,
     isActive: true,
+    createdAt: "2025-06-01T00:00:00Z",
+    updatedAt: "2025-06-01T00:00:00Z",
   },
   {
     contentAreaId: 6,
@@ -191,6 +213,8 @@ export const MOCK_CONTENT_AREAS: ContentArea[] = [
     iconName: "briefcase",
     displayOrder: 6,
     isActive: true,
+    createdAt: "2025-06-01T00:00:00Z",
+    updatedAt: "2025-06-01T00:00:00Z",
   },
 ];
 
@@ -203,6 +227,9 @@ export const MOCK_CASTERS: Caster[] = [
     name: "Alex Thompson",
     voiceId: "alloy",
     voiceProvider: "openai",
+    voiceFilename: "alloy",
+    languageCode: "en",
+    isActive: true,
     personalityPrompt: "Professional, enthusiastic tech journalist with a passion for AI",
     sampleAudioUrl: "/samples/alex-sample.mp3",
   },
@@ -211,6 +238,9 @@ export const MOCK_CASTERS: Caster[] = [
     name: "Sarah Martinez",
     voiceId: "nova",
     voiceProvider: "openai",
+    voiceFilename: "nova",
+    languageCode: "en",
+    isActive: true,
     personalityPrompt: "Warm, knowledgeable gardening expert with a calming presence",
     sampleAudioUrl: "/samples/sarah-sample.mp3",
   },
@@ -219,6 +249,9 @@ export const MOCK_CASTERS: Caster[] = [
     name: "David Chen",
     voiceId: "onyx",
     voiceProvider: "openai",
+    voiceFilename: "onyx",
+    languageCode: "en",
+    isActive: true,
     personalityPrompt: "Analytical finance expert with clear explanations",
     sampleAudioUrl: "/samples/david-sample.mp3",
   },

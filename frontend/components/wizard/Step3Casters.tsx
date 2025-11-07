@@ -44,7 +44,7 @@ export function Step3Casters({
   };
 
   const handleToggleGuest = (casterId: number) => {
-    const currentGuests = formData.guestIds;
+    const currentGuests = formData.guestIds || [];
     const isSelected = currentGuests.includes(casterId);
 
     if (isSelected) {
@@ -94,7 +94,7 @@ export function Step3Casters({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {casters.map((caster) => {
             const isSelected = formData.hostId === caster.casterRefId;
-            const isGuest = formData.guestIds.includes(caster.casterRefId);
+            const isGuest = formData.guestIds?.includes(caster.casterRefId) || false;
 
             return (
               <Card
@@ -192,14 +192,14 @@ export function Step3Casters({
             Choose additional casters to join as guests
           </p>
           <p className="text-sm text-blue-600 mt-2">
-            {formData.guestIds.length} guest(s) selected
+            {formData.guestIds?.length || 0} guest(s) selected
           </p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {casters.map((caster) => {
             const isHost = formData.hostId === caster.casterRefId;
-            const isSelected = formData.guestIds.includes(caster.casterRefId);
+            const isSelected = formData.guestIds?.includes(caster.casterRefId) || false;
 
             if (isHost) return null;
 

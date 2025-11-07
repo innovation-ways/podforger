@@ -29,7 +29,8 @@ export const CustomLoginPage = () => {
     setLoading(true);
 
     try {
-      await login({ email, password });
+      // React-admin authProvider expects 'username' parameter, not 'email'
+      await login({ username: email, password });
     } catch (error) {
       notify(
         error instanceof Error ? error.message : 'Login failed. Please check your credentials.',

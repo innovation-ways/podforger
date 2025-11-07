@@ -13,9 +13,10 @@ COPY package.json package-lock.json ./
 # Install all dependencies (including devDependencies)
 RUN npm ci
 
-# Create .next directory with proper permissions for the node user
-# This ensures Turbopack can write to it when using named volumes
-RUN mkdir -p .next && chown -R node:node .next
+# Create necessary directories and set proper permissions for the node user
+# This ensures Turbopack can write lock files and cache
+RUN mkdir -p .next node_modules && \
+    chown -R node:node /app
 
 # Switch to node user for security and permission consistency
 USER node

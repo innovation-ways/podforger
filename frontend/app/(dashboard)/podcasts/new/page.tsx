@@ -17,7 +17,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog';
-import { WizardFormData, WizardStep } from '@/lib/types/wizard';
+import { WizardFormData, WizardStep, WizardStepNumber } from '@/lib/types/wizard';
 import { validateWizardStep } from '@/lib/validation/podcast-schemas';
 import { BasicInfoStep } from '@/components/podcasts/wizard/BasicInfoStep';
 import { EpisodeConfigStep } from '@/components/podcasts/wizard/EpisodeConfigStep';
@@ -26,7 +26,7 @@ import { ContentAreasStep } from '@/components/podcasts/wizard/ContentAreasStep'
 import { ReviewStep } from '@/components/podcasts/wizard/ReviewStep';
 import { toast } from 'sonner';
 
-const STEP_TITLES: Record<WizardStep, string> = {
+const STEP_TITLES: Record<WizardStepNumber, string> = {
   1: 'Basic Info',
   2: 'Episode Configuration',
   3: 'Casters',
@@ -36,7 +36,7 @@ const STEP_TITLES: Record<WizardStep, string> = {
 
 export default function CreatePodcastPage() {
   const router = useRouter();
-  const [currentStep, setCurrentStep] = useState<WizardStep>(1);
+  const [currentStep, setCurrentStep] = useState<WizardStepNumber>(1);
   const [showCancelDialog, setShowCancelDialog] = useState(false);
   const [formData, setFormData] = useState<WizardFormData>({
     // Step 1: Basic Info
@@ -90,7 +90,7 @@ export default function CreatePodcastPage() {
   };
 
   const validateCurrentStep = (): boolean => {
-    const result = validateWizardStep(currentStep, formData);
+    const result = validateWizardStep(currentStep, formData as any);
     if (!result.success && result.errors) {
       setErrors(result.errors);
       return false;
@@ -106,14 +106,14 @@ export default function CreatePodcastPage() {
     }
 
     if (currentStep < 5) {
-      setCurrentStep((currentStep + 1) as WizardStep);
+      setCurrentStep((currentStep + 1) as WizardStepNumber);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
 
   const handleBack = () => {
     if (currentStep > 1) {
-      setCurrentStep((currentStep - 1) as WizardStep);
+      setCurrentStep((currentStep - 1) as WizardStepNumber);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
@@ -126,7 +126,7 @@ export default function CreatePodcastPage() {
     router.push('/podcasts');
   };
 
-  const handleEditStep = (step: WizardStep) => {
+  const handleEditStep = (step: WizardStepNumber) => {
     setCurrentStep(step);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -134,15 +134,15 @@ export default function CreatePodcastPage() {
   const renderStep = () => {
     switch (currentStep) {
       case 1:
-        return <BasicInfoStep data={formData} onChange={handleFieldChange} errors={errors} />;
+        return <BasicInfoStep data={formData as any} onChange={handleFieldChange} errors={errors} />;
       case 2:
-        return <EpisodeConfigStep data={formData} onChange={handleFieldChange} errors={errors} />;
+        return <EpisodeConfigStep data={formData as any} onChange={handleFieldChange} errors={errors} />;
       case 3:
-        return <CastersStep data={formData} onChange={handleFieldChange} errors={errors} />;
+        return <CastersStep data={formData as any} onChange={handleFieldChange} errors={errors} />;
       case 4:
-        return <ContentAreasStep data={formData} onChange={handleFieldChange} errors={errors} />;
+        return <ContentAreasStep data={formData as any} onChange={handleFieldChange} errors={errors} />;
       case 5:
-        return <ReviewStep data={formData} onEditStep={handleEditStep} />;
+        return <ReviewStep data={formData as any} onEditStep={handleEditStep} />;
       default:
         return null;
     }

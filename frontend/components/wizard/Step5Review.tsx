@@ -37,26 +37,30 @@ export function Step5Review({
 }: Step5ReviewProps) {
   const language = SUPPORTED_LANGUAGES.find((l) => l.code === formData.language);
   const selectedContentAreas = contentAreas.filter((ca) =>
-    formData.contentAreaIds.includes(ca.id)
+    formData.contentAreaIds?.includes(ca.id)
   );
   const host = casters.find((c) => c.casterRefId === formData.hostId);
-  const guests = casters.filter((c) => formData.guestIds.includes(c.casterRefId));
+  const guests = casters.filter((c) => formData.guestIds?.includes(c.casterRefId));
 
-  const segments = formData.segmentMix.segments;
+  // Check if segmentMix is in new format
+  const segmentMix = formData.segmentMix;
+  const segments = 'segments' in segmentMix ? segmentMix.segments : null;
   const enabledSegments: Array<{ name: string; duration: number }> = [];
-  if (segments.introSegment?.enabled) {
-    enabledSegments.push({ name: 'Intro', duration: segments.introSegment.targetDuration });
-  }
-  if (segments.newsSegment?.enabled) {
-    enabledSegments.push({ name: 'News', duration: segments.newsSegment.targetDuration });
-  }
-  segments.topicSegments.forEach((seg, idx) => {
-    if (seg.enabled) {
-      enabledSegments.push({ name: `Topic ${idx + 1}`, duration: seg.targetDuration });
+  if (segments) {
+    if (segments.introSegment?.enabled) {
+      enabledSegments.push({ name: 'Intro', duration: segments.introSegment.targetDuration });
     }
-  });
-  if (segments.outroSegment?.enabled) {
-    enabledSegments.push({ name: 'Outro', duration: segments.outroSegment.targetDuration });
+    if (segments.newsSegment?.enabled) {
+      enabledSegments.push({ name: 'News', duration: segments.newsSegment.targetDuration });
+    }
+    segments.topicSegments.forEach((seg, idx) => {
+      if (seg.enabled) {
+        enabledSegments.push({ name: `Topic ${idx + 1}`, duration: seg.targetDuration });
+      }
+    });
+    if (segments.outroSegment?.enabled) {
+      enabledSegments.push({ name: 'Outro', duration: segments.outroSegment.targetDuration });
+    }
   }
 
   const totalContentDuration = enabledSegments.reduce(
@@ -137,13 +141,13 @@ export function Step5Review({
             </div>
           </div>
 
-          {formData.topicKeywords.length > 0 && (
+          {(formData.topicKeywords?.length ?? 0) > 0 && (
             <div>
               <span className="text-sm text-gray-600 block mb-2">
                 Topic Keywords:
               </span>
               <div className="flex flex-wrap gap-2">
-                {formData.topicKeywords.map((keyword) => (
+                {formData.topicKeywords?.map((keyword) => (
                   <Badge key={keyword} variant="secondary">
                     {keyword}
                   </Badge>

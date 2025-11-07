@@ -105,10 +105,10 @@ export function ReviewStep({ data, onEditStep }: ReviewStepProps) {
 
   // Get selected casters
   const hostCaster = casters?.find(c => c.casterId === data.hostCasterId);
-  const guestCasters = casters?.filter(c => data.guestCasterIds.includes(c.casterId)) || [];
+  const guestCasters = casters?.filter(c => data.guestCasterIds?.includes(c.casterId)) || [];
 
   // Get selected content areas
-  const selectedContentAreas = contentAreas?.filter(ca => data.contentAreaIds.includes(ca.contentAreaId)) || [];
+  const selectedContentAreas = contentAreas?.filter(ca => data.contentAreaIds?.includes(ca.contentAreaId)) || [];
 
   // Get day of week label
   const dayOfWeekLabel = data.publicationSchedule?.dayOfWeek !== undefined
@@ -187,10 +187,10 @@ export function ReviewStep({ data, onEditStep }: ReviewStepProps) {
           <div>
             <span className="text-sm text-muted-foreground">Segments:</span>
             <div className="flex flex-wrap gap-2 mt-1" data-testid="review-segments">
-              {data.segmentMix.includeIntro && <Badge variant="secondary">Intro</Badge>}
-              {data.segmentMix.includeNews && <Badge variant="secondary">News</Badge>}
-              {data.segmentMix.includeTopics && <Badge variant="secondary">Topics</Badge>}
-              {data.segmentMix.includeOutro && <Badge variant="secondary">Outro</Badge>}
+              {'includeIntro' in data.segmentMix && data.segmentMix.includeIntro && <Badge variant="secondary">Intro</Badge>}
+              {'includeNews' in data.segmentMix && data.segmentMix.includeNews && <Badge variant="secondary">News</Badge>}
+              {'includeTopics' in data.segmentMix && data.segmentMix.includeTopics && <Badge variant="secondary">Topics</Badge>}
+              {'includeOutro' in data.segmentMix && data.segmentMix.includeOutro && <Badge variant="secondary">Outro</Badge>}
             </div>
           </div>
           <div>

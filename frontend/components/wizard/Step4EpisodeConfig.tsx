@@ -40,7 +40,9 @@ export function Step4EpisodeConfig({
   onChange,
   errors = {},
 }: Step4EpisodeConfigProps) {
-  const segmentMix = formData.segmentMix || getDefaultSegmentMix();
+  // Check if segmentMix is in new format or legacy format
+  const rawSegmentMix = formData.segmentMix || getDefaultSegmentMix();
+  const segmentMix = 'segments' in rawSegmentMix ? rawSegmentMix : getDefaultSegmentMix();
 
   const updateSegment = (
     segmentKey: keyof typeof segmentMix.segments,
