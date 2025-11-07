@@ -99,6 +99,7 @@ app.include_router(admin_users.router)
 app.include_router(admin_podcasts.router)
 app.include_router(admin_episodes.router)
 app.include_router(launch_processes.router)
+app.include_router(task_queue.router)
 
 
 @app.get("/")
