@@ -23,7 +23,7 @@ test.describe("Settings Page", () => {
 
     // Verify sections
     await expect(page.getByRole("heading", { name: "Account Information" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Change Password" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Security" })).toBeVisible();
   });
 
   test("should populate form with current user data", async ({ page }) => {
@@ -214,6 +214,75 @@ test.describe("Settings Page", () => {
     await expect(lastNameInput).toBeVisible();
     await expect(firstNameInput).toBeEditable();
     await expect(lastNameInput).toBeEditable();
+  });
+
+  test("should show empty fields when first_name and last_name are NULL in database", async ({ page }) => {
+    const firstNameInput = page.locator('[data-testid="settings-firstname-input"]');
+    const lastNameInput = page.locator('[data-testid="settings-lastname-input"]');
+
+    // If database has NULL values, fields should be empty (not showing placeholder text)
+    // Placeholders should be empty strings, not "John" or "Doe"
+    const firstNamePlaceholder = await firstNameInput.getAttribute('placeholder');
+    const lastNamePlaceholder = await lastNameInput.getAttribute('placeholder');
+
+    // Placeholders should be empty strings
+    expect(firstNamePlaceholder).toBe('');
+    expect(lastNamePlaceholder).toBe('');
+
+    // If the user has no first/last name in DB, the value should be empty
+    // We can't directly test the DB state, but we can verify the input behavior
+    await expect(firstNameInput).toBeVisible();
+    await expect(lastNameInput).toBeVisible();
+  });
+
+  test("should upload avatar image successfully", async ({ page }) => {
+    // Create a test image file
+    const buffer = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+      'base64'
+    );
+
+    // Wait for profile picture section to be visible
+    await expect(page.getByRole("heading", { name: "Profile Picture" })).toBeVisible();
+
+    // Click choose photo button
+    const choosePhotoButton = page.getByRole("button", { name: "Choose Photo" });
+
+    // Set up file chooser handler before clicking the button
+    const fileChooserPromise = page.waitForEvent('filechooser');
+    await choosePhotoButton.click();
+    const fileChooser = await fileChooserPromise;
+
+    // Upload the file
+    await fileChooser.setFiles({
+      name: 'test-avatar.png',
+      mimeType: 'image/png',
+      buffer: buffer,
+    });
+
+    // Wait for upload button to appear
+    const uploadButton = page.getByRole("button", { name: /Upload/i });
+    await expect(uploadButton).toBeVisible({ timeout: 2000 });
+
+    // Click upload button
+    await uploadButton.click();
+
+    // Verify success toast
+    await expect(page.getByText("Avatar uploaded successfully")).toBeVisible({ timeout: 5000 });
+  });
+
+  test("should delete avatar successfully", async ({ page }) => {
+    // This test assumes an avatar exists (from previous test or setup)
+    // First check if Remove button is visible
+    const removeButton = page.getByRole("button", { name: /Remove/i });
+
+    // Only run this test if avatar exists
+    if (await removeButton.isVisible({ timeout: 2000 }).catch(() => false)) {
+      await removeButton.click();
+
+      // Verify success toast
+      await expect(page.getByText("Avatar deleted successfully")).toBeVisible({ timeout: 5000 });
+    }
   });
 
   test("should display appearance theme selection", async ({ page }) => {

@@ -43,9 +43,11 @@ export async function apiClient<T>(
       Object.assign(headers, customHeaders);
     }
 
-    // Only set Content-Type if not already set
+    // Only set Content-Type if not already set and body is not FormData
+    // For FormData, browser needs to set Content-Type with boundary automatically
     const hasContentType = Object.keys(headers).some(key => key.toLowerCase() === 'content-type');
-    if (!hasContentType) {
+    const isFormData = options?.body instanceof FormData;
+    if (!hasContentType && !isFormData) {
       headers['Content-Type'] = 'application/json';
     }
 
