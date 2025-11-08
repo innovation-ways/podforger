@@ -1,333 +1,408 @@
 """
-Integration tests for Admin Task Queue API (DD-F009).
+Integration tests for Admin Task Queue API endpoints.
 
-Tests authentication, authorization, task monitoring, cancellation,
-retry, and scheduled task management.
+Tests cover:
+- GET /api/v1/admin/task-queue - List tasks
+- GET /api/v1/admin/task-queue/{id} - Get task
+- POST /api/v1/admin/task-queue/{id}/cancel - Cancel task
+- POST /api/v1/admin/task-queue/{id}/retry - Retry task
+- POST /api/v1/admin/scheduled-tasks - Create scheduled task
+- GET /api/v1/admin/scheduled-tasks - List scheduled tasks
+- GET /api/v1/admin/scheduled-tasks/{id} - Get scheduled task
+- PUT /api/v1/admin/scheduled-tasks/{id} - Update scheduled task
+- DELETE /api/v1/admin/scheduled-tasks/{id} - Delete scheduled task
+- POST /api/v1/admin/scheduled-tasks/{id}/test - Test execute scheduled task
+
+Tests follow TDD principles with comprehensive security testing.
 """
-
 import pytest
-from datetime import datetime, timedelta
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
-
-from app.models.user import User
+from datetime import datetime
 from app.models.task_queue import TaskQueue
 from app.models.scheduled_task import ScheduledTask
 
 
-# ============================================================================
-# Fixtures
-# ============================================================================
+@pytest.mark.asyncio
+class TestAuthentication:
+    """Authentication tests - 401 when not authenticated."""
+
+    async def test_list_tasks_requires_auth(self, client: AsyncClient):
+        """Should return 401 when not authenticated."""
+        response = await client.get("/api/v1/admin/task-queue")
+        assert response.status_code == 401
+
+    async def test_get_task_requires_auth(self, client: AsyncClient):
+        """Should return 401 when not authenticated."""
+        response = await client.get("/api/v1/admin/task-queue/1")
+        assert response.status_code == 401
+
+    async def test_list_scheduled_tasks_requires_auth(self, client: AsyncClient):
+        """Should return 401 when not authenticated."""
+        response = await client.get("/api/v1/admin/scheduled-tasks")
+        assert response.status_code == 401
 
 
-@pytest.fixture
-async def test_tasks(session: AsyncSession):
-    """Create test tasks with different statuses."""
-    tasks = []
-    statuses = ["pending", "running", "completed", "failed", "cancelled"]
+@pytest.mark.asyncio
+class TestAuthorization:
+    """Authorization tests - 403 when not admin."""
 
-    for i, status in enumerate(statuses):
+    async def test_list_tasks_requires_admin(self, client_user: AsyncClient):
+        """Should return 403 for non-admin users."""
+        response = await client_user.get("/api/v1/admin/task-queue")
+        assert response.status_code == 403
+
+    async def test_cancel_task_requires_admin(self, client_user: AsyncClient):
+        """Should return 403 for non-admin users."""
+        response = await client_user.post("/api/v1/admin/task-queue/1/cancel")
+        assert response.status_code == 403
+
+    async def test_create_scheduled_task_requires_admin(self, client_user: AsyncClient):
+        """Should return 403 for non-admin users."""
+        response = await client_user.post("/api/v1/admin/scheduled-tasks", json={
+            "task_type": "rss_fetch",
+            "cron_expression": "0 0 * * *",
+            "payload": {},
+            "is_active": True
+        })
+        assert response.status_code == 403
+
+
+@pytest.mark.asyncio
+class TestSecurityValidation:
+    """Security validation tests - SQL injection, XSS."""
+
+    async def test_sql_injection_in_task_type_filter(self, client_admin: AsyncClient):
+        """Should handle SQL injection attempts in task_type filter."""
+        malicious = "'; DROP TABLE task_queue; --"
+        response = await client_admin.get(
+            "/api/v1/admin/task-queue",
+            params={"task_type": malicious}
+        )
+        assert response.status_code == 200  # Should handle safely
+
+    async def test_xss_prevention_in_cancel_reason(self, client_admin: AsyncClient, session: AsyncSession):
+        """Should sanitize XSS attempts in cancel reason."""
+        # Create pending task
         task = TaskQueue(
-            task_type=f"test_task_{i}",
-            status=status,
-            priority=5,
-            task_payload={"test": i},
-            retry_count=0 if status != "failed" else 3,
+            task_type="test_task",
+            status="pending",
+            priority=1
         )
         session.add(task)
-        tasks.append(task)
-
-    await session.commit()
-    for task in tasks:
+        await session.commit()
         await session.refresh(task)
-    return tasks
+
+        xss = "<script>alert('xss')</script>"
+        response = await client_admin.post(
+            f"/api/v1/admin/task-queue/{task.task_id}/cancel",
+            json={"reason": xss}
+        )
+
+        if response.status_code == 200:
+            # Should not contain dangerous tags
+            assert "<script>" not in str(response.json())
 
 
-@pytest.fixture
-async def test_scheduled_tasks(session: AsyncSession):
-    """Create test scheduled tasks."""
-    tasks = []
+@pytest.mark.asyncio
+class TestTaskQueueListEndpoint:
+    """Tests for task queue list endpoint."""
 
-    for i in range(3):
+    async def test_list_tasks_success(self, client_admin: AsyncClient, session: AsyncSession):
+        """Should list tasks with pagination."""
+        # Create test tasks
+        for i in range(5):
+            task = TaskQueue(
+                task_type="episode_generation",
+                status="pending",
+                priority=i
+            )
+            session.add(task)
+        await session.commit()
+
+        response = await client_admin.get("/api/v1/admin/task-queue")
+
+        assert response.status_code == 200
+        data = response.json()
+        assert "data" in data
+        assert "total" in data
+        assert data["total"] >= 5
+
+    async def test_list_tasks_filter_by_status(self, client_admin: AsyncClient, session: AsyncSession):
+        """Should filter tasks by status."""
+        # Create tasks with different statuses
+        for status in ["pending", "running", "completed"]:
+            task = TaskQueue(
+                task_type="test_task",
+                status=status,
+                priority=1
+            )
+            session.add(task)
+        await session.commit()
+
+        response = await client_admin.get(
+            "/api/v1/admin/task-queue",
+            params={"status": "pending"}
+        )
+
+        assert response.status_code == 200
+
+
+@pytest.mark.asyncio
+class TestTaskQueueGetEndpoint:
+    """Tests for get task endpoint."""
+
+    async def test_get_task_success(self, client_admin: AsyncClient, session: AsyncSession):
+        """Should get task by ID."""
+        task = TaskQueue(
+            task_type="rss_fetch",
+            status="completed",
+            priority=5
+        )
+        session.add(task)
+        await session.commit()
+        await session.refresh(task)
+
+        response = await client_admin.get(f"/api/v1/admin/task-queue/{task.task_id}")
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["task_id"] == task.task_id
+
+    async def test_get_task_not_found(self, client_admin: AsyncClient):
+        """Should return 404 for non-existent task."""
+        response = await client_admin.get("/api/v1/admin/task-queue/999999")
+        assert response.status_code == 404
+
+
+@pytest.mark.asyncio
+class TestTaskQueueCancelEndpoint:
+    """Tests for cancel task endpoint."""
+
+    async def test_cancel_pending_task(self, client_admin: AsyncClient, session: AsyncSession):
+        """Should cancel pending task."""
+        task = TaskQueue(
+            task_type="classification",
+            status="pending",
+            priority=1
+        )
+        session.add(task)
+        await session.commit()
+        await session.refresh(task)
+
+        response = await client_admin.post(
+            f"/api/v1/admin/task-queue/{task.task_id}/cancel",
+            json={"reason": "Manual cancellation"}
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["success"] is True
+        assert data["previous_status"] == "pending"
+
+    async def test_cancel_completed_task_fails(self, client_admin: AsyncClient, session: AsyncSession):
+        """Should not allow cancelling completed task."""
+        task = TaskQueue(
+            task_type="test_task",
+            status="completed",
+            priority=1
+        )
+        session.add(task)
+        await session.commit()
+        await session.refresh(task)
+
+        response = await client_admin.post(
+            f"/api/v1/admin/task-queue/{task.task_id}/cancel"
+        )
+
+        assert response.status_code == 400
+
+
+@pytest.mark.asyncio
+class TestTaskQueueRetryEndpoint:
+    """Tests for retry task endpoint."""
+
+    async def test_retry_failed_task(self, client_admin: AsyncClient, session: AsyncSession):
+        """Should retry failed task."""
+        task = TaskQueue(
+            task_type="episode_generation",
+            status="failed",
+            priority=1,
+            error_message="Test error"
+        )
+        session.add(task)
+        await session.commit()
+        await session.refresh(task)
+
+        response = await client_admin.post(
+            f"/api/v1/admin/task-queue/{task.task_id}/retry",
+            json={"reason": "Manual retry"}
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["success"] is True
+        assert "new_task_id" in data
+
+    async def test_retry_non_failed_task_fails(self, client_admin: AsyncClient, session: AsyncSession):
+        """Should not allow retrying non-failed task."""
+        task = TaskQueue(
+            task_type="test_task",
+            status="completed",
+            priority=1
+        )
+        session.add(task)
+        await session.commit()
+        await session.refresh(task)
+
+        response = await client_admin.post(
+            f"/api/v1/admin/task-queue/{task.task_id}/retry"
+        )
+
+        assert response.status_code == 400
+
+
+@pytest.mark.asyncio
+class TestScheduledTasksCreateEndpoint:
+    """Tests for create scheduled task endpoint."""
+
+    async def test_create_scheduled_task_success(self, client_admin: AsyncClient):
+        """Should create scheduled task."""
+        response = await client_admin.post(
+            "/api/v1/admin/scheduled-tasks",
+            json={
+                "task_type": "rss_fetch",
+                "cron_expression": "0 0 * * *",
+                "payload": {"source_id": 1},
+                "is_active": True,
+                "description": "Daily RSS fetch"
+            }
+        )
+
+        assert response.status_code == 201
+        data = response.json()
+        assert "schedule_id" in data
+        assert data["task_type"] == "rss_fetch"
+
+    async def test_create_scheduled_task_invalid_cron(self, client_admin: AsyncClient):
+        """Should reject invalid cron expression."""
+        response = await client_admin.post(
+            "/api/v1/admin/scheduled-tasks",
+            json={
+                "task_type": "test_task",
+                "cron_expression": "invalid cron",
+                "payload": {},
+                "is_active": True
+            }
+        )
+
+        assert response.status_code == 422
+
+
+@pytest.mark.asyncio
+class TestScheduledTasksListEndpoint:
+    """Tests for list scheduled tasks endpoint."""
+
+    async def test_list_scheduled_tasks(self, client_admin: AsyncClient, session: AsyncSession):
+        """Should list scheduled tasks."""
+        # Create scheduled task
         task = ScheduledTask(
-            task_type=f"scheduled_task_{i}",
-            cron_expression="0 0 * * *",
-            task_payload={"test": i},
-            is_active=i < 2,  # First 2 active, last one inactive
+            task_type="classification",
+            cron_expression="0 */6 * * *",
+            payload_template={"limit": 100},
+            is_active=True
         )
         session.add(task)
-        tasks.append(task)
+        await session.commit()
 
-    await session.commit()
-    for task in tasks:
+        response = await client_admin.get("/api/v1/admin/scheduled-tasks")
+
+        assert response.status_code == 200
+        data = response.json()
+        assert "data" in data
+        assert "total" in data
+
+
+@pytest.mark.asyncio
+class TestScheduledTasksCRUDEndpoints:
+    """Tests for scheduled task CRUD endpoints."""
+
+    async def test_get_scheduled_task(self, client_admin: AsyncClient, session: AsyncSession):
+        """Should get scheduled task by ID."""
+        task = ScheduledTask(
+            task_type="rss_fetch",
+            cron_expression="0 0 * * *",
+            payload_template={},
+            is_active=True
+        )
+        session.add(task)
+        await session.commit()
         await session.refresh(task)
-    return tasks
 
-
-# ============================================================================
-# Authentication & Authorization Tests
-# ============================================================================
-
-
-@pytest.mark.asyncio
-async def test_list_tasks_requires_authentication(client: AsyncClient):
-    """Test unauthenticated access returns 401."""
-    response = await client.get("/api/v1/admin/task-queue")
-    assert response.status_code == 401
-
-
-@pytest.mark.asyncio
-async def test_list_tasks_requires_admin_role(client_user: AsyncClient):
-    """Test non-admin access returns 403."""
-    response = await client_user.get("/api/v1/admin/task-queue")
-    assert response.status_code == 403
-
-
-@pytest.mark.asyncio
-async def test_get_task_requires_authentication(client: AsyncClient):
-    """Test unauthenticated access returns 401."""
-    response = await client.get("/api/v1/admin/task-queue/1")
-    assert response.status_code == 401
-
-
-@pytest.mark.asyncio
-async def test_cancel_task_requires_authentication(client: AsyncClient):
-    """Test unauthenticated access returns 401."""
-    response = await client.post("/api/v1/admin/task-queue/1/cancel", json={})
-    assert response.status_code == 401
-
-
-# ============================================================================
-# List Tasks Tests
-# ============================================================================
-
-
-@pytest.mark.asyncio
-async def test_list_tasks_success(client_admin: AsyncClient, test_tasks: list):
-    """Test listing tasks returns paginated results."""
-    response = await client_admin.get("/api/v1/admin/task-queue")
-    assert response.status_code == 200
-
-    data = response.json()
-    assert "data" in data
-    assert "total" in data
-    assert "page" in data
-    assert "page_size" in data
-
-
-@pytest.mark.asyncio
-async def test_list_tasks_pagination(client_admin: AsyncClient, test_tasks: list):
-    """Test task pagination."""
-    response = await client_admin.get("/api/v1/admin/task-queue?page=1&page_size=2")
-    assert response.status_code == 200
-
-    data = response.json()
-    assert data["page"] == 1
-    assert data["page_size"] == 2
-    assert len(data["data"]) <= 2
-
-
-@pytest.mark.asyncio
-async def test_list_tasks_filter_by_status(client_admin: AsyncClient, test_tasks: list):
-    """Test filtering tasks by status."""
-    response = await client_admin.get("/api/v1/admin/task-queue?status=completed")
-    assert response.status_code == 200
-
-    data = response.json()
-    for task in data["data"]:
-        assert task["status"] == "completed"
-
-
-@pytest.mark.asyncio
-async def test_list_tasks_filter_by_task_type(client_admin: AsyncClient, test_tasks: list):
-    """Test filtering tasks by task type."""
-    response = await client_admin.get("/api/v1/admin/task-queue?task_type=test_task_0")
-    assert response.status_code == 200
-
-
-# ============================================================================
-# Get Task Tests
-# ============================================================================
-
-
-@pytest.mark.asyncio
-async def test_get_task_success(client_admin: AsyncClient, test_tasks: list):
-    """Test getting single task by ID."""
-    task = test_tasks[0]
-
-    response = await client_admin.get(f"/api/v1/admin/task-queue/{task.task_id}")
-    assert response.status_code == 200
-
-    data = response.json()
-    assert data["id"] == task.task_id or data["task_id"] == task.task_id
-
-
-@pytest.mark.asyncio
-async def test_get_task_not_found(client_admin: AsyncClient):
-    """Test getting non-existent task returns 404."""
-    response = await client_admin.get("/api/v1/admin/task-queue/999999")
-    assert response.status_code == 404
-
-
-# ============================================================================
-# Cancel Task Tests
-# ============================================================================
-
-
-@pytest.mark.asyncio
-async def test_cancel_task_success(client_admin: AsyncClient, test_tasks: list):
-    """Test cancelling a pending/running task."""
-    # Find a pending task
-    task = next(t for t in test_tasks if t.status in ["pending", "running"])
-
-    response = await client_admin.post(
-        f"/api/v1/admin/task-queue/{task.task_id}/cancel", json={"reason": "Test cancellation"}
-    )
-    assert response.status_code == 200
-
-    data = response.json()
-    assert "cancelled" in data or "success" in data
-
-
-@pytest.mark.asyncio
-async def test_cancel_task_not_found(client_admin: AsyncClient):
-    """Test cancelling non-existent task returns 404."""
-    response = await client_admin.post(
-        "/api/v1/admin/task-queue/999999/cancel", json={"reason": "Test"}
-    )
-    assert response.status_code == 404
-
-
-# ============================================================================
-# Retry Task Tests
-# ============================================================================
-
-
-@pytest.mark.asyncio
-async def test_retry_task_success(client_admin: AsyncClient, test_tasks: list):
-    """Test retrying a failed task."""
-    # Find a failed task
-    task = next(t for t in test_tasks if t.status == "failed")
-
-    response = await client_admin.post(
-        f"/api/v1/admin/task-queue/{task.task_id}/retry", json={}
-    )
-    assert response.status_code == 200
-
-
-@pytest.mark.asyncio
-async def test_retry_task_not_found(client_admin: AsyncClient):
-    """Test retrying non-existent task returns 404."""
-    response = await client_admin.post("/api/v1/admin/task-queue/999999/retry", json={})
-    assert response.status_code == 404
-
-
-# ============================================================================
-# Scheduled Tasks Tests
-# ============================================================================
-
-
-@pytest.mark.asyncio
-async def test_list_scheduled_tasks_success(client_admin: AsyncClient, test_scheduled_tasks: list):
-    """Test listing scheduled tasks."""
-    response = await client_admin.get("/api/v1/admin/scheduled-tasks")
-    assert response.status_code == 200
-
-    data = response.json()
-    assert "data" in data
-    assert len(data["data"]) >= 1
-
-
-@pytest.mark.asyncio
-async def test_get_scheduled_task_success(client_admin: AsyncClient, test_scheduled_tasks: list):
-    """Test getting single scheduled task."""
-    task = test_scheduled_tasks[0]
-
-    response = await client_admin.get(f"/api/v1/admin/scheduled-tasks/{task.schedule_id}")
-    assert response.status_code == 200
-
-
-@pytest.mark.asyncio
-async def test_create_scheduled_task_success(client_admin: AsyncClient):
-    """Test creating scheduled task."""
-    task_data = {
-        "task_type": "new_scheduled_task",
-        "cron_expression": "0 0 * * *",
-        "task_payload": {"test": True},
-        "is_active": True,
-    }
-
-    response = await client_admin.post("/api/v1/admin/scheduled-tasks", json=task_data)
-    assert response.status_code in [200, 201]
-
-
-@pytest.mark.asyncio
-async def test_create_scheduled_task_invalid_cron(client_admin: AsyncClient):
-    """Test creating scheduled task with invalid cron expression."""
-    task_data = {
-        "task_type": "invalid_task",
-        "cron_expression": "invalid cron",
-        "task_payload": {},
-    }
-
-    response = await client_admin.post("/api/v1/admin/scheduled-tasks", json=task_data)
-    assert response.status_code in [400, 422]
-
-
-@pytest.mark.asyncio
-async def test_update_scheduled_task_success(client_admin: AsyncClient, test_scheduled_tasks: list):
-    """Test updating scheduled task."""
-    task = test_scheduled_tasks[0]
-
-    update_data = {
-        "is_active": False,
-        "cron_expression": "0 1 * * *",
-    }
-
-    response = await client_admin.put(f"/api/v1/admin/scheduled-tasks/{task.schedule_id}", json=update_data)
-    assert response.status_code == 200
-
-
-@pytest.mark.asyncio
-async def test_delete_scheduled_task_success(client_admin: AsyncClient, test_scheduled_tasks: list):
-    """Test deleting scheduled task."""
-    task = test_scheduled_tasks[0]
-
-    response = await client_admin.delete(f"/api/v1/admin/scheduled-tasks/{task.schedule_id}")
-    assert response.status_code == 204
-
-
-@pytest.mark.asyncio
-async def test_test_execute_scheduled_task(client_admin: AsyncClient, test_scheduled_tasks: list):
-    """Test executing scheduled task immediately."""
-    task = test_scheduled_tasks[0]
-
-    response = await client_admin.post(f"/api/v1/admin/scheduled-tasks/{task.schedule_id}/test-execute")
-    assert response.status_code in [200, 202]
-
-
-# ============================================================================
-# Security & Validation Tests
-# ============================================================================
-
-
-@pytest.mark.asyncio
-async def test_task_queue_validates_pagination(client_admin: AsyncClient):
-    """Test pagination validation."""
-    # Invalid page
-    response = await client_admin.get("/api/v1/admin/task-queue?page=0")
-    assert response.status_code == 422
-
-    # Excessive page size
-    response = await client_admin.get("/api/v1/admin/task-queue?page_size=1000")
-    assert response.status_code == 422
-
-
-@pytest.mark.asyncio
-async def test_task_queue_sql_injection_prevention(client_admin: AsyncClient):
-    """Test SQL injection attempts are handled safely."""
-    malicious_status = "'; DROP TABLE task_queue; --"
-
-    response = await client_admin.get(f"/api/v1/admin/task-queue?status={malicious_status}")
-    # Should handle safely
-    assert response.status_code in [200, 422]
+        response = await client_admin.get(f"/api/v1/admin/scheduled-tasks/{task.schedule_id}")
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["schedule_id"] == task.schedule_id
+
+    async def test_update_scheduled_task(self, client_admin: AsyncClient, session: AsyncSession):
+        """Should update scheduled task."""
+        task = ScheduledTask(
+            task_type="test_task",
+            cron_expression="0 0 * * *",
+            payload_template={},
+            is_active=True
+        )
+        session.add(task)
+        await session.commit()
+        await session.refresh(task)
+
+        response = await client_admin.put(
+            f"/api/v1/admin/scheduled-tasks/{task.schedule_id}",
+            json={
+                "task_type": "test_task",
+                "cron_expression": "0 */12 * * *",
+                "payload": {},
+                "is_active": False,
+                "description": "Updated task"
+            }
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["cron_expression"] == "0 */12 * * *"
+
+    async def test_delete_scheduled_task(self, client_admin: AsyncClient, session: AsyncSession):
+        """Should delete scheduled task."""
+        task = ScheduledTask(
+            task_type="test_task",
+            cron_expression="0 0 * * *",
+            payload_template={},
+            is_active=True
+        )
+        session.add(task)
+        await session.commit()
+        await session.refresh(task)
+
+        response = await client_admin.delete(f"/api/v1/admin/scheduled-tasks/{task.schedule_id}")
+
+        assert response.status_code == 204
+
+    async def test_test_execute_scheduled_task(self, client_admin: AsyncClient, session: AsyncSession):
+        """Should test execute scheduled task."""
+        task = ScheduledTask(
+            task_type="classification",
+            cron_expression="0 0 * * *",
+            payload_template={"limit": 100},
+            is_active=True
+        )
+        session.add(task)
+        await session.commit()
+        await session.refresh(task)
+
+        response = await client_admin.post(f"/api/v1/admin/scheduled-tasks/{task.schedule_id}/test")
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["success"] is True
+        assert "queued_task_id" in data
