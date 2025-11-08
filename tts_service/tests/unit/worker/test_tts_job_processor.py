@@ -218,6 +218,65 @@ class TestTTSJobProcessorPollForJob:
         # Assert - returns None on error
         assert job is None
 
+    @pytest.mark.asyncio
+    async def test_poll_for_job_orders_by_priority_then_submitted_at(self):
+        """
+        Test poll_for_job() returns jobs ordered by priority ASC, then submitted_at ASC.
+
+        This test verifies DD-F007 Phase 2 priority queue implementation:
+        - Lower priority numbers (1-10) are processed first (1 = highest priority)
+        - Within same priority, older jobs (earlier submitted_at) are processed first
+
+        🔴 RED: This test will FAIL initially because current implementation
+        only orders by submitted_at ASC without considering priority column.
+        """
+        mock_vibevoice = MagicMock()
+        mock_db = MagicMock()
+
+        # Mock database connection and transaction
+        mock_conn = AsyncMock()
+
+        # The query should return job_id=101 which has priority=1 (highest)
+        # Even though job_id=100 was submitted earlier, it has priority=5 (lower)
+        expected_job = {
+            "job_id": 101,
+            "segment_id": 456,
+            "script_text": "High priority job",
+            "voice_files": ["voice1.pth"],
+            "num_speakers": 1,
+            "language_code": "en",
+            "retry_count": 0,
+            "max_retries": 3,
+        }
+
+        # Mock fetchrow to return the expected job
+        mock_conn.fetchrow.return_value = expected_job
+        mock_conn.execute = AsyncMock()
+
+        mock_pool = MagicMock()
+        mock_pool.acquire.return_value.__aenter__.return_value = mock_conn
+        mock_conn.transaction.return_value.__aenter__.return_value = AsyncMock()
+
+        mock_db.pool = mock_pool
+
+        with patch("pathlib.Path.mkdir"):
+            processor = TTSJobProcessor(
+                vibevoice=mock_vibevoice,
+                db=mock_db,
+                output_dir=Path("/output")
+            )
+
+            # Act
+            job = await processor.poll_for_job()
+
+        # Assert
+        assert job is not None
+
+        # Verify the SQL query uses ORDER BY priority ASC, submitted_at ASC
+        call_args = mock_conn.fetchrow.call_args[0][0]
+        assert "ORDER BY priority ASC, submitted_at ASC" in call_args, \
+            "Query must order by priority ASC, then submitted_at ASC (DD-F007 Phase 2)"
+
 
 # =============================================================================
 # Test: TTSJobProcessor.process_job()
