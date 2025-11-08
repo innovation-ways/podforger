@@ -29,6 +29,17 @@ COVERAGE_ENABLED=true
 # Change to backend directory where tests are
 cd "$(dirname "$0")/backend"
 
+# Use virtual environment if it exists
+VENV_DIR=".venv"
+if [ -d "$VENV_DIR" ]; then
+    PYTEST="$VENV_DIR/bin/pytest"
+    PYTEST_WATCH="$VENV_DIR/bin/pytest-watch"
+else
+    echo -e "${RED}⚠ Error: Virtual environment not found at $VENV_DIR${NC}"
+    echo -e "${YELLOW}Run: make install${NC}"
+    exit 1
+fi
+
 echo -e "${BLUE}╔════════════════════════════════════════╗${NC}"
 echo -e "${BLUE}║     PodForger Test Runner v1.0         ║${NC}"
 echo -e "${BLUE}╚════════════════════════════════════════╝${NC}"
@@ -64,7 +75,7 @@ case "$1" in
     watch)
         echo -e "${YELLOW}Starting WATCH mode for TDD...${NC}"
         echo -e "${BLUE}Press Ctrl+C to exit${NC}"
-        pytest-watch -- $PYTEST_ARGS tests/
+        $PYTEST_WATCH -- $PYTEST_ARGS tests/
         exit 0
         ;;
     failed)
@@ -123,7 +134,7 @@ fi
 # Run pytest
 START_TIME=$(date +%s)
 
-if pytest $PYTEST_ARGS; then
+if $PYTEST $PYTEST_ARGS; then
     END_TIME=$(date +%s)
     DURATION=$((END_TIME - START_TIME))
     echo ""

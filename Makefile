@@ -1,10 +1,16 @@
-.PHONY: help test test-unit test-integration test-security test-coverage test-quick test-watch test-failed test-verbose clean dashboard install
+.PHONY: help test test-unit test-integration test-security test-coverage test-quick test-watch test-failed test-verbose clean clean-all dashboard install venv lint format type-check quality
 
 # Colors for output
 BLUE := \033[0;34m
 GREEN := \033[0;32m
 YELLOW := \033[1;33m
 NC := \033[0m # No Color
+
+# Virtual environment
+VENV := backend/.venv
+PYTHON := $(VENV)/bin/python
+PIP := $(VENV)/bin/pip
+PYTEST := $(VENV)/bin/pytest
 
 help: ## Show this help message
 	@echo "$(BLUE)╔════════════════════════════════════════════════════════════╗$(NC)"
@@ -20,9 +26,24 @@ help: ## Show this help message
 	@echo "  make dashboard          # Generate visual test dashboard"
 	@echo ""
 
-install: ## Install test dependencies
-	@echo "$(BLUE)Installing test dependencies...$(NC)"
-	cd backend && pip install pytest pytest-asyncio pytest-cov pytest-json-report pytest-watch httpx
+venv: ## Create virtual environment
+	@if [ ! -d "$(VENV)" ]; then \
+		echo "$(BLUE)Creating virtual environment...$(NC)"; \
+		python3 -m venv $(VENV); \
+		echo "$(GREEN)✓ Virtual environment created at $(VENV)$(NC)"; \
+	else \
+		echo "$(GREEN)✓ Virtual environment already exists at $(VENV)$(NC)"; \
+	fi
+
+install: venv ## Install test dependencies
+	@echo "$(BLUE)Installing dependencies...$(NC)"
+	@bash -c "$(VENV)/bin/pip install --upgrade pip"
+	@bash -c "$(VENV)/bin/pip install -r backend/requirements.txt"
+	@bash -c "$(VENV)/bin/pip install -r backend/requirements-test.txt"
+	@echo "$(GREEN)✓ Dependencies installed$(NC)"
+	@echo ""
+	@echo "$(YELLOW)To activate the virtual environment manually:$(NC)"
+	@echo "  source $(VENV)/bin/activate"
 
 test: ## Run all tests with standard coverage
 	@./test-runner.sh
@@ -41,7 +62,7 @@ test-performance: ## Run performance tests
 
 test-coverage: ## Run all tests with detailed coverage report + dashboard
 	@./test-runner.sh coverage
-	@python3 test-dashboard.py
+	@$(PYTHON) test-dashboard.py
 	@echo ""
 	@echo "$(GREEN)✓ Coverage reports generated:$(NC)"
 	@echo "  📊 Dashboard: file://$(PWD)/backend/test-dashboard.html"
@@ -60,7 +81,7 @@ test-verbose: ## Run tests with verbose output
 	@./test-runner.sh verbose
 
 dashboard: ## Generate test dashboard from last run
-	@python3 test-dashboard.py
+	@$(PYTHON) test-dashboard.py
 	@echo "$(GREEN)✓ Dashboard: file://$(PWD)/backend/test-dashboard.html$(NC)"
 
 clean: ## Clean test artifacts and coverage data
@@ -71,6 +92,11 @@ clean: ## Clean test artifacts and coverage data
 	rm -rf backend/htmlcov backend/.coverage backend/coverage.xml backend/coverage.json
 	rm -rf backend/test-results.json backend/test-dashboard.html
 	@echo "$(GREEN)✓ Cleaned$(NC)"
+
+clean-all: clean ## Clean everything including virtual environment
+	@echo "$(YELLOW)Removing virtual environment...$(NC)"
+	rm -rf $(VENV)
+	@echo "$(GREEN)✓ Everything cleaned$(NC)"
 
 # TDD workflow shortcuts
 tdd: test-watch ## Alias for test-watch (TDD workflow)
@@ -101,7 +127,7 @@ ci: clean ## Run full CI pipeline locally
 	@echo ""
 	@echo "$(YELLOW)4/4 Generating coverage report...$(NC)"
 	@./test-runner.sh coverage
-	@python3 test-dashboard.py
+	@$(PYTHON) test-dashboard.py
 	@echo ""
 	@echo "$(GREEN)╔════════════════════════════════════════════════════════════╗$(NC)"
 	@echo "$(GREEN)║              ✓ CI Pipeline Complete                        ║$(NC)"
