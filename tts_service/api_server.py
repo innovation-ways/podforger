@@ -1,7 +1,15 @@
 """
 FastAPI HTTP Server for TTS Service
 
-Provides HTTP API for VibeVoice TTS generation.
+Provides HTTP API for async TTS job management (DD-16).
+
+DD-F007 Phase 1: API server does NOT load TTS model to save 7GB VRAM.
+Only the worker loads the model. This prevents dual model loading bug.
+
+Architecture:
+  - API Server: Job management only (no model loading)
+  - Worker: TTS model loading and audio generation
+  - VRAM: 7GB (worker only) instead of 14GB (both)
 """
 
 import os
@@ -49,58 +57,29 @@ class GenerateResponse(BaseModel):
     audio: str  # Hex-encoded WAV data
 
 
-def _check_flash_attention():
-    """
-    Check if Flash Attention is installed and print warning if not.
-
-    Flash Attention provides 3-4x faster TTS generation. For production
-    environments, rebuild with INSTALL_FLASH_ATTN=true in docker-compose.yml.
-    """
-    try:
-        import flash_attn
-        logger.info("flash_attention_available", version=flash_attn.__version__)
-    except ImportError:
-        # Print prominent warning to stdout (visible in docker logs)
-        print("\n" + "="*80)
-        print("⚠️  WARNING: Flash Attention is NOT installed!")
-        print("="*80)
-        print("TTS generation will be 3-4x SLOWER than production configuration.")
-        print("")
-        print("For production/test environments with 16GB+ RAM:")
-        print("  1. Set INSTALL_FLASH_ATTN=true in tts_service/.env")
-        print("  2. Rebuild: docker-compose build --no-cache")
-        print("  3. Compilation takes 10-15 minutes")
-        print("")
-        print("See tts_service/FLASH_ATTN_SETUP.md for detailed instructions.")
-        print("="*80 + "\n")
-
-        logger.warning("flash_attention_disabled",
-                      performance_impact="3-4x slower TTS generation",
-                      solution="Set INSTALL_FLASH_ATTN=true for production")
-
-
 @app.on_event("startup")
 async def startup():
-    """Initialize TTS client and database on startup"""
+    """
+    Initialize API server (database only - NO model loading).
+
+    DD-F007 Phase 1: API server does NOT load VibeVoice model to save 7GB VRAM.
+    Only the worker loads the model. This prevents dual model loading bug.
+
+    Before fix: API server + worker = 14GB VRAM
+    After fix: Worker only = 7GB VRAM
+    """
     global tts_client
 
-    # Check if Flash Attention is installed and warn if not
-    _check_flash_attention()
+    # DD-F007: API server should NOT load TTS model
+    # Worker handles all TTS generation
+    tts_client = None
 
-    logger.info("initializing_tts_client",
-                models_dir=settings.MODELS_DIR,
-                voices_dir=settings.VOICES_DIR)
-
-    tts_client = VibeVoiceClient(
-        models_dir=settings.MODELS_DIR,
-        voices_dir=settings.VOICES_DIR,
-        inference_steps=settings.INFERENCE_STEPS
+    logger.info(
+        "api_server_starting",
+        note="TTS model NOT loaded (worker handles generation - DD-F007)"
     )
 
-    await tts_client.initialize()
-    logger.info("tts_client_ready")
-
-    # Initialize TTS jobs API (DD-16)
+    # Initialize TTS jobs API (DD-16 async job pattern)
     await initialize_tts_jobs_api()
     logger.info("tts_jobs_api_initialized")
 
@@ -114,111 +93,60 @@ async def shutdown():
 
 @app.get("/health")
 async def health_check():
-    """Health check endpoint"""
-    if tts_client is None or not tts_client.is_initialized:
-        raise HTTPException(status_code=503, detail="TTS client not initialized")
+    """
+    Health check endpoint
 
+    DD-F007 Phase 1: API server no longer loads TTS model.
+    Health check verifies API server is operational for job management.
+    Worker handles TTS generation and model loading.
+    """
     return {
         "status": "healthy",
-        "available_voices": len(tts_client.available_voices),
-        "device": tts_client.device
+        "service": "TTS API Server",
+        "version": "2.0.0",
+        "dd_f007_phase1": "Model NOT loaded (worker handles generation)",
+        "async_jobs": "enabled"
     }
 
 
-@app.post("/generate", response_model=GenerateResponse, deprecated=True)
+@app.post("/generate", deprecated=True)
 async def generate_audio(request: GenerateRequest):
     """
     Generate audio from text using voice cloning
 
-    **DEPRECATED**: This endpoint is deprecated in favor of async job pattern.
-    Use POST /api/v1/tts/jobs instead for non-blocking job submission.
+    **DEPRECATED**: This endpoint is deprecated. Use POST /api/v1/tts/jobs instead.
+
+    This endpoint has been removed in DD-F007 Phase 1 to save 7GB VRAM.
+    The API server no longer loads the TTS model - only the worker does.
+
+    Use the async job pattern instead:
+        POST /api/v1/tts/jobs - Submit job
+        GET /api/v1/tts/jobs/{job_id} - Check status
     """
-    if tts_client is None or not tts_client.is_initialized:
-        raise HTTPException(status_code=503, detail="TTS client not initialized")
-
-    try:
-        logger.info("api_generate_request",
-                    text_length=len(request.text),
-                    voice_file=request.voice_file,
-                    language=request.language)
-
-        # Generate audio
-        audio_path, metadata = await tts_client.generate(
-            script=request.text,
-            voice_files=[request.voice_file],
-            num_speakers=1,
-            output_dir="/tmp"
-        )
-
-        # Read audio file
-        with open(audio_path, "rb") as f:
-            audio_data = f.read()
-
-        # Convert to hex for JSON response
-        audio_hex = audio_data.hex()
-
-        logger.info("api_generate_success",
-                    audio_size_bytes=len(audio_data),
-                    duration=metadata["duration"])
-
-        return GenerateResponse(audio=audio_hex)
-
-    except ValueError as e:
-        logger.error("api_generate_validation_error", error=str(e))
-        raise HTTPException(status_code=400, detail=str(e))
-
-    except Exception as e:
-        logger.error("api_generate_error", error=str(e))
-        raise HTTPException(status_code=500, detail=str(e))
+    raise HTTPException(
+        status_code=410,  # Gone
+        detail="This endpoint is deprecated. Use POST /api/v1/tts/jobs instead for async job submission."
+    )
 
 
-@app.post("/generate_multi_speaker", response_model=GenerateResponse, deprecated=True)
+@app.post("/generate_multi_speaker", deprecated=True)
 async def generate_audio_multi_speaker(request: GenerateMultiSpeakerRequest):
     """
     Generate audio from multi-speaker text using voice cloning
 
-    **DEPRECATED**: This endpoint is deprecated in favor of async job pattern.
-    Use POST /api/v1/tts/jobs instead for non-blocking job submission.
+    **DEPRECATED**: This endpoint is deprecated. Use POST /api/v1/tts/jobs instead.
+
+    This endpoint has been removed in DD-F007 Phase 1 to save 7GB VRAM.
+    The API server no longer loads the TTS model - only the worker does.
+
+    Use the async job pattern instead:
+        POST /api/v1/tts/jobs - Submit multi-speaker job
+        GET /api/v1/tts/jobs/{job_id} - Check status
     """
-    if tts_client is None or not tts_client.is_initialized:
-        raise HTTPException(status_code=503, detail="TTS client not initialized")
-
-    try:
-        logger.info("api_generate_multispeaker_request",
-                    text_length=len(request.text),
-                    num_speakers=len(request.voice_files),
-                    voice_files=request.voice_files,
-                    language=request.language)
-
-        # Generate audio with multi-speaker support
-        audio_path, metadata = await tts_client.generate(
-            script=request.text,
-            voice_files=request.voice_files,
-            num_speakers=len(request.voice_files),
-            output_dir="/tmp"
-        )
-
-        # Read audio file
-        with open(audio_path, "rb") as f:
-            audio_data = f.read()
-
-        # Convert to hex for JSON response
-        audio_hex = audio_data.hex()
-
-        logger.info("api_generate_multispeaker_success",
-                    audio_size_bytes=len(audio_data),
-                    duration=metadata["duration"],
-                    num_speakers=len(request.voice_files))
-
-        return GenerateResponse(audio=audio_hex)
-
-    except ValueError as e:
-        logger.error("api_generate_multispeaker_validation_error", error=str(e))
-        raise HTTPException(status_code=400, detail=str(e))
-
-    except Exception as e:
-        logger.error("api_generate_multispeaker_error", error=str(e))
-        raise HTTPException(status_code=500, detail=str(e))
+    raise HTTPException(
+        status_code=410,  # Gone
+        detail="This endpoint is deprecated. Use POST /api/v1/tts/jobs instead for async job submission."
+    )
 
 
 if __name__ == "__main__":
