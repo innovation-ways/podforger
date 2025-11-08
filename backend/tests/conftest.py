@@ -17,7 +17,9 @@ from app.core.database import Base
 import app.models  # noqa: F401
 
 # Test database URL
-TEST_DATABASE_URL = "postgresql+asyncpg://podforger:test@localhost:5433/podforger_test"
+# NOTE: Changed from port 5433 to 5432 and password from 'test' to 'dev_password'
+# to match local PostgreSQL installation
+TEST_DATABASE_URL = "postgresql+asyncpg://podforger:dev_password@localhost:5432/podforger_test"
 
 
 @pytest.fixture(scope="session")

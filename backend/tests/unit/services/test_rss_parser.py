@@ -11,8 +11,10 @@ Tests for RSS feed parsing including:
 
 import pytest
 from datetime import datetime
-from unittest.mock import AsyncMock, MagicMock
-import feedparser
+from unittest.mock import AsyncMock, MagicMock, patch
+
+# NOTE: feedparser is mocked in tests - no need to import it
+# import feedparser  # Commented out - has build issues on Python 3.11+
 
 
 class TestRSSParser:
