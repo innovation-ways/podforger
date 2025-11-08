@@ -52,6 +52,7 @@ export default function SettingsPage() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isPasswordDialogOpen, setIsPasswordDialogOpen] = useState(false);
   const [availableTimezones, setAvailableTimezones] = useState(getTimezonesForCountry(null));
+  const [avatarTimestamp, setAvatarTimestamp] = useState(Date.now()); // For cache busting
 
   // Initialize form data when profile is loaded
   useEffect(() => {
@@ -174,6 +175,8 @@ export default function SettingsPage() {
       toast.success('Avatar uploaded successfully');
       setSelectedFile(null);
       setAvatarPreview(null);
+      // Bust cache to force avatar reload
+      setAvatarTimestamp(Date.now());
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Failed to upload avatar');
     }
@@ -185,6 +188,8 @@ export default function SettingsPage() {
       toast.success('Avatar deleted successfully');
       setAvatarPreview(null);
       setSelectedFile(null);
+      // Bust cache to force avatar reload
+      setAvatarTimestamp(Date.now());
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Failed to delete avatar');
     }
@@ -216,7 +221,11 @@ export default function SettingsPage() {
     );
   }
 
-  const currentAvatarUrl = avatarInfo?.has_avatar ? avatarInfo.avatar_url : null;
+  // Construct full backend URL for avatar with cache busting
+  const backendUrl = process.env.NEXT_PUBLIC_AUTH_URL || 'http://localhost:8000';
+  const currentAvatarUrl = avatarInfo?.has_avatar
+    ? `${backendUrl}${avatarInfo.avatar_url}?t=${avatarTimestamp}`
+    : null;
 
   return (
     <div className="p-8" data-testid="settings-page">
@@ -240,6 +249,11 @@ export default function SettingsPage() {
                     alt="Profile avatar"
                     fill
                     className="object-cover"
+                    unoptimized={true}
+                    onError={(e) => {
+                      // Hide broken image on error
+                      e.currentTarget.style.display = 'none';
+                    }}
                   />
                 ) : (
                   <UserIcon className="w-12 h-12 text-gray-400" />

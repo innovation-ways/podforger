@@ -75,9 +75,10 @@ export async function uploadAvatar(file: File): Promise<AvatarUploadResponse> {
 }
 
 export async function getAvatarUrl(userId: number): Promise<string> {
-  // Return the avatar URL directly
+  // Return the full backend URL for the avatar
   // The backend endpoint returns the image, not JSON
-  return `${USER_ENDPOINTS.AVATAR}?t=${Date.now()}`; // Cache bust
+  const baseUrl = process.env.NEXT_PUBLIC_AUTH_URL || 'http://localhost:8000';
+  return `${baseUrl}${USER_ENDPOINTS.AVATAR}?t=${Date.now()}`; // Cache bust
 }
 
 export async function getAvatarInfo(): Promise<AvatarInfoResponse> {
