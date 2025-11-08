@@ -93,6 +93,12 @@ class TTSJob(Base):
 
     # Relationships
     segment = relationship("EpisodeSegment", back_populates="tts_jobs")
+    assigned_worker = relationship(
+        "TTSWorker",
+        back_populates="current_job",
+        uselist=False,
+        viewonly=True,
+    )
 
     # Constraints
     __table_args__ = (

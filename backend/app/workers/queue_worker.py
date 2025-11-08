@@ -10,15 +10,21 @@ import signal
 import sys
 from typing import Optional, Dict, Callable, Awaitable
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import sessionmaker, configure_mappers
 import structlog
 
 from app.core.config import settings
 from app.services.task_queue_service import TaskQueueService
 from app.models.task_queue import TaskQueue, TaskStatus
 
+# Import ALL models to ensure proper mapper configuration
+import app.models  # noqa: F401
+
 # Import tasks to register them in the task registry
 import app.tasks  # noqa: F401
+
+# Configure SQLAlchemy mappers explicitly
+configure_mappers()
 
 logger = structlog.get_logger(__name__)
 
