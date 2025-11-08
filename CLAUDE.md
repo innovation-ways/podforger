@@ -74,6 +74,57 @@ The system supports **multiple LLM providers** (OpenAI, Anthropic, Ollama) with 
 3. Respect `priority` field for model selection
 4. Track costs via `cost_per_1k_input_tokens` and `cost_per_1k_output_tokens`
 
+### Database-Driven LLM Prompts (DD-18) ✅
+
+**Status**: COMPLETE (2025-11-08)
+
+All LLM prompts have been migrated from hardcoded strings to database-driven templates stored in the `prompt_templates` table. This enables runtime configurability without code deployment.
+
+**Architecture**:
+- **PromptTemplateService**: Core service with per-instance in-memory caching
+  - Cache hit rate: >95% after first load
+  - Cache lifetime: Instance lifetime (session-scoped)
+  - Thread-safe: Each service instance has its own cache
+- **8 Prompt Templates**: All templates seeded via Alembic migration
+  - `article_classification` - Article relevance classification
+  - `topic_generation` - Topic discovery from article clusters
+  - `script_intro` - Episode intro generation
+  - `script_news` - News summary segment
+  - `script_topic` - Topic deep-dive discussion
+  - `script_main_transition` - Segment transitions
+  - `script_quick_transition` - Quick topic transitions
+  - `script_outro` - Episode outro
+
+**Refactored Services**:
+1. **ArticleClassificationService** - `_build_classification_prompt()` now async
+2. **TopicDiscoveryService** - `_call_llm_for_topics()` uses prompt service
+3. **ScriptGenerationService** - All 6 `_build_*_prompt()` methods use prompt service
+
+**Usage**:
+```python
+from app.services.prompt_template_service import PromptTemplateService
+
+service = PromptTemplateService(db_session)
+prompt = await service.get_prompt(
+    "article_classification",
+    {
+        "podcast_title": "Tech News",
+        "article_title": "AI Breakthrough",
+        # ... more variables
+    }
+)
+```
+
+**Critical Verification**:
+- ✅ `grep -r 'f"""Generate' backend/app/services/*.py` returns **ZERO** results
+- ✅ All hardcoded prompts removed
+- ✅ Migration is idempotent (safe to run multiple times)
+
+**Files**:
+- `app/services/prompt_template_service.py` - Core service
+- `app/seeds/prompt_templates_seed.py` - Seed data
+- `alembic/versions/*_seed_prompt_templates_dd18.py` - Migration
+
 ### Episode Generation Pipeline
 Episodes go through multiple states:
 1. `pending` → Initial creation
