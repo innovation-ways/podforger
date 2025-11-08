@@ -556,3 +556,702 @@ class TestTopicDiscoveryService:
         for topic in selected:
             assert topic.status == "active"
             assert "Active" in topic.topic_title
+
+    @pytest.mark.asyncio
+    async def test_llm_fallback_when_no_config(
+        self, db_session: AsyncSession, sample_podcast: Podcast
+    ):
+        """Test fallback to cluster-derived topics when no LLM config available."""
+        service = TopicDiscoveryService(db_session)
+
+        # Create articles without LLM config
+        from app.models.rss import RSSArticle
+
+        article = RSSArticle(
+            article_id=1,
+            source_id=1,
+            title="AI Technology Breakthrough",
+            content="Detailed content about AI" * 50,
+        )
+        classification = RSSArticleClassification(
+            article_id=1,
+            podcast_id=sample_podcast.podcast_id,
+            is_relevant=True,
+            confidence_score=90,
+            status="completed",
+        )
+        db_session.add_all([article, classification])
+        await db_session.commit()
+
+        # Mock LLM selector to return None
+        with patch.object(service.llm_selector, "select_config", return_value=None):
+            topics = await service.discover_topics(
+                podcast_id=sample_podcast.podcast_id,
+                articles=[(article, classification)],
+                target_count=1,
+            )
+
+        # Should fallback to cluster-derived topics
+        assert len(topics) > 0
+        assert topics[0].topic_source == "llm"
+
+    @pytest.mark.asyncio
+    async def test_llm_error_fallback(
+        self, db_session: AsyncSession, sample_podcast: Podcast
+    ):
+        """Test fallback when LLM call fails."""
+        from app.models.rss import RSSArticle
+        from app.models.llm import LLMConfiguration
+
+        service = TopicDiscoveryService(db_session)
+
+        article = RSSArticle(
+            article_id=1,
+            source_id=1,
+            title="Technology News",
+            content="Content about technology",
+        )
+        classification = RSSArticleClassification(
+            article_id=1,
+            podcast_id=sample_podcast.podcast_id,
+            is_relevant=True,
+            confidence_score=85,
+            status="completed",
+        )
+        llm_config = LLMConfiguration(
+            llm_config_id=1,
+            config_name="Test Config",
+            provider_name="ollama",
+            model_name="llama3.2",
+            usage_context="topic_generation",
+        )
+        db_session.add_all([article, classification, llm_config])
+        await db_session.commit()
+
+        # Mock LLM client to raise exception
+        with patch("app.services.topic_discovery_service.OllamaClient") as mock_client:
+            mock_instance = AsyncMock()
+            mock_instance.chat_completion.side_effect = Exception("LLM API error")
+            mock_client.return_value = mock_instance
+
+            topics = await service.discover_topics(
+                podcast_id=sample_podcast.podcast_id,
+                articles=[(article, classification)],
+                target_count=1,
+            )
+
+        # Should fallback to cluster-derived topics
+        assert len(topics) > 0
+
+    @pytest.mark.asyncio
+    async def test_create_ollama_client_for_topics(
+        self, db_session: AsyncSession, sample_podcast: Podcast
+    ):
+        """Test Ollama client creation for topic generation."""
+        from app.models.rss import RSSArticle
+        from app.models.llm import LLMConfiguration
+
+        service = TopicDiscoveryService(db_session)
+
+        article = RSSArticle(
+            article_id=1,
+            source_id=1,
+            title="AI News",
+            content="Content about AI",
+        )
+        classification = RSSArticleClassification(
+            article_id=1,
+            podcast_id=sample_podcast.podcast_id,
+            is_relevant=True,
+            confidence_score=90,
+            status="completed",
+        )
+        llm_config = LLMConfiguration(
+            llm_config_id=1,
+            config_name="Ollama Config",
+            provider_name="ollama",
+            model_name="llama3.2",
+            usage_context="topic_generation",
+        )
+        db_session.add_all([article, classification, llm_config])
+        await db_session.commit()
+
+        mock_llm_response = {
+            "content": '{"title": "AI Innovation", "description": "Latest AI advances"}',
+            "tokens_input": 500,
+            "tokens_output": 100,
+        }
+
+        with patch("app.services.topic_discovery_service.OllamaClient") as mock_ollama:
+            mock_instance = AsyncMock()
+            mock_instance.chat_completion.return_value = mock_llm_response
+            mock_ollama.return_value = mock_instance
+
+            topics = await service.discover_topics(
+                podcast_id=sample_podcast.podcast_id,
+                articles=[(article, classification)],
+                target_count=1,
+            )
+
+            assert len(topics) > 0
+            mock_ollama.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_create_openai_client_for_topics(
+        self, db_session: AsyncSession, sample_podcast: Podcast
+    ):
+        """Test OpenAI client creation for topic generation."""
+        from app.models.rss import RSSArticle
+        from app.models.llm import LLMConfiguration
+
+        service = TopicDiscoveryService(db_session)
+
+        article = RSSArticle(
+            article_id=1,
+            source_id=1,
+            title="Tech News",
+            content="Content",
+        )
+        classification = RSSArticleClassification(
+            article_id=1,
+            podcast_id=sample_podcast.podcast_id,
+            is_relevant=True,
+            confidence_score=90,
+            status="completed",
+        )
+        llm_config = LLMConfiguration(
+            llm_config_id=1,
+            config_name="OpenAI Config",
+            provider_name="openai",
+            model_name="gpt-4o-mini",
+            usage_context="topic_generation",
+        )
+        db_session.add_all([article, classification, llm_config])
+        await db_session.commit()
+
+        mock_llm_response = {
+            "content": '{"title": "Technology Trends", "description": "Latest tech trends"}',
+            "tokens_input": 500,
+            "tokens_output": 100,
+        }
+
+        with patch("app.services.topic_discovery_service.OpenAIClient") as mock_openai:
+            mock_instance = AsyncMock()
+            mock_instance.chat_completion.return_value = mock_llm_response
+            mock_openai.return_value = mock_instance
+
+            topics = await service.discover_topics(
+                podcast_id=sample_podcast.podcast_id,
+                articles=[(article, classification)],
+                target_count=1,
+            )
+
+            assert len(topics) > 0
+            mock_openai.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_create_anthropic_client_for_topics(
+        self, db_session: AsyncSession, sample_podcast: Podcast
+    ):
+        """Test Anthropic client creation for topic generation."""
+        from app.models.rss import RSSArticle
+        from app.models.llm import LLMConfiguration
+
+        service = TopicDiscoveryService(db_session)
+
+        article = RSSArticle(
+            article_id=1,
+            source_id=1,
+            title="Science Update",
+            content="Scientific content",
+        )
+        classification = RSSArticleClassification(
+            article_id=1,
+            podcast_id=sample_podcast.podcast_id,
+            is_relevant=True,
+            confidence_score=95,
+            status="completed",
+        )
+        llm_config = LLMConfiguration(
+            llm_config_id=1,
+            config_name="Anthropic Config",
+            provider_name="anthropic",
+            model_name="claude-3-haiku",
+            usage_context="topic_generation",
+        )
+        db_session.add_all([article, classification, llm_config])
+        await db_session.commit()
+
+        mock_llm_response = {
+            "content": '{"title": "Scientific Breakthroughs", "description": "Latest science news"}',
+            "tokens_input": 500,
+            "tokens_output": 100,
+        }
+
+        with patch("app.services.topic_discovery_service.AnthropicClient") as mock_anthropic:
+            mock_instance = AsyncMock()
+            mock_instance.chat_completion.return_value = mock_llm_response
+            mock_anthropic.return_value = mock_instance
+
+            topics = await service.discover_topics(
+                podcast_id=sample_podcast.podcast_id,
+                articles=[(article, classification)],
+                target_count=1,
+            )
+
+            assert len(topics) > 0
+            mock_anthropic.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_unsupported_llm_provider_error(
+        self, db_session: AsyncSession, sample_podcast: Podcast
+    ):
+        """Test error handling for unsupported LLM provider."""
+        from app.models.rss import RSSArticle
+        from app.models.llm import LLMConfiguration
+
+        service = TopicDiscoveryService(db_session)
+
+        article = RSSArticle(
+            article_id=1,
+            source_id=1,
+            title="News Article",
+            content="Content",
+        )
+        classification = RSSArticleClassification(
+            article_id=1,
+            podcast_id=sample_podcast.podcast_id,
+            is_relevant=True,
+            confidence_score=85,
+            status="completed",
+        )
+        llm_config = LLMConfiguration(
+            llm_config_id=1,
+            config_name="Unknown Config",
+            provider_name="unknown_provider",
+            model_name="unknown-model",
+            usage_context="topic_generation",
+        )
+        db_session.add_all([article, classification, llm_config])
+        await db_session.commit()
+
+        # Should handle error and fallback
+        topics = await service.discover_topics(
+            podcast_id=sample_podcast.podcast_id,
+            articles=[(article, classification)],
+            target_count=1,
+        )
+
+        # Should fallback to cluster-derived topics
+        assert len(topics) > 0
+
+    @pytest.mark.asyncio
+    async def test_invalid_json_response_from_llm(
+        self, db_session: AsyncSession, sample_podcast: Podcast
+    ):
+        """Test handling of invalid JSON response from LLM."""
+        from app.models.rss import RSSArticle
+        from app.models.llm import LLMConfiguration
+
+        service = TopicDiscoveryService(db_session)
+
+        article = RSSArticle(
+            article_id=1,
+            source_id=1,
+            title="Article Title",
+            content="Article content",
+        )
+        classification = RSSArticleClassification(
+            article_id=1,
+            podcast_id=sample_podcast.podcast_id,
+            is_relevant=True,
+            confidence_score=90,
+            status="completed",
+        )
+        llm_config = LLMConfiguration(
+            llm_config_id=1,
+            config_name="Test Config",
+            provider_name="ollama",
+            model_name="llama3.2",
+            usage_context="topic_generation",
+        )
+        db_session.add_all([article, classification, llm_config])
+        await db_session.commit()
+
+        # Mock LLM to return invalid JSON
+        with patch("app.services.topic_discovery_service.OllamaClient") as mock_client:
+            mock_instance = AsyncMock()
+            mock_instance.chat_completion.return_value = {
+                "content": "This is not valid JSON",
+                "tokens_input": 100,
+                "tokens_output": 50,
+            }
+            mock_client.return_value = mock_instance
+
+            topics = await service.discover_topics(
+                podcast_id=sample_podcast.podcast_id,
+                articles=[(article, classification)],
+                target_count=1,
+            )
+
+        # Should fallback to cluster-derived topics
+        assert len(topics) > 0
+
+    @pytest.mark.asyncio
+    async def test_duplicate_detection_case_insensitive(
+        self, db_session: AsyncSession, sample_podcast: Podcast
+    ):
+        """Test case-insensitive duplicate detection."""
+        service = TopicDiscoveryService(db_session)
+
+        # Create existing topic
+        existing = Topic(
+            podcast_id=sample_podcast.podcast_id,
+            topic_title="AI Machine Learning",
+            topic_description="About AI and ML",
+            topic_source="llm",
+            status="active",
+        )
+        db_session.add(existing)
+        await db_session.commit()
+
+        # Test with different case
+        is_duplicate = await service.is_duplicate_topic(
+            podcast_id=sample_podcast.podcast_id,
+            title="ai machine learning",  # lowercase
+            similarity_threshold=0.8,
+        )
+
+        assert is_duplicate is True
+
+    @pytest.mark.asyncio
+    async def test_duplicate_detection_with_punctuation(
+        self, db_session: AsyncSession, sample_podcast: Podcast
+    ):
+        """Test duplicate detection removes punctuation."""
+        service = TopicDiscoveryService(db_session)
+
+        # Create existing topic
+        existing = Topic(
+            podcast_id=sample_podcast.podcast_id,
+            topic_title="AI & Machine Learning",
+            topic_description="About AI and ML",
+            topic_source="llm",
+            status="active",
+        )
+        db_session.add(existing)
+        await db_session.commit()
+
+        # Test with different punctuation
+        is_duplicate = await service.is_duplicate_topic(
+            podcast_id=sample_podcast.podcast_id,
+            title="AI, Machine Learning!",
+            similarity_threshold=0.8,
+        )
+
+        assert is_duplicate is True
+
+    @pytest.mark.asyncio
+    async def test_duplicate_detection_with_plurals(
+        self, db_session: AsyncSession, sample_podcast: Podcast
+    ):
+        """Test duplicate detection handles singular/plural forms."""
+        service = TopicDiscoveryService(db_session)
+
+        # Create existing topic
+        existing = Topic(
+            podcast_id=sample_podcast.podcast_id,
+            topic_title="Technology Trends",
+            topic_description="Tech trends",
+            topic_source="llm",
+            status="active",
+        )
+        db_session.add(existing)
+        await db_session.commit()
+
+        # Test with singular form
+        is_duplicate = await service.is_duplicate_topic(
+            podcast_id=sample_podcast.podcast_id,
+            title="Technology Trend",  # singular
+            similarity_threshold=0.8,
+        )
+
+        assert is_duplicate is True
+
+    @pytest.mark.asyncio
+    async def test_discover_topics_exceeding_target_count(
+        self, db_session: AsyncSession, sample_podcast: Podcast
+    ):
+        """Test discovery doesn't exceed target count even with many articles."""
+        from app.models.rss import RSSArticle
+
+        service = TopicDiscoveryService(db_session)
+
+        # Create 10 articles
+        articles = []
+        for i in range(10):
+            article = RSSArticle(
+                article_id=i+1,
+                source_id=1,
+                title=f"Article {i}",
+                content=f"Content about topic {i}",
+            )
+            classification = RSSArticleClassification(
+                article_id=i+1,
+                podcast_id=sample_podcast.podcast_id,
+                is_relevant=True,
+                confidence_score=85,
+                status="completed",
+            )
+            db_session.add_all([article, classification])
+            articles.append((article, classification))
+
+        await db_session.commit()
+
+        # Request only 3 topics
+        topics = await service.discover_topics(
+            podcast_id=sample_podcast.podcast_id,
+            articles=articles,
+            target_count=3,
+        )
+
+        # Should not exceed target
+        assert len(topics) <= 3
+
+    @pytest.mark.asyncio
+    async def test_topic_source_article_count_tracking(
+        self, db_session: AsyncSession, sample_podcast: Podcast
+    ):
+        """Test that source_article_count is correctly tracked."""
+        from app.models.rss import RSSArticle
+
+        service = TopicDiscoveryService(db_session)
+
+        article = RSSArticle(
+            article_id=1,
+            source_id=1,
+            title="Multi-article Topic",
+            content="Content",
+        )
+        classification = RSSArticleClassification(
+            article_id=1,
+            podcast_id=sample_podcast.podcast_id,
+            is_relevant=True,
+            confidence_score=90,
+            status="completed",
+        )
+        db_session.add_all([article, classification])
+        await db_session.commit()
+
+        topics = await service.discover_topics(
+            podcast_id=sample_podcast.podcast_id,
+            articles=[(article, classification)],
+            target_count=1,
+        )
+
+        assert len(topics) > 0
+        assert topics[0].source_article_count > 0
+
+    @pytest.mark.asyncio
+    async def test_topic_relevance_score_default(
+        self, db_session: AsyncSession, sample_podcast: Podcast
+    ):
+        """Test that topics get default relevance score."""
+        from app.models.rss import RSSArticle
+
+        service = TopicDiscoveryService(db_session)
+
+        article = RSSArticle(
+            article_id=1,
+            source_id=1,
+            title="Article",
+            content="Content",
+        )
+        classification = RSSArticleClassification(
+            article_id=1,
+            podcast_id=sample_podcast.podcast_id,
+            is_relevant=True,
+            confidence_score=85,
+            status="completed",
+        )
+        db_session.add_all([article, classification])
+        await db_session.commit()
+
+        topics = await service.discover_topics(
+            podcast_id=sample_podcast.podcast_id,
+            articles=[(article, classification)],
+            target_count=1,
+        )
+
+        assert len(topics) > 0
+        assert topics[0].relevance_score == 75  # Default from service
+
+    @pytest.mark.asyncio
+    async def test_cluster_multiple_articles_with_similar_titles(
+        self, db_session: AsyncSession
+    ):
+        """Test clustering groups similar articles together."""
+        from app.models.rss import RSSArticle
+
+        service = TopicDiscoveryService(db_session)
+
+        # Create articles with similar themes
+        articles_data = [
+            ("AI Breakthrough in Healthcare", "AI content 1"),
+            ("Machine Learning Healthcare Applications", "AI content 2"),
+            ("Climate Change Report", "Climate content"),
+            ("Global Warming Update", "Climate content 2"),
+        ]
+
+        articles = []
+        for i, (title, content) in enumerate(articles_data):
+            article = RSSArticle(
+                article_id=i+1,
+                source_id=1,
+                title=title,
+                content=content,
+            )
+            classification = RSSArticleClassification(
+                article_id=i+1,
+                podcast_id=1,
+                is_relevant=True,
+                confidence_score=90,
+                status="completed",
+            )
+            articles.append((article, classification))
+
+        clusters = await service.cluster_topics(articles)
+
+        # Should create clusters (implementation may vary)
+        assert len(clusters) > 0
+        assert all("cluster_key" in c for c in clusters)
+
+    @pytest.mark.asyncio
+    async def test_select_topics_when_insufficient_available(
+        self, db_session: AsyncSession, sample_podcast: Podcast, sample_episode: Episode
+    ):
+        """Test topic selection when fewer topics available than requested."""
+        service = TopicDiscoveryService(db_session)
+
+        # Create only 2 topics
+        for i in range(2):
+            topic = Topic(
+                podcast_id=sample_podcast.podcast_id,
+                topic_title=f"Topic {i}",
+                topic_description=f"Description {i}",
+                topic_source="llm",
+                status="active",
+                is_used=False,
+            )
+            db_session.add(topic)
+
+        await db_session.commit()
+
+        # Request 5 topics
+        selected = await service.select_topics_for_episode(
+            podcast_id=sample_podcast.podcast_id,
+            episode_id=sample_episode.episode_id,
+            target_count=5,
+        )
+
+        # Should return all available (2)
+        assert len(selected) == 2
+
+    @pytest.mark.asyncio
+    async def test_langfuse_trace_creation(
+        self, db_session: AsyncSession, sample_podcast: Podcast
+    ):
+        """Test that Langfuse trace is created for topic discovery."""
+        from app.models.rss import RSSArticle
+
+        service = TopicDiscoveryService(db_session)
+
+        article = RSSArticle(
+            article_id=1,
+            source_id=1,
+            title="Article",
+            content="Content",
+        )
+        classification = RSSArticleClassification(
+            article_id=1,
+            podcast_id=sample_podcast.podcast_id,
+            is_relevant=True,
+            confidence_score=90,
+            status="completed",
+        )
+        db_session.add_all([article, classification])
+        await db_session.commit()
+
+        # Mock langfuse_client
+        with patch("app.services.topic_discovery_service.langfuse_client") as mock_langfuse:
+            mock_langfuse.create_trace.return_value = Mock(id="trace-test")
+
+            topics = await service.discover_topics(
+                podcast_id=sample_podcast.podcast_id,
+                articles=[(article, classification)],
+                target_count=1,
+            )
+
+            # Verify trace was created
+            mock_langfuse.create_trace.assert_called_once()
+            call_kwargs = mock_langfuse.create_trace.call_args[1]
+            assert call_kwargs["name"] == "topic_discovery"
+            assert call_kwargs["metadata"]["podcast_id"] == sample_podcast.podcast_id
+
+    @pytest.mark.asyncio
+    async def test_topic_title_from_llm_response(
+        self, db_session: AsyncSession, sample_podcast: Podcast
+    ):
+        """Test that topic title and description come from LLM when available."""
+        from app.models.rss import RSSArticle
+        from app.models.llm import LLMConfiguration
+
+        service = TopicDiscoveryService(db_session)
+
+        article = RSSArticle(
+            article_id=1,
+            source_id=1,
+            title="Tech Article",
+            content="Technology content",
+        )
+        classification = RSSArticleClassification(
+            article_id=1,
+            podcast_id=sample_podcast.podcast_id,
+            is_relevant=True,
+            confidence_score=90,
+            status="completed",
+        )
+        llm_config = LLMConfiguration(
+            llm_config_id=1,
+            config_name="Test Config",
+            provider_name="ollama",
+            model_name="llama3.2",
+            usage_context="topic_generation",
+        )
+        db_session.add_all([article, classification, llm_config])
+        await db_session.commit()
+
+        custom_title = "AI Revolution in Technology"
+        custom_description = "Exploring the impact of AI on modern tech"
+
+        mock_llm_response = {
+            "content": f'{{"title": "{custom_title}", "description": "{custom_description}"}}',
+            "tokens_input": 500,
+            "tokens_output": 100,
+        }
+
+        with patch("app.services.topic_discovery_service.OllamaClient") as mock_client:
+            mock_instance = AsyncMock()
+            mock_instance.chat_completion.return_value = mock_llm_response
+            mock_client.return_value = mock_instance
+
+            topics = await service.discover_topics(
+                podcast_id=sample_podcast.podcast_id,
+                articles=[(article, classification)],
+                target_count=1,
+            )
+
+            assert len(topics) > 0
+            # Should use LLM-generated title and description
+            assert topics[0].topic_title == custom_title
+            assert topics[0].topic_description == custom_description

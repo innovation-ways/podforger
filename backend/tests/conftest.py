@@ -81,13 +81,13 @@ async def session() -> AsyncGenerator[AsyncSession, None]:
 
 # Authentication test fixtures
 from httpx import AsyncClient
-from app.main import app
 from app.core.database import get_db
 
 
 @pytest_asyncio.fixture
 async def client(session: AsyncSession) -> AsyncGenerator[AsyncClient, None]:
     """HTTP client for API testing with test database override."""
+    from app.main import app  # Import only when fixture is used
     from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession as AS
     from sqlalchemy.pool import NullPool
 
@@ -630,12 +630,45 @@ async def sample_topic(session: AsyncSession, sample_podcast):
 @pytest.fixture(autouse=True)
 def clear_task_registry():
     """Clear task registry before each test to avoid registration conflicts."""
-    from app.tasks.registry import clear_registry
+    try:
+        from app.tasks.registry import clear_registry
 
-    # Clear before test
-    clear_registry()
+        # Clear before test
+        clear_registry()
 
-    yield
+        yield
 
-    # Clear after test
-    clear_registry()
+        # Clear after test
+        clear_registry()
+    except ImportError:
+        # Registry module not available, skip clearing
+        yield
+    finally:
+        # Clear after test
+        clear_registry()
+
+
+# Admin API Testing Fixtures (DD-F009)
+
+@pytest_asyncio.fixture
+async def client_admin(client: AsyncClient, admin_token: str):
+    """
+    Authenticated admin client for admin API testing.
+
+    Returns AsyncClient with admin JWT token in Authorization header.
+    Use this for testing admin-only endpoints.
+    """
+    client.headers["Authorization"] = f"Bearer {admin_token}"
+    return client
+
+
+@pytest_asyncio.fixture
+async def client_user(client: AsyncClient, user_token: str):
+    """
+    Authenticated regular user client for admin API testing.
+
+    Returns AsyncClient with regular user JWT token in Authorization header.
+    Use this for testing authorization (403 responses).
+    """
+    client.headers["Authorization"] = f"Bearer {user_token}"
+    return client
