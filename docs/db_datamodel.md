@@ -2,17 +2,17 @@
 
 **Purpose**: Central source of truth for all database objects in the PodForger system.
 
-**Last Updated**: 2025-11-06
-**Status**: ✅ Aligned with Alembic migrations (revision: ddf004_wizard_tables - DD-F004 Podcast Wizard)
+**Last Updated**: 2025-11-08
+**Status**: ✅ Aligned with Alembic migrations (revision: ddf007_phase3_provider_config - DD-F007 TTS Enhancement Phases 1-3)
 
-**Table Count**: 41 tables (excluding alembic_version) across 7 categories:
+**Table Count**: 42 tables (excluding alembic_version) across 7 categories:
 - Core Platform: 8 tables (podcasts, casters, casters_ref, content_areas, podcast_content_areas, content_area_rss_sources, scheduled_episodes, scheduled_tasks)
 - Configuration: 1 table (podforger_config)
 - Authentication & User Management: 5 tables (users, user_preferences, user_sessions, user_api_keys, user_roles)
 - Task Processing & Queue: 2 tables
 - Audit & Security: 3 tables
 - RSS & Content: 5 tables
-- Episodes & Audio: 9 tables
+- Episodes & Audio: 10 tables (includes tts_workers for DD-F007 Phase 2)
 - LLM & Classification: 5 tables
 - Topics & Research: 3 tables
 
@@ -50,6 +50,9 @@
 | segment_mix             | JSONB                    | YES      | NULL              | Episode segment configuration (DD-F004)     |
 | episode_frequency       | VARCHAR(20)              | NO       | 'manual'          | Frequency: daily/weekly/weekly_custom/monthly/manual |
 | publication_schedule    | JSONB                    | YES      | NULL              | Publication schedule config (DD-F004)       |
+| tts_provider            | VARCHAR(50)              | NO       | 'vibevoice'       | **[DD-F007 Phase 3]** TTS provider name     |
+| tts_model_version       | VARCHAR(50)              | YES      | NULL              | **[DD-F007 Phase 3]** TTS model version (e.g., "7b") |
+| tts_provider_config     | JSONB                    | YES      | NULL              | **[DD-F007 Phase 3]** Provider-specific config |
 | topic_focus             | TEXT                     | YES      | NULL              | Topic focus description (free text)         |
 | eligible_host_casters   | INTEGER[]                | YES      | NULL              | Array of caster IDs for hosts               |
 | eligible_guest_casters  | INTEGER[]                | YES      | NULL              | Array of caster IDs for guests              |
@@ -66,6 +69,7 @@
 
 **Constraints**:
 - CHECK: `ck_podcasts_episode_frequency` - episode_frequency IN ('daily', 'weekly', 'weekly_custom', 'monthly', 'manual')
+- CHECK: `check_tts_provider` - tts_provider IN ('vibevoice', 'elevenlabs', 'openai', 'azure', 'custom') **[DD-F007 Phase 3]**
 
 **Foreign Keys**:
 - user_id → users(user_id) ON DELETE CASCADE
@@ -468,6 +472,10 @@
 | error_details                | JSONB                    | YES      | NULL              | Detailed error information                     |
 | retry_count                  | INTEGER                  | NO       | 0                 | Number of retry attempts                       |
 | max_retries                  | INTEGER                  | NO       | 3                 | Maximum retry attempts allowed                 |
+| progress_percent             | INTEGER                  | NO       | 0                 | **[DD-F007 Phase 2]** Progress tracking (0-100)|
+| priority                     | INTEGER                  | NO       | 5                 | **[DD-F007 Phase 2]** Job priority (1=highest, 10=lowest) |
+| validation_attempts          | INTEGER                  | NO       | 0                 | **[DD-F007 Phase 2]** Audio validation retry count |
+| worker_id                    | VARCHAR(100) (FK)        | YES      | NULL              | **[DD-F007 Phase 2]** Assigned worker ID       |
 | submitted_at                 | TIMESTAMP WITH TIME ZONE | NO       | now()             | Job submission timestamp                       |
 | started_at                   | TIMESTAMP WITH TIME ZONE | YES      | NULL              | Processing start timestamp                     |
 | completed_at                 | TIMESTAMP WITH TIME ZONE | YES      | NULL              | Completion timestamp                           |
@@ -480,15 +488,19 @@
 - INDEX: `idx_tts_jobs_status` on (status) - Query jobs by status
 - INDEX: `idx_tts_jobs_segment_id` on (segment_id) - Lookup jobs by segment
 - INDEX: `idx_tts_jobs_submitted_at` on (submitted_at) - Time-based queries
+- INDEX: `idx_tts_jobs_priority_queue` on (status, priority, submitted_at) WHERE status='pending' **[DD-F007 Phase 2]** - Priority-based job polling
 
 **Constraints**:
 - CHECK: `tts_jobs_status_check` - status IN ('pending', 'processing', 'completed', 'failed')
 - CHECK: `tts_jobs_num_speakers_check` - num_speakers >= 1 AND num_speakers <= 4
 - CHECK: `tts_jobs_retry_count_check` - retry_count >= 0
 - CHECK: `tts_jobs_max_retries_check` - max_retries >= 0
+- CHECK: `check_progress_percent` - progress_percent >= 0 AND progress_percent <= 100 **[DD-F007 Phase 2]**
+- CHECK: `check_priority` - priority >= 1 AND priority <= 10 **[DD-F007 Phase 2]**
 
 **Foreign Keys**:
 - segment_id → episode_segments(segment_id) ON DELETE CASCADE
+- worker_id → tts_workers(worker_id) ON DELETE SET NULL **[DD-F007 Phase 2]**
 
 **Triggers**:
 - `update_tts_jobs_updated_at` - Auto-update updated_at timestamp on UPDATE
@@ -508,6 +520,58 @@ pending → processing → completed
 - Audio files written to shared storage (/output directory or MinIO)
 - Replaces synchronous HTTP blocking pattern (30-90s connections)
 - Job lifecycle fully tracked with timestamps and metrics
+- **[DD-F007 Phase 2]** Priority queue enables urgent jobs to jump ahead of background jobs
+- **[DD-F007 Phase 2]** Validation retry mechanism with validation_attempts tracking
+
+---
+
+#### Table: `tts_workers`
+- **Type**: Table
+- **Description**: **[DD-F007 Phase 2]** TTS worker registration and health monitoring
+
+**Fields**:
+| Field                  | Type                     | Nullable | Default           | Description                                |
+|------------------------|--------------------------|----------|-------------------|--------------------------------------------|
+| worker_id              | VARCHAR(100) (PK)        | NO       | -                 | Unique worker identifier                   |
+| status                 | VARCHAR(50)              | NO       | 'idle'            | Worker status (idle/processing/offline/error) |
+| current_job_id         | INTEGER (FK)             | YES      | NULL              | Currently processing job ID                |
+| last_heartbeat         | TIMESTAMP WITH TIME ZONE | NO       | now()             | Last heartbeat timestamp                   |
+| gpu_memory_used_mb     | INTEGER                  | YES      | NULL              | GPU memory used in MB                      |
+| gpu_memory_total_mb    | INTEGER                  | YES      | NULL              | Total GPU memory in MB                     |
+| jobs_completed         | INTEGER                  | NO       | 0                 | Total completed jobs                       |
+| jobs_failed            | INTEGER                  | NO       | 0                 | Total failed jobs                          |
+| registered_at          | TIMESTAMP WITH TIME ZONE | NO       | now()             | Worker registration timestamp              |
+| updated_at             | TIMESTAMP WITH TIME ZONE | NO       | now()             | Last update timestamp                      |
+
+**Indexes**:
+- PRIMARY KEY: `pk_tts_workers` on (worker_id)
+- INDEX: `idx_tts_workers_status_heartbeat` on (status, last_heartbeat) - Worker health monitoring
+
+**Constraints**:
+- CHECK: `check_worker_status` - status IN ('idle', 'processing', 'offline', 'error')
+
+**Foreign Keys**:
+- current_job_id → tts_jobs(job_id) ON DELETE SET NULL
+
+**Referenced By**:
+- `tts_jobs` (worker_id)
+
+**Worker Status States**:
+```
+idle → processing → idle
+idle → error → idle (after restart)
+idle/processing/error → offline (on shutdown or heartbeat timeout)
+```
+
+**Notes**:
+- **[DD-F007 Phase 2]** Enables distributed TTS worker management
+- Workers send heartbeat every 30 seconds to update last_heartbeat
+- Workers with last_heartbeat > 2 minutes ago are considered offline
+- GPU metrics tracked for resource monitoring and stuck worker detection
+- Performance statistics (jobs_completed, jobs_failed) enable worker health analysis
+- Worker registration happens on startup with status='idle'
+- Worker sets status='processing' when claiming a job, back to 'idle' when done
+- Supports horizontal scaling: multiple workers can process jobs concurrently
 
 ---
 
