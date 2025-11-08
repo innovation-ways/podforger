@@ -28,7 +28,7 @@ export const AdminDashboard: React.FC = () => {
   const fetchDashboardStats = async () => {
     try {
       setLoading(true);
-      const { data } = await dataProvider.getOne('admin/dashboard/stats', { id: '' });
+      const { data } = await dataProvider.getOne('dashboard/stats', { id: '' });
       setStats(data);
     } catch (error) {
       notify('Failed to load dashboard stats', { type: 'error' });

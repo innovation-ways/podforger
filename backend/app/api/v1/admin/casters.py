@@ -81,12 +81,12 @@ async def list_casters(
     casters = result.scalars().all()
 
     return {
-        "items": [CasterResponse.model_validate(caster) for caster in casters],
+        "items": [CasterResponse.model_validate(caster).model_dump() for caster in casters],
         "total": total,
     }
 
 
-@router.get("/{caster_id}", response_model=CasterResponse)
+@router.get("/{caster_id}", response_model=dict)
 async def get_caster(
     caster_id: int,
     session: AsyncSession = Depends(get_db),
@@ -104,11 +104,11 @@ async def get_caster(
             detail=f"Caster {caster_id} not found"
         )
 
-    return CasterResponse.model_validate(caster)
+    return CasterResponse.model_validate(caster).model_dump()
 
 
-@router.post("", status_code=status.HTTP_201_CREATED, response_model=CasterResponse)
-@router.post("/", status_code=status.HTTP_201_CREATED, response_model=CasterResponse)
+@router.post("", status_code=status.HTTP_201_CREATED, response_model=dict)
+@router.post("/", status_code=status.HTTP_201_CREATED, response_model=dict)
 async def create_caster(
     data: CasterCreateRequest,
     session: AsyncSession = Depends(get_db),
@@ -128,10 +128,10 @@ async def create_caster(
         name=caster.caster_name
     )
 
-    return CasterResponse.model_validate(caster)
+    return CasterResponse.model_validate(caster).model_dump()
 
 
-@router.put("/{caster_id}", response_model=CasterResponse)
+@router.put("/{caster_id}", response_model=dict)
 async def update_caster(
     caster_id: int,
     data: CasterUpdateRequest,
@@ -176,7 +176,7 @@ async def update_caster(
         updated_fields=list(update_data.keys())
     )
 
-    return CasterResponse.model_validate(caster)
+    return CasterResponse.model_validate(caster).model_dump()
 
 
 @router.delete("/{caster_id}", status_code=status.HTTP_204_NO_CONTENT)

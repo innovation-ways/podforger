@@ -109,7 +109,7 @@ async def list_podcasts(
     }
 
 
-@router.get("/{podcast_id}", response_model=PodcastResponse)
+@router.get("/{podcast_id}", response_model=dict)
 async def get_podcast(
     podcast_id: int,
     session: AsyncSession = Depends(get_db),
@@ -138,7 +138,7 @@ async def get_podcast(
             status_code=status.HTTP_404_NOT_FOUND, detail=f"Podcast {podcast_id} not found"
         )
 
-    return PodcastResponse.model_validate(podcast)
+    return PodcastResponse.model_validate(podcast).model_dump()
 
 
 # ============================================================================
@@ -146,7 +146,7 @@ async def get_podcast(
 # ============================================================================
 
 
-@router.post("", response_model=PodcastAdminResponse, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=dict, status_code=status.HTTP_201_CREATED)
 async def create_podcast(
     request: PodcastAdminCreateRequest,
     admin: User = Depends(require_admin),
@@ -252,7 +252,7 @@ async def create_podcast(
             title=podcast.title,
         )
 
-        return PodcastAdminResponse.model_validate(podcast)
+        return PodcastAdminResponse.model_validate(podcast).model_dump()
 
     except Exception as e:
         await session.rollback()
@@ -276,7 +276,7 @@ async def create_podcast(
 # ============================================================================
 
 
-@router.put("/{podcast_id}", response_model=PodcastAdminResponse)
+@router.put("/{podcast_id}", response_model=dict)
 async def update_podcast(
     podcast_id: int,
     request: PodcastAdminUpdateRequest,
@@ -395,7 +395,7 @@ async def update_podcast(
 
         logger.info("admin_update_podcast_success", admin_id=admin.id, podcast_id=podcast_id)
 
-        return PodcastAdminResponse.model_validate(podcast)
+        return PodcastAdminResponse.model_validate(podcast).model_dump()
 
     except Exception as e:
         await session.rollback()
@@ -477,7 +477,7 @@ async def delete_podcast(
 
 @router.post(
     "/{podcast_id}/duplicate",
-    response_model=PodcastAdminResponse,
+    response_model=dict,
     status_code=status.HTTP_201_CREATED,
 )
 async def duplicate_podcast(
@@ -587,7 +587,7 @@ async def duplicate_podcast(
             duplicate_id=duplicate.podcast_id,
         )
 
-        return PodcastAdminResponse.model_validate(duplicate)
+        return PodcastAdminResponse.model_validate(duplicate).model_dump()
 
     except Exception as e:
         await session.rollback()

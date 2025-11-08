@@ -137,7 +137,7 @@ async def list_tasks(
             raise
 
 
-@router.get("/task-queue/{task_id}", response_model=TaskQueueResponse)
+@router.get("/task-queue/{task_id}", response_model=dict)
 async def get_task(
     task_id: int,
     session: AsyncSession = Depends(get_db),
@@ -167,7 +167,7 @@ async def get_task(
 
             task_operations.labels(operation_type="get", success="true").inc()
 
-            return TaskQueueResponse.model_validate(task)
+            return TaskQueueResponse.model_validate(task).model_dump()
         except HTTPException:
             raise
         except Exception as e:
@@ -365,7 +365,7 @@ async def retry_task(
 
 @router.post(
     "/scheduled-tasks",
-    response_model=ScheduledTaskResponse,
+    response_model=dict,
     status_code=status.HTTP_201_CREATED,
 )
 async def create_scheduled_task(
@@ -434,7 +434,7 @@ async def create_scheduled_task(
 
             scheduled_task_operations.labels(operation_type="create", success="true").inc()
 
-            return ScheduledTaskResponse.model_validate(scheduled_task)
+            return ScheduledTaskResponse.model_validate(scheduled_task).model_dump()
         except HTTPException:
             raise
         except Exception as e:
@@ -494,7 +494,7 @@ async def list_scheduled_tasks(
             raise
 
 
-@router.get("/scheduled-tasks/{schedule_id}", response_model=ScheduledTaskResponse)
+@router.get("/scheduled-tasks/{schedule_id}", response_model=dict)
 async def get_scheduled_task(
     schedule_id: int,
     session: AsyncSession = Depends(get_db),
@@ -526,7 +526,7 @@ async def get_scheduled_task(
 
             scheduled_task_operations.labels(operation_type="get", success="true").inc()
 
-            return ScheduledTaskResponse.model_validate(task)
+            return ScheduledTaskResponse.model_validate(task).model_dump()
         except HTTPException:
             raise
         except Exception as e:
@@ -535,7 +535,7 @@ async def get_scheduled_task(
             raise
 
 
-@router.put("/scheduled-tasks/{schedule_id}", response_model=ScheduledTaskResponse)
+@router.put("/scheduled-tasks/{schedule_id}", response_model=dict)
 async def update_scheduled_task(
     schedule_id: int,
     request: ScheduledTaskUpdateRequest,
@@ -609,7 +609,7 @@ async def update_scheduled_task(
 
             scheduled_task_operations.labels(operation_type="update", success="true").inc()
 
-            return ScheduledTaskResponse.model_validate(task)
+            return ScheduledTaskResponse.model_validate(task).model_dump()
         except HTTPException:
             raise
         except Exception as e:

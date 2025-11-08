@@ -69,12 +69,12 @@ async def list_llm_configs(
     configs = result.scalars().all()
 
     return {
-        "items": [LLMConfigResponse.model_validate(config) for config in configs],
+        "items": [LLMConfigResponse.model_validate(config).model_dump() for config in configs],
         "total": total,
     }
 
 
-@router.get("/{config_id}", response_model=LLMConfigResponse)
+@router.get("/{config_id}", response_model=dict)
 async def get_llm_config(
     config_id: int,
     session: AsyncSession = Depends(get_db),
@@ -92,11 +92,11 @@ async def get_llm_config(
             detail=f"LLM Configuration {config_id} not found"
         )
 
-    return LLMConfigResponse.model_validate(config)
+    return LLMConfigResponse.model_validate(config).model_dump()
 
 
-@router.post("", status_code=status.HTTP_201_CREATED, response_model=LLMConfigResponse)
-@router.post("/", status_code=status.HTTP_201_CREATED, response_model=LLMConfigResponse)
+@router.post("", status_code=status.HTTP_201_CREATED, response_model=dict)
+@router.post("/", status_code=status.HTTP_201_CREATED, response_model=dict)
 async def create_llm_config(
     data: LLMConfigCreate,
     session: AsyncSession = Depends(get_db),
@@ -117,10 +117,10 @@ async def create_llm_config(
         model=config.model_name
     )
 
-    return LLMConfigResponse.model_validate(config)
+    return LLMConfigResponse.model_validate(config).model_dump()
 
 
-@router.put("/{config_id}", response_model=LLMConfigResponse)
+@router.put("/{config_id}", response_model=dict)
 async def update_llm_config(
     config_id: int,
     data: LLMConfigUpdate,
@@ -153,7 +153,7 @@ async def update_llm_config(
         admin_id=admin.id
     )
 
-    return LLMConfigResponse.model_validate(config)
+    return LLMConfigResponse.model_validate(config).model_dump()
 
 
 @router.delete("/{config_id}", status_code=status.HTTP_204_NO_CONTENT)

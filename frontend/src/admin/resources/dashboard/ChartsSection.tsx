@@ -46,9 +46,9 @@ const ChartsSection: React.FC = () => {
     try {
       setLoading(true);
       const [trendsRes, breakdownRes, growthRes] = await Promise.all([
-        dataProvider.getOne('admin/dashboard/charts/episode-trends', { id: '30' }),
-        dataProvider.getOne('admin/dashboard/charts/task-breakdown', { id: '' }),
-        dataProvider.getOne('admin/dashboard/charts/user-growth', { id: '30' }),
+        dataProvider.getOne('dashboard/charts/episode-trends', { id: '30' }),
+        dataProvider.getOne('dashboard/charts/task-breakdown', { id: '' }),
+        dataProvider.getOne('dashboard/charts/user-growth', { id: '30' }),
       ]);
 
       setEpisodeTrends(trendsRes.data.data || []);

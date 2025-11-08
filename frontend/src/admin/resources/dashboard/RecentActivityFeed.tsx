@@ -35,7 +35,7 @@ const RecentActivityFeed: React.FC = () => {
     try {
       setLoading(true);
       const offset = (page - 1) * limit;
-      const { data } = await dataProvider.getList('admin/dashboard/activity', {
+      const { data } = await dataProvider.getList('dashboard/activity', {
         pagination: { page, perPage: limit },
         filter: {},
         sort: { field: 'created_at', order: 'DESC' },

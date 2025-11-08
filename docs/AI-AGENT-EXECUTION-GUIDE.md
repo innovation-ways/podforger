@@ -50,7 +50,7 @@ This guide provides step-by-step instructions for executing AI developer and cod
 
 Verify all documentation exists:
 
-```bash
+bash
 # Design documents
 ls -l docs/design/DD-F009-API-Admin-Endpoints-TDD.md
 ls -l docs/design/DD-F010-API-User-Endpoints-TDD.md
@@ -71,11 +71,11 @@ ls -l docs/prompts/DD-F010-Code-Review-Prompt.md
 ls -l docs/prompts/DD-F011-Code-Review-Prompt.md
 ls -l docs/prompts/DD-F012-Code-Review-Prompt.md
 ls -l docs/prompts/DD-F013-Code-Review-Prompt.md
-```
+
 
 ### Test Infrastructure Ready
 
-```bash
+bash
 # Verify test environment
 cd /mnt/c/dev/podforger/backend
 source .venv/bin/activate
@@ -87,13 +87,13 @@ docker ps | grep postgres
 # Verify current coverage baseline
 pytest --cov=app --cov-report=term-missing
 # Should show ~38.46% overall coverage
-```
+
 
 ### Create Reports Directory
 
-```bash
+bash
 mkdir -p docs/reports
-```
+
 
 ---
 
@@ -108,7 +108,7 @@ mkdir -p docs/reports
 
 **Prompt to AI Developer:**
 
-```
+
 You are implementing comprehensive test coverage for API Admin Endpoints as specified in DD-F009.
 
 CONTEXT:
@@ -130,15 +130,15 @@ IMPORTANT:
 
 VERIFICATION:
 Run these commands before marking complete:
-```bash
+bash
 pytest tests/integration/api/admin/ -v
 pytest tests/integration/api/admin/ --cov=app/api/v1/admin --cov-report=term-missing
-```
+
 
 Expected output: All 11 files ≥80% coverage, all tests passing.
 
 Begin implementation now.
-```
+
 
 **Expected Duration:** 6-8 hours
 
@@ -146,7 +146,7 @@ Begin implementation now.
 
 **Prompt to AI Code Reviewer:**
 
-```
+
 You are performing a comprehensive code review of the API Admin Endpoints test implementation for DD-F009.
 
 CONTEXT:
@@ -173,7 +173,7 @@ DECISION:
 Make approval decision: APPROVED / APPROVED WITH CHANGES / REJECTED
 
 Begin review now.
-```
+
 
 **Expected Duration:** 1 hour
 
@@ -181,9 +181,9 @@ Begin review now.
 
 **Review the code review report:**
 
-```bash
+
 cat docs/reports/DD-F009-Code-Review-Report.md
-```
+
 
 **Approval Criteria:**
 - ✅ Coverage ≥80% for all 11 files
@@ -205,9 +205,8 @@ cat docs/reports/DD-F009-Code-Review-Report.md
 
 ### Step 1: Execute AI Developer Agent
 
-**Prompt to AI Developer:**
+**Prompt to AI Developer:*
 
-```
 You are implementing comprehensive test coverage for API User Endpoints as specified in DD-F010.
 
 CONTEXT:
@@ -233,12 +232,12 @@ IMPORTANT:
 - DO NOT stop until ALL acceptance criteria are met
 
 VERIFICATION:
-```bash
+
 pytest tests/integration/api/ --cov=app/api/v1 --cov-report=term-missing
-```
+
 
 Begin implementation now.
-```
+
 
 **Expected Duration:** 5-7 hours
 
@@ -246,7 +245,7 @@ Begin implementation now.
 
 **Prompt to AI Code Reviewer:**
 
-```
+
 You are performing a comprehensive code review of the API User Endpoints test implementation for DD-F010.
 
 CONTEXT:
@@ -267,7 +266,7 @@ OUTPUT:
 /mnt/c/dev/podforger/docs/reports/DD-F010-Code-Review-Report.md
 
 Begin review now.
-```
+
 
 **Expected Duration:** 40 minutes
 
@@ -288,7 +287,7 @@ Begin review now.
 
 **Prompt to AI Developer:**
 
-```
+
 You are implementing comprehensive test coverage for the TTS Worker module as specified in DD-F011.
 
 CONTEXT:
@@ -314,12 +313,12 @@ IMPORTANT:
 - Create ALL ~40 unit tests
 
 VERIFICATION:
-```bash
+bash
 pytest tests/unit/workers/test_tts_worker.py --cov=app/workers/tts_worker --cov-report=term-missing
-```
+
 
 Begin implementation now.
-```
+
 
 **Expected Duration:** 4-5 hours
 
@@ -327,7 +326,7 @@ Begin implementation now.
 
 **Prompt to AI Code Reviewer:**
 
-```
+
 You are performing a comprehensive code review of the TTS Worker test implementation for DD-F011.
 
 TASK:
@@ -343,7 +342,7 @@ OUTPUT:
 /mnt/c/dev/podforger/docs/reports/DD-F011-Code-Review-Report.md
 
 Begin review now.
-```
+
 
 **Expected Duration:** 40 minutes
 
@@ -364,7 +363,7 @@ Begin review now.
 
 **Prompt to AI Developer:**
 
-```
+
 You are implementing comprehensive test coverage for the Authentication User Manager as specified in DD-F012.
 
 CONTEXT:
@@ -390,12 +389,12 @@ IMPORTANT:
 - Create ALL ~20 unit tests
 
 VERIFICATION:
-```bash
+bash
 pytest tests/unit/auth/test_user_manager.py --cov=app/auth/user_manager --cov-report=term-missing
-```
+
 
 Begin implementation now.
-```
+
 
 **Expected Duration:** 3-4 hours
 
@@ -403,7 +402,7 @@ Begin implementation now.
 
 **Prompt to AI Code Reviewer:**
 
-```
+
 You are performing a comprehensive code review of the Authentication User Manager test implementation for DD-F012.
 
 TASK:
@@ -420,7 +419,7 @@ OUTPUT:
 /mnt/c/dev/podforger/docs/reports/DD-F012-Code-Review-Report.md
 
 Begin review now.
-```
+
 
 **Expected Duration:** 40 minutes
 
@@ -441,7 +440,7 @@ Begin review now.
 
 **Prompt to AI Developer:**
 
-```
+
 You are implementing comprehensive test coverage for the Service Layer as specified in DD-F013.
 
 CONTEXT:
@@ -469,14 +468,14 @@ IMPORTANT:
 - Follow 5-week phased implementation plan
 
 VERIFICATION:
-```bash
+bash
 pytest tests/unit/services/ --cov=app/services --cov-report=term-missing
-```
+
 
 Expected: All 18 services ≥80%, overall ≥82%
 
 Begin implementation now.
-```
+
 
 **Expected Duration:** 5 weeks (phased)
 
@@ -484,7 +483,7 @@ Begin implementation now.
 
 **Prompt to AI Code Reviewer:**
 
-```
+
 You are performing a comprehensive code review of the Service Layer test implementation for DD-F013.
 
 TASK:
@@ -506,7 +505,7 @@ OUTPUT:
 /mnt/c/dev/podforger/docs/reports/DD-F013-Code-Review-Report.md
 
 Begin review now.
-```
+
 
 **Expected Duration:** 90 minutes
 
@@ -522,17 +521,17 @@ Begin review now.
 
 After all 5 modules complete, verify overall project coverage:
 
-```bash
+bash
 cd /mnt/c/dev/podforger/backend
 pytest --cov=app --cov-report=term-missing --cov-report=html
 
 # Expected output:
 # TOTAL coverage: ≥82%
-```
+
 
 ### Review All Generated Reports
 
-```bash
+bash
 ls -l docs/reports/
 # Should contain:
 # - DD-F009-Code-Review-Report.md
@@ -540,11 +539,11 @@ ls -l docs/reports/
 # - DD-F011-Code-Review-Report.md
 # - DD-F012-Code-Review-Report.md
 # - DD-F013-Code-Review-Report.md
-```
+
 
 ### Final Test Suite Execution
 
-```bash
+bash
 # Run ALL tests
 make test
 
@@ -552,7 +551,7 @@ make test
 # - ~1070 tests total (~1570 existing + ~500 new)
 # - All tests passing
 # - Coverage ≥82%
-```
+
 
 ---
 
@@ -582,17 +581,17 @@ make test
 
 ### If Coverage Target Not Met
 
-```bash
+bash
 # Identify gaps
 pytest --cov=app --cov-report=html
 # Open htmlcov/index.html
 # Find files below 80%
 # Add tests for uncovered lines
-```
+
 
 ### If Tests Are Failing
 
-```bash
+bash
 # Run with verbose output
 pytest -vv --tb=long
 
@@ -600,7 +599,7 @@ pytest -vv --tb=long
 pytest path/to/test_file.py::test_name -vv
 
 # Check logs for details
-```
+
 
 ---
 

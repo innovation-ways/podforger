@@ -17,9 +17,9 @@ export async function apiClient<T>(
   endpoint: string,
   options?: RequestInit
 ): Promise<T> {
-  // Auth and user endpoints go to root URL, others to /api/v1
-  const isRootEndpoint = endpoint.startsWith('/auth') || endpoint.startsWith('/users');
-  const baseUrl = isRootEndpoint ? AUTH_BASE_URL : API_BASE_URL;
+  // Only auth endpoints go to root URL, all others (including /users) go to /api/v1
+  const isAuthEndpoint = endpoint.startsWith('/auth');
+  const baseUrl = isAuthEndpoint ? AUTH_BASE_URL : API_BASE_URL;
   const url = `${baseUrl}${endpoint}`;
 
   try {

@@ -29,7 +29,7 @@ export const authProvider: AuthProvider = {
     const { access_token } = await loginResponse.json();
 
     // Step 2: Fetch user data using the token
-    const userResponse = await fetch(`${authUrl}/users/me`, {
+    const userResponse = await fetch(`${apiUrl}/users/me`, {
       method: 'GET',
       headers: new Headers({
         'Authorization': `Bearer ${access_token}`,
