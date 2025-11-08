@@ -15,9 +15,12 @@ from pathlib import Path
 from typing import Optional
 import structlog
 
-from tts_service.core.vibevoice_client import VibeVoiceClient
+from tts_service.providers.provider_factory import ProviderFactory
+from tts_service.providers.tts_provider import TTSGenerationRequest, TTSGenerationResult
 from tts_service.db.database import Database
 from tts_service.config.settings import get_settings
+from tts_service.worker.progress_tracker import ProgressTracker
+from tts_service.worker.audio_validator import AudioValidator
 
 logger = structlog.get_logger()
 settings = get_settings()
@@ -36,24 +39,28 @@ class TTSJobProcessor:
 
     def __init__(
         self,
-        vibevoice: VibeVoiceClient,
         db: Database,
         output_dir: Path,
         poll_interval_seconds: int = 5,
     ):
         """
-        Initialize TTS job processor.
+        Initialize TTS job processor (DD-F007 Phase 2: with progress + validation).
 
         Args:
-            vibevoice: VibeVoice client for audio generation
-            db: Database connection
+            db: Database connection (for job polling and provider factory)
             output_dir: Output directory for generated audio files
             poll_interval_seconds: Seconds to sleep when no work available
         """
-        self.vibevoice = vibevoice
         self.db = db
         self.output_dir = output_dir
         self.poll_interval_seconds = poll_interval_seconds
+
+        # Progress tracking (DD-F007 Phase 2)
+        self.progress_tracker = ProgressTracker(threshold_percent=5)
+
+        # Audio validation (DD-F007 Phase 2)
+        self.audio_validator = AudioValidator()
+        self.max_validation_attempts = 3
 
         # Ensure output directory exists
         self.output_dir.mkdir(parents=True, exist_ok=True)
@@ -62,7 +69,38 @@ class TTSJobProcessor:
             "tts_job_processor_initialized",
             output_dir=str(output_dir),
             poll_interval_seconds=poll_interval_seconds,
+            progress_tracker_enabled=True,
+            audio_validator_enabled=True,
+            max_validation_attempts=self.max_validation_attempts,
         )
+
+    async def _get_podcast_id(self, segment_id: int) -> int:
+        """
+        Get podcast_id for a given segment_id.
+
+        Args:
+            segment_id: Episode segment ID
+
+        Returns:
+            Podcast ID
+
+        Raises:
+            Exception: If segment not found or query fails
+        """
+        query = """
+            SELECT e.podcast_id
+            FROM episode_segments es
+            JOIN episodes e ON es.episode_id = e.episode_id
+            WHERE es.segment_id = $1
+        """
+
+        async with self.db.pool.acquire() as conn:
+            row = await conn.fetchrow(query, segment_id)
+
+        if not row:
+            raise Exception(f"Segment {segment_id} not found")
+
+        return row["podcast_id"]
 
     async def poll_for_job(self) -> Optional[dict]:
         """
@@ -87,7 +125,7 @@ class TTSJobProcessor:
                     max_retries
                 FROM tts_jobs
                 WHERE status = 'pending'
-                ORDER BY submitted_at ASC
+                ORDER BY priority ASC, submitted_at ASC
                 LIMIT 1
                 FOR UPDATE SKIP LOCKED
             """
@@ -128,7 +166,7 @@ class TTSJobProcessor:
 
     async def process_job(self, job: dict) -> None:
         """
-        Process a single TTS job.
+        Process a single TTS job with progress tracking (DD-F007 Phase 2).
 
         Args:
             job: Job dictionary from database
@@ -152,33 +190,161 @@ class TTSJobProcessor:
         )
 
         try:
-            # Generate audio using VibeVoice
-            audio_path, metadata = await self.vibevoice.generate(
-                script=script_text,
-                voice_files=voice_files,
-                num_speakers=num_speakers,
-                output_dir=str(self.output_dir),
+            # Initialize progress: 0%
+            await self.progress_tracker.update(job_id, 0, self.db)
+
+            # Get podcast_id for this segment
+            podcast_id = await self._get_podcast_id(segment_id)
+
+            logger.info(
+                "fetched_podcast_id",
+                job_id=job_id,
+                segment_id=segment_id,
+                podcast_id=podcast_id,
             )
 
-            # Get audio file metadata
-            audio_file_size = os.path.getsize(audio_path)
-            audio_duration = metadata.get("duration", 0.0)
+            # Get database connection for provider factory
+            async with self.db.pool.acquire() as conn:
+                # Create provider for this podcast (uses cache if available)
+                provider = await ProviderFactory.create_provider_for_podcast(
+                    podcast_id=podcast_id,
+                    db=conn,
+                    use_cache=True,
+                )
+
+            logger.info(
+                "provider_created",
+                job_id=job_id,
+                provider_name=provider.name,
+            )
+
+            # Provider loaded: 10%
+            await self.progress_tracker.update(job_id, 10, self.db)
+
+            # Build output path
+            output_path = str(self.output_dir / f"job_{job_id}.wav")
+
+            # Create progress callback for audio generation (maps 0-100 to 10-90)
+            async def generation_progress_callback(percent: int):
+                """Map generation progress (0-100) to overall progress (10-90)"""
+                overall_percent = 10 + int(percent * 0.8)
+                await self.progress_tracker.update(job_id, overall_percent, self.db)
+
+            # Create generation request
+            request = TTSGenerationRequest(
+                text=script_text,
+                voice_id=voice_files[0] if voice_files else "default",
+                output_path=output_path,
+                language=language_code,
+                num_speakers=num_speakers,
+                voice_files=voice_files,
+            )
+
+            # Generate audio using provider abstraction with progress tracking
+            result: TTSGenerationResult = await provider.generate(
+                request=request,
+                progress_callback=generation_progress_callback,
+            )
+
+            if not result.success:
+                raise Exception(result.error or "Audio generation failed")
+
+            # Post-processing: 90%
+            await self.progress_tracker.update(job_id, 90, self.db)
 
             logger.info(
                 "tts_job_audio_generated",
                 job_id=job_id,
-                audio_path=audio_path,
-                duration_seconds=audio_duration,
-                file_size_bytes=audio_file_size,
+                audio_path=result.output_path,
+                duration_seconds=result.duration_seconds,
+                file_size_bytes=result.file_size_bytes,
             )
+
+            # ✅ VALIDATE AUDIO QUALITY (DD-F007 Phase 2)
+            logger.info("validating_audio", job_id=job_id, audio_path=result.output_path)
+            validation = await self.audio_validator.validate(result.output_path)
+
+            if not validation.is_valid:
+                logger.warning(
+                    "audio_validation_failed",
+                    job_id=job_id,
+                    error=validation.error_message
+                )
+
+                # Increment validation attempts
+                await self.db.execute("""
+                    UPDATE tts_jobs
+                    SET validation_attempts = validation_attempts + 1
+                    WHERE job_id = $1
+                """, job_id)
+
+                # Check retry limit
+                validation_attempts = await self.db.fetchval(
+                    "SELECT validation_attempts FROM tts_jobs WHERE job_id = $1",
+                    job_id
+                )
+
+                if validation_attempts < self.max_validation_attempts:
+                    # Retry: reset to pending
+                    await self.db.execute("""
+                        UPDATE tts_jobs
+                        SET status = 'pending', started_at = NULL
+                        WHERE job_id = $1
+                    """, job_id)
+
+                    logger.info(
+                        "audio_validation_retry",
+                        job_id=job_id,
+                        attempt=validation_attempts,
+                        max_attempts=self.max_validation_attempts,
+                        error=validation.error_message
+                    )
+
+                    # Reset progress tracker
+                    self.progress_tracker.reset(job_id)
+
+                    # Return without marking as completed - job will be re-polled
+                    return
+                else:
+                    # Max retries exceeded - mark as failed
+                    logger.error(
+                        "audio_validation_max_retries_exceeded",
+                        job_id=job_id,
+                        attempts=validation_attempts,
+                        error=validation.error_message
+                    )
+
+                    await self.mark_job_failed(
+                        job_id=job_id,
+                        error_message=f"Audio validation failed after {validation_attempts} attempts: {validation.error_message}",
+                        error_details={"validation_error": validation.error_message}
+                    )
+
+                    # Reset progress tracker
+                    self.progress_tracker.reset(job_id)
+
+                    # Return without throwing exception - job is marked as failed
+                    return
+
+            # Validation passed - continue with completion
+            logger.info("audio_validation_passed", job_id=job_id)
+
+            # Storage and finalization: 95%
+            await self.progress_tracker.update(job_id, 95, self.db)
 
             # Mark job as completed
             await self.mark_job_completed(
                 job_id=job_id,
-                audio_file_path=audio_path,
-                audio_duration_seconds=audio_duration,
-                audio_file_size_bytes=audio_file_size,
+                audio_file_path=result.output_path,
+                audio_duration_seconds=result.duration_seconds,
+                audio_file_size_bytes=result.file_size_bytes,
             )
+
+            # Complete: 100%
+            await self.progress_tracker.update(job_id, 100, self.db)
+
+            # Reset progress tracker for this job
+            self.progress_tracker.reset(job_id)
 
             logger.info(
                 "tts_job_completed",
@@ -194,6 +360,9 @@ class TTSJobProcessor:
                 error=str(e),
                 exc_info=True,
             )
+
+            # Reset progress tracker on failure
+            self.progress_tracker.reset(job_id)
 
             # Mark job as failed
             await self.mark_job_failed(
