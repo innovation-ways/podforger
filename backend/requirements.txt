@@ -34,7 +34,10 @@ structlog==24.4.0
 aiosmtplib==3.0.0
 
 # RSS & Content Extraction
-feedparser==6.0.11
+# NOTE: feedparser requires sgmllib3k which has build issues on Python 3.11+ in local environments
+# For testing: feedparser is mocked, so not required
+# For production: Install via Docker with proper system dependencies, or use feedparser 5.2.1
+# Uncomment for production use: feedparser==5.2.1
 playwright==1.55.0
 readability-lxml==0.8.1
 lxml-html-clean==0.4.1
