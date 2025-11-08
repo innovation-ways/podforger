@@ -16,6 +16,7 @@ from app.models.rss import RSSArticle
 from app.models.llm import LLMConfiguration
 from app.core.langfuse_client import langfuse_client
 from app.services.llm_config_selector import LLMConfigSelector
+from app.services.prompt_template_service import PromptTemplateService
 from app.services.llm_clients.ollama_client import OllamaClient
 from app.services.llm_clients.openai_client import OpenAIClient
 from app.services.llm_clients.anthropic_client import AnthropicClient
@@ -30,6 +31,8 @@ class ScriptGenerationService:
         self.db = db_session
         self.llm_selector = LLMConfigSelector(db_session)
         self._segment_order = 0
+        # DD-18: Initialize PromptTemplateService for database-driven prompts
+        self.prompt_service = PromptTemplateService(db_session)
 
     async def generate_intro_segment(
         self, episode_id: int, casters: list[Caster]
@@ -271,37 +274,24 @@ class ScriptGenerationService:
 
         return segment
 
-    def _build_intro_prompt(self, episode: Episode, casters: list[Caster]) -> str:
-        """Build prompt for intro segment."""
+    async def _build_intro_prompt(
+        self, episode: Episode, casters: list[Caster]
+    ) -> str:
+        """Build prompt for intro segment from database template (DD-18)."""
         caster_info = self._format_casters_for_prompt(casters)
 
-        return f"""Generate a podcast intro for "{episode.title}".
+        return await self.prompt_service.get_prompt(
+            template_name="script_intro",
+            variables={"episode_title": episode.title, "caster_info": caster_info},
+        )
 
-Casters:
-{caster_info}
-
-Create a warm, welcoming intro (30-45 seconds) where the casters:
-- Welcome the audience
-- Briefly preview today's topics
-- Set an engaging tone
-
-CRITICAL: Format as multi-speaker dialogue using EXACTLY this format:
-CASTER_1: [First caster's line]
-CASTER_2: [Second caster's response]
-
-IMPORTANT:
-- Use "CASTER_1:", "CASTER_2:", "CASTER_3:" format
-- No stage directions, no sound effects, no parentheticals
-- Pure dialogue only
-- Keep it natural and conversational"""
-
-    def _build_news_prompt(
+    async def _build_news_prompt(
         self,
         articles: list[tuple[RSSArticle, RSSArticleClassification]],
         casters: list[Caster],
         target_duration: int,
     ) -> str:
-        """Build prompt for news segment."""
+        """Build prompt for news segment from database template (DD-18)."""
         caster_info = self._format_casters_for_prompt(casters)
 
         articles_text = "\n\n".join(
@@ -310,38 +300,24 @@ IMPORTANT:
 
         target_words = target_duration * 150  # 150 words per minute
 
-        return f"""Generate a news summary segment ({target_duration} minutes, ~{target_words} words).
+        return await self.prompt_service.get_prompt(
+            template_name="script_news",
+            variables={
+                "target_duration": target_duration,
+                "target_words": target_words,
+                "caster_info": caster_info,
+                "articles_text": articles_text,
+            },
+        )
 
-Casters:
-{caster_info}
-
-News Articles:
-{articles_text}
-
-Create engaging dialogue where casters:
-- Discuss 3-5 top news stories
-- Provide context and analysis
-- Have natural back-and-forth conversation
-
-CRITICAL: Format using EXACTLY this format:
-CASTER_1: [Discussion of first story]
-CASTER_2: [Response or additional insight]
-CASTER_1: [Next story]
-
-IMPORTANT:
-- Use "CASTER_1:", "CASTER_2:", "CASTER_3:" format
-- No stage directions, no sound effects
-- Pure dialogue only
-- Keep factual to the articles. Natural conversation style."""
-
-    def _build_topic_prompt(
+    async def _build_topic_prompt(
         self,
         topic: Topic,
         articles: list[tuple[RSSArticle, RSSArticleClassification]],
         casters: list[Caster],
         target_duration: int,
     ) -> str:
-        """Build prompt for topic deep-dive."""
+        """Build prompt for topic deep-dive from database template (DD-18)."""
         caster_info = self._format_casters_for_prompt(casters)
 
         articles_text = "\n\n".join(
@@ -350,100 +326,48 @@ IMPORTANT:
 
         target_words = target_duration * 150
 
-        return f"""Generate a deep-dive discussion about: "{topic.topic_title}"
+        return await self.prompt_service.get_prompt(
+            template_name="script_topic",
+            variables={
+                "topic_title": topic.topic_title,
+                "topic_description": topic.topic_description or "No description provided",
+                "caster_info": caster_info,
+                "articles_text": articles_text,
+                "target_words": target_words,
+            },
+        )
 
-Topic Description: {topic.topic_description or 'No description provided'}
-
-Casters:
-{caster_info}
-
-Related Articles:
-{articles_text}
-
-Create engaging dialogue (~{target_words} words) where casters:
-- Explore the topic in depth
-- Discuss implications and perspectives
-- Share insights and analysis
-- Reference article facts
-
-CRITICAL: Format using EXACTLY this format:
-CASTER_1: [Opens topic discussion]
-CASTER_2: [Adds perspective]
-CASTER_1: [Further analysis]
-
-IMPORTANT:
-- Use "CASTER_1:", "CASTER_2:", "CASTER_3:" format
-- No stage directions, no sound effects
-- Pure dialogue only
-- Make it informative but conversational."""
-
-    def _build_transition_prompt(
+    async def _build_transition_prompt(
         self, transition_type: str, from_type: str, to_type: str, casters: list[Caster]
     ) -> str:
-        """Build prompt for transition."""
+        """Build prompt for transition from database template (DD-18)."""
         caster_info = self._format_casters_for_prompt(casters[:1])
 
         if transition_type == "main_transition":
-            return f"""Generate a transition from {from_type} to {to_type} segment.
-
-Caster:
-{caster_info}
-
-Create a brief, smooth transition (10-15 seconds) that:
-- Concludes the previous segment
-- Introduces what's coming next
-- Maintains energy and flow
-
-CRITICAL: Format using EXACTLY this format:
-CASTER_1: [Transition line]
-
-IMPORTANT:
-- Use "CASTER_1:" format
-- No stage directions, no sound effects
-- Pure dialogue only
-- Keep it brief and natural."""
+            return await self.prompt_service.get_prompt(
+                template_name="script_main_transition",
+                variables={
+                    "from_type": from_type,
+                    "to_type": to_type,
+                    "caster_info": caster_info,
+                },
+            )
         else:  # quick_transition
-            return f"""Generate a quick transition between topics.
+            return await self.prompt_service.get_prompt(
+                template_name="script_quick_transition",
+                variables={"caster_info": caster_info},
+            )
 
-Caster:
-{caster_info}
-
-Create a very brief segue (5-8 seconds).
-
-CRITICAL: Format using EXACTLY this format:
-CASTER_1: [Quick transition]
-
-IMPORTANT:
-- Use "CASTER_1:" format
-- No stage directions, no sound effects
-- Pure dialogue only
-- Examples: "Next up...", "Moving on...", "Let's talk about..."
-"""
-
-    def _build_outro_prompt(self, episode: Episode, casters: list[Caster]) -> str:
-        """Build prompt for outro segment."""
+    async def _build_outro_prompt(
+        self, episode: Episode, casters: list[Caster]
+    ) -> str:
+        """Build prompt for outro segment from database template (DD-18)."""
         caster_info = self._format_casters_for_prompt(casters)
 
-        return f"""Generate a podcast outro for "{episode.title}".
-
-Casters:
-{caster_info}
-
-Create a warm closing (20-30 seconds) where casters:
-- Recap key points briefly
-- Thank listeners
-- Sign off with personality
-
-CRITICAL: Format using EXACTLY this format:
-CASTER_1: [Recap]
-CASTER_2: [Thanks/sign-off]
-CASTER_1: [Final farewell]
-
-IMPORTANT:
-- Use "CASTER_1:", "CASTER_2:", "CASTER_3:" format
-- No stage directions, no sound effects
-- Pure dialogue only
-- Natural and friendly tone."""
+        return await self.prompt_service.get_prompt(
+            template_name="script_outro",
+            variables={"episode_title": episode.title, "caster_info": caster_info},
+        )
 
     def _format_casters_for_prompt(self, casters: list[Caster]) -> str:
         """Format caster information for prompts."""

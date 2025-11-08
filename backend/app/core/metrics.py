@@ -551,6 +551,8 @@ security_event_api_duration_seconds = Histogram(
     "Security event API response time",
     labelnames=["endpoint"],
     buckets=[0.01, 0.05, 0.1, 0.5, 1.0, 2.0, 5.0],
+)
+
 # ADMIN DASHBOARD METRICS (DD-F005)
 # ============================================================================
 

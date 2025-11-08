@@ -15,6 +15,7 @@ from app.models.classification import RSSArticleClassification
 from app.models.rss import RSSArticle
 from app.models.llm import LLMConfiguration
 from app.services.llm_config_selector import LLMConfigSelector
+from app.services.prompt_template_service import PromptTemplateService
 from app.services.llm_clients.ollama_client import OllamaClient
 from app.services.llm_clients.openai_client import OpenAIClient
 from app.services.llm_clients.anthropic_client import AnthropicClient
@@ -29,6 +30,8 @@ class TopicDiscoveryService:
     def __init__(self, db_session: AsyncSession):
         self.db = db_session
         self.llm_selector = LLMConfigSelector(db_session)
+        # DD-18: Initialize PromptTemplateService for database-driven prompts
+        self.prompt_service = PromptTemplateService(db_session)
 
     async def discover_topics(
         self,
@@ -328,20 +331,11 @@ class TopicDiscoveryService:
             ]
         )
 
-        prompt = f"""Based on the following news articles, generate a podcast topic.
-
-Articles:
-{articles_text}
-
-Generate a compelling topic with:
-1. A concise, engaging title (5-10 words)
-2. A brief description (1-2 sentences) explaining what this topic covers
-
-Respond in JSON format:
-{{
-    "title": "Topic Title Here",
-    "description": "Brief description here"
-}}"""
+        # DD-18: Load prompt from database using PromptTemplateService
+        prompt = await self.prompt_service.get_prompt(
+            template_name="topic_generation",
+            variables={"articles_text": articles_text},
+        )
 
         # Get LLM client
         llm_client = self._create_llm_client(llm_config)

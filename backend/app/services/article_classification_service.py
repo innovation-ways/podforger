@@ -16,6 +16,7 @@ from app.models.podcast import Podcast
 from app.models.llm import LLMConfiguration
 from app.models.classification import RSSArticleClassification
 from app.services.prompt_injection_validator import PromptInjectionValidator
+from app.services.prompt_template_service import PromptTemplateService
 from app.services.llm_clients.ollama_client import OllamaClient
 from app.services.llm_clients.openai_client import OpenAIClient
 from app.services.llm_clients.anthropic_client import AnthropicClient
@@ -43,6 +44,8 @@ class ArticleClassificationService:
             )
             self.langfuse = None
         self.validator = PromptInjectionValidator()
+        # DD-18: Initialize PromptTemplateService for database-driven prompts
+        self.prompt_service = PromptTemplateService(session)
 
     async def classify_article(
         self,
@@ -213,43 +216,30 @@ class ArticleClassificationService:
 
             return {"status": "failed", "error": str(e)}
 
-    def _build_classification_prompt(self, article: RSSArticle, podcast: Podcast) -> str:
-        """Build classification prompt with article and podcast context."""
+    async def _build_classification_prompt(
+        self, article: RSSArticle, podcast: Podcast
+    ) -> str:
+        """
+        Build classification prompt using database template.
+
+        DD-18: Load prompt from prompt_templates table via PromptTemplateService.
+        """
         content = self.validator.sanitize_content(
             article.content or article.summary or "", max_length=8000
         )
 
-        prompt = f"""You are an article classification system for a podcast generation platform.
-
-**Podcast Information**:
-- Name: {podcast.title}
-- Description: {podcast.description or "N/A"}
-- Topics of Interest: {podcast.topic_focus or "N/A"}
-
-**Article to Classify**:
-- Title: {article.title}
-- Published: {article.published_date}
-- Content: {content}
-
-**Task**: Determine if this article is relevant to the podcast's topics and would be valuable content for an episode.
-
-**Output Format** (JSON):
-{{
-    "is_relevant": true/false,
-    "confidence_score": 0-100,
-    "reasoning": "Brief explanation of decision",
-    "extracted_topics": ["topic1", "topic2", ...],
-    "sentiment_score": 0-100
-}}
-
-**Guidelines**:
-- is_relevant: true if article aligns with podcast topics, false otherwise
-- confidence_score: 0-100, how confident you are in the decision
-- reasoning: 1-2 sentence explanation
-- extracted_topics: Key topics/themes from article (max 5)
-- sentiment_score: 0=very negative, 50=neutral, 100=very positive
-
-Respond ONLY with valid JSON. No additional text."""
+        # DD-18: Load prompt from database using PromptTemplateService
+        prompt = await self.prompt_service.get_prompt(
+            template_name="article_classification",
+            variables={
+                "podcast_title": podcast.title,
+                "podcast_description": podcast.description or "N/A",
+                "podcast_topics": podcast.topic_focus or "N/A",
+                "article_title": article.title,
+                "article_published": str(article.published_date),
+                "article_content": content,
+            },
+        )
 
         return prompt
 

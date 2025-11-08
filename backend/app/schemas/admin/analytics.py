@@ -8,7 +8,7 @@ These schemas define request and response structures for:
 - User activity analytics
 """
 
-from datetime import date, datetime
+from datetime import date as Date, datetime
 from decimal import Decimal
 from enum import Enum
 
@@ -70,8 +70,8 @@ class LLMCostsResponse(BaseModel):
     total_requests: int = Field(..., description="Total number of requests")
     total_tokens: int = Field(..., description="Total tokens used")
     date_range: str = Field(..., description="Date range filter applied")
-    period_start: date | None = Field(None, description="Start date of analysis period")
-    period_end: date | None = Field(None, description="End date of analysis period")
+    period_start: Date | None = Field(None, description="Start date of analysis period")
+    period_end: Date | None = Field(None, description="End date of analysis period")
 
     model_config = {
         "json_schema_extra": {
@@ -117,8 +117,8 @@ class EpisodeStatisticsResponse(BaseModel):
         ..., description="Average generation time in minutes"
     )
     date_range: str = Field(..., description="Date range filter applied")
-    period_start: date | None = Field(None, description="Start date of analysis period")
-    period_end: date | None = Field(None, description="End date of analysis period")
+    period_start: Date | None = Field(None, description="Start date of analysis period")
+    period_end: Date | None = Field(None, description="End date of analysis period")
 
     model_config = {
         "json_schema_extra": {
@@ -189,8 +189,8 @@ class RSSHealthResponse(BaseModel):
     )
     source_stats: list[RSSSourceHealth] = Field(..., description="Per-source health statistics")
     date_range: str = Field(..., description="Date range filter applied")
-    period_start: date | None = Field(None, description="Start date of analysis period")
-    period_end: date | None = Field(None, description="End date of analysis period")
+    period_start: Date | None = Field(None, description="Start date of analysis period")
+    period_end: Date | None = Field(None, description="End date of analysis period")
 
     model_config = {
         "json_schema_extra": {
@@ -214,7 +214,7 @@ class RSSHealthResponse(BaseModel):
 class UserGrowthDataPoint(BaseModel):
     """Single data point in user growth time series."""
 
-    date: date = Field(..., description="Date of data point")
+    date: Date = Field(..., description="Date of data point")
     count: int = Field(..., description="Cumulative user count at this date")
 
     model_config = {"json_schema_extra": {"example": {"date": "2025-11-07", "count": 1250}}}
@@ -232,8 +232,8 @@ class UserActivityResponse(BaseModel):
     new_users_30days: int = Field(..., description="New users in last 30 days")
     user_growth_data: list[UserGrowthDataPoint] = Field(..., description="User growth time series")
     date_range: str = Field(..., description="Date range filter applied")
-    period_start: date | None = Field(None, description="Start date of analysis period")
-    period_end: date | None = Field(None, description="End date of analysis period")
+    period_start: Date | None = Field(None, description="Start date of analysis period")
+    period_end: Date | None = Field(None, description="End date of analysis period")
 
     model_config = {
         "json_schema_extra": {
