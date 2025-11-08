@@ -639,3 +639,29 @@ def clear_task_registry():
 
     # Clear after test
     clear_registry()
+
+
+# Admin API Testing Fixtures (DD-F009)
+
+@pytest_asyncio.fixture
+async def client_admin(client: AsyncClient, admin_token: str):
+    """
+    Authenticated admin client for admin API testing.
+
+    Returns AsyncClient with admin JWT token in Authorization header.
+    Use this for testing admin-only endpoints.
+    """
+    client.headers["Authorization"] = f"Bearer {admin_token}"
+    return client
+
+
+@pytest_asyncio.fixture
+async def client_user(client: AsyncClient, user_token: str):
+    """
+    Authenticated regular user client for admin API testing.
+
+    Returns AsyncClient with regular user JWT token in Authorization header.
+    Use this for testing authorization (403 responses).
+    """
+    client.headers["Authorization"] = f"Bearer {user_token}"
+    return client
