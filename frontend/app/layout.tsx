@@ -3,6 +3,7 @@ import { Inter } from 'next/font/google';
 import './globals.css';
 import { ThemeProvider } from '@/lib/providers/ThemeProvider';
 import { QueryProvider } from '@/lib/providers/QueryProvider';
+import { ThemeSynchronizer } from '@/components/providers/ThemeSynchronizer';
 import { ConditionalHeader } from '@/components/layout/ConditionalHeader';
 import { Toaster } from 'sonner';
 
@@ -36,6 +37,7 @@ export default function RootLayout({
           disableTransitionOnChange
         >
           <QueryProvider>
+            <ThemeSynchronizer />
             <ConditionalHeader />
             {children}
             <Toaster />

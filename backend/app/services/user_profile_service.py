@@ -11,6 +11,7 @@ from typing import Optional, Tuple
 
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 from PIL import Image
 
 from app.models.user import User
@@ -200,8 +201,8 @@ class UserProfileService:
             Dict with user preferences, or None if user not found.
             Creates default preferences if none exist.
         """
-        # Get user with preferences
-        query = select(User).where(User.id == user_id)
+        # Get user with preferences eagerly loaded
+        query = select(User).options(selectinload(User.preferences)).where(User.id == user_id)
         result = await self.session.execute(query)
         user = result.scalar_one_or_none()
 
@@ -262,8 +263,8 @@ class UserProfileService:
         Returns:
             Dict with updated preferences, or None if user not found
         """
-        # Get user with preferences
-        query = select(User).where(User.id == user_id)
+        # Get user with preferences eagerly loaded
+        query = select(User).options(selectinload(User.preferences)).where(User.id == user_id)
         result = await self.session.execute(query)
         user = result.scalar_one_or_none()
 
