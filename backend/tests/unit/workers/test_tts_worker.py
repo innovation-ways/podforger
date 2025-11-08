@@ -886,6 +886,168 @@ class TestQualityValidation:
                     assert "tts_job_validation_failed_final" in call_args[0]
 
 
+class TestExponentialBackoff:
+    """Test exponential backoff for retries."""
+
+    def test_calculate_retry_delay_first_attempt(self):
+        """Test delay for first retry attempt (2^0 = 1 second)."""
+        with patch("app.workers.tts_worker.create_async_engine"):
+            worker = TTSWorker(worker_id="test-worker")
+
+            delay = worker.calculate_retry_delay(0)
+
+            assert delay == 1.0
+
+    def test_calculate_retry_delay_second_attempt(self):
+        """Test delay for second retry attempt (2^1 = 2 seconds)."""
+        with patch("app.workers.tts_worker.create_async_engine"):
+            worker = TTSWorker(worker_id="test-worker")
+
+            delay = worker.calculate_retry_delay(1)
+
+            assert delay == 2.0
+
+    def test_calculate_retry_delay_third_attempt(self):
+        """Test delay for third retry attempt (2^2 = 4 seconds)."""
+        with patch("app.workers.tts_worker.create_async_engine"):
+            worker = TTSWorker(worker_id="test-worker")
+
+            delay = worker.calculate_retry_delay(2)
+
+            assert delay == 4.0
+
+    def test_calculate_retry_delay_exponential_growth(self):
+        """Test exponential growth: 1s, 2s, 4s, 8s, 16s."""
+        with patch("app.workers.tts_worker.create_async_engine"):
+            worker = TTSWorker(worker_id="test-worker")
+
+            delays = [worker.calculate_retry_delay(i) for i in range(5)]
+
+            assert delays == [1.0, 2.0, 4.0, 8.0, 16.0]
+
+    def test_calculate_retry_delay_capped_at_maximum(self):
+        """Test retry delay is capped at maximum (300 seconds)."""
+        with patch("app.workers.tts_worker.create_async_engine"):
+            worker = TTSWorker(worker_id="test-worker")
+
+            # 2^10 = 1024, should be capped at 300
+            delay = worker.calculate_retry_delay(10)
+
+            assert delay == 300.0
+
+    def test_calculate_retry_delay_cap_applies_at_threshold(self):
+        """Test cap applies at threshold (2^9 = 512 > 300)."""
+        with patch("app.workers.tts_worker.create_async_engine"):
+            worker = TTSWorker(worker_id="test-worker")
+
+            # Test around the threshold
+            delay_8 = worker.calculate_retry_delay(8)  # 2^8 = 256
+            delay_9 = worker.calculate_retry_delay(9)  # 2^9 = 512, capped at 300
+
+            assert delay_8 == 256.0
+            assert delay_9 == 300.0
+
+    def test_calculate_retry_delay_with_custom_max(self):
+        """Test custom maximum delay can be configured."""
+        with patch("app.workers.tts_worker.create_async_engine"):
+            worker = TTSWorker(worker_id="test-worker", max_retry_delay=60.0)
+
+            delay = worker.calculate_retry_delay(10)
+
+            assert delay == 60.0
+
+    @pytest.mark.asyncio
+    async def test_validation_retry_uses_exponential_backoff(self, mock_provider, mock_tts_result):
+        """Test validation retry uses exponential backoff delay."""
+        with patch("app.workers.tts_worker.create_async_engine"):
+            worker = TTSWorker(worker_id="test-worker", max_validation_attempts=3)
+
+            job = MagicMock(spec=TTSJob)
+            job.job_id = 1
+            job.segment_id = 100
+            job.script_text = "Test"
+            job.voice_files = ["voice1.wav"]
+            job.language_code = "en"
+            job.num_speakers = 1
+            job.validation_attempts = 0
+            job.mark_as_processing = MagicMock()
+            job.reset_for_retry = MagicMock()
+
+            mock_session = AsyncMock()
+            mock_session.commit = AsyncMock()
+
+            mock_provider.generate_audio.return_value = mock_tts_result
+            mock_provider.validate_audio.return_value = False
+
+            with patch.object(worker, "_get_provider_for_job", return_value=mock_provider):
+                with patch("asyncio.sleep", new_callable=AsyncMock) as mock_sleep:
+                    await worker._process_job(job, mock_session)
+
+                    # Should sleep for 1 second (2^0) before retry
+                    mock_sleep.assert_called_once_with(1.0)
+
+    @pytest.mark.asyncio
+    async def test_validation_retry_delay_increases_with_attempts(self, mock_provider, mock_tts_result):
+        """Test retry delay increases with each validation attempt."""
+        with patch("app.workers.tts_worker.create_async_engine"):
+            worker = TTSWorker(worker_id="test-worker", max_validation_attempts=3)
+
+            job = MagicMock(spec=TTSJob)
+            job.job_id = 1
+            job.segment_id = 100
+            job.script_text = "Test"
+            job.voice_files = ["voice1.wav"]
+            job.language_code = "en"
+            job.num_speakers = 1
+            job.validation_attempts = 1  # Second attempt
+            job.mark_as_processing = MagicMock()
+            job.reset_for_retry = MagicMock()
+
+            mock_session = AsyncMock()
+            mock_session.commit = AsyncMock()
+
+            mock_provider.generate_audio.return_value = mock_tts_result
+            mock_provider.validate_audio.return_value = False
+
+            with patch.object(worker, "_get_provider_for_job", return_value=mock_provider):
+                with patch("asyncio.sleep", new_callable=AsyncMock) as mock_sleep:
+                    await worker._process_job(job, mock_session)
+
+                    # Should sleep for 2 seconds (2^1) before retry
+                    mock_sleep.assert_called_once_with(2.0)
+
+    @pytest.mark.asyncio
+    async def test_no_delay_on_successful_validation(self, mock_provider, mock_tts_result):
+        """Test no delay when validation succeeds."""
+        with patch("app.workers.tts_worker.create_async_engine"):
+            worker = TTSWorker(worker_id="test-worker")
+
+            job = MagicMock(spec=TTSJob)
+            job.job_id = 1
+            job.segment_id = 100
+            job.script_text = "Test"
+            job.voice_files = ["voice1.wav"]
+            job.language_code = "en"
+            job.num_speakers = 1
+            job.validation_attempts = 0
+            job.mark_as_processing = MagicMock()
+            job.mark_as_completed = MagicMock()
+
+            mock_session = AsyncMock()
+            mock_session.commit = AsyncMock()
+
+            mock_provider.generate_audio.return_value = mock_tts_result
+            mock_provider.validate_audio.return_value = True  # Validation succeeds
+
+            with patch.object(worker, "_get_provider_for_job", return_value=mock_provider):
+                with patch.object(worker, "_update_worker_stats", new_callable=AsyncMock):
+                    with patch("asyncio.sleep", new_callable=AsyncMock) as mock_sleep:
+                        await worker._process_job(job, mock_session)
+
+                        # Should NOT sleep when validation succeeds
+                        mock_sleep.assert_not_called()
+
+
 class TestErrorHandlingAndRetries:
     """Test error handling and retry logic."""
 
