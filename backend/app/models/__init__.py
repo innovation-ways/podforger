@@ -65,6 +65,7 @@ from app.models.audio import AudioGenerationJob, AudioFile, EpisodePublishingJob
 
 # TTS models
 from app.models.tts_job import TTSJob
+from app.models.tts_worker import TTSWorker
 
 __all__ = [
     # Base
@@ -130,4 +131,5 @@ __all__ = [
     "EpisodePublishingJob",
     # TTS
     "TTSJob",
+    "TTSWorker",
 ]
