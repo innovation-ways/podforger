@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import { useTheme } from 'next-themes';
 import { useAuth } from '@/lib/hooks/useAuth';
 import { useUserProfile, useUpdateUserProfile } from '@/lib/hooks/useUserProfile';
 import { useUserPreferences, useUpdateUserPreferences } from '@/lib/hooks/useUserProfile';
@@ -28,6 +29,7 @@ const LANGUAGES = [
 ];
 
 export default function SettingsPage() {
+  const { theme, setTheme } = useTheme();
   const { user, isLoading: userLoading } = useAuth();
   const { data: profile, isLoading: profileLoading } = useUserProfile();
   const { data: preferences, isLoading: preferencesLoading } = useUserPreferences();
@@ -74,6 +76,13 @@ export default function SettingsPage() {
       }
     }
   }, [profile]);
+
+  // Sync theme from backend preferences when they load
+  useEffect(() => {
+    if (preferences?.theme && preferences.theme !== theme) {
+      setTheme(preferences.theme);
+    }
+  }, [preferences, theme, setTheme]);
 
   const handleCountryChange = (countryCode: string) => {
     setFormData({ ...formData, country: countryCode });
@@ -195,11 +204,19 @@ export default function SettingsPage() {
     }
   };
 
-  const handleThemeChange = async (theme: 'light' | 'dark' | 'system') => {
+  const handleThemeChange = async (newTheme: 'light' | 'dark' | 'system') => {
     try {
-      await updatePreferences.mutateAsync({ theme });
+      // Apply theme immediately via next-themes
+      setTheme(newTheme);
+
+      // Save to backend
+      await updatePreferences.mutateAsync({ theme: newTheme });
       toast.success('Theme updated successfully');
     } catch (error) {
+      // Revert theme on error
+      if (preferences?.theme) {
+        setTheme(preferences.theme);
+      }
       toast.error('Failed to update theme');
     }
   };
@@ -527,7 +544,7 @@ export default function SettingsPage() {
               <div className="grid grid-cols-3 gap-3">
                 <Button
                   type="button"
-                  variant={preferences?.theme === 'light' ? 'default' : 'outline'}
+                  variant={theme === 'light' ? 'default' : 'outline'}
                   onClick={() => handleThemeChange('light')}
                   disabled={updatePreferences.isPending}
                   className="w-full"
@@ -536,7 +553,7 @@ export default function SettingsPage() {
                 </Button>
                 <Button
                   type="button"
-                  variant={preferences?.theme === 'dark' ? 'default' : 'outline'}
+                  variant={theme === 'dark' ? 'default' : 'outline'}
                   onClick={() => handleThemeChange('dark')}
                   disabled={updatePreferences.isPending}
                   className="w-full"
@@ -545,7 +562,7 @@ export default function SettingsPage() {
                 </Button>
                 <Button
                   type="button"
-                  variant={preferences?.theme === 'system' ? 'default' : 'outline'}
+                  variant={theme === 'system' ? 'default' : 'outline'}
                   onClick={() => handleThemeChange('system')}
                   disabled={updatePreferences.isPending}
                   className="w-full"
