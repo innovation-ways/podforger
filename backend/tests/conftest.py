@@ -637,6 +637,12 @@ def clear_task_registry():
         clear_registry()
 
         yield
+
+        # Clear after test
+        clear_registry()
+    except ImportError:
+        # Registry module not available, skip clearing
+        yield
     finally:
         # Clear after test
         clear_registry()
