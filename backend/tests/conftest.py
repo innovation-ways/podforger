@@ -637,9 +637,9 @@ def clear_task_registry():
         clear_registry()
 
         yield
-
-    # Clear after test
-    clear_registry()
+    finally:
+        # Clear after test
+        clear_registry()
 
 
 # Admin API Testing Fixtures (DD-F009)
