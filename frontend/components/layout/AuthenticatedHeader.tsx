@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Mic, Menu, X, ChevronDown, LogOut, User as UserIcon } from 'lucide-react';
+import { Mic, Menu, X, ChevronDown, LogOut, User as UserIcon, Home, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth, useLogout } from '@/lib/hooks/useAuth';
 import { useAvatarInfo } from '@/lib/hooks/useUserProfile';
@@ -37,11 +37,6 @@ export function AuthenticatedHeader({ className }: AuthenticatedHeaderProps) {
     ? user.first_name[0].toUpperCase()
     : user?.email?.[0].toUpperCase() || 'U';
 
-  const handleLibraryClick = (e: React.MouseEvent) => {
-    e.preventDefault();
-    toast.info('Podcast Library coming soon!');
-  };
-
   const handleLogout = async () => {
     try {
       await logout();
@@ -70,38 +65,34 @@ export function AuthenticatedHeader({ className }: AuthenticatedHeaderProps) {
           <Link
             href="/dashboard"
             className={cn(
-              'text-sm font-medium hover:text-purple-600 dark:hover:text-purple-400 transition-colors',
+              'flex items-center gap-2 text-sm font-medium hover:text-purple-600 dark:hover:text-purple-400 transition-colors',
               pathname === '/dashboard' && 'text-purple-600 dark:text-purple-400'
             )}
           >
-            Dashboard
+            <Home className="w-4 h-4" />
+            <span>Home</span>
           </Link>
           <Link
             href="/dashboard/podcasts"
             className={cn(
-              'text-sm font-medium hover:text-purple-600 dark:hover:text-purple-400 transition-colors',
+              'flex items-center gap-2 text-sm font-medium hover:text-purple-600 dark:hover:text-purple-400 transition-colors',
               pathname.startsWith('/dashboard/podcasts') &&
                 'text-purple-600 dark:text-purple-400'
             )}
           >
-            My Podcasts
+            <Mic className="w-4 h-4" />
+            <span>My Podcasts</span>
           </Link>
           <Link
-            href="#"
-            onClick={handleLibraryClick}
-            className="text-sm font-medium text-gray-400 dark:text-gray-600 cursor-not-allowed"
-          >
-            Library <span className="text-xs">(Coming Soon)</span>
-          </Link>
-          <Link
-            href="/dashboard/settings"
+            href="/dashboard/podcasts/new"
             className={cn(
-              'text-sm font-medium hover:text-purple-600 dark:hover:text-purple-400 transition-colors',
-              pathname.startsWith('/dashboard/settings') &&
+              'flex items-center gap-2 text-sm font-medium hover:text-purple-600 dark:hover:text-purple-400 transition-colors',
+              pathname === '/dashboard/podcasts/new' &&
                 'text-purple-600 dark:text-purple-400'
             )}
           >
-            Settings
+            <Plus className="w-4 h-4" />
+            <span>Create Podcast</span>
           </Link>
         </div>
 
@@ -164,43 +155,37 @@ export function AuthenticatedHeader({ className }: AuthenticatedHeaderProps) {
             <Link
               href="/dashboard"
               className={cn(
-                'block text-sm font-medium hover:text-purple-600 dark:hover:text-purple-400 transition-colors',
+                'flex items-center gap-2 text-sm font-medium hover:text-purple-600 dark:hover:text-purple-400 transition-colors',
                 pathname === '/dashboard' && 'text-purple-600 dark:text-purple-400'
               )}
               onClick={() => setMobileMenuOpen(false)}
             >
-              Dashboard
+              <Home className="w-4 h-4" />
+              <span>Home</span>
             </Link>
             <Link
               href="/dashboard/podcasts"
               className={cn(
-                'block text-sm font-medium hover:text-purple-600 dark:hover:text-purple-400 transition-colors',
+                'flex items-center gap-2 text-sm font-medium hover:text-purple-600 dark:hover:text-purple-400 transition-colors',
                 pathname.startsWith('/dashboard/podcasts') &&
                   'text-purple-600 dark:text-purple-400'
               )}
               onClick={() => setMobileMenuOpen(false)}
             >
-              My Podcasts
+              <Mic className="w-4 h-4" />
+              <span>My Podcasts</span>
             </Link>
-            <button
-              onClick={(e) => {
-                handleLibraryClick(e);
-                setMobileMenuOpen(false);
-              }}
-              className="block w-full text-left text-sm font-medium text-gray-400 dark:text-gray-600"
-            >
-              Library (Coming Soon)
-            </button>
             <Link
-              href="/dashboard/settings"
+              href="/dashboard/podcasts/new"
               className={cn(
-                'block text-sm font-medium hover:text-purple-600 dark:hover:text-purple-400 transition-colors',
-                pathname.startsWith('/dashboard/settings') &&
+                'flex items-center gap-2 text-sm font-medium hover:text-purple-600 dark:hover:text-purple-400 transition-colors',
+                pathname === '/dashboard/podcasts/new' &&
                   'text-purple-600 dark:text-purple-400'
               )}
               onClick={() => setMobileMenuOpen(false)}
             >
-              Settings
+              <Plus className="w-4 h-4" />
+              <span>Create Podcast</span>
             </Link>
 
             <div className="pt-4 border-t border-gray-200 dark:border-gray-800">
