@@ -12,7 +12,7 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.associations import PodcastRssSource
+from app.models.associations import PodcastRSSSource
 from app.models.audit import AuditLog
 from app.models.content_area import ContentArea, PodcastContentArea
 from app.models.podcast import Podcast

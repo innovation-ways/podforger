@@ -19,7 +19,7 @@ from sqlalchemy import select
 from httpx import AsyncClient
 
 from app.models.episode import Episode
-from app.models.audit_log import AuditLog
+from app.models.audit import AuditLog
 
 
 # ========================================================================

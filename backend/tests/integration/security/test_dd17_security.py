@@ -16,7 +16,7 @@ class TestAuthenticationRequirements:
     @pytest.mark.asyncio
     async def test_user_profile_requires_authentication(self, client: AsyncClient):
         """Test user profile endpoint requires authentication."""
-response = await client.get("/api/v1/users/me/profile")
+        response = await client.get("/api/v1/users/me/profile")
 
         assert response.status_code == 401
         assert "detail" in response.json()
@@ -24,21 +24,21 @@ response = await client.get("/api/v1/users/me/profile")
     @pytest.mark.asyncio
     async def test_user_activity_requires_authentication(self, client: AsyncClient):
         """Test activity stats endpoint requires authentication."""
-response = await client.get("/api/v1/users/me/activity")
+        response = await client.get("/api/v1/users/me/activity")
 
         assert response.status_code == 401
 
     @pytest.mark.asyncio
     async def test_user_preferences_requires_authentication(self, client: AsyncClient):
         """Test preferences endpoint requires authentication."""
-response = await client.get("/api/v1/users/me/preferences")
+        response = await client.get("/api/v1/users/me/preferences")
 
         assert response.status_code == 401
 
     @pytest.mark.asyncio
     async def test_update_profile_requires_authentication(self, client: AsyncClient):
         """Test profile update requires authentication."""
-response = await client.patch(
+        response = await client.patch(
             "/api/v1/users/me/profile",
             json={"full_name": "Hacker"}
         )
@@ -54,7 +54,7 @@ class TestAuthorizationRules:
         self, client: AsyncClient, session: AsyncSession
     ):
         """Test users cannot modify podcasts they don't have access to."""
-# User A creates podcast, User B tries to update it
+        # User A creates podcast, User B tries to update it
         response = await client.patch(
             "/api/v1/podcasts/999/details",
             json={"title": "Hijacked Podcast"}
@@ -67,7 +67,7 @@ class TestAuthorizationRules:
         self, client: AsyncClient, session: AsyncSession
     ):
         """Test viewer role cannot update podcast details."""
-# User with viewer role attempts update
+        # User with viewer role attempts update
         response = await client.patch(
             "/api/v1/podcasts/1/details",
             json={"title": "Modified Title"}
@@ -80,7 +80,7 @@ class TestAuthorizationRules:
         self, client: AsyncClient, session: AsyncSession
     ):
         """Test only owners can delete podcasts."""
-# User with editor role attempts delete
+        # User with editor role attempts delete
         response = await client.delete("/api/v1/podcasts/1")
 
         assert response.status_code == 403
@@ -92,21 +92,21 @@ class TestPublicEndpointAccess:
     @pytest.mark.asyncio
     async def test_public_podcasts_no_auth_required(self, client: AsyncClient):
         """Test public podcasts endpoint accessible without auth."""
-response = await client.get("/api/v1/podcasts/public")
+        response = await client.get("/api/v1/podcasts/public")
 
         assert response.status_code == 200
 
     @pytest.mark.asyncio
     async def test_caster_references_no_auth_required(self, client: AsyncClient):
         """Test caster references endpoint accessible without auth."""
-response = await client.get("/api/v1/casters/references")
+        response = await client.get("/api/v1/casters/references")
 
         assert response.status_code == 200
 
     @pytest.mark.asyncio
     async def test_caster_statistics_no_auth_required(self, client: AsyncClient):
         """Test caster statistics endpoint accessible without auth."""
-response = await client.get("/api/v1/casters/references/statistics")
+        response = await client.get("/api/v1/casters/references/statistics")
 
         assert response.status_code == 200
 
@@ -117,7 +117,7 @@ class TestInputValidation:
     @pytest.mark.asyncio
     async def test_sql_injection_in_search_parameter(self, client: AsyncClient):
         """Test SQL injection attempt in search parameter fails safely."""
-# Attempt SQL injection via search parameter
+        # Attempt SQL injection via search parameter
         malicious_search = "'; DROP TABLE users; --"
         response = await client.get(
             "/api/v1/casters/references",
@@ -131,7 +131,7 @@ class TestInputValidation:
     @pytest.mark.asyncio
     async def test_invalid_email_format_rejected(self, client: AsyncClient):
         """Test invalid email format is rejected with 422."""
-response = await client.patch(
+        response = await client.patch(
             "/api/v1/users/me/profile",
             json={"email": "not-an-email"}
         )
@@ -141,7 +141,7 @@ response = await client.patch(
     @pytest.mark.asyncio
     async def test_negative_pagination_parameters_rejected(self, client: AsyncClient):
         """Test negative limit/offset parameters are rejected."""
-response = await client.get(
+        response = await client.get(
             "/api/v1/podcasts/public",
             params={"limit": -10, "offset": -5}
         )
@@ -173,7 +173,7 @@ class TestCORSPolicy:
     @pytest.mark.asyncio
     async def test_cors_headers_present_on_public_endpoints(self, client: AsyncClient):
         """Test CORS headers are present on public endpoints."""
-response = await client.options("/api/v1/podcasts/public")
+        response = await client.options("/api/v1/podcasts/public")
 
         assert response.status_code == 200
         assert "access-control-allow-origin" in response.headers

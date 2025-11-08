@@ -20,7 +20,7 @@ Authentication and authorization checks included.
 from datetime import datetime, timedelta
 
 import pytest
-from app.models.audit_log import AuditLog
+from app.models.audit import AuditLog
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 

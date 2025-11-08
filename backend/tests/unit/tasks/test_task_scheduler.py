@@ -861,8 +861,9 @@ async def test_process_due_schedules_recalculates_next_run_correctly(db_session:
     # Verify next_run recalculated
     await db_session.refresh(scheduled)
     assert scheduled.next_run > current_time
-    assert scheduled.next_run != original_next_run
-    # For hourly task, next_run should be within next hour
+    # next_run should be recalculated from past_time, not remain at past_time
+    assert scheduled.next_run != past_time
+    # For hourly task, next_run should be within next 2 hours
     assert scheduled.next_run < current_time + timedelta(hours=2)
 
 
