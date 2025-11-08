@@ -81,13 +81,13 @@ async def session() -> AsyncGenerator[AsyncSession, None]:
 
 # Authentication test fixtures
 from httpx import AsyncClient
-from app.main import app
 from app.core.database import get_db
 
 
 @pytest_asyncio.fixture
 async def client(session: AsyncSession) -> AsyncGenerator[AsyncClient, None]:
     """HTTP client for API testing with test database override."""
+    from app.main import app  # Import only when fixture is used
     from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession as AS
     from sqlalchemy.pool import NullPool
 
@@ -630,12 +630,13 @@ async def sample_topic(session: AsyncSession, sample_podcast):
 @pytest.fixture(autouse=True)
 def clear_task_registry():
     """Clear task registry before each test to avoid registration conflicts."""
-    from app.tasks.registry import clear_registry
+    try:
+        from app.tasks.registry import clear_registry
 
-    # Clear before test
-    clear_registry()
+        # Clear before test
+        clear_registry()
 
-    yield
+        yield
 
     # Clear after test
     clear_registry()
