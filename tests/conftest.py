@@ -7,6 +7,7 @@ and mocked dependencies used across unit and integration tests.
 
 import asyncio
 import os
+import base64
 from datetime import datetime, timezone
 from typing import AsyncGenerator, Generator
 
@@ -16,6 +17,9 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine, async_sessionmaker
 from sqlalchemy.orm import sessionmaker, Session
 from sqlalchemy.pool import StaticPool
+from passlib.context import CryptContext
+from fastapi import FastAPI
+from httpx import AsyncClient, ASGITransport
 
 from backend.app.core.database import Base
 from backend.app.models.tts_job import TTSJob
@@ -160,6 +164,7 @@ async def admin_user(test_db: AsyncSession):
         hashed_password="$2b$12$test_hash",  # Dummy hash
         first_name="Admin",
         last_name="User",
+        role="admin",
         is_active=True,
         is_verified=True,
         is_superuser=True,  # Admin flag
@@ -185,6 +190,7 @@ async def regular_user(test_db: AsyncSession):
         hashed_password="$2b$12$test_hash",  # Dummy hash
         first_name="Regular",
         last_name="User",
+        role="user",
         is_active=True,
         is_verified=True,
         is_superuser=False,
@@ -212,7 +218,7 @@ async def sample_podcast(test_db: AsyncSession, regular_user):
     from backend.app.models.content_area import PodcastContentArea
 
     podcast = Podcast(
-        user_id=regular_user.id,
+        user_id=regular_user.user_id,
         title="Sample Podcast",
         description="Test podcast description",
         language_code="en",
@@ -246,7 +252,7 @@ async def sample_podcast_2(test_db: AsyncSession, regular_user):
     from backend.app.models.podcast import Podcast
 
     podcast = Podcast(
-        user_id=regular_user.id,
+        user_id=regular_user.user_id,
         title="Another Podcast",
         description="Second test podcast",
         language_code="en",
@@ -271,7 +277,7 @@ async def sample_podcast_3(test_db: AsyncSession, regular_user):
     from backend.app.models.podcast import Podcast
 
     podcast = Podcast(
-        user_id=regular_user.id,
+        user_id=regular_user.user_id,
         title="Third Podcast",
         description="Third test podcast",
         language_code="es",
@@ -481,3 +487,233 @@ def pytest_configure(config):
     config.addinivalue_line("markers", "slow: Slow tests that take >5 seconds")
     config.addinivalue_line("markers", "requires_gpu: Tests that require GPU")
     config.addinivalue_line("markers", "requires_db: Tests that require database")
+
+
+# ============================================================================
+# API Integration Test Fixtures
+# ============================================================================
+
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+
+
+@pytest_asyncio.fixture
+async def second_user(test_db: AsyncSession):
+    """
+    Create a second regular user for testing authorization/isolation.
+
+    Returns:
+        User: Second regular user
+    """
+    from backend.app.models.user import User
+
+    user = User(
+        email="user2@test.com",
+        hashed_password=pwd_context.hash("password123"),
+        first_name="Second",
+        last_name="User",
+        role="user",
+        is_active=True,
+        is_verified=True,
+        is_superuser=False,
+    )
+    test_db.add(user)
+    await test_db.commit()
+    await test_db.refresh(user)
+    return user
+
+
+@pytest_asyncio.fixture
+async def content_areas(test_db: AsyncSession):
+    """
+    Create sample content areas for testing.
+
+    Returns:
+        list[ContentArea]: List of content areas
+    """
+    from backend.app.models.content_area import ContentArea
+
+    areas = [
+        ContentArea(
+            name="Technology",
+            slug="technology",
+            description="Tech news and updates",
+            display_order=1,
+            is_active=True
+        ),
+        ContentArea(
+            name="Business",
+            slug="business",
+            description="Business and finance news",
+            display_order=2,
+            is_active=True
+        ),
+        ContentArea(
+            name="Science",
+            slug="science",
+            description="Science and research",
+            display_order=3,
+            is_active=True
+        ),
+    ]
+
+    for area in areas:
+        test_db.add(area)
+
+    await test_db.commit()
+
+    for area in areas:
+        await test_db.refresh(area)
+
+    return areas
+
+
+@pytest_asyncio.fixture
+async def caster_references(test_db: AsyncSession, content_areas):
+    """
+    Create sample caster references for testing.
+
+    Returns:
+        list[CasterRef]: List of caster references
+    """
+    from backend.app.models.caster_ref import CasterRef
+
+    # Create a simple test avatar image (1x1 pixel PNG in base64)
+    avatar_data = base64.b64decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+    )
+
+    casters = [
+        CasterRef(
+            caster_name="Alex",
+            caster_bio="Tech enthusiast and host",
+            personality_traits=["friendly", "knowledgeable"],
+            expertise_areas=["technology", "software"],
+            voice_filename="voice_alex.wav",
+            voice_sample_content_type="audio/wav",
+            language_code="en",
+            is_active=True,
+            avatar=avatar_data,
+            avatar_content_type="image/png"
+        ),
+        CasterRef(
+            caster_name="Sam",
+            caster_bio="Business analyst and commentator",
+            personality_traits=["professional", "analytical"],
+            expertise_areas=["business", "finance"],
+            voice_filename="voice_sam.wav",
+            voice_sample_content_type="audio/wav",
+            language_code="en",
+            is_active=True,
+            avatar=avatar_data,
+            avatar_content_type="image/png"
+        ),
+    ]
+
+    for caster in casters:
+        test_db.add(caster)
+
+    await test_db.commit()
+
+    for caster in casters:
+        await test_db.refresh(caster)
+
+    return casters
+
+
+@pytest_asyncio.fixture
+async def client(test_db: AsyncSession) -> AsyncGenerator[AsyncClient, None]:
+    """
+    Create test HTTP client with database session override.
+
+    This client is not authenticated by default.
+    """
+    from backend.app.main import app
+    from backend.app.core.database import get_db
+
+    async def override_get_db():
+        yield test_db
+
+    app.dependency_overrides[get_db] = override_get_db
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        yield ac
+
+    app.dependency_overrides.clear()
+
+
+@pytest_asyncio.fixture
+async def authenticated_client(
+    client: AsyncClient,
+    regular_user,
+    test_db: AsyncSession
+) -> AsyncClient:
+    """
+    Create authenticated HTTP client with regular user.
+
+    Overrides the current_active_user dependency to return regular_user.
+    """
+    from backend.app.main import app
+    from backend.app.auth import current_active_user
+
+    async def override_current_active_user():
+        return regular_user
+
+    app.dependency_overrides[current_active_user] = override_current_active_user
+
+    return client
+
+
+@pytest_asyncio.fixture
+async def authenticated_client_user2(
+    client: AsyncClient,
+    second_user,
+    test_db: AsyncSession
+) -> AsyncClient:
+    """
+    Create authenticated HTTP client with second user for authorization tests.
+
+    Overrides the current_active_user dependency to return second_user.
+    """
+    from backend.app.main import app
+    from backend.app.auth import current_active_user
+
+    async def override_current_active_user():
+        return second_user
+
+    app.dependency_overrides[current_active_user] = override_current_active_user
+
+    return client
+
+
+@pytest_asyncio.fixture
+async def admin_client(
+    client: AsyncClient,
+    admin_user,
+    test_db: AsyncSession
+) -> AsyncClient:
+    """
+    Create authenticated HTTP client with admin user.
+
+    Overrides the current_active_user dependency to return admin_user.
+    """
+    from backend.app.main import app
+    from backend.app.auth import current_active_user
+
+    async def override_current_active_user():
+        return admin_user
+
+    app.dependency_overrides[current_active_user] = override_current_active_user
+
+    return client
+
+
+@pytest.fixture
+def test_data_dir():
+    """
+    Return path to test data directory containing test images.
+
+    Returns:
+        str: Absolute path to tests/test_data directory
+    """
+    return os.path.join(os.path.dirname(__file__), "test_data")
