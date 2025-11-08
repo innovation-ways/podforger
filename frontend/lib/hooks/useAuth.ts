@@ -2,6 +2,8 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
+import { useEffect } from 'react';
+import { useTheme } from 'next-themes';
 import { apiClient } from '@/lib/api/client';
 import { AUTH_ENDPOINTS, USER_ENDPOINTS } from '@/lib/api/endpoints';
 import type {
@@ -20,6 +22,8 @@ const authKeys = {
 
 // Get current user
 export function useAuth() {
+  const { setTheme } = useTheme();
+
   const { data, isLoading, error } = useQuery({
     queryKey: authKeys.me,
     queryFn: async () => {
@@ -32,6 +36,14 @@ export function useAuth() {
     retry: false,
     staleTime: 5 * 60 * 1000, // 5 minutes
   });
+
+  // Apply theme when user data is loaded
+  useEffect(() => {
+    if (data?.preferences?.theme) {
+      console.log('Applying theme from user preferences:', data.preferences.theme);
+      setTheme(data.preferences.theme);
+    }
+  }, [data, setTheme]);
 
   return {
     user: data,

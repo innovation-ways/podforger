@@ -25,6 +25,15 @@ export interface AuthResponse {
   user: User;
 }
 
+export interface UserPreferencesSimple {
+  theme: ThemeType;
+  email_on_episode_complete: boolean;
+  email_on_episode_error: boolean;
+  email_on_podcast_invite: boolean;
+  email_weekly_digest: boolean;
+  email_marketing: boolean;
+}
+
 export interface User {
   id: number;
   email: string;
@@ -38,6 +47,9 @@ export interface User {
   country: string | null;
   preferred_language: string;
   has_avatar: boolean;
+
+  // User preferences (included from backend)
+  preferences: UserPreferencesSimple | null;
 
   // Timestamps
   created_at: string;
