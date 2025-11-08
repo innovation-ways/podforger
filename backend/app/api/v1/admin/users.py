@@ -47,7 +47,8 @@ async def list_users(
         query = query.where(
             or_(
                 User.email.ilike(f"%{q}%"),
-                User.full_name.ilike(f"%{q}%")
+                User.first_name.ilike(f"%{q}%"),
+                User.last_name.ilike(f"%{q}%")
             )
         )
 

@@ -69,8 +69,8 @@ app.add_middleware(
 )
 
 # Include routers
-app.include_router(auth.router)
-app.include_router(users.router)
+app.include_router(auth.router)  # Auth uses /auth prefix (no /api/v1)
+app.include_router(users.router, prefix="/api/v1")  # Users uses /api/v1/users prefix
 app.include_router(audio.router, prefix="/api/v1")
 app.include_router(rss_sources.router)
 app.include_router(casters.router)
