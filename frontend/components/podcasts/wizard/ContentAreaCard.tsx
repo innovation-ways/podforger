@@ -5,6 +5,7 @@
 
 'use client';
 
+import { useMemo } from 'react';
 import { Card } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ContentArea } from '@/lib/types/wizard';
@@ -19,8 +20,9 @@ interface ContentAreaCardProps {
 }
 
 export function ContentAreaCard({ contentArea, selected, disabled, onSelect }: ContentAreaCardProps) {
-  // Convert icon name (e.g., 'trending-up' -> 'TrendingUp')
-  const getIconComponent = (iconName?: string) => {
+  // Convert icon name (e.g., 'trending-up' -> 'TrendingUp') and memoize to avoid recreating on each render
+  const IconComponent = useMemo(() => {
+    const iconName = contentArea.iconName;
     if (!iconName) return LucideIcons.FileQuestion;
 
     // Convert kebab-case to PascalCase
@@ -30,9 +32,7 @@ export function ContentAreaCard({ contentArea, selected, disabled, onSelect }: C
       .join('');
 
     return (LucideIcons as any)[pascalCase] || LucideIcons.FileQuestion;
-  };
-
-  const IconComponent = getIconComponent(contentArea.iconName);
+  }, [contentArea.iconName]);
 
   return (
     <Card

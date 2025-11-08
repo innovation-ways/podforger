@@ -10,6 +10,12 @@ const nextConfig: NextConfig = {
         protocol: 'https',
         hostname: 'placehold.co',
       },
+      {
+        protocol: 'http',
+        hostname: 'localhost',
+        port: '8000',
+        pathname: '/users/me/avatar',
+      },
     ],
     dangerouslyAllowSVG: true,
     contentDispositionType: 'attachment',
