@@ -21,13 +21,15 @@ export const USER_ENDPOINTS = {
 } as const;
 
 export const PODCAST_ENDPOINTS = {
-  LIST: '/f004/podcasts',
-  DETAIL: (id: number) => `/f004/podcasts/${id}`,
-  CREATE: '/f004/podcasts',
-  UPDATE: (id: number) => `/f004/podcasts/${id}`,
-  STATUS: (id: number) => `/f004/podcasts/${id}/status`,
-  DELETE: (id: number) => `/f004/podcasts/${id}`,
-  UPLOAD_COVER: '/f004/podcasts/upload-cover',
+  LIST: '/podcasts',
+  DETAIL: (id: number) => `/podcasts/${id}`,
+  CREATE: '/podcasts',
+  UPDATE: (id: number) => `/podcasts/${id}`,
+  STATUS: (id: number) => `/podcasts/${id}/publish`,
+  DELETE: (id: number) => `/podcasts/${id}`,
+  UPLOAD_COVER: '/podcasts/upload-cover',
+  CONTENT_AREAS: '/podcasts/content-areas',
+  CASTER_REFERENCES: '/podcasts/casters/references',
 } as const;
 
 export const CONTENT_AREA_ENDPOINTS = {

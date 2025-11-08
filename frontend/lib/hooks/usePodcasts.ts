@@ -50,7 +50,10 @@ export function usePodcasts(filters?: { status?: 'active' | 'archived' }) {
         ? `${PODCAST_ENDPOINTS.LIST}?${params}`
         : PODCAST_ENDPOINTS.LIST;
 
-      return apiClient<Podcast[]>(endpoint);
+      const response = await apiClient<{items: Podcast[]}>(endpoint);
+      
+      // Return just the items array for backwards compatibility
+      return response.items;
     },
     staleTime: 1000 * 60 * 5, // Cache for 5 minutes
   });
@@ -116,7 +119,7 @@ export function useUpdatePodcast(podcastId: number) {
       const snakeCaseData = toSnakeCase(data);
 
       return apiClient<Podcast>(PODCAST_ENDPOINTS.UPDATE(podcastId), {
-        method: 'PUT',
+        method: 'PATCH',
         body: JSON.stringify(snakeCaseData),
       });
     },
@@ -190,7 +193,6 @@ export function useDeletePodcast() {
     },
   });
 }
-
 /**
  * Upload podcast cover image
  */
@@ -202,8 +204,16 @@ export function useUploadCoverImage() {
 
       // Note: apiClient doesn't work with FormData, so we use fetch directly
       const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
+      const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
+      
+      const headers: Record<string, string> = {};
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+      
       const response = await fetch(`${API_BASE_URL}${PODCAST_ENDPOINTS.UPLOAD_COVER}`, {
         method: 'POST',
+        headers,
         body: formData,
         credentials: 'include', // Send authentication cookies
       });
