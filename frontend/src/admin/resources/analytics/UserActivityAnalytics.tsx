@@ -15,7 +15,7 @@ import {
   Card,
   CardContent,
   Typography,
-  Grid,
+  
   Select,
   MenuItem,
   FormControl,
@@ -23,7 +23,7 @@ import {
   Button,
   CircularProgress,
   Alert,
-} from '@mui/material';
+Grid, } from '@mui/material';
 import {
   LineChart,
   Line,
@@ -129,7 +129,7 @@ export const UserActivityAnalytics: React.FC = () => {
 
   if (error) {
     return (
-      <Alert severity="error" sx={{ m: 3 }}>
+      <Alert severity="error" sx={{ m: 3 }} >
         {error}
       </Alert>
     );
@@ -138,7 +138,7 @@ export const UserActivityAnalytics: React.FC = () => {
   if (!data) return null;
 
   // Prepare chart data
-  const chartData: ChartDataPoint[] = data.user_growth_data.map((point) => ({
+  const chartData = data.user_growth_data.map((point) => ({
     name: new Date(point.date).toLocaleDateString('en-US', {
       month: 'short',
       day: 'numeric',
@@ -147,12 +147,12 @@ export const UserActivityAnalytics: React.FC = () => {
   }));
 
   return (
-    <Box sx={{ p: 3 }}>
+    <Box sx={{ p: 3 }} >
       {/* Header */}
       <Box display="flex" justifyContent="space-between" alignItems="center" mb={3}>
         <Typography variant="h4">User Activity Analytics</Typography>
         <Box display="flex" gap={2}>
-          <FormControl sx={{ minWidth: 150 }}>
+          <FormControl sx={{ minWidth: 150 }} >
             <InputLabel>Date Range</InputLabel>
             <Select
               value={dateRange}
@@ -178,7 +178,7 @@ export const UserActivityAnalytics: React.FC = () => {
 
       {/* Summary Cards */}
       <Grid container spacing={3} mb={4}>
-        <Grid item xs={12} sm={6} md={3}>
+        <Grid size={{ xs: 12, sm: 6, md: 3 }} >
           <Card>
             <CardContent>
               <Box display="flex" alignItems="center" mb={1}>
@@ -194,7 +194,7 @@ export const UserActivityAnalytics: React.FC = () => {
           </Card>
         </Grid>
 
-        <Grid item xs={12} sm={6} md={3}>
+        <Grid size={{ xs: 12, sm: 6, md: 3 }} >
           <Card>
             <CardContent>
               <Box display="flex" alignItems="center" mb={1}>
@@ -213,7 +213,7 @@ export const UserActivityAnalytics: React.FC = () => {
           </Card>
         </Grid>
 
-        <Grid item xs={12} sm={6} md={3}>
+        <Grid size={{ xs: 12, sm: 6, md: 3 }} >
           <Card>
             <CardContent>
               <Box display="flex" alignItems="center" mb={1}>
@@ -232,7 +232,7 @@ export const UserActivityAnalytics: React.FC = () => {
           </Card>
         </Grid>
 
-        <Grid item xs={12} sm={6} md={3}>
+        <Grid size={{ xs: 12, sm: 6, md: 3 }} >
           <Card>
             <CardContent>
               <Typography variant="subtitle2" color="textSecondary" mb={1}>
@@ -248,7 +248,7 @@ export const UserActivityAnalytics: React.FC = () => {
       </Grid>
 
       {/* User Growth Chart */}
-      <Card sx={{ mb: 4 }}>
+      <Card sx={{ mb: 4 }} >
         <CardContent>
           <Typography variant="h6" gutterBottom>
             User Growth Over Time
@@ -276,13 +276,13 @@ export const UserActivityAnalytics: React.FC = () => {
 
       {/* Activity Breakdown */}
       <Grid container spacing={3}>
-        <Grid item xs={12} md={6}>
+        <Grid size={{ xs: 12, md: 6 }} >
           <Card>
             <CardContent>
               <Typography variant="h6" gutterBottom>
                 Active Users Breakdown
               </Typography>
-              <Box sx={{ mt: 2 }}>
+              <Box sx={{ mt: 2 }} >
                 <Box display="flex" justifyContent="space-between" mb={2}>
                   <Typography variant="body1">Today</Typography>
                   <Typography variant="body1" fontWeight="bold">
@@ -302,7 +302,7 @@ export const UserActivityAnalytics: React.FC = () => {
                   </Typography>
                 </Box>
               </Box>
-              <Box sx={{ mt: 3 }}>
+              <Box sx={{ mt: 3 }} >
                 <Typography variant="caption" color="textSecondary">
                   Active users are determined by last_login timestamp
                 </Typography>
@@ -311,13 +311,13 @@ export const UserActivityAnalytics: React.FC = () => {
           </Card>
         </Grid>
 
-        <Grid item xs={12} md={6}>
+        <Grid size={{ xs: 12, md: 6 }} >
           <Card>
             <CardContent>
               <Typography variant="h6" gutterBottom>
                 New User Registrations
               </Typography>
-              <Box sx={{ mt: 2 }}>
+              <Box sx={{ mt: 2 }} >
                 <Box display="flex" justifyContent="space-between" mb={2}>
                   <Typography variant="body1">Today</Typography>
                   <Typography variant="body1" fontWeight="bold" color="info.main">
@@ -337,7 +337,7 @@ export const UserActivityAnalytics: React.FC = () => {
                   </Typography>
                 </Box>
               </Box>
-              <Box sx={{ mt: 3 }}>
+              <Box sx={{ mt: 3 }} >
                 <Typography variant="caption" color="textSecondary">
                   Based on user created_date timestamp
                 </Typography>

@@ -7,7 +7,7 @@ WORKDIR /app
 
 # Install dependencies based on package manager
 COPY package.json package-lock.json ./
-RUN npm ci --only=production --ignore-scripts
+RUN npm ci --omit=dev --ignore-scripts
 
 # Stage 2: Builder
 FROM node:20-alpine AS builder

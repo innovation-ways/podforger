@@ -15,7 +15,7 @@ import {
   Card,
   CardContent,
   Typography,
-  Grid,
+  
   Select,
   MenuItem,
   FormControl,
@@ -24,7 +24,7 @@ import {
   CircularProgress,
   Alert,
   Chip,
-} from '@mui/material';
+Grid, } from '@mui/material';
 import {
   BarChart,
   Bar,
@@ -137,7 +137,7 @@ export const LLMCostsAnalytics: React.FC = () => {
 
   if (error) {
     return (
-      <Alert severity="error" sx={{ m: 3 }}>
+      <Alert severity="error" sx={{ m: 3 }} >
         {error}
       </Alert>
     );
@@ -146,19 +146,19 @@ export const LLMCostsAnalytics: React.FC = () => {
   if (!data) return null;
 
   // Prepare chart data
-  const chartData: ChartDataPoint[] = data.costs_by_provider.map((provider) => ({
+  const chartData = data.costs_by_provider.map((provider) => ({
     name: provider.provider.charAt(0).toUpperCase() + provider.provider.slice(1),
     cost: parseFloat(provider.total_cost),
     requests: provider.request_count,
   }));
 
   return (
-    <Box sx={{ p: 3 }}>
+    <Box sx={{ p: 3 }} >
       {/* Header */}
       <Box display="flex" justifyContent="space-between" alignItems="center" mb={3}>
         <Typography variant="h4">LLM Costs Analytics</Typography>
         <Box display="flex" gap={2}>
-          <FormControl sx={{ minWidth: 150 }}>
+          <FormControl sx={{ minWidth: 150 }} >
             <InputLabel>Date Range</InputLabel>
             <Select
               value={dateRange}
@@ -184,7 +184,7 @@ export const LLMCostsAnalytics: React.FC = () => {
 
       {/* Summary Cards */}
       <Grid container spacing={3} mb={4}>
-        <Grid item xs={12} sm={6} md={3}>
+        <Grid size={{ xs: 12, sm: 6, md: 3 }} >
           <Card>
             <CardContent>
               <Box display="flex" alignItems="center" mb={1}>
@@ -203,7 +203,7 @@ export const LLMCostsAnalytics: React.FC = () => {
           </Card>
         </Grid>
 
-        <Grid item xs={12} sm={6} md={3}>
+        <Grid size={{ xs: 12, sm: 6, md: 3 }} >
           <Card>
             <CardContent>
               <Box display="flex" alignItems="center" mb={1}>
@@ -222,7 +222,7 @@ export const LLMCostsAnalytics: React.FC = () => {
           </Card>
         </Grid>
 
-        <Grid item xs={12} sm={6} md={3}>
+        <Grid size={{ xs: 12, sm: 6, md: 3 }} >
           <Card>
             <CardContent>
               <Typography variant="subtitle2" color="textSecondary" mb={1}>
@@ -238,7 +238,7 @@ export const LLMCostsAnalytics: React.FC = () => {
           </Card>
         </Grid>
 
-        <Grid item xs={12} sm={6} md={3}>
+        <Grid size={{ xs: 12, sm: 6, md: 3 }} >
           <Card>
             <CardContent>
               <Typography variant="subtitle2" color="textSecondary" mb={1}>
@@ -256,12 +256,12 @@ export const LLMCostsAnalytics: React.FC = () => {
       </Grid>
 
       {/* Cost Breakdown Chart */}
-      <Card sx={{ mb: 4 }}>
+      <Card sx={{ mb: 4 }} >
         <CardContent>
           <Typography variant="h6" gutterBottom>
             Cost Breakdown by Provider
           </Typography>
-          <Box sx={{ mb: 2 }}>
+          <Box sx={{ mb: 2 }} >
             <Chip
               label="Ollama = $0.00 (self-hosted)"
               size="small"
@@ -304,16 +304,16 @@ export const LLMCostsAnalytics: React.FC = () => {
           <Typography variant="h6" gutterBottom>
             Provider Details
           </Typography>
-          <Box sx={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <Box sx={{ overflowX: 'auto' }} >
+            <table style={{ width: '100%', borderCollapse: 'collapse' }} >
               <thead>
-                <tr style={{ borderBottom: '2px solid #ddd' }}>
-                  <th style={{ padding: '12px', textAlign: 'left' }}>Provider</th>
-                  <th style={{ padding: '12px', textAlign: 'right' }}>Requests</th>
-                  <th style={{ padding: '12px', textAlign: 'right' }}>Input Tokens</th>
-                  <th style={{ padding: '12px', textAlign: 'right' }}>Output Tokens</th>
-                  <th style={{ padding: '12px', textAlign: 'right' }}>Total Cost</th>
-                  <th style={{ padding: '12px', textAlign: 'right' }}>Avg/Request</th>
+                <tr style={{ borderBottom: '2px solid #ddd' }} >
+                  <th style={{ padding: '12px', textAlign: 'left' }} >Provider</th>
+                  <th style={{ padding: '12px', textAlign: 'right' }} >Requests</th>
+                  <th style={{ padding: '12px', textAlign: 'right' }} >Input Tokens</th>
+                  <th style={{ padding: '12px', textAlign: 'right' }} >Output Tokens</th>
+                  <th style={{ padding: '12px', textAlign: 'right' }} >Total Cost</th>
+                  <th style={{ padding: '12px', textAlign: 'right' }} >Avg/Request</th>
                 </tr>
               </thead>
               <tbody>
@@ -322,16 +322,16 @@ export const LLMCostsAnalytics: React.FC = () => {
                     key={provider.provider}
                     style={{ borderBottom: '1px solid #eee' }}
                   >
-                    <td style={{ padding: '12px', fontWeight: 'bold' }}>
+                    <td style={{ padding: '12px', fontWeight: 'bold' }} >
                       {provider.provider.charAt(0).toUpperCase() + provider.provider.slice(1)}
                     </td>
-                    <td style={{ padding: '12px', textAlign: 'right' }}>
+                    <td style={{ padding: '12px', textAlign: 'right' }} >
                       {provider.request_count.toLocaleString()}
                     </td>
-                    <td style={{ padding: '12px', textAlign: 'right' }}>
+                    <td style={{ padding: '12px', textAlign: 'right' }} >
                       {provider.total_input_tokens.toLocaleString()}
                     </td>
-                    <td style={{ padding: '12px', textAlign: 'right' }}>
+                    <td style={{ padding: '12px', textAlign: 'right' }} >
                       {provider.total_output_tokens.toLocaleString()}
                     </td>
                     <td
@@ -344,7 +344,7 @@ export const LLMCostsAnalytics: React.FC = () => {
                     >
                       ${parseFloat(provider.total_cost).toFixed(4)}
                     </td>
-                    <td style={{ padding: '12px', textAlign: 'right' }}>
+                    <td style={{ padding: '12px', textAlign: 'right' }} >
                       ${parseFloat(provider.average_cost_per_request).toFixed(4)}
                     </td>
                   </tr>

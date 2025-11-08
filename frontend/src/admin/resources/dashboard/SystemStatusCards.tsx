@@ -11,8 +11,8 @@
  */
 
 import React from 'react';
-import { Box, Card, CardContent, Typography, CircularProgress, Grid } from '@mui/material';
-import { Podcast, People, Queue, VideoLibrary } from '@mui/icons-material';
+import { Box, Card, CardContent, Typography, CircularProgress, Grid, } from '@mui/material';
+import { Podcasts, People, Queue, VideoLibrary } from '@mui/icons-material';
 import { DashboardStats } from './types';
 
 interface SystemStatusCardsProps {
@@ -23,7 +23,7 @@ interface SystemStatusCardsProps {
 const SystemStatusCards: React.FC<SystemStatusCardsProps> = ({ stats, loading }) => {
   if (loading) {
     return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}>
+      <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }} >
         <CircularProgress />
       </Box>
     );
@@ -39,7 +39,7 @@ const SystemStatusCards: React.FC<SystemStatusCardsProps> = ({ stats, loading })
     {
       title: 'Active Podcasts',
       value: stats.active_podcasts,
-      icon: <Podcast sx={{ fontSize: 40, color: 'primary.main' }} />,
+      icon: <Podcasts sx={{ fontSize: 40, color: 'primary.main' }} />,
       color: '#1976d2',
     },
     {
@@ -68,20 +68,20 @@ const SystemStatusCards: React.FC<SystemStatusCardsProps> = ({ stats, loading })
   return (
     <Grid container spacing={3}>
       {cards.map((card, index) => (
-        <Grid item xs={12} sm={6} md={3} key={index}>
-          <Card sx={{ height: '100%', boxShadow: 2 }}>
+        <Grid size={{ xs: 12, sm: 6, md: 3 }}key={index}>
+          <Card sx={{ height: '100%', boxShadow: 2 }} >
             <CardContent>
-              <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }} >
                 {card.icon}
-                <Typography variant="h6" sx={{ ml: 2, flexGrow: 1 }}>
+                <Typography variant="h6" sx={{ ml: 2, flexGrow: 1 }} >
                   {card.title}
                 </Typography>
               </Box>
-              <Typography variant="h3" sx={{ fontWeight: 'bold', color: card.color }}>
+              <Typography variant="h3" sx={{ fontWeight: 'bold', color: card.color }} >
                 {card.value}
               </Typography>
               {card.subtitle && (
-                <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }} >
                   {card.subtitle}
                 </Typography>
               )}

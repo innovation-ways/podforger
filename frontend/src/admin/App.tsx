@@ -169,6 +169,8 @@ export const AdminApp = () => {
         list={SecurityEventList}
         icon={SecurityIcon}
         options={{ label: 'Security Events' }}
+      />
+      <Resource
         name="task-queue"
         list={TaskQueueList}
         show={TaskQueueShow}

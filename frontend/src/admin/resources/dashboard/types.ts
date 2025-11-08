@@ -49,15 +49,18 @@ export interface EpisodeTrendData {
   completed: number;
   failed: number;
   pending: number;
+  [key: string]: string | number;
 }
 
 export interface TaskBreakdownData {
   status: string;
   count: number;
+  [key: string]: string | number;
 }
 
 export interface UserGrowthData {
   date: string;
   new_users: number;
   total_users: number;
+  [key: string]: string | number;
 }

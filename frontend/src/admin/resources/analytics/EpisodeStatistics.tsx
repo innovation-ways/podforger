@@ -15,7 +15,6 @@ import {
   Card,
   CardContent,
   Typography,
-  Grid,
   Select,
   MenuItem,
   FormControl,
@@ -24,7 +23,7 @@ import {
   CircularProgress,
   Alert,
   LinearProgress,
-} from '@mui/material';
+Grid, } from '@mui/material';
 import {
   PieChart,
   Pie,
@@ -128,7 +127,7 @@ export const EpisodeStatistics: React.FC = () => {
 
   if (error) {
     return (
-      <Alert severity="error" sx={{ m: 3 }}>
+      <Alert severity="error" sx={{ m: 3 }} >
         {error}
       </Alert>
     );
@@ -149,12 +148,12 @@ export const EpisodeStatistics: React.FC = () => {
     data.success_rate >= 90 ? '#4caf50' : data.success_rate >= 75 ? '#ff9800' : '#f44336';
 
   return (
-    <Box sx={{ p: 3 }}>
+    <Box sx={{ p: 3 }} >
       {/* Header */}
       <Box display="flex" justifyContent="space-between" alignItems="center" mb={3}>
         <Typography variant="h4">Episode Statistics</Typography>
         <Box display="flex" gap={2}>
-          <FormControl sx={{ minWidth: 150 }}>
+          <FormControl sx={{ minWidth: 150 }} >
             <InputLabel>Date Range</InputLabel>
             <Select
               value={dateRange}
@@ -180,7 +179,7 @@ export const EpisodeStatistics: React.FC = () => {
 
       {/* Summary Cards */}
       <Grid container spacing={3} mb={4}>
-        <Grid item xs={12} sm={6} md={3}>
+        <Grid size={{ xs: 12, sm: 6, md: 3 }} >
           <Card>
             <CardContent>
               <Typography variant="subtitle2" color="textSecondary" mb={1}>
@@ -194,7 +193,7 @@ export const EpisodeStatistics: React.FC = () => {
           </Card>
         </Grid>
 
-        <Grid item xs={12} sm={6} md={3}>
+        <Grid size={{ xs: 12, sm: 6, md: 3 }} >
           <Card>
             <CardContent>
               <Box display="flex" alignItems="center" mb={1}>
@@ -203,7 +202,7 @@ export const EpisodeStatistics: React.FC = () => {
                   Success Rate
                 </Typography>
               </Box>
-              <Typography variant="h3" sx={{ color: successRateColor }}>
+              <Typography variant="h3" sx={{ color: successRateColor }} >
                 {data.success_rate.toFixed(1)}%
               </Typography>
               <LinearProgress
@@ -223,7 +222,7 @@ export const EpisodeStatistics: React.FC = () => {
           </Card>
         </Grid>
 
-        <Grid item xs={12} sm={6} md={3}>
+        <Grid size={{ xs: 12, sm: 6, md: 3 }} >
           <Card>
             <CardContent>
               <Box display="flex" alignItems="center" mb={1}>
@@ -242,7 +241,7 @@ export const EpisodeStatistics: React.FC = () => {
           </Card>
         </Grid>
 
-        <Grid item xs={12} sm={6} md={3}>
+        <Grid size={{ xs: 12, sm: 6, md: 3 }} >
           <Card>
             <CardContent>
               <Typography variant="subtitle2" color="textSecondary" mb={1}>
@@ -263,7 +262,7 @@ export const EpisodeStatistics: React.FC = () => {
 
       {/* Charts */}
       <Grid container spacing={3}>
-        <Grid item xs={12} md={6}>
+        <Grid size={{ xs: 12, md: 6 }} >
           <Card>
             <CardContent>
               <Typography variant="h6" gutterBottom>
@@ -276,7 +275,7 @@ export const EpisodeStatistics: React.FC = () => {
                     cx="50%"
                     cy="50%"
                     labelLine={false}
-                    label={(entry) => `${entry.name}: ${entry.percentage.toFixed(1)}%`}
+                    label={(entry: any) => `${entry.name}: ${entry.percentage?.toFixed(1)}%`}
                     outerRadius={100}
                     fill="#8884d8"
                     dataKey="value"
@@ -295,15 +294,15 @@ export const EpisodeStatistics: React.FC = () => {
           </Card>
         </Grid>
 
-        <Grid item xs={12} md={6}>
+        <Grid size={{ xs: 12, md: 6 }} >
           <Card>
             <CardContent>
               <Typography variant="h6" gutterBottom>
                 Status Breakdown
               </Typography>
-              <Box sx={{ mt: 2 }}>
+              <Box sx={{ mt: 2 }} >
                 {data.status_breakdown.map((item) => (
-                  <Box key={item.status} sx={{ mb: 2 }}>
+                  <Box key={item.status} sx={{ mb: 2 }} >
                     <Box display="flex" justifyContent="space-between" mb={0.5}>
                       <Typography variant="body2">
                         {item.status.charAt(0).toUpperCase() + item.status.slice(1)}

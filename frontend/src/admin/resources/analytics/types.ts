@@ -168,6 +168,7 @@ export interface PieChartData {
   value: number;
   percentage?: number;
   color?: string;
+  [key: string]: string | number | undefined;
 }
 
 // ============================================================================
