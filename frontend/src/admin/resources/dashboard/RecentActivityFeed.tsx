@@ -41,8 +41,8 @@ const RecentActivityFeed: React.FC = () => {
         sort: { field: 'created_at', order: 'DESC' },
       });
 
-      setActivities(data.activities || []);
-      setTotal(data.total || 0);
+      setActivities((data as any).activities || []);
+      setTotal((data as any).total || 0);
     } catch (error) {
       notify('Failed to load activity feed', { type: 'error' });
       console.error('Activity feed error:', error);

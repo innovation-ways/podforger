@@ -47,7 +47,7 @@ export const SegmentMixDisplay: React.FC<SegmentMixDisplayProps> = ({ source }) 
           const percentage = Math.round((duration / segmentMix.totalDurationMinutes) * 100);
 
           return (
-            <Grid item key={segmentName}>
+            <Grid key={segmentName}>
               <Chip
                 label={`${segmentName}: ${duration}min (${percentage}%)`}
                 size="small"

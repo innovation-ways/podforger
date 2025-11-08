@@ -5,6 +5,7 @@ import {
   TextField,
   DateField,
   ChipField,
+  FunctionField,
   EditButton,
   DeleteButton,
   SelectInput,
@@ -75,36 +76,21 @@ export const PodcastList: React.FC = () => {
     <List
       filters={PodcastFilters}
       actions={<PodcastListActions />}
-      bulkActionButtons={<PodcastBulkActions />}
       sort={{ field: 'created_at', order: 'DESC' }}
       perPage={25}
       title="Podcasts"
     >
-      <Datagrid rowClick="show">
+      <Datagrid rowClick="show" bulkActionButtons={<PodcastBulkActions />}>
         <TextField source="id" label="ID" />
         <TextField source="title" label="Title" />
         <TextField source="language" label="Language" />
         <ChipField
           source="status"
           label="Status"
-          sx={(theme) => ({
-            '& .MuiChip-root': {
-              backgroundColor: (record: any) =>
-                record.status === 'active'
-                  ? theme.palette.success.main
-                  : theme.palette.grey[400],
-              color: theme.palette.getContrastText(
-                record?.status === 'active'
-                  ? theme.palette.success.main
-                  : theme.palette.grey[400]
-              ),
-            },
-          })}
         />
-        <ChipField
-          source="episodeFrequency"
+        <FunctionField
           label="Frequency"
-          transform={(value: string) => value.replace('_', ' ').toUpperCase()}
+          render={(record: any) => record.episodeFrequency?.replace('_', ' ').toUpperCase()}
         />
         <DateField
           source="createdAt"

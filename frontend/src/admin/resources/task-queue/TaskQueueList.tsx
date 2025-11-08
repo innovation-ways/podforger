@@ -49,7 +49,7 @@ const taskQueueFilters = [
 ];
 
 // Status badge component
-const StatusField = ({ record }: { record?: TaskQueue }) => {
+const StatusField = ({ record, label }: { record?: TaskQueue; label?: string }) => {
   if (!record) return null;
 
   return (
@@ -62,7 +62,7 @@ const StatusField = ({ record }: { record?: TaskQueue }) => {
 };
 
 // Progress bar component
-const ProgressField = ({ record }: { record?: TaskQueue }) => {
+const ProgressField = ({ record, label }: { record?: TaskQueue; label?: string }) => {
   if (!record || record.status !== 'running') return null;
 
   return (

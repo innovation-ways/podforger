@@ -90,7 +90,7 @@ const PublicationScheduleDisplay: React.FC = () => {
       scheduleText = `Every ${dayNames[dayOfWeek || 1]} at ${timeOfDay}`;
       break;
     case 'weekly_custom':
-      scheduleText = `Weekly on ${days?.map(d => dayNames[d]).join(', ')} at ${timeOfDay}`;
+      scheduleText = `Weekly on ${days?.map((d: number) => dayNames[d]).join(', ')} at ${timeOfDay}`;
       break;
     case 'monthly':
       scheduleText = `Monthly on day ${dayOfMonth} at ${timeOfDay}`;

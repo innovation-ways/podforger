@@ -68,7 +68,7 @@ const QuickActionsPanel: React.FC<QuickActionsPanelProps> = ({ onActionComplete 
     {
       label: 'System Settings',
       icon: <Settings />,
-      color: 'default' as const,
+      color: 'inherit' as const,
       onClick: () => redirect('/settings'),
     },
   ];

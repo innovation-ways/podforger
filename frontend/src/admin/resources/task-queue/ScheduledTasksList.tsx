@@ -102,7 +102,7 @@ const TestExecuteButton = ({ record }: { record?: ScheduledTask }) => {
 };
 
 // Cron expression field with human-readable description
-const CronField = ({ record }: { record?: ScheduledTask }) => {
+const CronField = ({ record, label }: { record?: ScheduledTask; label?: string }) => {
   if (!record) return null;
 
   let description = '';
@@ -125,7 +125,7 @@ const CronField = ({ record }: { record?: ScheduledTask }) => {
 };
 
 // Active status chip
-const ActiveField = ({ record }: { record?: ScheduledTask }) => {
+const ActiveField = ({ record, label }: { record?: ScheduledTask; label?: string }) => {
   if (!record) return null;
 
   return (

@@ -21,8 +21,8 @@ const STATUS_CHOICES = [
 export const EpisodeCreate = () => (
   <Create>
     <SimpleForm>
-      <ReferenceInput source="podcastId" reference="podcasts" validate={required()}>
-        <SelectInput optionText="title" />
+      <ReferenceInput source="podcastId" reference="podcasts">
+        <SelectInput optionText="title" validate={required()} />
       </ReferenceInput>
       <NumberInput source="episodeNumber" label="Episode Number (auto-assigned if empty)" />
       <TextInput source="title" fullWidth />
