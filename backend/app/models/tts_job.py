@@ -95,6 +95,8 @@ class TTSJob(Base):
     segment = relationship("EpisodeSegment", back_populates="tts_jobs")
     assigned_worker = relationship(
         "TTSWorker",
+        primaryjoin="TTSWorker.current_job_id == TTSJob.job_id",
+        foreign_keys="TTSWorker.current_job_id",
         back_populates="current_job",
         uselist=False,
         viewonly=True,
