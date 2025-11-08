@@ -7,6 +7,19 @@ from datetime import datetime
 from app.models.user import UserRole
 
 
+class UserPreferencesRead(BaseModel):
+    """User preferences response schema."""
+
+    theme: str = "system"
+    email_on_episode_complete: bool = True
+    email_on_episode_error: bool = True
+    email_on_podcast_invite: bool = True
+    email_weekly_digest: bool = False
+    email_marketing: bool = False
+
+    model_config = {"from_attributes": True}
+
+
 class UserRead(BaseModel):
     """User response schema."""
 
@@ -26,6 +39,9 @@ class UserRead(BaseModel):
 
     # Avatar info (computed fields, not direct database fields)
     has_avatar: bool = False
+
+    # User preferences
+    preferences: Optional[UserPreferencesRead] = None
 
     # Timestamps
     created_date: datetime
