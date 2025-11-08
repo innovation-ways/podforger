@@ -638,8 +638,11 @@ def clear_task_registry():
 
         yield
 
-    # Clear after test
-    clear_registry()
+        # Clear after test
+        clear_registry()
+    except ImportError:
+        # Registry module not available, skip clearing
+        yield
 
 
 # Admin API Testing Fixtures (DD-F009)
