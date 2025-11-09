@@ -171,23 +171,33 @@
 | 3.3.3   | Spotify Integration              | L          | ⏸️ NOT STARTED |
 | 3.3.4   | Publishing Preferences UI        | M          | ⏸️ NOT STARTED |
 
-### Phase 4: Payments & Monetization ⏸️ NOT STARTED (0/12)
+### Phase 4: Payments & Monetization ⏸️ NOT STARTED (0/16) - F047 Documented ✅
 
-| Task ID | Task Name                        | Complexity | Status         |
-|---------|----------------------------------|------------|----------------|
-| **4.1 - Stripe Integration**               |            |                 |
-| 4.1.1   | Stripe Setup & Configuration     | M          | ⏸️ NOT STARTED |
-| 4.1.2   | Subscription Product Setup       | M          | ⏸️ NOT STARTED |
-| 4.1.3   | Subscription Flow Implementation | L          | ⏸️ NOT STARTED |
-| 4.1.4   | Billing Portal Integration       | M          | ⏸️ NOT STARTED |
-| **4.2 - Usage Tracking & Quotas**          |            |                 |
-| 4.2.1   | Usage Tracking Implementation    | M          | ⏸️ NOT STARTED |
-| 4.2.2   | Quota Enforcement                | M          | ⏸️ NOT STARTED |
-| 4.2.3   | A-la-carte Minute Purchases      | M          | ⏸️ NOT STARTED |
-| **4.3 - Billing UI**                       |            |                 |
-| 4.3.1   | Subscription Management Page     | M          | ⏸️ NOT STARTED |
-| 4.3.2   | Usage Dashboard                  | M          | ⏸️ NOT STARTED |
-| 4.3.3   | Purchase Flow UI                 | M          | ⏸️ NOT STARTED |
+**F047 Documentation Status**: Complete (Parts 1-2 fully documented, Parts 3-4 summary)
+**Reference**: `docs/F047-IMPLEMENTATION-SUMMARY.md`
+
+| Task ID | Task Name                        | Complexity | Status | Notes |
+|---------|----------------------------------|------------|--------|-------|
+| **4.1 - F047-Part1: Database & Models** | | | | |
+| 4.1.1   | Alembic Migration (6 tables)     | M          | ⏸️ NOT STARTED | subscription_plans, subscriptions, payment_methods, invoices, usage_records, stripe_webhook_events |
+| 4.1.2   | SQLAlchemy Models (6 models)     | M          | ⏸️ NOT STARTED | 70+ tests, 85%+ coverage required |
+| 4.1.3   | Stripe SDK Configuration         | S          | ⏸️ NOT STARTED | Initialize Stripe client, environment config |
+| 4.1.4   | Subscription Plans Seed (3 tiers)| S          | ⏸️ NOT STARTED | Free ($0), Pro ($29/mo), Business ($99/mo) |
+| **4.2 - F047-Part2: Services & Business Logic** | | | | |
+| 4.2.1   | Customer & Payment Services      | L          | ⏸️ NOT STARTED | CustomerService, PaymentMethodService (46 tests) |
+| 4.2.2   | Subscription Service             | L          | ⏸️ NOT STARTED | Create, upgrade, downgrade, cancel, reactivate (58 tests) |
+| 4.2.3   | Invoice & Usage Services         | M          | ⏸️ NOT STARTED | InvoiceService, UsageTrackingService (57 tests) |
+| 4.2.4   | Webhook Handler Service          | L          | ⏸️ NOT STARTED | 16 event handlers, signature verification (44 tests) |
+| **4.3 - F047-Part3: API Endpoints & Webhooks** | | | | |
+| 4.3.1   | Subscription & Checkout APIs     | L          | ⏸️ NOT STARTED | 9 endpoints (7 subscription + 2 checkout) |
+| 4.3.2   | Payment Methods & Invoice APIs   | M          | ⏸️ NOT STARTED | 6 endpoints (4 payment + 2 invoice) |
+| 4.3.3   | Usage & Webhook Endpoints        | M          | ⏸️ NOT STARTED | 2 endpoints (1 usage + 1 webhook) + Customer Portal |
+| 4.3.4   | API Security & Rate Limiting     | M          | ⏸️ NOT STARTED | JWT auth, webhook signatures, rate limits |
+| **4.4 - F047-Part4: Frontend Integration** | | | | |
+| 4.4.1   | Pricing & Checkout Components    | L          | ⏸️ NOT STARTED | Pricing page, Stripe Elements, checkout flow |
+| 4.4.2   | Billing Portal Components        | L          | ⏸️ NOT STARTED | Subscription mgmt, payment methods, invoices, usage dashboard |
+| 4.4.3   | Settings Integration             | M          | ⏸️ NOT STARTED | Subscription status widget, billing actions |
+| 4.4.4   | E2E Testing (Playwright)         | M          | ⏸️ NOT STARTED | 40+ E2E tests for complete payment flows |
 
 ### Phase 5: Polish & Launch ⏸️ NOT STARTED (0/10)
 
