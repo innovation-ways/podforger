@@ -55,7 +55,7 @@ class ScriptGenerationService:
         # Get episode details
         episode = await self.db.get(Episode, episode_id)
 
-        prompt = self._build_intro_prompt(episode, casters)
+        prompt = await self._build_intro_prompt(episode, casters)
         script_data = await self._call_llm_for_script(prompt, casters)
 
         casters_used = script_data.get("casters_used", len(casters))
@@ -104,7 +104,7 @@ class ScriptGenerationService:
             target_duration=target_duration_minutes,
         )
 
-        prompt = self._build_news_prompt(articles, casters, target_duration_minutes)
+        prompt = await self._build_news_prompt(articles, casters, target_duration_minutes)
         script_data = await self._call_llm_for_script(prompt, casters)
 
         casters_used = script_data.get("casters_used", len(casters))
@@ -155,7 +155,7 @@ class ScriptGenerationService:
             topic_title=topic.topic_title,
         )
 
-        prompt = self._build_topic_prompt(topic, articles, casters, target_duration_minutes)
+        prompt = await self._build_topic_prompt(topic, articles, casters, target_duration_minutes)
         script_data = await self._call_llm_for_script(
             prompt, casters, context={"topic_title": topic.topic_title}
         )
@@ -208,7 +208,7 @@ class ScriptGenerationService:
             transition_type=transition_type,
         )
 
-        prompt = self._build_transition_prompt(
+        prompt = await self._build_transition_prompt(
             transition_type, from_segment_type, to_segment_type, casters
         )
         script_data = await self._call_llm_for_script(prompt, casters[:1])  # Single caster
@@ -254,7 +254,7 @@ class ScriptGenerationService:
         logger.info("Generating outro segment", episode_id=episode_id)
 
         episode = await self.db.get(Episode, episode_id)
-        prompt = self._build_outro_prompt(episode, casters)
+        prompt = await self._build_outro_prompt(episode, casters)
         script_data = await self._call_llm_for_script(prompt, casters)
 
         casters_used = script_data.get("casters_used", len(casters))
@@ -411,14 +411,14 @@ class ScriptGenerationService:
 
             if len(casters) == 1:
                 if topic_title:
-                    fallback_script = f"CASTER_1: Today we're diving into {topic_title}. This is a fascinating subject that has been making waves in recent months. Let's explore what makes this topic so important and why you should care about it. We'll break down the key concepts and share practical insights you can apply right away."
+                    fallback_script = f"Speaker 1: Today we're diving into {topic_title}. This is a fascinating subject that has been making waves in recent months. Let's explore what makes this topic so important and why you should care about it. We'll break down the key concepts and share practical insights you can apply right away."
                 else:
-                    fallback_script = f"CASTER_1: Welcome to today's episode! We have some fascinating topics to discuss with you. Let's dive right in and explore what's been happening in the world of technology and innovation. Stay tuned as we unpack the latest developments and share our insights on the trends shaping our future."
+                    fallback_script = f"Speaker 1: Welcome to today's episode! We have some fascinating topics to discuss with you. Let's dive right in and explore what's been happening in the world of technology and innovation. Stay tuned as we unpack the latest developments and share our insights on the trends shaping our future."
             else:
                 if topic_title:
-                    fallback_script = f"CASTER_1: Welcome everyone! Today we're exploring {topic_title}. CASTER_2: This is such an important topic! I'm excited to dive into the details with you. CASTER_1: Absolutely! Let's break down what makes this significant and share some key insights. CASTER_2: And we'll make sure to cover the practical implications too."
+                    fallback_script = f"Speaker 1: Welcome everyone! Today we're exploring {topic_title}. Speaker 2: This is such an important topic! I'm excited to dive into the details with you. Speaker 1: Absolutely! Let's break down what makes this significant and share some key insights. Speaker 2: And we'll make sure to cover the practical implications too."
                 else:
-                    fallback_script = f"CASTER_1: Welcome everyone to today's show! CASTER_2: Thanks for joining us! We're excited to share some incredible stories and insights with you today. CASTER_1: Absolutely! We've got a packed episode covering the latest developments in our field. CASTER_2: Let's get started and see what's been making waves recently."
+                    fallback_script = f"Speaker 1: Welcome everyone to today's show! Speaker 2: Thanks for joining us! We're excited to share some incredible stories and insights with you today. Speaker 1: Absolutely! We've got a packed episode covering the latest developments in our field. Speaker 2: Let's get started and see what's been making waves recently."
 
             return {
                 "script": fallback_script,
@@ -441,17 +441,16 @@ class ScriptGenerationService:
 
             script = response["content"].strip()
 
-            # Count casters used in script (extract numbers from "CASTER_N:" patterns)
+            # Count casters used in script (extract numbers from "CASTER_N:" or "Speaker N:" patterns)
             import re
             caster_numbers = []
             for line in script.split("\n"):
-                # Match CASTER_N: pattern
-                if "CASTER_" in line:
-                    match = re.search(r'CASTER_(\d+)\s*:', line)
-                    if match:
-                        caster_numbers.append(int(match.group(1)))
+                # Match CASTER_N: or Speaker N: patterns
+                match = re.search(r'(CASTER_|Speaker\s+)(\d+)\s*:', line)
+                if match:
+                    caster_numbers.append(int(match.group(2)))
 
-            # For "CASTER_N" format, max number is the count (1-indexed)
+            # For "CASTER_N" or "Speaker N" format, max number is the count (1-indexed)
             if caster_numbers:
                 casters_used = max(caster_numbers)
             else:
@@ -476,8 +475,8 @@ class ScriptGenerationService:
         except Exception as e:
             logger.error("LLM call failed for script generation", error=str(e))
             # Fallback script
-            fallback_script = "CASTER_1: Welcome to the show! " + (
-                "CASTER_2: Great to be here!" if len(casters) > 1 else ""
+            fallback_script = "Speaker 1: Welcome to the show! " + (
+                "Speaker 2: Great to be here!" if len(casters) > 1 else ""
             )
             return {
                 "script": fallback_script,

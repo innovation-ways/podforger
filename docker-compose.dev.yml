@@ -203,6 +203,7 @@ services:
     volumes:
       - ./backend/app:/app/app
       - audio_files:/app/audio_files
+      - ./tts_service/output:/output
     depends_on:
       postgres:
         condition: service_healthy
