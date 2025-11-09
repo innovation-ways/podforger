@@ -17,6 +17,7 @@ from tts_service.db.database import Database
 from tts_service.db.queries import (
     CHECK_EPISODE_COMPLETION,
     GET_CASTERS_FOR_SEGMENT,
+    GET_EPISODE_METADATA,
     GET_EPISODE_SEGMENTS,
     INCREMENT_SEGMENT_RETRY,
     MARK_SEGMENT_FAILED,
@@ -26,6 +27,7 @@ from tts_service.db.queries import (
     UPDATE_SEGMENT_PROGRESS,
     UPDATE_SEGMENT_STATUS_GENERATING,
 )
+from tts_service.utils.file_naming import FilenameGenerator
 from tts_service.storage.file_storage import FileStorage
 
 logger = structlog.get_logger()
@@ -296,14 +298,17 @@ class SegmentProcessor:
     async def _store_file(self, segment: dict[str, Any], file_path: str) -> str:
         """Store file in storage with proper path structure."""
         podcast_id = segment["podcast_id"]
-        episode_id = segment["episode_id"]
-        segment_id = segment["id"]
+        episode_number = segment["episode_number"]
         segment_type = segment["segment_type"]
+        segment_order = segment["segment_order"]
+        segment_id = segment["segment_id"]
 
-        # Build relative path: podcast_1/episode_123/segment_intro_1.mp3
-        relative_path = (
-            f"podcast_{podcast_id}/episode_{episode_id}/"
-            f"segment_{segment_type}_{segment_id}.mp3"
+        # Generate structured path using FilenameGenerator
+        relative_path = FilenameGenerator.generate_segment_path(
+            podcast_id=podcast_id,
+            episode_number=episode_number,
+            segment_type=segment_type,
+            segment_order=segment_order,
         )
 
         logger.info(
@@ -405,8 +410,25 @@ class SegmentProcessor:
             )
             return
 
-        # Build output path
-        first_segment = segments[0]
+        # Get podcast metadata for filename generation
+        episode_meta = await self.db.fetch_one(GET_EPISODE_METADATA, episode_id)
+
+        if not episode_meta:
+            logger.error("episode_metadata_not_found", episode_id=episode_id)
+            return
+
+        podcast_id = episode_meta["podcast_id"]
+        podcast_title = episode_meta["podcast_title"]
+        episode_number = episode_meta["episode_number"]
+
+        # Build structured output path using FilenameGenerator
+        relative_path = FilenameGenerator.generate_episode_path(
+            podcast_id=podcast_id,
+            podcast_title=podcast_title,
+            episode_number=episode_number,
+        )
+
+        # Temporary output for concatenation
         output_path = f"/tmp/episode_{episode_id}_final.mp3"
 
         # Run concatenation in executor
@@ -420,11 +442,7 @@ class SegmentProcessor:
             True,  # normalize
         )
 
-        # Store final episode audio
-        # Structure: podcast_{podcast_id}/episode_{episode_id}.mp3
-        podcast_id = first_segment['podcast_id']
-        relative_path = f"podcast_{podcast_id}/episode_{episode_id}.mp3"
-
+        # Store final episode audio with structured path
         stored_path = await loop.run_in_executor(
             None, self.storage.save, final_path, relative_path
         )
