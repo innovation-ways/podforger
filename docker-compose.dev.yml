@@ -140,6 +140,9 @@ services:
 
       # JWT
       SECRET_KEY: ${SECRET_KEY:-dev-secret-key-change-in-production}
+
+      # TTS Job Timeout - Topic segments can take 8-10 minutes
+      TTS_JOB_TIMEOUT: "900"
     ports:
       - "8000:8000"
     volumes:
@@ -200,6 +203,9 @@ services:
 
       # Email alerts (disabled in dev)
       ENABLE_EMAIL_ALERTS: "false"
+
+      # TTS Job Timeout - Topic segments can take 8-10 minutes
+      TTS_JOB_TIMEOUT: "900"
     volumes:
       - ./backend/app:/app/app
       - audio_files:/app/audio_files

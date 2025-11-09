@@ -45,7 +45,7 @@ class VibeVoiceClient:
         max_retries: int = 3,
         timeout: int = 300,  # 5 minutes default (for legacy sync endpoints)
         poll_interval: int = 5,  # Poll interval for async jobs (DD-16)
-        job_timeout: int = 300,  # Total timeout for async job completion (DD-16)
+        job_timeout: int = None,  # Total timeout for async job completion (DD-16)
     ):
         """
         Initialize VibeVoice TTS client
@@ -56,12 +56,16 @@ class VibeVoiceClient:
             timeout: Request timeout in seconds (legacy sync endpoints)
             poll_interval: Polling interval for async jobs in seconds (DD-16)
             job_timeout: Maximum wait time for async job completion (DD-16)
+                        If None, reads from TTS_JOB_TIMEOUT env var (default: 900s/15min)
         """
+        import os
+
         self.api_url = api_url.rstrip("/")
         self.max_retries = max_retries
         self.timeout = timeout
         self.poll_interval = poll_interval
-        self.job_timeout = job_timeout
+        # Allow env var override for job timeout (topic segments can take 8-10 minutes)
+        self.job_timeout = job_timeout if job_timeout is not None else int(os.getenv("TTS_JOB_TIMEOUT", "900"))
 
     async def generate_audio(
         self,
