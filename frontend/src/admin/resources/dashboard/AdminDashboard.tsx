@@ -28,7 +28,16 @@ export const AdminDashboard: React.FC = () => {
   const fetchDashboardStats = async () => {
     try {
       setLoading(true);
-      const { data } = await dataProvider.getOne('dashboard/stats', { id: '' });
+      const token = localStorage.getItem('token');
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
+      const response = await fetch(`${apiUrl}/admin/dashboard/stats`, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+      });
+      if (!response.ok) throw new Error('Failed to fetch stats');
+      const data = await response.json();
       setStats(data);
     } catch (error) {
       notify('Failed to load dashboard stats', { type: 'error' });

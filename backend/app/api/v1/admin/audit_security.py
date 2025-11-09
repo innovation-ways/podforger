@@ -47,7 +47,7 @@ from app.schemas.admin.audit_security import (
     SecurityEventResponse,
 )
 
-router = APIRouter(prefix="/admin", tags=["admin-audit-security"])
+router = APIRouter(prefix="/api/v1/admin", tags=["admin-audit-security"])
 logger = structlog.get_logger()
 
 

@@ -158,14 +158,14 @@ export const AdminApp = () => {
         options={{ label: 'Launch Process' }}
       />
       <Resource
-        name="admin/audit-logs"
+        name="audit-logs"
         list={AuditLogList}
         show={AuditLogShow}
         icon={DescriptionIcon}
         options={{ label: 'Audit Logs' }}
       />
       <Resource
-        name="admin/security-incidents"
+        name="security-incidents"
         list={SecurityEventList}
         icon={SecurityIcon}
         options={{ label: 'Security Events' }}
