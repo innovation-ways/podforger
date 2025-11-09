@@ -140,10 +140,10 @@ class ClassificationJobService:
         Returns:
             List of article IDs
         """
-        # Get all article IDs with full content
+        # Get all article IDs with content
         all_articles = await self.session.execute(
             select(RSSArticle.article_id)
-            .where(RSSArticle.full_content != None)  # noqa: E711
+            .where(RSSArticle.content != None)  # noqa: E711
             .order_by(RSSArticle.published_date.desc())
             .limit(limit * 2)  # Fetch extra to account for already classified
         )

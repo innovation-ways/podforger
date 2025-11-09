@@ -65,7 +65,7 @@ class ScriptGenerationService:
             segment_order=self._segment_order,
             script_text=script_data["script"],
             participating_casters=[c.caster_id for c in casters[:casters_used]],
-            status="completed",  # Script generation complete
+            status="pending",  # Ready for audio generation
             llm_cost=script_data.get("cost", 0.0),
             llm_config_id=script_data.get("llm_config_id"),
         )
@@ -114,7 +114,7 @@ class ScriptGenerationService:
             segment_order=self._segment_order,
             script_text=script_data["script"],
             participating_casters=[c.caster_id for c in casters[:casters_used]],
-            status="completed",  # Script generation complete
+            status="pending",  # Ready for audio generation
             llm_cost=script_data.get("cost", 0.0),
             llm_config_id=script_data.get("llm_config_id"),
         )
@@ -168,7 +168,7 @@ class ScriptGenerationService:
             topic_id=topic.topic_id,
             script_text=script_data["script"],
             participating_casters=[c.caster_id for c in casters[:casters_used]],
-            status="completed",  # Script generation complete
+            status="pending",  # Ready for audio generation
             llm_cost=script_data.get("cost", 0.0),
             llm_config_id=script_data.get("llm_config_id"),
         )
@@ -225,7 +225,7 @@ class ScriptGenerationService:
             segment_order=self._segment_order,
             script_text=script_data["script"],
             participating_casters=[casters[0].caster_id],
-            status="completed",  # Script generation complete
+            status="pending",  # Ready for audio generation
             llm_cost=script_data.get("cost", 0.0),
             llm_config_id=script_data.get("llm_config_id"),
         )
@@ -264,7 +264,7 @@ class ScriptGenerationService:
             segment_order=self._segment_order,
             script_text=script_data["script"],
             participating_casters=[c.caster_id for c in casters[:casters_used]],
-            status="completed",  # Script generation complete
+            status="pending",  # Ready for audio generation
             llm_cost=script_data.get("cost", 0.0),
             llm_config_id=script_data.get("llm_config_id"),
         )

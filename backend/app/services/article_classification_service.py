@@ -112,7 +112,7 @@ class ArticleClassificationService:
 
         try:
             # Prepare classification prompt
-            prompt = self._build_classification_prompt(article, podcast)
+            prompt = await self._build_classification_prompt(article, podcast)
 
             # Get LLM client
             if not self.llm_client:

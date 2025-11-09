@@ -152,15 +152,39 @@ async def create_episode_task(
     logger: Logger
 ) -> int:
     """Create task queue entry for episode generation"""
+    # First, we need to create the episode record
+    # The episode_generation task expects an episode_id in the payload
+    from app.models.episode import Episode
+    from sqlalchemy import select, func
+
+    # Get the podcast to find the next episode number
+    result = await session.execute(
+        select(func.max(Episode.episode_number))
+        .where(Episode.podcast_id == podcast_id)
+    )
+    max_episode_number = result.scalar()
+    next_episode_number = (max_episode_number or 0) + 1
+
+    # Create the episode
+    episode = Episode(
+        podcast_id=podcast_id,
+        episode_number=next_episode_number,
+        title=f"Episode {next_episode_number}",
+        status="pending"
+    )
+    session.add(episode)
+    await session.flush()
+
+    episode_id = episode.episode_id
+
+    # Now create the task with the episode_id
     task = TaskQueue(
-        task_type="episode_full_generation",
+        task_type="episode_generation",
         priority=5,
         status="pending",
-        payload={
-            "podcast_id": podcast_id,
-            "date": episode_date.isoformat()
-        },
-        created_at=datetime.utcnow()
+        task_payload={
+            "episode_id": episode_id
+        }
     )
     session.add(task)
     await session.flush()
@@ -168,7 +192,7 @@ async def create_episode_task(
     task_id = task.task_id
     await session.commit()
 
-    logger.verbose(f"  Created task {task_id} for podcast {podcast_id}, date {episode_date}")
+    logger.verbose(f"  Created episode {episode_id} and task {task_id} for podcast {podcast_id}, date {episode_date}")
     return task_id
 
 
@@ -194,7 +218,8 @@ async def get_latest_episode(
 async def monitor_episode_generation(
     session: AsyncSession,
     podcast_id: int,
-    logger: Logger
+    logger: Logger,
+    timeout_seconds: int = 300
 ) -> Episode:
     """Monitor episode generation through state machine"""
     logger.normal("\n⏳ Monitoring episode generation...")
@@ -202,17 +227,34 @@ async def monitor_episode_generation(
     last_status = None
     status_start_time = {}
     current_status_start = time.time()
+    monitor_start_time = time.time()
+    no_episode_count = 0
+    max_no_episode_attempts = 20  # 20 * 3 seconds = 60 seconds max wait for episode creation
 
     while True:
+        # Check for overall timeout
+        elapsed = time.time() - monitor_start_time
+        if elapsed > timeout_seconds:
+            logger.quiet(f"\n⚠️  Timeout after {elapsed:.1f}s - episode generation taking too long")
+            episode = await get_latest_episode(session, podcast_id)
+            return episode if episode else None
+
         # Refresh session to get latest data
         await session.commit()
 
         episode = await get_latest_episode(session, podcast_id)
 
         if not episode:
+            no_episode_count += 1
+            if no_episode_count >= max_no_episode_attempts:
+                logger.quiet(f"\n❌ Episode was not created after {no_episode_count * POLL_INTERVAL:.1f}s")
+                return None
             logger.verbose("  Waiting for episode to be created...")
             await asyncio.sleep(POLL_INTERVAL)
             continue
+
+        # Reset no episode counter once we have an episode
+        no_episode_count = 0
 
         current_status = episode.status
 
@@ -237,7 +279,8 @@ async def monitor_episode_generation(
             logger.verbose(f"  ✓ Episode completed ({time_in_status:.1f}s)")
             return episode
         elif current_status == EpisodeStatus.FAILED:
-            logger.verbose(f"  ✗ Episode generation failed")
+            time_in_status = time.time() - current_status_start
+            logger.normal(f"  ✗ Episode generation failed ({time_in_status:.1f}s)")
             return episode
 
         await asyncio.sleep(POLL_INTERVAL)
@@ -250,7 +293,7 @@ async def monitor_episode_generation(
 async def print_summary(
     session: AsyncSession,
     podcast: Podcast,
-    episode: Episode,
+    episode: Optional[Episode],
     logger: Logger
 ):
     """Print final summary report"""
@@ -258,6 +301,15 @@ async def print_summary(
     print("EPISODE GENERATION SUMMARY")
     print("=" * 60)
     print(f"Podcast:           {podcast.title} (ID: {podcast.podcast_id})")
+
+    if not episode:
+        print("Episode ID:        NOT CREATED")
+        print("Status:            FAILED")
+        print(f"-" * 60)
+        print("\n⚠️  Episode was not created - check worker logs for details")
+        print("=" * 60)
+        return
+
     print(f"Episode ID:        {episode.episode_id}")
     print(f"Episode Number:    {episode.episode_number}")
 
@@ -266,6 +318,33 @@ async def print_summary(
 
     print(f"Status:            {STATUS_DISPLAY.get(episode.status, episode.status).upper()}")
     print(f"-" * 60)
+
+    # If failed, try to get error details from tasks
+    if episode.status == EpisodeStatus.FAILED:
+        from sqlalchemy import select, text
+        result = await session.execute(
+            text("""
+                SELECT task_type, error_message
+                FROM task_queue
+                WHERE task_payload::text LIKE :episode_pattern
+                AND status = 'failed'
+                ORDER BY task_id DESC
+                LIMIT 3
+            """),
+            {"episode_pattern": f'%"episode_id": {episode.episode_id}%'}
+        )
+        failed_tasks = result.fetchall()
+
+        if failed_tasks:
+            print("\nFailure Details:")
+            for task_type, error_msg in failed_tasks:
+                print(f"  Task: {task_type}")
+                # Truncate long error messages
+                if error_msg and len(error_msg) > 150:
+                    print(f"    Error: {error_msg[:150]}...")
+                elif error_msg:
+                    print(f"    Error: {error_msg}")
+            print(f"-" * 60)
 
     # Topics
     if episode.topics:
@@ -391,7 +470,18 @@ async def main(args: argparse.Namespace) -> int:
             await print_summary(session, podcast, episode, logger)
 
             # Determine exit code
+            if not episode:
+                logger.quiet("\n💡 TIP: Episode generation requires:")
+                logger.quiet("  1. RSS articles to be fetched")
+                logger.quiet("  2. Articles to be classified for the podcast")
+                logger.quiet("\nRun these commands first:")
+                logger.quiet("  ./scripts/trigger_rss_fetch.sh")
+                logger.quiet("  ./scripts/trigger_classification.sh")
+                return 2  # Episode generation failed
+
             if episode.status == EpisodeStatus.FAILED:
+                logger.quiet("\n💡 TIP: Check the failure details above and worker logs:")
+                logger.quiet("  docker logs podforger-worker --tail=100")
                 return 2  # Episode generation failed
             else:
                 return 0  # Success

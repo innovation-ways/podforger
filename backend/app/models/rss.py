@@ -141,5 +141,8 @@ class RSSFetchJob(Base):
         ),
     )
 
+    # Relationships
+    source = relationship("RSSSource", foreign_keys=[source_id])
+
     def __repr__(self) -> str:
         return f"<RSSFetchJob(id={self.job_id}, status={self.status})>"

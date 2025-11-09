@@ -29,15 +29,24 @@ from datetime import datetime
 from typing import Dict, List, Optional
 
 from sqlalchemy import select, func, and_
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import selectinload
+
+# Compatibility for SQLAlchemy versions
+try:
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+except ImportError:
+    # SQLAlchemy < 2.0
+    from sqlalchemy.orm import sessionmaker
+    def async_sessionmaker(engine, **kwargs):
+        return sessionmaker(engine, class_=AsyncSession, **kwargs)
 
 
 # Add backend to path for imports
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 
-from backend.app.models.rss import RSSSource, RSSFetchJob
-from backend.app.models.task_queue import TaskQueue
+from app.models.rss import RSSSource, RSSFetchJob
+from app.models.task_queue import TaskQueue
 
 
 # ============================================================================
@@ -106,11 +115,10 @@ async def create_fetch_tasks(session: AsyncSession, sources: List[RSSSource], lo
             task_type="rss_fetch_single",
             priority=5,
             status="pending",
-            payload={
+            task_payload={
                 "source_id": source.rss_id,
                 "source_name": source.rss_name
-            },
-            created_at=datetime.utcnow()
+            }
         )
         session.add(task)
         await session.flush()

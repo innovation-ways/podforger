@@ -113,6 +113,12 @@ class Episode(Base):
         passive_deletes=True,
     )
 
+    topics = relationship(
+        "Topic",
+        secondary="episode_topics",
+        viewonly=True,
+    )
+
     def __repr__(self) -> str:
         return f"<Episode(id={self.episode_id}, podcast_id={self.podcast_id}, number={self.episode_number}, status={self.status})>"
 

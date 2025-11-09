@@ -30,17 +30,26 @@ from datetime import datetime, timedelta
 from typing import Dict, List, Optional
 
 from sqlalchemy import select, func, and_, desc
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import selectinload
+
+# Compatibility for SQLAlchemy versions
+try:
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+except ImportError:
+    # SQLAlchemy < 2.0
+    from sqlalchemy.orm import sessionmaker
+    def async_sessionmaker(engine, **kwargs):
+        return sessionmaker(engine, class_=AsyncSession, **kwargs)
 
 
 # Add backend to path for imports
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 
-from backend.app.models.podcast import Podcast
-from backend.app.models.classification import ClassificationJob
-from backend.app.models.rss import RSSArticle
-from backend.app.models.task_queue import TaskQueue
+from app.models.podcast import Podcast
+from app.models.classification import ClassificationJob, RSSArticleClassification
+from app.models.rss import RSSArticle
+from app.models.task_queue import TaskQueue
 
 
 # ============================================================================
@@ -110,13 +119,21 @@ async def count_unclassified_articles(
     """Count unclassified articles for the podcast"""
     cutoff_date = datetime.utcnow() - timedelta(days=lookback_days)
 
+    # Use LEFT JOIN to find articles without a classification for this podcast
     result = await session.execute(
         select(func.count(RSSArticle.article_id))
+        .outerjoin(
+            RSSArticleClassification,
+            and_(
+                RSSArticleClassification.article_id == RSSArticle.article_id,
+                RSSArticleClassification.podcast_id == podcast_id
+            )
+        )
         .where(
             and_(
                 RSSArticle.published_date >= cutoff_date,
-                RSSArticle.classification_status == 'pending',
-                RSSArticle.full_content.isnot(None)
+                RSSArticle.content.isnot(None),
+                RSSArticleClassification.classification_id.is_(None)  # Not yet classified
             )
         )
     )
@@ -133,11 +150,10 @@ async def create_classification_task(
         task_type="classify_batch",
         priority=5,
         status="pending",
-        payload={
+        task_payload={
             "podcast_id": podcast_id,
             "limit": MAX_ARTICLES_TO_CLASSIFY
-        },
-        created_at=datetime.utcnow()
+        }
     )
     session.add(task)
     await session.flush()
