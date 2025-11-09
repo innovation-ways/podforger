@@ -51,19 +51,19 @@ const QuickActionsPanel: React.FC<QuickActionsPanelProps> = ({ onActionComplete 
       label: 'Launch RSS Fetch',
       icon: <RssFeed />,
       color: 'primary' as const,
-      onClick: () => handleAction('launch RSS fetch', 'admin/dashboard/actions/launch-rss-fetch'),
+      onClick: () => handleAction('launch RSS fetch', 'dashboard/actions/launch-rss-fetch'),
     },
     {
       label: 'Launch Classification',
       icon: <Category />,
       color: 'secondary' as const,
-      onClick: () => handleAction('launch classification', 'admin/dashboard/actions/launch-classification'),
+      onClick: () => handleAction('launch classification', 'dashboard/actions/launch-classification'),
     },
     {
       label: 'View Task Queue',
       icon: <QueueIcon />,
       color: 'info' as const,
-      onClick: () => redirect('/task_queue'),
+      onClick: () => redirect('/task-queue'),
     },
     {
       label: 'System Settings',

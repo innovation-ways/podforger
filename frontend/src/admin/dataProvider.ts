@@ -82,7 +82,7 @@ export const dataProvider: DataProvider = {
     const url = `${apiUrl}/admin/${resource}?${queryString.stringify(query)}`;
 
     return httpClientWithErrorHandling(url).then(({ json }) => ({
-      data: (json.items || json).map((item: any) => addIdField(resource, item)),
+      data: (json.data || json.items || json.activities || json).map((item: any) => addIdField(resource, item)),
       total: json.total || json.length,
     }));
   },
@@ -119,7 +119,7 @@ export const dataProvider: DataProvider = {
     const url = `${apiUrl}/admin/${resource}?${queryString.stringify(query)}`;
 
     return httpClientWithErrorHandling(url).then(({ json }) => ({
-      data: (json.items || json).map((item: any) => addIdField(resource, item)),
+      data: (json.data || json.items || json.activities || json).map((item: any) => addIdField(resource, item)),
       total: json.total || json.length,
     }));
   },

@@ -73,9 +73,9 @@ async def get_dashboard_stats(
         Podcast.archived_at.is_(None)
     )
 
-    total_users_query = select(func.count(User.user_id))
+    total_users_query = select(func.count(User.id))
 
-    active_users_query = select(func.count(User.user_id)).where(User.is_active)
+    active_users_query = select(func.count(User.id)).where(User.is_active)
 
     task_queue_query = select(
         TaskQueue.status, func.count(TaskQueue.task_id).label("count")
@@ -180,7 +180,7 @@ async def get_recent_activity(
             User.first_name,
             User.last_name,
         )
-        .outerjoin(User, AuditLog.user_id == User.user_id)
+        .outerjoin(User, AuditLog.user_id == User.id)
         .order_by(AuditLog.created_date.desc())
         .limit(limit)
         .offset(offset)
@@ -504,7 +504,7 @@ async def get_user_growth(
 
     # Query new user registrations by date
     query = (
-        select(func.date(User.created_date).label("date"), func.count(User.user_id).label("count"))
+        select(func.date(User.created_date).label("date"), func.count(User.id).label("count"))
         .where(func.date(User.created_date) >= start_date)
         .group_by(func.date(User.created_date))
         .order_by(func.date(User.created_date))
@@ -518,7 +518,7 @@ async def get_user_growth(
 
     # Calculate cumulative totals
     # Get total users before start date
-    initial_count_query = select(func.count(User.user_id)).where(
+    initial_count_query = select(func.count(User.id)).where(
         func.date(User.created_date) < start_date
     )
     cumulative_total = await session.scalar(initial_count_query) or 0

@@ -35,14 +35,14 @@ const RecentActivityFeed: React.FC = () => {
     try {
       setLoading(true);
       const offset = (page - 1) * limit;
-      const { data } = await dataProvider.getList('dashboard/activity', {
+      const response = await dataProvider.getList('dashboard/activity', {
         pagination: { page, perPage: limit },
         filter: {},
         sort: { field: 'created_at', order: 'DESC' },
       });
 
-      setActivities((data as any).activities || []);
-      setTotal((data as any).total || 0);
+      setActivities(response.data || []);
+      setTotal(response.total || 0);
     } catch (error) {
       notify('Failed to load activity feed', { type: 'error' });
       console.error('Activity feed error:', error);
