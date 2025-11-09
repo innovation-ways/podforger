@@ -22,35 +22,46 @@ depends_on: Union[str, Sequence[str], None] = None
 
 def upgrade() -> None:
     """Add missing fields to rss_sources table."""
-    # Add description field
-    op.add_column(
-        'rss_sources',
-        sa.Column('description', sa.Text(), nullable=True)
-    )
+    # Helper function to check if column exists
+    from sqlalchemy import inspect
+    bind = op.get_bind()
+    inspector = inspect(bind)
+    columns = {col['name'] for col in inspector.get_columns('rss_sources')}
+    indexes = {idx['name'] for idx in inspector.get_indexes('rss_sources')}
 
-    # Add category field (single string, separate from rss_areas array)
-    op.add_column(
-        'rss_sources',
-        sa.Column('category', sa.String(length=100), nullable=True)
-    )
-
-    # Add updated_at timestamp field
-    op.add_column(
-        'rss_sources',
-        sa.Column(
-            'updated_at',
-            sa.TIMESTAMP(timezone=True),
-            nullable=False,
-            server_default=sa.text('now()')
+    # Add description field (if not exists)
+    if 'description' not in columns:
+        op.add_column(
+            'rss_sources',
+            sa.Column('description', sa.Text(), nullable=True)
         )
-    )
 
-    # Create index on category for filtering
-    op.create_index(
-        op.f('ix_rss_sources_category'),
-        'rss_sources',
-        ['category']
-    )
+    # Add category field (if not exists)
+    if 'category' not in columns:
+        op.add_column(
+            'rss_sources',
+            sa.Column('category', sa.String(length=100), nullable=True)
+        )
+
+    # Add updated_at timestamp field (if not exists)
+    if 'updated_at' not in columns:
+        op.add_column(
+            'rss_sources',
+            sa.Column(
+                'updated_at',
+                sa.TIMESTAMP(timezone=True),
+                nullable=False,
+                server_default=sa.text('now()')
+            )
+        )
+
+    # Create index on category for filtering (if not exists)
+    if 'ix_rss_sources_category' not in indexes:
+        op.create_index(
+            op.f('ix_rss_sources_category'),
+            'rss_sources',
+            ['category']
+        )
 
 
 def downgrade() -> None:

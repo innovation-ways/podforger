@@ -31,16 +31,33 @@ from datetime import datetime, date
 from typing import Dict, List, Optional
 
 from sqlalchemy import select, func, and_, desc
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import selectinload
 
+# Compatibility for SQLAlchemy versions
+try:
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+except ImportError:
+    # SQLAlchemy < 2.0
+    from sqlalchemy.orm import sessionmaker
+    def async_sessionmaker(engine, **kwargs):
+        return sessionmaker(engine, class_=AsyncSession, **kwargs)
 
-# Add backend to path for imports
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 
-from backend.app.models.podcast import Podcast
-from backend.app.models.episode import Episode, EpisodeStatus
-from backend.app.models.task_queue import TaskQueue
+# Detect if running in Docker container or on host
+# In Docker: /app/app exists and working dir is /app
+# On host: need to add backend to path
+in_docker = os.path.exists('/app/app') and os.getcwd() == '/app'
+
+if not in_docker:
+    # Add backend to path for imports (only needed when running from host)
+    backend_path = os.path.join(os.path.dirname(__file__), '..', 'backend')
+    if os.path.exists(backend_path) and backend_path not in sys.path:
+        sys.path.insert(0, backend_path)
+
+from app.models.podcast import Podcast
+from app.models.episode import Episode, EpisodeStatus
+from app.models.task_queue import TaskQueue
 
 
 # ============================================================================

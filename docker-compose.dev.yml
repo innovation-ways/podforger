@@ -146,6 +146,7 @@ services:
       - ./backend/app:/app/app
       - ./backend/alembic:/app/alembic
       - ./backend/tests:/app/tests
+      - ./scripts:/app/scripts
       - audio_files:/app/audio_files
     depends_on:
       postgres:

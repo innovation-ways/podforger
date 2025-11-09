@@ -289,7 +289,7 @@ IMPORTANT:
                  user_prompt_template, variables, version, is_active)
                 VALUES
                 (:template_name, :template_type, :description, :system_prompt,
-                 :user_prompt_template, :variables::json, :version, 1)
+                 :user_prompt_template, CAST(:variables AS jsonb), :version, 1)
                 ON CONFLICT (template_name) DO NOTHING
             """),
             {

@@ -35,20 +35,37 @@ if [ -z "$DATABASE_URL" ]; then
     exit 1
 fi
 
-# Find Python interpreter
-PYTHON_CMD=""
-for cmd in python3 python; do
-    if command -v $cmd &> /dev/null; then
-        PYTHON_CMD=$cmd
-        break
+# Check if docker-compose is available
+if command -v docker-compose &> /dev/null; then
+    # Change to project root for docker-compose commands
+    cd "$PROJECT_ROOT"
+
+    # Check if api container is running
+    if docker-compose ps | grep -q "api.*Up"; then
+        # Run inside Docker container with proper PYTHONPATH
+        exec docker-compose exec -T api bash -c "export PYTHONPATH=/app && cd /app && python /app/scripts/trigger_episode_generation.py $*"
+    else
+        echo "ERROR: API container is not running" >&2
+        echo "Please start the API container first:" >&2
+        echo "  docker-compose up -d api" >&2
+        exit 1
     fi
-done
+else
+    # Fallback to local Python
+    PYTHON_CMD=""
+    for cmd in python3 python; do
+        if command -v $cmd &> /dev/null; then
+            PYTHON_CMD=$cmd
+            break
+        fi
+    done
 
-if [ -z "$PYTHON_CMD" ]; then
-    echo "ERROR: Python interpreter not found" >&2
-    echo "Please install Python 3.11 or higher" >&2
-    exit 1
+    if [ -z "$PYTHON_CMD" ]; then
+        echo "ERROR: Python interpreter not found" >&2
+        echo "Please install Python 3.11 or higher" >&2
+        exit 1
+    fi
+
+    # Run the Python script with all arguments passed through
+    exec "$PYTHON_CMD" "$SCRIPT_DIR/trigger_episode_generation.py" "$@"
 fi
-
-# Run the Python script with all arguments passed through
-exec "$PYTHON_CMD" "$SCRIPT_DIR/trigger_episode_generation.py" "$@"
