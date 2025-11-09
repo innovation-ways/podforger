@@ -10,6 +10,7 @@ SELECT
     es.segment_id,
     es.episode_id,
     e.podcast_id,
+    e.episode_number,
     es.segment_type,
     es.script_text,
     es.segment_order,
@@ -124,5 +125,16 @@ SELECT
     p.title as podcast_title
 FROM episodes e
 JOIN podcasts p ON e.podcast_id = p.podcast_id
+WHERE e.episode_id = $1
+"""
+
+# Get episode metadata for filename generation
+GET_EPISODE_METADATA = """
+SELECT
+    e.podcast_id,
+    e.episode_number,
+    p.title as podcast_title
+FROM episodes e
+INNER JOIN podcasts p ON p.podcast_id = e.podcast_id
 WHERE e.episode_id = $1
 """

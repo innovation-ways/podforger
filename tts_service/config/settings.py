@@ -69,6 +69,13 @@ class Settings(BaseSettings):
         description="Output directory for generated audio files",
     )
 
+    # TTS Output Directory (can also be configured via TTS_OUTPUT_DIR env var)
+    # This is the same as OUTPUT_DIR but with explicit TTS_ prefix for clarity
+    tts_output_dir: str = Field(
+        default="/output",
+        description="TTS output directory for audio files (shared across services)",
+    )
+
     # S3 Configuration (optional, for production)
     S3_ENDPOINT: str | None = Field(
         default=None,
