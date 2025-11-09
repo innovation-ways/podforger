@@ -13,11 +13,25 @@ set -e
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
+# Load environment variables from .env file if it exists
+if [ -f "$SCRIPT_DIR/.env" ]; then
+    set -a
+    source "$SCRIPT_DIR/.env"
+    set +a
+fi
+
 # Check if DATABASE_URL is set
 if [ -z "$DATABASE_URL" ]; then
-    echo "ERROR: DATABASE_URL environment variable is not set" >&2
-    echo "Please set DATABASE_URL before running this script" >&2
-    echo "Example: export DATABASE_URL='postgresql://user:pass@host:port/db'" >&2
+    echo "ERROR: DATABASE_URL is not configured" >&2
+    echo "" >&2
+    echo "Please create a .env file in the scripts directory:" >&2
+    echo "  1. Copy the example file:" >&2
+    echo "     cp $SCRIPT_DIR/.env.example $SCRIPT_DIR/.env" >&2
+    echo "" >&2
+    echo "  2. Edit $SCRIPT_DIR/.env and set your database credentials" >&2
+    echo "" >&2
+    echo "Alternatively, set the DATABASE_URL environment variable:" >&2
+    echo "  export DATABASE_URL='postgresql://user:pass@host:port/db'" >&2
     exit 1
 fi
 
