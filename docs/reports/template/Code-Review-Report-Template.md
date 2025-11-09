@@ -1,153 +1,103 @@
-# DD-F005 Admin Code Review Report: DEV[XX] - [Module Name]
+# Code Review Report: [Feature ID] - [Feature Name]
 
-**Developer**: DEV[XX]
-**Module**: [Module Name]
-**Reviewer**: [AI Agent Name]
-**Date**: [YYYY-MM-DD]
-**Status**: [PASS/FAIL/NEEDS_REVISION]
+**Feature ID**: F0XX
+**Review Date**: YYYY-MM-DD
+**Reviewer**: AI Code Reviewer Agent
+**Design Document**: `docs/design/F0XX-Feature-Name.md`
+**Implementation Report**: `docs/reports/F0XX-implementation-report.md`
 
 ---
 
 ## Executive Summary
 
-**Overall Assessment**: [Brief 2-3 sentence summary]
+**Feature**: [Feature Name]
 
-**Key Findings**:
-- [Major finding 1]
-- [Major finding 2]
-- [Major finding 3]
+**Review Result**: [ ] ✅ PASS  [ ] ❌ FAIL
 
-**Recommendation**: [APPROVE/REQUEST_CHANGES/REJECT]
+**Summary**: [1-2 sentence summary of review outcome]
 
----
-
-## Test Results
-
-### Coverage Report
-```
-Total Tests: XX
-Passing: XX
-Failing: XX
-Coverage: XX%
-```
-
-### Test Execution
-```bash
-pytest tests/unit/api/admin/ -v --cov
-# [Paste actual output]
-```
-
-**Analysis**: [Commentary on test quality and coverage]
+**Recommendation**: [Ready for merge / Requires fixes before merge]
 
 ---
 
-## Security Review
+## Review Statistics
 
-| Requirement | Status | Notes |
-|-------------|--------|-------|
-| require_admin dependency | ✅/❌ | [Notes] |
-| Input validation | ✅/❌ | [Notes] |
-| SQL injection prevention | ✅/❌ | [Notes] |
-| No sensitive data in logs | ✅/❌ | [Notes] |
-| Audit logging complete | ✅/❌ | [Notes] |
-
-**Issues Found**: [List any security issues]
-
----
-
-## Code Quality Review
-
-### Linting Results
-```bash
-ruff check backend/
-# [Output]
-
-black --check backend/
-# [Output]
-
-mypy backend/
-# [Output]
-```
-
-### Quality Metrics
-- Type hints coverage: XX%
-- Docstring coverage: XX%
-- Code complexity: [Low/Medium/High]
-
-**Issues Found**: [List quality issues]
+| Metric | Value |
+|--------|-------|
+| **Test Coverage** | XX% |
+| **Tests Passing** | XXX/XXX (100%) |
+| **CRITICAL Issues** | X |
+| **HIGH Issues** | X |
+| **MEDIUM Issues** | X |
+| **LOW Issues** | X |
 
 ---
 
-## Functionality Review
+## Review Stages Summary
 
-### Endpoints Tested
-1. [Endpoint 1] - ✅/❌ - [Notes]
-2. [Endpoint 2] - ✅/❌ - [Notes]
-...
-
-### Frontend Components Tested
-1. [Component 1] - ✅/❌ - [Notes]
-2. [Component 2] - ✅/❌ - [Notes]
-...
-
-**Issues Found**: [List functional issues]
+| Stage | Result | Issues |
+|-------|--------|--------|
+| 1. Database Changes | [ ] PASS [ ] FAIL [ ] N/A | X CRITICAL, X HIGH |
+| 2. API Alignment | [ ] PASS [ ] FAIL [ ] N/A | X CRITICAL, X HIGH |
+| 3. TDD Compliance | [ ] PASS [ ] FAIL | X CRITICAL |
+| 4. Security Review | [ ] PASS [ ] FAIL | X CRITICAL, X HIGH |
+| 5. Code Quality | [ ] PASS [ ] ACCEPTABLE [ ] NEEDS IMPROVEMENT | X MEDIUM |
+| 6. Performance | [ ] GOOD [ ] ACCEPTABLE [ ] NEEDS OPTIMIZATION | X MEDIUM |
 
 ---
 
-## Observability Review
+## Stage 1: Database Changes Verification
 
-### Logging
-- Structured logging: ✅/❌
-- All operations logged: ✅/❌
-- Error context included: ✅/❌
+**Status**: [ ] PASS  [ ] FAIL  [ ] N/A (No database changes)
 
-### Metrics
-- Prometheus metrics: ✅/❌
-- Relevant metrics tracked: ✅/❌
+### 1.1 Migration Verification
 
-**Issues Found**: [List observability issues]
+[Details of migration testing...]
+
+### 1.2 Database Documentation
+
+[Details of docs/db_datamodel.md verification...]
+
+### 1.3 Seed Data Verification
+
+[Details of seed data testing...]
+
+[Continue with all stages as needed...]
 
 ---
 
 ## Issues Summary
 
-### Critical Issues (Must Fix)
-1. [Issue 1 - Description]
-   - **Location**: [File:Line]
-   - **Impact**: [Description]
-   - **Fix**: [Recommendation]
+### 🔴 CRITICAL Issues (MUST FIX)
 
-### Important Issues (Should Fix)
-1. [Issue 1 - Description]
-   - **Location**: [File:Line]
-   - **Impact**: [Description]
-   - **Fix**: [Recommendation]
+[List all CRITICAL issues or "✅ No CRITICAL issues found"]
 
-### Minor Issues (Nice to Have)
-1. [Issue 1 - Description]
-   - **Fix**: [Recommendation]
+### 🟠 HIGH Issues (SHOULD FIX)
+
+[List all HIGH issues or "✅ No HIGH issues found"]
+
+### 🟡 MEDIUM Issues (CAN DEFER)
+
+[List MEDIUM issues or "No MEDIUM issues"]
+
+### ⚪ LOW Issues (NICE TO HAVE)
+
+[List LOW issues or "No LOW issues"]
+
+---
+
+## PASS/FAIL Decision
+
+**RESULT**: [ ] ✅ PASS  [ ] ❌ FAIL
+
+**Justification**: [Explain decision]
 
 ---
 
 ## Recommendations
 
-1. [Recommendation 1]
-2. [Recommendation 2]
-3. [Recommendation 3]
+[Next steps based on PASS/FAIL]
 
 ---
 
-## Final Verdict
-
-**Status**: [PASS/NEEDS_REVISION/FAIL]
-
-**Justification**: [Explanation of verdict]
-
-**Next Steps**:
-- [Step 1]
-- [Step 2]
-
----
-
-**Reviewer Signature**: [AI Agent]
-**Date**: [YYYY-MM-DD]
+**Review Report End**
