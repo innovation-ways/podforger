@@ -36,7 +36,8 @@ class TTSWorker:
     - Priority-based job polling (1=highest, 10=lowest)
     - Worker registration in tts_workers table
     - Heartbeat mechanism (every 30s)
-    - Auto-retry on validation failures
+    - Auto-retry on validation failures with exponential backoff
+    - Exponential backoff: 1s, 2s, 4s, 8s, ... up to max_retry_delay
     - GPU metrics tracking
     - Provider factory integration (Phase 3)
 
@@ -44,7 +45,8 @@ class TTSWorker:
         worker = TTSWorker(
             worker_id="tts-worker-1",
             poll_interval=2.0,
-            heartbeat_interval=30.0
+            heartbeat_interval=30.0,
+            max_retry_delay=300.0
         )
         await worker.start()
     """
@@ -55,6 +57,7 @@ class TTSWorker:
         poll_interval: float = 2.0,
         heartbeat_interval: float = 30.0,
         max_validation_attempts: int = 3,
+        max_retry_delay: float = 300.0,
         database_url: Optional[str] = None,
     ):
         """
@@ -65,12 +68,14 @@ class TTSWorker:
             poll_interval: Seconds between job polls (default: 2.0)
             heartbeat_interval: Seconds between heartbeats (default: 30.0)
             max_validation_attempts: Max retries for validation failures (default: 3)
+            max_retry_delay: Maximum retry delay in seconds (default: 300.0)
             database_url: Database URL (uses settings if not provided)
         """
         self.worker_id = worker_id
         self.poll_interval = poll_interval
         self.heartbeat_interval = heartbeat_interval
         self.max_validation_attempts = max_validation_attempts
+        self.max_retry_delay = max_retry_delay
         self.should_stop = False
         self.current_job_id: Optional[int] = None
 
@@ -366,13 +371,21 @@ class TTSWorker:
                 job.validation_attempts = getattr(job, "validation_attempts", 0) + 1
 
                 if job.validation_attempts < self.max_validation_attempts:
+                    # Calculate exponential backoff delay
+                    retry_delay = self.calculate_retry_delay(job.validation_attempts - 1)
+
                     # Retry allowed
                     logger.warning(
                         "tts_job_validation_failed_retry",
                         job_id=job_id,
                         validation_attempt=job.validation_attempts,
                         max_attempts=self.max_validation_attempts,
+                        retry_delay_seconds=retry_delay,
                     )
+
+                    # Wait before retrying (exponential backoff)
+                    await asyncio.sleep(retry_delay)
+
                     job.reset_for_retry()
                     await session.commit()
                     return
@@ -530,6 +543,37 @@ class TTSWorker:
                 "used_mb": 0,
                 "total_mb": 0,
             }
+
+    def calculate_retry_delay(self, retry_count: int) -> float:
+        """
+        Calculate exponential backoff delay for retries
+
+        Implements exponential backoff: delay = min(2^retry_count, max_retry_delay)
+
+        This prevents retry storms by increasing delay between attempts:
+        - Attempt 0: 1 second (2^0)
+        - Attempt 1: 2 seconds (2^1)
+        - Attempt 2: 4 seconds (2^2)
+        - Attempt 3: 8 seconds (2^3)
+        - ...up to max_retry_delay
+
+        Args:
+            retry_count: Number of retry attempts (0-indexed)
+
+        Returns:
+            Delay in seconds (capped at max_retry_delay)
+
+        Example:
+            >>> worker = TTSWorker("worker-1")
+            >>> worker.calculate_retry_delay(0)
+            1.0
+            >>> worker.calculate_retry_delay(2)
+            4.0
+            >>> worker.calculate_retry_delay(10)
+            300.0  # Capped at max_retry_delay
+        """
+        delay = 2 ** retry_count
+        return min(delay, self.max_retry_delay)
 
     def _signal_handler(self, signum, frame):
         """

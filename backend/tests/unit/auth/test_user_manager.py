@@ -25,36 +25,14 @@ from app.auth.password import hash_password, verify_password
 from app.schemas.user import UserCreate
 from app.core.database import Base
 
-# Test database URL - Use SQLite for unit tests (no external DB required)
-TEST_DATABASE_URL = "sqlite+aiosqlite:///:memory:"
+# Import session fixture from conftest - uses PostgreSQL test database
+# This is necessary because User model has PostgreSQL-specific constraints
 
 
 @pytest_asyncio.fixture
-async def db_session() -> AsyncSession:
-    """Create clean database session for each test using in-memory SQLite."""
-    engine = create_async_engine(
-        TEST_DATABASE_URL,
-        echo=False,
-        poolclass=NullPool,
-        connect_args={"check_same_thread": False}  # SQLite specific
-    )
-
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-
-    async with AsyncSession(engine, expire_on_commit=False) as session:
-        yield session
-
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.drop_all)
-
-    await engine.dispose()
-
-
-@pytest_asyncio.fixture
-async def user_db(db_session: AsyncSession) -> SQLAlchemyUserDatabase:
-    """Create user database instance."""
-    return SQLAlchemyUserDatabase(db_session, User)
+async def user_db(session: AsyncSession) -> SQLAlchemyUserDatabase:
+    """Create user database instance using PostgreSQL test database."""
+    return SQLAlchemyUserDatabase(session, User)
 
 
 @pytest_asyncio.fixture
@@ -255,7 +233,7 @@ class TestAuthentication:
         self,
         user_manager: UserManager,
         sample_user_data: dict,
-        db_session: AsyncSession
+        session: AsyncSession
     ):
         """Test inactive users cannot authenticate."""
         # Arrange
@@ -264,8 +242,8 @@ class TestAuthentication:
 
         # Deactivate user
         user.is_active = False
-        db_session.add(user)
-        await db_session.commit()
+        session.add(user)
+        await session.commit()
 
         # Act
         authenticated_user = await user_manager.authenticate(
@@ -411,7 +389,7 @@ class TestPasswordManagement:
         self,
         user_manager: UserManager,
         sample_user_data: dict,
-        db_session: AsyncSession
+        session: AsyncSession
     ):
         """Test reset password properly hashes new password with bcrypt."""
         # Arrange
@@ -423,7 +401,7 @@ class TestPasswordManagement:
         await user_manager.reset_password(user, new_password, request=None)
 
         # Refresh user from database
-        await db_session.refresh(user)
+        await session.refresh(user)
 
         # Assert
         assert user.hashed_password.startswith("$2b$")
@@ -466,7 +444,7 @@ class TestUserLifecycleEvents:
         self,
         user_manager: UserManager,
         sample_user_data: dict,
-        db_session: AsyncSession
+        session: AsyncSession
     ):
         """Test on_after_login updates last_login timestamp."""
         # Arrange
@@ -478,7 +456,7 @@ class TestUserLifecycleEvents:
         await user_manager.on_after_login(user, request=None)
 
         # Refresh to get updated data
-        await db_session.refresh(user)
+        await session.refresh(user)
 
         # Assert
         assert user.last_login is not None
@@ -555,6 +533,28 @@ class TestUserLifecycleEvents:
             assert call_args[1]["user_id"] == user.id
             assert call_args[1]["email"] == user.email
 
+    @pytest.mark.asyncio
+    async def test_on_after_reset_password_logs_event(
+        self,
+        user_manager: UserManager,
+        sample_user_data: dict
+    ):
+        """Test on_after_reset_password logs password reset completion."""
+        # Arrange
+        user_create = UserCreate(**sample_user_data)
+        user = await user_manager.create(user_create)
+
+        # Act
+        with patch('app.auth.user_manager.logger') as mock_logger:
+            await user_manager.on_after_reset_password(user, request=None)
+
+            # Assert
+            mock_logger.info.assert_called_once()
+            call_args = mock_logger.info.call_args
+            assert call_args[0][0] == "password_reset_completed"
+            assert call_args[1]["user_id"] == user.id
+            assert call_args[1]["email"] == user.email
+
 
 # ============================================================================
 # Additional Security Tests (bonus coverage)
@@ -569,7 +569,7 @@ class TestSecurityFeatures:
         self,
         user_manager: UserManager,
         sample_user_data: dict,
-        db_session: AsyncSession
+        session: AsyncSession
     ):
         """Test passwords are never stored in plain text."""
         # Arrange
@@ -579,7 +579,7 @@ class TestSecurityFeatures:
         user = await user_manager.create(user_create)
 
         # Refresh from database to ensure we're checking persisted data
-        await db_session.refresh(user)
+        await session.refresh(user)
 
         # Assert
         assert user.hashed_password != sample_user_data["password"]
@@ -589,7 +589,7 @@ class TestSecurityFeatures:
     async def test_bcrypt_salt_uniqueness(
         self,
         user_manager: UserManager,
-        db_session: AsyncSession
+        session: AsyncSession
     ):
         """Test bcrypt generates unique salts for same password."""
         # Arrange

@@ -99,3 +99,19 @@ class UserManager(IntegerIDMixin, BaseUserManager[User, int]):
         )
         # TODO: Send email with verification token
         # In production, integrate with email service
+
+    async def on_after_reset_password(
+        self, user: User, request: Optional[Request] = None
+    ) -> None:
+        """
+        Called after successful password reset.
+
+        Args:
+            user: User whose password was reset
+            request: HTTP request (if available)
+        """
+        logger.info(
+            "password_reset_completed",
+            user_id=user.user_id,
+            email=user.email
+        )
