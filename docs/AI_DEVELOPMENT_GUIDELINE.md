@@ -25,7 +25,7 @@
 
 PodForger uses an **AI-agent-driven development workflow** where the vast majority of code is written by specialized AI agents with comprehensive quality assurance gates. This guideline ensures:
 
-- **Bug reduction** through systematic verification
+- **Bug reduction** through systematic verification 
 - **Consistency** via templates and checklists
 - **Traceability** with complete document trails
 - **Quality** through TDD and multi-stage reviews
