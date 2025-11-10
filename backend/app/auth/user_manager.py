@@ -6,6 +6,7 @@ from fastapi_users import BaseUserManager, IntegerIDMixin
 import structlog
 
 from app.models.user import User
+from app.models.user_preference import UserPreference
 from app.core.config import settings
 
 logger = structlog.get_logger(__name__)
@@ -27,10 +28,28 @@ class UserManager(IntegerIDMixin, BaseUserManager[User, int]):
         """
         Called after successful user registration.
 
+        Creates default user preferences and logs the event.
+
         Args:
             user: Newly registered user
             request: HTTP request (if available)
         """
+        # Create default user preferences
+        preferences = UserPreference(
+            user_id=user.id,
+            theme="system",
+            email_on_episode_complete=True,
+            email_on_episode_error=True,
+            email_on_podcast_invite=True,
+            email_weekly_digest=False,
+            email_marketing=False,
+        )
+        self.user_db.session.add(preferences)
+        await self.user_db.session.commit()
+
+        # Refresh user to load the preferences relationship
+        await self.user_db.session.refresh(user, ["preferences"])
+
         logger.info(
             "user_registered",
             user_id=user.user_id,

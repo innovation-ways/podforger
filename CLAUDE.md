@@ -4,7 +4,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-**PodForger** is an AI-powered news podcast generation platform that automatically creates multi-speaker podcast episodes from RSS news feeds. The project is in **Phase 0 - Foundation Stage** with database schemas defined but minimal implementation code.
+**PodForger** is an AI-powered news podcast generation platform that automatically creates multi-speaker podcast episodes from RSS news feeds. The project is in **Phase 2 - Frontend Stage** with database schemas defined but minimal implementation code.
+
+**Status**: Active Implementation Phase
+**Current Phase**: Phase 2 - Frontend & Admin UI (UI Complete, Backend Integration Pending)
 
 ### Technology Stack
 - **Language**: Python 3.11+ with FastAPI
@@ -95,35 +98,6 @@ All LLM prompts have been migrated from hardcoded strings to database-driven tem
   - `script_quick_transition` - Quick topic transitions
   - `script_outro` - Episode outro
 
-**Refactored Services**:
-1. **ArticleClassificationService** - `_build_classification_prompt()` now async
-2. **TopicDiscoveryService** - `_call_llm_for_topics()` uses prompt service
-3. **ScriptGenerationService** - All 6 `_build_*_prompt()` methods use prompt service
-
-**Usage**:
-```python
-from app.services.prompt_template_service import PromptTemplateService
-
-service = PromptTemplateService(db_session)
-prompt = await service.get_prompt(
-    "article_classification",
-    {
-        "podcast_title": "Tech News",
-        "article_title": "AI Breakthrough",
-        # ... more variables
-    }
-)
-```
-
-**Critical Verification**:
-- ✅ `grep -r 'f"""Generate' backend/app/services/*.py` returns **ZERO** results
-- ✅ All hardcoded prompts removed
-- ✅ Migration is idempotent (safe to run multiple times)
-
-**Files**:
-- `app/services/prompt_template_service.py` - Core service
-- `app/seeds/prompt_templates_seed.py` - Seed data
-- `alembic/versions/*_seed_prompt_templates_dd18.py` - Migration
 
 ### Episode Generation Pipeline
 Episodes go through multiple states:
@@ -148,7 +122,7 @@ Episodes go through multiple states:
 ## Development Workflow
 
 ### Current Project State
-⚠️ **Early Stage**: Database schemas exist, implementation code is minimal. Most directories (src/, tests/, backend/, etc.) have not been created yet.
+⚠️ **Active Implementation Phase**: Database schemas stable, implementation code underway. All directories (src/, tests/, backend/, etc.) have been created.
 
 ### When Implementing New Features
 
@@ -180,8 +154,6 @@ When creating code directories for the first time:
 6. **Don't assume simple article text**: Implement full content extraction (1500+ words)
 7. **User model changes**: `full_name` has been split into `first_name` and `last_name` (migration 0208a9ac0c9a)
 8. **User preferences**: Use `user_preferences` table for theme and email notification settings
-
----
 
 ---
 
@@ -602,199 +574,15 @@ async def generate_episode(request: EpisodeGenerateRequest):
 - **Architecture**: `docs/architecture.md` - System design, tech stack, deployment strategy
 - **Infrastructure**: `docs/infrastructure.md` - Docker Compose, networking, deployment procedures
 - **Observability**: `docs/observability-guide.md` - Conceptual logging, metrics, LLM tracking overview
-  - **DD-13 Specification**: `docs/design/DD-13-Observability-Logging-System.md` - Complete implementation specs (3320 lines)
-  - **DD-13 Checklist**: `docs/design/DD-13-Implementation-Checklist.md` - TDD-driven implementation tasks with 80%+ coverage requirements
 - **API Design**: `docs/api-design.md` - REST API specifications and standards
 - **Roadmap**: `docs/project_roadmap.md` - Feature phases, task breakdown, progress tracking
 - **README**: `README.md` - Project vision, tech stack, AI-first methodology
-- **Contributing**: `CONTRIBUTING.md` - Development workflow, setup guide, contribution guidelines
-
----
-
-## Podcast Creation Wizard (DD-F004) - COMPLETE ✅
-
-**Status**: Fully implemented (2025-11-06)
-**Migration**: `ddf004_wizard_tables`
-**Test Coverage**: 138 unit tests (Phases 1-4)
-
-### Overview
-
-The Podcast Creation Wizard is a complete user-facing feature for creating and managing podcasts through a guided wizard interface. Implementation follows strict TDD discipline with 4 sequential phases.
-
-### Phase 1: Database & Models (35 tests)
-
-**New Tables**:
-- `podforger_config`: System configuration (7 seed values)
-- `casters_ref`: Master caster templates with binary media storage
-
-**Updated Tables**:
-- `podcasts`: Added user_id (NOT NULL), cover_image, segment_mix, episode_frequency, publication_schedule, status, archived_at
-- `casters`: Added caster_ref_id FK, avatar fields
-
-**Models**:
-- `PodforgerConfig`: Configuration with typed_value property
-- `CasterRef`: Master templates with has_avatar/has_voice_sample properties
-- Updated `Podcast` and `Caster` models
-
-### Phase 2: Schemas & Services (56 tests)
-
-**Pydantic Schemas** (`podcast_wizard.py`):
-- `SegmentConfig`, `SegmentMix`: 4-rule validation for episode structure
-- `PublicationSchedule`: ISO 8601 compliance (dayOfWeek 1-7, days array, dayOfMonth)
-- `PodcastCreateRequest`, `PodcastUpdateRequest`, `PodcastResponse`
-- All responses use camelCase via aliases
-
-**Services**:
-- `CoverImageService`: Validation (type, size, dimensions), base64 encoding, placeholder generation
-- `ConfigService`: Typed config access with caching
-- `CasterReferenceService`: Helper functions for casters_ref queries
-
-### Phase 3: API Endpoints (13 endpoints)
-
-**Router**: `backend/app/api/v1/podcast_wizard.py`
-
-**Cover Image Endpoints** (3):
-- POST `/podcasts/upload-cover`: Upload and validate, return base64 preview
-- GET `/podcasts/{id}/cover`: Stream cover image binary
-- GET `/podcasts/placeholder-cover`: SVG placeholder
-
-**Podcast CRUD Endpoints** (6):
-- POST `/podcasts`: Create with wizard data + scheduling
-- GET `/podcasts`: List with pagination and filters
-- GET `/podcasts/{id}`: Get details
-- PATCH `/podcasts/{id}`: Partial update + schedule update
-- DELETE `/podcasts/{id}`: Archive + delete schedules
-- PATCH `/podcasts/{id}/publish`: Toggle public/private
-
-**Discovery Endpoints** (4):
-- GET `/podcasts/content-areas`: List active content areas
-- GET `/podcasts/casters/references`: List caster templates with filters
-- GET `/podcasts/casters/references/{id}/avatar`: Stream avatar
-- GET `/podcasts/casters/references/{id}/voice-sample`: Stream voice sample
-
-### Phase 4: Scheduling Integration (47 tests)
-
-**Service**: `EpisodeSchedulingService`
-
-**Cron Generation**:
-- Daily: `{minute} {hour} * * *`
-- Weekly: ISO 8601 (1-7) → cron (0-6) conversion
-- Weekly Custom: Multiple schedules (one per day)
-- Monthly: `{minute} {hour} {day_of_month} * *`
-- Manual: No schedules
-
-**Pre-Launch Offset**:
-- Fetches `episode_launch_minutes_before` from config (default: 30)
-- Subtracts from publication time to ensure episodes ready on schedule
-- Handles midnight wrap-around correctly
-
-**Integration**:
-- `create_podcast`: Creates schedules after podcast creation
-- `update_podcast`: Updates schedules when frequency/schedule changes
-- `delete_podcast`: Deletes schedules when podcast archived
-
-### Key Technical Details
-
-**ISO 8601 Compliance**:
-- dayOfWeek: 1=Monday, 7=Sunday (cron conversion: `cron_day = day_of_week % 7`)
-- days array: For weekly_custom frequency
-- dayOfMonth: 1-31 for monthly (cron skips months without specified day)
-
-**Segment Mix Validation** (4 rules):
-1. Intro and outro mandatory
-2. At least one of news or topics required
-3. Intermission requires both news and topics
-4. Content duration + overhead ≤ total duration
-
-**Binary Storage**:
-- Cover images: JPEG/PNG/WebP in BYTEA
-- Caster avatars: JPEG/PNG/WebP in BYTEA
-- Voice samples: MP3/WAV/OGG in BYTEA
-- Base64 encoding for image previews
-
-**Configuration-Driven**:
-- Max upload sizes from `podforger_config`
-- Pre-launch offset configurable
-- Supported MIME types in config
-
-### Files Created/Modified
-
-**Migrations**:
-- `alembic/versions/2025_11_06_2305_ddf004_add_podcast_wizard_tables.py`
-
-**Models**:
-- `app/models/podforger_config.py` (NEW)
-- `app/models/caster_ref.py` (NEW)
-- `app/models/podcast.py` (UPDATED)
-- `app/models/caster.py` (UPDATED)
-
-**Schemas**:
-- `app/schemas/podcast_wizard.py` (NEW - 8 schemas)
-
-**Services**:
-- `app/services/cover_image_service.py` (NEW)
-- `app/services/config_service.py` (NEW)
-- `app/services/episode_scheduling_service.py` (NEW)
-- `app/services/caster_reference_service.py` (UPDATED)
-
-**API**:
-- `app/api/v1/podcast_wizard.py` (NEW - 13 endpoints)
-
-**Tests** (138 total):
-- Phase 1: 35 tests (models)
-- Phase 2: 56 tests (28 schemas + 28 services)
-- Phase 3: 0 tests (integration tests pending)
-- Phase 4: 47 tests (scheduling)
-
-### Usage Example
-
-```python
-# Create podcast via wizard
-response = await client.post("/api/v1/podcasts", json={
-    "title": "Tech Daily",
-    "description": "Daily tech news",
-    "language": "en",
-    "coverImageData": "data:image/jpeg;base64,/9j/4AAQ...",
-    "targetDurationMinutes": 15,
-    "segmentMix": {
-        "totalDurationMinutes": 15,
-        "segments": {
-            "intro": {"included": True, "estimatedMinutes": 1},
-            "news": {"included": True, "targetMinutes": 10},
-            "outro": {"included": True, "estimatedMinutes": 1}
-        }
-    },
-    "episodeFrequency": "daily",
-    "publicationSchedule": {
-        "timeOfDay": "09:00"
-    },
-    "hostCasterId": 1,
-    "guestCasterIds": [2],
-    "contentAreaIds": [1, 2]
-})
-
-# Schedules automatically created:
-# - Cron: "30 8 * * *" (09:00 - 30min offset)
-# - Task type: "episode_generation"
-# - Payload: {"podcast_id": 123, "scheduled_date": "{{current_date}}", ...}
-```
-
-### Quality Standards Met
-
-✅ **TDD**: All phases followed RED-GREEN-REFACTOR
-✅ **Test Coverage**: 138 unit tests across all components
-✅ **No TODOs**: Complete implementations only
-✅ **No Placeholders**: All functionality working
-✅ **Documentation**: db_datamodel.md, CLAUDE.md updated
-✅ **Standards Compliance**: ISO 8601, camelCase, async/await
-✅ **Security**: Input validation, authorization checks, MIME type validation
-✅ **Observability**: Structured logging throughout
 
 ---
 
 ## Important Notes for AI Agents
 
-- This project is in **early foundation stage** - expect minimal existing code
+- This project is in **under development** - expect existing code that may be changed by other agents
 - **Database-first design**: Schema is well-defined, implementation is nascent
 - **Quality over speed**: Follow TDD and quality gates rigorously
 - **Complete features only**: No partial implementations, TODOs, or placeholders

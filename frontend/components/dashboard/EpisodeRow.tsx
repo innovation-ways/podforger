@@ -8,16 +8,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { EpisodeStatusBadge } from "@/components/shared/EpisodeStatusBadge";
 import { formatDuration } from "@/lib/utils/format";
-
-interface RecentEpisode {
-  episode_id: number;
-  title: string;
-  episode_number: number;
-  thumbnail_url: string;
-  status: "published" | "draft" | "generating" | "processing";
-  duration_seconds: number;
-  created_at: string;
-}
+import { RecentEpisode } from "@/lib/hooks/useDashboardData";
 
 interface EpisodeRowProps {
   episode: RecentEpisode;
@@ -35,6 +26,9 @@ export function EpisodeRow({ episode }: EpisodeRowProps) {
     toast.info("Audio player coming soon!");
   };
 
+  // Use podcast cover as thumbnail (episodes don't have their own thumbnails)
+  const thumbnailUrl = episode.podcast_cover_url || "/images/default-podcast-cover.jpg";
+
   return (
     <Card
       className="cursor-pointer hover:shadow-md transition-shadow"
@@ -42,11 +36,11 @@ export function EpisodeRow({ episode }: EpisodeRowProps) {
       data-testid="episode-row"
     >
       <CardContent className="flex items-center gap-4 p-4">
-        {/* Thumbnail */}
+        {/* Thumbnail (Podcast Cover) */}
         <div className="w-12 h-12 relative rounded-lg overflow-hidden shrink-0">
           <Image
-            src={episode.thumbnail_url}
-            alt={episode.title}
+            src={thumbnailUrl}
+            alt={episode.podcast_title}
             fill
             className="object-cover"
           />
@@ -61,13 +55,15 @@ export function EpisodeRow({ episode }: EpisodeRowProps) {
         </div>
 
         {/* Status Badge */}
-        <EpisodeStatusBadge status={episode.status} />
+        <EpisodeStatusBadge status={episode.display_status} color={episode.status_color} />
 
         {/* Duration and Play Button */}
         <div className="flex items-center gap-3 shrink-0">
-          <span className="text-sm text-gray-600 dark:text-gray-400">
-            {formatDuration(episode.duration_seconds)}
-          </span>
+          {episode.audio_duration_seconds && (
+            <span className="text-sm text-gray-600 dark:text-gray-400">
+              {formatDuration(episode.audio_duration_seconds)}
+            </span>
+          )}
           <Button
             size="icon"
             variant="ghost"

@@ -1,8 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Enable standalone output only for production builds
-  ...(process.env.NODE_ENV === 'production' && { output: 'standalone' }),
+  // Enable standalone output for production builds (required for Docker)
+  output: process.env.NODE_ENV === 'production' ? 'standalone' : undefined,
 
   images: {
     remotePatterns: [

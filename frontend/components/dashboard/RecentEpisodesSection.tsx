@@ -3,7 +3,7 @@
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
-import { useMockDashboardData as useDashboardData } from "@/lib/mock-data/dashboard";
+import { useDashboardData } from "@/lib/hooks/useDashboardData";
 import { EpisodeRow } from "./EpisodeRow";
 import { NoEpisodesEmptyState } from "./NoEpisodesEmptyState";
 
@@ -12,16 +12,14 @@ interface RecentEpisodesSectionProps {
 }
 
 export function RecentEpisodesSection({ className }: RecentEpisodesSectionProps) {
-  const { data, isLoading } = useDashboardData();
+  const { episodes, hasPodcasts, isLoading } = useDashboardData();
 
   if (isLoading) {
     return <div>Loading...</div>; // TODO: Add skeleton
   }
 
-  const episodes = data?.recent_episodes?.slice(0, 5) || [];
-
   if (episodes.length === 0) {
-    return <NoEpisodesEmptyState />;
+    return <NoEpisodesEmptyState hasPodcasts={hasPodcasts} />;
   }
 
   return (

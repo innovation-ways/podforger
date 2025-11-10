@@ -7,7 +7,7 @@ WORKDIR /app
 
 # Install dependencies based on package manager
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev --ignore-scripts
+RUN npm ci --ignore-scripts
 
 # Stage 2: Builder
 FROM node:20-alpine AS builder
@@ -17,11 +17,9 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
-# Install all dependencies (including devDependencies for build)
-RUN npm ci --ignore-scripts
-
-# Build Next.js application
+# Build Next.js application with standalone output
 ENV NEXT_TELEMETRY_DISABLED=1
+ENV NODE_ENV=production
 RUN npm run build
 
 # Stage 3: Runner
