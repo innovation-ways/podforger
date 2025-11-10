@@ -195,11 +195,13 @@ async def inactive_user(session: AsyncSession):
 
 @pytest_asyncio.fixture
 async def user_token(regular_user):
-    """Generate JWT token for regular user."""
-    from app.auth.jwt_manager import JWTManager
+    """Generate JWT token for regular user using FastAPI-Users JWT strategy."""
+    from app.auth.backend import get_jwt_strategy
 
-    jwt_manager = JWTManager()
-    return jwt_manager.create_access_token(user_id=regular_user.user_id)
+    # Use the same JWT strategy that the app uses
+    jwt_strategy = get_jwt_strategy()
+    token = await jwt_strategy.write_token(regular_user)
+    return token
 
 
 @pytest_asyncio.fixture
@@ -209,22 +211,46 @@ async def test_user_token(user_token):
 
 
 @pytest_asyncio.fixture
-async def other_user_token():
-    """Generate JWT token for another user for ownership tests."""
-    from app.auth.jwt_manager import JWTManager
+async def other_user(session: AsyncSession):
+    """Create another user for ownership tests."""
+    from app.models.user import User
+    from app.auth.password import hash_password
 
-    jwt_manager = JWTManager()
-    # Use a different user ID that exists
-    return jwt_manager.create_access_token(user_id=999)
+    user = User(
+        email="other@example.com",
+        hashed_password=hash_password("OtherPass123!"),
+        first_name="Other",
+        last_name="User",
+        is_active=True,
+        is_verified=True,
+        is_superuser=False
+    )
+    session.add(user)
+    await session.commit()
+    await session.refresh(user)
+    return user
+
+
+@pytest_asyncio.fixture
+async def other_user_token(other_user):
+    """Generate JWT token for another user for ownership tests."""
+    from app.auth.backend import get_jwt_strategy
+
+    # Use the same JWT strategy that the app uses
+    jwt_strategy = get_jwt_strategy()
+    token = await jwt_strategy.write_token(other_user)
+    return token
 
 
 @pytest_asyncio.fixture
 async def admin_token(admin_user):
-    """Generate JWT token for admin user."""
-    from app.auth.jwt_manager import JWTManager
+    """Generate JWT token for admin user using FastAPI-Users JWT strategy."""
+    from app.auth.backend import get_jwt_strategy
 
-    jwt_manager = JWTManager()
-    return jwt_manager.create_access_token(user_id=admin_user.user_id)
+    # Use the same JWT strategy that the app uses
+    jwt_strategy = get_jwt_strategy()
+    token = await jwt_strategy.write_token(admin_user)
+    return token
 
 
 @pytest_asyncio.fixture
@@ -251,11 +277,13 @@ async def viewer_user(session: AsyncSession):
 
 @pytest_asyncio.fixture
 async def viewer_token(viewer_user):
-    """Generate JWT token for viewer (regular user without owner/admin permissions)."""
-    from app.auth.jwt_manager import JWTManager
+    """Generate JWT token for viewer using FastAPI-Users JWT strategy."""
+    from app.auth.backend import get_jwt_strategy
 
-    jwt_manager = JWTManager()
-    return jwt_manager.create_access_token(user_id=viewer_user.user_id)
+    # Use the same JWT strategy that the app uses
+    jwt_strategy = get_jwt_strategy()
+    token = await jwt_strategy.write_token(viewer_user)
+    return token
 
 
 @pytest_asyncio.fixture

@@ -49,11 +49,11 @@ echo ""
 case "$1" in
     unit)
         echo -e "${YELLOW}Running UNIT tests only...${NC}"
-        PYTEST_ARGS="$PYTEST_ARGS -m unit tests/unit/"
+        PYTEST_ARGS="$PYTEST_ARGS tests/unit/"
         ;;
     integration)
         echo -e "${YELLOW}Running INTEGRATION tests only...${NC}"
-        PYTEST_ARGS="$PYTEST_ARGS -m integration tests/integration/"
+        PYTEST_ARGS="$PYTEST_ARGS tests/integration/"
         ;;
     security)
         echo -e "${YELLOW}Running SECURITY tests only...${NC}"
