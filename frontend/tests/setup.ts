@@ -1,19 +1,46 @@
-import { expect, afterEach, vi } from 'vitest';
+/**
+ * Vitest Setup File
+ *
+ * This file runs before all tests and sets up:
+ * - Jest-DOM matchers
+ * - MSW for API mocking
+ * - Browser API mocks (localStorage, matchMedia, etc.)
+ */
+
+import { expect, afterEach, beforeAll, afterAll, vi } from 'vitest';
 import { cleanup } from '@testing-library/react';
 import * as matchers from '@testing-library/jest-dom/matchers';
+import { setupMSW } from './utils/msw';
 
 // Extend Vitest's expect with jest-dom matchers
 expect.extend(matchers);
 
-// Clean up after each test
-afterEach(() => {
-  cleanup();
+// Setup MSW server
+const server = setupMSW();
+
+beforeAll(() => {
+  server.listen({ onUnhandledRequest: 'error' });
 });
 
-// Mock global fetch
-global.fetch = vi.fn();
+afterEach(() => {
+  cleanup();
+  server.resetHandlers();
+});
 
-// Mock window.matchMedia
+afterAll(() => {
+  server.close();
+});
+
+// Mock browser APIs
+global.localStorage = {
+  getItem: vi.fn(),
+  setItem: vi.fn(),
+  removeItem: vi.fn(),
+  clear: vi.fn(),
+  length: 0,
+  key: vi.fn(),
+};
+
 Object.defineProperty(window, 'matchMedia', {
   writable: true,
   value: vi.fn().mockImplementation((query) => ({
@@ -27,3 +54,14 @@ Object.defineProperty(window, 'matchMedia', {
     dispatchEvent: vi.fn(),
   })),
 });
+
+// Mock IntersectionObserver
+global.IntersectionObserver = class IntersectionObserver {
+  constructor() {}
+  disconnect() {}
+  observe() {}
+  takeRecords() {
+    return [];
+  }
+  unobserve() {}
+} as any;

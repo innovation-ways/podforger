@@ -8,24 +8,24 @@
  */
 
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@tests/utils/test-utils';
 import { AdminContext } from 'react-admin';
 import { ScheduledTasksShow } from '@/admin/resources/task-queue/ScheduledTasksShow';
 
 const mockDataProvider = {
-  getList: jest.fn(),
-  getOne: jest.fn(),
-  update: jest.fn(),
-  create: jest.fn(),
-  delete: jest.fn(),
+  getList: vi.fn(),
+  getOne: vi.fn(),
+  update: vi.fn(),
+  create: vi.fn(),
+  delete: vi.fn(),
 };
 
 const mockAuthProvider = {
-  login: jest.fn(),
-  logout: jest.fn(),
+  login: vi.fn(),
+  logout: vi.fn(),
   checkAuth: jest.fn(() => Promise.resolve()),
-  checkError: jest.fn(),
-  getPermissions: jest.fn(),
+  checkError: vi.fn(),
+  getPermissions: vi.fn(),
 };
 
 const renderWithAdmin = (component: React.ReactElement) => {
@@ -38,7 +38,7 @@ const renderWithAdmin = (component: React.ReactElement) => {
 
 describe('ScheduledTasksShow', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   test('should render scheduled task details', async () => {
