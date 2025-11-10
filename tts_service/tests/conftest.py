@@ -143,3 +143,10 @@ def sample_segment() -> dict:
         "crossfade_duration_ms": 500,
         "podcast_id": 1,
     }
+
+
+def pytest_configure(config):
+    """Register custom markers."""
+    config.addinivalue_line("markers", "unit: Unit tests (fast, no I/O)")
+    config.addinivalue_line("markers", "integration: Integration tests (requires file I/O)")
+    config.addinivalue_line("markers", "slow: Slow tests (>5 seconds)")
