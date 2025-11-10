@@ -25,9 +25,14 @@ TEST_DATABASE_URL = "postgresql+asyncpg://podforger:test@localhost:5433/podforge
 # Let pytest-asyncio manage the event loop automatically
 
 
-@pytest.fixture(scope="session", autouse=True)
+@pytest.fixture(scope="session")  # ← autouse=True removed
 def setup_test_db():
-    """Create all tables once at session start using sync connection."""
+    """
+    Create all tables once at session start using sync connection.
+
+    Tests that need database must explicitly request 'session' or 'db_session'.
+    This fixture is triggered indirectly when a test uses 'session' fixture.
+    """
     from sqlalchemy import create_engine
 
     # Use sync engine for table creation to avoid event loop issues
@@ -49,9 +54,12 @@ def setup_test_db():
 
 
 @pytest_asyncio.fixture(scope="function")
-async def session() -> AsyncGenerator[AsyncSession, None]:
+async def session(setup_test_db) -> AsyncGenerator[AsyncSession, None]:
     """
     Create clean database session for each test.
+
+    Explicitly depends on setup_test_db, so DB setup only happens
+    when tests actually use this fixture.
 
     Each test gets its own engine and connection in its event loop.
     This avoids event loop binding issues with asyncpg.
@@ -704,3 +712,16 @@ async def client_user(client: AsyncClient, user_token: str):
     """
     client.headers["Authorization"] = f"Bearer {user_token}"
     return client
+
+
+# ============================================================================
+# Pytest Configuration
+# ============================================================================
+
+def pytest_configure(config):
+    """Register custom markers."""
+    config.addinivalue_line("markers", "unit: Unit tests (fast, no DB)")
+    config.addinivalue_line("markers", "integration: Integration tests (requires DB)")
+    config.addinivalue_line("markers", "e2e: End-to-end tests (requires full system)")
+    config.addinivalue_line("markers", "slow: Slow tests (>5 seconds)")
+    config.addinivalue_line("markers", "requires_db: Tests that require PostgreSQL database")
