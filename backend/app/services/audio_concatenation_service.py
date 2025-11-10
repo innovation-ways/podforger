@@ -6,6 +6,7 @@ Concatenates episode segments with crossfade transitions into final episode audi
 
 import subprocess
 import tempfile
+import shutil
 from pathlib import Path
 from typing import List, Optional
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,7 +14,11 @@ from sqlalchemy import select
 import structlog
 
 from app.models.episode import Episode, EpisodeSegment
+from app.models.podcast import Podcast
 from app.services.audio_storage_service import AudioStorageService
+from app.services.local_audio_storage_service import LocalAudioStorageService
+from app.services.storage_factory import create_storage_service
+from app.utils.audio_paths import get_episode_audio_path, ensure_directory_exists
 
 logger = structlog.get_logger(__name__)
 
@@ -38,7 +43,7 @@ class AudioConcatenationService:
         self,
         db_session: AsyncSession,
         crossfade_ms: int = 500,
-        storage_service: Optional[AudioStorageService] = None,
+        storage_service: Optional[AudioStorageService | LocalAudioStorageService] = None,
     ):
         """
         Initialize audio concatenation service
@@ -46,38 +51,69 @@ class AudioConcatenationService:
         Args:
             db_session: Database session
             crossfade_ms: Crossfade duration in milliseconds (default: 500)
-            storage_service: Audio storage service (optional, will create default)
+            storage_service: Audio storage service (optional, will create from STORAGE_MODE config)
 
         Raises:
             RuntimeError: If FFmpeg is not installed or missing acrossfade filter
         """
         self.db = db_session
         self.crossfade_ms = crossfade_ms
-        self.storage = storage_service or AudioStorageService(bucket="podcast-audio")
+        self.storage = storage_service or create_storage_service()
 
         # Validate FFmpeg availability
         self._validate_ffmpeg()
+
+    def _normalize_uri(self, uri: str) -> str:
+        """
+        Normalize audio URI to ensure compatibility with storage service
+
+        For LocalAudioStorageService:
+        - Converts raw paths like /output/file.wav to file:///output/file.wav
+
+        For AudioStorageService (S3):
+        - Returns S3 URIs unchanged (s3://bucket/key)
+
+        Args:
+            uri: Raw file path or URI
+
+        Returns:
+            Normalized URI compatible with current storage service
+        """
+        # If already a proper URI (file:// or s3://), return as-is
+        if uri.startswith(("file://", "s3://", "http://", "https://")):
+            return uri
+
+        # If using LocalAudioStorageService, convert raw path to file:// URI
+        if isinstance(self.storage, LocalAudioStorageService):
+            return f"file://{uri}"
+
+        # For S3, assume raw paths are S3 URIs (shouldn't happen, but handle gracefully)
+        return uri
 
     async def concatenate_episode(
         self,
         episode_id: int,
     ) -> str:
         """
-        Concatenate all segment audio into final episode
+        Concatenate all segment audio into final episode MP3
 
         Args:
             episode_id: Episode database ID
 
         Returns:
-            S3 URI of final episode audio
+            File path of final episode audio (MP3)
 
         Raises:
             ConcatenationError: If segments missing or concatenation fails
         """
-        # Fetch episode
+        # Fetch episode with podcast details
         episode = await self.db.get(Episode, episode_id)
         if not episode:
             raise ConcatenationError(f"Episode {episode_id} not found")
+
+        podcast = await self.db.get(Podcast, episode.podcast_id)
+        if not podcast:
+            raise ConcatenationError(f"Podcast {episode.podcast_id} not found")
 
         # Fetch all segments ordered by segment_order
         result = await self.db.execute(
@@ -91,22 +127,28 @@ class AudioConcatenationService:
         if not segments:
             raise ConcatenationError(f"No completed segments for episode {episode_id}")
 
-        # Validate all segments have processed audio
+        # Validate all segments have audio and collect URIs
         segment_uris = []
         for segment in segments:
-            # Use processed audio if available, otherwise raw audio
             audio_uri = segment.audio_file_path
             if not audio_uri:
                 raise ConcatenationError(
                     f"Segment {segment.segment_id} has no audio file"
                 )
 
-            # Check if processed version exists
-            processed_uri = audio_uri.replace(".wav", "_processed.wav")
-            if self.storage.file_exists(processed_uri):
-                segment_uris.append(processed_uri)
+            # Check for processed version (supports both .wav and .mp3)
+            for ext in [".wav", ".mp3"]:
+                if audio_uri.endswith(ext):
+                    processed_uri = audio_uri.replace(ext, f"_processed{ext}")
+                    normalized_processed_uri = self._normalize_uri(processed_uri)
+                    if self.storage.file_exists(normalized_processed_uri):
+                        segment_uris.append(normalized_processed_uri)
+                    else:
+                        segment_uris.append(self._normalize_uri(audio_uri))
+                    break
             else:
-                segment_uris.append(audio_uri)
+                # No extension found, use as-is
+                segment_uris.append(self._normalize_uri(audio_uri))
 
         logger.info(
             "concatenation_started",
@@ -120,24 +162,35 @@ class AudioConcatenationService:
         await self.db.commit()
 
         try:
-            # Concatenate with crossfades
-            final_audio = await self._concatenate_with_crossfades(
+            # Concatenate with crossfades and convert to MP3
+            final_audio_mp3 = await self._concatenate_with_crossfades(
                 segment_uris,
                 crossfade_ms=self.crossfade_ms,
             )
 
-            # Upload final episode audio
-            object_key = f"episodes/{episode_id}/final.wav"
-            final_s3_uri = await self.storage.upload_audio(final_audio, object_key)
+            # Generate standardized path for final episode
+            final_path = get_episode_audio_path(
+                podcast_id=podcast.podcast_id,
+                episode_number=episode.episode_number,
+                episode_title=episode.title or f"Episode {episode.episode_number}",
+            )
+
+            # Ensure directory exists
+            ensure_directory_exists(final_path)
+
+            # Upload final episode audio (MP3)
+            # Remove /output/ prefix for storage service object key
+            object_key = final_path[8:] if final_path.startswith("/output/") else final_path
+            final_uri = await self.storage.upload_audio(final_audio_mp3, object_key)
 
             # Extract duration
-            final_duration = await self.storage.get_audio_duration(final_s3_uri)
+            final_duration = await self.storage.get_audio_duration(final_uri)
 
             # Generate public URL
-            public_url = self.storage.generate_public_url(final_s3_uri)
+            public_url = self.storage.generate_public_url(final_uri)
 
             # Update episode
-            episode.audio_file_path = final_s3_uri
+            episode.audio_file_path = final_uri
             episode.total_duration_seconds = final_duration
             episode.final_audio_url = public_url
             episode.status = "completed"
@@ -146,12 +199,12 @@ class AudioConcatenationService:
             logger.info(
                 "episode_concatenation_completed",
                 episode_id=episode_id,
-                final_s3_uri=final_s3_uri,
+                final_uri=final_uri,
                 final_duration_seconds=final_duration,
-                final_size_bytes=len(final_audio),
+                final_size_bytes=len(final_audio_mp3),
             )
 
-            return final_s3_uri
+            return final_uri
 
         except Exception as e:
             episode.status = "failed"
@@ -187,6 +240,7 @@ class AudioConcatenationService:
 
         if len(audio_uris) == 1:
             # Single file - just download and return
+            # URI is already normalized from concatenate_episode()
             return await self.storage.download_audio(audio_uris[0])
 
         # Download all audio files to temp directory
@@ -195,6 +249,7 @@ class AudioConcatenationService:
 
         try:
             for i, uri in enumerate(audio_uris):
+                # URI is already normalized from concatenate_episode()
                 audio_data = await self.storage.download_audio(uri)
                 temp_file = temp_dir / f"segment_{i}.wav"
                 temp_file.write_bytes(audio_data)
@@ -220,15 +275,17 @@ class AudioConcatenationService:
 
             filter_complex = ";".join(filter_parts)
 
-            # Output file
-            output_file = temp_dir / "final.wav"
+            # Output file (MP3)
+            output_file = temp_dir / "final.mp3"
 
-            # Build FFmpeg command
+            # Build FFmpeg command with MP3 encoding
             cmd = [
                 "ffmpeg",
                 *[arg for f in temp_files for arg in ["-i", str(f)]],
                 "-filter_complex", filter_complex,
                 "-map", f"[{last_label}]",
+                "-codec:a", "libmp3lame",  # MP3 encoder
+                "-b:a", "192k",  # 192 kbps bitrate
                 "-y",
                 str(output_file),
             ]
@@ -272,12 +329,9 @@ class AudioConcatenationService:
             )
 
         finally:
-            # Cleanup temp files
-            for temp_file in temp_files:
-                if temp_file.exists():
-                    temp_file.unlink()
+            # Cleanup temp directory and all files
             if temp_dir.exists():
-                temp_dir.rmdir()
+                shutil.rmtree(temp_dir, ignore_errors=True)
 
     async def validate_segment_order(
         self,

@@ -115,7 +115,18 @@ class VibeVoiceProvider(TTSProvider):
             # If output path is different, move file
             if audio_path != request.output_path:
                 import shutil
-                shutil.move(audio_path, request.output_path)
+                logger.info(
+                    "vibevoice_moving_file",
+                    from_path=audio_path,
+                    to_path=request.output_path
+                )
+                try:
+                    shutil.move(audio_path, request.output_path)
+                    audio_path = request.output_path  # Update audio_path after successful move
+                    logger.info("vibevoice_file_moved_successfully", final_path=audio_path)
+                except Exception as e:
+                    logger.error("vibevoice_file_move_failed", error=str(e), from_path=audio_path, to_path=request.output_path)
+                    raise
 
             logger.info(
                 "vibevoice_generate_success",

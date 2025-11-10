@@ -13,6 +13,8 @@ import re
 import json
 
 from app.services.audio_storage_service import AudioStorageService
+from app.services.local_audio_storage_service import LocalAudioStorageService
+from app.services.storage_factory import create_storage_service
 
 logger = structlog.get_logger(__name__)
 
@@ -30,7 +32,7 @@ class AudioProcessingService:
 
     def __init__(
         self,
-        storage_service: Optional[AudioStorageService] = None,
+        storage_service: Optional[AudioStorageService | LocalAudioStorageService] = None,
         target_lufs: float = -16.0,
         noise_floor_db: int = -25,
     ):
@@ -38,19 +40,46 @@ class AudioProcessingService:
         Initialize audio processing service
 
         Args:
-            storage_service: Audio storage service (optional, will create default)
+            storage_service: Audio storage service (optional, will create from STORAGE_MODE config)
             target_lufs: Target loudness in LUFS (default: -16.0)
             noise_floor_db: Noise reduction floor in dB (default: -25)
 
         Raises:
             RuntimeError: If FFmpeg is not installed or missing required filters
         """
-        self.storage = storage_service or AudioStorageService(bucket="podcast-audio")
+        self.storage = storage_service or create_storage_service()
         self.target_lufs = target_lufs
         self.noise_floor_db = noise_floor_db
 
         # Validate FFmpeg availability and required filters
         self._validate_ffmpeg()
+
+    def _normalize_uri(self, uri: str) -> str:
+        """
+        Normalize audio URI to ensure compatibility with storage service
+
+        For LocalAudioStorageService:
+        - Converts raw paths like /output/file.wav to file:///output/file.wav
+
+        For AudioStorageService (S3):
+        - Returns S3 URIs unchanged (s3://bucket/key)
+
+        Args:
+            uri: Raw file path or URI
+
+        Returns:
+            Normalized URI compatible with current storage service
+        """
+        # If already a proper URI (file:// or s3://), return as-is
+        if uri.startswith(("file://", "s3://", "http://", "https://")):
+            return uri
+
+        # If using LocalAudioStorageService, convert raw path to file:// URI
+        if isinstance(self.storage, LocalAudioStorageService):
+            return f"file://{uri}"
+
+        # For S3, assume raw paths are S3 URIs (shouldn't happen, but handle gracefully)
+        return uri
 
     async def process_audio(
         self,
@@ -74,9 +103,12 @@ class AudioProcessingService:
         Raises:
             RuntimeError: If FFmpeg processing fails
         """
+        # Normalize URI for storage compatibility
+        normalized_uri = self._normalize_uri(input_s3_uri)
+
         # Download input audio
         logger.info("audio_processing_started", s3_uri=input_s3_uri)
-        input_audio = await self.storage.download_audio(input_s3_uri)
+        input_audio = await self.storage.download_audio(normalized_uri)
 
         # Create temporary files
         with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as input_temp:
@@ -220,8 +252,11 @@ class AudioProcessingService:
         Raises:
             RuntimeError: If validation fails
         """
+        # Normalize URI for storage compatibility
+        normalized_uri = self._normalize_uri(s3_uri)
+
         # Download audio
-        audio_data = await self.storage.download_audio(s3_uri)
+        audio_data = await self.storage.download_audio(normalized_uri)
 
         # Create temporary file
         with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as temp_file:
@@ -276,7 +311,7 @@ class AudioProcessingService:
             peak_db = float(peak_match.group(1)) if peak_match else 0.0
 
             # Get duration
-            duration_seconds = await self.storage.get_audio_duration(s3_uri)
+            duration_seconds = await self.storage.get_audio_duration(normalized_uri)
 
             metrics = {
                 "lufs": lufs,

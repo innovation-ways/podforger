@@ -93,6 +93,7 @@ COPY --chown=ttsuser:ttsuser api /app/tts_service/api
 COPY --chown=ttsuser:ttsuser config /app/tts_service/config
 COPY --chown=ttsuser:ttsuser core /app/tts_service/core
 COPY --chown=ttsuser:ttsuser db /app/tts_service/db
+COPY --chown=ttsuser:ttsuser providers /app/tts_service/providers
 COPY --chown=ttsuser:ttsuser storage /app/tts_service/storage
 COPY --chown=ttsuser:ttsuser utils /app/tts_service/utils
 COPY --chown=ttsuser:ttsuser worker /app/tts_service/worker

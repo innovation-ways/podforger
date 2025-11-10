@@ -13,11 +13,13 @@ from sqlalchemy import select
 import structlog
 
 from app.models.episode import Episode, EpisodeSegment
+from app.models.podcast import Podcast
 from app.models.caster import Caster
 from app.services.vibevoice_client import VibeVoiceClient
 from app.services.audio_storage_service import AudioStorageService
 from app.services.local_audio_storage_service import LocalAudioStorageService
 from app.services.storage_factory import create_storage_service
+from app.utils.audio_paths import get_segment_audio_path, ensure_directory_exists
 
 logger = structlog.get_logger(__name__)
 
@@ -133,16 +135,45 @@ class AudioGenerationService:
                 audio_file_path=audio_file_path,
             )
 
+            # Fetch episode and podcast for path generation
+            episode = await self.db.get(Episode, segment.episode_id)
+            if not episode:
+                raise ValueError(f"Episode {segment.episode_id} not found")
+
+            podcast = await self.db.get(Podcast, episode.podcast_id)
+            if not podcast:
+                raise ValueError(f"Podcast {episode.podcast_id} not found")
+
+            # Generate standardized path for segment
+            final_path = get_segment_audio_path(
+                podcast_id=podcast.podcast_id,
+                episode_number=episode.episode_number,
+                episode_date=episode.created_date,
+                segment_type=segment.segment_type,
+                segment_order=segment.segment_order,
+            )
+
+            # Ensure directory exists
+            ensure_directory_exists(final_path)
+
             # For async pattern, audio is already in shared storage
-            # We need to copy it to S3 if using S3 storage
+            # We need to move/copy it to the correct location
             if hasattr(self.storage, 'upload_from_path'):
-                # Copy from shared storage to S3
-                object_key = f"segments/{segment.episode_id}/{segment_id}.wav"
+                # Copy from shared storage to S3 with new path
+                object_key = final_path[8:] if final_path.startswith("/output/") else final_path
                 s3_uri = await self.storage.upload_from_path(audio_file_path, object_key)
                 final_uri = s3_uri
             else:
-                # Using local storage - audio_file_path is already correct
-                final_uri = audio_file_path
+                # Using local storage - move file to standardized location
+                import shutil
+                from pathlib import Path
+
+                # Get source path (remove file:// prefix if present)
+                source_path = audio_file_path.replace("file://", "")
+
+                # Move file to new location
+                Path(source_path).rename(final_path)
+                final_uri = final_path
 
             # Extract duration (if storage supports it)
             try:
