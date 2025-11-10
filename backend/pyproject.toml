@@ -95,8 +95,11 @@ addopts = """
     --cov-fail-under=80
 """
 markers = [
-    "unit: Unit tests",
-    "integration: Integration tests",
+    "unit: Unit tests (fast, no DB)",
+    "integration: Integration tests (requires DB)",
+    "e2e: End-to-end tests (requires full system)",
+    "slow: Slow tests (>5 seconds)",
+    "requires_db: Tests that require PostgreSQL database",
     "performance: Performance tests",
 ]
 
