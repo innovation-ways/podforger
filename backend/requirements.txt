@@ -23,6 +23,9 @@ apscheduler==3.10.4
 tenacity==8.2.3
 croniter==2.0.1
 
+# System Monitoring
+psutil==6.1.0
+
 # LLM & AI
 langfuse==2.20.0
 openai==1.10.0
@@ -34,10 +37,8 @@ structlog==24.4.0
 aiosmtplib==3.0.0
 
 # RSS & Content Extraction
-# NOTE: feedparser requires sgmllib3k which has build issues on Python 3.11+ in local environments
-# For testing: feedparser is mocked, so not required
-# For production: Install via Docker with proper system dependencies, or use feedparser 5.2.1
-# Uncomment for production use: feedparser==5.2.1
+# NOTE: feedparser 6.0+ works with Python 3.11+
+feedparser==6.0.11
 playwright==1.55.0
 readability-lxml==0.8.1
 lxml-html-clean==0.4.1

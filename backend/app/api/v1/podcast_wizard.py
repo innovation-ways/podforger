@@ -190,6 +190,15 @@ async def create_podcast(
         )
         db.add(link)
 
+    # Grant creator owner role
+    from app.models.associations import UserPodcast
+    user_podcast = UserPodcast(
+        user_id=current_user.user_id,
+        podcast_id=podcast.podcast_id,
+        role='owner'
+    )
+    db.add(user_podcast)
+
     await db.commit()
     await db.refresh(podcast)
 

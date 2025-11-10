@@ -17,31 +17,33 @@ from app.core.database import Base
 import app.models  # noqa: F401
 
 # Test database URL
-# NOTE: Changed from port 5433 to 5432 and password from 'test' to 'dev_password'
-# to match local PostgreSQL installation
-TEST_DATABASE_URL = "postgresql+asyncpg://podforger:dev_password@localhost:5432/podforger_test"
+# Uses the postgres-test Docker container on port 5433
+# Password is 'test' as defined in docker-compose.dev.yml
+TEST_DATABASE_URL = "postgresql+asyncpg://podforger:test@localhost:5433/podforger_test"
 
 
-@pytest.fixture(scope="session")
-def event_loop():
-    """Create an event loop for the test session."""
-    loop = asyncio.new_event_loop()
-    yield loop
-    loop.close()
+# Let pytest-asyncio manage the event loop automatically
+# No custom event_loop fixture needed with asyncio_default_fixture_loop_scope = "session"
 
 
-@pytest_asyncio.fixture(scope="session", autouse=True)
+@pytest_asyncio.fixture(scope="session", autouse=True, loop_scope="session")
 async def setup_test_db():
     """Create all tables at session start, drop at session end."""
     engine = create_async_engine(TEST_DATABASE_URL, echo=False, poolclass=NullPool)
 
+    # Drop and recreate all tables
     async with engine.begin() as conn:
+        print(f"\n[SETUP] Dropping all tables in test database...")
         await conn.run_sync(Base.metadata.drop_all)
+        print(f"[SETUP] Creating {len(Base.metadata.tables)} tables...")
         await conn.run_sync(Base.metadata.create_all)
+        print(f"[SETUP] Tables created: {sorted([t.name for t in Base.metadata.tables.values()])[:10]}...")
 
     yield
 
+    # Cleanup at end of session
     async with engine.begin() as conn:
+        print(f"\n[TEARDOWN] Dropping all tables...")
         await conn.run_sync(Base.metadata.drop_all)
 
     await engine.dispose()
@@ -73,9 +75,14 @@ async def session() -> AsyncGenerator[AsyncSession, None]:
     async with engine.begin() as cleanup_conn:
         # Get all table names
         from app.core.database import Base
+        from sqlalchemy import text
         # Truncate all tables in reverse order (respects foreign keys)
         for table in reversed(Base.metadata.sorted_tables):
-            await cleanup_conn.execute(table.delete())
+            try:
+                await cleanup_conn.execute(table.delete())
+            except Exception:
+                # Table might not exist or other error - skip it
+                pass
 
     await conn.close()
     await engine.dispose()

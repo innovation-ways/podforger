@@ -254,7 +254,7 @@ export function EpisodeCreationDialog({
             <div className="bg-amber-50 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400 rounded-lg p-3 text-sm flex items-start gap-2">
               <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" />
               <p>
-                Episode generation may take 5-15 minutes depending on content length. You'll be notified when it's complete.
+                Episode Generation may take several minutes. You can check the episode creation status in your dashboard
               </p>
             </div>
           )}

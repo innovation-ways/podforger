@@ -17,7 +17,7 @@ class OllamaClient:
     def __init__(self, model_name: str, api_endpoint: str) -> None:
         self.model_name = model_name
         self.api_endpoint = api_endpoint
-        self.client = httpx.AsyncClient(timeout=120.0)
+        self.client = httpx.AsyncClient(timeout=300.0)  # 5 minutes for large model inference
 
     async def chat_completion(
         self,

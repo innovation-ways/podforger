@@ -48,6 +48,7 @@ export default function SettingsPage() {
     timezone: 'UTC',
     country: '',
     preferred_language: 'en',
+    theme: 'system' as 'light' | 'dark' | 'system',
   });
 
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
@@ -56,7 +57,7 @@ export default function SettingsPage() {
   const [availableTimezones, setAvailableTimezones] = useState(getTimezonesForCountry(null));
   const [avatarTimestamp, setAvatarTimestamp] = useState(Date.now()); // For cache busting
 
-  // Initialize form data when profile is loaded
+  // Initialize form data when profile and preferences are loaded
   useEffect(() => {
     if (profile) {
       const newCountry = profile.country || '';
@@ -68,6 +69,7 @@ export default function SettingsPage() {
         timezone: profile.timezone || 'UTC',
         country: newCountry,
         preferred_language: profile.preferred_language || 'en',
+        theme: (preferences?.theme as 'light' | 'dark' | 'system') || 'system',
       }));
 
       // Update available timezones based on country
@@ -75,7 +77,7 @@ export default function SettingsPage() {
         setAvailableTimezones(getTimezonesForCountry(newCountry));
       }
     }
-  }, [profile]);
+  }, [profile, preferences]);
 
   // Sync theme from backend preferences when they load
   useEffect(() => {
@@ -104,6 +106,7 @@ export default function SettingsPage() {
     try {
       // Build update payload - only include fields that have changed
       const updates: any = {};
+      const preferenceUpdates: any = {};
 
       if (formData.email !== profile?.email) {
         updates.email = formData.email;
@@ -129,17 +132,31 @@ export default function SettingsPage() {
         updates.preferred_language = formData.preferred_language;
       }
 
+      // Check if theme has changed
+      if (formData.theme !== preferences?.theme) {
+        preferenceUpdates.theme = formData.theme;
+      }
+
       // If no changes, show message
-      if (Object.keys(updates).length === 0) {
+      if (Object.keys(updates).length === 0 && Object.keys(preferenceUpdates).length === 0) {
         toast.info('No changes to save');
         return;
       }
 
-      await updateProfile.mutateAsync(updates);
-      toast.success('Profile updated successfully');
+      // Save profile updates if any
+      if (Object.keys(updates).length > 0) {
+        await updateProfile.mutateAsync(updates);
+      }
+
+      // Save preference updates if any
+      if (Object.keys(preferenceUpdates).length > 0) {
+        await updatePreferences.mutateAsync(preferenceUpdates);
+      }
+
+      toast.success('Settings updated successfully');
     } catch (error) {
       toast.error(
-        error instanceof Error ? error.message : 'Failed to update profile'
+        error instanceof Error ? error.message : 'Failed to update settings'
       );
     }
   };
@@ -204,21 +221,12 @@ export default function SettingsPage() {
     }
   };
 
-  const handleThemeChange = async (newTheme: 'light' | 'dark' | 'system') => {
-    try {
-      // Apply theme immediately via next-themes
-      setTheme(newTheme);
+  const handleThemeChange = (newTheme: 'light' | 'dark' | 'system') => {
+    // Update form state
+    setFormData({ ...formData, theme: newTheme });
 
-      // Save to backend
-      await updatePreferences.mutateAsync({ theme: newTheme });
-      toast.success('Theme updated successfully');
-    } catch (error) {
-      // Revert theme on error
-      if (preferences?.theme) {
-        setTheme(preferences.theme);
-      }
-      toast.error('Failed to update theme');
-    }
+    // Apply theme immediately for visual preview (not saved yet)
+    setTheme(newTheme);
   };
 
   const handleNotificationToggle = async (key: string, value: boolean) => {
@@ -544,28 +552,28 @@ export default function SettingsPage() {
               <div className="grid grid-cols-3 gap-3">
                 <Button
                   type="button"
-                  variant={theme === 'light' ? 'default' : 'outline'}
+                  variant={formData.theme === 'light' ? 'default' : 'outline'}
                   onClick={() => handleThemeChange('light')}
-                  disabled={updatePreferences.isPending}
                   className="w-full"
+                  data-testid="theme-light-button"
                 >
                   Light
                 </Button>
                 <Button
                   type="button"
-                  variant={theme === 'dark' ? 'default' : 'outline'}
+                  variant={formData.theme === 'dark' ? 'default' : 'outline'}
                   onClick={() => handleThemeChange('dark')}
-                  disabled={updatePreferences.isPending}
                   className="w-full"
+                  data-testid="theme-dark-button"
                 >
                   Dark
                 </Button>
                 <Button
                   type="button"
-                  variant={theme === 'system' ? 'default' : 'outline'}
+                  variant={formData.theme === 'system' ? 'default' : 'outline'}
                   onClick={() => handleThemeChange('system')}
-                  disabled={updatePreferences.isPending}
                   className="w-full"
+                  data-testid="theme-system-button"
                 >
                   System
                 </Button>
@@ -695,6 +703,8 @@ export default function SettingsPage() {
               onClick={() => {
                 if (profile) {
                   const newCountry = profile.country || '';
+                  const originalTheme = (preferences?.theme as 'light' | 'dark' | 'system') || 'system';
+
                   setFormData({
                     email: profile.email || '',
                     first_name: profile.first_name || '',
@@ -702,7 +712,12 @@ export default function SettingsPage() {
                     timezone: profile.timezone || 'UTC',
                     country: newCountry,
                     preferred_language: profile.preferred_language || 'en',
+                    theme: originalTheme,
                   });
+
+                  // Revert theme to original
+                  setTheme(originalTheme);
+
                   // Reset timezones based on original country
                   if (newCountry) {
                     setAvailableTimezones(getTimezonesForCountry(newCountry));

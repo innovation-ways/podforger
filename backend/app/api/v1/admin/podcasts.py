@@ -231,6 +231,15 @@ async def create_podcast(
                 ),
             )
 
+        # Grant user owner role
+        from app.models.associations import UserPodcast
+        user_podcast = UserPodcast(
+            user_id=request.user_id,
+            podcast_id=podcast.podcast_id,
+            role='owner'
+        )
+        session.add(user_podcast)
+
         # Create audit log
         audit_log = AuditLog(
             user_id=admin.id,
@@ -561,6 +570,15 @@ async def duplicate_podcast(
                 episode_frequency=duplicate.episode_frequency,
                 publication_schedule=duplicate.publication_schedule,
             )
+
+        # Grant user owner role
+        from app.models.associations import UserPodcast
+        user_podcast = UserPodcast(
+            user_id=duplicate.user_id,
+            podcast_id=duplicate.podcast_id,
+            role='owner'
+        )
+        session.add(user_podcast)
 
         # Create audit log
         audit_log = AuditLog(
