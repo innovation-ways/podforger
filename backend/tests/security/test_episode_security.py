@@ -53,6 +53,7 @@ async def malicious_user(db_session: AsyncSession) -> User:
 async def secure_podcast(db_session: AsyncSession, security_test_user: User) -> Podcast:
     """Create podcast owned by security test user."""
     podcast = Podcast(
+        user_id=security_test_user.user_id,
         title="Secure Podcast",
         description="Podcast for security testing",
         language_code="en",

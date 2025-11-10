@@ -26,7 +26,17 @@ class TestClassificationJobService:
     ) -> None:
         """Test batch classification job processes all articles."""
         # Arrange - Create podcast and 5 articles
-        podcast = Podcast(podcast_id=1, name="Tech News", topics="AI, Software")
+        podcast = Podcast(
+            podcast_id=1,
+            user_id=1,
+            title="Tech News",
+            topic_focus="AI, Software",
+            language_code="en",
+            target_duration_minutes=15,
+            status='active',
+            is_public=False,
+            is_active=True,
+        )
         articles = [
             RSSArticle(
                 article_id=i,
@@ -115,7 +125,16 @@ class TestClassificationJobService:
     ) -> None:
         """Test job handles some article classification failures gracefully."""
         # Arrange
-        podcast = Podcast(podcast_id=1)
+        podcast = Podcast(
+            podcast_id=1,
+            user_id=1,
+            title="Test Podcast",
+            language_code="en",
+            target_duration_minutes=15,
+            status='active',
+            is_public=False,
+            is_active=True,
+        )
         articles = [
             RSSArticle(article_id=i, source_id=1, full_content=f"Content {i}")
             for i in range(1, 4)
@@ -174,7 +193,16 @@ class TestClassificationJobService:
     ) -> None:
         """Test retrieval of unclassified articles for podcast."""
         # Arrange - Create 10 articles, classify 6
-        podcast = Podcast(podcast_id=1)
+        podcast = Podcast(
+            podcast_id=1,
+            user_id=1,
+            title="Test Podcast",
+            language_code="en",
+            target_duration_minutes=15,
+            status='active',
+            is_public=False,
+            is_active=True,
+        )
         articles = [
             RSSArticle(article_id=i, source_id=1, full_content=f"Content {i}")
             for i in range(1, 11)
@@ -219,7 +247,16 @@ class TestClassificationJobService:
     async def test_job_cost_tracking(self, async_session: AsyncSession) -> None:
         """Test that job tracks total cost accurately."""
         # Arrange
-        podcast = Podcast(podcast_id=1)
+        podcast = Podcast(
+            podcast_id=1,
+            user_id=1,
+            title="Test Podcast",
+            language_code="en",
+            target_duration_minutes=15,
+            status='active',
+            is_public=False,
+            is_active=True,
+        )
         articles = [
             RSSArticle(article_id=i, source_id=1, full_content=f"Content {i}")
             for i in range(1, 3)
@@ -275,7 +312,16 @@ class TestClassificationJobService:
     async def test_job_timing_tracking(self, async_session: AsyncSession) -> None:
         """Test that job tracks start and completion times."""
         # Arrange
-        podcast = Podcast(podcast_id=1)
+        podcast = Podcast(
+            podcast_id=1,
+            user_id=1,
+            title="Test Podcast",
+            language_code="en",
+            target_duration_minutes=15,
+            status='active',
+            is_public=False,
+            is_active=True,
+        )
         article = RSSArticle(article_id=1, source_id=1, full_content="Content")
         llm_config = LLMConfiguration(
             llm_config_id=1,

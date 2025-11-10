@@ -29,9 +29,15 @@ class TestArticleClassificationService:
         # Arrange
         podcast = Podcast(
             podcast_id=1,
-            name="Tech News Daily",
+            user_id=1,
+            title="Tech News Daily",
             description="Daily technology news and analysis",
-            topics="AI, Machine Learning, Software Development",
+            topic_focus="AI, Machine Learning, Software Development",
+            language_code="en",
+            target_duration_minutes=15,
+            status='active',
+            is_public=False,
+            is_active=True,
         )
         article = RSSArticle(
             article_id=1,
@@ -101,8 +107,14 @@ class TestArticleClassificationService:
         # Arrange
         podcast = Podcast(
             podcast_id=1,
-            name="Tech News Daily",
-            topics="AI, Machine Learning, Software Development",
+            user_id=1,
+            title="Tech News Daily",
+            topic_focus="AI, Machine Learning, Software Development",
+            language_code="en",
+            target_duration_minutes=15,
+            status='active',
+            is_public=False,
+            is_active=True,
         )
         article = RSSArticle(
             article_id=2,
@@ -165,7 +177,16 @@ class TestArticleClassificationService:
         article = RSSArticle(
             article_id=1, source_id=1, full_content="Test content"
         )
-        podcast = Podcast(podcast_id=1)
+        podcast = Podcast(
+            podcast_id=1,
+            user_id=1,
+            title="Test Podcast",
+            language_code="en",
+            target_duration_minutes=15,
+            status='active',
+            is_public=False,
+            is_active=True,
+        )
 
         async_session.add_all([llm_config, article, podcast])
         await async_session.commit()
@@ -206,7 +227,16 @@ class TestArticleClassificationService:
     async def test_prompt_injection_blocked(self, async_session: AsyncSession) -> None:
         """Test that prompt injection attempts are blocked."""
         # Arrange
-        podcast = Podcast(podcast_id=1)
+        podcast = Podcast(
+            podcast_id=1,
+            user_id=1,
+            title="Test Podcast",
+            language_code="en",
+            target_duration_minutes=15,
+            status='active',
+            is_public=False,
+            is_active=True,
+        )
         article = RSSArticle(
             article_id=1,
             source_id=1,
@@ -248,7 +278,16 @@ class TestArticleClassificationService:
     ) -> None:
         """Test that already classified articles are skipped."""
         # Arrange
-        podcast = Podcast(podcast_id=1)
+        podcast = Podcast(
+            podcast_id=1,
+            user_id=1,
+            title="Test Podcast",
+            language_code="en",
+            target_duration_minutes=15,
+            status='active',
+            is_public=False,
+            is_active=True,
+        )
         article = RSSArticle(article_id=1, source_id=1, full_content="Content")
         llm_config = LLMConfiguration(
             llm_config_id=1,
@@ -293,7 +332,16 @@ class TestArticleClassificationService:
     ) -> None:
         """Test error handling when LLM call fails."""
         # Arrange
-        podcast = Podcast(podcast_id=1)
+        podcast = Podcast(
+            podcast_id=1,
+            user_id=1,
+            title="Test Podcast",
+            language_code="en",
+            target_duration_minutes=15,
+            status='active',
+            is_public=False,
+            is_active=True,
+        )
         article = RSSArticle(article_id=1, source_id=1, full_content="Content")
         llm_config = LLMConfiguration(
             llm_config_id=1,
@@ -340,7 +388,16 @@ class TestArticleClassificationService:
     async def test_langfuse_trace_created(self, async_session: AsyncSession) -> None:
         """Test that Langfuse trace is created for each classification."""
         # Arrange
-        podcast = Podcast(podcast_id=1, name="Test Podcast")
+        podcast = Podcast(
+            podcast_id=1,
+            user_id=1,
+            title="Test Podcast",
+            language_code="en",
+            target_duration_minutes=15,
+            status='active',
+            is_public=False,
+            is_active=True,
+        )
         article = RSSArticle(
             article_id=1, source_id=1, title="Test Article", full_content="Content"
         )
@@ -393,7 +450,16 @@ class TestArticleClassificationService:
     async def test_article_not_found(self, async_session: AsyncSession) -> None:
         """Test classification when article does not exist."""
         # Arrange
-        podcast = Podcast(podcast_id=1)
+        podcast = Podcast(
+            podcast_id=1,
+            user_id=1,
+            title="Test Podcast",
+            language_code="en",
+            target_duration_minutes=15,
+            status='active',
+            is_public=False,
+            is_active=True,
+        )
         llm_config = LLMConfiguration(
             llm_config_id=1,
             config_name="Test Config",
@@ -454,7 +520,16 @@ class TestArticleClassificationService:
     async def test_llm_config_not_found(self, async_session: AsyncSession) -> None:
         """Test classification when LLM config does not exist."""
         # Arrange
-        podcast = Podcast(podcast_id=1)
+        podcast = Podcast(
+            podcast_id=1,
+            user_id=1,
+            title="Test Podcast",
+            language_code="en",
+            target_duration_minutes=15,
+            status='active',
+            is_public=False,
+            is_active=True,
+        )
         article = RSSArticle(article_id=1, source_id=1, full_content="Content")
         async_session.add_all([podcast, article])
         await async_session.commit()
@@ -480,7 +555,16 @@ class TestArticleClassificationService:
     ) -> None:
         """Test handling of invalid JSON from LLM."""
         # Arrange
-        podcast = Podcast(podcast_id=1)
+        podcast = Podcast(
+            podcast_id=1,
+            user_id=1,
+            title="Test Podcast",
+            language_code="en",
+            target_duration_minutes=15,
+            status='active',
+            is_public=False,
+            is_active=True,
+        )
         article = RSSArticle(article_id=1, source_id=1, full_content="Content")
         llm_config = LLMConfiguration(
             llm_config_id=1,
@@ -523,7 +607,16 @@ class TestArticleClassificationService:
     ) -> None:
         """Test classification works when Langfuse is not configured."""
         # Arrange
-        podcast = Podcast(podcast_id=1)
+        podcast = Podcast(
+            podcast_id=1,
+            user_id=1,
+            title="Test Podcast",
+            language_code="en",
+            target_duration_minutes=15,
+            status='active',
+            is_public=False,
+            is_active=True,
+        )
         article = RSSArticle(article_id=1, source_id=1, full_content="Content")
         llm_config = LLMConfiguration(
             llm_config_id=1,
@@ -560,7 +653,16 @@ class TestArticleClassificationService:
     async def test_create_ollama_client(self, async_session: AsyncSession) -> None:
         """Test Ollama LLM client creation."""
         # Arrange
-        podcast = Podcast(podcast_id=1)
+        podcast = Podcast(
+            podcast_id=1,
+            user_id=1,
+            title="Test Podcast",
+            language_code="en",
+            target_duration_minutes=15,
+            status='active',
+            is_public=False,
+            is_active=True,
+        )
         article = RSSArticle(article_id=1, source_id=1, full_content="Content")
         llm_config = LLMConfiguration(
             llm_config_id=1,
@@ -601,7 +703,16 @@ class TestArticleClassificationService:
     async def test_create_openai_client(self, async_session: AsyncSession) -> None:
         """Test OpenAI LLM client creation."""
         # Arrange
-        podcast = Podcast(podcast_id=1)
+        podcast = Podcast(
+            podcast_id=1,
+            user_id=1,
+            title="Test Podcast",
+            language_code="en",
+            target_duration_minutes=15,
+            status='active',
+            is_public=False,
+            is_active=True,
+        )
         article = RSSArticle(article_id=1, source_id=1, full_content="Content")
         llm_config = LLMConfiguration(
             llm_config_id=1,
@@ -641,7 +752,16 @@ class TestArticleClassificationService:
     async def test_create_anthropic_client(self, async_session: AsyncSession) -> None:
         """Test Anthropic LLM client creation."""
         # Arrange
-        podcast = Podcast(podcast_id=1)
+        podcast = Podcast(
+            podcast_id=1,
+            user_id=1,
+            title="Test Podcast",
+            language_code="en",
+            target_duration_minutes=15,
+            status='active',
+            is_public=False,
+            is_active=True,
+        )
         article = RSSArticle(article_id=1, source_id=1, full_content="Content")
         llm_config = LLMConfiguration(
             llm_config_id=1,
@@ -683,7 +803,16 @@ class TestArticleClassificationService:
     ) -> None:
         """Test error when using unsupported LLM provider."""
         # Arrange
-        podcast = Podcast(podcast_id=1)
+        podcast = Podcast(
+            podcast_id=1,
+            user_id=1,
+            title="Test Podcast",
+            language_code="en",
+            target_duration_minutes=15,
+            status='active',
+            is_public=False,
+            is_active=True,
+        )
         article = RSSArticle(article_id=1, source_id=1, full_content="Content")
         llm_config = LLMConfiguration(
             llm_config_id=1,
@@ -709,7 +838,16 @@ class TestArticleClassificationService:
     async def test_very_long_article_content(self, async_session: AsyncSession) -> None:
         """Test classification with very long article content."""
         # Arrange
-        podcast = Podcast(podcast_id=1)
+        podcast = Podcast(
+            podcast_id=1,
+            user_id=1,
+            title="Test Podcast",
+            language_code="en",
+            target_duration_minutes=15,
+            status='active',
+            is_public=False,
+            is_active=True,
+        )
         # Create article with very long content (>8000 chars)
         long_content = "A" * 10000
         article = RSSArticle(
@@ -752,7 +890,16 @@ class TestArticleClassificationService:
     ) -> None:
         """Test classification when article has summary but no full content."""
         # Arrange
-        podcast = Podcast(podcast_id=1)
+        podcast = Podcast(
+            podcast_id=1,
+            user_id=1,
+            title="Test Podcast",
+            language_code="en",
+            target_duration_minutes=15,
+            status='active',
+            is_public=False,
+            is_active=True,
+        )
         article = RSSArticle(
             article_id=1,
             source_id=1,
@@ -797,7 +944,16 @@ class TestArticleClassificationService:
     ) -> None:
         """Test classification with low confidence score."""
         # Arrange
-        podcast = Podcast(podcast_id=1)
+        podcast = Podcast(
+            podcast_id=1,
+            user_id=1,
+            title="Test Podcast",
+            language_code="en",
+            target_duration_minutes=15,
+            status='active',
+            is_public=False,
+            is_active=True,
+        )
         article = RSSArticle(article_id=1, source_id=1, full_content="Content")
         llm_config = LLMConfiguration(
             llm_config_id=1,
@@ -840,7 +996,16 @@ class TestArticleClassificationService:
     async def test_zero_cost_model_tracking(self, async_session: AsyncSession) -> None:
         """Test cost tracking for models with zero cost (e.g., local Ollama)."""
         # Arrange
-        podcast = Podcast(podcast_id=1)
+        podcast = Podcast(
+            podcast_id=1,
+            user_id=1,
+            title="Test Podcast",
+            language_code="en",
+            target_duration_minutes=15,
+            status='active',
+            is_public=False,
+            is_active=True,
+        )
         article = RSSArticle(article_id=1, source_id=1, full_content="Content")
         llm_config = LLMConfiguration(
             llm_config_id=1,
@@ -880,7 +1045,16 @@ class TestArticleClassificationService:
     ) -> None:
         """Test handling when LLM response doesn't include reasoning."""
         # Arrange
-        podcast = Podcast(podcast_id=1)
+        podcast = Podcast(
+            podcast_id=1,
+            user_id=1,
+            title="Test Podcast",
+            language_code="en",
+            target_duration_minutes=15,
+            status='active',
+            is_public=False,
+            is_active=True,
+        )
         article = RSSArticle(article_id=1, source_id=1, full_content="Content")
         llm_config = LLMConfiguration(
             llm_config_id=1,
@@ -921,7 +1095,16 @@ class TestArticleClassificationService:
     ) -> None:
         """Test classification with special characters in content."""
         # Arrange
-        podcast = Podcast(podcast_id=1)
+        podcast = Podcast(
+            podcast_id=1,
+            user_id=1,
+            title="Test Podcast",
+            language_code="en",
+            target_duration_minutes=15,
+            status='active',
+            is_public=False,
+            is_active=True,
+        )
         article = RSSArticle(
             article_id=1,
             source_id=1,
@@ -963,7 +1146,16 @@ class TestArticleClassificationService:
     async def test_langfuse_score_recording(self, async_session: AsyncSession) -> None:
         """Test that confidence score is recorded in Langfuse trace."""
         # Arrange
-        podcast = Podcast(podcast_id=1)
+        podcast = Podcast(
+            podcast_id=1,
+            user_id=1,
+            title="Test Podcast",
+            language_code="en",
+            target_duration_minutes=15,
+            status='active',
+            is_public=False,
+            is_active=True,
+        )
         article = RSSArticle(article_id=1, source_id=1, full_content="Content")
         llm_config = LLMConfiguration(
             llm_config_id=1,
@@ -1008,7 +1200,16 @@ class TestArticleClassificationService:
     ) -> None:
         """Test handling of database commit failures."""
         # Arrange
-        podcast = Podcast(podcast_id=1)
+        podcast = Podcast(
+            podcast_id=1,
+            user_id=1,
+            title="Test Podcast",
+            language_code="en",
+            target_duration_minutes=15,
+            status='active',
+            is_public=False,
+            is_active=True,
+        )
         article = RSSArticle(article_id=1, source_id=1, full_content="Content")
         llm_config = LLMConfiguration(
             llm_config_id=1,

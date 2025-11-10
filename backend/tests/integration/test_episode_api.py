@@ -50,6 +50,7 @@ async def auth_headers(authenticated_user: User) -> dict:
 async def user_podcast(db_session: AsyncSession, authenticated_user: User) -> Podcast:
     """Create podcast owned by authenticated user."""
     podcast = Podcast(
+        user_id=authenticated_user.user_id,
         title="API Test Podcast",
         description="Podcast for API testing",
         language_code="en",
@@ -274,8 +275,9 @@ async def test_cross_podcast_access_denied(
     client: AsyncClient, auth_headers: dict, db_session: AsyncSession
 ) -> None:
     """Should deny access to episodes from unowned podcasts."""
-    # Create podcast without user association
+    # Create podcast owned by different user (not auth user)
     other_podcast = Podcast(
+        user_id=999,  # Different user ID
         title="Other Podcast",
         description="Not owned by auth user",
         language_code="en",
