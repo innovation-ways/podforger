@@ -557,3 +557,29 @@ async def classify_articles(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Classification failed: {str(e)}",
         ) from e
+
+
+# F056: Recent Episodes Module endpoints
+
+@router.get(
+    "/count",
+    summary="Get podcast count",
+    description="Get podcast count for authenticated user (for empty state detection)",
+)
+async def get_podcast_count(
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """
+    Get podcast count for authenticated user.
+
+    Used by frontend to detect empty state (has podcasts vs no podcasts).
+    """
+    from app.schemas.episode import PodcastCountResponse
+
+    logger.info("get_podcast_count_request", user_id=user.user_id)
+
+    service = PodcastService(db)
+    result = await service.get_podcast_count(user.user_id)
+
+    return PodcastCountResponse(**result)
