@@ -99,7 +99,9 @@ export function useCreatePodcast() {
       toast.success('Podcast created successfully!');
 
       // Navigate to the new podcast details page
-      router.push(`/podcasts/${newPodcast.podcastId}`);
+      setTimeout(() => {
+        router.push(`/podcasts/${newPodcast.podcastId}`);
+      }, 0);
     },
     onError: (error: Error) => {
       toast.error(`Failed to create podcast: ${error.message}`);

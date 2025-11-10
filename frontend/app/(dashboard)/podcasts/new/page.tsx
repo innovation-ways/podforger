@@ -5,7 +5,7 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
@@ -62,7 +62,7 @@ export default function CreatePodcastPage() {
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  const handleFieldChange = (field: string, value: any) => {
+  const handleFieldChange = useCallback((field: string, value: any) => {
     setFormData((prev) => {
       // Handle nested fields (e.g., "segmentMix.includeIntro", "publicationSchedule.timeOfDay")
       if (field.includes('.')) {
@@ -79,15 +79,16 @@ export default function CreatePodcastPage() {
       return { ...prev, [field]: value };
     });
 
-    // Clear error for this field
-    if (errors[field]) {
-      setErrors((prev) => {
+    // Clear error for this field if it exists
+    setErrors((prev) => {
+      if (prev[field]) {
         const newErrors = { ...prev };
         delete newErrors[field];
         return newErrors;
-      });
-    }
-  };
+      }
+      return prev; // Return same object to prevent unnecessary re-renders
+    });
+  }, []);
 
   const validateCurrentStep = (): boolean => {
     const result = validateWizardStep(currentStep, formData as any);

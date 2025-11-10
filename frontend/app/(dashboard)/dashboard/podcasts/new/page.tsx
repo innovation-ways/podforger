@@ -15,7 +15,8 @@ export default function CreatePodcastPage() {
   useEffect(() => {
     // Redirect to the podcast creation wizard
     router.replace('/podcasts/new');
-  }, [router]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div className="flex items-center justify-center h-screen">

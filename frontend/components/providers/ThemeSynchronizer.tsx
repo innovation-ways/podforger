@@ -21,7 +21,8 @@ export function ThemeSynchronizer() {
     if (isAuthenticated && preferences?.theme) {
       setTheme(preferences.theme);
     }
-  }, [isAuthenticated, preferences?.theme, setTheme]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAuthenticated, preferences?.theme]);
 
   return null; // This component doesn't render anything
 }

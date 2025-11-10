@@ -27,6 +27,11 @@ export function BasicInfoStep({ data, onChange, errors }: BasicInfoStepProps) {
   const titleLength = data.title.length;
   const descriptionLength = data.description.length;
 
+  const handleCoverImageChange = (file: File | null, preview: string | null) => {
+    onChange('coverImageFile', file || undefined);
+    onChange('coverImagePreview', preview || undefined);
+  };
+
   return (
     <div className="space-y-6" data-testid="wizard-step-1">
       {/* Title */}
@@ -112,10 +117,7 @@ export function BasicInfoStep({ data, onChange, errors }: BasicInfoStepProps) {
         <CoverImageUpload
           value={data.coverImageFile}
           preview={data.coverImagePreview}
-          onChange={(file, preview) => {
-            onChange('coverImageFile', file || undefined);
-            onChange('coverImagePreview', preview || undefined);
-          }}
+          onChange={handleCoverImageChange}
         />
       </div>
     </div>

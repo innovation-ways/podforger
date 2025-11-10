@@ -13,9 +13,11 @@ export function ConditionalHeader() {
     return null;
   }
 
-  // Show AuthenticatedHeader for dashboard routes
-  const isDashboard = pathname.startsWith('/dashboard');
-  if (isDashboard) {
+  // Show AuthenticatedHeader for dashboard and protected routes
+  const isProtectedRoute = pathname.startsWith('/dashboard') ||
+                          pathname.startsWith('/podcasts') ||
+                          pathname.startsWith('/episodes');
+  if (isProtectedRoute) {
     return <AuthenticatedHeader />;
   }
 
