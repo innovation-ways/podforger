@@ -5,14 +5,14 @@
 **Last Updated**: 2025-11-08
 **Status**: ✅ Aligned with Alembic migrations (revision: ddf007_phase3_provider_config - DD-F007 TTS Enhancement Phases 1-3)
 
-**Table Count**: 42 tables (excluding alembic_version) across 7 categories:
+**Table Count**: 43 tables (excluding alembic_version) across 7 categories:
 - Core Platform: 8 tables (podcasts, casters, casters_ref, content_areas, podcast_content_areas, content_area_rss_sources, scheduled_episodes, scheduled_tasks)
 - Configuration: 1 table (podforger_config)
 - Authentication & User Management: 5 tables (users, user_preferences, user_sessions, user_api_keys, user_roles)
 - Task Processing & Queue: 2 tables
 - Audit & Security: 3 tables
 - RSS & Content: 5 tables
-- Episodes & Audio: 10 tables (includes tts_workers for DD-F007 Phase 2)
+- Episodes & Audio: 11 tables (includes tts_workers for DD-F007 Phase 2, episode_status_mappings for F056)
 - LLM & Classification: 5 tables
 - Topics & Research: 3 tables
 
@@ -391,6 +391,41 @@
 - **[DD-14]** `processing_stage` values: 'queued', 'vibevoice_generation', 'ffmpeg_processing', 'storage_upload', 'done', 'error'
 - **[DD-14]** `retry_count` tracks number of retry attempts for failed segments (max 3)
 - **[DD-14]** `crossfade_duration_ms` configurable per segment for episode concatenation
+
+---
+
+#### Table: `episode_status_mappings`
+- **Type**: Table
+- **Description**: Maps internal episode status values to user-friendly display statuses (F056)
+
+**Fields**:
+| Field Name         | Type                     | Nullable | Default | Description                                    |
+|--------------------|--------------------------|----------|---------|------------------------------------------------|
+| mapping_id         | SERIAL (PK)              | NO       | auto    | Primary key                                    |
+| db_status          | VARCHAR(50)              | NO       | -       | Internal database status (from episodes.status)|
+| display_status     | VARCHAR(50)              | NO       | -       | User-friendly display status                   |
+| description        | TEXT                     | YES      | NULL    | Description of what this status means          |
+| icon               | VARCHAR(50)              | YES      | NULL    | Icon identifier for frontend                   |
+| color              | VARCHAR(50)              | YES      | NULL    | Color code/name for frontend                   |
+| created_date       | TIMESTAMP WITH TIME ZONE | NO       | now()   | Creation timestamp                             |
+| updated_date       | TIMESTAMP WITH TIME ZONE | NO       | now()   | Last update timestamp                          |
+
+**Indexes**:
+- PRIMARY KEY: `pk_episode_status_mappings` on (mapping_id)
+- INDEX: `idx_episode_status_mappings_db_status` on (db_status)
+- UNIQUE: `uq_episode_status_mappings_db_status` on (db_status)
+
+**Constraints**:
+- UNIQUE: db_status (each internal status has exactly one mapping)
+
+**Referenced By**:
+None - used via LEFT JOIN in queries
+
+**Notes**:
+- ⚠️ **Reference Table**: Used by frontend to display user-friendly status labels
+- ⚠️ **Seed Data**: Populated via F056_seed.sql with 11 status mappings
+- Internal statuses come from `episodes.status` CHECK constraint
+- Frontend uses display_status, icon, and color for UI presentation
 
 ---
 

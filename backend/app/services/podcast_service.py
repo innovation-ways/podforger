@@ -544,3 +544,33 @@ class PodcastService:
             "last_episode_date": last_episode_date,
             "total_duration_minutes": total_duration_minutes,
         }
+
+    # F056: Recent Episodes Module methods
+
+    async def get_podcast_count(self, user_id: int) -> dict[str, Any]:
+        """
+        Get podcast count for user (for empty state detection).
+
+        Args:
+            user_id: User ID to count podcasts for
+
+        Returns:
+            {
+                "count": int,
+                "has_podcasts": bool
+            }
+        """
+        # Count podcasts owned by user
+        count_result = await self.session.execute(
+            select(func.count())
+            .select_from(Podcast)
+            .where(Podcast.user_id == user_id)
+        )
+        count = count_result.scalar() or 0
+
+        logger.debug("podcast_count_retrieved", user_id=user_id, count=count)
+
+        return {
+            "count": count,
+            "has_podcasts": count > 0
+        }

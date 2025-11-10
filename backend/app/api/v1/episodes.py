@@ -22,6 +22,9 @@ from app.schemas.episode import (
     EpisodeRetryResponse,
     EpisodeStatisticsResponse,
     EpisodeStatusResponse,
+    # F056: Recent Episodes Module schemas
+    RecentEpisodesResponse,
+    EpisodeFilteredListResponse,
 )
 from app.services.audio_file_service import AudioFileService
 from app.services.episode_service import EpisodeService
@@ -533,3 +536,82 @@ async def get_episode_statistics(
         raise HTTPException(status_code=http_status.HTTP_404_NOT_FOUND, detail=str(e))
 
     return EpisodeStatisticsResponse(**stats)
+
+
+# F056: Recent Episodes Module endpoints
+
+@router.get(
+    "/recent",
+    response_model=RecentEpisodesResponse,
+    summary="Get recent episodes",
+    description="Get recent episodes for authenticated user across all podcasts",
+)
+async def get_recent_episodes(
+    limit: int = Query(5, ge=1, le=100, description="Number of episodes to return"),
+    db: AsyncSession = Depends(get_db),
+    user_id: int = Depends(get_current_user_id),
+) -> RecentEpisodesResponse:
+    """
+    Get recent episodes for user across all their podcasts.
+
+    Returns most recent episodes ordered by creation date (newest first).
+    Includes podcast information and status mappings.
+    """
+    logger.info("get_recent_episodes_request", user_id=user_id, limit=limit)
+
+    service = EpisodeService(db)
+    result = await service.get_recent_episodes(user_id, limit=limit)
+
+    return RecentEpisodesResponse(**result)
+
+
+@router.get(
+    "",
+    response_model=EpisodeFilteredListResponse,
+    summary="Get all episodes with filtering",
+    description="Get all episodes for authenticated user with filtering and pagination",
+)
+async def get_all_episodes(
+    page: int = Query(1, ge=1, description="Page number"),
+    per_page: int = Query(20, ge=1, le=100, description="Results per page"),
+    podcast_id: Optional[int] = Query(None, description="Filter by podcast ID"),
+    status: Optional[str] = Query(None, description="Filter by episode status"),
+    date_from: Optional[str] = Query(None, regex=r'^\d{4}-\d{2}-\d{2}$', description="Filter from date (YYYY-MM-DD)"),
+    date_to: Optional[str] = Query(None, regex=r'^\d{4}-\d{2}-\d{2}$', description="Filter to date (YYYY-MM-DD)"),
+    db: AsyncSession = Depends(get_db),
+    user_id: int = Depends(get_current_user_id),
+) -> EpisodeFilteredListResponse:
+    """
+    Get all episodes for user with filtering and pagination.
+
+    Supports filters:
+    - podcast_id: Show episodes from specific podcast
+    - status: Filter by episode status
+    - date_from/date_to: Filter by creation date range
+    """
+    logger.info(
+        "get_all_episodes_request",
+        user_id=user_id,
+        page=page,
+        per_page=per_page,
+        podcast_id=podcast_id,
+        status=status,
+    )
+
+    service = EpisodeService(db)
+
+    try:
+        result = await service.get_all_episodes_filtered(
+            user_id=user_id,
+            page=page,
+            per_page=per_page,
+            podcast_id=podcast_id,
+            status=status,
+            date_from=date_from,
+            date_to=date_to,
+        )
+    except ValueError as e:
+        logger.warning("invalid_filter_parameters", error=str(e))
+        raise HTTPException(status_code=http_status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+    return EpisodeFilteredListResponse(**result)

@@ -177,3 +177,58 @@ class EpisodeStatisticsResponse(BaseModel):
     total_cost_usd: float
 
     model_config = ConfigDict(from_attributes=True)
+
+
+# F056: Recent Episodes Module Schemas
+
+class RecentEpisodeItem(BaseModel):
+    """Episode item with podcast info and status mapping for recent episodes list."""
+
+    episode_id: int
+    podcast_id: int
+    podcast_title: str
+    podcast_cover_url: Optional[str] = None
+    episode_number: int
+    title: Optional[str] = None
+    description: Optional[str] = None
+    status: str
+    display_status: str
+    status_icon: Optional[str] = None
+    status_color: Optional[str] = None
+    audio_file_path: Optional[str] = None
+    audio_duration_seconds: Optional[int] = None
+    total_cost_usd: float
+    created_date: str
+    completed_date: Optional[str] = None
+    published_date: Optional[str] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class RecentEpisodesResponse(BaseModel):
+    """Response for recent episodes endpoint."""
+
+    total: int
+    items: List[RecentEpisodeItem]
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class EpisodeFilteredListResponse(BaseModel):
+    """Paginated and filtered episodes list response."""
+
+    total: int
+    page: int
+    per_page: int
+    items: List[RecentEpisodeItem]  # Reuse same schema as recent episodes
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class PodcastCountResponse(BaseModel):
+    """Podcast count response for empty state detection."""
+
+    count: int
+    has_podcasts: bool
+
+    model_config = ConfigDict(from_attributes=True)
