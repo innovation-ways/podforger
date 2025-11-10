@@ -23,30 +23,29 @@ TEST_DATABASE_URL = "postgresql+asyncpg://podforger:test@localhost:5433/podforge
 
 
 # Let pytest-asyncio manage the event loop automatically
-# No custom event_loop fixture needed with asyncio_default_fixture_loop_scope = "session"
 
 
-@pytest_asyncio.fixture(scope="session", autouse=True, loop_scope="session")
-async def setup_test_db():
-    """Create all tables at session start, drop at session end."""
-    engine = create_async_engine(TEST_DATABASE_URL, echo=False, poolclass=NullPool)
+@pytest.fixture(scope="session", autouse=True)
+def setup_test_db():
+    """Create all tables once at session start using sync connection."""
+    from sqlalchemy import create_engine
 
-    # Drop and recreate all tables
-    async with engine.begin() as conn:
-        print(f"\n[SETUP] Dropping all tables in test database...")
-        await conn.run_sync(Base.metadata.drop_all)
-        print(f"[SETUP] Creating {len(Base.metadata.tables)} tables...")
-        await conn.run_sync(Base.metadata.create_all)
-        print(f"[SETUP] Tables created: {sorted([t.name for t in Base.metadata.tables.values()])[:10]}...")
+    # Use sync engine for table creation to avoid event loop issues
+    sync_url = TEST_DATABASE_URL.replace("+asyncpg", "")
+    engine = create_engine(sync_url, echo=False, poolclass=NullPool)
+
+    print(f"\n[SETUP] Dropping all tables in test database...")
+    Base.metadata.drop_all(engine)
+    print(f"[SETUP] Creating {len(Base.metadata.tables)} tables...")
+    Base.metadata.create_all(engine)
+    print(f"[SETUP] Tables created: {sorted([t.name for t in Base.metadata.tables.values()])[:10]}...")
 
     yield
 
     # Cleanup at end of session
-    async with engine.begin() as conn:
-        print(f"\n[TEARDOWN] Dropping all tables...")
-        await conn.run_sync(Base.metadata.drop_all)
-
-    await engine.dispose()
+    print(f"\n[TEARDOWN] Dropping all tables...")
+    Base.metadata.drop_all(engine)
+    engine.dispose()
 
 
 @pytest_asyncio.fixture(scope="function")
@@ -54,37 +53,33 @@ async def session() -> AsyncGenerator[AsyncSession, None]:
     """
     Create clean database session for each test.
 
-    Each test gets a fresh session. Changes are committed during the test
-    but all tables are truncated after to ensure clean state.
+    Each test gets its own engine and connection in its event loop.
+    This avoids event loop binding issues with asyncpg.
+    Data is cleaned up after each test by deleting from all tables.
     """
-    # Create fresh engine for this test
+    # Create engine for this test in the current event loop
     engine = create_async_engine(TEST_DATABASE_URL, echo=False, poolclass=NullPool)
 
-    # Create connection
-    conn = await engine.connect()
+    # Create connection and session
+    async with engine.connect() as conn:
+        sess = AsyncSession(bind=conn, expire_on_commit=False)
 
-    # Create session bound to this connection
-    sess = AsyncSession(bind=conn, expire_on_commit=False)
+        yield sess
 
-    yield sess
+        # Close session
+        await sess.close()
 
-    # Close session
-    await sess.close()
+        # Clean up data from all tables after test
+        async with engine.begin() as cleanup_conn:
+            # Delete from all tables in reverse order (respects foreign keys)
+            for table in reversed(Base.metadata.sorted_tables):
+                try:
+                    await cleanup_conn.execute(table.delete())
+                except Exception:
+                    # Table might not exist or other error - skip it
+                    pass
 
-    # Clean up all data from tables after test
-    async with engine.begin() as cleanup_conn:
-        # Get all table names
-        from app.core.database import Base
-        from sqlalchemy import text
-        # Truncate all tables in reverse order (respects foreign keys)
-        for table in reversed(Base.metadata.sorted_tables):
-            try:
-                await cleanup_conn.execute(table.delete())
-            except Exception:
-                # Table might not exist or other error - skip it
-                pass
-
-    await conn.close()
+    # Dispose engine
     await engine.dispose()
 
 

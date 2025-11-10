@@ -24,54 +24,8 @@ from app.models.rss import RSSSource, RSSFetchJob
 # ============================================================================
 # Fixtures
 # ============================================================================
-
-
-@pytest.fixture
-async def admin_user(session: AsyncSession) -> User:
-    """Create admin user for testing."""
-    admin = User(
-        email="admin@test.com",
-        hashed_password="hashed_password_here",
-        first_name="Admin",
-        last_name="User",
-        role="admin",
-        is_active=True,
-        is_verified=True,
-        is_superuser=True,
-    )
-    session.add(admin)
-    await session.commit()
-    await session.refresh(admin)
-    return admin
-
-
-@pytest.fixture
-async def regular_user(session: AsyncSession) -> User:
-    """Create regular user for testing."""
-    user = User(
-        email="user@test.com",
-        hashed_password="hashed_password_here",
-        first_name="Regular",
-        last_name="User",
-        role="user",
-        is_active=True,
-        is_verified=True,
-        is_superuser=False,
-    )
-    session.add(user)
-    await session.commit()
-    await session.refresh(user)
-    return user
-
-
-@pytest.fixture
-async def admin_token(client: AsyncClient, admin_user: User) -> str:
-    """Get JWT token for admin user."""
-    response = await client.post(
-        "/api/v1/auth/login",
-        json={"email": admin_user.email, "password": "admin_password"},
-    )
-    return response.json()["access_token"]
+# Note: admin_user, admin_token, and other auth fixtures are provided by
+# tests/conftest.py and work correctly with JWTManager
 
 
 @pytest.fixture
