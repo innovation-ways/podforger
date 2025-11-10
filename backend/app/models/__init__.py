@@ -14,6 +14,7 @@ from app.models.caster_reference import CasterReference
 from app.models.caster_ref import CasterRef
 from app.models.podforger_config import PodforgerConfig
 from app.models.episode import Episode, EpisodeSegment, EpisodeStatus, SegmentType
+from app.models.episode_status_mapping import EpisodeStatusMapping
 from app.models.user import User
 from app.models.user_preference import UserPreference
 from app.models.content_area import ContentArea, PodcastContentArea, ContentAreaRSSSource
@@ -81,6 +82,7 @@ __all__ = [
     "EpisodeSegment",
     "EpisodeStatus",
     "SegmentType",
+    "EpisodeStatusMapping",
     "User",
     "UserPreference",
     "ContentArea",

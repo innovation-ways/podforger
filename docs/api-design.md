@@ -789,6 +789,149 @@ Authorization: Bearer <access_token>
 
 ---
 
+### F056: Recent Episodes Module
+
+The following endpoints support the Recent Episodes feature, enabling users to view and filter their episode history across all podcasts.
+
+#### Get Recent Episodes
+
+**GET** `/api/v1/episodes/recent`
+
+Get recent episodes for authenticated user across all their podcasts.
+
+**Headers**:
+```
+Authorization: Bearer <access_token>
+```
+
+**Query Parameters**:
+- `limit` (integer, optional): Number of episodes to return (default: 5, min: 1, max: 100)
+
+**Response** (200):
+```json
+{
+  "total": 42,
+  "items": [
+    {
+      "episode_id": 156,
+      "podcast_id": 3,
+      "podcast_title": "Daily Tech Digest",
+      "podcast_cover_url": "/api/v1/podcasts/3/cover",
+      "episode_number": 42,
+      "title": "Episode 42: AI Breakthroughs",
+      "description": "Latest developments in AI",
+      "status": "completed",
+      "display_status": "Completed",
+      "status_icon": "CheckCircle",
+      "status_color": "#10B981",
+      "audio_file_path": "episodes/episode_156.mp3",
+      "audio_duration_seconds": 900,
+      "total_cost_usd": 2.50,
+      "created_date": "2025-11-10T08:00:00Z",
+      "completed_date": "2025-11-10T08:15:00Z",
+      "published_date": "2025-11-10T09:00:00Z"
+    }
+  ]
+}
+```
+
+**Notes**:
+- Returns episodes ordered by `created_date` DESC (newest first)
+- Includes episodes from all user's podcasts
+- Status mapping provides user-friendly labels, icons, and colors
+
+---
+
+#### Get All Episodes (Filtered)
+
+**GET** `/api/v1/episodes`
+
+Get all episodes for authenticated user with filtering and pagination.
+
+**Headers**:
+```
+Authorization: Bearer <access_token>
+```
+
+**Query Parameters**:
+- `page` (integer, optional): Page number (default: 1, min: 1)
+- `per_page` (integer, optional): Results per page (default: 20, min: 1, max: 100)
+- `podcast_id` (integer, optional): Filter by specific podcast ID
+- `status` (string, optional): Filter by episode status (pending, completed, failed, etc.)
+- `date_from` (string, optional): Filter from date (YYYY-MM-DD format)
+- `date_to` (string, optional): Filter to date (YYYY-MM-DD format)
+
+**Response** (200):
+```json
+{
+  "total": 87,
+  "page": 1,
+  "per_page": 20,
+  "items": [
+    {
+      "episode_id": 156,
+      "podcast_id": 3,
+      "podcast_title": "Daily Tech Digest",
+      "podcast_cover_url": "/api/v1/podcasts/3/cover",
+      "episode_number": 42,
+      "title": "Episode 42: AI Breakthroughs",
+      "description": "Latest developments in AI",
+      "status": "completed",
+      "display_status": "Completed",
+      "status_icon": "CheckCircle",
+      "status_color": "#10B981",
+      "audio_file_path": "episodes/episode_156.mp3",
+      "audio_duration_seconds": 900,
+      "total_cost_usd": 2.50,
+      "created_date": "2025-11-10T08:00:00Z",
+      "completed_date": "2025-11-10T08:15:00Z",
+      "published_date": null
+    }
+  ]
+}
+```
+
+**Error Response** (400) - Invalid Filter:
+```json
+{
+  "detail": "Invalid date_from format: 2025-13-45. Use YYYY-MM-DD"
+}
+```
+
+**Notes**:
+- Supports multiple filters combined via AND logic
+- Results ordered by `created_date` DESC
+- Maximum 100 results per page
+- Date filters use ISO 8601 format (YYYY-MM-DD)
+
+---
+
+#### Get Podcast Count
+
+**GET** `/api/v1/podcasts/count`
+
+Get podcast count for authenticated user (for empty state detection).
+
+**Headers**:
+```
+Authorization: Bearer <access_token>
+```
+
+**Response** (200):
+```json
+{
+  "count": 5,
+  "has_podcasts": true
+}
+```
+
+**Use Cases**:
+- Frontend empty state detection: Display "Create your first podcast" when `has_podcasts: false`
+- Dashboard metrics: Show total podcast count
+- Quick existence check without fetching full podcast list
+
+---
+
 ### Topics
 
 #### Create Manual Topic

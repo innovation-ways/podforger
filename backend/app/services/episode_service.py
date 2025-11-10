@@ -735,3 +735,259 @@ class EpisodeService:
         episode = result.scalar_one_or_none()
 
         return episode is not None
+
+    # F056: Recent Episodes Module methods
+
+    async def get_recent_episodes(
+        self,
+        user_id: int,
+        limit: int = 5
+    ) -> Dict:
+        """
+        Get recent episodes for user across all their podcasts.
+
+        This method uses a single query with JOINs to fetch episodes along with
+        their podcast information and status mappings. Avoids N+1 queries.
+
+        Args:
+            user_id: User ID from JWT token
+            limit: Maximum number of episodes to return (default: 5)
+
+        Returns:
+            Dict with:
+                - total: Total episode count for user
+                - items: List of episode dicts with podcast info and status mapping
+
+        Example:
+            >>> service = EpisodeService(session)
+            >>> result = await service.get_recent_episodes(user_id=1, limit=5)
+            >>> print(result['total'])
+            42
+            >>> print(len(result['items']))
+            5
+        """
+        from app.models.episode_status_mapping import EpisodeStatusMapping
+
+        logger.info("getting_recent_episodes", user_id=user_id, limit=limit)
+
+        # Build query with JOINs (single query, no N+1)
+        query = (
+            select(
+                Episode,
+                Podcast.title.label('podcast_title'),
+                Podcast.podcast_id,
+                Podcast.cover_image,
+                EpisodeStatusMapping.display_status,
+                EpisodeStatusMapping.icon.label('status_icon'),
+                EpisodeStatusMapping.color.label('status_color')
+            )
+            .join(Podcast, Episode.podcast_id == Podcast.podcast_id)
+            .outerjoin(
+                EpisodeStatusMapping,
+                Episode.status == EpisodeStatusMapping.db_status
+            )
+            .where(Podcast.user_id == user_id)
+            .order_by(Episode.created_date.desc())
+            .limit(limit)
+        )
+
+        result = await self.session.execute(query)
+        rows = result.all()
+
+        # Count total episodes for user
+        count_query = (
+            select(func.count(Episode.episode_id))
+            .join(Podcast, Episode.podcast_id == Podcast.podcast_id)
+            .where(Podcast.user_id == user_id)
+        )
+        total_result = await self.session.execute(count_query)
+        total = total_result.scalar() or 0
+
+        # Build response items
+        items = []
+        for row in rows:
+            (episode, podcast_title, podcast_id, cover_image,
+             display_status, icon, color) = row
+
+            # Generate podcast cover URL if cover exists
+            podcast_cover_url = (
+                f"/api/v1/podcasts/{podcast_id}/cover"
+                if cover_image else None
+            )
+
+            items.append({
+                'episode_id': episode.episode_id,
+                'podcast_id': podcast_id,
+                'podcast_title': podcast_title,
+                'podcast_cover_url': podcast_cover_url,
+                'episode_number': episode.episode_number,
+                'title': episode.title,
+                'description': episode.description,
+                'status': episode.status,
+                'display_status': display_status or episode.status,  # Fallback to db_status
+                'status_icon': icon,
+                'status_color': color,
+                'audio_file_path': episode.audio_file_path,
+                'audio_duration_seconds': episode.audio_duration_seconds,
+                'total_cost_usd': float(episode.total_cost_usd) if episode.total_cost_usd else 0.0,
+                'created_date': episode.created_date.isoformat() if episode.created_date else None,
+                'completed_date': episode.completed_date.isoformat() if episode.completed_date else None,
+                'published_date': episode.published_date.isoformat() if episode.published_date else None,
+            })
+
+        logger.info("recent_episodes_retrieved", user_id=user_id, total=total, returned=len(items))
+
+        return {
+            'total': total,
+            'items': items
+        }
+
+    async def get_all_episodes_filtered(
+        self,
+        user_id: int,
+        page: int = 1,
+        per_page: int = 20,
+        podcast_id: Optional[int] = None,
+        status: Optional[str] = None,
+        date_from: Optional[str] = None,
+        date_to: Optional[str] = None
+    ) -> Dict:
+        """
+        Get all episodes for user with filtering and pagination.
+
+        Args:
+            user_id: User ID from JWT token
+            page: Page number (1-indexed)
+            per_page: Results per page (max 100)
+            podcast_id: Optional filter by podcast ID
+            status: Optional filter by episode status
+            date_from: Optional filter by created_date >= this date (YYYY-MM-DD)
+            date_to: Optional filter by created_date <= this date (YYYY-MM-DD)
+
+        Returns:
+            Dict with total, page, per_page, and items
+
+        Raises:
+            ValueError: If filters are invalid
+        """
+        from app.models.episode_status_mapping import EpisodeStatusMapping
+        from datetime import date as date_type
+
+        logger.info(
+            "getting_filtered_episodes",
+            user_id=user_id,
+            page=page,
+            per_page=per_page,
+            podcast_id=podcast_id,
+            status=status,
+        )
+
+        # Validate and convert dates
+        date_from_dt = None
+        date_to_dt = None
+        if date_from:
+            try:
+                date_from_dt = date_type.fromisoformat(date_from)
+            except ValueError:
+                raise ValueError(f"Invalid date_from format: {date_from}. Use YYYY-MM-DD")
+
+        if date_to:
+            try:
+                date_to_dt = date_type.fromisoformat(date_to)
+            except ValueError:
+                raise ValueError(f"Invalid date_to format: {date_to}. Use YYYY-MM-DD")
+
+        # Build base query with JOINs
+        query = (
+            select(
+                Episode,
+                Podcast.title.label('podcast_title'),
+                Podcast.podcast_id,
+                Podcast.cover_image,
+                EpisodeStatusMapping.display_status,
+                EpisodeStatusMapping.icon.label('status_icon'),
+                EpisodeStatusMapping.color.label('status_color')
+            )
+            .join(Podcast, Episode.podcast_id == Podcast.podcast_id)
+            .outerjoin(
+                EpisodeStatusMapping,
+                Episode.status == EpisodeStatusMapping.db_status
+            )
+            .where(Podcast.user_id == user_id)
+        )
+
+        # Apply filters
+        if podcast_id:
+            query = query.where(Episode.podcast_id == podcast_id)
+
+        if status:
+            query = query.where(Episode.status == status)
+
+        if date_from_dt:
+            query = query.where(func.date(Episode.created_date) >= date_from_dt)
+
+        if date_to_dt:
+            query = query.where(func.date(Episode.created_date) <= date_to_dt)
+
+        # Count total matching records
+        count_query = select(func.count()).select_from(query.subquery())
+        total_result = await self.session.execute(count_query)
+        total = total_result.scalar() or 0
+
+        # Apply sorting and pagination
+        per_page = min(per_page, 100)  # Max 100 per page
+        offset = (page - 1) * per_page
+
+        query = query.order_by(Episode.created_date.desc())
+        query = query.offset(offset).limit(per_page)
+
+        # Execute query
+        result = await self.session.execute(query)
+        rows = result.all()
+
+        # Build response items
+        items = []
+        for row in rows:
+            (episode, podcast_title, podcast_id_val, cover_image,
+             display_status, icon, color) = row
+
+            # Generate podcast cover URL if cover exists
+            podcast_cover_url = (
+                f"/api/v1/podcasts/{podcast_id_val}/cover"
+                if cover_image else None
+            )
+
+            items.append({
+                'episode_id': episode.episode_id,
+                'podcast_id': podcast_id_val,
+                'podcast_title': podcast_title,
+                'podcast_cover_url': podcast_cover_url,
+                'episode_number': episode.episode_number,
+                'title': episode.title,
+                'description': episode.description,
+                'status': episode.status,
+                'display_status': display_status or episode.status,
+                'status_icon': icon,
+                'status_color': color,
+                'audio_file_path': episode.audio_file_path,
+                'audio_duration_seconds': episode.audio_duration_seconds,
+                'total_cost_usd': float(episode.total_cost_usd) if episode.total_cost_usd else 0.0,
+                'created_date': episode.created_date.isoformat() if episode.created_date else None,
+                'completed_date': episode.completed_date.isoformat() if episode.completed_date else None,
+                'published_date': episode.published_date.isoformat() if episode.published_date else None,
+            })
+
+        logger.info(
+            "filtered_episodes_retrieved",
+            user_id=user_id,
+            total=total,
+            page=page,
+            returned=len(items)
+        )
+
+        return {
+            'total': total,
+            'page': page,
+            'per_page': per_page,
+            'items': items
+        }
