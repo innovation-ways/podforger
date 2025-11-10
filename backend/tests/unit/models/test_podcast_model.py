@@ -18,6 +18,7 @@ class TestPodcastModel:
         from app.models.podcast import Podcast
 
         podcast = Podcast(
+            user_id=1,
             title="Tech Daily",
             description="Daily tech news"
         )
@@ -37,7 +38,7 @@ class TestPodcastModel:
         """Test that podcast title is required."""
         from app.models.podcast import Podcast
 
-        podcast = Podcast(description="Test")
+        podcast = Podcast(user_id=1, description="Test")
 
         with pytest.raises(IntegrityError):
             session.add(podcast)
@@ -48,6 +49,7 @@ class TestPodcastModel:
         from app.models.podcast import Podcast
 
         podcast = Podcast(
+            user_id=1,
             title="Long Form Podcast",
             description="Long episodes",
             target_duration_minutes=60
@@ -63,6 +65,7 @@ class TestPodcastModel:
         from app.models.podcast import Podcast
 
         podcast = Podcast(
+            user_id=1,
             title="Multi-Host Show",
             description="Multiple hosts",
             eligible_host_casters=[1, 2, 3],
@@ -80,6 +83,7 @@ class TestPodcastModel:
         from app.models.podcast import Podcast
 
         podcast = Podcast(
+            user_id=1,
             title="Inactive Show",
             description="Not active",
             is_active=False
@@ -95,6 +99,7 @@ class TestPodcastModel:
         from app.models.podcast import Podcast
 
         podcast = Podcast(
+            user_id=1,
             title="AI Focus",
             description="AI news",
             topic_focus="Artificial Intelligence, Machine Learning, Neural Networks"

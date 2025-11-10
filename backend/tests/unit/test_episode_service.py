@@ -27,6 +27,7 @@ async def episode_service(db_session: AsyncSession) -> EpisodeService:
 async def test_podcast(db_session: AsyncSession) -> Podcast:
     """Create test podcast."""
     podcast = Podcast(
+        user_id=1,
         title="Test Podcast",
         description="Test podcast description",
         language_code="en",

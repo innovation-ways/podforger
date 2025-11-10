@@ -19,7 +19,7 @@ class TestEpisodeModel:
         from app.models.episode import Episode
 
         # Create podcast first
-        podcast = Podcast(title="Test Podcast", description="Test")
+        podcast = Podcast(user_id=1, title="Test Podcast", description="Test")
         session.add(podcast)
         await session.commit()
         await session.refresh(podcast)
@@ -44,7 +44,7 @@ class TestEpisodeModel:
         from app.models.podcast import Podcast
         from app.models.episode import Episode
 
-        podcast = Podcast(title="Test", description="Test")
+        podcast = Podcast(user_id=1, title="Test", description="Test")
         session.add(podcast)
         await session.commit()
         await session.refresh(podcast)
@@ -61,7 +61,7 @@ class TestEpisodeModel:
         from app.models.podcast import Podcast
         from app.models.episode import Episode
 
-        podcast = Podcast(title="Test", description="Test")
+        podcast = Podcast(user_id=1, title="Test", description="Test")
         session.add(podcast)
         await session.commit()
         await session.refresh(podcast)
@@ -83,7 +83,7 @@ class TestEpisodeModel:
         from app.models.podcast import Podcast
         from app.models.episode import Episode
 
-        podcast = Podcast(title="Test", description="Test")
+        podcast = Podcast(user_id=1, title="Test", description="Test")
         session.add(podcast)
         await session.commit()
         await session.refresh(podcast)
@@ -108,7 +108,7 @@ class TestEpisodeModel:
         from app.models.podcast import Podcast
         from app.models.episode import Episode
 
-        podcast = Podcast(title="Test", description="Test")
+        podcast = Podcast(user_id=1, title="Test", description="Test")
         session.add(podcast)
         await session.commit()
         await session.refresh(podcast)
@@ -129,7 +129,7 @@ class TestEpisodeModel:
         from app.models.podcast import Podcast
         from app.models.episode import Episode
 
-        podcast = Podcast(title="Test", description="Test")
+        podcast = Podcast(user_id=1, title="Test", description="Test")
         session.add(podcast)
         await session.commit()
         await session.refresh(podcast)
@@ -154,7 +154,7 @@ class TestEpisodeModel:
         from app.models.podcast import Podcast
         from app.models.episode import Episode
 
-        podcast = Podcast(title="Test", description="Test")
+        podcast = Podcast(user_id=1, title="Test", description="Test")
         session.add(podcast)
         await session.commit()
         await session.refresh(podcast)
@@ -182,7 +182,7 @@ class TestEpisodeSegmentModel:
         from app.models.podcast import Podcast
         from app.models.episode import Episode, EpisodeSegment
 
-        podcast = Podcast(title="Test", description="Test")
+        podcast = Podcast(user_id=1, title="Test", description="Test")
         session.add(podcast)
         await session.commit()
         await session.refresh(podcast)
@@ -213,7 +213,7 @@ class TestEpisodeSegmentModel:
         from app.models.podcast import Podcast
         from app.models.episode import Episode, EpisodeSegment
 
-        podcast = Podcast(title="Test", description="Test")
+        podcast = Podcast(user_id=1, title="Test", description="Test")
         session.add(podcast)
         await session.commit()
         await session.refresh(podcast)
@@ -242,7 +242,7 @@ class TestEpisodeSegmentModel:
         from app.models.podcast import Podcast
         from app.models.episode import Episode, EpisodeSegment
 
-        podcast = Podcast(title="Test", description="Test")
+        podcast = Podcast(user_id=1, title="Test", description="Test")
         session.add(podcast)
         await session.commit()
         await session.refresh(podcast)

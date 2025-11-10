@@ -51,6 +51,7 @@ async def other_user(db_session: AsyncSession) -> User:
 async def owner_podcast(db_session: AsyncSession, test_user: User) -> Podcast:
     """Create podcast owned by test_user."""
     podcast = Podcast(
+        user_id=test_user.user_id,
         title="Owner Podcast",
         description="Podcast owned by test user",
         language_code="en",
@@ -73,6 +74,7 @@ async def owner_podcast(db_session: AsyncSession, test_user: User) -> Podcast:
 async def editor_podcast(db_session: AsyncSession, test_user: User) -> Podcast:
     """Create podcast where test_user is editor."""
     podcast = Podcast(
+        user_id=test_user.user_id,
         title="Editor Podcast",
         description="Podcast where test user is editor",
         language_code="en",
@@ -95,6 +97,7 @@ async def editor_podcast(db_session: AsyncSession, test_user: User) -> Podcast:
 async def viewer_podcast(db_session: AsyncSession, test_user: User) -> Podcast:
     """Create podcast where test_user is viewer."""
     podcast = Podcast(
+        user_id=test_user.user_id,
         title="Viewer Podcast",
         description="Podcast where test user is viewer",
         language_code="en",

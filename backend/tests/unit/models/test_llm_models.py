@@ -106,7 +106,7 @@ class TestClassificationJobModel:
         from app.models.llm import LLMConfiguration
         from app.models.classification import ClassificationJob
 
-        podcast = Podcast(title="Test", description="Test")
+        podcast = Podcast(user_id=1, title="Test", description="Test")
         session.add(podcast)
         await session.commit()
         await session.refresh(podcast)
@@ -141,7 +141,7 @@ class TestClassificationJobModel:
         from app.models.llm import LLMConfiguration
         from app.models.classification import ClassificationJob
 
-        podcast = Podcast(title="Test", description="Test")
+        podcast = Podcast(user_id=1, title="Test", description="Test")
         session.add(podcast)
         await session.commit()
         await session.refresh(podcast)
@@ -187,7 +187,7 @@ class TestRSSArticleClassificationModel:
         from app.models.llm import LLMConfiguration
         from app.models.classification import RSSArticleClassification
 
-        podcast = Podcast(title="Test", description="Test")
+        podcast = Podcast(user_id=1, title="Test", description="Test")
         session.add(podcast)
         await session.commit()
         await session.refresh(podcast)
@@ -239,7 +239,7 @@ class TestRSSArticleClassificationModel:
         from app.models.llm import LLMConfiguration
         from app.models.classification import RSSArticleClassification
 
-        podcast = Podcast(title="Test", description="Test")
+        podcast = Podcast(user_id=1, title="Test", description="Test")
         session.add(podcast)
         await session.commit()
         await session.refresh(podcast)
