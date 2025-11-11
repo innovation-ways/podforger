@@ -34,7 +34,8 @@ class TestArticleSelectionService:
         user = User(
             email="testuser@example.com",
             hashed_password=hash_password("TestPass123!"),
-            full_name="Test User",
+            first_name="Test",
+            last_name="User",
             is_active=True,
             is_verified=True
         )
@@ -322,7 +323,8 @@ class TestArticleSelectionService:
         user = User(
             email="empty@example.com",
             hashed_password=hash_password("TestPass123!"),
-            full_name="Empty User",
+            first_name="Empty",
+            last_name="User",
             is_active=True,
             is_verified=True
         )
