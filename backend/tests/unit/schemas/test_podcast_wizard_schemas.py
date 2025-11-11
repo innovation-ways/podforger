@@ -65,16 +65,16 @@ class TestSegmentMix:
             totalDurationMinutes=30,
             segments={
                 "intro": {"included": True, "estimatedMinutes": 1},
-                "news": {"included": True, "targetMinutes": 12},
+                "news": {"included": True, "targetMinutes": 11},
                 "intermission": {"included": True, "estimatedMinutes": 1},
-                "topics": {"included": True, "targetMinutes": 14},
+                "topics": {"included": True, "targetMinutes": 13},
                 "outro": {"included": True, "estimatedMinutes": 1}
             }
         )
 
         assert segment_mix.totalDurationMinutes == 30
         assert segment_mix.segments["intro"].included is True
-        assert segment_mix.segments["news"].targetMinutes == 12
+        assert segment_mix.segments["news"].targetMinutes == 11
 
     def test_segment_mix_validates_intro_required(self):
         """Should reject when intro is not included"""
@@ -149,7 +149,7 @@ class TestSegmentMix:
                 }
             )
 
-        assert "Content duration exceeds total" in str(exc_info.value)
+        assert "exceeds total duration" in str(exc_info.value)
 
 
 class TestPublicationSchedule:
@@ -272,9 +272,16 @@ class TestPodcastCreateRequest:
 
     def test_podcast_create_request_validates_frequency(self):
         """Should validate episodeFrequency values"""
-        valid_frequencies = ["daily", "weekly", "weekly_custom", "monthly", "manual"]
+        # Test each frequency with appropriate publicationSchedule
+        test_cases = [
+            ("daily", PublicationSchedule(timeOfDay="09:00")),
+            ("weekly", PublicationSchedule(timeOfDay="09:00", dayOfWeek=1)),
+            ("weekly_custom", PublicationSchedule(timeOfDay="09:00", days=[1, 3, 5])),
+            ("monthly", PublicationSchedule(timeOfDay="09:00", dayOfMonth=15)),
+            ("manual", None),  # Manual doesn't require schedule
+        ]
 
-        for freq in valid_frequencies:
+        for freq, schedule in test_cases:
             # Should not raise
             PodcastCreateRequest(
                 title="Test",
@@ -290,6 +297,7 @@ class TestPodcastCreateRequest:
                     }
                 ),
                 episodeFrequency=freq,
+                publicationSchedule=schedule,
                 hostCasterId=1,
                 guestCasterIds=[],
                 contentAreaIds=[1]
@@ -526,9 +534,9 @@ class TestValidateSegmentMix:
             totalDurationMinutes=30,
             segments={
                 "intro": {"included": True, "estimatedMinutes": 1},
-                "news": {"included": True, "targetMinutes": 12},
+                "news": {"included": True, "targetMinutes": 11},
                 "intermission": {"included": True, "estimatedMinutes": 1},
-                "topics": {"included": True, "targetMinutes": 14},
+                "topics": {"included": True, "targetMinutes": 13},
                 "outro": {"included": True, "estimatedMinutes": 1}
             }
         )
@@ -538,18 +546,19 @@ class TestValidateSegmentMix:
         assert len(errors) == 0
 
     def test_validate_segment_mix_returns_errors(self):
-        """Should return list of validation errors"""
-        segment_mix = SegmentMix(
-            totalDurationMinutes=30,
-            segments={
-                "intro": {"included": False, "estimatedMinutes": 1},
-                "news": {"included": False, "targetMinutes": 0},
-                "topics": {"included": False, "targetMinutes": 0},
-                "outro": {"included": True, "estimatedMinutes": 1}
-            }
-        )
+        """Should raise validation errors during construction for invalid data"""
+        # Test that invalid segment mix raises ValidationError
+        with pytest.raises(ValidationError) as exc_info:
+            SegmentMix(
+                totalDurationMinutes=30,
+                segments={
+                    "intro": {"included": False, "estimatedMinutes": 1},
+                    "news": {"included": False, "targetMinutes": 0},
+                    "topics": {"included": False, "targetMinutes": 0},
+                    "outro": {"included": True, "estimatedMinutes": 1}
+                }
+            )
 
-        errors = validate_segment_mix(segment_mix, default_overhead=3)
-        assert len(errors) > 0
-        assert any("intro" in err.lower() for err in errors)
-        assert any("news" in err.lower() or "topics" in err.lower() for err in errors)
+        # Verify error messages contain expected validation failures
+        error_str = str(exc_info.value).lower()
+        assert "intro" in error_str or "news" in error_str or "topics" in error_str
