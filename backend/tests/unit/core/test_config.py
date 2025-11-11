@@ -28,7 +28,7 @@ class TestSettingsDefaults:
     def test_app_defaults(self):
         """Test application-level default settings."""
         with patch.dict(os.environ, {"DATABASE_URL": "postgresql://test:test@localhost/test"}, clear=True):
-            settings = Settings()
+            settings = Settings(_env_file=None)
 
             assert settings.APP_NAME == "PodForger"
             assert settings.DEBUG is False
@@ -37,21 +37,21 @@ class TestSettingsDefaults:
     def test_ollama_default(self):
         """Test Ollama default URL."""
         with patch.dict(os.environ, {"DATABASE_URL": "postgresql://test:test@localhost/test"}, clear=True):
-            settings = Settings()
+            settings = Settings(_env_file=None)
 
             assert settings.OLLAMA_URL == "http://iw-dev-01:11434"
 
     def test_audio_api_default(self):
         """Test Audio API default URL."""
         with patch.dict(os.environ, {"DATABASE_URL": "postgresql://test:test@localhost/test"}, clear=True):
-            settings = Settings()
+            settings = Settings(_env_file=None)
 
             assert settings.AUDIO_API_URL == "http://localhost:5055"
 
     def test_langfuse_defaults(self):
         """Test Langfuse observability defaults."""
         with patch.dict(os.environ, {"DATABASE_URL": "postgresql://test:test@localhost/test"}, clear=True):
-            settings = Settings()
+            settings = Settings(_env_file=None)
 
             assert settings.LANGFUSE_URL == "http://localhost:3000"
             assert settings.LANGFUSE_PUBLIC_KEY is None
@@ -60,7 +60,7 @@ class TestSettingsDefaults:
     def test_optional_api_keys_default_to_none(self):
         """Test optional API keys default to None."""
         with patch.dict(os.environ, {"DATABASE_URL": "postgresql://test:test@localhost/test"}, clear=True):
-            settings = Settings()
+            settings = Settings(_env_file=None)
 
             assert settings.OPENAI_API_KEY is None
             assert settings.ANTHROPIC_API_KEY is None
@@ -68,7 +68,7 @@ class TestSettingsDefaults:
     def test_celery_defaults(self):
         """Test Celery task queue defaults."""
         with patch.dict(os.environ, {"DATABASE_URL": "postgresql://test:test@localhost/test"}, clear=True):
-            settings = Settings()
+            settings = Settings(_env_file=None)
 
             assert settings.CELERY_BROKER_URL == "redis://localhost:6379/0"
             assert settings.CELERY_RESULT_BACKEND == "redis://localhost:6379/1"
@@ -76,7 +76,7 @@ class TestSettingsDefaults:
     def test_jwt_defaults(self):
         """Test JWT authentication defaults."""
         with patch.dict(os.environ, {"DATABASE_URL": "postgresql://test:test@localhost/test"}, clear=True):
-            settings = Settings()
+            settings = Settings(_env_file=None)
 
             assert settings.SECRET_KEY == "your-secret-key-here-change-in-production"
             assert settings.JWT_ALGORITHM == "HS256"
@@ -84,14 +84,14 @@ class TestSettingsDefaults:
     def test_cors_defaults(self):
         """Test CORS defaults."""
         with patch.dict(os.environ, {"DATABASE_URL": "postgresql://test:test@localhost/test"}, clear=True):
-            settings = Settings()
+            settings = Settings(_env_file=None)
 
             assert settings.CORS_ORIGINS == "http://localhost:3000,http://localhost:8000"
 
     def test_s3_defaults(self):
         """Test S3 storage defaults."""
         with patch.dict(os.environ, {"DATABASE_URL": "postgresql://test:test@localhost/test"}, clear=True):
-            settings = Settings()
+            settings = Settings(_env_file=None)
 
             assert settings.AWS_ACCESS_KEY_ID is None
             assert settings.AWS_SECRET_ACCESS_KEY is None
@@ -105,7 +105,7 @@ class TestSettingsDefaults:
     def test_storage_defaults(self):
         """Test storage mode defaults."""
         with patch.dict(os.environ, {"DATABASE_URL": "postgresql://test:test@localhost/test"}, clear=True):
-            settings = Settings()
+            settings = Settings(_env_file=None)
 
             assert settings.STORAGE_MODE == "local"
             assert settings.LOCAL_STORAGE_PATH == "/output"
@@ -114,7 +114,7 @@ class TestSettingsDefaults:
     def test_upload_defaults(self):
         """Test file upload defaults."""
         with patch.dict(os.environ, {"DATABASE_URL": "postgresql://test:test@localhost/test"}, clear=True):
-            settings = Settings()
+            settings = Settings(_env_file=None)
 
             assert settings.MAX_VOICE_FILE_SIZE_MB == 10.0
             assert settings.UPLOAD_DIR == "./uploads"
@@ -127,7 +127,7 @@ class TestSettingsEnvironmentVariables:
         """Test DATABASE_URL is required (no default)."""
         with patch.dict(os.environ, {}, clear=True):
             with pytest.raises(ValidationError) as exc_info:
-                Settings()
+                Settings(_env_file=None)
 
             # Check that DATABASE_URL is in the error
             assert "DATABASE_URL" in str(exc_info.value)

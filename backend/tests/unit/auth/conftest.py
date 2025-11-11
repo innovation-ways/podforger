@@ -9,7 +9,7 @@ import sys
 from unittest.mock import MagicMock
 
 # Mock missing modules before any imports
-sys.modules['feedparser'] = MagicMock()
+# feedparser is now installed - removed mock
 sys.modules['boto3'] = MagicMock()
 sys.modules['langfuse'] = MagicMock()
 sys.modules['openai'] = MagicMock()
