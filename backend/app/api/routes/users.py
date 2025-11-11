@@ -1,11 +1,15 @@
 """User management API routes."""
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
+from fastapi.responses import Response
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
+from datetime import datetime
+from io import BytesIO
+from PIL import Image
 
 from app.auth import fastapi_users, current_active_user
-from app.schemas.user import UserRead, UserUpdate, UserPreferencesRead
+from app.schemas.user import UserRead, UserUpdate, UserPreferencesRead, AvatarUploadResponse, AvatarInfoResponse
 from app.models.user import User
 from app.models.user_preference import UserPreference
 from app.core.database import get_db
@@ -161,6 +165,147 @@ async def update_user_preferences(
     await db.refresh(preferences)
 
     return preferences
+
+
+# ============================================================================
+# Avatar Management Endpoints
+# ============================================================================
+
+@router.post("/me/avatar", response_model=AvatarUploadResponse)
+async def upload_avatar(
+    file: UploadFile = File(...),
+    user: User = Depends(current_active_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    Upload user avatar image.
+
+    Accepts image files (JPEG, PNG, WebP, GIF) up to 5MB.
+    Resizes to 512x512 pixels automatically.
+    """
+    # Validate file type
+    if not file.content_type or not file.content_type.startswith('image/'):
+        raise HTTPException(status_code=400, detail="File must be an image")
+
+    # Validate file size (5MB max)
+    contents = await file.read()
+    if len(contents) > 5 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Image must be less than 5MB")
+
+    try:
+        # Open and resize image
+        image = Image.open(BytesIO(contents))
+
+        # Convert RGBA to RGB if necessary (for JPEG compatibility)
+        if image.mode in ('RGBA', 'LA', 'P'):
+            # Create white background
+            background = Image.new('RGB', image.size, (255, 255, 255))
+            if image.mode == 'P':
+                image = image.convert('RGBA')
+            background.paste(image, mask=image.split()[-1] if image.mode == 'RGBA' else None)
+            image = background
+
+        # Resize to 512x512 (high quality)
+        image = image.resize((512, 512), Image.Resampling.LANCZOS)
+
+        # Save to bytes
+        output = BytesIO()
+        image.save(output, format='JPEG', quality=90, optimize=True)
+        avatar_bytes = output.getvalue()
+
+        # Update user avatar in database
+        user.avatar_data = avatar_bytes
+        user.avatar_mime_type = 'image/jpeg'
+        user.avatar_updated_date = datetime.utcnow()
+
+        await db.commit()
+        await db.refresh(user)
+
+        return AvatarUploadResponse(
+            success=True,
+            message="Avatar uploaded successfully",
+            has_avatar=True,
+            avatar_updated_date=user.avatar_updated_date
+        )
+
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Failed to process image: {str(e)}")
+
+
+@router.get("/me/avatar")
+async def get_avatar(
+    user: User = Depends(current_active_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    Get user avatar image.
+
+    Returns the avatar image with appropriate MIME type.
+    Returns 404 if user has no avatar.
+    """
+    # Load user with avatar data
+    stmt = select(User).where(User.id == user.id)
+    result = await db.execute(stmt)
+    user_with_avatar = result.scalar_one()
+
+    if not user_with_avatar.avatar_data:
+        raise HTTPException(status_code=404, detail="User has no avatar")
+
+    return Response(
+        content=user_with_avatar.avatar_data,
+        media_type=user_with_avatar.avatar_mime_type or 'image/jpeg',
+        headers={
+            'Cache-Control': 'public, max-age=3600',
+            'Last-Modified': user_with_avatar.avatar_updated_date.strftime('%a, %d %b %Y %H:%M:%S GMT') if user_with_avatar.avatar_updated_date else ''
+        }
+    )
+
+
+@router.get("/me/avatar/info", response_model=AvatarInfoResponse)
+async def get_avatar_info(
+    user: User = Depends(current_active_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    Get avatar metadata without downloading the image.
+
+    Returns has_avatar, avatar_url, and last updated timestamp.
+    """
+    # Load user
+    stmt = select(User).where(User.id == user.id)
+    result = await db.execute(stmt)
+    user_data = result.scalar_one()
+
+    return AvatarInfoResponse(
+        has_avatar=user_data.has_avatar,
+        avatar_url=f"/api/v1/users/me/avatar" if user_data.has_avatar else None,
+        avatar_updated_date=user_data.avatar_updated_date
+    )
+
+
+@router.delete("/me/avatar")
+async def delete_avatar(
+    user: User = Depends(current_active_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    Delete user avatar.
+
+    Removes the avatar image from the database.
+    """
+    if not user.avatar_data:
+        raise HTTPException(status_code=404, detail="User has no avatar to delete")
+
+    user.avatar_data = None
+    user.avatar_mime_type = None
+    user.avatar_updated_date = None
+
+    await db.commit()
+
+    return {
+        "success": True,
+        "message": "Avatar deleted successfully"
+    }
 
 
 # ============================================================================

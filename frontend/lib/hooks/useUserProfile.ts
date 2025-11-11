@@ -81,7 +81,8 @@ export function useAvatarInfo() {
   return useQuery({
     queryKey: userProfileKeys.avatar,
     queryFn: getAvatarInfo,
-    staleTime: 5 * 60 * 1000, // 5 minutes
+    staleTime: 0, // Always refetch to ensure fresh avatar data
+    gcTime: 0, // Don't cache avatar info to prevent stale data (was cacheTime in v4)
   });
 }
 
@@ -91,8 +92,9 @@ export function useUploadAvatar() {
   return useMutation({
     mutationFn: (file: File) => uploadAvatar(file),
     onSuccess: () => {
-      // Invalidate avatar and profile queries to refetch with new avatar
+      // Force immediate refetch by invalidating and refetching
       queryClient.invalidateQueries({ queryKey: userProfileKeys.avatar });
+      queryClient.refetchQueries({ queryKey: userProfileKeys.avatar });
       queryClient.invalidateQueries({ queryKey: userProfileKeys.profile });
       queryClient.invalidateQueries({ queryKey: ['auth', 'me'] });
     },
@@ -105,8 +107,9 @@ export function useDeleteAvatar() {
   return useMutation({
     mutationFn: deleteAvatar,
     onSuccess: () => {
-      // Invalidate avatar and profile queries
+      // Force immediate refetch by invalidating and refetching
       queryClient.invalidateQueries({ queryKey: userProfileKeys.avatar });
+      queryClient.refetchQueries({ queryKey: userProfileKeys.avatar });
       queryClient.invalidateQueries({ queryKey: userProfileKeys.profile });
       queryClient.invalidateQueries({ queryKey: ['auth', 'me'] });
     },

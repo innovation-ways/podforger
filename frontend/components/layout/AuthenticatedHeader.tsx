@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Mic, Menu, X, ChevronDown, LogOut, User as UserIcon, Home, Plus } from 'lucide-react';
@@ -30,8 +30,68 @@ export function AuthenticatedHeader({ className }: AuthenticatedHeaderProps) {
   const { mutateAsync: logout } = useLogout();
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [avatarBlobUrl, setAvatarBlobUrl] = useState<string | null>(null);
 
-  const avatarUrl = avatarInfo?.has_avatar ? avatarInfo.avatar_url : null;
+  // Fetch avatar as blob with authentication
+  useEffect(() => {
+    let isMounted = true;
+    let blobUrl: string | null = null;
+
+    async function fetchAvatarBlob() {
+      console.log('[Header Avatar] Starting fetch, avatarInfo:', {
+        has_avatar: avatarInfo?.has_avatar,
+        avatar_url: avatarInfo?.avatar_url,
+        avatar_updated_date: avatarInfo?.avatar_updated_date
+      });
+
+      if (!avatarInfo?.has_avatar || !avatarInfo.avatar_url) {
+        console.log('[Header Avatar] No avatar to fetch');
+        if (blobUrl) URL.revokeObjectURL(blobUrl);
+        setAvatarBlobUrl(null);
+        return;
+      }
+
+      try {
+        const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
+        if (!token) {
+          console.error('[Header Avatar] No auth token found');
+          return;
+        }
+
+        const backendUrl = process.env.NEXT_PUBLIC_AUTH_URL || 'http://localhost:8000';
+        const url = `${backendUrl}${avatarInfo.avatar_url}?t=${avatarInfo.avatar_updated_date || ''}`;
+        console.log('[Header Avatar] Fetching from URL:', url);
+
+        const response = await fetch(url, {
+          headers: { 'Authorization': `Bearer ${token}` },
+          credentials: 'include'
+        });
+
+        console.log('[Header Avatar] Response status:', response.status, response.statusText);
+
+        if (response.ok && isMounted) {
+          const blob = await response.blob();
+          console.log('[Header Avatar] Blob received, size:', blob.size, 'type:', blob.type);
+          blobUrl = URL.createObjectURL(blob);
+          console.log('[Header Avatar] Blob URL created:', blobUrl);
+          setAvatarBlobUrl(blobUrl);
+        }
+      } catch (error) {
+        console.error('[Header Avatar] Error:', error);
+      }
+    }
+
+    fetchAvatarBlob();
+
+    return () => {
+      isMounted = false;
+      if (blobUrl) {
+        console.log('[Header Avatar] Cleaning up blob URL:', blobUrl);
+        URL.revokeObjectURL(blobUrl);
+      }
+    };
+  }, [avatarInfo?.has_avatar, avatarInfo?.avatar_url, avatarInfo?.avatar_updated_date]);
+
   const displayName = user?.first_name || user?.email?.split('@')[0] || 'User';
   const initials = user?.first_name
     ? user.first_name[0].toUpperCase()
@@ -109,7 +169,13 @@ export function AuthenticatedHeader({ className }: AuthenticatedHeaderProps) {
                 className="hidden md:flex items-center gap-2"
               >
                 <Avatar className="w-8 h-8">
-                  {avatarUrl && <AvatarImage src={avatarUrl} alt={displayName} />}
+                  {avatarBlobUrl && (
+                    <AvatarImage
+                      src={avatarBlobUrl}
+                      alt={displayName}
+                      className="object-cover"
+                    />
+                  )}
                   <AvatarFallback className="bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400">
                     {initials}
                   </AvatarFallback>
@@ -191,7 +257,13 @@ export function AuthenticatedHeader({ className }: AuthenticatedHeaderProps) {
             <div className="pt-4 border-t border-gray-200 dark:border-gray-800">
               <div className="flex items-center gap-3 mb-3">
                 <Avatar className="w-10 h-10">
-                  {avatarUrl && <AvatarImage src={avatarUrl} alt={displayName} />}
+                  {avatarBlobUrl && (
+                    <AvatarImage
+                      src={avatarBlobUrl}
+                      alt={displayName}
+                      className="object-cover"
+                    />
+                  )}
                   <AvatarFallback className="bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400">
                     {initials}
                   </AvatarFallback>

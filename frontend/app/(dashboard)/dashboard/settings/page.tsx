@@ -67,11 +67,12 @@ export default function SettingsPage() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isPasswordDialogOpen, setIsPasswordDialogOpen] = useState(false);
   const [availableTimezones, setAvailableTimezones] = useState(getTimezonesForCountry(null));
-  const [avatarTimestamp, setAvatarTimestamp] = useState(Date.now()); // For cache busting
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [showUnsavedDialog, setShowUnsavedDialog] = useState(false);
   const [pendingAction, setPendingAction] = useState<'cancel' | 'navigate' | null>(null);
   const [pendingNavigationUrl, setPendingNavigationUrl] = useState<string | null>(null);
+  const [avatarError, setAvatarError] = useState(false);
+  const [avatarBlobUrl, setAvatarBlobUrl] = useState<string | null>(null);
 
   // Initialize form data when profile and preferences are loaded
   useEffect(() => {
@@ -154,6 +155,93 @@ export default function SettingsPage() {
     document.addEventListener('click', handleLinkClick, true);
     return () => document.removeEventListener('click', handleLinkClick, true);
   }, [hasUnsavedChanges]);
+
+  // Reset avatar error when URL changes (new avatar uploaded)
+  // IMPORTANT: All hooks must be at the top of the component, before any other code
+  useEffect(() => {
+    setAvatarError(false);
+  }, [avatarInfo?.avatar_url, avatarInfo?.avatar_updated_date]);
+
+  // Fetch avatar as blob with authentication when avatar info changes
+  useEffect(() => {
+    let isMounted = true;
+    let blobUrl: string | null = null;
+
+    async function fetchAvatarBlob() {
+      console.log('[Avatar Fetch] Starting fetch, avatarInfo:', {
+        has_avatar: avatarInfo?.has_avatar,
+        avatar_url: avatarInfo?.avatar_url,
+        avatar_updated_date: avatarInfo?.avatar_updated_date
+      });
+
+      if (!avatarInfo?.has_avatar || !avatarInfo.avatar_url) {
+        console.log('[Avatar Fetch] No avatar to fetch');
+        if (blobUrl) {
+          URL.revokeObjectURL(blobUrl);
+        }
+        setAvatarBlobUrl(null);
+        return;
+      }
+
+      try {
+        const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
+        if (!token) {
+          console.error('[Avatar Fetch] No auth token found');
+          return;
+        }
+
+        const backendUrl = process.env.NEXT_PUBLIC_AUTH_URL || 'http://localhost:8000';
+        const url = `${backendUrl}${avatarInfo.avatar_url}?t=${avatarInfo.avatar_updated_date || ''}`;
+        console.log('[Avatar Fetch] Fetching from URL:', url);
+
+        const response = await fetch(url, {
+          headers: {
+            'Authorization': `Bearer ${token}`
+          },
+          credentials: 'include'
+        });
+
+        console.log('[Avatar Fetch] Response status:', response.status, response.statusText);
+
+        if (!response.ok) {
+          console.error('[Avatar Fetch] Failed with status:', response.status);
+          setAvatarError(true);
+          return;
+        }
+
+        const blob = await response.blob();
+        console.log('[Avatar Fetch] Blob received, size:', blob.size, 'type:', blob.type);
+
+        if (isMounted) {
+          blobUrl = URL.createObjectURL(blob);
+          console.log('[Avatar Fetch] Blob URL created:', blobUrl);
+          setAvatarBlobUrl(blobUrl);
+        }
+      } catch (error) {
+        console.error('[Avatar Fetch] Error:', error);
+        if (isMounted) {
+          setAvatarError(true);
+        }
+      }
+    }
+
+    fetchAvatarBlob();
+
+    // Cleanup: revoke blob URL when component unmounts or avatar changes
+    return () => {
+      isMounted = false;
+      if (blobUrl) {
+        console.log('[Avatar Fetch] Cleaning up blob URL:', blobUrl);
+        URL.revokeObjectURL(blobUrl);
+      }
+    };
+  }, [avatarInfo?.has_avatar, avatarInfo?.avatar_url, avatarInfo?.avatar_updated_date]);
+
+  // Construct full backend URL for avatar with cache busting using avatar_updated_date
+  const backendUrl = process.env.NEXT_PUBLIC_AUTH_URL || 'http://localhost:8000';
+  const currentAvatarUrl = avatarInfo?.has_avatar && avatarInfo.avatar_url
+    ? `${backendUrl}${avatarInfo.avatar_url}?t=${avatarInfo.avatar_updated_date || ''}`
+    : null;
 
   const handleCountryChange = (countryCode: string) => {
     setFormData({ ...formData, country: countryCode });
@@ -341,8 +429,11 @@ export default function SettingsPage() {
       toast.success('Avatar uploaded successfully');
       setSelectedFile(null);
       setAvatarPreview(null);
-      // Bust cache to force avatar reload
-      setAvatarTimestamp(Date.now());
+      // Reset file input to allow selecting the same file again
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+      // Query refetch handles cache busting via avatar_updated_date
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Failed to upload avatar');
     }
@@ -354,8 +445,11 @@ export default function SettingsPage() {
       toast.success('Avatar deleted successfully');
       setAvatarPreview(null);
       setSelectedFile(null);
-      // Bust cache to force avatar reload
-      setAvatarTimestamp(Date.now());
+      // Reset file input
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+      // Query refetch handles cache busting via avatar_updated_date
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Failed to delete avatar');
     }
@@ -404,12 +498,6 @@ export default function SettingsPage() {
     );
   }
 
-  // Construct full backend URL for avatar with cache busting
-  const backendUrl = process.env.NEXT_PUBLIC_AUTH_URL || 'http://localhost:8000';
-  const currentAvatarUrl = avatarInfo?.has_avatar
-    ? `${backendUrl}${avatarInfo.avatar_url}?t=${avatarTimestamp}`
-    : null;
-
   return (
     <div className="p-8" data-testid="settings-page">
       <div className="max-w-2xl mx-auto">
@@ -426,16 +514,16 @@ export default function SettingsPage() {
             <div className="flex items-center gap-6">
               {/* Avatar Display */}
               <div className="relative w-24 h-24 rounded-full overflow-hidden bg-gray-100 dark:bg-gray-700 flex items-center justify-center">
-                {avatarPreview || currentAvatarUrl ? (
+                {(avatarPreview || avatarBlobUrl) && !avatarError ? (
                   <Image
-                    src={avatarPreview || currentAvatarUrl || ''}
+                    src={avatarPreview || avatarBlobUrl || ''}
                     alt="Profile avatar"
                     fill
                     className="object-cover"
                     unoptimized={true}
-                    onError={(e) => {
-                      // Hide broken image on error
-                      e.currentTarget.style.display = 'none';
+                    onError={() => {
+                      // Show placeholder on error instead of hiding
+                      setAvatarError(true);
                     }}
                   />
                 ) : (
@@ -479,6 +567,10 @@ export default function SettingsPage() {
                       onClick={() => {
                         setSelectedFile(null);
                         setAvatarPreview(null);
+                        // Reset file input
+                        if (fileInputRef.current) {
+                          fileInputRef.current.value = '';
+                        }
                       }}
                       size="sm"
                     >

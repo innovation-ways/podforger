@@ -176,3 +176,20 @@ class EmailVerificationRequest(BaseModel):
     """Email verification schema."""
 
     token: str
+
+
+class AvatarUploadResponse(BaseModel):
+    """Avatar upload response schema."""
+
+    success: bool
+    message: str
+    has_avatar: bool
+    avatar_updated_date: datetime
+
+
+class AvatarInfoResponse(BaseModel):
+    """Avatar info response schema."""
+
+    has_avatar: bool
+    avatar_url: Optional[str] = None
+    avatar_updated_date: Optional[datetime] = None

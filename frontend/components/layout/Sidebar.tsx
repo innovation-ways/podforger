@@ -74,7 +74,11 @@ export function Sidebar({ className }: SidebarProps) {
     localStorage.setItem('sidebar-collapsed', String(newState));
   };
 
-  const avatarUrl = avatarInfo?.has_avatar ? avatarInfo.avatar_url : null;
+  // Construct full avatar URL with cache busting using avatar_updated_date
+  const backendUrl = process.env.NEXT_PUBLIC_AUTH_URL || 'http://localhost:8000';
+  const avatarUrl = avatarInfo?.has_avatar && avatarInfo.avatar_url
+    ? `${backendUrl}${avatarInfo.avatar_url}?t=${avatarInfo.avatar_updated_date || ''}`
+    : null;
   const displayName = user?.first_name || user?.email?.split('@')[0] || 'User';
 
   return (
@@ -159,6 +163,7 @@ export function Sidebar({ className }: SidebarProps) {
                   alt={displayName}
                   fill
                   className="object-cover"
+                  unoptimized={true}
                 />
               ) : (
                 <UserIcon className="w-4 h-4 text-slate-600 dark:text-slate-400" />

@@ -1,13 +1,13 @@
 # PodForger API Design Specification
 
-**Last Updated**: 2025-11-07
+**Last Updated**: 2025-11-11
 **Status**: ✅ Implementation Complete - Phase 1 (100% + EXCEEDS EXPECTATIONS)
-**Implemented Endpoints**: 197 (far exceeding original design specifications)
+**Implemented Endpoints**: 201 (far exceeding original design specifications)
 **Phase**: Phase 1 Complete - Backend Implementation
 **API Version**: v1
 
 **Implementation Summary**:
-- 🎯 **197 API Endpoints** across 38 service classes
+- 🎯 **201 API Endpoints** across 38 service classes
 - ✅ All core CRUD operations implemented
 - ✅ Advanced features: Async TTS (DD-16), Multi-LLM, Analytics
 - ✅ Admin endpoints with filtering, pagination, analytics
@@ -2224,6 +2224,185 @@ Retrieve user's podcast activity statistics.
   "last_active_date": "2025-10-30T10:00:00Z"
 }
 ```
+
+---
+
+## User Avatar Management
+
+### Upload Avatar
+
+**POST** `/api/v1/users/me/avatar`
+
+Upload user avatar image. Accepts image files (JPEG, PNG, WebP, GIF) up to 5MB and automatically resizes to 512x512 pixels.
+
+**Authentication**: Required (JWT Bearer token)
+
+**Request**: Multipart form data with file upload
+
+**Request Body**:
+- `file` (required): Image file (JPEG, PNG, WebP, GIF)
+- Max size: 5MB
+- Automatically resized to 512x512 pixels
+- Converted to JPEG format for consistency
+
+**Response** (200):
+```json
+{
+  "success": true,
+  "message": "Avatar uploaded successfully",
+  "has_avatar": true,
+  "avatar_updated_date": "2025-11-11T10:30:00Z"
+}
+```
+
+**Error Responses**:
+- `400 Bad Request` - Invalid file type or size
+  ```json
+  {
+    "detail": "File must be an image"
+  }
+  ```
+  ```json
+  {
+    "detail": "Image must be less than 5MB"
+  }
+  ```
+  ```json
+  {
+    "detail": "Failed to process image: {error_details}"
+  }
+  ```
+- `401 Unauthorized` - Invalid or missing JWT token
+
+**Validation Rules**:
+- File type: Must be an image (image/*)
+- File size: Maximum 5MB
+- Output format: JPEG, 512x512 pixels, 90% quality
+
+**Processing**:
+1. Validates file type and size
+2. Opens image with PIL (Pillow)
+3. Converts RGBA/LA/P modes to RGB (white background)
+4. Resizes to 512x512 using LANCZOS resampling
+5. Saves as JPEG with 90% quality and optimization
+6. Stores binary data in database `avatar_data` field
+7. Updates `avatar_mime_type` and `avatar_updated_date`
+
+---
+
+### Get Avatar
+
+**GET** `/api/v1/users/me/avatar`
+
+Retrieve user's avatar image.
+
+**Authentication**: Required (JWT Bearer token)
+
+**Response** (200): Binary image data (image/jpeg)
+
+**Response Headers**:
+```
+Content-Type: image/jpeg
+Cache-Control: public, max-age=3600
+Last-Modified: Mon, 11 Nov 2025 10:30:00 GMT
+```
+
+**Error Responses**:
+- `404 Not Found` - User has no avatar
+  ```json
+  {
+    "detail": "User has no avatar"
+  }
+  ```
+- `401 Unauthorized` - Invalid or missing JWT token
+
+**Usage Example**:
+```html
+<img src="http://localhost:8000/api/v1/users/me/avatar?t=1731321000" alt="User avatar">
+```
+
+**Note**: Add cache-busting query parameter (`?t=timestamp`) to force reload after upload.
+
+---
+
+### Get Avatar Info
+
+**GET** `/api/v1/users/me/avatar/info`
+
+Get avatar metadata without downloading the image. Useful for checking if user has an avatar and when it was last updated.
+
+**Authentication**: Required (JWT Bearer token)
+
+**Response** (200):
+```json
+{
+  "has_avatar": true,
+  "avatar_url": "/api/v1/users/me/avatar",
+  "avatar_updated_date": "2025-11-11T10:30:00Z"
+}
+```
+
+**Response** (200) - No avatar:
+```json
+{
+  "has_avatar": false,
+  "avatar_url": null,
+  "avatar_updated_date": null
+}
+```
+
+**Response Fields**:
+| Field | Type | Description |
+|-------|------|-------------|
+| `has_avatar` | boolean | Whether user has uploaded an avatar |
+| `avatar_url` | string\|null | Relative URL to avatar image (null if no avatar) |
+| `avatar_updated_date` | string\|null | ISO 8601 timestamp of last avatar update |
+
+**Error Responses**:
+- `401 Unauthorized` - Invalid or missing JWT token
+
+**Use Cases**:
+- Check if avatar exists before displaying default icon
+- Get last updated timestamp for cache control
+- Construct full avatar URL for frontend display
+
+---
+
+### Delete Avatar
+
+**DELETE** `/api/v1/users/me/avatar`
+
+Delete user's avatar image.
+
+**Authentication**: Required (JWT Bearer token)
+
+**Response** (200):
+```json
+{
+  "success": true,
+  "message": "Avatar deleted successfully"
+}
+```
+
+**Error Responses**:
+- `404 Not Found` - User has no avatar to delete
+  ```json
+  {
+    "detail": "User has no avatar to delete"
+  }
+  ```
+- `401 Unauthorized` - Invalid or missing JWT token
+
+**Behavior**:
+- Removes `avatar_data` from database
+- Clears `avatar_mime_type` field
+- Clears `avatar_updated_date` field
+- Sets `has_avatar` property to `false`
+
+**Use Cases**:
+- User wants to remove their avatar and use default icon
+- Admin removing inappropriate avatar images
+- User resetting profile before account deletion
 
 ---
 
