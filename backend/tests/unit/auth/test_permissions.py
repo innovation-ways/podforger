@@ -91,7 +91,7 @@ class TestRequireAdminDependency:
         session = AsyncMock(spec=AsyncSession)
 
         # Mock logging
-        with patch("app.auth.permissions.structlog.get_logger") as mock_get_logger:
+        with patch("structlog.get_logger") as mock_get_logger:
             mock_logger = MagicMock()
             mock_get_logger.return_value = mock_logger
 
@@ -123,7 +123,7 @@ class TestRequireAdminDependency:
         session = AsyncMock(spec=AsyncSession)
 
         # Mock logging
-        with patch("app.auth.permissions.structlog.get_logger") as mock_get_logger:
+        with patch("structlog.get_logger") as mock_get_logger:
             mock_logger = MagicMock()
             mock_get_logger.return_value = mock_logger
 
@@ -153,7 +153,7 @@ class TestRequireAdminDependency:
         session = AsyncMock(spec=AsyncSession)
 
         # Mock logging
-        with patch("app.auth.permissions.structlog.get_logger") as mock_get_logger:
+        with patch("structlog.get_logger") as mock_get_logger:
             mock_logger = MagicMock()
             mock_get_logger.return_value = mock_logger
 
