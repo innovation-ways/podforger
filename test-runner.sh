@@ -23,7 +23,7 @@ BLUE='\033[0;34m'
 NC='\033[0m' # No Color
 
 # Default options
-PYTEST_ARGS="-v"
+PYTEST_ARGS="-v --json-report --json-report-file=test-results.json"
 COVERAGE_ENABLED=true
 
 # Change to backend directory where tests are
