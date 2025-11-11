@@ -76,6 +76,9 @@ export function useRegister() {
     onSuccess: (response) => {
       // Set user in cache
       queryClient.setQueryData(authKeys.me, response.user);
+      // Invalidate user-specific queries to refetch with new auth context
+      queryClient.invalidateQueries({ queryKey: ['user', 'preferences'] });
+      queryClient.invalidateQueries({ queryKey: ['user', 'profile'] });
       // Redirect to dashboard
       router.push('/dashboard');
     },
@@ -112,6 +115,9 @@ export function useLogin() {
     },
     onSuccess: (response) => {
       queryClient.setQueryData(authKeys.me, response.user);
+      // Invalidate user-specific queries to refetch with new auth context
+      queryClient.invalidateQueries({ queryKey: ['user', 'preferences'] });
+      queryClient.invalidateQueries({ queryKey: ['user', 'profile'] });
       router.push('/dashboard');
     },
   });

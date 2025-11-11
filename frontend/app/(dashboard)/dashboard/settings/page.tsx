@@ -16,6 +16,17 @@ import { Loader2, Upload, X, User as UserIcon, KeyRound } from 'lucide-react';
 import Image from 'next/image';
 import { getOrderedCountries, getTimezonesForCountry, TOP_COUNTRIES, getCountryByCode } from '@/lib/data/countries';
 import { ChangePasswordDialog } from '@/components/settings/ChangePasswordDialog';
+import { useRouter } from 'next/navigation';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 
 // Language list (ISO 639-1)
 const LANGUAGES = [
@@ -29,6 +40,7 @@ const LANGUAGES = [
 ];
 
 export default function SettingsPage() {
+  const router = useRouter();
   const { theme, setTheme } = useTheme();
   const { user, isLoading: userLoading } = useAuth();
   const { data: profile, isLoading: profileLoading } = useUserProfile();
@@ -56,6 +68,10 @@ export default function SettingsPage() {
   const [isPasswordDialogOpen, setIsPasswordDialogOpen] = useState(false);
   const [availableTimezones, setAvailableTimezones] = useState(getTimezonesForCountry(null));
   const [avatarTimestamp, setAvatarTimestamp] = useState(Date.now()); // For cache busting
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [showUnsavedDialog, setShowUnsavedDialog] = useState(false);
+  const [pendingAction, setPendingAction] = useState<'cancel' | 'navigate' | null>(null);
+  const [pendingNavigationUrl, setPendingNavigationUrl] = useState<string | null>(null);
 
   // Initialize form data when profile and preferences are loaded
   useEffect(() => {
@@ -79,12 +95,65 @@ export default function SettingsPage() {
     }
   }, [profile, preferences]);
 
-  // Sync theme from backend preferences when they load
+  // Note: Theme syncing from backend is handled by ThemeSynchronizer component in root layout
+  // This page only manages the preview and save logic for theme changes
+
+  // Detect unsaved changes by comparing form data with original profile/preferences
   useEffect(() => {
-    if (preferences?.theme && preferences.theme !== theme) {
-      setTheme(preferences.theme);
+    if (!profile || !preferences) {
+      setHasUnsavedChanges(false);
+      return;
     }
-  }, [preferences, theme, setTheme]);
+
+    const hasChanges =
+      formData.email !== (profile.email || '') ||
+      formData.first_name !== (profile.first_name || '') ||
+      formData.last_name !== (profile.last_name || '') ||
+      formData.timezone !== (profile.timezone || 'UTC') ||
+      formData.country !== (profile.country || '') ||
+      formData.preferred_language !== (profile.preferred_language || 'en') ||
+      formData.theme !== (preferences.theme || 'system');
+
+    setHasUnsavedChanges(hasChanges);
+  }, [formData, profile, preferences]);
+
+  // Warn user before leaving page with unsaved changes (browser close/refresh)
+  useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (hasUnsavedChanges) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    };
+
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [hasUnsavedChanges]);
+
+  // Block client-side navigation when there are unsaved changes
+  useEffect(() => {
+    const handleLinkClick = (e: MouseEvent) => {
+      if (!hasUnsavedChanges) return;
+
+      const target = e.target as HTMLElement;
+      const link = target.closest('a[href]') as HTMLAnchorElement | null;
+
+      if (link && link.href && !link.href.includes('#') && link.href.startsWith(window.location.origin)) {
+        e.preventDefault();
+        e.stopPropagation();
+
+        // Extract the path from the full URL
+        const url = new URL(link.href);
+        setPendingNavigationUrl(url.pathname);
+        setPendingAction('navigate');
+        setShowUnsavedDialog(true);
+      }
+    };
+
+    // Capture phase to intercept before any other handlers
+    document.addEventListener('click', handleLinkClick, true);
+    return () => document.removeEventListener('click', handleLinkClick, true);
+  }, [hasUnsavedChanges]);
 
   const handleCountryChange = (countryCode: string) => {
     setFormData({ ...formData, country: countryCode });
@@ -154,11 +223,82 @@ export default function SettingsPage() {
       }
 
       toast.success('Settings updated successfully');
+      setHasUnsavedChanges(false); // Clear unsaved changes flag after successful save
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : 'Failed to update settings'
       );
     }
+  };
+
+  const handleCancelClick = () => {
+    if (hasUnsavedChanges) {
+      setPendingAction('cancel');
+      setShowUnsavedDialog(true);
+    } else {
+      handleCancelAction();
+    }
+  };
+
+  const handleCancelAction = () => {
+    if (profile) {
+      const newCountry = profile.country || '';
+      const originalTheme = (preferences?.theme as 'light' | 'dark' | 'system') || 'system';
+
+      setFormData({
+        email: profile.email || '',
+        first_name: profile.first_name || '',
+        last_name: profile.last_name || '',
+        timezone: profile.timezone || 'UTC',
+        country: newCountry,
+        preferred_language: profile.preferred_language || 'en',
+        theme: originalTheme,
+      });
+
+      // Revert theme to original (both next-themes and manual DOM)
+      setTheme(originalTheme);
+
+      // Manually revert theme DOM classes
+      document.documentElement.classList.remove('light', 'dark');
+      if (originalTheme !== 'system') {
+        document.documentElement.classList.add(originalTheme);
+        document.documentElement.style.colorScheme = originalTheme;
+      } else {
+        const systemTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        document.documentElement.classList.add(systemTheme);
+        document.documentElement.style.colorScheme = systemTheme;
+      }
+      localStorage.setItem('theme', originalTheme);
+
+      // Reset timezones based on original country
+      if (newCountry) {
+        setAvailableTimezones(getTimezonesForCountry(newCountry));
+      }
+      setHasUnsavedChanges(false);
+      toast.info('Changes discarded');
+    }
+  };
+
+  const handleUnsavedDialogAction = async (action: 'save' | 'discard') => {
+    if (action === 'save') {
+      // Save changes first
+      await handleSubmit(new Event('submit') as any);
+
+      // If we were trying to navigate, do it now
+      if (pendingAction === 'navigate' && pendingNavigationUrl) {
+        router.push(pendingNavigationUrl);
+      }
+    } else if (action === 'discard') {
+      if (pendingAction === 'cancel') {
+        handleCancelAction();
+      } else if (pendingAction === 'navigate' && pendingNavigationUrl) {
+        // Discard changes and navigate
+        router.push(pendingNavigationUrl);
+      }
+    }
+    setShowUnsavedDialog(false);
+    setPendingAction(null);
+    setPendingNavigationUrl(null);
   };
 
   const handlePasswordChange = async (currentPassword: string, newPassword: string) => {
@@ -227,6 +367,24 @@ export default function SettingsPage() {
 
     // Apply theme immediately for visual preview (not saved yet)
     setTheme(newTheme);
+
+    // Manually apply theme since next-themes setTheme() may not work immediately
+    // Remove all theme classes
+    document.documentElement.classList.remove('light', 'dark');
+
+    // Apply new theme class
+    if (newTheme !== 'system') {
+      document.documentElement.classList.add(newTheme);
+      document.documentElement.style.colorScheme = newTheme;
+    } else {
+      // For system theme, detect system preference
+      const systemTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document.documentElement.classList.add(systemTheme);
+      document.documentElement.style.colorScheme = systemTheme;
+    }
+
+    // Update localStorage so next-themes stays in sync
+    localStorage.setItem('theme', newTheme);
   };
 
   const handleNotificationToggle = async (key: string, value: boolean) => {
@@ -700,31 +858,7 @@ export default function SettingsPage() {
             <Button
               type="button"
               variant="outline"
-              onClick={() => {
-                if (profile) {
-                  const newCountry = profile.country || '';
-                  const originalTheme = (preferences?.theme as 'light' | 'dark' | 'system') || 'system';
-
-                  setFormData({
-                    email: profile.email || '',
-                    first_name: profile.first_name || '',
-                    last_name: profile.last_name || '',
-                    timezone: profile.timezone || 'UTC',
-                    country: newCountry,
-                    preferred_language: profile.preferred_language || 'en',
-                    theme: originalTheme,
-                  });
-
-                  // Revert theme to original
-                  setTheme(originalTheme);
-
-                  // Reset timezones based on original country
-                  if (newCountry) {
-                    setAvailableTimezones(getTimezonesForCountry(newCountry));
-                  }
-                  toast.info('Changes discarded');
-                }
-              }}
+              onClick={handleCancelClick}
             >
               Cancel
             </Button>
@@ -752,6 +886,26 @@ export default function SettingsPage() {
           onPasswordChange={handlePasswordChange}
           isLoading={updateProfile.isPending}
         />
+
+        {/* Unsaved Changes Dialog */}
+        <AlertDialog open={showUnsavedDialog} onOpenChange={setShowUnsavedDialog}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Unsaved Changes</AlertDialogTitle>
+              <AlertDialogDescription>
+                You have unsaved changes in your settings. Do you want to save them before leaving?
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel onClick={() => handleUnsavedDialogAction('discard')}>
+                Discard Changes
+              </AlertDialogCancel>
+              <AlertDialogAction onClick={() => handleUnsavedDialogAction('save')}>
+                Save Changes
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     </div>
   );

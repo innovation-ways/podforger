@@ -65,6 +65,39 @@ async def get_user_profile(
     return user_with_prefs
 
 
+@router.patch("/me/profile", response_model=UserRead)
+async def update_user_profile(
+    updates: UserUpdate,
+    user: User = Depends(current_active_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    Update current user profile.
+
+    This endpoint is used by the settings page to update user information.
+    """
+    # Update only provided fields
+    update_data = updates.model_dump(exclude_unset=True)
+
+    for field, value in update_data.items():
+        if hasattr(user, field):
+            setattr(user, field, value)
+
+    await db.commit()
+    await db.refresh(user)
+
+    # Load user with preferences relationship
+    stmt = (
+        select(User)
+        .options(selectinload(User.preferences))
+        .where(User.id == user.id)
+    )
+    result = await db.execute(stmt)
+    user_with_prefs = result.scalar_one()
+
+    return user_with_prefs
+
+
 class UserPreferencesUpdate(BaseModel):
     """Schema for updating user preferences."""
     theme: str | None = None
