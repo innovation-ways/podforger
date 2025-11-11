@@ -21,7 +21,6 @@ class LLMConfigCreate(BaseModel):
     api_key_env_var: str | None = Field(
         None,
         max_length=100,
-        pattern="^[A-Z][A-Z0-9_]*$",
         description="Environment variable name (uppercase alphanumeric + underscore, must start with letter)",
     )
 
@@ -32,9 +31,23 @@ class LLMConfigCreate(BaseModel):
         if v is None:
             return v
 
+        # Check format: must be uppercase letters, numbers, underscore only, start with letter
+        if not v[0].isupper() or not v[0].isalpha():
+            raise ValueError(
+                "Environment variable name must start with an uppercase letter. "
+                "Only uppercase letters, numbers, and underscores are allowed."
+            )
+
         # Additional security: reject suspicious patterns
         suspicious_patterns = ["..", "/", "\\", "$", "`", "(", ")", "{", "}", "[", "]"]
         if any(pattern in v for pattern in suspicious_patterns):
+            raise ValueError(
+                "Environment variable name contains invalid characters. "
+                "Only uppercase letters, numbers, and underscores are allowed."
+            )
+
+        # Check all characters are valid
+        if not all(c.isupper() or c.isdigit() or c == "_" for c in v):
             raise ValueError(
                 "Environment variable name contains invalid characters. "
                 "Only uppercase letters, numbers, and underscores are allowed."
@@ -145,7 +158,6 @@ class LLMConfigUpdate(BaseModel):
     api_key_env_var: str | None = Field(
         None,
         max_length=100,
-        pattern="^[A-Z][A-Z0-9_]*$",
         description="Environment variable name (uppercase alphanumeric + underscore, must start with letter)",
     )
 
@@ -156,9 +168,23 @@ class LLMConfigUpdate(BaseModel):
         if v is None:
             return v
 
+        # Check format: must be uppercase letters, numbers, underscore only, start with letter
+        if not v[0].isupper() or not v[0].isalpha():
+            raise ValueError(
+                "Environment variable name must start with an uppercase letter. "
+                "Only uppercase letters, numbers, and underscores are allowed."
+            )
+
         # Additional security: reject suspicious patterns
         suspicious_patterns = ["..", "/", "\\", "$", "`", "(", ")", "{", "}", "[", "]"]
         if any(pattern in v for pattern in suspicious_patterns):
+            raise ValueError(
+                "Environment variable name contains invalid characters. "
+                "Only uppercase letters, numbers, and underscores are allowed."
+            )
+
+        # Check all characters are valid
+        if not all(c.isupper() or c.isdigit() or c == "_" for c in v):
             raise ValueError(
                 "Environment variable name contains invalid characters. "
                 "Only uppercase letters, numbers, and underscores are allowed."
