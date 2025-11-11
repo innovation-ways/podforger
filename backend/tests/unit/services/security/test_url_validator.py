@@ -209,7 +209,7 @@ class TestPrivateIPBlocking:
             with pytest.raises(SSRFValidationError) as exc_info:
                 validate_url_safe("http://internal.company.local")
 
-            assert "private/reserved IP" in str(exc_info.value).lower()
+            assert "private/reserved ip" in str(exc_info.value).lower()
 
     def test_private_class_b_blocked(self):
         """Test private Class B network (172.16.0.0/12) is blocked."""
@@ -217,7 +217,7 @@ class TestPrivateIPBlocking:
             with pytest.raises(SSRFValidationError) as exc_info:
                 validate_url_safe("http://server.internal")
 
-            assert "private/reserved IP" in str(exc_info.value).lower()
+            assert "private/reserved ip" in str(exc_info.value).lower()
 
     def test_private_class_c_blocked(self):
         """Test private Class C network (192.168.0.0/16) is blocked."""
@@ -225,7 +225,7 @@ class TestPrivateIPBlocking:
             with pytest.raises(SSRFValidationError) as exc_info:
                 validate_url_safe("http://router.local")
 
-            assert "private/reserved IP" in str(exc_info.value).lower()
+            assert "private/reserved ip" in str(exc_info.value).lower()
 
     def test_loopback_range_blocked(self):
         """Test loopback range (127.0.0.0/8) is blocked."""
@@ -233,7 +233,7 @@ class TestPrivateIPBlocking:
             with pytest.raises(SSRFValidationError) as exc_info:
                 validate_url_safe("http://loopback.test")
 
-            assert "private/reserved IP" in str(exc_info.value).lower()
+            assert "private/reserved ip" in str(exc_info.value).lower()
 
     def test_link_local_blocked(self):
         """Test link-local range (169.254.0.0/16) is blocked."""
@@ -241,7 +241,7 @@ class TestPrivateIPBlocking:
             with pytest.raises(SSRFValidationError) as exc_info:
                 validate_url_safe("http://link-local.test")
 
-            assert "private/reserved IP" in str(exc_info.value).lower()
+            assert "private/reserved ip" in str(exc_info.value).lower()
 
 
 class TestReservedIPBlocking:
@@ -253,7 +253,7 @@ class TestReservedIPBlocking:
             with pytest.raises(SSRFValidationError) as exc_info:
                 validate_url_safe("http://multicast.test")
 
-            assert "private/reserved IP" in str(exc_info.value).lower()
+            assert "private/reserved ip" in str(exc_info.value).lower()
 
     def test_broadcast_blocked(self):
         """Test broadcast address is blocked."""
@@ -261,7 +261,7 @@ class TestReservedIPBlocking:
             with pytest.raises(SSRFValidationError) as exc_info:
                 validate_url_safe("http://broadcast.test")
 
-            assert "private/reserved IP" in str(exc_info.value).lower()
+            assert "private/reserved ip" in str(exc_info.value).lower()
 
     def test_test_net_blocked(self):
         """Test TEST-NET ranges are blocked."""
@@ -269,7 +269,7 @@ class TestReservedIPBlocking:
             with pytest.raises(SSRFValidationError) as exc_info:
                 validate_url_safe("http://testnet.test")
 
-            assert "private/reserved IP" in str(exc_info.value).lower()
+            assert "private/reserved ip" in str(exc_info.value).lower()
 
 
 class TestDNSResolutionFailure:
