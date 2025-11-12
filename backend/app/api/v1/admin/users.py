@@ -119,7 +119,7 @@ async def get_user(
 ):
     """Get single user by ID."""
     result = await session.execute(
-        select(User).where(User.user_id == user_id)
+        select(User).where(User.id == user_id)
     )
     user = result.scalar_one_or_none()
 
@@ -205,7 +205,7 @@ async def update_user(
 ):
     """Update user."""
     result = await session.execute(
-        select(User).where(User.user_id == user_id)
+        select(User).where(User.id == user_id)
     )
     user = result.scalar_one_or_none()
 
@@ -252,7 +252,7 @@ async def delete_user(
 ):
     """Delete user."""
     result = await session.execute(
-        select(User).where(User.user_id == user_id)
+        select(User).where(User.id == user_id)
     )
     user = result.scalar_one_or_none()
 
