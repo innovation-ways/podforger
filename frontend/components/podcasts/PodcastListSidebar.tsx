@@ -133,12 +133,12 @@ export function PodcastListSidebar({
       {/* Podcast List */}
       <div className="p-4 space-y-2">
         {podcasts.map((podcast) => {
-          const isSelected = podcast.podcast_id === selectedPodcastId;
+          const isSelected = podcast.podcastId === selectedPodcastId;
 
           return (
             <Link
-              key={podcast.podcast_id}
-              href={`/dashboard/podcasts/${podcast.podcast_id}`}
+              key={podcast.podcastId}
+              href={`/dashboard/podcasts/${podcast.podcastId}`}
               className={cn(
                 'flex gap-3 p-3 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors',
                 isSelected && 'bg-primary-50 dark:bg-primary-900/20 border-2 border-primary-500'
@@ -147,7 +147,7 @@ export function PodcastListSidebar({
               {/* Thumbnail */}
               <div className="relative w-12 h-12 flex-shrink-0">
                 <Image
-                  src={podcast.cover_image_url || '/placeholder-podcast.png'}
+                  src={podcast.coverImageUrl || '/placeholder-podcast.png'}
                   alt={podcast.title}
                   fill
                   className="rounded-md object-cover"
@@ -161,11 +161,11 @@ export function PodcastListSidebar({
                   {podcast.title}
                 </h3>
                 <p className="text-xs text-gray-500 dark:text-gray-400">
-                  {podcast.episode_stats?.total || 0} episodes
+                  {podcast.episodeStats?.total || 0} episodes
                 </p>
-                {podcast.episode_stats?.last_generated_date && (
+                {podcast.episodeStats?.lastGeneratedDate && (
                   <p className="text-xs text-gray-400 dark:text-gray-500">
-                    Last: {formatLastGeneratedDate(podcast.episode_stats.last_generated_date)}
+                    Last: {formatLastGeneratedDate(podcast.episodeStats.lastGeneratedDate)}
                   </p>
                 )}
               </div>

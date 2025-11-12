@@ -91,7 +91,7 @@ export function PodcastDetailHeader({
                 <span>Language: {podcast.language.toUpperCase()}</span>
                 <span>•</span>
                 <span>
-                  Created: {new Date(podcast.createdAt).toLocaleDateString()}
+                  Created: {new Date(podcast.createdDate).toLocaleDateString()}
                 </span>
               </div>
             </div>

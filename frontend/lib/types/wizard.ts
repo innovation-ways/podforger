@@ -389,6 +389,8 @@ export function getDefaultFormData(): WizardFormData {
 
 /**
  * Legacy Podcast type (backward compatible)
+ * Uses camelCase to match backend API responses
+ * Based on actual API response structure from /api/v1/podcasts
  */
 export interface Podcast {
   podcastId: number;
@@ -396,8 +398,8 @@ export interface Podcast {
   title: string;
   description: string;
   language: string;
-  category: string;
-  topicKeywords: string[];
+  category?: string;
+  topicKeywords?: string[];
   coverImageUrl?: string;
   status: 'active' | 'archived';
   targetDurationMinutes: number;
@@ -406,7 +408,7 @@ export interface Podcast {
     includeNews: boolean;
     includeTopics: boolean;
     includeOutro: boolean;
-  };
+  } | null;
   episodeFrequency: EpisodeFrequency;
   publicationSchedule?: {
     dayOfWeek?: DayOfWeek;      // ISO 8601: 1-7
@@ -414,20 +416,21 @@ export interface Podcast {
     dayOfMonth?: number;         // For monthly
     timeOfDay: string;
     timezone?: string;
-  };
-  hostCasterId: number;
+  } | null;
+  hostCasterId: number | null;
   guestCasterIds: number[];
   contentAreaIds: number[];
   isPublic: boolean;
+  isActive: boolean;
   episodeStats?: {
     total: number;
     published: number;
     draft: number;
     generating: number;
+    lastGeneratedDate?: string | null;
   };
-  createdAt: string;
-  updatedAt: string;
-  archivedAt?: string;
+  createdDate: string;              // Primary date field from API
+  archivedAt?: string | null;
 }
 
 /**
