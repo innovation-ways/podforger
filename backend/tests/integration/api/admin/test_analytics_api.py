@@ -95,7 +95,8 @@ class TestLLMCostsEndpoint:
         for i in range(3):
             log = LLMUsageLog(
                 provider="ollama",
-                model_name="llama3.1",
+                model_used="llama3.1",
+                operation_type="classification",
                 input_tokens=100,
                 output_tokens=50,
                 total_tokens=150,
@@ -140,7 +141,8 @@ class TestLLMCostsEndpoint:
         # Create test data
         log = LLMUsageLog(
             provider="ollama",
-            model_name="llama3.1",
+            model_used="llama3.1",
+            operation_type="classification",
             input_tokens=100,
             output_tokens=50,
             total_tokens=150,
