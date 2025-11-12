@@ -88,7 +88,7 @@ class TestArticleSelectionService:
                 podcast_id=podcast.podcast_id,
                 is_relevant=True,
                 confidence_score=90 + i,
-                extracted_topics=["AI", "Cloud"],
+                reasoning_snippet="Article discusses AI and Cloud technologies",
                 status="completed"
             )
             db_session.add(classification)
@@ -111,7 +111,7 @@ class TestArticleSelectionService:
                 podcast_id=podcast.podcast_id,
                 is_relevant=True,
                 confidence_score=50 + i,  # Below 75 threshold
-                extracted_topics=["other"],
+                reasoning_snippet="Article discusses other topics",
                 status="completed"
             )
             db_session.add(classification)
@@ -133,7 +133,7 @@ class TestArticleSelectionService:
                 podcast_id=podcast.podcast_id,
                 is_relevant=True,
                 confidence_score=85,
-                extracted_topics=["Security"],
+                reasoning_snippet="Article discusses Security topics",
                 status="completed"
             )
             db_session.add(classification)
@@ -212,14 +212,22 @@ class TestArticleSelectionService:
             diversity_weight=0.3
         )
 
-        # Check topic distribution - should have mix
-        all_topics = []
+        # Check reasoning diversity - should have mix of different topics
+        # Extract keywords from reasoning snippets
+        all_keywords = []
         for article in selected:
-            if article.extracted_topics:
-                all_topics.extend(article.extracted_topics)
+            if article.reasoning_snippet:
+                # Simple keyword extraction from reasoning
+                snippet_lower = article.reasoning_snippet.lower()
+                if "ai" in snippet_lower or "cloud" in snippet_lower:
+                    all_keywords.append("AI/Cloud")
+                if "security" in snippet_lower:
+                    all_keywords.append("Security")
+                if "other" in snippet_lower:
+                    all_keywords.append("Other")
 
-        unique_topics = set(all_topics)
-        assert len(unique_topics) >= 2, "Should have topic diversity"
+        unique_keywords = set(all_keywords)
+        assert len(unique_keywords) >= 2, "Should have topic diversity in reasoning"
 
     @pytest.mark.asyncio
     async def test_article_selection_excludes_already_used(
