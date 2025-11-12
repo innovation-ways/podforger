@@ -635,3 +635,259 @@ class TestPodcastStatistics:
         assert stats["episode_count"] == 0
         assert stats["last_episode_date"] is None
         assert stats["total_duration_minutes"] == 0
+
+
+class TestF058CoverImageOperations:
+    """Test F058 cover image upload and retrieval"""
+
+    @pytest.fixture
+    def valid_jpeg_bytes(self):
+        """Create valid JPEG image bytes"""
+        from PIL import Image
+        from io import BytesIO
+
+        img = Image.new('RGB', (1000, 1000), color='red')
+        buffer = BytesIO()
+        img.save(buffer, format='JPEG')
+        return buffer.getvalue()
+
+    @pytest.mark.asyncio
+    async def test_upload_cover_image(self, session: AsyncSession, user_podcast, valid_jpeg_bytes):
+        """Should upload cover image with validation"""
+        from app.services.podcast_service import PodcastService
+
+        service = PodcastService(session)
+
+        # Upload cover image
+        await service.upload_cover_image(
+            podcast_id=user_podcast.podcast_id,
+            image_bytes=valid_jpeg_bytes,
+            content_type="image/jpeg"
+        )
+
+        # Verify stored
+        podcast = await service.get_podcast(user_podcast.podcast_id)
+        assert podcast.cover_image is not None
+        assert podcast.cover_image_content_type == "image/jpeg"
+        assert len(podcast.cover_image) > 0
+
+    @pytest.mark.asyncio
+    async def test_upload_cover_image_with_crop(self, session: AsyncSession, user_podcast):
+        """Should upload and crop cover image"""
+        from app.services.podcast_service import PodcastService
+        from PIL import Image
+        from io import BytesIO
+
+        # Create 2000x2000 image
+        img = Image.new('RGB', (2000, 2000), color='blue')
+        buffer = BytesIO()
+        img.save(buffer, format='JPEG')
+        large_image_bytes = buffer.getvalue()
+
+        service = PodcastService(session)
+
+        # Upload with crop
+        await service.upload_cover_image(
+            podcast_id=user_podcast.podcast_id,
+            image_bytes=large_image_bytes,
+            content_type="image/jpeg",
+            crop_x=500,
+            crop_y=500,
+            crop_width=1000,
+            crop_height=1000
+        )
+
+        # Verify stored and resized to 1200x1200
+        podcast = await service.get_podcast(user_podcast.podcast_id)
+        assert podcast.cover_image is not None
+
+        # Verify dimensions
+        img = Image.open(BytesIO(podcast.cover_image))
+        assert img.size == (1200, 1200)
+
+    @pytest.mark.asyncio
+    async def test_upload_cover_image_invalid_content_type(self, session: AsyncSession, user_podcast, valid_jpeg_bytes):
+        """Should reject invalid content type"""
+        from app.services.podcast_service import PodcastService
+        from app.services.cover_image_service import InvalidImageError
+
+        service = PodcastService(session)
+
+        with pytest.raises(InvalidImageError, match="Unsupported image type"):
+            await service.upload_cover_image(
+                podcast_id=user_podcast.podcast_id,
+                image_bytes=valid_jpeg_bytes,
+                content_type="image/gif"
+            )
+
+    @pytest.mark.asyncio
+    async def test_get_cover_image(self, session: AsyncSession, user_podcast, valid_jpeg_bytes):
+        """Should retrieve cover image"""
+        from app.services.podcast_service import PodcastService
+
+        service = PodcastService(session)
+
+        # Upload first
+        await service.upload_cover_image(
+            podcast_id=user_podcast.podcast_id,
+            image_bytes=valid_jpeg_bytes,
+            content_type="image/jpeg"
+        )
+
+        # Retrieve
+        cover_bytes, content_type = await service.get_cover_image(user_podcast.podcast_id)
+
+        assert cover_bytes is not None
+        assert content_type == "image/jpeg"
+        assert len(cover_bytes) > 0
+
+    @pytest.mark.asyncio
+    async def test_get_cover_image_not_found(self, session: AsyncSession, user_podcast):
+        """Should raise error when no cover image exists"""
+        from app.services.podcast_service import PodcastService
+
+        service = PodcastService(session)
+
+        with pytest.raises(ValueError, match="No cover image"):
+            await service.get_cover_image(user_podcast.podcast_id)
+
+
+class TestF058EnhancedPodcastDetail:
+    """Test F058 enhanced podcast detail with eager loading"""
+
+    @pytest.mark.asyncio
+    async def test_get_enhanced_detail_with_casters(self, session: AsyncSession, user_podcast, sample_casters):
+        """Should return podcast with eager-loaded casters"""
+        from app.services.podcast_service import PodcastService
+
+        # Assign casters to podcast
+        user_podcast.eligible_host_casters = [sample_casters[0].caster_id]
+        user_podcast.eligible_guest_casters = [sample_casters[1].caster_id]
+        await session.commit()
+
+        service = PodcastService(session)
+        detail = await service.get_enhanced_detail(user_podcast.podcast_id)
+
+        assert detail is not None
+        assert "podcast" in detail
+        assert "casters" in detail
+        assert "content_areas" in detail
+        assert "stats" in detail
+
+        # Verify casters loaded
+        assert len(detail["casters"]) == 2
+
+    @pytest.mark.asyncio
+    async def test_get_enhanced_detail_with_stats(self, session: AsyncSession, user_podcast_with_episodes):
+        """Should include episode statistics"""
+        from app.services.podcast_service import PodcastService
+
+        service = PodcastService(session)
+        detail = await service.get_enhanced_detail(user_podcast_with_episodes.podcast_id)
+
+        assert detail["stats"]["episode_count"] == 3
+        assert detail["stats"]["total_duration_minutes"] == 90
+
+    @pytest.mark.asyncio
+    async def test_get_enhanced_detail_not_found(self, session: AsyncSession):
+        """Should raise error for non-existent podcast"""
+        from app.services.podcast_service import PodcastService
+
+        service = PodcastService(session)
+
+        with pytest.raises(ValueError, match="Podcast .* not found"):
+            await service.get_enhanced_detail(999999)
+
+
+class TestF058PublicationScheduleValidation:
+    """Test F058 publication schedule validation for different frequencies"""
+
+    @pytest.mark.asyncio
+    async def test_update_podcast_daily_schedule(self, session: AsyncSession, user_podcast):
+        """Should validate daily schedule requires time_of_day"""
+        from app.services.podcast_service import PodcastService
+
+        service = PodcastService(session)
+
+        # Valid daily schedule
+        await service.update_podcast(
+            podcast_id=user_podcast.podcast_id,
+            episode_frequency="daily",
+            publication_schedule={"time_of_day": "09:00"}
+        )
+
+        podcast = await service.get_podcast(user_podcast.podcast_id)
+        assert podcast.episode_frequency == "daily"
+        assert podcast.publication_schedule["time_of_day"] == "09:00"
+
+    @pytest.mark.asyncio
+    async def test_update_podcast_daily_schedule_invalid(self, session: AsyncSession, user_podcast):
+        """Should reject daily schedule without time_of_day"""
+        from app.services.podcast_service import PodcastService
+
+        service = PodcastService(session)
+
+        with pytest.raises(ValueError, match="time_of_day.*required"):
+            await service.update_podcast(
+                podcast_id=user_podcast.podcast_id,
+                episode_frequency="daily",
+                publication_schedule={"day_of_week": "monday"}  # Missing time_of_day
+            )
+
+    @pytest.mark.asyncio
+    async def test_update_podcast_weekly_schedule(self, session: AsyncSession, user_podcast):
+        """Should validate weekly schedule requires day_of_week and time_of_day"""
+        from app.services.podcast_service import PodcastService
+
+        service = PodcastService(session)
+
+        # Valid weekly schedule
+        await service.update_podcast(
+            podcast_id=user_podcast.podcast_id,
+            episode_frequency="weekly",
+            publication_schedule={"day_of_week": "monday", "time_of_day": "09:00"}
+        )
+
+        podcast = await service.get_podcast(user_podcast.podcast_id)
+        assert podcast.episode_frequency == "weekly"
+        assert podcast.publication_schedule["day_of_week"] == "monday"
+
+    @pytest.mark.asyncio
+    async def test_update_podcast_manual_clears_schedule(self, session: AsyncSession, user_podcast):
+        """Should clear schedule when frequency is manual"""
+        from app.services.podcast_service import PodcastService
+
+        service = PodcastService(session)
+
+        # Set to manual
+        await service.update_podcast(
+            podcast_id=user_podcast.podcast_id,
+            episode_frequency="manual",
+            publication_schedule={}
+        )
+
+        podcast = await service.get_podcast(user_podcast.podcast_id)
+        assert podcast.episode_frequency == "manual"
+        assert podcast.publication_schedule == {}
+
+    @pytest.mark.asyncio
+    async def test_validate_content_areas_max_limit(self, session: AsyncSession, user_podcast):
+        """Should enforce maximum 5 content areas per podcast"""
+        from app.services.podcast_service import PodcastService
+        from app.models.content_area import ContentArea
+
+        # Create 6 content areas
+        areas = []
+        for i in range(6):
+            area = ContentArea(area_name=f"Area {i}", area_description=f"Description {i}")
+            session.add(area)
+            areas.append(area)
+        await session.commit()
+
+        service = PodcastService(session)
+
+        with pytest.raises(ValueError, match="Maximum.*content areas"):
+            await service.update_podcast(
+                podcast_id=user_podcast.podcast_id,
+                content_area_ids=[area.area_id for area in areas]
+            )

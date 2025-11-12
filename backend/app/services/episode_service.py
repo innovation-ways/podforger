@@ -593,7 +593,7 @@ class EpisodeService:
 
     async def delete_episode(self, episode_id: int) -> None:
         """
-        Delete episode and cascade to segments, topics, articles.
+        Soft delete episode (F058 - set is_active=false, archived_at=now).
 
         Args:
             episode_id: Episode ID to delete.
@@ -601,6 +601,8 @@ class EpisodeService:
         Raises:
             ValueError: If episode not found.
         """
+        from datetime import datetime, timezone
+
         logger.info("deleting_episode", episode_id=episode_id)
 
         # Get episode
@@ -610,11 +612,13 @@ class EpisodeService:
         if not episode:
             raise ValueError(f"Episode {episode_id} not found")
 
-        # Delete (cascade will handle segments, articles)
-        await self.session.delete(episode)
+        # Soft delete (F058)
+        episode.is_active = False
+        episode.archived_at = datetime.now(timezone.utc)
+
         await self.session.commit()
 
-        logger.info("episode_deleted", episode_id=episode_id)
+        logger.info("episode_soft_deleted", episode_id=episode_id, archived_at=episode.archived_at)
 
     async def calculate_episode_statistics(self, episode_id: int) -> Dict:
         """
@@ -991,3 +995,147 @@ class EpisodeService:
             'per_page': per_page,
             'items': items
         }
+
+    # ========== F058: Enhanced Podcast View API ==========
+
+    async def get_episode_segments(self, episode_id: int) -> list[dict]:
+        """
+        Get all segments for an episode with audio paths (F058).
+
+        Args:
+            episode_id: Episode ID
+
+        Returns:
+            List of segment dicts with segment_id, segment_order, segment_type,
+            script_text, audio_file_path, audio_duration_seconds
+
+        Raises:
+            ValueError: If episode not found
+        """
+        from app.models.episode import EpisodeSegment
+
+        # Verify episode exists
+        result = await self.session.execute(
+            select(Episode).where(Episode.episode_id == episode_id)
+        )
+        episode = result.scalar_one_or_none()
+        if not episode:
+            raise ValueError(f"Episode {episode_id} not found")
+
+        # Get segments ordered by segment_order
+        segments_result = await self.session.execute(
+            select(EpisodeSegment)
+            .where(EpisodeSegment.episode_id == episode_id)
+            .order_by(EpisodeSegment.segment_order)
+        )
+        segments = segments_result.scalars().all()
+
+        logger.debug("episode_segments_retrieved", episode_id=episode_id, count=len(segments))
+
+        return [
+            {
+                "segment_id": seg.segment_id,
+                "segment_order": seg.segment_order,
+                "segment_type": seg.segment_type,
+                "script_text": seg.script_text,
+                "audio_file_path": seg.audio_file_path,
+                "audio_duration_seconds": seg.audio_duration_seconds,
+            }
+            for seg in segments
+        ]
+
+    async def update_episode_metadata(
+        self,
+        episode_id: int,
+        title: str | None = None,
+        description: str | None = None
+    ) -> Episode:
+        """
+        Update episode title and description (F058).
+
+        Args:
+            episode_id: Episode ID
+            title: New title (optional)
+            description: New description (optional)
+
+        Returns:
+            Updated Episode
+
+        Raises:
+            ValueError: If episode not found
+        """
+        # Get episode
+        result = await self.session.execute(
+            select(Episode).where(Episode.episode_id == episode_id)
+        )
+        episode = result.scalar_one_or_none()
+
+        if not episode:
+            raise ValueError(f"Episode {episode_id} not found")
+
+        # Update fields
+        if title is not None:
+            episode.title = title
+
+        if description is not None:
+            episode.description = description
+
+        await self.session.commit()
+        await self.session.refresh(episode)
+
+        logger.info("episode_metadata_updated", episode_id=episode_id, title=title, description=description)
+
+        return episode
+
+    async def generate_share_token(
+        self,
+        episode_id: int,
+        expires_hours: int = 72
+    ) -> str:
+        """
+        Generate JWT share token for episode (F058).
+
+        Args:
+            episode_id: Episode ID
+            expires_hours: Token expiry in hours (default 72)
+
+        Returns:
+            JWT token string
+
+        Raises:
+            ValueError: If episode not found
+        """
+        from datetime import datetime, timedelta, timezone
+        import jwt
+        import os
+
+        # Verify episode exists
+        result = await self.session.execute(
+            select(Episode).where(Episode.episode_id == episode_id)
+        )
+        episode = result.scalar_one_or_none()
+
+        if not episode:
+            raise ValueError(f"Episode {episode_id} not found")
+
+        # Create JWT payload
+        expiry = datetime.now(timezone.utc) + timedelta(hours=expires_hours)
+        payload = {
+            "episode_id": episode_id,
+            "type": "episode_share",
+            "exp": expiry.timestamp(),
+        }
+
+        # Get secret key from environment
+        secret_key = os.getenv("SECRET_KEY", "dev-secret-key")
+
+        # Generate token
+        token = jwt.encode(payload, secret_key, algorithm="HS256")
+
+        logger.info(
+            "share_token_generated",
+            episode_id=episode_id,
+            expires_at=expiry.isoformat()
+        )
+
+        return token

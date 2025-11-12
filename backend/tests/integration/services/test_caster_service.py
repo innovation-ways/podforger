@@ -410,3 +410,127 @@ class TestCasterList:
         # Act & Assert
         with pytest.raises(ValueError, match="Invalid role filter"):
             await caster_service.list_casters(role="invalid_role")
+
+
+class TestF058VoiceSampleStreaming:
+    """Test F058 voice sample streaming with CasterRef fallback"""
+
+    @pytest.mark.asyncio
+    async def test_get_voice_sample_from_caster_ref(self, db_session):
+        """Should retrieve voice sample from caster_ref when available"""
+        from app.services.caster_service import CasterService
+        from app.models.caster import Caster
+        from app.models.caster_ref import CasterRef
+        from PIL import Image
+        from io import BytesIO
+
+        # Create voice sample bytes
+        img = Image.new('RGB', (100, 100), color='red')
+        buffer = BytesIO()
+        img.save(buffer, format='JPEG')
+        voice_sample_bytes = buffer.getvalue()
+
+        # Create caster_ref with voice sample
+        caster_ref = CasterRef(
+            caster_name="Test Ref",
+            voice_filename="test.wav",
+            voice_sample=voice_sample_bytes,
+            voice_sample_content_type="audio/wav"
+        )
+        db_session.add(caster_ref)
+        await db_session.commit()
+        await db_session.refresh(caster_ref)
+
+        # Create caster linked to caster_ref
+        caster = Caster(
+            caster_name="Test Caster",
+            caster_bio="Test bio",
+            role="host",
+            voice_filename="test.wav",
+            language_code="en",
+            caster_ref_id=caster_ref.caster_ref_id,
+            is_active=True
+        )
+        db_session.add(caster)
+        await db_session.commit()
+        await db_session.refresh(caster)
+
+        service = CasterService(db_session, voice_service=None)
+
+        # Get voice sample
+        sample_bytes, content_type = await service.get_voice_sample(caster.caster_id)
+
+        assert sample_bytes == voice_sample_bytes
+        assert content_type == "audio/wav"
+
+    @pytest.mark.asyncio
+    async def test_get_voice_sample_no_caster_ref(self, db_session):
+        """Should raise error when caster has no caster_ref"""
+        from app.services.caster_service import CasterService
+        from app.models.caster import Caster
+
+        # Create caster WITHOUT caster_ref
+        caster = Caster(
+            caster_name="Test Caster",
+            caster_bio="Test bio",
+            role="host",
+            voice_filename="test.wav",
+            language_code="en",
+            caster_ref_id=None,
+            is_active=True
+        )
+        db_session.add(caster)
+        await db_session.commit()
+        await db_session.refresh(caster)
+
+        service = CasterService(db_session, voice_service=None)
+
+        with pytest.raises(ValueError, match="Voice sample not available"):
+            await service.get_voice_sample(caster.caster_id)
+
+    @pytest.mark.asyncio
+    async def test_get_voice_sample_caster_ref_no_sample(self, db_session):
+        """Should raise error when caster_ref exists but has no voice sample"""
+        from app.services.caster_service import CasterService
+        from app.models.caster import Caster
+        from app.models.caster_ref import CasterRef
+
+        # Create caster_ref WITHOUT voice sample
+        caster_ref = CasterRef(
+            caster_name="Test Ref",
+            voice_filename="test.wav",
+            voice_sample=None,
+            voice_sample_content_type=None
+        )
+        db_session.add(caster_ref)
+        await db_session.commit()
+        await db_session.refresh(caster_ref)
+
+        # Create caster linked to caster_ref
+        caster = Caster(
+            caster_name="Test Caster",
+            caster_bio="Test bio",
+            role="host",
+            voice_filename="test.wav",
+            language_code="en",
+            caster_ref_id=caster_ref.caster_ref_id,
+            is_active=True
+        )
+        db_session.add(caster)
+        await db_session.commit()
+        await db_session.refresh(caster)
+
+        service = CasterService(db_session, voice_service=None)
+
+        with pytest.raises(ValueError, match="Voice sample not available"):
+            await service.get_voice_sample(caster.caster_id)
+
+    @pytest.mark.asyncio
+    async def test_get_voice_sample_caster_not_found(self, db_session):
+        """Should raise error for non-existent caster"""
+        from app.services.caster_service import CasterService
+
+        service = CasterService(db_session, voice_service=None)
+
+        with pytest.raises(ValueError, match="Caster .* not found"):
+            await service.get_voice_sample(999999)

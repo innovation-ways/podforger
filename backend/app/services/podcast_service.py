@@ -315,9 +315,12 @@ class PodcastService:
         topic_focus: str | None = None,
         eligible_host_casters: list[int] | None = None,
         eligible_guest_casters: list[int] | None = None,
+        episode_frequency: str | None = None,
+        publication_schedule: dict | None = None,
+        content_area_ids: list[int] | None = None,
     ) -> Podcast:
         """
-        Update podcast with validation.
+        Update podcast with validation (enhanced for F058).
 
         Args:
             podcast_id: Podcast ID to update
@@ -328,6 +331,9 @@ class PodcastService:
             topic_focus: New topic focus
             eligible_host_casters: New host caster IDs
             eligible_guest_casters: New guest caster IDs
+            episode_frequency: New frequency (daily, weekly, manual)
+            publication_schedule: New schedule (validated by frequency)
+            content_area_ids: New content area IDs (max 5)
 
         Returns:
             Updated Podcast
@@ -383,6 +389,50 @@ class PodcastService:
         if eligible_guest_casters is not None:
             await self._validate_casters(eligible_guest_casters, "guest")
             podcast.eligible_guest_casters = eligible_guest_casters
+
+        # F058: Validate publication schedule based on frequency
+        if episode_frequency is not None:
+            podcast.episode_frequency = episode_frequency
+
+        if publication_schedule is not None:
+            # Validate based on current/new frequency
+            freq = episode_frequency if episode_frequency is not None else podcast.episode_frequency
+
+            if freq == "daily":
+                if "time_of_day" not in publication_schedule:
+                    raise ValueError("Daily schedule requires 'time_of_day' field (HH:MM format)")
+            elif freq == "weekly":
+                if "day_of_week" not in publication_schedule or "time_of_day" not in publication_schedule:
+                    raise ValueError("Weekly schedule requires both 'day_of_week' and 'time_of_day' fields")
+            elif freq == "manual":
+                # Manual frequency should have empty schedule
+                if publication_schedule and publication_schedule != {}:
+                    logger.warning(
+                        "manual_frequency_with_schedule",
+                        podcast_id=podcast_id,
+                        schedule=publication_schedule
+                    )
+
+            podcast.publication_schedule = publication_schedule
+
+        # F058: Validate content areas (max 5)
+        if content_area_ids is not None:
+            from app.models.content_area import ContentArea
+
+            if len(content_area_ids) > 5:
+                raise ValueError(f"Maximum 5 content areas allowed, got {len(content_area_ids)}")
+
+            # Verify all content areas exist
+            if content_area_ids:
+                result = await self.session.execute(
+                    select(ContentArea).where(ContentArea.area_id.in_(content_area_ids))
+                )
+                found_areas = list(result.scalars().all())
+                if len(found_areas) != len(content_area_ids):
+                    raise ValueError("One or more content area IDs not found")
+
+                # Update relationship
+                podcast.content_areas = found_areas
 
         await self.session.commit()
         await self.session.refresh(podcast)
@@ -573,4 +623,158 @@ class PodcastService:
         return {
             "count": count,
             "has_podcasts": count > 0
+        }
+
+    # ========== F058: Enhanced Podcast View API ==========
+
+    async def upload_cover_image(
+        self,
+        podcast_id: int,
+        image_bytes: bytes,
+        content_type: str,
+        crop_x: int | None = None,
+        crop_y: int | None = None,
+        crop_width: int | None = None,
+        crop_height: int | None = None
+    ) -> None:
+        """
+        Upload cover image with optional crop (F058).
+
+        Args:
+            podcast_id: Podcast ID
+            image_bytes: Raw image bytes
+            content_type: MIME type (image/jpeg, image/png, image/webp)
+            crop_x: X coordinate of crop area
+            crop_y: Y coordinate of crop area
+            crop_width: Width of crop area
+            crop_height: Height of crop area
+
+        Raises:
+            ValueError: Podcast not found
+            InvalidImageError: Invalid image format or size
+        """
+        from app.services.cover_image_service import CoverImageService, crop_and_resize
+
+        # Validate podcast exists
+        podcast = await self.get_podcast(podcast_id)
+        if not podcast:
+            raise ValueError(f"Podcast {podcast_id} not found")
+
+        # Validate image
+        service = CoverImageService()
+        await service.validate_cover_image(image_bytes, content_type)
+
+        # Crop and resize if crop params provided
+        if crop_x is not None and crop_y is not None and crop_width is not None and crop_height is not None:
+            processed_bytes = crop_and_resize(
+                image_bytes,
+                crop_x=crop_x,
+                crop_y=crop_y,
+                crop_width=crop_width,
+                crop_height=crop_height,
+                target_size=(1200, 1200)
+            )
+        else:
+            # Just resize to 1200x1200
+            processed_bytes = crop_and_resize(image_bytes, target_size=(1200, 1200))
+
+        # Store in database
+        podcast.cover_image = processed_bytes
+        podcast.cover_image_content_type = content_type
+
+        await self.session.commit()
+
+        logger.info(
+            "cover_image_uploaded",
+            podcast_id=podcast_id,
+            content_type=content_type,
+            size_bytes=len(processed_bytes),
+            cropped=(crop_x is not None)
+        )
+
+    async def get_cover_image(self, podcast_id: int) -> tuple[bytes, str]:
+        """
+        Retrieve cover image binary data (F058).
+
+        Args:
+            podcast_id: Podcast ID
+
+        Returns:
+            Tuple of (image_bytes, content_type)
+
+        Raises:
+            ValueError: Podcast not found or no cover image
+        """
+        podcast = await self.get_podcast(podcast_id)
+        if not podcast:
+            raise ValueError(f"Podcast {podcast_id} not found")
+
+        if not podcast.cover_image:
+            raise ValueError(f"No cover image for podcast {podcast_id}")
+
+        return podcast.cover_image, podcast.cover_image_content_type
+
+    async def get_enhanced_detail(self, podcast_id: int) -> dict[str, Any]:
+        """
+        Get enhanced podcast detail with eager-loaded relationships (F058).
+
+        Loads podcast with all related data in single query to avoid N+1 problems.
+
+        Args:
+            podcast_id: Podcast ID
+
+        Returns:
+            {
+                "podcast": Podcast,
+                "casters": [Caster, ...],
+                "content_areas": [ContentArea, ...],
+                "stats": {
+                    "episode_count": int,
+                    "last_episode_date": datetime | None,
+                    "total_duration_minutes": int
+                }
+            }
+
+        Raises:
+            ValueError: Podcast not found
+        """
+        from sqlalchemy.orm import selectinload
+        from app.models.content_area import ContentArea
+
+        # Load podcast with eager loading
+        result = await self.session.execute(
+            select(Podcast)
+            .options(selectinload(Podcast.content_areas))
+            .where(Podcast.podcast_id == podcast_id)
+        )
+        podcast = result.scalar_one_or_none()
+
+        if not podcast:
+            raise ValueError(f"Podcast {podcast_id} not found")
+
+        # Load casters (host + guest)
+        caster_ids = (podcast.eligible_host_casters or []) + (podcast.eligible_guest_casters or [])
+        casters = []
+        if caster_ids:
+            caster_result = await self.session.execute(
+                select(Caster).where(Caster.caster_id.in_(caster_ids))
+            )
+            casters = list(caster_result.scalars().all())
+
+        # Get stats
+        stats = await self.get_podcast_stats(podcast_id)
+
+        logger.debug(
+            "enhanced_detail_retrieved",
+            podcast_id=podcast_id,
+            caster_count=len(casters),
+            content_area_count=len(podcast.content_areas),
+            episode_count=stats["episode_count"]
+        )
+
+        return {
+            "podcast": podcast,
+            "casters": casters,
+            "content_areas": list(podcast.content_areas),
+            "stats": stats
         }
