@@ -18,7 +18,7 @@ from datetime import datetime
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
-from sqlalchemy import and_, func, select
+from sqlalchemy import and_, case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.permissions import require_admin
@@ -252,7 +252,7 @@ async def list_audit_logs(
     )
 
     # Build base query with user join
-    query = select(AuditLog).outerjoin(User, AuditLog.user_id == User.user_id)
+    query = select(AuditLog).outerjoin(User, AuditLog.user_id == User.id)
 
     # Apply filters
     filters = []
@@ -312,7 +312,7 @@ async def list_audit_logs(
     # Fetch user info separately for each log (if not already loaded)
     for log in audit_logs:
         if log.user_id and not hasattr(log, "user"):
-            user_result = await session.execute(select(User).where(User.user_id == log.user_id))
+            user_result = await session.execute(select(User).where(User.id == log.user_id))
             log.user = user_result.scalar_one_or_none()
 
     # Calculate total pages
@@ -401,7 +401,7 @@ async def show_audit_log(
 
     # Fetch user info if user_id exists
     if audit_log.user_id:
-        user_result = await session.execute(select(User).where(User.user_id == audit_log.user_id))
+        user_result = await session.execute(select(User).where(User.id == audit_log.user_id))
         audit_log.user = user_result.scalar_one_or_none()
 
     logger.info(
@@ -468,7 +468,7 @@ async def export_audit_logs(
     )
 
     # Build query (similar to list endpoint)
-    query = select(AuditLog).outerjoin(User, AuditLog.user_id == User.user_id)
+    query = select(AuditLog).outerjoin(User, AuditLog.user_id == User.id)
 
     filters = []
     if request.user_id:
@@ -498,7 +498,7 @@ async def export_audit_logs(
     # Fetch user info for each log
     for log in audit_logs:
         if log.user_id:
-            user_result = await session.execute(select(User).where(User.user_id == log.user_id))
+            user_result = await session.execute(select(User).where(User.id == log.user_id))
             log.user = user_result.scalar_one_or_none()
 
     # Format data for export
@@ -645,7 +645,7 @@ async def list_security_incidents(
     )
 
     # Build query
-    query = select(SecurityIncident).outerjoin(User, SecurityIncident.user_id == User.user_id)
+    query = select(SecurityIncident).outerjoin(User, SecurityIncident.user_id == User.id)
 
     filters = []
 
@@ -679,7 +679,7 @@ async def list_security_incidents(
     total = count_result.scalar() or 0
 
     # Order by severity (critical first) and date (newest first)
-    severity_order = func.case(
+    severity_order = case(
         (SecurityIncident.severity == "critical", 1),
         (SecurityIncident.severity == "high", 2),
         (SecurityIncident.severity == "medium", 3),
@@ -700,13 +700,13 @@ async def list_security_incidents(
     for incident in incidents:
         if incident.user_id:
             user_result = await session.execute(
-                select(User).where(User.user_id == incident.user_id)
+                select(User).where(User.id == incident.user_id)
             )
             incident.user = user_result.scalar_one_or_none()
 
         if incident.resolved_by:
             resolved_by_result = await session.execute(
-                select(User).where(User.user_id == incident.resolved_by)
+                select(User).where(User.id == incident.resolved_by)
             )
             incident.resolved_by_user = resolved_by_result.scalar_one_or_none()
 
@@ -836,12 +836,12 @@ async def resolve_security_incident(
 
     # Fetch user info
     if incident.user_id:
-        user_result = await session.execute(select(User).where(User.user_id == incident.user_id))
+        user_result = await session.execute(select(User).where(User.id == incident.user_id))
         incident.user = user_result.scalar_one_or_none()
 
     # Fetch resolved_by user
     resolved_by_result = await session.execute(
-        select(User).where(User.user_id == incident.resolved_by)
+        select(User).where(User.id == incident.resolved_by)
     )
     incident.resolved_by_user = resolved_by_result.scalar_one_or_none()
 
