@@ -5,17 +5,25 @@ Provides REST API for enhanced podcast management, cover images, voice samples,
 episode segments, sharing, and archiving.
 """
 
+
 import structlog
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status
-from fastapi.responses import StreamingResponse
-from io import BytesIO
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.dependencies import get_current_user
+from app.api.dependencies import (
+    get_current_user,
+    require_caster_viewer,
+    require_episode_editor,
+    require_episode_owner,
+    require_episode_viewer,
+    require_podcast_editor,
+    require_podcast_owner,
+    require_podcast_viewer,
+    require_segment_viewer,
+)
 from app.core.database import get_db
 from app.models.user import User
 from app.schemas.f058 import (
-    CoverImageUploadRequest,
     EnhancedPodcastDetailResponse,
     EpisodeMetadataUpdateRequest,
     EpisodeShareResponse,
@@ -24,7 +32,7 @@ from app.schemas.f058 import (
 )
 from app.schemas.podcast import PodcastResponse
 from app.services.caster_service import CasterService
-from app.services.cover_image_service import InvalidImageError, ImageTooLargeError
+from app.services.cover_image_service import ImageTooLargeError, InvalidImageError
 from app.services.episode_service import EpisodeService
 from app.services.podcast_service import PodcastService
 from app.services.segment_service import SegmentService
@@ -45,7 +53,8 @@ router = APIRouter(tags=["f058-enhanced-podcast-view"])
 async def get_enhanced_podcast_detail(
     podcast_id: int,
     session: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user),
+    _: User = Depends(require_podcast_viewer)
 ):
     """Get enhanced podcast detail with all related data."""
     service = PodcastService(session)
@@ -74,7 +83,7 @@ async def get_enhanced_podcast_detail(
         )
     except ValueError as e:
         logger.warning("podcast_not_found", podcast_id=podcast_id, error=str(e))
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
 
 
 @router.put(
@@ -87,7 +96,8 @@ async def update_podcast(
     podcast_id: int,
     request: PodcastUpdateRequest,
     session: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user),
+    _: User = Depends(require_podcast_editor)
 ):
     """Update podcast configuration."""
     service = PodcastService(session)
@@ -105,7 +115,7 @@ async def update_podcast(
         return PodcastResponse.model_validate(podcast)
     except ValueError as e:
         logger.warning("podcast_update_failed", podcast_id=podcast_id, error=str(e))
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
 
 
 @router.post(
@@ -122,7 +132,8 @@ async def upload_cover_image(
     crop_width: int | None = Query(None),
     crop_height: int | None = Query(None),
     session: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user),
+    _: User = Depends(require_podcast_editor)
 ):
     """Upload cover image with validation and optional cropping."""
     service = PodcastService(session)
@@ -152,11 +163,11 @@ async def upload_cover_image(
         return {"message": "Cover image uploaded successfully"}
 
     except InvalidImageError as e:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
     except ImageTooLargeError as e:
-        raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail=str(e))
+        raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail=str(e)) from e
     except ValueError as e:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
 
 
 @router.get(
@@ -167,7 +178,9 @@ async def upload_cover_image(
 )
 async def get_cover_image(
     podcast_id: int,
-    session: AsyncSession = Depends(get_db)
+    session: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    _: User = Depends(require_podcast_viewer)
 ):
     """Stream podcast cover image."""
     service = PodcastService(session)
@@ -184,7 +197,7 @@ async def get_cover_image(
             }
         )
     except ValueError as e:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
 
 
 @router.delete(
@@ -196,7 +209,8 @@ async def get_cover_image(
 async def archive_podcast(
     podcast_id: int,
     session: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user),
+    _: User = Depends(require_podcast_owner)
 ):
     """Archive (soft delete) podcast."""
     service = PodcastService(session)
@@ -205,7 +219,7 @@ async def archive_podcast(
         await service.delete_podcast(podcast_id)
         logger.info("podcast_archived", podcast_id=podcast_id, user_id=current_user.user_id)
     except ValueError as e:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
 
 
 # ========== Caster Endpoints ==========
@@ -218,7 +232,9 @@ async def archive_podcast(
 )
 async def get_voice_sample(
     caster_id: int,
-    session: AsyncSession = Depends(get_db)
+    session: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    _: User = Depends(require_caster_viewer)
 ):
     """Stream caster voice sample audio."""
     service = CasterService(session, voice_service=None)
@@ -235,7 +251,7 @@ async def get_voice_sample(
             }
         )
     except ValueError as e:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
 
 
 # ========== Episode Endpoints ==========
@@ -249,7 +265,8 @@ async def get_voice_sample(
 async def get_episode_segments(
     episode_id: int,
     session: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user),
+    _: User = Depends(require_episode_viewer)
 ):
     """Get all segments for an episode."""
     service = EpisodeService(session)
@@ -258,7 +275,7 @@ async def get_episode_segments(
         segments = await service.get_episode_segments(episode_id)
         return segments
     except ValueError as e:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
 
 
 @router.patch(
@@ -270,7 +287,8 @@ async def update_episode_metadata(
     episode_id: int,
     request: EpisodeMetadataUpdateRequest,
     session: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user),
+    _: User = Depends(require_episode_editor)
 ):
     """Update episode metadata."""
     service = EpisodeService(session)
@@ -288,7 +306,7 @@ async def update_episode_metadata(
             "description": episode.description
         }
     except ValueError as e:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
 
 
 @router.post(
@@ -301,7 +319,8 @@ async def generate_share_token(
     episode_id: int,
     expires_hours: int = Query(72, description="Token expiry in hours"),
     session: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user),
+    _: User = Depends(require_episode_viewer)
 ):
     """Generate share token for episode."""
     service = EpisodeService(session)
@@ -311,7 +330,7 @@ async def generate_share_token(
 
         return EpisodeShareResponse(token=token, expires_hours=expires_hours)
     except ValueError as e:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
 
 
 @router.delete(
@@ -323,7 +342,8 @@ async def generate_share_token(
 async def archive_episode(
     episode_id: int,
     session: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user),
+    _: User = Depends(require_episode_owner)
 ):
     """Archive (soft delete) episode."""
     service = EpisodeService(session)
@@ -332,7 +352,7 @@ async def archive_episode(
         await service.delete_episode(episode_id)
         logger.info("episode_archived", episode_id=episode_id, user_id=current_user.user_id)
     except ValueError as e:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
 
 
 # ========== Segment Endpoints ==========
@@ -345,7 +365,9 @@ async def archive_episode(
 )
 async def stream_segment_audio(
     segment_id: int,
-    session: AsyncSession = Depends(get_db)
+    session: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    _: User = Depends(require_segment_viewer)
 ):
     """Stream segment audio file."""
     service = SegmentService(session)
@@ -363,6 +385,6 @@ async def stream_segment_audio(
             }
         )
     except ValueError as e:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
     except FileNotFoundError as e:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
