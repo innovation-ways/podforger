@@ -71,7 +71,15 @@ class TestArticleSelectionService:
         db_session.add(source)
         await db_session.flush()
 
-        # High relevance, recent articles (should be selected)
+        # High relevance, recent articles with diverse topics (should be selected)
+        reasoning_snippets = [
+            "Article discusses AI and Cloud technologies",
+            "Article discusses AI and machine learning advances",
+            "Article discusses Security and privacy concerns",
+            "Article discusses Cloud infrastructure and DevOps",
+            "Article discusses Security threats and mitigation"
+        ]
+
         for i in range(5):
             article = RSSArticle(
                 source_id=source.rss_id,
@@ -88,7 +96,7 @@ class TestArticleSelectionService:
                 podcast_id=podcast.podcast_id,
                 is_relevant=True,
                 confidence_score=90 + i,
-                reasoning_snippet="Article discusses AI and Cloud technologies",
+                reasoning_snippet=reasoning_snippets[i],
                 status="completed"
             )
             db_session.add(classification)
