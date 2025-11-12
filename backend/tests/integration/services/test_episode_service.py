@@ -27,7 +27,8 @@ class TestEpisodeServiceIntegration:
         user = User(
             email="episode_test@example.com",
             hashed_password=hash_password("TestPass123!"),
-            full_name="Episode Test User",
+            first_name="Episode Test",
+            last_name="User",
             is_active=True,
             is_verified=True
         )

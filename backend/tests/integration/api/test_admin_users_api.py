@@ -38,7 +38,8 @@ class TestAdminUsersListEndpoint:
             user = User(
                 email=f"test{i}@example.com",
                 hashed_password="hashed_password_here",
-                full_name=f"Test User {i}",
+                first_name="Test",
+                last_name=f"User{i}",
                 role="user",
                 is_active=True,
                 is_verified=True,
@@ -71,7 +72,8 @@ class TestAdminUsersListEndpoint:
         user = User(
             email="podcaster@example.com",
             hashed_password="hashed_password_here",
-            full_name="Podcaster User",
+            first_name="Podcaster",
+            last_name="User",
             role="user",
             is_active=True,
             is_verified=True,
@@ -119,7 +121,8 @@ class TestAdminUsersListEndpoint:
             user = User(
                 email=f"roletest{i}@example.com",
                 hashed_password="hashed_password_here",
-                full_name=f"Role Test User {i}",
+                first_name="Role",
+                last_name=f"TestUser{i}",
                 role="admin" if i == 0 else "user",
                 is_active=True,
                 is_verified=True,
@@ -150,7 +153,8 @@ class TestAdminUsersListEndpoint:
             user = User(
                 email=f"statustest{i}@example.com",
                 hashed_password="hashed_password_here",
-                full_name=f"Status Test User {i}",
+                first_name="Status",
+                last_name=f"TestUser{i}",
                 role="user",
                 is_active=i < 2,  # Only first 2 are active
                 is_verified=True,
@@ -182,7 +186,8 @@ class TestAdminUsersListEndpoint:
         user = User(
             email="searchable.user@example.com",
             hashed_password="hashed_password_here",
-            full_name="Searchable User Name",
+            first_name="Searchable",
+            last_name="UserName",
             role="user",
             is_active=True,
             is_verified=True,
@@ -231,7 +236,8 @@ class TestAdminUsersGetEndpoint:
         user = User(
             email="gettest@example.com",
             hashed_password="hashed_password_here",
-            full_name="Get Test User",
+            first_name="Get",
+            last_name="TestUser",
             role="user",
             is_active=True,
             is_verified=True,
@@ -317,7 +323,8 @@ class TestAdminUsersCreateEndpoint:
         user = User(
             email="duplicate@example.com",
             hashed_password="hashed_password_here",
-            full_name="First User",
+            first_name="First",
+            last_name="User",
             role="user",
             is_active=True,
             is_verified=True,
@@ -357,7 +364,8 @@ class TestAdminUsersUpdateEndpoint:
         user = User(
             email="updatetest@example.com",
             hashed_password="hashed_password_here",
-            full_name="Original Name",
+            first_name="Original",
+            last_name="Name",
             role="user",
             is_active=True,
             is_verified=True,
@@ -379,7 +387,8 @@ class TestAdminUsersUpdateEndpoint:
 
         # Verify in database
         await session.refresh(user)
-        assert user.full_name == "Updated Name"
+        assert user.first_name == "Updated"
+        assert user.last_name == "Name"
 
     @pytest.mark.asyncio
     async def test_update_user_role(
@@ -393,7 +402,8 @@ class TestAdminUsersUpdateEndpoint:
         user = User(
             email="roleupdate@example.com",
             hashed_password="hashed_password_here",
-            full_name="Role Update User",
+            first_name="Role",
+            last_name="UpdateUser",
             role="user",
             is_active=True,
             is_verified=True,
@@ -429,7 +439,8 @@ class TestAdminUsersUpdateEndpoint:
         user = User(
             email="statusupdate@example.com",
             hashed_password="hashed_password_here",
-            full_name="Status Update User",
+            first_name="Status",
+            last_name="UpdateUser",
             role="user",
             is_active=True,
             is_verified=True,
@@ -484,7 +495,8 @@ class TestAdminUsersDeleteEndpoint:
         user = User(
             email="deletetest@example.com",
             hashed_password="hashed_password_here",
-            full_name="Delete Test User",
+            first_name="Delete",
+            last_name="TestUser",
             role="user",
             is_active=True,
             is_verified=True,
@@ -559,7 +571,8 @@ class TestAdminUsersBulkDeleteEndpoint:
             user = User(
                 email=f"bulkdelete{i}@example.com",
                 hashed_password="hashed_password_here",
-                full_name=f"Bulk Delete User {i}",
+                first_name="Bulk",
+                last_name=f"DeleteUser{i}",
                 role="user",
                 is_active=True,
                 is_verified=True,
@@ -601,7 +614,8 @@ class TestAdminUsersBulkDeleteEndpoint:
         user = User(
             email="bulkdelete.other@example.com",
             hashed_password="hashed_password_here",
-            full_name="Other User",
+            first_name="Other",
+            last_name="User",
             role="user",
             is_active=True,
             is_verified=True,
@@ -646,7 +660,8 @@ class TestAdminUsersBulkUpdateEndpoint:
             user = User(
                 email=f"bulkactivate{i}@example.com",
                 hashed_password="hashed_password_here",
-                full_name=f"Bulk Activate User {i}",
+                first_name="Bulk",
+                last_name=f"ActivateUser{i}",
                 role="user",
                 is_active=False,  # Start as inactive
                 is_verified=True,
@@ -690,7 +705,8 @@ class TestAdminUsersBulkUpdateEndpoint:
             user = User(
                 email=f"bulkdeactivate{i}@example.com",
                 hashed_password="hashed_password_here",
-                full_name=f"Bulk Deactivate User {i}",
+                first_name="Bulk",
+                last_name=f"DeactivateUser{i}",
                 role="user",
                 is_active=True,  # Start as active
                 is_verified=True,
@@ -733,7 +749,8 @@ class TestAdminUsersBulkUpdateEndpoint:
             user = User(
                 email=f"bulkrole{i}@example.com",
                 hashed_password="hashed_password_here",
-                full_name=f"Bulk Role User {i}",
+                first_name="Bulk",
+                last_name=f"RoleUser{i}",
                 role="user",
                 is_active=True,
                 is_verified=True,

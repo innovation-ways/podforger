@@ -285,7 +285,9 @@ async def test_update_user_success(client_admin: AsyncClient, session: AsyncSess
 
     # Verify changes in database
     await session.refresh(regular_user)
-    assert regular_user.full_name == "Updated Name"
+    # full_name is a computed property from first_name and last_name
+    assert regular_user.first_name == "Updated"
+    assert regular_user.last_name == "Name"
     assert regular_user.role == "admin"
     assert regular_user.is_active is False
 

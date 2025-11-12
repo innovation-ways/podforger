@@ -298,7 +298,8 @@ class TestPodcastOwnership:
         other_user = User(
             email="other@example.com",
             hashed_password=hash_password("OtherPass123!"),
-            full_name="Other User",
+            first_name="Other",
+            last_name="User",
             is_active=True,
             is_verified=True
         )
@@ -327,7 +328,8 @@ class TestPodcastOwnership:
         editor_user = User(
             email="editor@example.com",
             hashed_password=hash_password("EditorPass123!"),
-            full_name="Editor User",
+            first_name="Editor",
+            last_name="User",
             is_active=True,
             is_verified=True
         )
@@ -375,7 +377,8 @@ class TestPodcastOwnership:
         viewer_user = User(
             email="viewer@example.com",
             hashed_password=hash_password("ViewerPass123!"),
-            full_name="Viewer User",
+            first_name="Viewer",
+            last_name="User",
             is_active=True,
             is_verified=True
         )
@@ -434,7 +437,8 @@ class TestPodcastOwnership:
         editor_user = User(
             email="editor@example.com",
             hashed_password=hash_password("EditorPass123!"),
-            full_name="Editor User",
+            first_name="Editor",
+            last_name="User",
             is_active=True,
             is_verified=True
         )

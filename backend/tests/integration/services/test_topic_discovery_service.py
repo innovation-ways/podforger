@@ -361,7 +361,8 @@ class TestTopicDiscoveryService:
         user = User(
             email="test@example.com",
             hashed_password=hash_password("Test123!"),
-            full_name="Test User",
+            first_name="Test",
+            last_name="User",
             is_active=True,
             is_verified=True
         )

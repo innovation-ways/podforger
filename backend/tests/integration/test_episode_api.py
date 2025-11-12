@@ -28,7 +28,8 @@ async def authenticated_user(db_session: AsyncSession) -> User:
     user = User(
         email="api-test@example.com",
         hashed_password="hashed_password",
-        full_name="API Test User",
+        first_name="API Test",
+        last_name="User",
         is_active=True,
         is_verified=True,
     )

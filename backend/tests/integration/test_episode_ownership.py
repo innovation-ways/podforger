@@ -21,7 +21,8 @@ async def test_user(db_session: AsyncSession) -> User:
     user = User(
         email="test@example.com",
         hashed_password="hashed_password",
-        full_name="Test User",
+        first_name="Test",
+        last_name="User",
         is_active=True,
         is_verified=True,
     )
@@ -37,7 +38,8 @@ async def other_user(db_session: AsyncSession) -> User:
     user = User(
         email="other@example.com",
         hashed_password="hashed_password",
-        full_name="Other User",
+        first_name="Other",
+        last_name="User",
         is_active=True,
         is_verified=True,
     )

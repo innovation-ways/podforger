@@ -278,7 +278,8 @@ class TestPodcastCollaboration:
         editor_user = User(
             email="editor@example.com",
             hashed_password=hash_password("EditorPass123!"),
-            full_name="Editor User",
+            first_name="Editor",
+            last_name="User",
             is_active=True,
             is_verified=True
         )
@@ -329,7 +330,8 @@ class TestPodcastCollaboration:
         editor_user = User(
             email="editor@example.com",
             hashed_password=hash_password("EditorPass123!"),
-            full_name="Editor User",
+            first_name="Editor",
+            last_name="User",
             is_active=True,
             is_verified=True
         )
