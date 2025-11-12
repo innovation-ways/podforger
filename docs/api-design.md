@@ -1,17 +1,18 @@
 # PodForger API Design Specification
 
-**Last Updated**: 2025-11-11
+**Last Updated**: 2025-11-12
 **Status**: ✅ Implementation Complete - Phase 1 (100% + EXCEEDS EXPECTATIONS)
-**Implemented Endpoints**: 201 (far exceeding original design specifications)
+**Implemented Endpoints**: 212 (201 + 11 F058 endpoints)
 **Phase**: Phase 1 Complete - Backend Implementation
 **API Version**: v1
 
 **Implementation Summary**:
-- 🎯 **201 API Endpoints** across 38 service classes
+- 🎯 **212 API Endpoints** across 38 service classes
 - ✅ All core CRUD operations implemented
 - ✅ Advanced features: Async TTS (DD-16), Multi-LLM, Analytics
 - ✅ Admin endpoints with filtering, pagination, analytics
 - ✅ Podcast Creation Wizard (DD-F004) - 13 endpoints
+- ✅ Enhanced Podcast View (F058) - 11 endpoints
 - ✅ User and Admin dashboards fully supported
 - 📚 Live API docs available at `/docs` (OpenAPI/Swagger UI)
 
@@ -78,13 +79,14 @@
 
 ### Implemented Endpoint Summary
 
-**Total**: 197 endpoints across 15+ resource categories
+**Total**: 212 endpoints across 16+ resource categories
 
 | Category | Endpoints | Description | Status |
 |----------|-----------|-------------|--------|
 | **Authentication** | 8 | Registration, login, logout, password reset, email verification | ✅ Complete |
 | **User Management** | 12 | User CRUD, profile, preferences, roles, permissions | ✅ Complete |
 | **Podcasts** | 28 | CRUD, wizard (DD-F004), scheduling, publishing, analytics | ✅ Complete |
+| **F058: Enhanced Podcast View** | 11 | Enhanced detail, cover upload, voice samples, episode metadata, sharing, soft delete | ✅ Complete |
 | **Episodes** | 24 | CRUD, generation, status tracking, audio management | ✅ Complete |
 | **Casters** | 18 | CRUD, references, avatars, voice samples, personality traits | ✅ Complete |
 | **RSS Sources** | 16 | CRUD, feed fetching, article extraction, classification | ✅ Complete |
@@ -590,6 +592,324 @@ Authorization: Bearer <access_token>
 ```
 
 **Response** (204): No content
+
+---
+
+### F058: Enhanced Podcast View
+
+**Feature**: F058 Backend - Enhanced Podcast View API
+**Status**: ✅ Implemented (2025-11-12)
+**Endpoints**: 11 endpoints for enhanced podcast management, episode metadata, sharing, and media streaming
+
+#### Enhanced Podcast Detail
+
+**GET** `/podcasts/{podcast_id}` (Enhanced version)
+
+Get podcast with all relationships loaded (casters, content areas, schedule, episode stats).
+
+**Headers**:
+```
+Authorization: Bearer <access_token>
+```
+
+**Response** (200):
+```json
+{
+  "podcast_id": 123,
+  "title": "Tech News Daily",
+  "description": "Daily technology news and analysis",
+  "language_code": "en",
+  "cover_image_url": "/api/v1/podcasts/123/cover",
+  "is_active": true,
+  "schedule": {
+    "frequency": "weekly",
+    "day_of_week": 0,
+    "time_of_day": "09:00"
+  },
+  "casters": [
+    {
+      "caster_id": 1,
+      "caster_name": "Alex Johnson",
+      "caster_bio": "Tech enthusiast",
+      "personality_traits": ["enthusiastic", "knowledgeable"],
+      "expertise_areas": ["AI", "Software Development"],
+      "voice_sample_url": "/api/v1/casters/1/voice-sample"
+    }
+  ],
+  "content_areas": [
+    {
+      "content_area_id": 1,
+      "name": "Technology",
+      "slug": "technology",
+      "icon_name": "🔬"
+    }
+  ],
+  "episode_stats": {
+    "total": 42,
+    "completed": 40,
+    "failed": 2
+  }
+}
+```
+
+#### Update Podcast (Enhanced)
+
+**PUT** `/podcasts/{podcast_id}` (Enhanced version)
+
+Update podcast configuration including schedule and content areas.
+
+**Headers**:
+```
+Authorization: Bearer <access_token>
+```
+
+**Request Body**:
+```json
+{
+  "title": "Tech News Daily - Updated",
+  "description": "Updated description",
+  "schedule": {
+    "frequency": "daily",
+    "time_of_day": "08:00"
+  },
+  "caster_ids": [1, 2, 3],
+  "content_area_ids": [1, 3, 5]
+}
+```
+
+**Validation**:
+- Max 5 content areas
+- Schedule validation by frequency type
+- All caster/content area IDs must exist
+
+**Response** (200):
+```json
+{
+  "podcast_id": 123,
+  "title": "Tech News Daily - Updated",
+  "updated_date": "2025-11-12T10:30:00Z",
+  "message": "Podcast updated successfully"
+}
+```
+
+#### Upload Cover Image
+
+**POST** `/podcasts/{podcast_id}/cover`
+
+Upload and optionally crop podcast cover image.
+
+**Headers**:
+```
+Authorization: Bearer <access_token>
+Content-Type: multipart/form-data
+```
+
+**Request Body** (multipart/form-data):
+- `file`: Image file (JPEG, PNG, WebP)
+- `crop_x`: Crop X coordinate (optional)
+- `crop_y`: Crop Y coordinate (optional)
+- `crop_width`: Crop width (optional)
+- `crop_height`: Crop height (optional)
+
+**Validation**:
+- File types: image/jpeg, image/png, image/webp
+- Max size: 4MB
+- Min dimensions: 400x400
+- Crop bounds must be within image
+
+**Response** (201):
+```json
+{
+  "podcast_id": 123,
+  "cover_image_url": "/api/v1/podcasts/123/cover?v=1731321000",
+  "message": "Cover image uploaded successfully"
+}
+```
+
+#### Get Cover Image
+
+**GET** `/podcasts/{podcast_id}/cover`
+
+Stream podcast cover image.
+
+**Response** (200):
+- Content-Type: image/jpeg, image/png, or image/webp
+- Cache-Control: public, max-age=86400 (24 hours)
+- Binary image data
+
+**Response** (404): Podcast or cover image not found
+
+#### Get Caster Voice Sample
+
+**GET** `/casters/{caster_id}/voice-sample`
+
+Stream caster voice sample with fallback to caster_ref.
+
+**Fallback Logic**:
+1. Check caster.caster_ref_id
+2. Load caster_ref.voice_sample (BYTEA)
+3. Stream with appropriate content-type
+
+**Response** (200):
+- Content-Type: audio/wav, audio/mpeg, etc.
+- Content-Disposition: inline
+- Cache-Control: public, max-age=3600 (1 hour)
+- Binary audio data
+
+**Response** (404): Caster not found or no voice sample available
+
+#### Get Episode Segments
+
+**GET** `/episodes/{episode_id}/segments`
+
+Get all segments for an episode with audio paths.
+
+**Headers**:
+```
+Authorization: Bearer <access_token>
+```
+
+**Response** (200):
+```json
+[
+  {
+    "segment_id": 1001,
+    "segment_order": 1,
+    "segment_type": "intro",
+    "script_text": "Welcome to Tech News Daily...",
+    "audio_file_path": "/output/episodes/456/segment_1001.wav",
+    "audio_duration_seconds": 30
+  },
+  {
+    "segment_id": 1002,
+    "segment_order": 2,
+    "segment_type": "topic",
+    "script_text": "Today's first story...",
+    "audio_file_path": "/output/episodes/456/segment_1002.wav",
+    "audio_duration_seconds": 210
+  }
+]
+```
+
+#### Stream Segment Audio
+
+**GET** `/segments/{segment_id}/audio`
+
+Stream individual segment audio file.
+
+**Response** (200):
+- Content-Type: audio/mpeg, audio/wav, etc. (from file extension)
+- Content-Disposition: inline
+- Accept-Ranges: bytes
+- Cache-Control: public, max-age=3600 (1 hour)
+- Binary audio data
+
+**Response** (404): Segment or audio file not found
+
+#### Update Episode Metadata
+
+**PATCH** `/episodes/{episode_id}/metadata`
+
+Update episode title and/or description.
+
+**Headers**:
+```
+Authorization: Bearer <access_token>
+```
+
+**Request Body**:
+```json
+{
+  "title": "New Episode Title",
+  "description": "Updated description"
+}
+```
+
+**Validation**:
+- Either field optional (partial update)
+- Title max length: 200 characters
+
+**Response** (200):
+```json
+{
+  "episode_id": 456,
+  "title": "New Episode Title",
+  "description": "Updated description",
+  "updated_date": "2025-11-12T10:45:00Z",
+  "message": "Episode metadata updated successfully"
+}
+```
+
+#### Generate Episode Share Token
+
+**POST** `/episodes/{episode_id}/share`
+
+Generate JWT token for episode sharing.
+
+**Headers**:
+```
+Authorization: Bearer <access_token>
+```
+
+**Query Parameters**:
+- `expires_hours` (integer, optional): Token expiry in hours (default: 72)
+
+**Response** (200):
+```json
+{
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "expires_hours": 72
+}
+```
+
+**JWT Payload**:
+```json
+{
+  "episode_id": 123,
+  "type": "episode_share",
+  "exp": 1731446400
+}
+```
+
+#### Archive Podcast (Soft Delete)
+
+**DELETE** `/podcasts/{podcast_id}`
+
+Soft delete (archive) a podcast.
+
+**Headers**:
+```
+Authorization: Bearer <access_token>
+```
+
+**Behavior**:
+- Sets `is_active = false`
+- Preserves all data (episodes, audio files)
+- Can be restored by setting `is_active = true`
+
+**Response** (204): No Content
+
+**Response** (404): Podcast not found
+
+#### Archive Episode (Soft Delete)
+
+**DELETE** `/episodes/{episode_id}`
+
+Soft delete (archive) an episode.
+
+**Headers**:
+```
+Authorization: Bearer <access_token>
+```
+
+**Behavior**:
+- Sets `is_active = false`
+- Sets `archived_at = now()`
+- Preserves audio files and segments
+
+**Response** (204): No Content
+
+**Response** (404): Episode not found
 
 ---
 
