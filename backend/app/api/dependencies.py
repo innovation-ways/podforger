@@ -2,7 +2,8 @@
 API dependencies for authentication and authorization.
 """
 
-from typing import Callable
+from collections.abc import Callable
+
 from fastapi import Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -149,3 +150,239 @@ def require_podcast_role(required_role: str) -> Callable:
 require_podcast_owner = require_podcast_role("owner")
 require_podcast_editor = require_podcast_role("editor")
 require_podcast_viewer = require_podcast_role("viewer")
+
+
+async def check_episode_access(
+    episode_id: int,
+    required_role: str,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> User:
+    """
+    Check if user has required role for an episode (via podcast ownership).
+
+    Args:
+        episode_id: Episode ID to check access for
+        required_role: Minimum required role (owner, editor, viewer)
+        user: Current authenticated user
+        db: Database session
+
+    Returns:
+        User object if access is granted
+
+    Raises:
+        HTTPException: 403 if insufficient permissions, 404 if no access
+    """
+    from sqlalchemy import select
+
+    from app.models.episode import Episode
+
+    # Superusers always have access
+    if user.is_superuser:
+        return user
+
+    # Get episode to find podcast_id
+    result = await db.execute(
+        select(Episode).where(Episode.episode_id == episode_id)
+    )
+    episode = result.scalar_one_or_none()
+
+    if not episode:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Episode {episode_id} not found",
+        )
+
+    # Check podcast access
+    return await check_podcast_access(episode.podcast_id, required_role, user, db)
+
+
+async def check_caster_access(
+    caster_id: int,
+    required_role: str,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> User:
+    """
+    Check if user has required role for a caster (via podcast ownership).
+
+    Args:
+        caster_id: Caster ID to check access for
+        required_role: Minimum required role (owner, editor, viewer)
+        user: Current authenticated user
+        db: Database session
+
+    Returns:
+        User object if access is granted
+
+    Raises:
+        HTTPException: 403 if insufficient permissions, 404 if no access
+    """
+    from sqlalchemy import select
+
+    from app.models.caster import Caster
+
+    # Superusers always have access
+    if user.is_superuser:
+        return user
+
+    # Get caster to find podcast_id
+    result = await db.execute(
+        select(Caster).where(Caster.caster_id == caster_id)
+    )
+    caster = result.scalar_one_or_none()
+
+    if not caster:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Caster {caster_id} not found",
+        )
+
+    # Check podcast access
+    return await check_podcast_access(caster.podcast_id, required_role, user, db)
+
+
+async def check_segment_access(
+    segment_id: int,
+    required_role: str,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> User:
+    """
+    Check if user has required role for a segment (via episode → podcast ownership).
+
+    Args:
+        segment_id: Segment ID to check access for
+        required_role: Minimum required role (owner, editor, viewer)
+        user: Current authenticated user
+        db: Database session
+
+    Returns:
+        User object if access is granted
+
+    Raises:
+        HTTPException: 403 if insufficient permissions, 404 if no access
+    """
+    from sqlalchemy import select
+
+    from app.models.episode import Episode
+    from app.models.episode_segment import EpisodeSegment
+
+    # Superusers always have access
+    if user.is_superuser:
+        return user
+
+    # Get segment to find episode_id
+    result = await db.execute(
+        select(EpisodeSegment).where(EpisodeSegment.segment_id == segment_id)
+    )
+    segment = result.scalar_one_or_none()
+
+    if not segment:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Segment {segment_id} not found",
+        )
+
+    # Get episode to find podcast_id
+    result = await db.execute(
+        select(Episode).where(Episode.episode_id == segment.episode_id)
+    )
+    episode = result.scalar_one_or_none()
+
+    if not episode:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Episode for segment {segment_id} not found",
+        )
+
+    # Check podcast access
+    return await check_podcast_access(episode.podcast_id, required_role, user, db)
+
+
+def require_episode_role(required_role: str) -> Callable:
+    """
+    Dependency factory for episode-specific RBAC (via podcast ownership).
+
+    Args:
+        required_role: Required role level (owner, editor, viewer)
+
+    Returns:
+        Dependency function that checks episode access
+
+    Example:
+        @router.delete("/episodes/{episode_id}", dependencies=[Depends(require_episode_role("owner"))])
+    """
+
+    async def check_access(
+        episode_id: int,
+        user: User = Depends(get_current_user),
+        db: AsyncSession = Depends(get_db),
+    ) -> User:
+        return await check_episode_access(episode_id, required_role, user, db)
+
+    return check_access
+
+
+def require_caster_role(required_role: str) -> Callable:
+    """
+    Dependency factory for caster-specific RBAC (via podcast ownership).
+
+    Args:
+        required_role: Required role level (owner, editor, viewer)
+
+    Returns:
+        Dependency function that checks caster access
+
+    Example:
+        @router.get("/casters/{caster_id}/voice-sample", dependencies=[Depends(require_caster_role("viewer"))])
+    """
+
+    async def check_access(
+        caster_id: int,
+        user: User = Depends(get_current_user),
+        db: AsyncSession = Depends(get_db),
+    ) -> User:
+        return await check_caster_access(caster_id, required_role, user, db)
+
+    return check_access
+
+
+def require_segment_role(required_role: str) -> Callable:
+    """
+    Dependency factory for segment-specific RBAC (via episode → podcast ownership).
+
+    Args:
+        required_role: Required role level (owner, editor, viewer)
+
+    Returns:
+        Dependency function that checks segment access
+
+    Example:
+        @router.get("/segments/{segment_id}/audio", dependencies=[Depends(require_segment_role("viewer"))])
+    """
+
+    async def check_access(
+        segment_id: int,
+        user: User = Depends(get_current_user),
+        db: AsyncSession = Depends(get_db),
+    ) -> User:
+        return await check_segment_access(segment_id, required_role, user, db)
+
+    return check_access
+
+
+# Convenience dependencies for episode access
+require_episode_owner = require_episode_role("owner")
+require_episode_editor = require_episode_role("editor")
+require_episode_viewer = require_episode_role("viewer")
+
+# Convenience dependencies for caster access
+require_caster_owner = require_caster_role("owner")
+require_caster_editor = require_caster_role("editor")
+require_caster_viewer = require_caster_role("viewer")
+
+# Convenience dependencies for segment access
+require_segment_owner = require_segment_role("owner")
+require_segment_editor = require_segment_role("editor")
+require_segment_viewer = require_segment_role("viewer")
