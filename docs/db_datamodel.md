@@ -2,8 +2,8 @@
 
 **Purpose**: Central source of truth for all database objects in the PodForger system.
 
-**Last Updated**: 2025-11-08
-**Status**: ✅ Aligned with Alembic migrations (revision: ddf007_phase3_provider_config - DD-F007 TTS Enhancement Phases 1-3)
+**Last Updated**: 2025-11-12
+**Status**: ✅ Aligned with Alembic migrations (revision: 2025_11_12_0000_f058_add_episode_soft_delete - F058 Episode Soft Delete)
 
 **Table Count**: 43 tables (excluding alembic_version) across 7 categories:
 - Core Platform: 8 tables (podcasts, casters, casters_ref, content_areas, podcast_content_areas, content_area_rss_sources, scheduled_episodes, scheduled_tasks)
@@ -319,10 +319,13 @@
 | completed_date         | TIMESTAMP WITH TIME ZONE | YES      | NULL              | Completion timestamp          |
 | published_date         | TIMESTAMP WITH TIME ZONE | YES      | NULL              | Publication timestamp         |
 | updated_at             | TIMESTAMP WITH TIME ZONE | NO       | now()             | Last update timestamp         |
+| is_active              | BOOLEAN                  | NO       | true              | Soft delete flag (F058)       |
+| archived_at            | TIMESTAMP WITH TIME ZONE | YES      | NULL              | Soft delete timestamp (F058)  |
 
 **Indexes**:
 - PRIMARY KEY: `pk_episodes` on (episode_id)
 - UNIQUE: `uq_podcast_episode_number` on (podcast_id, episode_number)
+- INDEX: `idx_episodes_is_active` on (is_active) -- F058: Efficient filtering of active episodes
 
 **Constraints**:
 - CHECK: `ck_episodes_ck_episode_status` - status IN ('pending', 'script_generation', 'audio_generation', 'completed', 'failed', 'generating_content', 'generating_topics', 'writing_script', 'generating_audio', 'processing_audio', 'concatenating_audio')

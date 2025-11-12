@@ -98,9 +98,14 @@ This feature uses existing database tables (no schema changes required):
 
 ### Analysis Result
 
-**No database schema changes required.** All necessary fields exist in current schema:
+**Update (2025-11-12)**: A database migration was required for episode soft delete functionality. The initial analysis assumed the `episodes` table had `is_active` and `archived_at` columns, but these were only present in the `podcasts` table. A migration was created to add these fields to the `episodes` table for consistency.
 
-**Existing Fields Used**:
+**Migration Created**: `2025_11_12_0000_f058_add_episode_soft_delete.py`
+- Added `is_active` column (BOOLEAN, default: true)
+- Added `archived_at` column (TIMESTAMP WITH TIME ZONE, nullable)
+- Added `idx_episodes_is_active` index for efficient filtering
+
+**Existing Fields Used** (No additional migration needed):
 
 ```sql
 -- podcasts table
@@ -141,13 +146,20 @@ WHERE config_key = 'max_content_areas';
 
 ### Database Migration
 
-**No Alembic migration required** for this feature.
+**Alembic Migration**: `2025_11_12_0000_f058_add_episode_soft_delete.py`
+
+**Changes**:
+- ✅ Added `is_active` column to `episodes` table
+- ✅ Added `archived_at` column to `episodes` table
+- ✅ Created `idx_episodes_is_active` index for efficient filtering
+
+**Rationale**: Episode soft delete requires these fields to maintain consistency with the existing podcasts table soft delete pattern. The migration enables data preservation and audit tracking for archived episodes.
 
 **Verification**:
-- ✅ All required fields exist
+- ✅ Migration created and documented
+- ✅ All other required fields exist
 - ✅ No new tables needed
-- ✅ No new columns needed
-- ✅ Soft delete uses existing `is_active` fields
+- ✅ Soft delete pattern consistent across podcasts and episodes
 
 ---
 
