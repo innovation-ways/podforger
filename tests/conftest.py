@@ -584,9 +584,10 @@ async def caster_references(test_db: AsyncSession, content_areas):
 
     casters = [
         CasterRef(
+            content_area_slug="technology",  # FIXED: Added required FK field
             caster_name="Alex",
             caster_bio="Tech enthusiast and host",
-            personality_traits=["friendly", "knowledgeable"],
+            personality_traits="Friendly and knowledgeable with expertise in technology",  # FIXED: Changed from list to string
             expertise_areas=["technology", "software"],
             voice_filename="voice_alex.wav",
             voice_sample_content_type="audio/wav",
@@ -596,9 +597,10 @@ async def caster_references(test_db: AsyncSession, content_areas):
             avatar_content_type="image/png"
         ),
         CasterRef(
+            content_area_slug="business",  # FIXED: Added required FK field
             caster_name="Sam",
             caster_bio="Business analyst and commentator",
-            personality_traits=["professional", "analytical"],
+            personality_traits="Professional and analytical with business acumen",  # FIXED: Changed from list to string
             expertise_areas=["business", "finance"],
             voice_filename="voice_sam.wav",
             voice_sample_content_type="audio/wav",
