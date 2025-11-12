@@ -19,14 +19,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-
-export interface ContentArea {
-  content_area_id: number;
-  name: string;
-  slug: string;
-  icon_name: string;
-  description?: string;
-}
+import type { ContentArea } from '@/lib/types/wizard';
 
 interface ContentAreaChipSelectorProps {
   allContentAreas: ContentArea[];
@@ -46,9 +39,9 @@ export function ContentAreaChipSelector({
   const [hoveredChip, setHoveredChip] = useState<number | null>(null);
 
   // Split into selected and available
-  const selectedAreas = allContentAreas.filter((area) => selectedIds.includes(area.content_area_id));
+  const selectedAreas = allContentAreas.filter((area) => selectedIds.includes(area.contentAreaId));
   const availableAreas = allContentAreas.filter(
-    (area) => !selectedIds.includes(area.content_area_id)
+    (area) => !selectedIds.includes(area.contentAreaId)
   );
 
   // Check if max reached
@@ -85,7 +78,7 @@ export function ContentAreaChipSelector({
           <div className="flex flex-wrap gap-2">
             {selectedAreas.map((area) => (
               <SelectedChip
-                key={area.content_area_id}
+                key={area.contentAreaId}
                 area={area}
                 onRemove={handleRemove}
                 disabled={disabled}
@@ -110,11 +103,11 @@ export function ContentAreaChipSelector({
             const isDisabled = isMaxReached;
 
             return (
-              <TooltipProvider key={area.content_area_id}>
+              <TooltipProvider key={area.contentAreaId}>
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <div
-                      onMouseEnter={() => setHoveredChip(area.content_area_id)}
+                      onMouseEnter={() => setHoveredChip(area.contentAreaId)}
                       onMouseLeave={() => setHoveredChip(null)}
                     >
                       <AvailableChip
@@ -124,7 +117,7 @@ export function ContentAreaChipSelector({
                       />
                     </div>
                   </TooltipTrigger>
-                  {isDisabled && hoveredChip === area.content_area_id && (
+                  {isDisabled && hoveredChip === area.contentAreaId && (
                     <TooltipContent>
                       <p className="text-xs">Maximum {maxAreas} content areas allowed</p>
                     </TooltipContent>
@@ -177,13 +170,13 @@ function SelectedChip({
       aria-label={`${area.name} - Selected`}
       disabled={disabled}
     >
-      <span className="mr-2 text-base">{area.icon_name}</span>
+      <span className="mr-2 text-base">{area.iconName || '📁'}</span>
       <span className="text-sm font-medium">{area.name}</span>
       <button
         type="button"
         onClick={(e) => {
           e.stopPropagation();
-          onRemove(area.content_area_id);
+          onRemove(area.contentAreaId);
         }}
         className="absolute right-1 top-1/2 -translate-y-1/2 p-0.5 hover:bg-primary-200 dark:hover:bg-primary-800 rounded"
         aria-label={`Remove ${area.name}`}
@@ -212,7 +205,7 @@ function AvailableChip({
       type="button"
       variant="outline"
       size="sm"
-      onClick={() => onClick(area.content_area_id)}
+      onClick={() => onClick(area.contentAreaId)}
       className={cn(
         'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700',
         disabled && 'opacity-50 cursor-not-allowed'
@@ -220,7 +213,7 @@ function AvailableChip({
       aria-label={`Add ${area.name}`}
       disabled={disabled}
     >
-      <span className="mr-2 text-base">{area.icon_name}</span>
+      <span className="mr-2 text-base">{area.iconName || '📁'}</span>
       <span className="text-sm font-medium">{area.name}</span>
     </Button>
   );
