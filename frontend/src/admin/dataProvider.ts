@@ -48,6 +48,8 @@ const idFieldMap: Record<string, string> = {
   'episodes': 'episode_id',
   'users': 'user_id',
   'llm-configs': 'llm_config_id',
+  'task-queue': 'task_id',
+  'scheduled-tasks': 'schedule_id',
 };
 
 // Helper function to add 'id' field based on resource type

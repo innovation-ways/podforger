@@ -66,7 +66,7 @@ router = APIRouter(
 # ============================================================================
 
 
-@router.get("/task-queue", response_model=TaskQueueListResponse)
+@router.get("/task-queue", response_model=TaskQueueListResponse, response_model_by_alias=False)
 async def list_tasks(
     page: int = Query(1, ge=1),
     page_size: int = Query(25, ge=1, le=100),
@@ -137,7 +137,7 @@ async def list_tasks(
             raise
 
 
-@router.get("/task-queue/{task_id}", response_model=dict)
+@router.get("/task-queue/{task_id}", response_model=dict, response_model_by_alias=False)
 async def get_task(
     task_id: int,
     session: AsyncSession = Depends(get_db),
@@ -366,6 +366,7 @@ async def retry_task(
 @router.post(
     "/scheduled-tasks",
     response_model=dict,
+    response_model_by_alias=False,
     status_code=status.HTTP_201_CREATED,
 )
 async def create_scheduled_task(
@@ -443,7 +444,7 @@ async def create_scheduled_task(
             raise
 
 
-@router.get("/scheduled-tasks", response_model=ScheduledTaskListResponse)
+@router.get("/scheduled-tasks", response_model=ScheduledTaskListResponse, response_model_by_alias=False)
 async def list_scheduled_tasks(
     page: int = Query(1, ge=1),
     page_size: int = Query(25, ge=1, le=100),
@@ -494,7 +495,7 @@ async def list_scheduled_tasks(
             raise
 
 
-@router.get("/scheduled-tasks/{schedule_id}", response_model=dict)
+@router.get("/scheduled-tasks/{schedule_id}", response_model=dict, response_model_by_alias=False)
 async def get_scheduled_task(
     schedule_id: int,
     session: AsyncSession = Depends(get_db),
@@ -535,7 +536,7 @@ async def get_scheduled_task(
             raise
 
 
-@router.put("/scheduled-tasks/{schedule_id}", response_model=dict)
+@router.put("/scheduled-tasks/{schedule_id}", response_model=dict, response_model_by_alias=False)
 async def update_scheduled_task(
     schedule_id: int,
     request: ScheduledTaskUpdateRequest,

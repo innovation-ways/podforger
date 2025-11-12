@@ -10,7 +10,7 @@ from datetime import datetime
 from typing import Any
 
 from croniter import croniter
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 # ============================================================================
 # Task Queue Schemas
@@ -44,9 +44,12 @@ class TaskQueueResponse(BaseModel):
     completed_at: datetime | None = None
     created_date: datetime
 
-    class Config:
-        from_attributes = True
-        populate_by_name = True
+    model_config = ConfigDict(
+        from_attributes=True,
+        populate_by_name=True,
+        # Serialize using field names (id, progress_percent) instead of aliases (task_id, progress_percentage)
+        ser_json_by_alias=False
+    )
 
 
 class TaskQueueListResponse(BaseModel):
@@ -141,9 +144,13 @@ class ScheduledTaskResponse(BaseModel):
     created_date: datetime
     updated_date: datetime
 
-    class Config:
-        from_attributes = True
-        populate_by_name = True
+    model_config = ConfigDict(
+        from_attributes=True,
+        populate_by_name=True,
+        # Serialize using field names (id, payload, next_run_at, last_run_at)
+        # instead of aliases (schedule_id, payload_template, next_run, last_run)
+        ser_json_by_alias=False
+    )
 
 
 class ScheduledTaskListResponse(BaseModel):
