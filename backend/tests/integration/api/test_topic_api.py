@@ -40,7 +40,8 @@ class TestTopicAPI:
         other = User(
             email="other@example.com",
             hashed_password=hash_password("Other123!"),
-            full_name="Other User",
+            first_name="Other",
+            last_name="User",
             is_active=True,
             is_verified=True,
         )
