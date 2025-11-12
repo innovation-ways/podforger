@@ -15,7 +15,8 @@ class TestRegistrationAPI:
         response = await client.post("/auth/register", json={
             "email": "newuser@example.com",
             "password": "SecurePass123!",
-            "full_name": "New User"
+            "first_name": "New",
+            "last_name": "User"
         })
 
         assert response.status_code == 201
@@ -29,7 +30,8 @@ class TestRegistrationAPI:
         response = await client.post("/auth/register", json={
             "email": existing_user.email,
             "password": "SecurePass123!",
-            "full_name": "Duplicate User"
+            "first_name": "Duplicate",
+            "last_name": "User"
         })
 
         assert response.status_code == 400
@@ -41,7 +43,8 @@ class TestRegistrationAPI:
         response = await client.post("/auth/register", json={
             "email": "weakpass@example.com",
             "password": "weak",
-            "full_name": "Weak Pass User"
+            "first_name": "Weak Pass",
+            "last_name": "User"
         })
 
         assert response.status_code == 422

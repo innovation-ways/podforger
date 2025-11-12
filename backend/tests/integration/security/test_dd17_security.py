@@ -40,7 +40,7 @@ class TestAuthenticationRequirements:
         """Test profile update requires authentication."""
         response = await client.patch(
             "/api/v1/users/me/profile",
-            json={"full_name": "Hacker"}
+            json={"first_name": "Hacker", "last_name": "User"}
         )
 
         assert response.status_code == 401

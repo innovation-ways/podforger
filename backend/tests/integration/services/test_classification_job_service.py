@@ -43,7 +43,7 @@ class TestClassificationJobService:
                 source_id=1,
                 url=f"https://example.com/article-{i}",
                 title=f"Article {i}",
-                full_content=f"Content {i}",
+                content=f"Content {i}",
             )
             for i in range(1, 6)
         ]
@@ -136,7 +136,14 @@ class TestClassificationJobService:
             is_active=True,
         )
         articles = [
-            RSSArticle(article_id=i, source_id=1, full_content=f"Content {i}")
+            RSSArticle(
+                article_id=i,
+                source_id=1,
+                title=f"Article {i}",
+                url=f"https://example.com/article-{i}",
+                published_date=datetime.now(),
+                content=f"Content {i}"
+            )
             for i in range(1, 4)
         ]
         llm_config = LLMConfiguration(
@@ -204,7 +211,14 @@ class TestClassificationJobService:
             is_active=True,
         )
         articles = [
-            RSSArticle(article_id=i, source_id=1, full_content=f"Content {i}")
+            RSSArticle(
+                article_id=i,
+                source_id=1,
+                title=f"Article {i}",
+                url=f"https://example.com/article-{i}",
+                published_date=datetime.now(),
+                content=f"Content {i}"
+            )
             for i in range(1, 11)
         ]
         llm_config = LLMConfiguration(
@@ -258,7 +272,14 @@ class TestClassificationJobService:
             is_active=True,
         )
         articles = [
-            RSSArticle(article_id=i, source_id=1, full_content=f"Content {i}")
+            RSSArticle(
+                article_id=i,
+                source_id=1,
+                title=f"Article {i}",
+                url=f"https://example.com/article-{i}",
+                published_date=datetime.now(),
+                content=f"Content {i}"
+            )
             for i in range(1, 3)
         ]
         llm_config = LLMConfiguration(
@@ -322,7 +343,14 @@ class TestClassificationJobService:
             is_public=False,
             is_active=True,
         )
-        article = RSSArticle(article_id=1, source_id=1, full_content="Content")
+        article = RSSArticle(
+            article_id=1,
+            source_id=1,
+            title="Test Article",
+            url="https://example.com/test-article",
+            published_date=datetime.now(),
+            content="Content"
+        )
         llm_config = LLMConfiguration(
             llm_config_id=1,
             config_name="Test Config",
