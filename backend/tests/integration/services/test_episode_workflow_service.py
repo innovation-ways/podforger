@@ -420,7 +420,7 @@ class TestGenerateAllScripts:
             return_value=MagicMock(spec=EpisodeSegment, segment_type="news")
         )
         service.script_service.generate_transition_segment = AsyncMock(
-            return_value=MagicMock(spec=EpisodeSegment, segment_type="transition")
+            return_value=MagicMock(spec=EpisodeSegment, segment_type="main_transition")
         )
         service.script_service.generate_topic_segment = AsyncMock(
             return_value=MagicMock(spec=EpisodeSegment, segment_type="topic")

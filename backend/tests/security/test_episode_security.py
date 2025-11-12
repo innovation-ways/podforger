@@ -23,7 +23,8 @@ async def security_test_user(db_session: AsyncSession) -> User:
     user = User(
         email="security@example.com",
         hashed_password="hashed_password",
-        full_name="Security Test User",
+        first_name="Security Test",
+        last_name="User",
         is_active=True,
         is_verified=True,
     )
@@ -39,7 +40,8 @@ async def malicious_user(db_session: AsyncSession) -> User:
     user = User(
         email="malicious@example.com",
         hashed_password="hashed_password",
-        full_name="Malicious User",
+        first_name="Malicious",
+        last_name="User",
         is_active=True,
         is_verified=True,
     )

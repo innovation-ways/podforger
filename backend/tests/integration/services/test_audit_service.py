@@ -39,8 +39,8 @@ async def sample_user_id(test_db_session):
     # Insert test user
     result = await test_db_session.execute(
         text("""
-            INSERT INTO users (email, hashed_password, full_name)
-            VALUES (:email, 'hash123', 'Test User')
+            INSERT INTO users (email, hashed_password, first_name, last_name)
+            VALUES (:email, 'hash123', 'Test', 'User')
             RETURNING user_id
         """),
         {"email": unique_email}
