@@ -653,7 +653,7 @@ async def test_delete_avatar(
 
     # Verify avatar deleted
     await test_db.refresh(regular_user)
-    assert regular_user.avatar is None
+    assert regular_user.avatar_data is None  # FIXED: Use correct attribute name
 
 
 @pytest.mark.integration
