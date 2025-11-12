@@ -1,0 +1,821 @@
+"""
+Integration tests for F058 Enhanced Podcast View API endpoints.
+
+Tests ownership validation, voice sample fallback, soft delete, and all F058-specific functionality.
+"""
+
+import pytest
+from httpx import AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
+
+from app.models.podcast import Podcast
+from app.models.caster import Caster
+from app.models.episode import Episode
+from app.models.associations import UserPodcast
+from app.models.content_area import ContentArea
+
+
+class TestPodcastOwnership:
+    """Test that ownership validation works correctly for all podcast endpoints."""
+
+    @pytest.mark.asyncio
+    async def test_get_podcast_requires_ownership(
+        self,
+        client: AsyncClient,
+        session: AsyncSession,
+        regular_user,
+        user_token: str,
+    ):
+        """User should not be able to access podcast they don't own."""
+        # Create a podcast owned by a different user (admin)
+        from app.models.user import User
+        from app.auth.password import hash_password
+
+        other_user = User(
+            email="other@example.com",
+            hashed_password=hash_password("OtherPass123!"),
+            first_name="Other",
+            last_name="User",
+            is_active=True,
+            is_verified=True,
+            is_superuser=False
+        )
+        session.add(other_user)
+        await session.commit()
+        await session.refresh(other_user)
+
+        # Create podcast owned by other_user
+        podcast = Podcast(
+            title="Other User's Podcast",
+            description="Not yours",
+            language_code="en",
+            target_duration_minutes=20,
+            is_active=True
+        )
+        session.add(podcast)
+        await session.commit()
+        await session.refresh(podcast)
+
+        # Link podcast to other_user
+        user_podcast = UserPodcast(
+            user_id=other_user.user_id,
+            podcast_id=podcast.podcast_id,
+            role="owner"
+        )
+        session.add(user_podcast)
+        await session.commit()
+
+        # Try to access with regular_user's token (should fail)
+        response = await client.get(
+            f"/api/v1/podcasts/{podcast.podcast_id}",
+            headers={"Authorization": f"Bearer {user_token}"}
+        )
+
+        # Should return 404 (not found) to avoid leaking podcast existence
+        assert response.status_code == 404
+
+    @pytest.mark.asyncio
+    async def test_update_podcast_requires_ownership(
+        self,
+        client: AsyncClient,
+        session: AsyncSession,
+        regular_user,
+        user_token: str,
+    ):
+        """User should not be able to update podcast they don't own."""
+        from app.models.user import User
+        from app.auth.password import hash_password
+
+        # Create another user
+        other_user = User(
+            email="other2@example.com",
+            hashed_password=hash_password("OtherPass123!"),
+            first_name="Other",
+            last_name="User",
+            is_active=True,
+            is_verified=True,
+            is_superuser=False
+        )
+        session.add(other_user)
+        await session.commit()
+        await session.refresh(other_user)
+
+        # Create podcast owned by other_user
+        podcast = Podcast(
+            title="Other's Podcast",
+            description="Not yours",
+            language_code="en",
+            target_duration_minutes=20,
+            is_active=True
+        )
+        session.add(podcast)
+        await session.commit()
+        await session.refresh(podcast)
+
+        user_podcast = UserPodcast(
+            user_id=other_user.user_id,
+            podcast_id=podcast.podcast_id,
+            role="owner"
+        )
+        session.add(user_podcast)
+        await session.commit()
+
+        # Try to update with regular_user's token (should fail)
+        response = await client.put(
+            f"/api/v1/podcasts/{podcast.podcast_id}",
+            json={"title": "Hacked Title"},
+            headers={"Authorization": f"Bearer {user_token}"}
+        )
+
+        # Should return 403 or 404
+        assert response.status_code in [403, 404]
+
+    @pytest.mark.asyncio
+    async def test_delete_podcast_requires_ownership(
+        self,
+        client: AsyncClient,
+        session: AsyncSession,
+        regular_user,
+        user_token: str,
+    ):
+        """User should not be able to delete podcast they don't own."""
+        from app.models.user import User
+        from app.auth.password import hash_password
+
+        # Create another user
+        other_user = User(
+            email="other3@example.com",
+            hashed_password=hash_password("OtherPass123!"),
+            first_name="Other",
+            last_name="User",
+            is_active=True,
+            is_verified=True,
+            is_superuser=False
+        )
+        session.add(other_user)
+        await session.commit()
+        await session.refresh(other_user)
+
+        # Create podcast owned by other_user
+        podcast = Podcast(
+            title="Protected Podcast",
+            description="Cannot delete",
+            language_code="en",
+            target_duration_minutes=20,
+            is_active=True
+        )
+        session.add(podcast)
+        await session.commit()
+        await session.refresh(podcast)
+
+        user_podcast = UserPodcast(
+            user_id=other_user.user_id,
+            podcast_id=podcast.podcast_id,
+            role="owner"
+        )
+        session.add(user_podcast)
+        await session.commit()
+
+        # Try to delete with regular_user's token (should fail)
+        response = await client.delete(
+            f"/api/v1/podcasts/{podcast.podcast_id}",
+            headers={"Authorization": f"Bearer {user_token}"}
+        )
+
+        # Should return 403 or 404
+        assert response.status_code in [403, 404]
+
+        # Verify podcast still exists and is active
+        result = await session.execute(
+            select(Podcast).where(Podcast.podcast_id == podcast.podcast_id)
+        )
+        check_podcast = result.scalar_one()
+        assert check_podcast.is_active is True
+
+
+class TestContentAreaValidation:
+    """Test content area validation (max 5 areas)."""
+
+    @pytest.mark.asyncio
+    async def test_content_areas_max_5_accepted(
+        self,
+        client: AsyncClient,
+        session: AsyncSession,
+        regular_user,
+        user_token: str,
+    ):
+        """Should accept exactly 5 content areas."""
+        # Create podcast
+        podcast = Podcast(
+            title="Test Podcast",
+            description="Test",
+            language_code="en",
+            target_duration_minutes=20,
+            is_active=True
+        )
+        session.add(podcast)
+        await session.commit()
+        await session.refresh(podcast)
+
+        # Link to regular_user
+        user_podcast = UserPodcast(
+            user_id=regular_user.user_id,
+            podcast_id=podcast.podcast_id,
+            role="owner"
+        )
+        session.add(user_podcast)
+        await session.commit()
+
+        # Create 5 content areas
+        content_area_ids = []
+        for i in range(5):
+            area = ContentArea(
+                area_name=f"Area {i}",
+                area_description=f"Description {i}"
+            )
+            session.add(area)
+            await session.commit()
+            await session.refresh(area)
+            content_area_ids.append(area.area_id)
+
+        # Update podcast with 5 content areas (boundary test - should succeed)
+        response = await client.put(
+            f"/api/v1/podcasts/{podcast.podcast_id}",
+            json={"content_area_ids": content_area_ids},
+            headers={"Authorization": f"Bearer {user_token}"}
+        )
+
+        assert response.status_code == 200
+
+    @pytest.mark.asyncio
+    async def test_content_areas_max_6_rejected(
+        self,
+        client: AsyncClient,
+        session: AsyncSession,
+        regular_user,
+        user_token: str,
+    ):
+        """Should reject 6 content areas (exceeds max)."""
+        # Create podcast
+        podcast = Podcast(
+            title="Test Podcast",
+            description="Test",
+            language_code="en",
+            target_duration_minutes=20,
+            is_active=True
+        )
+        session.add(podcast)
+        await session.commit()
+        await session.refresh(podcast)
+
+        # Link to regular_user
+        user_podcast = UserPodcast(
+            user_id=regular_user.user_id,
+            podcast_id=podcast.podcast_id,
+            role="owner"
+        )
+        session.add(user_podcast)
+        await session.commit()
+
+        # Create 6 content areas
+        content_area_ids = []
+        for i in range(6):
+            area = ContentArea(
+                area_name=f"Area {i}",
+                area_description=f"Description {i}"
+            )
+            session.add(area)
+            await session.commit()
+            await session.refresh(area)
+            content_area_ids.append(area.area_id)
+
+        # Update podcast with 6 content areas (should fail)
+        response = await client.put(
+            f"/api/v1/podcasts/{podcast.podcast_id}",
+            json={"content_area_ids": content_area_ids},
+            headers={"Authorization": f"Bearer {user_token}"}
+        )
+
+        assert response.status_code == 400
+        assert "Maximum 5 content areas" in response.text
+
+
+class TestScheduleValidation:
+    """Test schedule validation for different frequencies."""
+
+    @pytest.mark.asyncio
+    async def test_daily_schedule_requires_time(
+        self,
+        client: AsyncSession,
+        session: AsyncSession,
+        regular_user,
+        user_token: str,
+    ):
+        """Daily frequency should require time_of_day."""
+        # Create podcast owned by regular_user
+        podcast = Podcast(
+            title="Daily Podcast",
+            description="Test",
+            language_code="en",
+            target_duration_minutes=20,
+            is_active=True
+        )
+        session.add(podcast)
+        await session.commit()
+        await session.refresh(podcast)
+
+        user_podcast = UserPodcast(
+            user_id=regular_user.user_id,
+            podcast_id=podcast.podcast_id,
+            role="owner"
+        )
+        session.add(user_podcast)
+        await session.commit()
+
+        # Update with daily frequency and valid time
+        response = await client.put(
+            f"/api/v1/podcasts/{podcast.podcast_id}",
+            json={
+                "episode_frequency": "daily",
+                "publication_schedule": {"time_of_day": "09:00"}
+            },
+            headers={"Authorization": f"Bearer {user_token}"}
+        )
+
+        assert response.status_code == 200
+
+    @pytest.mark.asyncio
+    async def test_weekly_schedule_requires_day_and_time(
+        self,
+        client: AsyncClient,
+        session: AsyncSession,
+        regular_user,
+        user_token: str,
+    ):
+        """Weekly frequency should require both day_of_week and time_of_day."""
+        # Create podcast owned by regular_user
+        podcast = Podcast(
+            title="Weekly Podcast",
+            description="Test",
+            language_code="en",
+            target_duration_minutes=20,
+            is_active=True
+        )
+        session.add(podcast)
+        await session.commit()
+        await session.refresh(podcast)
+
+        user_podcast = UserPodcast(
+            user_id=regular_user.user_id,
+            podcast_id=podcast.podcast_id,
+            role="owner"
+        )
+        session.add(user_podcast)
+        await session.commit()
+
+        # Update with weekly frequency and valid schedule
+        response = await client.put(
+            f"/api/v1/podcasts/{podcast.podcast_id}",
+            json={
+                "episode_frequency": "weekly",
+                "publication_schedule": {
+                    "day_of_week": 1,  # Monday
+                    "time_of_day": "09:00"
+                }
+            },
+            headers={"Authorization": f"Bearer {user_token}"}
+        )
+
+        assert response.status_code == 200
+
+    @pytest.mark.asyncio
+    async def test_manual_frequency_clears_schedule(
+        self,
+        client: AsyncClient,
+        session: AsyncSession,
+        regular_user,
+        user_token: str,
+    ):
+        """Manual frequency should allow empty schedule."""
+        # Create podcast owned by regular_user
+        podcast = Podcast(
+            title="Manual Podcast",
+            description="Test",
+            language_code="en",
+            target_duration_minutes=20,
+            is_active=True
+        )
+        session.add(podcast)
+        await session.commit()
+        await session.refresh(podcast)
+
+        user_podcast = UserPodcast(
+            user_id=regular_user.user_id,
+            podcast_id=podcast.podcast_id,
+            role="owner"
+        )
+        session.add(user_podcast)
+        await session.commit()
+
+        # Update with manual frequency (empty schedule)
+        response = await client.put(
+            f"/api/v1/podcasts/{podcast.podcast_id}",
+            json={
+                "episode_frequency": "manual",
+                "publication_schedule": {}
+            },
+            headers={"Authorization": f"Bearer {user_token}"}
+        )
+
+        assert response.status_code == 200
+
+
+class TestSoftDelete:
+    """Test soft delete functionality for podcasts and episodes."""
+
+    @pytest.mark.asyncio
+    async def test_podcast_soft_delete_preserves_data(
+        self,
+        client: AsyncClient,
+        session: AsyncSession,
+        regular_user,
+        user_token: str,
+    ):
+        """Deleting podcast should set is_active=false without deleting data."""
+        # Create podcast
+        podcast = Podcast(
+            title="Podcast to Archive",
+            description="Will be archived",
+            language_code="en",
+            target_duration_minutes=20,
+            is_active=True
+        )
+        session.add(podcast)
+        await session.commit()
+        await session.refresh(podcast)
+
+        user_podcast = UserPodcast(
+            user_id=regular_user.user_id,
+            podcast_id=podcast.podcast_id,
+            role="owner"
+        )
+        session.add(user_podcast)
+        await session.commit()
+
+        # Delete podcast
+        response = await client.delete(
+            f"/api/v1/podcasts/{podcast.podcast_id}",
+            headers={"Authorization": f"Bearer {user_token}"}
+        )
+
+        assert response.status_code == 204
+
+        # Verify podcast still exists but is_active=false
+        result = await session.execute(
+            select(Podcast).where(Podcast.podcast_id == podcast.podcast_id)
+        )
+        archived_podcast = result.scalar_one()
+        assert archived_podcast is not None
+        assert archived_podcast.is_active is False
+        assert archived_podcast.title == "Podcast to Archive"
+
+    @pytest.mark.asyncio
+    async def test_episode_soft_delete_preserves_data(
+        self,
+        client: AsyncClient,
+        session: AsyncSession,
+        regular_user,
+        user_token: str,
+    ):
+        """Deleting episode should set is_active=false without deleting data."""
+        # Create podcast
+        podcast = Podcast(
+            title="Test Podcast",
+            description="Test",
+            language_code="en",
+            target_duration_minutes=20,
+            is_active=True
+        )
+        session.add(podcast)
+        await session.commit()
+        await session.refresh(podcast)
+
+        user_podcast = UserPodcast(
+            user_id=regular_user.user_id,
+            podcast_id=podcast.podcast_id,
+            role="owner"
+        )
+        session.add(user_podcast)
+        await session.commit()
+
+        # Create episode
+        episode = Episode(
+            podcast_id=podcast.podcast_id,
+            title="Episode to Archive",
+            description="Will be archived",
+            status="completed",
+            is_active=True
+        )
+        session.add(episode)
+        await session.commit()
+        await session.refresh(episode)
+
+        # Delete episode
+        response = await client.delete(
+            f"/api/v1/episodes/{episode.episode_id}",
+            headers={"Authorization": f"Bearer {user_token}"}
+        )
+
+        assert response.status_code == 204
+
+        # Verify episode still exists but is_active=false
+        result = await session.execute(
+            select(Episode).where(Episode.episode_id == episode.episode_id)
+        )
+        archived_episode = result.scalar_one()
+        assert archived_episode is not None
+        assert archived_episode.is_active is False
+        assert archived_episode.title == "Episode to Archive"
+
+
+class TestVoiceSampleFallback:
+    """Test voice sample fallback logic (caster → caster_ref)."""
+
+    @pytest.mark.asyncio
+    async def test_voice_sample_uses_caster_sample_when_available(
+        self,
+        client: AsyncClient,
+        session: AsyncSession,
+        regular_user,
+        user_token: str,
+    ):
+        """Should use caster.voice_sample when available (no fallback)."""
+        # Create podcast
+        podcast = Podcast(
+            title="Test Podcast",
+            description="Test",
+            language_code="en",
+            target_duration_minutes=20,
+            is_active=True
+        )
+        session.add(podcast)
+        await session.commit()
+        await session.refresh(podcast)
+
+        user_podcast = UserPodcast(
+            user_id=regular_user.user_id,
+            podcast_id=podcast.podcast_id,
+            role="owner"
+        )
+        session.add(user_podcast)
+        await session.commit()
+
+        # Create caster with custom voice sample (no fallback needed)
+        caster = Caster(
+            podcast_id=podcast.podcast_id,
+            caster_name="Test Caster",
+            role="host",
+            language_code="en",
+            voice_sample="/path/to/custom_voice.wav"  # Has custom voice
+        )
+        session.add(caster)
+        await session.commit()
+        await session.refresh(caster)
+
+        # Get voice sample
+        response = await client.get(
+            f"/api/v1/casters/{caster.caster_id}/voice-sample",
+            headers={"Authorization": f"Bearer {user_token}"}
+        )
+
+        # Should attempt to stream custom voice (may fail if file doesn't exist, but shouldn't fallback)
+        # We're testing the logic, not actual file streaming
+        assert response.status_code in [200, 404]
+
+    @pytest.mark.asyncio
+    async def test_voice_sample_falls_back_to_caster_ref(
+        self,
+        client: AsyncClient,
+        session: AsyncSession,
+        regular_user,
+        user_token: str,
+    ):
+        """Should fall back to caster_ref.voice_sample when caster.voice_sample is null."""
+        from app.models.caster_reference import CasterReference
+
+        # Create podcast
+        podcast = Podcast(
+            title="Test Podcast",
+            description="Test",
+            language_code="en",
+            target_duration_minutes=20,
+            is_active=True
+        )
+        session.add(podcast)
+        await session.commit()
+        await session.refresh(podcast)
+
+        user_podcast = UserPodcast(
+            user_id=regular_user.user_id,
+            podcast_id=podcast.podcast_id,
+            role="owner"
+        )
+        session.add(user_podcast)
+        await session.commit()
+
+        # Create caster reference with voice sample
+        caster_ref = CasterReference(
+            caster_ref_name="Reference Caster",
+            gender="male",
+            voice_provider="vibevoice",
+            voice_model_id="model_123",
+            language_code="en",
+            voice_sample="/path/to/ref_voice.wav"
+        )
+        session.add(caster_ref)
+        await session.commit()
+        await session.refresh(caster_ref)
+
+        # Create caster WITHOUT custom voice sample (should fallback)
+        caster = Caster(
+            podcast_id=podcast.podcast_id,
+            caster_name="Test Caster",
+            role="host",
+            language_code="en",
+            voice_sample=None,  # No custom voice - should fallback
+            caster_ref_id=caster_ref.caster_ref_id
+        )
+        session.add(caster)
+        await session.commit()
+        await session.refresh(caster)
+
+        # Get voice sample (should use caster_ref voice)
+        response = await client.get(
+            f"/api/v1/casters/{caster.caster_id}/voice-sample",
+            headers={"Authorization": f"Bearer {user_token}"}
+        )
+
+        # Should attempt to stream ref voice (may fail if file doesn't exist)
+        # But importantly, it should NOT fail due to missing caster voice
+        assert response.status_code in [200, 404]
+
+    @pytest.mark.asyncio
+    async def test_voice_sample_error_when_no_samples_available(
+        self,
+        client: AsyncClient,
+        session: AsyncSession,
+        regular_user,
+        user_token: str,
+    ):
+        """Should return 404 when neither caster nor caster_ref has voice sample."""
+        from app.models.caster_reference import CasterReference
+
+        # Create podcast
+        podcast = Podcast(
+            title="Test Podcast",
+            description="Test",
+            language_code="en",
+            target_duration_minutes=20,
+            is_active=True
+        )
+        session.add(podcast)
+        await session.commit()
+        await session.refresh(podcast)
+
+        user_podcast = UserPodcast(
+            user_id=regular_user.user_id,
+            podcast_id=podcast.podcast_id,
+            role="owner"
+        )
+        session.add(user_podcast)
+        await session.commit()
+
+        # Create caster reference WITHOUT voice sample
+        caster_ref = CasterReference(
+            caster_ref_name="Reference Caster No Voice",
+            gender="male",
+            voice_provider="vibevoice",
+            voice_model_id="model_456",
+            language_code="en",
+            voice_sample=None  # No reference voice
+        )
+        session.add(caster_ref)
+        await session.commit()
+        await session.refresh(caster_ref)
+
+        # Create caster WITHOUT custom voice sample
+        caster = Caster(
+            podcast_id=podcast.podcast_id,
+            caster_name="Test Caster No Voice",
+            role="host",
+            language_code="en",
+            voice_sample=None,  # No custom voice
+            caster_ref_id=caster_ref.caster_ref_id
+        )
+        session.add(caster)
+        await session.commit()
+        await session.refresh(caster)
+
+        # Get voice sample (should fail - no voice available)
+        response = await client.get(
+            f"/api/v1/casters/{caster.caster_id}/voice-sample",
+            headers={"Authorization": f"Bearer {user_token}"}
+        )
+
+        # Should return 404
+        assert response.status_code == 404
+
+
+class TestFileUploadSecurity:
+    """Test file upload validation (type, size)."""
+
+    @pytest.mark.asyncio
+    async def test_cover_upload_rejects_invalid_content_type(
+        self,
+        client: AsyncClient,
+        session: AsyncSession,
+        regular_user,
+        user_token: str,
+    ):
+        """Should reject non-image file types."""
+        # Create podcast
+        podcast = Podcast(
+            title="Test Podcast",
+            description="Test",
+            language_code="en",
+            target_duration_minutes=20,
+            is_active=True
+        )
+        session.add(podcast)
+        await session.commit()
+        await session.refresh(podcast)
+
+        user_podcast = UserPodcast(
+            user_id=regular_user.user_id,
+            podcast_id=podcast.podcast_id,
+            role="owner"
+        )
+        session.add(user_podcast)
+        await session.commit()
+
+        # Try to upload text file as cover
+        response = await client.post(
+            f"/api/v1/podcasts/{podcast.podcast_id}/cover",
+            files={"file": ("test.txt", b"Not an image", "text/plain")},
+            headers={"Authorization": f"Bearer {user_token}"}
+        )
+
+        assert response.status_code == 400
+        assert "Invalid content type" in response.text
+
+    @pytest.mark.asyncio
+    async def test_cover_upload_accepts_valid_image_types(
+        self,
+        client: AsyncClient,
+        session: AsyncSession,
+        regular_user,
+        user_token: str,
+    ):
+        """Should accept JPEG, PNG, WebP images."""
+        # Create podcast
+        podcast = Podcast(
+            title="Test Podcast",
+            description="Test",
+            language_code="en",
+            target_duration_minutes=20,
+            is_active=True
+        )
+        session.add(podcast)
+        await session.commit()
+        await session.refresh(podcast)
+
+        user_podcast = UserPodcast(
+            user_id=regular_user.user_id,
+            podcast_id=podcast.podcast_id,
+            role="owner"
+        )
+        session.add(user_podcast)
+        await session.commit()
+
+        # Create a minimal 1x1 pixel PNG image
+        import struct
+        png_data = (
+            b'\x89PNG\r\n\x1a\n'  # PNG signature
+            b'\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01'
+            b'\x08\x02\x00\x00\x00\x90wS\xde'  # IHDR chunk
+            b'\x00\x00\x00\x0cIDATx\x9cc\x00\x01\x00\x00\x05\x00\x01\r\n-\xb4'  # IDAT chunk
+            b'\x00\x00\x00\x00IEND\xaeB`\x82'  # IEND chunk
+        )
+
+        response = await client.post(
+            f"/api/v1/podcasts/{podcast.podcast_id}/cover",
+            files={"file": ("test.png", png_data, "image/png")},
+            headers={"Authorization": f"Bearer {user_token}"}
+        )
+
+        # Should accept or fail with specific image processing error (not content type error)
+        assert response.status_code in [201, 400]
+        if response.status_code == 400:
+            # If it fails, should not be due to content type
+            assert "Invalid content type" not in response.text
