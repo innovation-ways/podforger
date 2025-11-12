@@ -243,3 +243,161 @@ class TestEpisodeServiceIntegration:
         """Test retrieving non-existent episode returns None"""
         result = await episode_service.get_episode_with_articles(99999)
         assert result is None
+
+
+class TestF058EpisodeSegments:
+    """Test F058 episode segment retrieval"""
+
+    @pytest.mark.asyncio
+    async def test_get_episode_segments(self, db_session, episode):
+        """Should return all segments with audio paths"""
+        from app.services.episode_service import EpisodeService
+        from app.models.episode import EpisodeSegment
+
+        # Create segments
+        segments_data = [
+            {"segment_order": 1, "segment_type": "intro", "script_text": "Intro text", "audio_file_path": "/audio/intro.mp3", "audio_duration_seconds": 30},
+            {"segment_order": 2, "segment_type": "news", "script_text": "News text", "audio_file_path": "/audio/news.mp3", "audio_duration_seconds": 60},
+            {"segment_order": 3, "segment_type": "outro", "script_text": "Outro text", "audio_file_path": "/audio/outro.mp3", "audio_duration_seconds": 20},
+        ]
+
+        for seg_data in segments_data:
+            segment = EpisodeSegment(episode_id=episode.episode_id, **seg_data)
+            db_session.add(segment)
+        await db_session.commit()
+
+        service = EpisodeService(db_session)
+        segments = await service.get_episode_segments(episode.episode_id)
+
+        assert len(segments) == 3
+        assert segments[0]["segment_order"] == 1
+        assert segments[0]["audio_file_path"] == "/audio/intro.mp3"
+        assert segments[0]["audio_duration_seconds"] == 30
+
+    @pytest.mark.asyncio
+    async def test_get_episode_segments_empty(self, db_session, episode):
+        """Should return empty list for episode with no segments"""
+        from app.services.episode_service import EpisodeService
+
+        service = EpisodeService(db_session)
+        segments = await service.get_episode_segments(episode.episode_id)
+
+        assert segments == []
+
+
+class TestF058EpisodeMetadata:
+    """Test F058 episode metadata update"""
+
+    @pytest.mark.asyncio
+    async def test_update_episode_metadata(self, db_session, episode):
+        """Should update episode title and description"""
+        from app.services.episode_service import EpisodeService
+
+        service = EpisodeService(db_session)
+
+        updated = await service.update_episode_metadata(
+            episode_id=episode.episode_id,
+            title="Updated Title",
+            description="Updated description"
+        )
+
+        assert updated.title == "Updated Title"
+        assert updated.description == "Updated description"
+
+    @pytest.mark.asyncio
+    async def test_update_episode_metadata_partial(self, db_session, episode):
+        """Should allow partial updates"""
+        from app.services.episode_service import EpisodeService
+
+        episode.title = "Original Title"
+        episode.description = "Original description"
+        await db_session.commit()
+
+        service = EpisodeService(db_session)
+
+        # Update only title
+        updated = await service.update_episode_metadata(
+            episode_id=episode.episode_id,
+            title="New Title"
+        )
+
+        assert updated.title == "New Title"
+        assert updated.description == "Original description"
+
+    @pytest.mark.asyncio
+    async def test_update_episode_metadata_not_found(self, db_session):
+        """Should raise error for non-existent episode"""
+        from app.services.episode_service import EpisodeService
+
+        service = EpisodeService(db_session)
+
+        with pytest.raises(ValueError, match="Episode .* not found"):
+            await service.update_episode_metadata(999999, title="New")
+
+
+class TestF058EpisodeSharing:
+    """Test F058 episode share token generation"""
+
+    @pytest.mark.asyncio
+    async def test_generate_share_token(self, db_session, episode):
+        """Should generate JWT token for episode sharing"""
+        from app.services.episode_service import EpisodeService
+
+        service = EpisodeService(db_session)
+        token = await service.generate_share_token(episode.episode_id)
+
+        assert token is not None
+        assert isinstance(token, str)
+        assert len(token) > 20  # JWT tokens are long
+
+    @pytest.mark.asyncio
+    async def test_generate_share_token_with_expiry(self, db_session, episode):
+        """Should generate token with custom expiry"""
+        from app.services.episode_service import EpisodeService
+
+        service = EpisodeService(db_session)
+        token = await service.generate_share_token(episode.episode_id, expires_hours=24)
+
+        assert token is not None
+
+    @pytest.mark.asyncio
+    async def test_generate_share_token_not_found(self, db_session):
+        """Should raise error for non-existent episode"""
+        from app.services.episode_service import EpisodeService
+
+        service = EpisodeService(db_session)
+
+        with pytest.raises(ValueError, match="Episode .* not found"):
+            await service.generate_share_token(999999)
+
+
+class TestF058EpisodeSoftDelete:
+    """Test F058 episode soft delete (archiving)"""
+
+    @pytest.mark.asyncio
+    async def test_delete_episode_soft_delete(self, db_session, episode):
+        """Should soft delete episode by setting is_active=false"""
+        from app.services.episode_service import EpisodeService
+
+        service = EpisodeService(db_session)
+
+        # Verify initially active
+        assert episode.is_active is True
+
+        # Delete
+        await service.delete_episode(episode.episode_id)
+
+        # Verify soft deleted
+        await db_session.refresh(episode)
+        assert episode.is_active is False
+        assert episode.archived_at is not None
+
+    @pytest.mark.asyncio
+    async def test_delete_episode_not_found(self, db_session):
+        """Should raise error for non-existent episode"""
+        from app.services.episode_service import EpisodeService
+
+        service = EpisodeService(db_session)
+
+        with pytest.raises(ValueError, match="Episode .* not found"):
+            await service.delete_episode(999999)

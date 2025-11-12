@@ -21,6 +21,7 @@ from sqlalchemy import (
     ARRAY,
     NUMERIC,
     CheckConstraint,
+    Boolean,
 )
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
@@ -69,6 +70,10 @@ class Episode(Base):
 
     # State Machine
     status = Column(String(20), nullable=False, server_default="pending")
+
+    # Soft Delete (F058 - Episode Archiving)
+    is_active = Column(Boolean, nullable=False, server_default="true")
+    archived_at = Column(TIMESTAMP(timezone=True), nullable=True)
 
     # Content
     script_content = Column(Text, nullable=True)

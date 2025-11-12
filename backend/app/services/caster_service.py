@@ -309,3 +309,63 @@ class CasterService:
             "page": page,
             "page_size": page_size,
         }
+
+    # ========== F058: Voice Sample Streaming ==========
+
+    async def get_voice_sample(self, caster_id: int) -> tuple[bytes, str]:
+        """
+        Get voice sample for caster with CasterRef fallback (F058).
+
+        Voice sample fallback logic:
+        1. Check if caster has caster_ref_id
+        2. Load caster_ref and check for voice_sample
+        3. Return voice sample if available, else raise error
+
+        Args:
+            caster_id: Caster ID
+
+        Returns:
+            Tuple of (voice_sample_bytes, content_type)
+
+        Raises:
+            ValueError: Caster not found or voice sample not available
+        """
+        from app.models.caster_ref import CasterRef
+
+        # Get caster
+        caster = await self.get_caster(caster_id)
+        if not caster:
+            raise ValueError(f"Caster {caster_id} not found")
+
+        # Check if caster has caster_ref
+        if not caster.caster_ref_id:
+            logger.warning(
+                "voice_sample_not_available_no_ref",
+                caster_id=caster_id,
+                caster_name=caster.caster_name
+            )
+            raise ValueError(f"Voice sample not available for caster {caster_id}")
+
+        # Load caster_ref
+        result = await self.session.execute(
+            select(CasterRef).where(CasterRef.caster_ref_id == caster.caster_ref_id)
+        )
+        caster_ref = result.scalar_one_or_none()
+
+        if not caster_ref or not caster_ref.voice_sample:
+            logger.warning(
+                "voice_sample_not_available_no_data",
+                caster_id=caster_id,
+                caster_ref_id=caster.caster_ref_id,
+                caster_name=caster.caster_name
+            )
+            raise ValueError(f"Voice sample not available for caster {caster_id}")
+
+        logger.info(
+            "voice_sample_retrieved",
+            caster_id=caster_id,
+            caster_ref_id=caster.caster_ref_id,
+            size_bytes=len(caster_ref.voice_sample)
+        )
+
+        return caster_ref.voice_sample, caster_ref.voice_sample_content_type

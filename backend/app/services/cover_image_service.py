@@ -176,6 +176,63 @@ def resize_image_if_needed(
     return buffer.getvalue()
 
 
+def crop_and_resize(
+    image_bytes: bytes,
+    crop_x: int | None = None,
+    crop_y: int | None = None,
+    crop_width: int | None = None,
+    crop_height: int | None = None,
+    target_size: tuple[int, int] = (1200, 1200)
+) -> bytes:
+    """
+    Crop and resize image for cover image upload.
+
+    Args:
+        image_bytes: Original image bytes
+        crop_x: X coordinate of crop area (top-left)
+        crop_y: Y coordinate of crop area (top-left)
+        crop_width: Width of crop area
+        crop_height: Height of crop area
+        target_size: Target dimensions (width, height)
+
+    Returns:
+        Processed image bytes
+
+    Raises:
+        InvalidImageError: If crop bounds are invalid
+    """
+    img = Image.open(io.BytesIO(image_bytes))
+
+    # Apply crop if parameters provided
+    if crop_x is not None and crop_y is not None and crop_width is not None and crop_height is not None:
+        # Validate crop bounds
+        if crop_x < 0 or crop_y < 0:
+            raise InvalidImageError("Crop coordinates cannot be negative")
+
+        if crop_x + crop_width > img.width or crop_y + crop_height > img.height:
+            raise InvalidImageError(
+                f"Crop bounds exceed image dimensions. "
+                f"Image: {img.width}x{img.height}, "
+                f"Crop: ({crop_x}, {crop_y}) + ({crop_width}x{crop_height})"
+            )
+
+        # Crop image
+        img = img.crop((crop_x, crop_y, crop_x + crop_width, crop_y + crop_height))
+
+    # Resize to target size
+    img = img.resize(target_size, Image.Resampling.LANCZOS)
+
+    # Save to bytes
+    buffer = io.BytesIO()
+    img_format = img.format or 'JPEG'
+    if img_format == 'JPEG':
+        img.save(buffer, format=img_format, quality=85, optimize=True)
+    else:
+        img.save(buffer, format=img_format, optimize=True)
+
+    return buffer.getvalue()
+
+
 def optimize_image_size(
     image_bytes: bytes,
     content_type: str,

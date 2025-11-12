@@ -146,6 +146,65 @@ class TestValidateCoverImage:
         await validate_cover_image(None, image_bytes, "image/jpeg")
 
 
+class TestF058CoverImageOperations:
+    """Test F058 cover image upload and crop operations"""
+
+    @pytest.fixture
+    def large_test_image_bytes(self):
+        """Create 2000x2000 test image for cropping"""
+        img = Image.new('RGB', (2000, 2000), color='purple')
+        buffer = BytesIO()
+        img.save(buffer, format='JPEG', quality=85)
+        return buffer.getvalue()
+
+    def test_crop_and_resize_square_crop(self, large_test_image_bytes):
+        """Should crop image to square with specified parameters"""
+        from app.services.cover_image_service import crop_and_resize
+
+        # Crop 500x500 square from center (750, 750)
+        cropped_bytes = crop_and_resize(
+            large_test_image_bytes,
+            crop_x=750,
+            crop_y=750,
+            crop_width=500,
+            crop_height=500,
+            target_size=(1200, 1200)
+        )
+
+        # Verify dimensions
+        img = Image.open(BytesIO(cropped_bytes))
+        assert img.size == (1200, 1200)
+
+    def test_crop_and_resize_no_crop_params(self, large_test_image_bytes):
+        """Should resize without cropping when no crop params provided"""
+        from app.services.cover_image_service import crop_and_resize
+
+        # No crop params - should just resize
+        resized_bytes = crop_and_resize(
+            large_test_image_bytes,
+            target_size=(1200, 1200)
+        )
+
+        # Verify dimensions
+        img = Image.open(BytesIO(resized_bytes))
+        assert img.size == (1200, 1200)
+
+    def test_crop_and_resize_invalid_crop_bounds(self, large_test_image_bytes):
+        """Should raise error for invalid crop bounds"""
+        from app.services.cover_image_service import crop_and_resize, InvalidImageError
+
+        # Crop bounds exceed image dimensions
+        with pytest.raises(InvalidImageError, match="Crop bounds exceed"):
+            crop_and_resize(
+                large_test_image_bytes,
+                crop_x=1900,
+                crop_y=1900,
+                crop_width=500,
+                crop_height=500,
+                target_size=(1200, 1200)
+            )
+
+
 class TestImageProcessing:
     """Test image processing utilities"""
 
