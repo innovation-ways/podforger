@@ -256,15 +256,33 @@ class TestQueueWorkerLoop:
         """Test loop creates database session."""
         with patch("app.workers.queue_worker.create_async_engine"):
             worker = QueueWorker(worker_id="session-test")
-            worker.should_stop = True
+            # Don't set should_stop yet - let loop run once
 
-            # Mock session maker
+            # Mock session maker and TaskQueueService
+            mock_session_instance = AsyncMock()
+            mock_task_queue_service = AsyncMock()
+            mock_task_queue_service.dequeue = AsyncMock(return_value=None)  # No tasks available
+
+            # Mock session context manager
             mock_session = AsyncMock()
-            mock_session.__aenter__ = AsyncMock()
+            mock_session.__aenter__ = AsyncMock(return_value=mock_session_instance)
             mock_session.__aexit__ = AsyncMock()
-            worker.async_session = MagicMock(return_value=mock_session)
 
-            await worker._run_worker_loop()
+            # Stop loop after first session creation
+            def stop_worker_side_effect():
+                worker.should_stop = True
+                return mock_session
+
+            worker.async_session = MagicMock(side_effect=stop_worker_side_effect)
+
+            # Mock asyncio.sleep to avoid actual delays
+            async def mock_sleep(*args, **kwargs):
+                pass  # No-op, return immediately
+
+            # Mock TaskQueueService initialization and asyncio.sleep
+            with patch("app.workers.queue_worker.TaskQueueService", return_value=mock_task_queue_service):
+                with patch("asyncio.sleep", side_effect=mock_sleep):
+                    await worker._run_worker_loop()
 
             # Session should be created
             worker.async_session.assert_called()
