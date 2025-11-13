@@ -6,7 +6,7 @@ Tests for TTS audio generation with retry logic, error handling, and progress tr
 
 import pytest
 import httpx
-from unittest.mock import Mock, AsyncMock, patch
+from unittest.mock import Mock, AsyncMock, MagicMock, patch
 import asyncio
 
 from app.services.vibevoice_client import VibeVoiceClient, APIError
@@ -29,6 +29,9 @@ class TestVibeVoiceClient:
             mock_response = AsyncMock()
             mock_response.status_code = 200
             mock_response.content = b"WAV audio data"
+            # headers.get() should be synchronous, not async
+            mock_response.headers = MagicMock()
+            mock_response.headers.get.return_value = "application/octet-stream"
             mock_client.post.return_value = mock_response
             mock_client.__aenter__.return_value = mock_client
             mock_client.__aexit__.return_value = None
@@ -57,6 +60,9 @@ class TestVibeVoiceClient:
             mock_response = AsyncMock()
             mock_response.status_code = 200
             mock_response.content = b"long_audio_data"
+            # headers.get() should be synchronous, not async
+            mock_response.headers = MagicMock()
+            mock_response.headers.get.return_value = "application/octet-stream"
             mock_client.post.return_value = mock_response
             mock_client.__aenter__.return_value = mock_client
             mock_client.__aexit__.return_value = None
@@ -84,6 +90,9 @@ class TestVibeVoiceClient:
             mock_response_success = AsyncMock()
             mock_response_success.status_code = 200
             mock_response_success.content = b"audio_data"
+            # headers.get() should be synchronous, not async
+            mock_response_success.headers = MagicMock()
+            mock_response_success.headers.get.return_value = "application/octet-stream"
 
             mock_client.post.side_effect = [
                 httpx.TimeoutException("timeout"),
@@ -140,6 +149,9 @@ class TestVibeVoiceClient:
             mock_response = AsyncMock()
             mock_response.status_code = 200
             mock_response.content = b"audio"
+            # headers.get() should be synchronous, not async
+            mock_response.headers = MagicMock()
+            mock_response.headers.get.return_value = "application/octet-stream"
             mock_client.post.return_value = mock_response
             mock_client.__aenter__.return_value = mock_client
             mock_client.__aexit__.return_value = None
@@ -171,6 +183,9 @@ class TestVibeVoiceClient:
             mock_response = AsyncMock()
             mock_response.status_code = 200
             mock_response.content = b"audio"
+            # headers.get() should be synchronous, not async
+            mock_response.headers = MagicMock()
+            mock_response.headers.get.return_value = "application/octet-stream"
             mock_client.post.return_value = mock_response
             mock_client.__aenter__.return_value = mock_client
             mock_client.__aexit__.return_value = None
@@ -245,6 +260,9 @@ class TestVibeVoiceClient:
             mock_response = AsyncMock()
             mock_response.status_code = 200
             mock_response.content = b"audio"
+            # headers.get() should be synchronous, not async
+            mock_response.headers = MagicMock()
+            mock_response.headers.get.return_value = "application/octet-stream"
             mock_client.post.return_value = mock_response
             mock_client.__aenter__.return_value = mock_client
             mock_client.__aexit__.return_value = None
