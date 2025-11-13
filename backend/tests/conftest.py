@@ -86,7 +86,11 @@ async def session(setup_test_db) -> AsyncGenerator[AsyncSession, None]:
         # Clean up data from all tables after test
         async with engine.begin() as cleanup_conn:
             # Delete from all tables in reverse order (respects foreign keys)
+            # EXCEPT prompt_templates which are seeded once per session
             for table in reversed(Base.metadata.sorted_tables):
+                # Skip prompt_templates - they're session-scoped seed data
+                if table.name == "prompt_templates":
+                    continue
                 try:
                     await cleanup_conn.execute(table.delete())
                 except Exception:
