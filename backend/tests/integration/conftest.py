@@ -55,33 +55,39 @@ def setup_integration_test_db():
 
 
 @pytest.fixture(scope="session", autouse=True)
-async def seed_prompt_templates_once():
+def seed_prompt_templates_once():
     """
     Seed prompt templates once per test session.
 
     autouse=True for integration tests since they all need prompts.
     Session-scoped so it only runs once, and cleanup skips this table.
+
+    Uses asyncio.run() to execute async seeding in a sync fixture,
+    avoiding scope mismatch with function-scoped event_loop.
     """
-    from app.seeds.prompt_templates_seed import seed_prompts
+    async def _do_seed():
+        from app.seeds.prompt_templates_seed import seed_prompts
 
-    async_engine = create_async_engine(TEST_DATABASE_URL, echo=False, poolclass=NullPool)
-    async_session_maker = sessionmaker(
-        async_engine, class_=AsyncSession, expire_on_commit=False
-    )
+        async_engine = create_async_engine(TEST_DATABASE_URL, echo=False, poolclass=NullPool)
+        async_session_maker = sessionmaker(
+            async_engine, class_=AsyncSession, expire_on_commit=False
+        )
 
-    async with async_session_maker() as session:
-        try:
-            print(f"\n[TEST SETUP] Seeding prompt templates...")
-            await seed_prompts(session)
-            print(f"[TEST SETUP] Prompt templates seeded successfully")
-        except Exception as e:
-            print(f"[ERROR] Failed to seed prompt templates: {e}")
-            await session.rollback()
-            raise
+        async with async_session_maker() as session:
+            try:
+                print(f"\n[TEST SETUP] Seeding prompt templates...")
+                await seed_prompts(session)
+                print(f"[TEST SETUP] Prompt templates seeded successfully")
+            except Exception as e:
+                print(f"[ERROR] Failed to seed prompt templates: {e}")
+                await session.rollback()
+                raise
 
-    await async_engine.dispose()
+        await async_engine.dispose()
 
-    # Return True to indicate seeding completed
+    # Run async function in sync fixture
+    asyncio.run(_do_seed())
+
     return True
 
 
