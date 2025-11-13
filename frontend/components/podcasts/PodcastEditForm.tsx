@@ -57,7 +57,7 @@ export function PodcastEditForm({ podcast, onSave, onCancel }: PodcastEditFormPr
         day_of_week: podcast.publicationSchedule?.day_of_week ?? 0,
         time_of_day: podcast.publicationSchedule?.time_of_day ?? '09:00',
       },
-      content_area_ids: podcast.contentAreas?.map((ca) => (ca as any).content_area_id || ca.contentAreaId) || [],
+      content_area_ids: podcast.contentAreaIds || [],
     },
   });
 

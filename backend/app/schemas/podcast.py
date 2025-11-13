@@ -5,8 +5,11 @@ Request and response schemas with validation for podcast operations.
 """
 
 from datetime import datetime
+from typing import List
 
 from pydantic import BaseModel, Field, field_validator
+
+from app.schemas.content_area import ContentAreaResponse
 
 
 class PodcastCreate(BaseModel):
@@ -61,6 +64,9 @@ class PodcastUpdate(BaseModel):
     eligible_guest_casters: list[int] | None = Field(
         None, description="List of eligible guest caster IDs"
     )
+    content_area_ids: List[int] | None = Field(
+        None, max_length=5, description="List of content area IDs (max 5)"
+    )
 
     model_config = {
         "json_schema_extra": {
@@ -72,20 +78,44 @@ class PodcastUpdate(BaseModel):
 class PodcastResponse(BaseModel):
     """Schema for podcast response."""
 
-    podcast_id: int = Field(..., description="Podcast ID")
+    podcast_id: int = Field(..., description="Podcast ID", serialization_alias="podcastId")
     title: str = Field(..., description="Podcast title")
     description: str | None = Field(None, description="Podcast description")
-    language_code: str = Field(..., description="ISO 639-1 language code")
-    target_duration_minutes: int = Field(..., description="Target episode duration in minutes")
-    topic_focus: str | None = Field(None, description="Topic focus description")
+    language_code: str = Field(
+        ..., description="ISO 639-1 language code", serialization_alias="languageCode"
+    )
+    target_duration_minutes: int = Field(
+        ...,
+        description="Target episode duration in minutes",
+        serialization_alias="targetDurationMinutes",
+    )
+    topic_focus: str | None = Field(
+        None, description="Topic focus description", serialization_alias="topicFocus"
+    )
     eligible_host_casters: list[int] | None = Field(
-        default=None, description="List of eligible host caster IDs"
+        default=None,
+        description="List of eligible host caster IDs",
+        serialization_alias="eligibleHostCasters",
     )
     eligible_guest_casters: list[int] | None = Field(
-        default=None, description="List of eligible guest caster IDs"
+        default=None,
+        description="List of eligible guest caster IDs",
+        serialization_alias="eligibleGuestCasters",
     )
-    is_active: bool = Field(..., description="Active status")
-    created_date: datetime = Field(..., description="Creation timestamp")
+    content_areas: List[ContentAreaResponse] = Field(
+        default_factory=list,
+        description="List of content areas for this podcast",
+        serialization_alias="contentAreas",
+    )
+    content_area_ids: List[int] = Field(
+        default_factory=list,
+        description="List of content area IDs (for frontend convenience)",
+        serialization_alias="contentAreaIds",
+    )
+    is_active: bool = Field(..., description="Active status", serialization_alias="isActive")
+    created_date: datetime = Field(
+        ..., description="Creation timestamp", serialization_alias="createdDate"
+    )
 
     model_config = {
         "from_attributes": True,

@@ -32,7 +32,7 @@ export function PodcastDetailView({
 }: PodcastDetailViewProps) {
   const [isEditMode, setIsEditMode] = useState(false);
   const [selectedEpisodeId, setSelectedEpisodeId] = useState<number | null>(null);
-  const updatePodcast = useUpdatePodcast(podcast.podcastId);
+  const updatePodcast = useUpdatePodcast(podcastId); // Use podcastId prop instead of podcast.podcastId
   const router = useRouter();
   const pathname = usePathname();
 
@@ -47,11 +47,13 @@ export function PodcastDetailView({
           dayOfWeek: data.schedule.day_of_week,
           timeOfDay: data.schedule.time_of_day,
         },
-        contentAreaIds: data.content_area_ids,
+        // Ensure content_area_ids are integers, not strings
+        contentAreaIds: data.content_area_ids.map((id: any) => parseInt(id, 10)),
       };
 
       await updatePodcast.mutateAsync(updateData);
-      setIsEditMode(false);
+      // Don't close edit mode - let user stay in edit view after saving
+      // setIsEditMode(false);
     } catch (error) {
       console.error('Failed to save podcast:', error);
       // Error toast is handled by the mutation hook

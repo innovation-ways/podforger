@@ -18,6 +18,7 @@ from typing import Any
 import structlog
 from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.models.associations import UserPodcast
 from app.models.caster import Caster
@@ -171,7 +172,7 @@ class PodcastService:
 
     async def get_podcast(self, podcast_id: int) -> Podcast | None:
         """
-        Get podcast by ID.
+        Get podcast by ID with eager-loaded content_areas.
 
         Args:
             podcast_id: Podcast ID
@@ -179,7 +180,11 @@ class PodcastService:
         Returns:
             Podcast if found, None otherwise
         """
-        result = await self.session.execute(select(Podcast).where(Podcast.podcast_id == podcast_id))
+        result = await self.session.execute(
+            select(Podcast)
+            .options(selectinload(Podcast.content_areas))
+            .where(Podcast.podcast_id == podcast_id)
+        )
         return result.scalar_one_or_none()
 
     async def check_user_access(
@@ -425,7 +430,7 @@ class PodcastService:
             # Verify all content areas exist
             if content_area_ids:
                 result = await self.session.execute(
-                    select(ContentArea).where(ContentArea.area_id.in_(content_area_ids))
+                    select(ContentArea).where(ContentArea.content_area_id.in_(content_area_ids))
                 )
                 found_areas = list(result.scalars().all())
                 if len(found_areas) != len(content_area_ids):
@@ -435,7 +440,12 @@ class PodcastService:
                 podcast.content_areas = found_areas
 
         await self.session.commit()
-        await self.session.refresh(podcast)
+
+        # Refresh with eager loading to ensure content_areas are loaded
+        await self.session.refresh(podcast, ["content_areas"])
+
+        # Debug: Check if content_areas are loaded after refresh
+        logger.debug("update_podcast_refresh", podcast_id=podcast_id, content_areas_count=len(podcast.content_areas) if podcast.content_areas else 0, content_areas_ids=[ca.content_area_id for ca in podcast.content_areas] if podcast.content_areas else [])
 
         logger.info("podcast_updated", podcast_id=podcast_id)
         return podcast

@@ -21,6 +21,7 @@ from app.schemas.podcast import (
     UserPodcastCreate,
     UserPodcastResponse,
 )
+from app.schemas.content_area import ContentAreaResponse
 from app.services.podcast_service import PodcastService
 
 logger = structlog.get_logger()
@@ -73,7 +74,34 @@ async def get_podcast_with_access_check(
                 detail="You do not have access to this podcast",
             )
 
-    return PodcastResponse.model_validate(podcast)
+    # Debug: Check if content_areas are loaded
+    logger.debug("get_podcast_response", podcast_id=podcast.podcast_id, content_areas_count=len(podcast.content_areas) if podcast.content_areas else 0)
+
+    # Explicitly convert to dict to ensure relationships are serialized
+    content_areas_list = [ContentAreaResponse.model_validate(ca) for ca in podcast.content_areas] if podcast.content_areas else []
+    content_area_ids_list = [ca.content_area_id for ca in podcast.content_areas] if podcast.content_areas else []
+
+    podcast_dict = {
+        "podcast_id": podcast.podcast_id,
+        "title": podcast.title,
+        "description": podcast.description,
+        "language_code": podcast.language_code,
+        "target_duration_minutes": podcast.target_duration_minutes,
+        "topic_focus": podcast.topic_focus,
+        "eligible_host_casters": podcast.eligible_host_casters,
+        "eligible_guest_casters": podcast.eligible_guest_casters,
+        "content_areas": content_areas_list,
+        "content_area_ids": content_area_ids_list,
+        "is_active": podcast.is_active,
+        "created_date": podcast.created_date,
+    }
+
+    logger.debug("podcast_dict_content_areas", content_areas_in_dict=len(podcast_dict["content_areas"]), content_area_names=[ca.name for ca in podcast_dict["content_areas"]])
+
+    response = PodcastResponse(**podcast_dict)
+    logger.debug("podcast_response_model", content_areas_in_response=len(response.content_areas) if response.content_areas else 0)
+
+    return response
 
 
 # Endpoints
@@ -212,6 +240,7 @@ async def update_podcast(
             topic_focus=podcast_data.topic_focus,
             eligible_host_casters=podcast_data.eligible_host_casters,
             eligible_guest_casters=podcast_data.eligible_guest_casters,
+            content_area_ids=podcast_data.content_area_ids,
         )
 
         logger.info("api_podcast_updated", podcast_id=podcast_id, user_id=current_user.user_id)
