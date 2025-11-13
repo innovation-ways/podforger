@@ -5,16 +5,22 @@ All fixtures here assume database is available.
 autouse=True is OK here because all tests in this directory need DB.
 """
 
+import os
 import pytest
 import asyncio
+
+# CRITICAL: Set test database URL BEFORE importing any app code
+# This prevents Settings from loading the main database URL from .env
+TEST_DATABASE_URL = "postgresql+asyncpg://podforger:test@localhost:5433/podforger_test"
+os.environ["DATABASE_URL"] = TEST_DATABASE_URL
+
+# Now safe to import app code
 from sqlalchemy import create_engine
 from sqlalchemy.pool import NullPool
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 from sqlalchemy.orm import sessionmaker
 from app.core.database import Base
 import app.models  # noqa: F401
-
-TEST_DATABASE_URL = "postgresql+asyncpg://podforger:test@localhost:5433/podforger_test"
 
 # ============================================================================
 # Integration Test Database Setup
