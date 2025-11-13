@@ -36,7 +36,14 @@ async def _seed_prompt_templates():
     )
 
     async with async_session_maker() as session:
-        await seed_prompts(session)
+        try:
+            await seed_prompts(session)
+            # seed_prompts already commits, so just flush to ensure write
+            await session.flush()
+        except Exception as e:
+            print(f"[ERROR] Failed to seed prompt templates: {e}")
+            await session.rollback()
+            raise
 
     await async_engine.dispose()
 
