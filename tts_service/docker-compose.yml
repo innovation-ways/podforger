@@ -11,7 +11,7 @@ services:
         # Set to "true" for production builds with 16GB+ RAM
         # Development default: "false" to avoid compilation errors
         INSTALL_FLASH_ATTN: ${INSTALL_FLASH_ATTN:-false}
-      shm_size: '2gb'
+      shm_size: "2gb"
     container_name: podforger-tts-api
     restart: unless-stopped
 
@@ -52,10 +52,10 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '2'
+          cpus: "2"
           memory: 4G
         reservations:
-          cpus: '1'
+          cpus: "1"
           memory: 2G
           devices:
             - driver: nvidia
@@ -91,8 +91,8 @@ services:
         BUILDKIT_INLINE_CACHE: 1
         # Set to "true" for production builds with 16GB+ RAM
         # Development default: "false" to avoid compilation errors
-        INSTALL_FLASH_ATTN: ${INSTALL_FLASH_ATTN:-false}
-      shm_size: '2gb'
+        INSTALL_FLASH_ATTN: ${INSTALL_FLASH_ATTN:-true}
+      shm_size: "2gb"
     container_name: podforger-tts-worker
     restart: unless-stopped
 
@@ -133,10 +133,10 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '2'
+          cpus: "2"
           memory: 4G
         reservations:
-          cpus: '1'
+          cpus: "1"
           memory: 2G
           devices:
             - driver: nvidia
@@ -145,7 +145,13 @@ services:
 
     # Health check (checks if worker process is running and can connect to DB)
     healthcheck:
-      test: ["CMD", "python", "-c", "import psycopg2; conn = psycopg2.connect('${DATABASE_URL}'); conn.close()"]
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import psycopg2; conn = psycopg2.connect('${DATABASE_URL}'); conn.close()",
+        ]
       interval: 30s
       timeout: 10s
       retries: 3

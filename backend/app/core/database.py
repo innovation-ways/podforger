@@ -42,9 +42,14 @@ except ImportError:
     Base = declarative_base(metadata=metadata)
 
 
+# Ensure database URL uses async driver
+database_url = settings.DATABASE_URL
+if database_url.startswith("postgresql://"):
+    database_url = database_url.replace("postgresql://", "postgresql+asyncpg://", 1)
+
 # Create async engine
 engine = create_async_engine(
-    settings.DATABASE_URL,
+    database_url,
     echo=settings.DEBUG,  # Log SQL queries in debug mode
     pool_pre_ping=True,  # Verify connections before using
     pool_size=5,  # Number of persistent connections

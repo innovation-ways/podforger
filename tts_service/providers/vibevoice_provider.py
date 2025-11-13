@@ -183,15 +183,16 @@ class VibeVoiceProvider(TTSProvider):
         if not self.client:
             return
 
-        # Get available voices from VibeVoiceClient
-        available_voices = getattr(self.client, 'available_voices', {})
+        # Get available voices from VibeVoiceClient (list of voice IDs)
+        available_voices = getattr(self.client, 'available_voices', [])
 
-        for voice_id, voice_path in available_voices.items():
+        # available_voices is a list of voice IDs (stems from voice files)
+        for voice_id in available_voices:
             self.voices_cache[voice_id] = VoiceMetadata(
                 voice_id=voice_id,
                 name=voice_id.replace("_", " ").title(),
                 language="en",
-                description=f"VibeVoice cloned voice from {Path(voice_path).name}"
+                description=f"VibeVoice cloned voice: {voice_id}"
             )
 
         logger.info("vibevoice_voices_loaded", count=len(self.voices_cache))

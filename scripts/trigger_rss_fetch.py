@@ -43,7 +43,14 @@ except ImportError:
 
 
 # Add backend to path for imports
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
+# Detect if running in Docker container or on host
+in_docker = os.path.exists('/app/app') and os.getcwd() == '/app'
+
+if not in_docker:
+    # Add backend to path for imports (only needed when running from host)
+    backend_path = os.path.join(os.path.dirname(__file__), '..', 'backend')
+    if os.path.exists(backend_path) and backend_path not in sys.path:
+        sys.path.insert(0, backend_path)
 
 from app.models.rss import RSSSource, RSSFetchJob
 from app.models.task_queue import TaskQueue
