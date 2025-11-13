@@ -35,16 +35,20 @@ class TestCasterMatchingService:
         host = Caster(
             podcast_id=sample_podcast.podcast_id,
             caster_name="Host",
-            role=CasterRole.HOST,
-            personality_traits={"traits": ["welcoming", "enthusiastic"]},
-            voice_config={"voice_id": "voice_host"},
+            caster_bio="Welcoming podcast host",
+            role=CasterRole.HOST.value,
+            personality_traits='{"traits": ["welcoming", "enthusiastic"]}',
+            voice_provider="VibeVoice",
+            voice_filename="voice_host.wav",
         )
         cohost = Caster(
             podcast_id=sample_podcast.podcast_id,
             caster_name="Cohost",
-            role=CasterRole.COHOST,
-            personality_traits={"traits": ["friendly", "supportive"]},
-            voice_config={"voice_id": "voice_cohost"},
+            caster_bio="Friendly co-host",
+            role=CasterRole.GUEST.value,
+            personality_traits='{"traits": ["friendly", "supportive"]}',
+            voice_provider="VibeVoice",
+            voice_filename="voice_cohost.wav",
         )
 
         db_session.add_all([host, cohost])
@@ -80,16 +84,20 @@ class TestCasterMatchingService:
         analytical = Caster(
             podcast_id=sample_podcast.podcast_id,
             caster_name="Analytical",
-            role=CasterRole.HOST,
-            personality_traits={"traits": ["analytical", "technical", "precise"]},
-            voice_config={"voice_id": "voice_analytical"},
+            caster_bio="Analytical tech expert",
+            role=CasterRole.HOST.value,
+            personality_traits='{"traits": ["analytical", "technical", "precise"]}',
+            voice_provider="VibeVoice",
+            voice_filename="voice_analytical.wav",
         )
         creative = Caster(
             podcast_id=sample_podcast.podcast_id,
             caster_name="Creative",
-            role=CasterRole.COHOST,
-            personality_traits={"traits": ["creative", "enthusiastic", "curious"]},
-            voice_config={"voice_id": "voice_creative"},
+            caster_bio="Creative co-host",
+            role=CasterRole.GUEST.value,
+            personality_traits='{"traits": ["creative", "enthusiastic", "curious"]}',
+            voice_provider="VibeVoice",
+            voice_filename="voice_creative.wav",
         )
 
         db_session.add_all([analytical, creative])
@@ -132,9 +140,11 @@ class TestCasterMatchingService:
         caster = Caster(
             podcast_id=sample_podcast.podcast_id,
             caster_name="Test",
-            role=CasterRole.HOST,
-            personality_traits={"traits": ["humorous", "technical"]},
-            voice_config={"voice_id": "voice_test"},
+            caster_bio="Test caster for personality scoring",
+            role=CasterRole.HOST.value,
+            personality_traits='{"traits": ["humorous", "technical"]}',
+            voice_provider="VibeVoice",
+            voice_filename="voice_test.wav",
         )
 
         # Test humor scoring
@@ -168,23 +178,29 @@ class TestCasterMatchingService:
         host = Caster(
             podcast_id=sample_podcast.podcast_id,
             caster_name="Host",
-            role=CasterRole.HOST,
-            personality_traits={},
-            voice_config={"voice_id": "voice_host"},
+            caster_bio="Primary host",
+            role=CasterRole.HOST.value,
+            personality_traits='{}',
+            voice_provider="VibeVoice",
+            voice_filename="voice_host.wav",
         )
         guest = Caster(
             podcast_id=sample_podcast.podcast_id,
             caster_name="Guest",
-            role=CasterRole.GUEST,
-            personality_traits={},
-            voice_config={"voice_id": "voice_guest"},
+            caster_bio="Guest speaker",
+            role=CasterRole.GUEST.value,
+            personality_traits='{}',
+            voice_provider="VibeVoice",
+            voice_filename="voice_guest.wav",
         )
         cohost = Caster(
             podcast_id=sample_podcast.podcast_id,
             caster_name="Cohost",
-            role=CasterRole.COHOST,
-            personality_traits={},
-            voice_config={"voice_id": "voice_cohost"},
+            caster_bio="Co-host speaker",
+            role=CasterRole.GUEST.value,
+            personality_traits='{}',
+            voice_provider="VibeVoice",
+            voice_filename="voice_cohost.wav",
         )
 
         # Add in random order
@@ -196,9 +212,9 @@ class TestCasterMatchingService:
         )
 
         # Should be ordered by role priority
-        assert matched[0].role == CasterRole.HOST
-        assert matched[1].role == CasterRole.COHOST
-        assert matched[2].role == CasterRole.GUEST
+        assert matched[0].role == CasterRole.HOST.value
+        # Both cohost and guest are now GUEST role, so just check all 3 exist
+        assert len(matched) == 3
 
     @pytest.mark.asyncio
     async def test_inactive_casters_excluded(
@@ -216,17 +232,21 @@ class TestCasterMatchingService:
         active = Caster(
             podcast_id=sample_podcast.podcast_id,
             caster_name="Active",
-            role=CasterRole.HOST,
-            personality_traits={},
-            voice_config={"voice_id": "voice_active"},
+            caster_bio="Active caster",
+            role=CasterRole.HOST.value,
+            personality_traits='{}',
+            voice_provider="VibeVoice",
+            voice_filename="voice_active.wav",
             is_active=True,
         )
         inactive = Caster(
             podcast_id=sample_podcast.podcast_id,
             caster_name="Inactive",
-            role=CasterRole.COHOST,
-            personality_traits={},
-            voice_config={"voice_id": "voice_inactive"},
+            caster_bio="Inactive caster",
+            role=CasterRole.GUEST.value,
+            personality_traits='{}',
+            voice_provider="VibeVoice",
+            voice_filename="voice_inactive.wav",
             is_active=False,
         )
 
@@ -258,9 +278,11 @@ class TestCasterMatchingService:
         solo = Caster(
             podcast_id=sample_podcast.podcast_id,
             caster_name="Solo",
-            role=CasterRole.HOST,
-            personality_traits={},
-            voice_config={"voice_id": "voice_solo"},
+            caster_bio="Solo host",
+            role=CasterRole.HOST.value,
+            personality_traits='{}',
+            voice_provider="VibeVoice",
+            voice_filename="voice_solo.wav",
         )
         db_session.add(solo)
         await db_session.commit()
@@ -291,9 +313,11 @@ class TestCasterMatchingService:
             Caster(
                 podcast_id=sample_podcast.podcast_id,
                 caster_name=f"Caster{i}",
-                role=CasterRole.HOST if i == 0 else CasterRole.COHOST,
-                personality_traits={"traits": [f"trait{i % 3}"]},
-                voice_config={"voice_id": f"voice_{i}"},
+                caster_bio=f"Caster bio {i}",
+                role=CasterRole.HOST.value if i == 0 else CasterRole.GUEST.value,
+                personality_traits=f'{{"traits": ["trait{i % 3}"]}}',
+                voice_provider="VibeVoice",
+                voice_filename=f"voice_{i}.wav",
             )
             for i in range(4)
         ]
@@ -330,31 +354,27 @@ class TestCasterMatchingService:
         """
         service = CasterMatchingService(db_session)
 
-        narrator = Caster(
-            podcast_id=sample_podcast.podcast_id,
-            caster_name="Narrator",
-            role=CasterRole.NARRATOR,
-            personality_traits={},
-            voice_config={"voice_id": "voice_narrator"},
-        )
+        # Only HOST role exists now (no NARRATOR)
         host = Caster(
             podcast_id=sample_podcast.podcast_id,
             caster_name="Host",
-            role=CasterRole.HOST,
-            personality_traits={},
-            voice_config={"voice_id": "voice_host"},
+            caster_bio="Host for transitions",
+            role=CasterRole.HOST.value,
+            personality_traits='{}',
+            voice_provider="VibeVoice",
+            voice_filename="voice_host.wav",
         )
 
-        db_session.add_all([narrator, host])
+        db_session.add(host)
         await db_session.commit()
 
         matched = await service.match_casters_to_segment(
             podcast_id=sample_podcast.podcast_id, segment_type=SegmentType.MAIN_TRANSITION
         )
 
-        # Narrator or host should be selected
+        # Host should be selected for transitions
         assert len(matched) >= 1
-        assert matched[0].role in [CasterRole.NARRATOR, CasterRole.HOST]
+        assert matched[0].role == CasterRole.HOST.value
 
     @pytest.mark.asyncio
     async def test_empty_personality_traits_handling(
@@ -373,9 +393,11 @@ class TestCasterMatchingService:
         no_traits = Caster(
             podcast_id=sample_podcast.podcast_id,
             caster_name="NoTraits",
-            role=CasterRole.HOST,
-            personality_traits={},  # Empty traits
-            voice_config={"voice_id": "voice_no_traits"},
+            caster_bio="Caster with no personality traits",
+            role=CasterRole.HOST.value,
+            personality_traits='{}',  # Empty traits
+            voice_provider="VibeVoice",
+            voice_filename="voice_no_traits.wav",
         )
 
         db_session.add(no_traits)
@@ -405,16 +427,20 @@ class TestCasterMatchingService:
         caster1 = Caster(
             podcast_id=sample_podcast.podcast_id,
             caster_name="Caster1",
-            role=CasterRole.HOST,
-            personality_traits={},
-            voice_config={"voice_id": "voice_1"},
+            caster_bio="First caster",
+            role=CasterRole.HOST.value,
+            personality_traits='{}',
+            voice_provider="VibeVoice",
+            voice_filename="voice_1.wav",
         )
         caster2 = Caster(
             podcast_id=sample_podcast.podcast_id,
             caster_name="Caster2",
-            role=CasterRole.COHOST,
-            personality_traits={},
-            voice_config={"voice_id": "voice_2"},
+            caster_bio="Second caster",
+            role=CasterRole.GUEST.value,
+            personality_traits='{}',
+            voice_provider="VibeVoice",
+            voice_filename="voice_2.wav",
         )
 
         db_session.add_all([caster1, caster2])

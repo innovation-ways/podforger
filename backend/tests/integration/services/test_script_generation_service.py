@@ -325,16 +325,20 @@ class TestScriptGenerationService:
         enthusiastic_caster = Caster(
             podcast_id=sample_podcast.podcast_id,
             caster_name="Alex",
-            role=CasterRole.HOST,
-            personality_traits={"traits": ["enthusiastic", "energetic"]},
-            voice_config={"voice_id": "voice_1"},
+            caster_bio="Enthusiastic tech host",
+            role=CasterRole.HOST.value,
+            personality_traits='{"traits": ["enthusiastic", "energetic"]}',
+            voice_provider="VibeVoice",
+            voice_filename="voice_alex.wav",
         )
         technical_caster = Caster(
             podcast_id=sample_podcast.podcast_id,
             caster_name="Sam",
-            role=CasterRole.COHOST,
-            personality_traits={"traits": ["technical", "analytical"]},
-            voice_config={"voice_id": "voice_2"},
+            caster_bio="Technical analyst",
+            role=CasterRole.GUEST.value,
+            personality_traits='{"traits": ["technical", "analytical"]}',
+            voice_provider="VibeVoice",
+            voice_filename="voice_sam.wav",
         )
 
         db_session.add_all([enthusiastic_caster, technical_caster])
@@ -496,9 +500,11 @@ class TestScriptGenerationService:
         solo_caster = Caster(
             podcast_id=sample_podcast.podcast_id,
             caster_name="Solo",
-            role=CasterRole.NARRATOR,
-            personality_traits={"traits": ["informative"]},
-            voice_config={"voice_id": "voice_solo"},
+            caster_bio="Solo narrator for single-caster podcasts",
+            role=CasterRole.HOST.value,
+            personality_traits='{"traits": ["informative"]}',
+            voice_provider="VibeVoice",
+            voice_filename="voice_solo.wav",
         )
         db_session.add(solo_caster)
         await db_session.commit()
