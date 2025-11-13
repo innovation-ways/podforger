@@ -4,6 +4,7 @@ Pytest configuration and shared fixtures.
 Provides database setup/teardown and common test fixtures.
 """
 
+import os
 import asyncio
 from collections.abc import AsyncGenerator
 import pytest
@@ -11,15 +12,20 @@ import pytest_asyncio
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 from sqlalchemy.pool import NullPool
 
-from app.core.database import Base
-
-# Import all models to register them with Base.metadata
-import app.models  # noqa: F401
-
 # Test database URL
 # Uses the postgres-test Docker container on port 5433
 # Password is 'test' as defined in docker-compose.dev.yml
 TEST_DATABASE_URL = "postgresql+asyncpg://podforger:test@localhost:5433/podforger_test"
+
+# CRITICAL: Set test database URL BEFORE importing any app code
+# This prevents Settings from loading the main database URL from .env
+os.environ["DATABASE_URL"] = TEST_DATABASE_URL
+
+# Now safe to import app code
+from app.core.database import Base
+
+# Import all models to register them with Base.metadata
+import app.models  # noqa: F401
 
 
 # Let pytest-asyncio manage the event loop automatically
