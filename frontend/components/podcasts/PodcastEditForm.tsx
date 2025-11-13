@@ -18,12 +18,11 @@ import { Label } from '@/components/ui/label';
 import { ScheduleSelector } from './ScheduleSelector';
 import { ContentAreaChipSelector } from './ContentAreaChipSelector';
 import { CoverImageUpload } from './CoverImageUpload';
-import { CasterCardList } from './CasterCardList';
 import { useContentAreas } from '@/lib/hooks/useContentAreas';
 import { Save, X } from 'lucide-react';
 import type { Podcast } from '@/lib/types/wizard';
 
-// Form validation schema
+// Form validation schema (F058 update endpoint only accepts: title, description, episode_frequency, publication_schedule, content_area_ids)
 const podcastEditSchema = z.object({
   title: z.string().min(3, 'Title must be at least 3 characters').max(200),
   description: z.string().max(2000).optional(),
@@ -32,8 +31,8 @@ const podcastEditSchema = z.object({
     day_of_week: z.number().min(0).max(6).nullable().optional(),
     time_of_day: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable().optional(),
   }),
-  caster_ids: z.array(z.number()).min(1, 'Select at least one caster'),
-  content_area_ids: z.array(z.number()).min(1, 'Select at least one content area').max(5),
+  content_area_ids: z.array(z.number()).max(5).default([]),
+  // Note: caster_ids not included - F058 endpoint doesn't accept them
 });
 
 type PodcastEditFormData = z.infer<typeof podcastEditSchema>;
@@ -58,7 +57,6 @@ export function PodcastEditForm({ podcast, onSave, onCancel }: PodcastEditFormPr
         day_of_week: podcast.publicationSchedule?.day_of_week ?? 0,
         time_of_day: podcast.publicationSchedule?.time_of_day ?? '09:00',
       },
-      caster_ids: podcast.casters?.map((c) => c.casterId) || [],
       content_area_ids: podcast.contentAreas?.map((ca) => ca.contentAreaId) || [],
     },
   });
@@ -67,12 +65,16 @@ export function PodcastEditForm({ podcast, onSave, onCancel }: PodcastEditFormPr
 
   const handleFormSubmit = async (data: PodcastEditFormData) => {
     try {
+      console.log('Form submit handler called with data:', data);
+      console.log('Form errors:', errors);
       // Include uploaded cover image URL if available
       const dataWithCover = {
         ...data,
         coverImageUrl: uploadedCoverUrl || undefined,
       };
+      console.log('Calling onSave with:', dataWithCover);
       await onSave(dataWithCover);
+      console.log('onSave completed successfully');
     } catch (error) {
       console.error('Failed to save podcast:', error);
     }
@@ -156,17 +158,7 @@ export function PodcastEditForm({ podcast, onSave, onCancel }: PodcastEditFormPr
         )}
       </div>
 
-      {/* Caster Selection */}
-      <div className="space-y-2">
-        <Label>Podcast Hosts (Casters)</Label>
-        <CasterCardList
-          selectedIds={watch('caster_ids')}
-          onChange={(ids) => setValue('caster_ids', ids)}
-        />
-        {errors.caster_ids && (
-          <p className="text-sm text-red-600 dark:text-red-400">{errors.caster_ids.message}</p>
-        )}
-      </div>
+      {/* Note: Caster selection not included - F058 endpoint doesn't accept caster_ids in updates */}
 
       {/* Action Buttons */}
       <div className="flex gap-3 pt-4 border-t border-slate-200 dark:border-slate-800">

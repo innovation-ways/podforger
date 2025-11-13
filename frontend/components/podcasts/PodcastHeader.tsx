@@ -69,32 +69,9 @@ export function PodcastHeader({ podcast, isEditMode, onToggleEdit }: PodcastHead
               </div>
             </div>
 
-            {/* Action Buttons */}
+            {/* Action Buttons - Save/Cancel buttons are in the form below */}
             <div className="flex-shrink-0">
-              {isEditMode ? (
-                <div className="flex gap-2">
-                  <Button
-                    onClick={onToggleEdit}
-                    variant="outline"
-                    size="sm"
-                  >
-                    <X className="w-4 h-4 mr-2" />
-                    Cancel
-                  </Button>
-                  <Button
-                    onClick={() => {
-                      // Save logic will be implemented
-                      console.log('Save changes');
-                      onToggleEdit();
-                    }}
-                    className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700"
-                    size="sm"
-                  >
-                    <Save className="w-4 h-4 mr-2" />
-                    Save Changes
-                  </Button>
-                </div>
-              ) : (
+              {!isEditMode && (
                 <Button
                   onClick={onToggleEdit}
                   variant="outline"

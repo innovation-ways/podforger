@@ -38,7 +38,7 @@ export function PodcastDetailView({
 
   const handleSave = async (data: any) => {
     try {
-      // Map form data to API format
+      // Map form data to API format (F058 schema only accepts: title, description, episode_frequency, publication_schedule, content_area_ids)
       const updateData = {
         title: data.title,
         description: data.description,
@@ -47,10 +47,7 @@ export function PodcastDetailView({
           dayOfWeek: data.schedule.day_of_week,
           timeOfDay: data.schedule.time_of_day,
         },
-        hostId: data.caster_ids[0], // First caster is host
-        guestIds: data.caster_ids.slice(1), // Rest are guests
         contentAreaIds: data.content_area_ids,
-        coverImageUrl: data.coverImageUrl, // Include updated cover image
       };
 
       await updatePodcast.mutateAsync(updateData);

@@ -121,7 +121,7 @@ export function useUpdatePodcast(podcastId: number) {
       const snakeCaseData = toSnakeCase(data);
 
       return apiClient<Podcast>(PODCAST_ENDPOINTS.UPDATE(podcastId), {
-        method: 'PATCH',
+        method: 'PUT',
         body: JSON.stringify(snakeCaseData),
       });
     },
