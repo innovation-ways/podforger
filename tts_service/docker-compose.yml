@@ -49,14 +49,15 @@ services:
       # - .:/app
 
     # GPU access and resource limits
+    # Optimized for 64GB RAM / 16-core CPU / RTX 5080 16GB
     deploy:
       resources:
         limits:
-          cpus: "2"
-          memory: 4G
+          cpus: "8"        # Use 50% of 16 cores for better performance
+          memory: 16G      # Enough for model + flash-attention
         reservations:
-          cpus: "1"
-          memory: 2G
+          cpus: "4"
+          memory: 8G
           devices:
             - driver: nvidia
               count: 1
@@ -130,14 +131,15 @@ services:
       # - .:/app
 
     # GPU access and resource limits
+    # Optimized for 64GB RAM / 16-core CPU / RTX 5080 16GB
     deploy:
       resources:
         limits:
-          cpus: "2"
-          memory: 4G
+          cpus: "8"        # Use 50% of 16 cores for better performance
+          memory: 16G      # Enough for model + flash-attention
         reservations:
-          cpus: "1"
-          memory: 2G
+          cpus: "4"
+          memory: 8G
           devices:
             - driver: nvidia
               count: 1

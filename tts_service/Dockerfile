@@ -19,8 +19,8 @@ ENV INSTALL_FLASH_ATTN=${INSTALL_FLASH_ATTN}
 # Install system dependencies (including build tools for flash-attn)
 RUN apt-get update && apt-get install -y \
     python3.11 \
+    python3.11-dev \
     python3-pip \
-    python3-dev \
     build-essential \
     ninja-build \
     ffmpeg \
