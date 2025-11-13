@@ -26,35 +26,15 @@ import app.models  # noqa: F401
 # Integration Test Database Setup
 # ============================================================================
 
-async def _seed_prompt_templates():
-    """Helper function to seed prompt templates asynchronously."""
-    from app.seeds.prompt_templates_seed import seed_prompts
-
-    async_engine = create_async_engine(TEST_DATABASE_URL, echo=False, poolclass=NullPool)
-    async_session_maker = sessionmaker(
-        async_engine, class_=AsyncSession, expire_on_commit=False
-    )
-
-    async with async_session_maker() as session:
-        try:
-            await seed_prompts(session)
-            # seed_prompts already commits, so just flush to ensure write
-            await session.flush()
-        except Exception as e:
-            print(f"[ERROR] Failed to seed prompt templates: {e}")
-            await session.rollback()
-            raise
-
-    await async_engine.dispose()
-
-
 @pytest.fixture(scope="session", autouse=True)
 def setup_integration_test_db():
     """
-    Create all tables for integration tests and seed prompt templates.
+    Create all tables for integration tests.
 
     autouse=True is ACCEPTABLE here because ALL tests in integration/
     directory need database.
+
+    Does NOT seed data - that's done per-test-session to ensure visibility.
     """
     sync_url = TEST_DATABASE_URL.replace("+asyncpg", "")
 
@@ -65,11 +45,6 @@ def setup_integration_test_db():
         Base.metadata.create_all(engine)
         print(f"[INTEGRATION SETUP] Created {len(Base.metadata.tables)} tables")
 
-        # Seed prompt templates
-        print(f"[INTEGRATION SETUP] Seeding prompt templates...")
-        asyncio.run(_seed_prompt_templates())
-        print(f"[INTEGRATION SETUP] Prompt templates seeded")
-
         yield
 
         print(f"\n[INTEGRATION TEARDOWN] Dropping database tables...")
@@ -77,6 +52,37 @@ def setup_integration_test_db():
         engine.dispose()
     except Exception as e:
         pytest.skip(f"Test database unavailable for integration tests: {e}")
+
+
+@pytest.fixture(scope="session", autouse=True)
+async def seed_prompt_templates_once():
+    """
+    Seed prompt templates once per test session.
+
+    autouse=True for integration tests since they all need prompts.
+    Session-scoped so it only runs once, and cleanup skips this table.
+    """
+    from app.seeds.prompt_templates_seed import seed_prompts
+
+    async_engine = create_async_engine(TEST_DATABASE_URL, echo=False, poolclass=NullPool)
+    async_session_maker = sessionmaker(
+        async_engine, class_=AsyncSession, expire_on_commit=False
+    )
+
+    async with async_session_maker() as session:
+        try:
+            print(f"\n[TEST SETUP] Seeding prompt templates...")
+            await seed_prompts(session)
+            print(f"[TEST SETUP] Prompt templates seeded successfully")
+        except Exception as e:
+            print(f"[ERROR] Failed to seed prompt templates: {e}")
+            await session.rollback()
+            raise
+
+    await async_engine.dispose()
+
+    # Return True to indicate seeding completed
+    return True
 
 
 # ============================================================================
