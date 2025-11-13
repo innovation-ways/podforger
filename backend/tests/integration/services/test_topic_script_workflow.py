@@ -359,18 +359,22 @@ class TestTopicScriptWorkflowIntegration:
         analytical_caster = Caster(
             podcast_id=sample_podcast.podcast_id,
             caster_name="Dr. Tech",
-            role=CasterRole.HOST,
-            personality_traits={"traits": ["analytical", "technical", "precise"]},
-            voice_config={"voice_id": "voice_analytical"},
+            caster_bio="Analytical technical expert",
+            role=CasterRole.HOST.value,
+            personality_traits='{"traits": ["analytical", "technical", "precise"]}',
+            voice_provider="VibeVoice",
+            voice_filename="voice_analytical.wav",
             is_active=True,
         )
 
         enthusiastic_caster = Caster(
             podcast_id=sample_podcast.podcast_id,
             caster_name="Hype Host",
-            role=CasterRole.COHOST,
-            personality_traits={"traits": ["enthusiastic", "engaging", "energetic"]},
-            voice_config={"voice_id": "voice_enthusiastic"},
+            caster_bio="Enthusiastic engaging host",
+            role=CasterRole.GUEST.value,
+            personality_traits='{"traits": ["enthusiastic", "engaging", "energetic"]}',
+            voice_provider="VibeVoice",
+            voice_filename="voice_enthusiastic.wav",
             is_active=True,
         )
 
