@@ -1,0 +1,156 @@
+openapi: 3.0.0
+info:
+  title: Articles API
+  version: 1.0.0
+  description: |
+    Extracted from existing PodForger backend implementation
+
+    **Field Naming**: camelCase (standardized for frontend compatibility)
+
+    **Purpose**: Provides article-related operations including classification status
+    and unclassified article counting for podcasts.
+
+    **Authentication**: All endpoints require Bearer token authentication.
+
+servers:
+  - url: http://localhost:8000
+    description: Development server
+  - url: https://api.podforger.com
+    description: Production server
+
+paths:
+  /api/v1/articles/unclassified/count:
+    get:
+      summary: Get unclassified article count
+      operationId: getUnclassifiedArticleCount
+      tags:
+        - Articles
+      description: |
+        Count articles that haven't been classified for a specific podcast.
+
+        Unclassified articles are those from RSS sources associated with the podcast
+        that don't have a classification entry for this podcast_id.
+
+        **Use Case**: Display badge counts in UI showing how many articles need classification
+        before episode generation can proceed.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: podcastId
+          in: query
+          required: true
+          description: Podcast ID to check unclassified articles for
+          schema:
+            type: integer
+            minimum: 1
+          example: 123
+      responses:
+        '200':
+          description: Unclassified article count retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnclassifiedCountResponse'
+              examples:
+                withUnclassified:
+                  summary: Podcast with unclassified articles
+                  value:
+                    count: 42
+                noUnclassified:
+                  summary: Podcast with all articles classified
+                  value:
+                    count: 0
+        '401':
+          description: Unauthorized - Missing or invalid authentication token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "Not authenticated"
+        '422':
+          description: Unprocessable Entity - Invalid query parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorResponse'
+              example:
+                detail:
+                  - loc: ["query", "podcastId"]
+                    msg: "field required"
+                    type: "value_error.missing"
+        '500':
+          description: Internal Server Error - Unexpected server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "Internal server error"
+
+components:
+  schemas:
+    UnclassifiedCountResponse:
+      type: object
+      required:
+        - count
+      properties:
+        count:
+          type: integer
+          minimum: 0
+          description: Number of unclassified articles for the specified podcast
+          example: 42
+
+    ErrorResponse:
+      type: object
+      required:
+        - detail
+      properties:
+        detail:
+          type: string
+          description: Human-readable error message
+          example: "Not authenticated"
+
+    ValidationErrorResponse:
+      type: object
+      required:
+        - detail
+      properties:
+        detail:
+          type: array
+          description: List of validation errors
+          items:
+            type: object
+            properties:
+              loc:
+                type: array
+                description: Location of the error (path to the field)
+                items:
+                  type: string
+                example: ["query", "podcastId"]
+              msg:
+                type: string
+                description: Error message
+                example: "field required"
+              type:
+                type: string
+                description: Error type
+                example: "value_error.missing"
+
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        JWT token obtained from authentication endpoints.
+
+        Include in requests as: `Authorization: Bearer <token>`
+
+tags:
+  - name: Articles
+    description: |
+      Article-related operations including classification status tracking.
+
+      Articles are fetched from RSS sources and must be classified for relevance
+      before being used in episode generation.
