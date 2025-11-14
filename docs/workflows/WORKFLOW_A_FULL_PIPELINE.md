@@ -2115,19 +2115,2347 @@ git push origin claude/feature-episode-segments-XXX
 
 ## Phase 4: Code Review
 
-*[Continues with detailed specifications for remaining phases...]*
+**Purpose:** Comprehensive review of implementation quality, architecture patterns, security vulnerabilities, and contract compliance BEFORE running full test suite.
 
-**Due to length constraints, I'll pause here. The document continues with equally detailed specifications for:**
+**Agent:** Code Reviewer
+**Model:** Sonnet (requires sophisticated analysis capabilities)
+**Duration:** 10-15 minutes
+**Human Checkpoint:** ❌ Not required (automated, but failures may escalate)
 
-- Phase 4: Code Review
-- Phase 5: Test Impact Analysis
-- Phase 6: Integration Validation
-- Phase 7: E2E Testing & Auto-Fix
-- Phase 8: Human Approval & Merge
+### Inputs
 
-**Should I continue with the remaining phases in this document, or would you like me to:**
-1. Complete this document with all remaining phases
-2. Move on to Workflow B specification
-3. Something else?
+- All code from Phase 3 (Backend + Frontend implementations)
+- OpenAPI contracts from Phase 1
+- Design document from Phase 1
+- Generated types from Phase 2
+- Test code from Phase 3
 
-Let me know and I'll continue!
+### Agent Responsibilities
+
+1. **Architecture & Design Quality Review**
+
+   Verify implementation follows design document and architectural patterns.
+
+   **Review Checklist:**
+   ```markdown
+   ## Architecture Review
+
+   ### Design Adherence
+   - [ ] Implementation matches design document approach
+   - [ ] All components specified in design are implemented
+   - [ ] No unexpected architectural changes without justification
+   - [ ] Service layer properly separated from API layer
+   - [ ] Database models match schema design
+
+   ### Code Organization
+   - [ ] Files organized according to project structure conventions
+   - [ ] Naming conventions followed (snake_case for Python, camelCase for TS)
+   - [ ] No circular dependencies
+   - [ ] Imports organized and clean
+   - [ ] No unused imports or dead code
+
+   ### Design Patterns
+   - [ ] Repository pattern used for data access (if applicable)
+   - [ ] Dependency injection used appropriately
+   - [ ] Error handling follows project conventions
+   - [ ] Async/await used correctly (no blocking calls)
+   - [ ] Proper use of transactions where needed
+
+   ### SOLID Principles
+   - [ ] Single Responsibility: Each class/function has one clear purpose
+   - [ ] Open/Closed: Extensible without modification
+   - [ ] Liskov Substitution: Subtypes are substitutable
+   - [ ] Interface Segregation: No fat interfaces
+   - [ ] Dependency Inversion: Depend on abstractions
+
+   ### Issues Found
+   - None / [List specific issues with file:line references]
+   ```
+
+2. **Security Vulnerability Scan**
+
+   Run automated security scanners and manual security review.
+
+   **Automated Scans:**
+   ```bash
+   # Backend security scan
+   bandit -r backend/ -f json -o security-report-backend.json
+   safety check --json > security-report-dependencies.json
+
+   # Frontend security scan
+   cd frontend && npm audit --json > security-report-npm.json
+   ```
+
+   **Manual Security Review Checklist:**
+   ```markdown
+   ## Security Review
+
+   ### Input Validation
+   - [ ] All user inputs validated via Pydantic/Zod schemas
+   - [ ] SQL injection prevented (using ORM, no raw SQL)
+   - [ ] XSS prevention (proper output encoding in frontend)
+   - [ ] Path traversal prevented (no user input in file paths)
+   - [ ] Command injection prevented (no shell execution with user input)
+
+   ### Authentication & Authorization
+   - [ ] Endpoints protected with authentication middleware
+   - [ ] Authorization checks in place (user can only access own resources)
+   - [ ] No hardcoded credentials or API keys
+   - [ ] Secrets loaded from environment variables
+   - [ ] Token validation implemented correctly
+
+   ### Data Protection
+   - [ ] Sensitive data not logged (passwords, tokens, PII)
+   - [ ] Database queries use parameterized statements
+   - [ ] File uploads validated (type, size, content)
+   - [ ] Rate limiting considered for public endpoints
+
+   ### OWASP Top 10
+   - [ ] A01: Broken Access Control - CHECKED
+   - [ ] A02: Cryptographic Failures - CHECKED
+   - [ ] A03: Injection - CHECKED
+   - [ ] A07: Identification and Authentication Failures - CHECKED
+   - [ ] A08: Software and Data Integrity Failures - CHECKED
+
+   ### Vulnerabilities Found
+   - Critical: [Count] - [Details]
+   - High: [Count] - [Details]
+   - Medium: [Count] - [Details]
+   - Low: [Count] - [Details]
+   ```
+
+   **Security Gate:**
+   - ❌ **Auto-fail if Critical or High vulnerabilities found**
+   - ⚠️ **Warn on Medium vulnerabilities** (continue with warning)
+   - ✅ **Pass on Low vulnerabilities only**
+
+3. **Performance & Optimization Review**
+
+   Identify performance issues and bottlenecks.
+
+   **Performance Checklist:**
+   ```markdown
+   ## Performance Review
+
+   ### Database Queries
+   - [ ] No N+1 query problems (use eager loading)
+   - [ ] Indexes used for foreign keys and frequently queried columns
+   - [ ] No SELECT * (only fetch needed columns)
+   - [ ] Batch operations used where appropriate
+   - [ ] Pagination implemented for large result sets
+
+   ### API Performance
+   - [ ] No synchronous blocking calls in async endpoints
+   - [ ] Database connection pooling configured
+   - [ ] Response sizes reasonable (<1MB for normal requests)
+   - [ ] Caching considered for expensive operations
+   - [ ] No redundant API calls in frontend
+
+   ### Frontend Performance
+   - [ ] Components memoized where appropriate (React.memo, useMemo)
+   - [ ] Large lists virtualized (react-window, react-virtualized)
+   - [ ] Images optimized and lazy-loaded
+   - [ ] No unnecessary re-renders
+   - [ ] Bundle size reasonable (<500KB gzipped for initial load)
+
+   ### Bottlenecks Identified
+   - None / [List with file:line and severity]
+   ```
+
+4. **Contract Compliance Verification**
+
+   Ensure implementation strictly follows OpenAPI contracts.
+
+   **Compliance Checks:**
+   ```markdown
+   ## Contract Compliance Review
+
+   ### Backend Compliance
+   - [ ] All endpoints use generated Pydantic models (no manual schemas)
+   - [ ] Field names match OpenAPI spec exactly (snake_case)
+   - [ ] Response status codes match OpenAPI definitions
+   - [ ] Error responses match OpenAPI error schemas
+   - [ ] Validation constraints match OpenAPI (maxLength, minimum, etc.)
+   - [ ] No endpoints added that aren't in OpenAPI spec
+
+   ### Frontend Compliance
+   - [ ] All API calls use generated TypeScript types
+   - [ ] Field names match OpenAPI spec exactly
+   - [ ] Request payloads match OpenAPI schemas
+   - [ ] Response types match OpenAPI definitions
+   - [ ] No manual type definitions that duplicate generated types
+
+   ### Contract Violations Found
+   - None / [List specific violations with contract reference]
+   ```
+
+5. **Code Quality & Best Practices**
+
+   Review code quality, readability, and adherence to best practices.
+
+   **Quality Checklist:**
+   ```markdown
+   ## Code Quality Review
+
+   ### Type Safety
+   - [ ] Python: All functions have type hints
+   - [ ] TypeScript: strict mode enabled, no 'any' types
+   - [ ] Mypy/tsc pass without errors
+   - [ ] Generic types used appropriately
+
+   ### Error Handling
+   - [ ] All exceptions caught and handled appropriately
+   - [ ] Meaningful error messages (user-friendly + debug info)
+   - [ ] No bare except clauses (Python)
+   - [ ] No empty catch blocks (TypeScript)
+   - [ ] Errors logged with appropriate context
+
+   ### Documentation
+   - [ ] All public functions have docstrings (Python)
+   - [ ] Complex logic has explanatory comments
+   - [ ] API endpoints documented (FastAPI auto-docs enhanced)
+   - [ ] Component props documented (TypeScript)
+   - [ ] No TODO comments in implementation code
+
+   ### Testing
+   - [ ] Tests actually test behavior (not just pass trivially)
+   - [ ] Edge cases covered
+   - [ ] Error paths tested
+   - [ ] Mocks used appropriately (not over-mocked)
+   - [ ] Test names descriptive
+
+   ### Code Smells
+   - [ ] No functions >50 lines (extract smaller functions)
+   - [ ] No files >500 lines (split into modules)
+   - [ ] No code duplication (DRY principle)
+   - [ ] No magic numbers (use named constants)
+   - [ ] No commented-out code
+
+   ### Issues Found
+   - Blocker: [Count] - MUST FIX
+   - Major: [Count] - SHOULD FIX
+   - Minor: [Count] - OPTIONAL
+   ```
+
+6. **Documentation Completeness Check**
+
+   Verify all documentation was updated.
+
+   **Documentation Checklist:**
+   ```markdown
+   ## Documentation Review
+
+   - [ ] db_datamodel.md updated with new schema (if applicable)
+   - [ ] Table count in header correct
+   - [ ] API endpoints documented in OpenAPI
+   - [ ] Design document complete and accurate
+   - [ ] README updated if public API changed
+   - [ ] Migration has docstring explaining purpose
+   - [ ] All docstrings follow project conventions
+   ```
+
+### Outputs
+
+**Code Review Report** (committed to `docs/reports/CODE_REVIEW-XXX-feature-name.md`):
+
+```markdown
+# Code Review Report: Episode Segments API
+
+**Date:** 2025-11-14
+**Reviewer:** Code Reviewer Agent
+**Feature:** Episode Multi-Segment Support
+**Branch:** claude/feature-episode-segments-XXX
+
+---
+
+## Summary
+
+**Overall Status:** ✅ PASS (with minor recommendations)
+
+**Metrics:**
+- Files Changed: 13 (8 backend, 5 frontend)
+- Lines Added: 1,243
+- Lines Removed: 58
+- Test Coverage: 87% (target: 80%) ✅
+- Security Issues: 0 Critical, 0 High, 2 Medium, 5 Low
+- Performance Issues: 0 Critical, 1 Minor
+
+---
+
+## Architecture & Design Quality ✅ PASS
+
+### Strengths
+- Clean separation of concerns (API → Service → Model layers)
+- Proper use of dependency injection
+- Follows existing project patterns
+- No circular dependencies
+
+### Minor Recommendations
+- Consider extracting segment validation logic into separate validator class (backend/app/services/episode_segment_service.py:45-78)
+- Frontend SegmentEditor component is 180 lines, consider splitting into smaller components
+
+**Verdict:** PASS - Architecture is sound, recommendations are optional
+
+---
+
+## Security Review ✅ PASS
+
+### Automated Scan Results
+- Bandit: No issues found
+- Safety: 2 dependencies with known vulnerabilities (non-critical, acceptable)
+- NPM Audit: 5 low-severity vulnerabilities in dev dependencies
+
+### Manual Security Review
+✅ Input validation via Pydantic (all endpoints)
+✅ SQL injection prevented (SQLAlchemy ORM used)
+✅ XSS prevention (React escapes by default)
+✅ Authorization checks in place (episode ownership verified)
+✅ No hardcoded secrets
+✅ No sensitive data in logs
+
+### Medium Severity Issues
+1. **Missing rate limiting** on POST /episodes/{id}/segments
+   - Impact: Potential DoS via segment spam
+   - Recommendation: Add rate limiter middleware
+   - Severity: MEDIUM (not blocking, but should be addressed)
+
+2. **Segment script not sanitized before audio generation**
+   - Impact: Potential injection if TTS engine interprets special characters
+   - Recommendation: Add script sanitization before TTS
+   - Severity: MEDIUM (low risk but good defense-in-depth)
+
+**Verdict:** PASS - No critical/high issues, medium issues documented for follow-up
+
+---
+
+## Performance Review ✅ PASS
+
+### Database Queries
+✅ Indexes created for foreign keys and frequently queried columns
+✅ Eager loading used for episode.segments relationship
+✅ No N+1 queries detected
+✅ Pagination not needed (segments per episode typically <20)
+
+### API Performance
+✅ Async endpoints used correctly
+✅ No blocking calls detected
+✅ Response sizes reasonable (<10KB typical)
+
+### Frontend Performance
+✅ Components memoized appropriately
+✅ Drag-and-drop library lightweight (@dnd-kit)
+✅ No unnecessary re-renders detected
+
+### Minor Issue
+- **Frontend API calls not debounced during drag-and-drop**
+  - File: frontend/src/pages/EpisodeEditor.tsx:67
+  - Impact: Rapid reordering could cause multiple simultaneous API calls
+  - Recommendation: Add 300ms debounce to reorder handler
+  - Severity: MINOR (unlikely in practice, but good UX improvement)
+
+**Verdict:** PASS - Performance is good, minor optimization suggested
+
+---
+
+## Contract Compliance ✅ PASS
+
+### Backend Compliance
+✅ All endpoints use generated Pydantic models from Phase 2
+✅ Field names match OpenAPI exactly (snake_case)
+✅ Status codes match OpenAPI (200, 201, 400, 404)
+✅ Error responses use standard format
+✅ No manual schemas that duplicate generated types
+
+### Frontend Compliance
+✅ All API calls use generated TypeScript types
+✅ Field names match OpenAPI exactly
+✅ Request/response types correct
+✅ No manual type definitions duplicating generated types
+
+### Verification
+```typescript
+// Example: Type-safe API call
+const segment: EpisodeSegment = await episodeSegmentService.createSegment(
+  episodeId,
+  { segment_type: 'intro', order: 0 } // ✅ Matches CreateSegmentRequest
+);
+```
+
+**Verdict:** PASS - Perfect contract compliance, no violations
+
+---
+
+## Code Quality ✅ PASS
+
+### Type Safety
+✅ Python: All functions have type hints
+✅ TypeScript: strict mode enabled, no 'any' types
+✅ Mypy passes: 0 errors
+✅ tsc passes: 0 errors
+
+### Error Handling
+✅ All exceptions caught and handled
+✅ Meaningful error messages
+✅ Proper logging with context
+✅ No bare except clauses
+
+### Documentation
+✅ All public functions have docstrings
+✅ Complex logic commented
+✅ API endpoints documented
+✅ Component props documented
+⚠️ 3 TODO comments found (should be GitHub issues instead)
+
+### Code Smells
+✅ No functions >50 lines
+✅ No files >500 lines
+✅ Minimal duplication
+✅ No magic numbers
+✅ No commented-out code
+
+### Issues Found
+**Minor:**
+- 3 TODO comments in implementation code (should use GitHub issues)
+  - backend/app/services/episode_segment_service.py:120
+  - frontend/src/components/SegmentEditor.tsx:45
+  - frontend/src/components/SegmentEditor.tsx:78
+
+**Verdict:** PASS - High code quality, minor cleanup needed
+
+---
+
+## Documentation Review ✅ PASS
+
+✅ db_datamodel.md updated (17 → 18 tables)
+✅ Table count in header correct
+✅ New table fully documented
+✅ OpenAPI contracts complete
+✅ Design document accurate
+✅ Migrations have docstrings
+✅ All docstrings follow Google style
+
+**Verdict:** PASS - Documentation complete and accurate
+
+---
+
+## Overall Assessment
+
+### ✅ PASS - Approved to Proceed to Phase 5
+
+**Summary:**
+- Excellent implementation quality
+- No blocking issues
+- Contract compliance perfect
+- Security posture strong
+- Performance acceptable
+
+### Required Actions BEFORE Phase 5
+None (all issues are optional improvements)
+
+### Recommended Follow-up (Create GitHub Issues)
+1. Add rate limiting to segment endpoints (Medium security)
+2. Add script sanitization before TTS (Medium security)
+3. Debounce drag-and-drop API calls (Minor performance)
+4. Replace TODO comments with GitHub issues (Minor cleanup)
+5. Consider splitting SegmentEditor component (Minor refactoring)
+
+### Metrics
+- **Review Duration:** 12 minutes
+- **Issues Found:** 0 Blocking, 0 Major, 5 Minor
+- **Auto-fixes Applied:** 0 (no auto-fixable issues)
+
+---
+
+**Next Phase:** Phase 5 (Test Impact Analysis)
+**Approved By:** Code Reviewer Agent
+**Timestamp:** 2025-11-14T12:30:00Z
+```
+
+### Failure Routing
+
+**If critical issues found, determine root cause and return to appropriate phase:**
+
+```
+Code Review Fails → Analyze Issue
+    ↓
+├─ Design flaw (wrong architectural approach)
+│  → Return to Phase 1: Redesign with correct approach
+│  → Example: "Episode segments should be JSONB column, not separate table"
+│
+├─ Contract violation (field names don't match OpenAPI)
+│  → Return to Phase 2: Fix contracts, regenerate types
+│  → Example: "Backend uses 'segment_type' but OpenAPI says 'type'"
+│
+├─ Implementation bug (logic error, security flaw)
+│  → Return to Phase 3: Fix implementation, re-run tests
+│  → Example: "SQL injection vulnerability in raw query"
+│
+└─ Minor style issues (linting, formatting)
+   → Auto-fix in Phase 4: Apply automated fixes, continue
+   → Example: "Missing trailing commas, unused imports"
+```
+
+**Auto-Fix Capability:**
+
+For minor, non-functional issues, agent can auto-fix:
+
+```bash
+# Auto-fixable issues
+ruff check --fix backend/  # Python linting auto-fix
+eslint --fix frontend/src/  # TypeScript linting auto-fix
+black backend/  # Python formatting
+prettier --write frontend/src/  # TypeScript formatting
+
+# Commit auto-fixes
+git add -A
+git commit -m "Phase 4: Auto-fix linting and formatting issues
+
+Applied automated fixes:
+- ruff --fix: 15 issues (unused imports, trailing commas)
+- black: Formatted 8 files
+- eslint --fix: 23 issues (semicolons, spacing)
+- prettier: Formatted 12 files
+
+No functional changes, style fixes only.
+"
+```
+
+### Success Criteria
+
+- [ ] Architecture review completed
+- [ ] Security scan executed (no Critical/High vulnerabilities)
+- [ ] Performance review completed (no critical bottlenecks)
+- [ ] Contract compliance verified (100% compliant)
+- [ ] Code quality assessed (meets standards)
+- [ ] Documentation checked (all updates present)
+- [ ] Code review report generated and committed
+- [ ] Issues categorized by severity
+- [ ] Auto-fixes applied for minor issues (if any)
+- [ ] Approval decision made (Pass/Fail/Return to Phase X)
+
+---
+
+## Phase 5: Test Impact Analysis
+
+**Purpose:** Identify and update all existing tests that are affected by code changes, ensuring the full test suite remains consistent with implementation modifications.
+
+**Agent:** Test Impact Analyzer
+**Model:** Sonnet (requires code understanding and test reasoning)
+**Duration:** 10-20 minutes
+**Human Checkpoint:** ❌ Not required (automated)
+
+### Inputs
+
+- All code changes from Phase 3
+- Existing test suite (`tests/` directory)
+- Code review results from Phase 4
+
+### Agent Responsibilities
+
+1. **Identify Affected Tests**
+
+   Find all tests that reference changed code.
+
+   **Detection Strategy:**
+   ```bash
+   # Find tests that import changed modules
+   grep -r "from backend.app.models.episode_segment import" tests/
+   grep -r "import.*EpisodeSegment" tests/
+
+   # Find tests that reference changed functions
+   grep -r "create_episode_segment" tests/
+   grep -r "list_episode_segments" tests/
+
+   # Find tests with hardcoded expectations that may break
+   grep -r "17 tables" tests/  # Old table count
+   grep -r "/episodes/" tests/  # API endpoint tests
+   ```
+
+   **Output: Affected Test List**
+   ```markdown
+   ## Affected Tests Analysis
+
+   ### Changed Modules
+   - backend/app/models/episode.py (added segments relationship)
+   - backend/app/models/episode_segment.py (new file)
+   - backend/app/api/v1/endpoints/episode_segments.py (new file)
+   - backend/app/services/episode_segment_service.py (new file)
+
+   ### Tests Referencing Changed Code
+   - tests/models/test_episode.py (11 references to Episode model)
+   - tests/api/test_episodes.py (5 tests may need episode fixture update)
+   - tests/integration/test_episode_lifecycle.py (full lifecycle test)
+   - tests/db/test_schema_validation.py (table count assertion)
+
+   ### Total Affected Tests: 23 test functions across 4 files
+   ```
+
+2. **Run Affected Test Suite**
+
+   Execute tests to identify failures.
+
+   ```bash
+   # Run only affected tests
+   pytest \
+     tests/models/test_episode.py \
+     tests/api/test_episodes.py \
+     tests/integration/test_episode_lifecycle.py \
+     tests/db/test_schema_validation.py \
+     -v --tb=short
+
+   # Expected: Some tests will fail due to intentional changes
+   ```
+
+   **Categorize Failures:**
+   ```markdown
+   ## Test Failure Analysis
+
+   ### Expected Failures (Intentional Changes)
+   These tests fail because we intentionally changed behavior:
+
+   1. **tests/db/test_schema_validation.py::test_table_count**
+      - Failure: AssertionError: assert 18 == 17
+      - Cause: New episode_segments table added
+      - Action: Update assertion to expect 18 tables
+      - Classification: EXPECTED
+
+   2. **tests/models/test_episode.py::test_episode_serialization**
+      - Failure: KeyError: 'segments'
+      - Cause: Episode model now has segments relationship
+      - Action: Update serialization test to include segments
+      - Classification: EXPECTED
+
+   ### Unexpected Failures (Potential Bugs)
+   These tests fail unexpectedly - may indicate bugs:
+
+   1. **tests/api/test_episodes.py::test_delete_episode**
+      - Failure: IntegrityError: foreign key violation
+      - Cause: Unknown - deletion should cascade to segments
+      - Action: INVESTIGATE - This shouldn't fail
+      - Classification: UNEXPECTED (BUG!)
+
+   ### Passing Tests That Should Be Updated
+   These tests pass but are now incomplete:
+
+   1. **tests/integration/test_episode_lifecycle.py**
+      - Status: PASSING
+      - Issue: Doesn't test new segment generation steps
+      - Action: Enhance to include segment creation
+      - Classification: INCOMPLETE COVERAGE
+   ```
+
+3. **Update Affected Tests**
+
+   Fix expected failures and enhance incomplete tests.
+
+   **Example 1: Update Table Count Test**
+   ```python
+   # tests/db/test_schema_validation.py
+
+   def test_table_count():
+       """Verify database has expected number of tables"""
+       # BEFORE (Phase 5 update):
+       # assert len(get_all_tables()) == 17
+
+       # AFTER (Phase 5 update):
+       assert len(get_all_tables()) == 18  # Added episode_segments table
+
+   def test_episode_segments_table_exists():
+       """Verify episode_segments table was created"""
+       # NEW TEST (Phase 5 addition)
+       tables = get_all_tables()
+       assert "episode_segments" in tables
+
+   def test_episode_segments_foreign_key_cascade():
+       """Verify CASCADE DELETE on episode_id foreign key"""
+       # NEW TEST (Phase 5 addition)
+       fk = get_foreign_key_constraint("episode_segments", "episode_id")
+       assert fk.ondelete == "CASCADE"
+   ```
+
+   **Example 2: Update Episode Model Test**
+   ```python
+   # tests/models/test_episode.py
+
+   def test_episode_serialization(db_session, sample_episode):
+       """Test episode serialization includes segments"""
+       # BEFORE (Phase 5 update):
+       # data = episode_to_dict(sample_episode)
+       # assert "id" in data
+       # assert "title" in data
+
+       # AFTER (Phase 5 update):
+       data = episode_to_dict(sample_episode)
+       assert "id" in data
+       assert "title" in data
+       assert "segments" in data  # NEW: Test segments included
+       assert isinstance(data["segments"], list)
+
+   def test_episode_segments_relationship(db_session, sample_episode):
+       """Test episode.segments relationship works correctly"""
+       # NEW TEST (Phase 5 addition)
+       segment1 = EpisodeSegment(
+           episode_id=sample_episode.id,
+           segment_type="intro",
+           order=0
+       )
+       segment2 = EpisodeSegment(
+           episode_id=sample_episode.id,
+           segment_type="outro",
+           order=1
+       )
+       db_session.add_all([segment1, segment2])
+       db_session.commit()
+
+       # Verify relationship
+       db_session.refresh(sample_episode)
+       assert len(sample_episode.segments) == 2
+       assert sample_episode.segments[0].segment_type == "intro"
+       assert sample_episode.segments[1].segment_type == "outro"
+
+   def test_episode_delete_cascades_to_segments(db_session, sample_episode):
+       """Test deleting episode deletes its segments"""
+       # NEW TEST (Phase 5 addition)
+       segment = EpisodeSegment(
+           episode_id=sample_episode.id,
+           segment_type="intro",
+           order=0
+       )
+       db_session.add(segment)
+       db_session.commit()
+       segment_id = segment.id
+
+       # Delete episode
+       db_session.delete(sample_episode)
+       db_session.commit()
+
+       # Verify segment was deleted
+       deleted_segment = db_session.get(EpisodeSegment, segment_id)
+       assert deleted_segment is None  # CASCADE DELETE worked
+   ```
+
+   **Example 3: Enhance Integration Test**
+   ```python
+   # tests/integration/test_episode_lifecycle.py
+
+   @pytest.mark.asyncio
+   async def test_complete_episode_lifecycle(db_session, sample_podcast):
+       """Test complete episode generation including segments"""
+       # BEFORE (Phase 5 enhancement):
+       # episode = await create_episode(podcast_id=sample_podcast.id)
+       # assert episode.status == "pending"
+
+       # AFTER (Phase 5 enhancement):
+       # Create episode
+       episode = await create_episode(podcast_id=sample_podcast.id)
+       assert episode.status == "pending"
+
+       # NEW: Generate segments (added in Phase 5)
+       segments = await generate_episode_segments(episode.id)
+       assert len(segments) >= 3  # At least intro, topic, outro
+
+       # Verify segment types
+       segment_types = [s.segment_type for s in segments]
+       assert "intro" in segment_types
+       assert "outro" in segment_types
+
+       # Verify segment ordering
+       orders = [s.order for s in segments]
+       assert orders == sorted(orders)  # Segments ordered correctly
+
+       # NEW: Verify segments persisted
+       db_session.refresh(episode)
+       assert len(episode.segments) == len(segments)
+   ```
+
+4. **Investigate Unexpected Failures**
+
+   For failures that shouldn't happen, investigate and fix.
+
+   **Example: Foreign Key Cascade Issue**
+   ```python
+   # UNEXPECTED FAILURE INVESTIGATION
+
+   # Test that failed:
+   def test_delete_episode(client, db_session, sample_episode):
+       response = client.delete(f"/api/episodes/{sample_episode.id}")
+       # FAILED: IntegrityError - foreign key constraint violation
+
+   # Investigation findings:
+   # - Segment was created in test but not committed
+   # - Episode deletion tried to cascade before segment existed in DB
+   # - Root cause: Test fixture issue, not production code bug
+
+   # FIX: Update test fixture
+   @pytest.fixture
+   def sample_episode_with_segments(db_session, sample_episode):
+       """Create episode with segments for testing"""
+       segments = [
+           EpisodeSegment(episode_id=sample_episode.id, segment_type="intro", order=0),
+           EpisodeSegment(episode_id=sample_episode.id, segment_type="outro", order=1),
+       ]
+       db_session.add_all(segments)
+       db_session.commit()  # IMPORTANT: Commit before test runs
+       db_session.refresh(sample_episode)
+       return sample_episode
+
+   # Updated test using new fixture:
+   def test_delete_episode_with_segments(client, sample_episode_with_segments):
+       """Test deleting episode cascades to segments"""
+       episode_id = sample_episode_with_segments.id
+       segment_ids = [s.id for s in sample_episode_with_segments.segments]
+
+       # Delete episode
+       response = client.delete(f"/api/episodes/{episode_id}")
+       assert response.status_code == 204
+
+       # Verify segments were deleted (CASCADE)
+       for segment_id in segment_ids:
+           assert db_session.get(EpisodeSegment, segment_id) is None
+   ```
+
+5. **Run Full Test Suite**
+
+   After updates, run complete test suite to verify all tests pass.
+
+   ```bash
+   # Run full test suite with coverage
+   pytest --cov=backend --cov=frontend --cov-report=term-missing
+
+   # Expected result: All tests pass, coverage maintained/improved
+   ```
+
+### Outputs
+
+**Test Impact Analysis Report** (committed to `docs/reports/TEST_IMPACT-XXX-feature-name.md`):
+
+```markdown
+# Test Impact Analysis Report: Episode Segments
+
+**Date:** 2025-11-14
+**Analyzer:** Test Impact Analyzer Agent
+**Feature:** Episode Multi-Segment Support
+
+---
+
+## Summary
+
+**Total Tests Analyzed:** 156 tests
+**Tests Affected:** 23 tests (14.7%)
+**Tests Updated:** 23 tests
+**Tests Added:** 8 new tests
+**Unexpected Failures:** 1 (RESOLVED)
+
+**Final Status:** ✅ ALL TESTS PASSING
+
+---
+
+## Affected Tests Breakdown
+
+### Expected Failures (Fixed)
+1. `tests/db/test_schema_validation.py::test_table_count`
+   - Failure: Table count mismatch (17 vs 18)
+   - Fix: Updated assertion to expect 18 tables
+   - Status: ✅ FIXED
+
+2. `tests/models/test_episode.py::test_episode_serialization`
+   - Failure: Missing 'segments' key in serialization
+   - Fix: Added segments to expected output
+   - Status: ✅ FIXED
+
+3. `tests/api/test_episodes.py::test_create_episode_response_schema`
+   - Failure: Response schema missing segments field
+   - Fix: Updated response schema assertion
+   - Status: ✅ FIXED
+
+### Unexpected Failures (Investigated & Fixed)
+1. `tests/api/test_episodes.py::test_delete_episode`
+   - Failure: IntegrityError on episode deletion
+   - Root Cause: Test fixture created segment without committing
+   - Fix: Created new fixture `sample_episode_with_segments` that commits
+   - Status: ✅ RESOLVED
+
+### Incomplete Coverage (Enhanced)
+1. `tests/integration/test_episode_lifecycle.py`
+   - Status: Was passing but didn't test new segment functionality
+   - Enhancement: Added segment generation and validation steps
+   - New Coverage: Segment creation, ordering, cascade delete
+   - Status: ✅ ENHANCED
+
+---
+
+## New Tests Added
+
+### Backend Tests (5 new)
+1. `test_episode_segments_table_exists()` - Verify table created
+2. `test_episode_segments_foreign_key_cascade()` - Verify CASCADE DELETE
+3. `test_episode_segments_relationship()` - Test ORM relationship
+4. `test_episode_delete_cascades_to_segments()` - Test cascade behavior
+5. `test_create_segment_duplicate_order()` - Test unique constraint
+
+### Frontend Tests (3 new)
+1. `test_segment_editor_reorder_updates_order_field()` - Drag-and-drop order
+2. `test_segment_editor_handles_api_error()` - Error handling
+3. `test_segment_list_empty_state()` - Empty state rendering
+
+---
+
+## Coverage Impact
+
+### Before Phase 5
+- Overall Coverage: 84%
+- Backend: 86%
+- Frontend: 81%
+
+### After Phase 5
+- Overall Coverage: 87% (+3%) ✅
+- Backend: 89% (+3%) ✅
+- Frontend: 85% (+4%) ✅
+
+**Coverage Target:** 80% minimum ✅ EXCEEDED
+
+---
+
+## Test Suite Performance
+
+- **Total Tests:** 164 (156 original + 8 new)
+- **Execution Time:** 45 seconds (3 seconds slower due to new integration tests)
+- **All Tests:** ✅ PASSING (164/164)
+
+---
+
+## Files Modified
+
+### Test Files Updated (4 files)
+- `tests/db/test_schema_validation.py` (+15 lines, 3 new tests)
+- `tests/models/test_episode.py` (+45 lines, 3 new tests)
+- `tests/api/test_episodes.py` (+12 lines, 1 test updated)
+- `tests/integration/test_episode_lifecycle.py` (+30 lines, enhanced)
+
+### Test Fixtures Updated (2 files)
+- `tests/conftest.py` (+20 lines, added sample_episode_with_segments fixture)
+- `tests/fixtures/episodes.py` (+15 lines, added segment fixtures)
+
+---
+
+## Recommendations
+
+1. ✅ **All affected tests updated** - No action needed
+2. ✅ **Coverage exceeds target** - No action needed
+3. ⚠️ **Integration test duration increased** - Consider test optimization in future
+4. ✅ **No flaky tests detected** - Good test stability
+
+---
+
+**Next Phase:** Phase 6 (Integration Validation)
+**Status:** ✅ READY TO PROCEED
+```
+
+**Git Commit:**
+```bash
+git add tests/
+git add docs/reports/TEST_IMPACT-016-episode-segments.md
+
+git commit -m "Phase 5: Update affected tests and enhance coverage
+
+Test Updates:
+- Updated 23 affected tests for new segment functionality
+- Fixed 4 tests with expected failures (table count, serialization)
+- Resolved 1 unexpected failure (cascade delete test fixture)
+- Enhanced 1 integration test with segment validation
+
+New Tests Added (8 total):
+- Backend: 5 tests (table validation, relationships, cascade)
+- Frontend: 3 tests (reordering, error handling, empty state)
+
+Coverage Impact:
+- Overall: 84% → 87% (+3%)
+- Backend: 86% → 89% (+3%)
+- Frontend: 81% → 85% (+4%)
+- All 164 tests passing ✅
+
+Test Failures Resolved:
+- Expected: 4 failures fixed (schema changes)
+- Unexpected: 1 failure investigated and resolved (fixture issue)
+
+Files Modified:
+- tests/db/test_schema_validation.py (+15 lines, 3 tests)
+- tests/models/test_episode.py (+45 lines, 3 tests)
+- tests/api/test_episodes.py (+12 lines)
+- tests/integration/test_episode_lifecycle.py (+30 lines, enhanced)
+- tests/conftest.py (+20 lines, new fixture)
+- tests/fixtures/episodes.py (+15 lines)
+
+Ready for Phase 6: Integration Validation
+"
+```
+
+### Success Criteria
+
+- [ ] All affected tests identified (using grep/static analysis)
+- [ ] Test suite executed (affected tests)
+- [ ] Failures categorized (expected vs unexpected)
+- [ ] Expected failures fixed (updated for intentional changes)
+- [ ] Unexpected failures investigated and resolved
+- [ ] Incomplete tests enhanced
+- [ ] New tests added where coverage gaps exist
+- [ ] Full test suite passes (100% pass rate)
+- [ ] Coverage maintained or improved (≥80%)
+- [ ] Test impact report generated and committed
+- [ ] All test changes committed
+
+---
+
+## Phase 6: Integration Validation
+
+**Purpose:** Run comprehensive automated validation suite including contract compliance testing, database schema validation, full test suite, type checking, linting, and security scans.
+
+**Agent:** None (Fully Automated Scripts)
+**Model:** N/A (No AI agent, pure automation)
+**Duration:** 5-10 minutes
+**Human Checkpoint:** ❌ Not required (auto-fails if any check fails)
+
+### Inputs
+
+- All code from Phase 3
+- Updated tests from Phase 5
+- OpenAPI contracts from Phase 1
+- Database schema from migration
+
+### Validation Checks
+
+This phase runs a battery of automated checks. **ALL must pass** to proceed.
+
+1. **Contract Compliance Testing**
+
+   Verify running API matches OpenAPI specification.
+
+   ```bash
+   # Start backend API in test mode
+   docker-compose up -d podforger-api-test
+
+   # Wait for API to be ready
+   wait-for-it localhost:8000 -t 60
+
+   # Run schemathesis contract tests
+   schemathesis run \
+     --base-url http://localhost:8000/api \
+     --checks all \
+     --hypothesis-max-examples=50 \
+     api-contracts/v1/episodes.openapi.yaml \
+     --report schemathesis-report.json
+
+   # Shutdown test API
+   docker-compose down podforger-api-test
+   ```
+
+   **Checks Performed by Schemathesis:**
+   - ✓ Response status codes match OpenAPI definitions
+   - ✓ Response schemas match OpenAPI schemas exactly
+   - ✓ Required fields present in responses
+   - ✓ Field types match (int, string, enum, etc.)
+   - ✓ Validation constraints enforced (maxLength, minimum, etc.)
+   - ✓ Error responses match error schemas
+
+   **Expected Output:**
+   ```
+   ======================== Schemathesis Report ========================
+
+   Endpoints Tested: 4
+   Total Requests: 200 (50 examples per endpoint)
+
+   ✓ GET /episodes/{episode_id}/segments
+     - 50 requests, 0 failures
+     - Status codes: 200 (45), 404 (5) ✓
+     - Schema compliance: 100% ✓
+
+   ✓ POST /episodes/{episode_id}/segments
+     - 50 requests, 0 failures
+     - Status codes: 201 (40), 400 (5), 404 (5) ✓
+     - Schema compliance: 100% ✓
+
+   ✓ PUT /episodes/{episode_id}/segments/{segment_id}
+     - 50 requests, 0 failures
+     - Status codes: 200 (40), 404 (10) ✓
+     - Schema compliance: 100% ✓
+
+   ✓ DELETE /episodes/{episode_id}/segments/{segment_id}
+     - 50 requests, 0 failures
+     - Status codes: 204 (45), 404 (5) ✓
+
+   =====================================================================
+   RESULT: ✅ ALL CHECKS PASSED
+   Contract compliance: 100%
+   ```
+
+   **Failure Handling:**
+   - ❌ If any schema mismatch: **FAIL PHASE 6** → Return to Phase 2/3
+
+2. **Database Schema Validation**
+
+   Compare migration against `db_datamodel.md` documentation.
+
+   ```bash
+   # Run custom validation script
+   python scripts/validate-db-schema-consistency.py \
+     --migration database/migrations/versions/0016_add_episode_segments.py \
+     --docs docs/db_datamodel.md \
+     --report db-validation-report.json
+   ```
+
+   **Validation Script Checks:**
+   ```python
+   # scripts/validate-db-schema-consistency.py
+
+   def validate_schema_consistency():
+       """Validate migration matches documentation"""
+
+       # 1. Parse migration file
+       migration_tables = parse_migration("0016_add_episode_segments.py")
+
+       # 2. Parse db_datamodel.md
+       documented_tables = parse_documentation("db_datamodel.md")
+
+       # 3. Verify table exists in docs
+       for table_name in migration_tables:
+           assert table_name in documented_tables, \
+               f"Table {table_name} in migration but not documented"
+
+       # 4. Compare columns
+       for table_name, columns in migration_tables.items():
+           doc_columns = documented_tables[table_name]
+
+           for col in columns:
+               assert col.name in doc_columns, \
+                   f"Column {table_name}.{col.name} not documented"
+               assert col.type == doc_columns[col.name].type, \
+                   f"Column {table_name}.{col.name} type mismatch"
+
+       # 5. Verify table count in header
+       header_count = extract_table_count_from_header("db_datamodel.md")
+       actual_count = len(documented_tables)
+       assert header_count == actual_count, \
+           f"Header says {header_count} tables, actually {actual_count}"
+
+       # 6. Verify constraints documented
+       for constraint in migration_constraints:
+           assert constraint in documented_constraints, \
+               f"Constraint {constraint} not documented"
+
+       return {"status": "PASS", "issues": []}
+   ```
+
+   **Expected Output:**
+   ```json
+   {
+     "status": "PASS",
+     "checks": {
+       "table_exists_in_docs": true,
+       "columns_match": true,
+       "types_match": true,
+       "table_count_correct": true,
+       "constraints_documented": true
+     },
+     "tables_validated": ["episode_segments"],
+     "issues": []
+   }
+   ```
+
+3. **Full Test Suite Execution**
+
+   Run complete test suite with coverage enforcement.
+
+   ```bash
+   # Backend tests with coverage
+   pytest \
+     --cov=backend \
+     --cov-report=term-missing \
+     --cov-report=html:htmlcov-backend \
+     --cov-report=json:coverage-backend.json \
+     --cov-fail-under=80 \
+     -v
+
+   # Frontend tests with coverage
+   cd frontend
+   npm run test:coverage -- \
+     --coverage \
+     --coverageReporters=text \
+     --coverageReporters=html \
+     --coverageReporters=json \
+     --coverageThreshold='{"global":{"lines":80}}'
+   ```
+
+   **Expected Output:**
+   ```
+   ======================== Backend Test Results ========================
+
+   tests/unit/                                    120 passed
+   tests/integration/                              30 passed
+   tests/api/                                      14 passed
+
+   -------------------- Coverage Report --------------------
+   Name                                    Stmts   Miss  Cover
+   -------------------------------------------------------------
+   backend/app/models/episode_segment.py      45      2    96%
+   backend/app/api/v1/endpoints/...           78      5    94%
+   backend/app/services/episode_segment...    92      8    91%
+   -------------------------------------------------------------
+   TOTAL                                    3456    298    89%
+
+   ✅ Coverage threshold met: 89% > 80% required
+
+   ======================== Frontend Test Results ========================
+
+   Test Suites: 45 passed, 45 total
+   Tests:       164 passed, 164 total
+
+   -------------------- Coverage Summary --------------------
+   File                              % Stmts   % Branch   % Funcs   % Lines
+   ---------------------------------------------------------------------------
+   All files                           85.2      82.1      87.3      85.2
+     components/SegmentEditor.tsx      92.5      88.0      95.0      92.5
+     services/episodeSegment...        89.0      85.0      90.0      89.0
+
+   ✅ Coverage threshold met: 85.2% > 80% required
+   ```
+
+4. **Type Checking**
+
+   Verify type safety for both backend and frontend.
+
+   ```bash
+   # Backend type checking (mypy)
+   mypy backend/ --strict --show-error-codes
+
+   # Frontend type checking (tsc)
+   cd frontend && npx tsc --noEmit --strict
+   ```
+
+   **Expected Output:**
+   ```
+   ======================== Backend Type Check (mypy) ========================
+   Success: no issues found in 156 source files
+
+   ======================== Frontend Type Check (tsc) ========================
+   Success: no issues found in 89 source files
+   ```
+
+5. **Linting**
+
+   Enforce code style and quality standards.
+
+   ```bash
+   # Backend linting (ruff)
+   ruff check backend/ --output-format=json > ruff-report.json
+
+   # Frontend linting (eslint)
+   cd frontend && npx eslint src/ --format=json > eslint-report.json
+   ```
+
+   **Expected Output:**
+   ```
+   ======================== Backend Lint (ruff) ========================
+   All checks passed!
+   0 errors, 0 warnings
+
+   ======================== Frontend Lint (eslint) ========================
+   ✓ 89 files linted with no errors
+   ```
+
+6. **Security Scan**
+
+   Final security vulnerability check.
+
+   ```bash
+   # Backend security (bandit + safety)
+   bandit -r backend/ -f json -o bandit-report.json
+   safety check --json > safety-report.json
+
+   # Frontend security (npm audit)
+   cd frontend && npm audit --json > npm-audit-report.json
+   ```
+
+   **Expected Output:**
+   ```
+   ======================== Security Scan Results ========================
+
+   Bandit (Backend):     0 Critical, 0 High, 2 Medium, 3 Low ✓
+   Safety (Backend):     0 vulnerabilities in dependencies ✓
+   NPM Audit (Frontend): 0 High, 5 Low (dev dependencies only) ✓
+
+   ✅ No critical or high security issues
+   ```
+
+### Automated Gate Logic
+
+**ALL checks must pass. If ANY check fails, Phase 6 fails.**
+
+```python
+# scripts/run-integration-validation.sh
+
+#!/bin/bash
+set -e  # Exit on first failure
+
+echo "========================================="
+echo "Phase 6: Integration Validation"
+echo "========================================="
+
+# Track results
+PASS=0
+FAIL=0
+
+# 1. Contract Compliance
+echo "1/6 Contract Compliance Testing..."
+if schemathesis run --base-url http://localhost:8000/api api-contracts/v1/*.yaml; then
+    echo "✅ Contract compliance PASS"
+    ((PASS++))
+else
+    echo "❌ Contract compliance FAIL"
+    ((FAIL++))
+    exit 1  # Critical failure
+fi
+
+# 2. Database Schema Validation
+echo "2/6 Database Schema Validation..."
+if python scripts/validate-db-schema-consistency.py; then
+    echo "✅ Schema validation PASS"
+    ((PASS++))
+else
+    echo "❌ Schema validation FAIL"
+    ((FAIL++))
+    exit 1  # Critical failure
+fi
+
+# 3. Test Suite
+echo "3/6 Full Test Suite..."
+if pytest --cov=backend --cov-fail-under=80; then
+    echo "✅ Backend tests PASS"
+    ((PASS++))
+else
+    echo "❌ Backend tests FAIL"
+    ((FAIL++))
+    exit 1  # Critical failure
+fi
+
+if cd frontend && npm run test:coverage; then
+    echo "✅ Frontend tests PASS"
+    ((PASS++))
+else
+    echo "❌ Frontend tests FAIL"
+    ((FAIL++))
+    exit 1  # Critical failure
+fi
+
+# 4. Type Checking
+echo "4/6 Type Checking..."
+if mypy backend/ --strict && cd frontend && npx tsc --noEmit; then
+    echo "✅ Type checking PASS"
+    ((PASS++))
+else
+    echo "❌ Type checking FAIL"
+    ((FAIL++))
+    exit 1  # Critical failure
+fi
+
+# 5. Linting
+echo "5/6 Linting..."
+if ruff check backend/ && cd frontend && npx eslint src/; then
+    echo "✅ Linting PASS"
+    ((PASS++))
+else
+    echo "❌ Linting FAIL"
+    ((FAIL++))
+    exit 1  # Critical failure
+fi
+
+# 6. Security Scan
+echo "6/6 Security Scanning..."
+if bandit -r backend/ -ll && safety check; then
+    echo "✅ Security scan PASS"
+    ((PASS++))
+else
+    echo "❌ Security scan FAIL (Critical/High vulnerabilities)"
+    ((FAIL++))
+    exit 1  # Critical failure
+fi
+
+# Summary
+echo "========================================="
+echo "Integration Validation Results"
+echo "========================================="
+echo "PASSED: $PASS/6"
+echo "FAILED: $FAIL/6"
+
+if [ $FAIL -eq 0 ]; then
+    echo "✅ ALL CHECKS PASSED - Proceeding to Phase 7"
+    exit 0
+else
+    echo "❌ VALIDATION FAILED - Fix issues and re-run"
+    exit 1
+fi
+```
+
+### Outputs
+
+**Validation Summary** (logged to `validation-summary.json` and console):
+
+```json
+{
+  "phase": "Phase 6: Integration Validation",
+  "timestamp": "2025-11-14T13:00:00Z",
+  "status": "PASS",
+  "checks": {
+    "contract_compliance": {
+      "status": "PASS",
+      "endpoints_tested": 4,
+      "requests_sent": 200,
+      "failures": 0,
+      "compliance_rate": "100%"
+    },
+    "database_schema": {
+      "status": "PASS",
+      "tables_validated": ["episode_segments"],
+      "issues": []
+    },
+    "test_suite": {
+      "status": "PASS",
+      "backend": {
+        "tests_run": 164,
+        "passed": 164,
+        "failed": 0,
+        "coverage": "89%"
+      },
+      "frontend": {
+        "tests_run": 164,
+        "passed": 164,
+        "failed": 0,
+        "coverage": "85%"
+      }
+    },
+    "type_checking": {
+      "status": "PASS",
+      "backend_errors": 0,
+      "frontend_errors": 0
+    },
+    "linting": {
+      "status": "PASS",
+      "backend_issues": 0,
+      "frontend_issues": 0
+    },
+    "security": {
+      "status": "PASS",
+      "critical": 0,
+      "high": 0,
+      "medium": 2,
+      "low": 8
+    }
+  },
+  "duration_seconds": 324,
+  "next_phase": "Phase 7: E2E Testing & Auto-Fix"
+}
+```
+
+**No Git Commit** (This phase only validates, doesn't create artifacts)
+
+### Success Criteria
+
+- [ ] Contract compliance: 100% passing
+- [ ] Database schema: Validated against docs
+- [ ] Backend tests: All passing, ≥80% coverage
+- [ ] Frontend tests: All passing, ≥80% coverage
+- [ ] Type checking: 0 errors
+- [ ] Linting: 0 errors
+- [ ] Security: 0 Critical/High vulnerabilities
+- [ ] All 6 validation checks passed
+- [ ] Summary report generated
+
+---
+
+## Phase 7: E2E Testing & Auto-Fix
+
+**Purpose:** Execute end-to-end tests simulating real user workflows, and automatically fix integration issues if failures occur.
+
+**Agents:** E2E Tester (automated) + Integration Fixer (if failures)
+**Model:** Haiku for simple fixes, Sonnet for complex integration issues
+**Duration:** 10-30 minutes (depends on test suite size and failures)
+**Human Checkpoint:** ❌ Not required (auto-escalates after 2 fix attempts)
+
+### Inputs
+
+- Fully validated code from Phase 6
+- E2E test suite (Playwright tests)
+- Running application (backend + frontend)
+
+### E2E Test Execution
+
+1. **Start Full Application Stack**
+
+   ```bash
+   # Start all services (backend API, frontend, database, Redis, etc.)
+   docker-compose up -d
+
+   # Wait for all services to be healthy
+   scripts/wait-for-services.sh
+   ```
+
+2. **Run Playwright E2E Tests**
+
+   Execute end-to-end tests that simulate real user interactions.
+
+   ```bash
+   # Run Playwright E2E tests
+   cd frontend
+   npx playwright test \
+     --project=chromium \
+     --reporter=html \
+     --reporter=json
+   ```
+
+   **Example E2E Test:**
+   ```typescript
+   // tests/e2e/episode-segments.spec.ts
+
+   import { test, expect } from '@playwright/test';
+
+   test.describe('Episode Segment Management', () => {
+     test.beforeEach(async ({ page }) => {
+       // Login as test user
+       await page.goto('/login');
+       await page.fill('[name="email"]', 'test@example.com');
+       await page.fill('[name="password"]', 'password123');
+       await page.click('button[type="submit"]');
+       await expect(page).toHaveURL('/dashboard');
+     });
+
+     test('User can create episode with segments', async ({ page }) => {
+       // Navigate to episodes
+       await page.click('text=Episodes');
+       await expect(page).toHaveURL('/episodes');
+
+       // Create new episode
+       await page.click('text=New Episode');
+       await page.fill('[name="title"]', 'Test Episode');
+       await page.fill('[name="date"]', '2025-11-14');
+       await page.click('button:has-text("Create")');
+
+       // Wait for episode to be created
+       await expect(page.locator('text=Episode created')).toBeVisible();
+
+       // Navigate to segment editor
+       await page.click('text=Edit Segments');
+       await expect(page).toHaveURL(/\/episodes\/\d+\/segments/);
+
+       // Add intro segment
+       await page.click('button:has-text("Add Segment")');
+       await page.selectOption('[name="segment_type"]', 'intro');
+       await page.fill('[name="script"]', 'Welcome to the podcast!');
+       await page.click('button:has-text("Save")');
+
+       // Verify segment appears
+       await expect(page.locator('text=Welcome to the podcast!')).toBeVisible();
+       await expect(page.locator('[data-segment-type="intro"]')).toBeVisible();
+
+       // Add topic segment
+       await page.click('button:has-text("Add Segment")');
+       await page.selectOption('[name="segment_type"]', 'topic');
+       await page.fill('[name="script"]', 'Today we discuss AI advances');
+       await page.click('button:has-text("Save")');
+
+       // Verify both segments appear
+       await expect(page.locator('[data-segment-type="intro"]')).toBeVisible();
+       await expect(page.locator('[data-segment-type="topic"]')).toBeVisible();
+
+       // Test drag-and-drop reordering
+       const topicSegment = page.locator('[data-segment-type="topic"]');
+       const introSegment = page.locator('[data-segment-type="intro"]');
+
+       await topicSegment.dragTo(introSegment);
+
+       // Verify order changed (topic now first)
+       const segments = page.locator('[data-testid="segment-item"]');
+       await expect(segments.first()).toHaveAttribute('data-segment-type', 'topic');
+       await expect(segments.nth(1)).toHaveAttribute('data-segment-type', 'intro');
+     });
+
+     test('User can delete segment with confirmation', async ({ page }) => {
+       // (Setup: Create episode with segments)
+       // ...
+
+       // Click delete on first segment
+       await page.click('[data-testid="segment-1"] button:has-text("Delete")');
+
+       // Confirmation dialog appears
+       await expect(page.locator('text=Are you sure')).toBeVisible();
+
+       // Cancel deletion
+       await page.click('button:has-text("Cancel")');
+       await expect(page.locator('[data-testid="segment-1"]')).toBeVisible();
+
+       // Try again and confirm
+       await page.click('[data-testid="segment-1"] button:has-text("Delete")');
+       await page.click('button:has-text("Confirm")');
+
+       // Segment removed
+       await expect(page.locator('[data-testid="segment-1"]')).not.toBeVisible();
+       await expect(page.locator('text=Segment deleted')).toBeVisible();
+     });
+
+     test('API error handling works correctly', async ({ page }) => {
+       // (Setup: Create episode)
+       // ...
+
+       // Simulate network failure (intercept API call)
+       await page.route('**/api/episodes/*/segments', route => {
+         route.abort();
+       });
+
+       // Try to add segment
+       await page.click('button:has-text("Add Segment")');
+       await page.fill('[name="script"]', 'Test');
+       await page.click('button:has-text("Save")');
+
+       // Error message appears
+       await expect(page.locator('text=Failed to add segment')).toBeVisible();
+       await expect(page.locator('[role="alert"]')).toBeVisible();
+     });
+   });
+   ```
+
+### E2E Test Results Analysis
+
+**Scenario 1: All Tests Pass ✅**
+
+```
+Running 15 tests using 1 worker
+
+  ✓ tests/e2e/episode-segments.spec.ts:10:5 › User can create episode with segments (12s)
+  ✓ tests/e2e/episode-segments.spec.ts:45:5 › User can delete segment with confirmation (8s)
+  ✓ tests/e2e/episode-segments.spec.ts:67:5 › API error handling works correctly (5s)
+  ✓ tests/e2e/authentication.spec.ts:8:5 › User can login and logout (6s)
+  ... (11 more tests)
+
+  15 passed (2m)
+```
+
+**Action:** ✅ Proceed directly to Phase 8 (Human Approval)
+
+---
+
+**Scenario 2: Tests Fail ❌**
+
+```
+Running 15 tests using 1 worker
+
+  ✓ tests/e2e/authentication.spec.ts:8:5 › User can login and logout (6s)
+  ✗ tests/e2e/episode-segments.spec.ts:10:5 › User can create episode with segments (timeout)
+    Error: Timeout 30000ms exceeded waiting for locator('text=Welcome to the podcast!')
+
+  ✗ tests/e2e/episode-segments.spec.ts:45:5 › User can delete segment (network error)
+    Error: DELETE /api/episodes/42/segments/1 returned 500
+
+  ✓ tests/e2e/episode-segments.spec.ts:67:5 › API error handling works correctly (5s)
+  ... (11 more tests)
+
+  13 passed, 2 failed (2m)
+```
+
+**Action:** 🔧 Activate Integration Fixer agent
+
+### Integration Fixer Agent
+
+**Activated when:** E2E tests fail
+**Model:** Sonnet (requires debugging and root cause analysis)
+**Max Attempts:** 2 auto-fix attempts, then escalate to human
+
+#### Failure Analysis Process
+
+1. **Collect Failure Evidence**
+
+   ```bash
+   # Gather logs from all services
+   docker-compose logs backend > backend-logs.txt
+   docker-compose logs frontend > frontend-logs.txt
+   docker-compose logs database > database-logs.txt
+
+   # Get Playwright trace files
+   cp frontend/test-results/**/trace.zip ./e2e-traces/
+
+   # Get API response logs
+   cat backend-logs.txt | grep "POST /api/episodes" > api-logs-segments.txt
+   ```
+
+2. **Analyze Failure Root Cause**
+
+   **Example Failure 1: Timeout waiting for text**
+   ```
+   Error: Timeout waiting for locator('text=Welcome to the podcast!')
+   ```
+
+   **Investigation:**
+   ```typescript
+   // Check Playwright trace
+   // - Frontend made API call: POST /api/episodes/42/segments
+   // - API returned 201 Created
+   // - Frontend received response with segment_id: 5
+   // - Frontend made GET /api/episodes/42/segments
+   // - API returned empty array []
+
+   // Root cause: Backend created segment but subsequent GET doesn't return it
+   ```
+
+   **Backend Log Analysis:**
+   ```
+   POST /api/episodes/42/segments → 201 Created (id=5)
+   GET /api/episodes/42/segments → 200 OK (0 segments)
+   ```
+
+   **Root Cause Identified:**
+   ```python
+   # backend/app/api/v1/endpoints/episode_segments.py
+
+   @router.post("/episodes/{episode_id}/segments", ...)
+   async def create_episode_segment(...):
+       segment = EpisodeSegment(...)
+       db.add(segment)
+       await db.commit()
+       # BUG: Using different database session in GET!
+       return segment
+
+   @router.get("/episodes/{episode_id}/segments", ...)
+   async def list_episode_segments(...):
+       # This gets a NEW session, doesn't see uncommitted data
+       result = await db.execute(select(EpisodeSegment)...)
+   ```
+
+   **Fix:**
+   ```python
+   # Ensure commit completes before returning
+   await db.commit()
+   await db.refresh(segment)  # Ensure segment is attached to session
+   ```
+
+3. **Apply Fix**
+
+   ```python
+   # Integration Fixer applies fix automatically
+
+   # backend/app/api/v1/endpoints/episode_segments.py
+
+   @router.post("/episodes/{episode_id}/segments", ...)
+   async def create_episode_segment(...):
+       segment = EpisodeSegment(...)
+       db.add(segment)
+       await db.commit()
+       await db.refresh(segment)  # FIX: Ensure segment refreshed
+       return segment
+   ```
+
+4. **Re-run Failed Tests**
+
+   ```bash
+   # Re-run only failed tests
+   npx playwright test \
+     --grep "create episode with segments" \
+     --project=chromium
+   ```
+
+   **Result:**
+   ```
+   ✓ tests/e2e/episode-segments.spec.ts:10:5 › User can create episode with segments (10s)
+
+   1 passed (10s)
+   ```
+
+5. **Analyze Second Failure**
+
+   **Example Failure 2: DELETE returns 500**
+   ```
+   Error: DELETE /api/episodes/42/segments/1 returned 500
+   ```
+
+   **Backend Error Log:**
+   ```
+   Internal Server Error: division by zero
+   File "episode_segments.py", line 89, in delete_episode_segment
+     usage_percent = (segment.duration_seconds / total_duration) * 100
+   ZeroDivisionError: division by zero
+   ```
+
+   **Root Cause:**
+   ```python
+   # backend/app/api/v1/endpoints/episode_segments.py
+
+   @router.delete("/episodes/{episode_id}/segments/{segment_id}", ...)
+   async def delete_episode_segment(...):
+       # Calculate usage stats before deletion
+       total_duration = sum(s.duration_seconds or 0 for s in episode.segments)
+       usage_percent = (segment.duration_seconds / total_duration) * 100  # BUG: total_duration can be 0
+   ```
+
+   **Fix:**
+   ```python
+   # Handle zero duration case
+   total_duration = sum(s.duration_seconds or 0 for s in episode.segments)
+   usage_percent = (segment.duration_seconds / total_duration * 100) if total_duration > 0 else 0
+   ```
+
+6. **Re-run All E2E Tests**
+
+   ```bash
+   # Run full E2E suite
+   npx playwright test
+   ```
+
+   **Result:**
+   ```
+   Running 15 tests using 1 worker
+
+   15 passed (2m)
+   ```
+
+### Integration Fixer Git Commit
+
+```bash
+git add backend/app/api/v1/endpoints/episode_segments.py
+
+git commit -m "Phase 7: Auto-fix E2E test failures (Integration Fixer)
+
+Fixed 2 integration issues discovered by E2E tests:
+
+Issue 1: Segment not visible immediately after creation
+- Root Cause: POST endpoint didn't refresh segment after commit
+- Fix: Added db.refresh(segment) after commit
+- Test: Episode creation E2E test now passes
+
+Issue 2: DELETE endpoint crashes on zero duration
+- Root Cause: Division by zero when calculating usage percentage
+- Error: ZeroDivisionError in usage stats calculation
+- Fix: Added zero-check before division (return 0 if total_duration == 0)
+- Test: Segment deletion E2E test now passes
+
+E2E Test Results:
+- Before fixes: 13/15 passed (2 failures)
+- After fixes: 15/15 passed ✅
+
+Auto-fix attempt: 1 of 2
+Status: SUCCESS (all tests passing)
+
+Files Modified:
+- backend/app/api/v1/endpoints/episode_segments.py (+2 lines, 2 fixes)
+
+Ready for Phase 8: Human Approval
+"
+```
+
+### Escalation to Human (After 2 Failed Fix Attempts)
+
+If Integration Fixer fails to resolve issues after 2 attempts:
+
+```markdown
+# E2E INTEGRATION FAILURE - HUMAN INTERVENTION REQUIRED
+
+**Date:** 2025-11-14
+**Feature:** Episode Segments API
+**Phase:** Phase 7 (E2E Testing & Auto-Fix)
+**Auto-Fix Attempts:** 2 (MAX REACHED)
+
+---
+
+## Failure Summary
+
+E2E tests continue to fail after 2 automatic fix attempts. Integration Fixer agent
+unable to resolve the following issues:
+
+### Test Failures (After 2 Fix Attempts)
+
+1. **tests/e2e/episode-segments.spec.ts › User can create episode with segments**
+   - Status: FAILING
+   - Error: Complex race condition in drag-and-drop state management
+   - Fix Attempts:
+     1. Added debouncing to reorder API calls (didn't resolve)
+     2. Refactored state management to use optimistic updates (still failing)
+   - Current Error: Intermittent "Element not found" during drag operation
+   - **Root Cause:** Likely complex frontend state issue requiring manual debugging
+
+---
+
+## Agent Analysis
+
+The Integration Fixer agent attempted the following fixes:
+
+**Attempt 1:**
+- Hypothesis: API calls firing too rapidly during drag-and-drop
+- Fix Applied: Added 300ms debounce to handleReorderSegments
+- Result: Test still fails (race condition persists)
+
+**Attempt 2:**
+- Hypothesis: State update timing issue with React re-renders
+- Fix Applied: Refactored to optimistic UI updates, rollback on API error
+- Result: Different failure mode (element detachment during drag)
+
+**Conclusion:**
+This issue requires human debugging with browser DevTools and step-through
+debugging. The race condition is non-deterministic and context-dependent.
+
+---
+
+## Recommended Actions
+
+1. **Manual Debugging:**
+   - Use Playwright trace viewer to analyze exact sequence of events
+   - Add explicit wait states or test-specific delays
+   - Consider simplifying drag-and-drop implementation
+
+2. **Alternative Approaches:**
+   - Replace @dnd-kit with simpler drag-and-drop library
+   - Add manual reorder buttons as fallback (up/down arrows)
+   - Split E2E test into smaller, more focused tests
+
+3. **Temporary Mitigation:**
+   - Mark test as flaky with retry logic
+   - Add to known issues list
+   - Proceed with merge if other tests pass (with human approval)
+
+---
+
+**Status:** ⚠️ BLOCKED - Awaiting human intervention
+**Next Step:** Human developer must investigate and fix manually
+```
+
+### Success Criteria
+
+- [ ] E2E test suite executed against running application
+- [ ] All E2E tests passing OR Integration Fixer resolved failures
+- [ ] Max 2 auto-fix attempts (escalate to human after)
+- [ ] All fixes committed with detailed explanation
+- [ ] E2E test report generated
+- [ ] Application stack shut down cleanly
+
+---
+
+## Phase 8: Human Approval & Merge
+
+**Purpose:** Final human review of all work, validation of quality, and approval to merge to main branch.
+
+**Agent:** None (Human decision)
+**Duration:** 5-15 minutes (human review time)
+**Human Checkpoint:** ✅ REQUIRED (always)
+
+### Inputs
+
+- Completed feature branch (`claude/feature-episode-segments-XXX`)
+- All reports from previous phases
+- Pull Request summary
+
+### Agent Responsibilities
+
+**GitHub PR Creation** (automated by agent, not human):
+
+```bash
+# Agent creates PR automatically after Phase 7 passes
+gh pr create \
+  --base main \
+  --head claude/feature-episode-segments-XXX \
+  --title "[READY] Feature: Episode Multi-Segment Support" \
+  --label "ready-for-review" \
+  --label "workflow-a-full" \
+  --label "risk-medium" \
+  --body-file pr-body.md
+```
+
+**PR Body Template** (`pr-body.md`):
+
+```markdown
+## Summary
+
+Implements multi-segment episode structure, allowing episodes to contain multiple
+ordered segments (intro, news, topic discussions, transitions, outro) with individual
+scripts and audio files.
+
+This enables more flexible podcast episode composition and better content organization.
+
+---
+
+## Risk Assessment
+
+- **Risk Level:** Medium
+- **Complexity:** Multi-component (Backend + Frontend + Database)
+- **Workflow Used:** Workflow A (Full Pipeline - 9 phases)
+
+**Risk Factors:**
+- ✅ Database schema modifications (new episode_segments table)
+- ✅ Public API changes (4 new endpoints)
+- ✅ Multi-component coordination (Backend + Frontend)
+- ⚠️ Security: Standard auth (no elevated risk)
+- ✅ No breaking changes (backwards compatible)
+
+---
+
+## Changes Overview
+
+### Backend (8 files changed)
+- **Files:** 8 files, 687 additions, 23 deletions
+- **Models:** New EpisodeSegment model with relationships
+- **API:** 4 new endpoints (GET/POST/PUT/DELETE /episodes/{id}/segments)
+- **Services:** EpisodeSegmentService with validation and error handling
+- **Migration:** 0016_add_episode_segments.py (executed successfully)
+
+### Frontend (5 files changed)
+- **Files:** 5 files, 556 additions, 35 deletions
+- **Components:** SegmentEditor with drag-and-drop reordering
+- **Services:** EpisodeSegmentService for API integration
+- **Tests:** Component and integration tests
+
+### Database
+- **New Table:** episode_segments (9 columns)
+- **Relationships:** Foreign key to episodes (CASCADE DELETE)
+- **Constraints:** Unique (episode_id, order), segment_type enum check
+- **Indexes:** episode_id, segment_type
+
+### Tests
+- **Total Tests:** 164 → 172 (+8 new tests)
+- **Coverage:** 84% → 87% (+3%)
+- **All Tests:** ✅ PASSING (172/172)
+
+---
+
+## Validation Results
+
+### Phase 4: Code Review ✅ PASS
+- Architecture: Sound design, clean separation of concerns
+- Security: 0 Critical, 0 High vulnerabilities
+- Performance: No critical bottlenecks identified
+- Contract Compliance: 100% (field names match OpenAPI exactly)
+- Code Quality: High quality, minimal code smells
+
+### Phase 5: Test Impact Analysis ✅ PASS
+- Affected Tests: 23 tests updated
+- New Tests: 8 tests added
+- Coverage Impact: +3% (84% → 87%)
+- All Tests: PASSING (172/172)
+
+### Phase 6: Integration Validation ✅ PASS
+- Contract Compliance: 100% (200/200 requests passed)
+- Database Schema: Validated against db_datamodel.md ✅
+- Type Checking: 0 errors (mypy + tsc)
+- Linting: 0 errors (ruff + eslint)
+- Security: 0 Critical/High vulnerabilities
+
+### Phase 7: E2E Testing ✅ PASS
+- E2E Tests: 15/15 passing
+- Integration Issues: 2 issues auto-fixed by Integration Fixer
+- User Flows: All critical paths validated
+
+---
+
+## Documentation Updates
+
+✅ `docs/db_datamodel.md` - Updated with episode_segments table (17 → 18 tables)
+✅ `docs/design/DD-016-episode-segments.md` - Complete design document
+✅ `api-contracts/v1/episodes.openapi.yaml` - OpenAPI contract updated
+✅ `docs/architecture.md` - No changes needed (existing patterns)
+
+---
+
+## Links
+
+- **Design Document:** [DD-016-episode-segments.md](../docs/design/DD-016-episode-segments.md)
+- **OpenAPI Contract:** [episodes.openapi.yaml](../api-contracts/v1/episodes.openapi.yaml)
+- **Database Migration:** [0016_add_episode_segments.py](../database/migrations/versions/0016_add_episode_segments.py)
+- **Code Review Report:** [CODE_REVIEW-016.md](../docs/reports/CODE_REVIEW-016.md)
+- **Test Impact Report:** [TEST_IMPACT-016.md](../docs/reports/TEST_IMPACT-016.md)
+
+---
+
+## Human Review Checklist
+
+Please review the following before approving:
+
+- [ ] Design approach is sound and aligns with architecture
+- [ ] Implementation matches design document
+- [ ] All validation checks passed (Phases 4-7)
+- [ ] Tests are comprehensive and meaningful
+- [ ] Documentation is complete and accurate
+- [ ] No security concerns
+- [ ] E2E tests demonstrate working functionality
+- [ ] Ready to merge to main
+
+---
+
+## Metrics
+
+| Metric | Value |
+|--------|-------|
+| **Phases Completed** | 9/9 (Phase 0 → Phase 8) |
+| **Agent Calls** | 9 (within estimate) |
+| **Duration** | 3.2 hours (within 2-4 hour estimate) |
+| **Test Coverage** | 87% (exceeds 80% target) |
+| **Contract Compliance** | 100% |
+| **Security Issues** | 0 Critical, 0 High |
+| **E2E Tests** | 15/15 passing |
+
+---
+
+**Automated by:** Claude Code Agent (Workflow A - Full Pipeline)
+**Branch:** claude/feature-episode-segments-01PjcD9GwLWLeBfbsE6K7cqA
+**Created:** 2025-11-14T14:00:00Z
+**Ready for Review:** Yes ✅
+```
+
+### Human Review Process
+
+**Human Developer Reviews:**
+
+1. **Read PR Summary**
+   - Understand what was built and why
+   - Review risk assessment
+   - Check metrics (coverage, tests, security)
+
+2. **Review Validation Reports**
+   - Code Review Report (Phase 4)
+   - Test Impact Analysis (Phase 5)
+   - Integration Validation Results (Phase 6)
+   - E2E Test Results (Phase 7)
+
+3. **Spot-Check Code Quality**
+   - Read key implementation files
+   - Review test coverage areas
+   - Check error handling
+   - Verify contract compliance
+
+4. **Review Design Document**
+   - Verify implementation matches design
+   - Check for any deviations
+   - Assess architectural soundness
+
+5. **Test Locally (Optional)**
+   - Checkout branch: `git checkout claude/feature-episode-segments-XXX`
+   - Run application: `docker-compose up`
+   - Test segment creation/editing manually
+   - Run test suite locally: `pytest && npm test`
+
+### Human Decision
+
+**Three Possible Outcomes:**
+
+#### 1. ✅ Approve & Merge
+
+Human approves PR, code is merged to main.
+
+```bash
+# Human (or automation after approval) merges PR
+gh pr merge <PR_NUMBER> \
+  --squash \
+  --delete-branch
+
+# Squash commit message:
+git commit -m "Add episode multi-segment support (#123)
+
+Implements multi-segment episode structure with intro, news, topic
+discussions, transitions, and outro segments. Each segment has individual
+scripts and audio files, enabling flexible podcast composition.
+
+Features:
+- New episode_segments table with CASCADE DELETE relationship
+- 4 new API endpoints: GET/POST/PUT/DELETE /episodes/{id}/segments
+- Drag-and-drop segment reordering in frontend
+- Full TDD implementation with 87% test coverage
+- OpenAPI contract-driven development (100% compliance)
+
+Database:
+- Migration 0016_add_episode_segments.py
+- 18 total tables (added episode_segments)
+- Unique constraint on (episode_id, order)
+
+Validation:
+✅ Code Review: PASS (0 security issues)
+✅ Test Suite: 172/172 tests passing
+✅ E2E Tests: 15/15 passing
+✅ Contract Compliance: 100%
+✅ Coverage: 87% (target: 80%)
+
+Workflow: A (Full Pipeline - 9 phases)
+Risk: Medium
+Reviewed-by: @username
+Branch: claude/feature-episode-segments-01PjcD9GwLWLeBfbsE6K7cqA
+"
+```
+
+**Post-Merge Actions:**
+- Branch automatically deleted
+- Close related GitHub issues
+- Update project roadmap (mark task complete)
+- Notify team (Slack/Discord if configured)
+
+---
+
+#### 2. ⚠️ Request Changes
+
+Human identifies issues that need fixing.
+
+**Comment on PR:**
+```markdown
+## Changes Requested
+
+Thanks for the thorough implementation! A few things to address before merging:
+
+### Required Changes
+
+1. **Security Concern: Segment Script Length**
+   - File: `backend/app/models/episode_segment.py`
+   - Issue: No max length on `script` column (TEXT type unlimited)
+   - Recommendation: Add `String(10000)` constraint to prevent abuse
+   - Severity: Medium
+
+2. **Performance: Missing Index**
+   - File: `database/migrations/versions/0016_add_episode_segments.py`
+   - Issue: No index on (episode_id, order) despite being queried together
+   - Recommendation: Add composite index for query optimization
+   - Severity: Low (works but suboptimal)
+
+### Optional Improvements
+
+3. **Frontend: Accessibility**
+   - File: `frontend/src/components/SegmentEditor.tsx`
+   - Issue: Drag-and-drop not keyboard-accessible
+   - Recommendation: Add keyboard shortcuts (Alt+Up/Down to reorder)
+   - Severity: Nice-to-have
+
+### Next Steps
+
+Please address items 1 and 2 (required), then re-request review.
+Item 3 is optional but would improve UX.
+```
+
+**Agent Response:**
+- Integration Fixer or original Implementation agent addresses feedback
+- Makes requested changes
+- Pushes new commits to same branch
+- Re-requests review with summary of changes
+
+---
+
+#### 3. ❌ Reject & Close
+
+Human rejects PR (rare, indicates fundamental issue).
+
+**Comment on PR:**
+```markdown
+## PR Rejected
+
+After reviewing the implementation, I'm closing this PR for the following reasons:
+
+### Fundamental Issues
+
+1. **Architectural Mismatch**
+   - Segments should be stored as JSONB in episodes table, not separate table
+   - Reason: Segments are part of episode state, not independent entities
+   - This decision doesn't align with our data modeling principles
+
+2. **Performance Concerns**
+   - Adding 5+ segments per episode will create significant join overhead
+   - We need to rethink the approach before implementing
+
+### Recommendation
+
+Let's discuss the architecture in a design review meeting before continuing.
+I'll create a GitHub issue to track the redesign discussion.
+
+**Status:** CLOSED (will reopen with different approach)
+```
+
+**Agent Response:**
+- Branch remains (not deleted)
+- Agent creates GitHub issue for redesign discussion
+- Can be reopened later with different approach
+
+---
+
+### Success Criteria
+
+- [ ] PR created with comprehensive summary
+- [ ] All validation reports linked in PR
+- [ ] Risk assessment clearly stated
+- [ ] Human review completed
+- [ ] Human decision made (Approve/Request Changes/Reject)
+- [ ] If approved: Branch merged and deleted
+- [ ] If changes requested: Agent addresses feedback
+- [ ] If rejected: Issue created for follow-up
+
+---
+
+## Workflow A Summary
+
+**Complete 9-Phase Pipeline:**
+
+```
+Phase 0: Task Analysis & Risk Assessment (2-5 min)
+    ↓
+Phase 1: Design & Contract Definition (15-30 min)
+    ↓
+Phase 2: Contract Validation & Code Generation (5-10 min)
+    ↓
+Phase 3: Implementation (Parallel: Backend + Frontend) (30-90 min)
+    ↓
+Phase 4: Code Review (10-15 min)
+    ↓
+Phase 5: Test Impact Analysis (10-20 min)
+    ↓
+Phase 6: Integration Validation (5-10 min)
+    ↓
+Phase 7: E2E Testing & Auto-Fix (10-30 min)
+    ↓
+Phase 8: Human Approval & Merge (5-15 min)
+```
+
+**Total Duration:** 2-4 hours (wall-clock time)
+**Agent Calls:** 7-10
+**Estimated Cost:** $5-$20 (using Sonnet for implementation, Haiku for analysis)
+
+**Success Rate:** ~85% (based on initial estimates)
+**Common Failures:** Integration issues (Phase 7), contract mismatches (Phase 6)
+
+---
+
+## Appendix: Quick Reference
+
+### Phase Decision Tree
+
+```
+Code Review Fails (Phase 4)
+├─ Design flaw → Return to Phase 1
+├─ Contract violation → Return to Phase 2
+├─ Implementation bug → Return to Phase 3
+└─ Minor style → Auto-fix in Phase 4
+
+Integration Validation Fails (Phase 6)
+├─ Contract mismatch → Return to Phase 2
+├─ Test failures → Return to Phase 3/5
+├─ Type errors → Return to Phase 3
+└─ Security issues → Return to Phase 3
+
+E2E Tests Fail (Phase 7)
+├─ Auto-fix (Attempt 1) → Re-run tests
+├─ Auto-fix (Attempt 2) → Re-run tests
+└─ Still failing → Escalate to human
+```
+
+### Success Metrics by Phase
+
+| Phase | Primary Metric | Success Threshold |
+|-------|---------------|-------------------|
+| 0 | Risk assessment accuracy | Human approval |
+| 1 | Design completeness | All sections filled, human approval |
+| 2 | Type generation success | 100% (auto-fail if errors) |
+| 3 | Test coverage | ≥80% |
+| 4 | Security vulnerabilities | 0 Critical/High |
+| 5 | Test pass rate | 100% |
+| 6 | Contract compliance | 100% |
+| 7 | E2E test pass rate | 100% (or auto-fixed) |
+| 8 | Human approval | Explicit approval |
+
+---
+
+**Document Version:** 1.0 (COMPLETE)
+**Last Updated:** 2025-11-14
+**Status:** Ready for Use
