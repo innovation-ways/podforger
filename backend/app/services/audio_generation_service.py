@@ -107,6 +107,54 @@ class AudioGenerationService:
                 if language is None:
                     language = caster.language_code
 
+            # Calculate final path to check if file already exists
+            episode = await self.db.get(Episode, segment.episode_id)
+            if not episode:
+                raise ValueError(f"Episode {segment.episode_id} not found")
+
+            podcast = await self.db.get(Podcast, episode.podcast_id)
+            if not podcast:
+                raise ValueError(f"Podcast {episode.podcast_id} not found")
+
+            final_path = get_segment_audio_path(
+                podcast_id=podcast.podcast_id,
+                episode_number=episode.episode_number,
+                episode_date=episode.created_date,
+                segment_type=segment.segment_type,
+                segment_order=segment.segment_order,
+            )
+
+            # CHECK: If final file already exists (from previous retry), use it
+            from pathlib import Path
+            if Path(final_path).exists():
+                logger.info(
+                    "segment_audio_file_already_exists",
+                    segment_id=segment_id,
+                    audio_file_path=final_path,
+                    message="Skipping TTS job submission - file already exists from previous attempt"
+                )
+
+                # Extract duration
+                import wave
+                with wave.open(final_path, 'rb') as wav:
+                    frames = wav.getnframes()
+                    rate = wav.getframerate()
+                    duration_seconds = frames / float(rate)
+
+                # Update segment and return
+                segment.audio_file_path = final_path
+                segment.audio_duration_seconds = duration_seconds
+                segment.status = "completed"
+                await self.db.commit()
+
+                logger.info(
+                    "segment_audio_generation_completed_from_existing",
+                    segment_id=segment_id,
+                    audio_uri=final_path,
+                    duration_seconds=duration_seconds,
+                )
+                return final_path
+
             # Submit TTS job (DD-16 async pattern)
             async with self.semaphore:  # Limit concurrent job submissions
                 job_id = await self.tts_client.submit_tts_job(
@@ -129,31 +177,16 @@ class AudioGenerationService:
                     progress_callback=lambda p: progress_callback(segment_id, p) if progress_callback else None,
                 )
 
+            # Add small delay to allow filesystem sync after job completion
+            await asyncio.sleep(0.5)
+
             logger.info(
                 "segment_audio_generated_async",
                 segment_id=segment_id,
                 audio_file_path=audio_file_path,
             )
 
-            # Fetch episode and podcast for path generation
-            episode = await self.db.get(Episode, segment.episode_id)
-            if not episode:
-                raise ValueError(f"Episode {segment.episode_id} not found")
-
-            podcast = await self.db.get(Podcast, episode.podcast_id)
-            if not podcast:
-                raise ValueError(f"Podcast {episode.podcast_id} not found")
-
-            # Generate standardized path for segment
-            final_path = get_segment_audio_path(
-                podcast_id=podcast.podcast_id,
-                episode_number=episode.episode_number,
-                episode_date=episode.created_date,
-                segment_type=segment.segment_type,
-                segment_order=segment.segment_order,
-            )
-
-            # Ensure directory exists
+            # Ensure directory exists for final path (already calculated above)
             ensure_directory_exists(final_path)
 
             # For async pattern, audio is already in shared storage
@@ -171,9 +204,44 @@ class AudioGenerationService:
                 # Get source path (remove file:// prefix if present)
                 source_path = audio_file_path.replace("file://", "")
 
-                # Move file to new location
-                Path(source_path).rename(final_path)
-                final_uri = final_path
+                # Check if final file already exists (from previous attempt that succeeded but failed to update DB)
+                if Path(final_path).exists():
+                    logger.info(
+                        "final_file_already_exists_skipping_move",
+                        segment_id=segment_id,
+                        final_path=final_path,
+                        source_path=source_path
+                    )
+                    final_uri = final_path
+                elif Path(source_path).exists():
+                    # Move file to new location
+                    try:
+                        Path(source_path).rename(final_path)
+                        final_uri = final_path
+                        logger.info(
+                            "file_moved_successfully",
+                            segment_id=segment_id,
+                            from_path=source_path,
+                            to_path=final_path
+                        )
+                    except Exception as move_error:
+                        # Check one more time if final file exists (race condition)
+                        if Path(final_path).exists():
+                            logger.warning(
+                                "move_failed_but_final_exists",
+                                segment_id=segment_id,
+                                error=str(move_error),
+                                final_path=final_path
+                            )
+                            final_uri = final_path
+                        else:
+                            raise
+                else:
+                    # Neither source nor final exists - this is the error case
+                    raise FileNotFoundError(
+                        f"Neither source file {source_path} nor final file {final_path} exists. "
+                        f"Job completed but file is missing."
+                    )
 
             # Extract duration (if storage supports it)
             try:

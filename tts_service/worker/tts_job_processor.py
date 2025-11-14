@@ -224,6 +224,14 @@ class TTSJobProcessor:
             # Build output path
             output_path = str(self.output_dir / f"job_{job_id}.wav")
 
+            logger.info(
+                "tts_job_output_path_built",
+                job_id=job_id,
+                segment_id=segment_id,
+                requested_output_path=output_path,
+                output_dir=str(self.output_dir),
+            )
+
             # Create progress callback for audio generation (maps 0-100 to 10-90)
             async def generation_progress_callback(percent: int):
                 """Map generation progress (0-100) to overall progress (10-90)"""
@@ -240,14 +248,68 @@ class TTSJobProcessor:
                 voice_files=voice_files,
             )
 
+            logger.info(
+                "tts_job_calling_provider",
+                job_id=job_id,
+                provider_name=provider.name,
+                request_output_path=request.output_path,
+            )
+
             # Generate audio using provider abstraction with progress tracking
             result: TTSGenerationResult = await provider.generate(
                 request=request,
                 progress_callback=generation_progress_callback,
             )
 
+            logger.info(
+                "tts_job_provider_returned",
+                job_id=job_id,
+                result_success=result.success,
+                result_output_path=result.output_path,
+                requested_output_path=output_path,
+                paths_match=result.output_path == output_path,
+            )
+
             if not result.success:
-                raise Exception(result.error or "Audio generation failed")
+                error_msg = result.error or "Audio generation failed"
+                logger.error(
+                    "provider_generation_failed",
+                    job_id=job_id,
+                    error=error_msg,
+                    result_output_path=result.output_path,
+                    requested_output_path=output_path,
+                )
+                raise Exception(error_msg)
+
+            # CRITICAL: Verify file actually exists before proceeding
+            from pathlib import Path
+            if not Path(result.output_path).exists():
+                error_msg = (
+                    f"Provider reported success but output file does not exist: {result.output_path}. "
+                    f"Requested path was: {output_path}. "
+                    f"This indicates a file creation or move operation failed silently in the provider."
+                )
+                logger.error(
+                    "provider_file_missing",
+                    job_id=job_id,
+                    result_output_path=result.output_path,
+                    requested_output_path=output_path,
+                    error=error_msg,
+                )
+
+                # List files in output directory to help debug
+                try:
+                    output_dir_files = list(Path(self.output_dir).glob("*"))
+                    logger.error(
+                        "output_directory_contents",
+                        job_id=job_id,
+                        output_dir=str(self.output_dir),
+                        files=[ str(f) for f in output_dir_files[:20]],  # Limit to 20 files
+                    )
+                except Exception as e:
+                    logger.error("failed_to_list_output_dir", error=str(e))
+
+                raise Exception(error_msg)
 
             # Post-processing: 90%
             await self.progress_tracker.update(job_id, 90, self.db)
@@ -279,10 +341,11 @@ class TTSJobProcessor:
                 """, job_id)
 
                 # Check retry limit
-                validation_attempts = await self.db.fetchval(
-                    "SELECT validation_attempts FROM tts_jobs WHERE job_id = $1",
-                    job_id
-                )
+                async with self.db.pool.acquire() as conn:
+                    validation_attempts = await conn.fetchval(
+                        "SELECT validation_attempts FROM tts_jobs WHERE job_id = $1",
+                        job_id
+                    )
 
                 if validation_attempts < self.max_validation_attempts:
                     # Retry: reset to pending

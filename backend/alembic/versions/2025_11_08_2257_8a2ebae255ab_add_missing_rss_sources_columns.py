@@ -17,10 +17,20 @@ depends_on = None
 
 
 def upgrade() -> None:
-    # Add missing columns to rss_sources table
-    op.add_column('rss_sources', sa.Column('description', sa.Text(), nullable=True))
-    op.add_column('rss_sources', sa.Column('category', sa.String(length=100), nullable=True))
-    op.add_column('rss_sources', sa.Column('updated_at', sa.TIMESTAMP(timezone=True), nullable=False, server_default=sa.text('now()')))
+    # Add missing columns to rss_sources table (with existence checks)
+    from sqlalchemy import inspect
+    bind = op.get_bind()
+    inspector = inspect(bind)
+    columns = {col['name'] for col in inspector.get_columns('rss_sources')}
+
+    if 'description' not in columns:
+        op.add_column('rss_sources', sa.Column('description', sa.Text(), nullable=True))
+
+    if 'category' not in columns:
+        op.add_column('rss_sources', sa.Column('category', sa.String(length=100), nullable=True))
+
+    if 'updated_at' not in columns:
+        op.add_column('rss_sources', sa.Column('updated_at', sa.TIMESTAMP(timezone=True), nullable=False, server_default=sa.text('now()')))
 
 
 def downgrade() -> None:

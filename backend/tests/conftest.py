@@ -34,28 +34,39 @@ import app.models  # noqa: F401
 @pytest.fixture(scope="session")  # ← autouse=True removed
 def setup_test_db():
     """
-    Create all tables once at session start using sync connection.
+    Ensure test database schema is ready.
 
     Tests that need database must explicitly request 'session' or 'db_session'.
     This fixture is triggered indirectly when a test uses 'session' fixture.
-    """
-    from sqlalchemy import create_engine
 
-    # Use sync engine for table creation to avoid event loop issues
+    NOTE: The test database should already have migrations applied.
+    Run: DATABASE_URL=postgresql+asyncpg://podforger:test@localhost:5433/podforger_test alembic upgrade head
+    """
+    from sqlalchemy import create_engine, inspect
+
+    # Use sync engine for verification
     sync_url = TEST_DATABASE_URL.replace("+asyncpg", "")
     engine = create_engine(sync_url, echo=False, poolclass=NullPool)
 
-    print(f"\n[SETUP] Dropping all tables in test database...")
-    Base.metadata.drop_all(engine)
-    print(f"[SETUP] Creating {len(Base.metadata.tables)} tables...")
-    Base.metadata.create_all(engine)
-    print(f"[SETUP] Tables created: {sorted([t.name for t in Base.metadata.tables.values()])[:10]}...")
+    # Verify that tables exist (from Alembic migrations)
+    inspector = inspect(engine)
+    tables = inspector.get_table_names()
+
+    if not tables:
+        raise RuntimeError(
+            f"\n[ERROR] Test database has no tables!\n"
+            f"Please run Alembic migrations first:\n"
+            f"  cd backend\n"
+            f"  source .venv/bin/activate\n"
+            f"  DATABASE_URL=postgresql+asyncpg://podforger:test@localhost:5433/podforger_test alembic upgrade head"
+        )
+
+    print(f"\n[SETUP] Using test database with {len(tables)} tables (via Alembic migrations)")
+    print(f"[SETUP] Sample tables: {sorted(tables)[:10]}...")
 
     yield
 
-    # Cleanup at end of session
-    print(f"\n[TEARDOWN] Dropping all tables...")
-    Base.metadata.drop_all(engine)
+    # No teardown needed - keep migrated schema for next test run
     engine.dispose()
 
 

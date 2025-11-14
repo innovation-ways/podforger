@@ -219,7 +219,7 @@ async def monitor_episode_generation(
     session: AsyncSession,
     podcast_id: int,
     logger: Logger,
-    timeout_seconds: int = 300
+    timeout_seconds: int = 3000
 ) -> Episode:
     """Monitor episode generation through state machine"""
     logger.normal("\n⏳ Monitoring episode generation...")

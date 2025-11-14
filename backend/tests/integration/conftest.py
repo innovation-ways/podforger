@@ -29,26 +29,39 @@ import app.models  # noqa: F401
 @pytest.fixture(scope="session", autouse=True)
 def setup_integration_test_db():
     """
-    Create all tables for integration tests.
+    Verify test database is ready with Alembic migrations.
 
     autouse=True is ACCEPTABLE here because ALL tests in integration/
     directory need database.
 
     Does NOT seed data - that's done per-test-session to ensure visibility.
+
+    NOTE: The test database should already have migrations applied.
+    Run: DATABASE_URL=postgresql+asyncpg://podforger:test@localhost:5433/podforger_test alembic upgrade head
     """
+    from sqlalchemy import inspect
+
     sync_url = TEST_DATABASE_URL.replace("+asyncpg", "")
 
     try:
         engine = create_engine(sync_url, echo=False, poolclass=NullPool)
-        print(f"\n[INTEGRATION SETUP] Creating database tables...")
-        Base.metadata.drop_all(engine)
-        Base.metadata.create_all(engine)
-        print(f"[INTEGRATION SETUP] Created {len(Base.metadata.tables)} tables")
+
+        # Verify that tables exist (from Alembic migrations)
+        inspector = inspect(engine)
+        tables = inspector.get_table_names()
+
+        if not tables:
+            pytest.skip(
+                f"Test database has no tables! Please run Alembic migrations first:\n"
+                f"  cd backend && source .venv/bin/activate\n"
+                f"  DATABASE_URL=postgresql+asyncpg://podforger:test@localhost:5433/podforger_test alembic upgrade head"
+            )
+
+        print(f"\n[INTEGRATION SETUP] Using test database with {len(tables)} tables (via Alembic migrations)")
 
         yield
 
-        print(f"\n[INTEGRATION TEARDOWN] Dropping database tables...")
-        Base.metadata.drop_all(engine)
+        # No teardown needed - keep migrated schema for next test run
         engine.dispose()
     except Exception as e:
         pytest.skip(f"Test database unavailable for integration tests: {e}")

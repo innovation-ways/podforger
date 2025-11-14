@@ -20,9 +20,9 @@ class TestAdminRSSSourcesList:
     @pytest.mark.asyncio
     async def test_list_rss_sources_returns_all_fields(
         self,
-        async_client: AsyncClient,
-        test_db: AsyncSession,
-        admin_token_headers: dict,
+        client_admin: AsyncClient,
+        session: AsyncSession,
+
     ):
         """Should return id, name, category, is_active, fetch_interval_minutes, last_fetched_at in list."""
         # Create test RSS source with all fields
@@ -34,14 +34,13 @@ class TestAdminRSSSourcesList:
             fetch_interval_minutes=60,
             is_active=True,
         )
-        test_db.add(source)
-        await test_db.commit()
-        await test_db.refresh(source)
+        session.add(source)
+        await session.commit()
+        await session.refresh(source)
 
         # List sources
-        response = await async_client.get(
+        response = await client_admin.get(
             "/api/v1/admin/rss-sources",
-            headers=admin_token_headers,
         )
 
         assert response.status_code == 200
@@ -72,9 +71,9 @@ class TestAdminRSSSourcesList:
     @pytest.mark.asyncio
     async def test_list_filters_by_is_active(
         self,
-        async_client: AsyncClient,
-        test_db: AsyncSession,
-        admin_token_headers: dict,
+        client_admin: AsyncClient,
+        session: AsyncSession,
+
     ):
         """Should filter RSS sources by is_active status."""
         # Create active and inactive sources
@@ -88,13 +87,12 @@ class TestAdminRSSSourcesList:
             feed_url="https://inactive.com/feed/",
             is_active=False,
         )
-        test_db.add_all([active_source, inactive_source])
-        await test_db.commit()
+        session.add_all([active_source, inactive_source])
+        await session.commit()
 
         # Filter by active
-        response = await async_client.get(
+        response = await client_admin.get(
             "/api/v1/admin/rss-sources?is_active=true",
-            headers=admin_token_headers,
         )
 
         assert response.status_code == 200
@@ -105,9 +103,9 @@ class TestAdminRSSSourcesList:
     @pytest.mark.asyncio
     async def test_list_filters_by_category(
         self,
-        async_client: AsyncClient,
-        test_db: AsyncSession,
-        admin_token_headers: dict,
+        client_admin: AsyncClient,
+        session: AsyncSession,
+
     ):
         """Should filter RSS sources by category."""
         # Create sources with different categories
@@ -121,13 +119,12 @@ class TestAdminRSSSourcesList:
             feed_url="https://business.com/feed/",
             category="Business",
         )
-        test_db.add_all([tech_source, business_source])
-        await test_db.commit()
+        session.add_all([tech_source, business_source])
+        await session.commit()
 
         # Filter by Technology
-        response = await async_client.get(
+        response = await client_admin.get(
             "/api/v1/admin/rss-sources?category=Technology",
-            headers=admin_token_headers,
         )
 
         assert response.status_code == 200
@@ -141,9 +138,9 @@ class TestAdminRSSSourcesGet:
     @pytest.mark.asyncio
     async def test_get_rss_source_by_id_returns_complete_data(
         self,
-        async_client: AsyncClient,
-        test_db: AsyncSession,
-        admin_token_headers: dict,
+        client_admin: AsyncClient,
+        session: AsyncSession,
+
     ):
         """Should return all fields including name, category, description, and timestamps."""
         # Create test source
@@ -155,14 +152,13 @@ class TestAdminRSSSourcesGet:
             fetch_interval_minutes=120,
             is_active=True,
         )
-        test_db.add(source)
-        await test_db.commit()
-        await test_db.refresh(source)
+        session.add(source)
+        await session.commit()
+        await session.refresh(source)
 
         # Get source
-        response = await async_client.get(
+        response = await client_admin.get(
             f"/api/v1/admin/rss-sources/{source.rss_id}",
-            headers=admin_token_headers,
         )
 
         assert response.status_code == 200
@@ -183,13 +179,11 @@ class TestAdminRSSSourcesGet:
     @pytest.mark.asyncio
     async def test_get_nonexistent_rss_source_returns_404(
         self,
-        async_client: AsyncClient,
-        admin_token_headers: dict,
+        client_admin: AsyncClient,
     ):
         """Should return 404 for nonexistent RSS source."""
-        response = await async_client.get(
+        response = await client_admin.get(
             "/api/v1/admin/rss-sources/99999",
-            headers=admin_token_headers,
         )
 
         assert response.status_code == 404
@@ -201,9 +195,9 @@ class TestAdminRSSSourcesCreate:
     @pytest.mark.asyncio
     async def test_create_rss_source_with_valid_data(
         self,
-        async_client: AsyncClient,
-        test_db: AsyncSession,
-        admin_token_headers: dict,
+        client_admin: AsyncClient,
+        session: AsyncSession,
+
     ):
         """Should create RSS source with all fields using correct field names."""
         payload = {
@@ -215,10 +209,9 @@ class TestAdminRSSSourcesCreate:
             "fetch_interval_minutes": 60,
         }
 
-        response = await async_client.post(
+        response = await client_admin.post(
             "/api/v1/admin/rss-sources",
             json=payload,
-            headers=admin_token_headers,
         )
 
         assert response.status_code == 201
@@ -236,7 +229,7 @@ class TestAdminRSSSourcesCreate:
         assert "updated_at" in data
 
         # Verify database record
-        result = await test_db.execute(
+        result = await session.execute(
             select(RSSSource).where(RSSSource.rss_id == data["id"])
         )
         source = result.scalar_one()
@@ -247,8 +240,7 @@ class TestAdminRSSSourcesCreate:
     @pytest.mark.asyncio
     async def test_create_rss_source_validates_url(
         self,
-        async_client: AsyncClient,
-        admin_token_headers: dict,
+        client_admin: AsyncClient,
     ):
         """Should reject invalid URLs."""
         payload = {
@@ -258,10 +250,9 @@ class TestAdminRSSSourcesCreate:
             "fetch_interval_minutes": 60,
         }
 
-        response = await async_client.post(
+        response = await client_admin.post(
             "/api/v1/admin/rss-sources",
             json=payload,
-            headers=admin_token_headers,
         )
 
         assert response.status_code == 422
@@ -269,9 +260,9 @@ class TestAdminRSSSourcesCreate:
     @pytest.mark.asyncio
     async def test_create_rss_source_rejects_duplicate_url(
         self,
-        async_client: AsyncClient,
-        test_db: AsyncSession,
-        admin_token_headers: dict,
+        client_admin: AsyncClient,
+        session: AsyncSession,
+
     ):
         """Should reject duplicate feed URLs."""
         # Create existing source
@@ -279,8 +270,8 @@ class TestAdminRSSSourcesCreate:
             rss_name="Existing",
             feed_url="https://existing.com/feed/",
         )
-        test_db.add(existing)
-        await test_db.commit()
+        session.add(existing)
+        await session.commit()
 
         # Try to create duplicate
         payload = {
@@ -290,10 +281,9 @@ class TestAdminRSSSourcesCreate:
             "fetch_interval_minutes": 60,
         }
 
-        response = await async_client.post(
+        response = await client_admin.post(
             "/api/v1/admin/rss-sources",
             json=payload,
-            headers=admin_token_headers,
         )
 
         assert response.status_code == 400
@@ -305,9 +295,9 @@ class TestAdminRSSSourcesUpdate:
     @pytest.mark.asyncio
     async def test_update_rss_source_persists_changes(
         self,
-        async_client: AsyncClient,
-        test_db: AsyncSession,
-        admin_token_headers: dict,
+        client_admin: AsyncClient,
+        session: AsyncSession,
+
     ):
         """Should update all fields including name, category, description in database."""
         # Create source
@@ -319,9 +309,9 @@ class TestAdminRSSSourcesUpdate:
             fetch_interval_minutes=60,
             is_active=True,
         )
-        test_db.add(source)
-        await test_db.commit()
-        await test_db.refresh(source)
+        session.add(source)
+        await session.commit()
+        await session.refresh(source)
 
         # Update source
         payload = {
@@ -332,10 +322,9 @@ class TestAdminRSSSourcesUpdate:
             "is_active": False,
         }
 
-        response = await async_client.put(
+        response = await client_admin.put(
             f"/api/v1/admin/rss-sources/{source.rss_id}",
             json=payload,
-            headers=admin_token_headers,
         )
 
         assert response.status_code == 200
@@ -349,7 +338,7 @@ class TestAdminRSSSourcesUpdate:
         assert data["is_active"] is False
 
         # Verify database
-        await test_db.refresh(source)
+        await session.refresh(source)
         assert source.rss_name == "Updated Name"
         assert source.description == "Updated description"
         assert source.category == "Business"
@@ -359,9 +348,9 @@ class TestAdminRSSSourcesUpdate:
     @pytest.mark.asyncio
     async def test_update_rss_source_partial_update(
         self,
-        async_client: AsyncClient,
-        test_db: AsyncSession,
-        admin_token_headers: dict,
+        client_admin: AsyncClient,
+        session: AsyncSession,
+
     ):
         """Should allow updating only some fields (PATCH semantics with PUT)."""
         # Create source
@@ -371,17 +360,16 @@ class TestAdminRSSSourcesUpdate:
             category="Technology",
             fetch_interval_minutes=60,
         )
-        test_db.add(source)
-        await test_db.commit()
-        await test_db.refresh(source)
+        session.add(source)
+        await session.commit()
+        await session.refresh(source)
 
         # Update only name
         payload = {"name": "Updated Name"}
 
-        response = await async_client.put(
+        response = await client_admin.put(
             f"/api/v1/admin/rss-sources/{source.rss_id}",
             json=payload,
-            headers=admin_token_headers,
         )
 
         assert response.status_code == 200
@@ -399,9 +387,9 @@ class TestAdminRSSSourcesDelete:
     @pytest.mark.asyncio
     async def test_delete_rss_source(
         self,
-        async_client: AsyncClient,
-        test_db: AsyncSession,
-        admin_token_headers: dict,
+        client_admin: AsyncClient,
+        session: AsyncSession,
+
     ):
         """Should delete RSS source from database."""
         # Create source
@@ -409,20 +397,19 @@ class TestAdminRSSSourcesDelete:
             rss_name="To Delete",
             feed_url="https://todelete.com/feed/",
         )
-        test_db.add(source)
-        await test_db.commit()
-        await test_db.refresh(source)
+        session.add(source)
+        await session.commit()
+        await session.refresh(source)
 
         # Delete source
-        response = await async_client.delete(
+        response = await client_admin.delete(
             f"/api/v1/admin/rss-sources/{source.rss_id}",
-            headers=admin_token_headers,
         )
 
         assert response.status_code == 204
 
         # Verify deleted
-        result = await test_db.execute(
+        result = await session.execute(
             select(RSSSource).where(RSSSource.rss_id == source.rss_id)
         )
         assert result.scalar_one_or_none() is None
@@ -434,24 +421,23 @@ class TestAdminRSSSourcesFieldMapping:
     @pytest.mark.asyncio
     async def test_frontend_uses_name_backend_stores_rss_name(
         self,
-        async_client: AsyncClient,
-        test_db: AsyncSession,
-        admin_token_headers: dict,
+        client_admin: AsyncClient,
+        session: AsyncSession,
+
     ):
         """Frontend 'name' field should map to database 'rss_name' column."""
         payload = {"name": "Test Name", "feed_url": "https://test.com/feed/"}
 
-        response = await async_client.post(
+        response = await client_admin.post(
             "/api/v1/admin/rss-sources",
             json=payload,
-            headers=admin_token_headers,
         )
 
         assert response.status_code == 201
         data = response.json()
 
         # Verify database has rss_name
-        result = await test_db.execute(
+        result = await session.execute(
             select(RSSSource).where(RSSSource.rss_id == data["id"])
         )
         source = result.scalar_one()
@@ -460,19 +446,18 @@ class TestAdminRSSSourcesFieldMapping:
     @pytest.mark.asyncio
     async def test_frontend_uses_id_backend_stores_rss_id(
         self,
-        async_client: AsyncClient,
-        test_db: AsyncSession,
-        admin_token_headers: dict,
+        client_admin: AsyncClient,
+        session: AsyncSession,
+
     ):
         """Frontend 'id' field should map to database 'rss_id' column."""
         source = RSSSource(rss_name="Test", feed_url="https://test.com/feed/")
-        test_db.add(source)
-        await test_db.commit()
-        await test_db.refresh(source)
+        session.add(source)
+        await session.commit()
+        await session.refresh(source)
 
-        response = await async_client.get(
+        response = await client_admin.get(
             f"/api/v1/admin/rss-sources/{source.rss_id}",
-            headers=admin_token_headers,
         )
 
         assert response.status_code == 200
@@ -483,19 +468,18 @@ class TestAdminRSSSourcesFieldMapping:
     @pytest.mark.asyncio
     async def test_frontend_timestamp_fields_use_snake_case_with_at(
         self,
-        async_client: AsyncClient,
-        test_db: AsyncSession,
-        admin_token_headers: dict,
+        client_admin: AsyncClient,
+        session: AsyncSession,
+
     ):
         """Frontend should use created_at/updated_at/last_fetched_at (not created_date etc)."""
         source = RSSSource(rss_name="Test", feed_url="https://test.com/feed/")
-        test_db.add(source)
-        await test_db.commit()
-        await test_db.refresh(source)
+        session.add(source)
+        await session.commit()
+        await session.refresh(source)
 
-        response = await async_client.get(
+        response = await client_admin.get(
             f"/api/v1/admin/rss-sources/{source.rss_id}",
-            headers=admin_token_headers,
         )
 
         assert response.status_code == 200
