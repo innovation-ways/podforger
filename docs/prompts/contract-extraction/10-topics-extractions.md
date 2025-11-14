@@ -1,34 +1,3 @@
-# Contract Extraction Prompt: Topics API
-
-**API Module**: Topics (e.g., Podcasts, Episodes, Users)
-**Backend Files**: backend/app/api/v1/topics.py
-**Contract Output**: `api-contracts/v1/topics-api.yaml`
-**Status**: Ready for extraction
-**Standard**: **camelCase** for all field names
-
----
-
-## ⚙️ CUSTOMIZATION GUIDE
-
-**To adapt this prompt for a specific API, replace the following placeholders**:
-
-| Placeholder | Example | Description |
-|-------------|---------|-------------|
-| `Topics` | `Podcasts` | Capitalized API name |
-| `topics` | `podcasts` | Lowercase hyphenated name |
-| `backend/app/api/v1/topics.py` | `backend/app/api/v1/podcasts.py`<br>`backend/app/api/v1/user_podcasts.py` | All backend files for this API |
-| `5` | `28` | Approximate number of endpoints |
-| `Content Organization (MEDIUM Priority)` | `Core Feature` / `Admin` / `Support` | API priority category |
-
-**Quick Customization Steps**:
-1. Copy this file to `docs/prompts/contract-extraction/topics-extraction.md`
-2. Find-replace `Topics` with actual API name
-3. Find-replace `topics` with lowercase-hyphenated name
-4. Update `backend/app/api/v1/topics.py` with actual file paths
-5. Update `5` from API_MODULES_TO_EXTRACT.md
-6. Set `Content Organization (MEDIUM Priority)` based on priority
-
----
 
 ## Context
 

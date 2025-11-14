@@ -1,34 +1,3 @@
-# Contract Extraction Prompt: Schedules API
-
-**API Module**: Schedules (e.g., Podcasts, Episodes, Users)
-**Backend Files**: backend/app/api/v1/podcast_schedules.py backend/app/api/v1/admin_schedules.py
-**Contract Output**: `api-contracts/v1/schedules-api.yaml`
-**Status**: Ready for extraction
-**Standard**: **camelCase** for all field names
-
----
-
-## ⚙️ CUSTOMIZATION GUIDE
-
-**To adapt this prompt for a specific API, replace the following placeholders**:
-
-| Placeholder | Example | Description |
-|-------------|---------|-------------|
-| `Schedules` | `Podcasts` | Capitalized API name |
-| `schedules` | `podcasts` | Lowercase hyphenated name |
-| `backend/app/api/v1/podcast_schedules.py backend/app/api/v1/admin_schedules.py` | `backend/app/api/v1/podcasts.py`<br>`backend/app/api/v1/user_podcasts.py` | All backend files for this API |
-| `[EXPECTED_ENDPOINT_COUNT]` | `28` | Approximate number of endpoints |
-| `Automation (MEDIUM Priority)` | `Core Feature` / `Admin` / `Support` | API priority category |
-
-**Quick Customization Steps**:
-1. Copy this file to `docs/prompts/contract-extraction/schedules-extraction.md`
-2. Find-replace `Schedules` with actual API name
-3. Find-replace `schedules` with lowercase-hyphenated name
-4. Update `backend/app/api/v1/podcast_schedules.py backend/app/api/v1/admin_schedules.py` with actual file paths
-5. Update `[EXPECTED_ENDPOINT_COUNT]` from API_MODULES_TO_EXTRACT.md
-6. Set `Automation (MEDIUM Priority)` based on priority
-
----
 
 ## Context
 

@@ -1,34 +1,3 @@
-# Contract Extraction Prompt: Admin Dashboard API
-
-**API Module**: Admin Dashboard (e.g., Podcasts, Episodes, Users)
-**Backend Files**: backend/app/api/v1/admin/dashboard.py backend/app/api/v1/admin/analytics.py backend/app/api/v1/admin/task_queue.py backend/app/api/v1/admin/audit_security.py backend/app/api/v1/admin/launch_processes.py
-**Contract Output**: `api-contracts/v1/admin-api.yaml`
-**Status**: Ready for extraction
-**Standard**: **camelCase** for all field names
-
----
-
-## ⚙️ CUSTOMIZATION GUIDE
-
-**To adapt this prompt for a specific API, replace the following placeholders**:
-
-| Placeholder | Example | Description |
-|-------------|---------|-------------|
-| `Admin Dashboard` | `Podcasts` | Capitalized API name |
-| `admin` | `podcasts` | Lowercase hyphenated name |
-| `backend/app/api/v1/admin/dashboard.py backend/app/api/v1/admin/analytics.py backend/app/api/v1/admin/task_queue.py backend/app/api/v1/admin/audit_security.py backend/app/api/v1/admin/launch_processes.py` | `backend/app/api/v1/podcasts.py`<br>`backend/app/api/v1/user_podcasts.py` | All backend files for this API |
-| `31` | `28` | Approximate number of endpoints |
-| `Admin Tools (MEDIUM Priority)` | `Core Feature` / `Admin` / `Support` | API priority category |
-
-**Quick Customization Steps**:
-1. Copy this file to `docs/prompts/contract-extraction/admin-extraction.md`
-2. Find-replace `Admin Dashboard` with actual API name
-3. Find-replace `admin` with lowercase-hyphenated name
-4. Update `backend/app/api/v1/admin/dashboard.py backend/app/api/v1/admin/analytics.py backend/app/api/v1/admin/task_queue.py backend/app/api/v1/admin/audit_security.py backend/app/api/v1/admin/launch_processes.py` with actual file paths
-5. Update `31` from API_MODULES_TO_EXTRACT.md
-6. Set `Admin Tools (MEDIUM Priority)` based on priority
-
----
 
 ## Context
 

@@ -1,34 +1,3 @@
-# Contract Extraction Prompt: Articles API
-
-**API Module**: Articles (e.g., Podcasts, Episodes, Users)
-**Backend Files**: backend/app/api/v1/articles.py
-**Contract Output**: `api-contracts/v1/articles-api.yaml`
-**Status**: Ready for extraction
-**Standard**: **camelCase** for all field names
-
----
-
-## ⚙️ CUSTOMIZATION GUIDE
-
-**To adapt this prompt for a specific API, replace the following placeholders**:
-
-| Placeholder | Example | Description |
-|-------------|---------|-------------|
-| `Articles` | `Podcasts` | Capitalized API name |
-| `articles` | `podcasts` | Lowercase hyphenated name |
-| `backend/app/api/v1/articles.py` | `backend/app/api/v1/podcasts.py`<br>`backend/app/api/v1/user_podcasts.py` | All backend files for this API |
-| `1` | `28` | Approximate number of endpoints |
-| `Content Management (LOW Priority - Minimal Implementation)` | `Core Feature` / `Admin` / `Support` | API priority category |
-
-**Quick Customization Steps**:
-1. Copy this file to `docs/prompts/contract-extraction/articles-extraction.md`
-2. Find-replace `Articles` with actual API name
-3. Find-replace `articles` with lowercase-hyphenated name
-4. Update `backend/app/api/v1/articles.py` with actual file paths
-5. Update `1` from API_MODULES_TO_EXTRACT.md
-6. Set `Content Management (LOW Priority - Minimal Implementation)` based on priority
-
----
 
 ## Context
 
