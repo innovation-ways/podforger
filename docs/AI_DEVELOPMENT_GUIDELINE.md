@@ -1,9 +1,30 @@
 # AI Development Guideline
 
-**Version**: 1.0
-**Last Updated**: 2025-11-09
-**Status**: Active
+**Version**: 2.0
+**Last Updated**: 2025-11-14
+**Status**: Active - Enhanced with Comprehensive AI Development Strategy
 **Purpose**: Ensure high-quality, bug-free code through structured AI-driven development workflow
+
+---
+
+## 🆕 AI Development Strategy (v2.0)
+
+This document has been enhanced with the comprehensive **AI Development Strategy** that provides:
+
+- **Dual Workflow System**: Workflow A (Full Pipeline - 9 phases) for complex features, Workflow B (Fast Track - 6 phases) for bug fixes
+- **Contract-First Development**: OpenAPI contracts as enforced single source of truth with automated type generation
+- **8 Specialized Agents**: Task-specific agents with detailed prompts for each phase
+- **Automation Scripts**: Automated contract validation, type generation, and schema consistency checks
+- **TDD Enforcement**: Contract-Driven TDD with test scaffolding approach
+
+**Key Reference Documents**:
+- **Master Strategy**: `docs/AI_DEVELOPMENT_STRATEGY.md` - Comprehensive overview and problem analysis
+- **Workflow A Specification**: `docs/workflows/WORKFLOW_A_FULL_PIPELINE.md` - Full pipeline for complex features
+- **Workflow B Specification**: `docs/workflows/WORKFLOW_B_FAST_TRACK.md` - Fast track for bug fixes
+- **Agent Prompts**: `docs/prompts/agents/` - 8 specialized agent prompts (800-900 lines each)
+- **Automation Scripts**: `scripts/AUTOMATION_SCRIPTS.md` - Type generation and validation automation
+
+**This Document**: Provides foundational principles, checklists, and quality standards that apply to BOTH workflows.
 
 ---
 
@@ -42,39 +63,71 @@ PodForger uses an **AI-agent-driven development workflow** where the vast majori
 
 ## Development Workflow
 
-Every feature, change request, or bug fix follows this **4-stage workflow**:
+**Version 2.0**: The project now uses a **dual workflow system** based on task complexity:
+
+### Workflow Selection
+
+**Workflow A (Full Pipeline)** - Use for:
+- OpenAPI contract changes or new endpoints
+- Database schema modifications
+- Multi-component architectural changes
+- New integrations or major features
+- Security-sensitive modifications
+- Risk score ≥ 6 (High complexity)
+
+**Workflow B (Fast Track)** - Use for:
+- Bug fixes (logic errors, UI issues)
+- Frontend-only or backend-only changes
+- Small refactoring within existing contracts
+- Documentation updates
+- Configuration changes
+- Risk score ≤ 5 (Low to medium complexity)
+
+**Decision Tool**: Use **Task Analyzer Agent** (`docs/prompts/agents/01_TASK_ANALYZER_AGENT.md`) to determine appropriate workflow.
+
+### Workflow A: Full Pipeline (9 Phases)
+
+Comprehensive workflow for complex features with contract/schema changes:
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                    Stage 1: DESIGN                              │
-│  AI Designer Agent creates comprehensive technical design docs  │
-│  Output: docs/design/F0XX-Feature-Name.md                       │
-└────────────────────┬────────────────────────────────────────────┘
-                     │
-                     ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                 Stage 2: IMPLEMENTATION                         │
-│  AI Developer Agent implements design following TDD             │
-│  Input: Design doc + Implementation prompt                      │
-│  Output: Working code + tests + Implementation report           │
-└────────────────────┬────────────────────────────────────────────┘
-                     │
-                     ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                  Stage 3: CODE REVIEW                           │
-│  AI Code Reviewer Agent validates implementation                │
-│  Input: Code + Design doc + Review prompt                       │
-│  Output: Code review report with PASS/FAIL                      │
-└────────────────────┬────────────────────────────────────────────┘
-                     │
-                     ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                    Stage 4: FIX (if needed)                     │
-│  AI Fixer Agent resolves review issues                          │
-│  Input: Review report + Design doc + Original code              │
-│  Output: Fixed code → Re-review (loop to Stage 3)               │
-└─────────────────────────────────────────────────────────────────┘
+Phase 0: Task Analysis → Phase 1: Design & Contracts → Phase 2: Contract Validation
+  ↓                                                           ↓
+Phase 3: Implementation → Phase 4: Code Review → Phase 5: Test Impact Analysis
+  ↓                                                           ↓
+Phase 6: Integration Validation → Phase 7: E2E Testing → Phase 8: Human Approval
 ```
+
+**Timeline**: 2-4 hours | **Agent Calls**: 7-10 | **Human Checkpoints**: 3-4
+
+**Full Specification**: `docs/workflows/WORKFLOW_A_FULL_PIPELINE.md` (~4,400 lines)
+
+### Workflow B: Fast Track (6 Phases)
+
+Streamlined workflow for bug fixes and low-risk changes:
+
+```
+Phase 0: Task Analysis → Phase 1: Impact Analysis & Test Planning → Phase 2: Implementation
+  ↓                                                                      ↓
+Phase 3: Test Impact Analysis → Phase 4: Code Review (Focused) → Phase 5: Human Approval
+```
+
+**Timeline**: 45-90 minutes | **Agent Calls**: 3-4 | **Human Checkpoints**: 1
+
+**Full Specification**: `docs/workflows/WORKFLOW_B_FAST_TRACK.md` (~1,850 lines)
+
+### Legacy 4-Stage Workflow (For Reference)
+
+The original workflow below is now **integrated into both Workflow A and B** with enhanced automation:
+
+```
+Stage 1: DESIGN → Stage 2: IMPLEMENTATION → Stage 3: CODE REVIEW → Stage 4: FIX (if needed)
+```
+
+This foundational approach is preserved in the new workflows with additional:
+- ✅ Contract-first development (Workflow A Phase 1-2)
+- ✅ Automated type generation (Workflow A Phase 2)
+- ✅ Test impact analysis (Both workflows)
+- ✅ Integration validation (Workflow A Phase 6-7)
 
 ---
 
@@ -592,11 +645,63 @@ Every feature must satisfy ALL criteria before merge:
 
 ## Agent Launch Procedures
 
-### How to Launch AI Agents
+### Version 2.0: Specialized Agent Prompts
 
-Each feature implementation requires launching 3 AI agents in sequence:
+The project now uses **8 specialized agent prompts** (800-900 lines each) located in `docs/prompts/agents/`.
 
-#### 1. Launch Developer Agent
+**Important**: The generic prompts below are **SUPERSEDED** by the specialized prompts. Use the new prompts for all new work.
+
+### Workflow A: Agent Sequence (9 Phases)
+
+1. **Task Analyzer Agent** (`01_TASK_ANALYZER_AGENT.md`) - Workflow selection, risk assessment
+2. **Design Architect Agent** (`02_DESIGN_ARCHITECT_AGENT.md`) - OpenAPI contracts, Alembic migrations
+3. **Contract Validator Agent** (`03_CONTRACT_VALIDATOR_AGENT.md`) - Automated validation (95% automated)
+4. **Backend Implementation Agent** (`04_BACKEND_IMPLEMENTATION_AGENT.md`) - TDD backend implementation
+5. **Frontend Implementation Agent** (`05_FRONTEND_IMPLEMENTATION_AGENT.md`) - Type-safe frontend implementation
+6. **Code Reviewer Agent** (`06_CODE_REVIEWER_AGENT.md`) - Security, performance, architecture review
+7. **Test Impact Analyzer Agent** (`07_TEST_IMPACT_ANALYZER_AGENT.md`) - Test synchronization and coverage
+8. **Integration Fixer Agent** (`08_INTEGRATION_FIXER_AGENT.md`) - E2E test auto-repair (max 2 attempts)
+
+### Workflow B: Agent Sequence (6 Phases)
+
+1. **Task Analyzer Agent** - Workflow confirmation
+2. **Combined Impact Analysis** - Use Backend/Frontend Implementation Agents for analysis
+3. **Backend/Frontend Implementation Agents** - TDD implementation
+4. **Test Impact Analyzer Agent** - Test sync
+5. **Code Reviewer Agent** - Focused review
+6. **Human Approval** - PR creation and merge
+
+### Automation Scripts
+
+**Contract Validation & Type Generation**:
+```bash
+# Validates OpenAPI contracts and generates TypeScript/Pydantic types
+./scripts/validate-and-generate-types.sh
+```
+
+**Database Schema Validation**:
+```bash
+# Validates database schema consistency with docs/db_datamodel.md
+python scripts/validate-db-schema-consistency.py
+```
+
+**Pre-Commit Hook** (automatic type generation):
+```bash
+# Installs pre-commit hook for automatic type generation
+ln -sf ../../scripts/pre-commit-type-generation.sh .git/hooks/pre-commit
+```
+
+**GitHub Actions** (CI/CD validation):
+- Workflow: `.github/workflows/contract-validation.yml`
+- Validates contracts and types on every pull request
+
+### Legacy Agent Launch Prompts (For Reference)
+
+⚠️ **NOTE**: The prompts below are kept for reference but should be replaced with the new specialized agent prompts.
+
+#### 1. Launch Developer Agent (Legacy)
+
+**NEW APPROACH**: Use `04_BACKEND_IMPLEMENTATION_AGENT.md` or `05_FRONTEND_IMPLEMENTATION_AGENT.md`
 
 **Input Required**:
 - Design document: `docs/design/F0XX-Feature-Name.md`
@@ -621,7 +726,9 @@ docs/reports/F0XX-implementation-report.md
 
 ---
 
-#### 2. Launch Code Reviewer Agent
+#### 2. Launch Code Reviewer Agent (Legacy)
+
+**NEW APPROACH**: Use `06_CODE_REVIEWER_AGENT.md` with comprehensive checklists
 
 **Input Required**:
 - Design document: `docs/design/F0XX-Feature-Name.md`
@@ -652,7 +759,9 @@ docs/reports/F0XX-code-review-report.md
 
 ---
 
-#### 3. Launch Fixer Agent (if review FAILED)
+#### 3. Launch Fixer Agent (Legacy)
+
+**NEW APPROACH**: Use `08_INTEGRATION_FIXER_AGENT.md` for E2E auto-repair
 
 **Input Required**:
 - Design document: `docs/design/F0XX-Feature-Name.md`
@@ -710,11 +819,54 @@ All templates are located in subdirectories:
 | Version | Date | Changes |
 |---------|------|---------|
 | 1.0 | 2025-11-09 | Initial guideline document |
+| 2.0 | 2025-11-14 | **Major Update**: Integrated comprehensive AI Development Strategy with dual workflows, specialized agents, and automation |
+
+### Version 2.0 Additions
+
+**New Sections**:
+- AI Development Strategy overview with dual workflow system
+- Workflow selection criteria (Workflow A vs B)
+- 8 specialized agent prompts (800-900 lines each)
+- Automation scripts for contract validation and type generation
+- Contract-first development approach
+- TDD enforcement with test scaffolding
+
+**Key Enhancements**:
+- ✅ **Dual Workflow System**: Workflow A (9 phases) for complex features, Workflow B (6 phases) for bug fixes
+- ✅ **Contract-First Development**: OpenAPI contracts as enforced single source of truth
+- ✅ **Automated Type Generation**: TypeScript and Pydantic models auto-generated from contracts
+- ✅ **Specialized Agent Prompts**: 8 detailed prompts replacing generic prompts
+- ✅ **Automation Scripts**: Pre-commit hooks, GitHub Actions, validation scripts
+- ✅ **Test Impact Analysis**: Systematic test synchronization in both workflows
+- ✅ **Integration Validation**: E2E testing with auto-repair capability (Workflow A)
 
 ---
 
 ## References
 
+### Core Strategy Documents
+- **Master Strategy**: `docs/AI_DEVELOPMENT_STRATEGY.md` - Comprehensive overview and problem analysis
+- **Workflow A Specification**: `docs/workflows/WORKFLOW_A_FULL_PIPELINE.md` - Full pipeline (9 phases, ~4,400 lines)
+- **Workflow B Specification**: `docs/workflows/WORKFLOW_B_FAST_TRACK.md` - Fast track (6 phases, ~1,850 lines)
+
+### Specialized Agent Prompts
+- **Task Analyzer Agent**: `docs/prompts/agents/01_TASK_ANALYZER_AGENT.md`
+- **Design Architect Agent**: `docs/prompts/agents/02_DESIGN_ARCHITECT_AGENT.md`
+- **Contract Validator Agent**: `docs/prompts/agents/03_CONTRACT_VALIDATOR_AGENT.md`
+- **Backend Implementation Agent**: `docs/prompts/agents/04_BACKEND_IMPLEMENTATION_AGENT.md`
+- **Frontend Implementation Agent**: `docs/prompts/agents/05_FRONTEND_IMPLEMENTATION_AGENT.md`
+- **Code Reviewer Agent**: `docs/prompts/agents/06_CODE_REVIEWER_AGENT.md`
+- **Test Impact Analyzer Agent**: `docs/prompts/agents/07_TEST_IMPACT_ANALYZER_AGENT.md`
+- **Integration Fixer Agent**: `docs/prompts/agents/08_INTEGRATION_FIXER_AGENT.md`
+
+### Automation Scripts
+- **Automation Overview**: `scripts/AUTOMATION_SCRIPTS.md`
+- **Contract Validation**: `scripts/validate-and-generate-types.sh`
+- **Schema Validation**: `scripts/validate-db-schema-consistency.py`
+- **Pre-Commit Hook**: `scripts/pre-commit-type-generation.sh`
+- **GitHub Actions**: `.github/workflows/contract-validation.yml`
+
+### Project Standards
 - **PodForger Coding Guidelines**: `CLAUDE.md`
 - **Database Schema Reference**: `docs/db_datamodel.md`
 - **API Design Reference**: `docs/api-design.md`

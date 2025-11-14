@@ -7,6 +7,26 @@
 - **Priority**: `Critical` | `High` | `Medium` | `Low`
 - **Module**: (e.g., API, Services, Tasks, Audio Pipeline)
 - **Type**: `Unimplemented Feature` | `Bug Fix` | `Test Update` | `Integration Issue`
+- **Workflow**: `Workflow A - Full Pipeline` | `Workflow B - Fast Track`
+
+---
+
+## AI Development Strategy Context
+
+**For Bug Fixes and Small Changes**:
+- Use **Workflow B (Fast Track)** - 6 phases, 45-90 minutes
+- Streamlined process: Impact Analysis → TDD Implementation → Test Sync → Code Review → Merge
+- Reference: `docs/workflows/WORKFLOW_B_FAST_TRACK.md`
+
+**For Feature Implementation or Contract Changes**:
+- Use **Workflow A (Full Pipeline)** - 9 phases, 2-4 hours
+- Complete process with contract validation, type generation, comprehensive review
+- Reference: `docs/workflows/WORKFLOW_A_FULL_PIPELINE.md`
+
+**Quick Reference**:
+- Master Strategy: `docs/AI_DEVELOPMENT_STRATEGY.md`
+- Agent Prompts: `docs/prompts/agents/`
+- Automation Scripts: `scripts/AUTOMATION_SCRIPTS.md`
 
 ---
 
