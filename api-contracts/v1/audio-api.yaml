@@ -1,0 +1,452 @@
+openapi: 3.0.0
+info:
+  title: Audio API
+  version: 1.0.0
+  description: |
+    Audio generation, processing, and concatenation API for PodForger.
+
+    **Extracted from**: backend/app/api/v1/audio.py
+    **Field Naming**: camelCase (standardized for frontend compatibility)
+    **Date**: 2025-11-14
+
+    This API handles TTS audio generation for episode segments and concatenation
+    into final episode audio files.
+
+servers:
+  - url: http://localhost:8000
+    description: Development server
+  - url: https://api.podforger.com
+    description: Production server
+
+paths:
+  /api/v1/audio/segments/{segmentId}/generate:
+    post:
+      summary: Generate audio for single segment
+      operationId: generateSegmentAudio
+      tags:
+        - Audio
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: segmentId
+          in: path
+          required: true
+          description: ID of the episode segment
+          schema:
+            type: integer
+            example: 123
+      responses:
+        '202':
+          description: Audio generation queued successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenerateSegmentAudioResponse'
+              example:
+                segmentId: 123
+                status: "queued"
+                jobId: "gen_seg_123_1699564800"
+                message: "Audio generation queued"
+        '400':
+          description: Bad request - segment has no script text
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "Segment 123 has no script text"
+        '401':
+          description: Unauthorized - missing or invalid authentication
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Segment not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "Segment 123 not found"
+
+  /api/v1/audio/episodes/{episodeId}/generate:
+    post:
+      summary: Generate audio for all episode segments
+      operationId: generateEpisodeAudio
+      tags:
+        - Audio
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: episodeId
+          in: path
+          required: true
+          description: ID of the episode
+          schema:
+            type: integer
+            example: 456
+      responses:
+        '202':
+          description: Episode audio generation queued successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenerateEpisodeAudioResponse'
+              example:
+                episodeId: 456
+                status: "queued"
+                jobId: "gen_ep_456_1699564800"
+                message: "Episode audio generation queued"
+        '400':
+          description: Bad request - episode has no segments
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "Episode 456 has no segments"
+        '401':
+          description: Unauthorized - missing or invalid authentication
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Episode not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "Episode 456 not found"
+
+  /api/v1/audio/episodes/{episodeId}/concatenate:
+    post:
+      summary: Concatenate episode segments into final audio
+      operationId: concatenateEpisode
+      tags:
+        - Audio
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: episodeId
+          in: path
+          required: true
+          description: ID of the episode
+          schema:
+            type: integer
+            example: 456
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConcatenateEpisodeRequest'
+            example:
+              crossfadeMs: 500
+      responses:
+        '202':
+          description: Episode concatenation queued successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConcatenateEpisodeResponse'
+              example:
+                episodeId: 456
+                status: "queued"
+                jobId: "concat_456_1699564800"
+                message: "Episode concatenation queued"
+        '400':
+          description: Bad request - not all segments completed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                noSegments:
+                  value:
+                    detail: "Episode 456 has no segments"
+                incompleteSegments:
+                  value:
+                    detail: "Not all segments completed (5/10)"
+        '401':
+          description: Unauthorized - missing or invalid authentication
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Episode not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "Episode 456 not found"
+
+  /api/v1/audio/episodes/{episodeId}/status:
+    get:
+      summary: Get episode audio generation status
+      operationId: getEpisodeAudioStatus
+      tags:
+        - Audio
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: episodeId
+          in: path
+          required: true
+          description: ID of the episode
+          schema:
+            type: integer
+            example: 456
+      responses:
+        '200':
+          description: Episode audio status retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EpisodeAudioStatusResponse'
+              example:
+                episodeId: 456
+                status: "generating_audio"
+                audioFilePath: "/audio/episodes/456/final.mp3"
+                totalDurationSeconds: 1800
+                finalAudioUrl: "https://cdn.podforger.com/episodes/456/final.mp3"
+                segments:
+                  - segmentId: 1
+                    segmentType: "intro"
+                    segmentOrder: 1
+                    status: "completed"
+                    audioFilePath: "/audio/segments/1.mp3"
+                    durationSeconds: 30
+                    errorMessage: null
+                  - segmentId: 2
+                    segmentType: "news"
+                    segmentOrder: 2
+                    status: "generating_audio"
+                    audioFilePath: null
+                    durationSeconds: null
+                    errorMessage: null
+                  - segmentId: 3
+                    segmentType: "topic"
+                    segmentOrder: 3
+                    status: "pending"
+                    audioFilePath: null
+                    durationSeconds: null
+                    errorMessage: null
+        '401':
+          description: Unauthorized - missing or invalid authentication
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Episode not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "Episode 456 not found"
+
+components:
+  schemas:
+    GenerateSegmentAudioResponse:
+      type: object
+      required:
+        - segmentId
+        - status
+        - jobId
+        - message
+      properties:
+        segmentId:
+          type: integer
+          description: ID of the segment
+          example: 123
+        status:
+          type: string
+          description: Status of the generation task
+          enum: [queued]
+          example: "queued"
+        jobId:
+          type: string
+          description: Unique job ID for tracking
+          example: "gen_seg_123_1699564800"
+        message:
+          type: string
+          description: Human-readable message
+          example: "Audio generation queued"
+
+    GenerateEpisodeAudioResponse:
+      type: object
+      required:
+        - episodeId
+        - status
+        - jobId
+        - message
+      properties:
+        episodeId:
+          type: integer
+          description: ID of the episode
+          example: 456
+        status:
+          type: string
+          description: Status of the generation task
+          enum: [queued]
+          example: "queued"
+        jobId:
+          type: string
+          description: Unique job ID for tracking
+          example: "gen_ep_456_1699564800"
+        message:
+          type: string
+          description: Human-readable message
+          example: "Episode audio generation queued"
+
+    ConcatenateEpisodeRequest:
+      type: object
+      properties:
+        crossfadeMs:
+          type: integer
+          description: Crossfade duration in milliseconds
+          minimum: 0
+          maximum: 2000
+          default: 500
+          example: 500
+
+    ConcatenateEpisodeResponse:
+      type: object
+      required:
+        - episodeId
+        - status
+        - jobId
+        - message
+      properties:
+        episodeId:
+          type: integer
+          description: ID of the episode
+          example: 456
+        status:
+          type: string
+          description: Status of the concatenation task
+          enum: [queued]
+          example: "queued"
+        jobId:
+          type: string
+          description: Unique job ID for tracking
+          example: "concat_456_1699564800"
+        message:
+          type: string
+          description: Human-readable message
+          example: "Episode concatenation queued"
+
+    SegmentAudioStatus:
+      type: object
+      required:
+        - segmentId
+        - segmentType
+        - segmentOrder
+        - status
+      properties:
+        segmentId:
+          type: integer
+          description: ID of the segment
+          example: 1
+        segmentType:
+          type: string
+          description: Type of segment
+          enum: [intro, news, main_transition, topic, quick_transition, outro]
+          example: "intro"
+        segmentOrder:
+          type: integer
+          description: Order of segment in episode
+          example: 1
+        status:
+          type: string
+          description: Current status of segment
+          enum: [pending, generating, completed, failed, generating_audio, processing_audio]
+          example: "completed"
+        audioFilePath:
+          type: string
+          nullable: true
+          description: Path to generated audio file
+          example: "/audio/segments/1.mp3"
+        durationSeconds:
+          type: integer
+          nullable: true
+          description: Duration of segment audio in seconds
+          example: 30
+        errorMessage:
+          type: string
+          nullable: true
+          description: Error message if generation failed
+          example: null
+
+    EpisodeAudioStatusResponse:
+      type: object
+      required:
+        - episodeId
+        - status
+        - segments
+      properties:
+        episodeId:
+          type: integer
+          description: ID of the episode
+          example: 456
+        status:
+          type: string
+          description: Current status of episode
+          enum:
+            - pending
+            - script_generation
+            - audio_generation
+            - completed
+            - failed
+            - generating_content
+            - generating_topics
+            - writing_script
+            - generating_audio
+            - processing_audio
+            - concatenating_audio
+          example: "generating_audio"
+        audioFilePath:
+          type: string
+          nullable: true
+          description: Path to final episode audio file
+          example: "/audio/episodes/456/final.mp3"
+        totalDurationSeconds:
+          type: integer
+          nullable: true
+          description: Total duration of episode in seconds
+          example: 1800
+        finalAudioUrl:
+          type: string
+          nullable: true
+          description: Public URL to final episode audio
+          example: "https://cdn.podforger.com/episodes/456/final.mp3"
+        segments:
+          type: array
+          description: Status of all episode segments
+          items:
+            $ref: '#/components/schemas/SegmentAudioStatus'
+
+    ErrorResponse:
+      type: object
+      required:
+        - detail
+      properties:
+        detail:
+          type: string
+          description: Error message describing what went wrong
+          example: "Episode 456 not found"
+
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        JWT token obtained from authentication endpoint.
+        Include in Authorization header as: `Bearer <token>`
