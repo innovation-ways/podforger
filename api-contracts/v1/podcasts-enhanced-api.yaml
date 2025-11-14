@@ -1,0 +1,1031 @@
+openapi: 3.0.0
+info:
+  title: Podcasts Enhanced API (F058)
+  version: 1.0.0
+  description: |
+    Enhanced Podcast View API - Extracted from existing backend implementation.
+
+    **Field Naming Convention**: All field names use **camelCase** (standardized for frontend compatibility).
+
+    **Features**:
+    - Enhanced podcast detail with eager-loaded casters, content areas, and statistics
+    - Cover image upload with optional cropping
+    - Voice sample streaming for casters
+    - Episode segment management
+    - Episode metadata updates
+    - Episode sharing with JWT tokens
+    - Soft delete (archiving) for podcasts and episodes
+    - Audio streaming for segments
+
+servers:
+  - url: http://localhost:8000
+    description: Development server
+  - url: https://api.podforger.com
+    description: Production server
+
+tags:
+  - name: Podcasts
+    description: Podcast management operations
+  - name: Casters
+    description: Caster voice samples
+  - name: Episodes
+    description: Episode management and sharing
+  - name: Segments
+    description: Segment audio streaming
+
+paths:
+  # ========== Podcast Endpoints ==========
+
+  /api/v1/podcasts/{podcast_id}:
+    get:
+      summary: Get enhanced podcast detail
+      operationId: getEnhancedPodcastDetail
+      tags:
+        - Podcasts
+      description: |
+        Get podcast with eager-loaded casters, content areas, and statistics.
+        Returns comprehensive podcast information in a single request.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: podcast_id
+          in: path
+          required: true
+          description: Podcast ID
+          schema:
+            type: integer
+            example: 1
+      responses:
+        '200':
+          description: Enhanced podcast detail retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnhancedPodcastDetailResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+    put:
+      summary: Update podcast
+      operationId: updatePodcast
+      tags:
+        - Podcasts
+      description: |
+        Update podcast configuration including title, description, episode frequency,
+        publication schedule, and content area associations (max 5 content areas).
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: podcast_id
+          in: path
+          required: true
+          description: Podcast ID
+          schema:
+            type: integer
+            example: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PodcastUpdateRequest'
+      responses:
+        '200':
+          description: Podcast updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PodcastResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+    delete:
+      summary: Archive podcast
+      operationId: archivePodcast
+      tags:
+        - Podcasts
+      description: |
+        Soft delete podcast by setting is_active=false.
+        The podcast data is retained but marked as inactive.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: podcast_id
+          in: path
+          required: true
+          description: Podcast ID
+          schema:
+            type: integer
+            example: 1
+      responses:
+        '204':
+          description: Podcast archived successfully
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/podcasts/{podcast_id}/cover:
+    post:
+      summary: Upload podcast cover image
+      operationId: uploadCoverImage
+      tags:
+        - Podcasts
+      description: |
+        Upload podcast cover image with optional crop parameters.
+        Supports JPEG, PNG, and WebP formats. Maximum file size: 5MB.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: podcast_id
+          in: path
+          required: true
+          description: Podcast ID
+          schema:
+            type: integer
+            example: 1
+        - name: crop_x
+          in: query
+          required: false
+          description: X coordinate of crop area (pixels)
+          schema:
+            type: integer
+            example: 100
+        - name: crop_y
+          in: query
+          required: false
+          description: Y coordinate of crop area (pixels)
+          schema:
+            type: integer
+            example: 100
+        - name: crop_width
+          in: query
+          required: false
+          description: Width of crop area (pixels)
+          schema:
+            type: integer
+            example: 800
+        - name: crop_height
+          in: query
+          required: false
+          description: Height of crop area (pixels)
+          schema:
+            type: integer
+            example: 800
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Image file (JPEG, PNG, or WebP)
+      responses:
+        '201':
+          description: Cover image uploaded successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Cover image uploaded successfully
+        '400':
+          description: Invalid image or parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                invalidContentType:
+                  summary: Invalid content type
+                  value:
+                    detail: "Invalid content type: application/pdf. Must be image/jpeg, image/png, or image/webp"
+                invalidImage:
+                  summary: Invalid image data
+                  value:
+                    detail: "Invalid image format"
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '413':
+          description: Image file too large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "Image size exceeds 5MB limit"
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+    get:
+      summary: Get podcast cover image
+      operationId: getCoverImage
+      tags:
+        - Podcasts
+      description: |
+        Retrieve podcast cover image as binary data.
+        Returns JPEG, PNG, or WebP image with appropriate content type.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: podcast_id
+          in: path
+          required: true
+          description: Podcast ID
+          schema:
+            type: integer
+            example: 1
+      responses:
+        '200':
+          description: Cover image retrieved successfully
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+          headers:
+            Content-Disposition:
+              description: Inline display with filename
+              schema:
+                type: string
+                example: "inline; filename=podcast_1_cover.jpg"
+            Cache-Control:
+              description: Cache for 24 hours
+              schema:
+                type: string
+                example: "public, max-age=86400"
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  # ========== Caster Endpoints ==========
+
+  /api/v1/casters/{caster_id}/voice-sample:
+    get:
+      summary: Get caster voice sample
+      operationId: getVoiceSample
+      tags:
+        - Casters
+      description: |
+        Stream caster voice sample audio file.
+        Returns WAV or MP3 audio with CasterRef fallback support.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: caster_id
+          in: path
+          required: true
+          description: Caster ID
+          schema:
+            type: integer
+            example: 1
+      responses:
+        '200':
+          description: Voice sample retrieved successfully
+          content:
+            audio/wav:
+              schema:
+                type: string
+                format: binary
+            audio/mpeg:
+              schema:
+                type: string
+                format: binary
+          headers:
+            Content-Disposition:
+              description: Inline display with filename
+              schema:
+                type: string
+                example: "inline; filename=caster_1_voice_sample.wav"
+            Cache-Control:
+              description: Cache for 1 hour
+              schema:
+                type: string
+                example: "public, max-age=3600"
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  # ========== Episode Endpoints ==========
+
+  /api/v1/episodes/{episode_id}/segments:
+    get:
+      summary: Get episode segments
+      operationId: getEpisodeSegments
+      tags:
+        - Episodes
+      description: |
+        Get all segments for an episode with script text, audio paths, and durations.
+        Segments are returned in order (segment_order).
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: episode_id
+          in: path
+          required: true
+          description: Episode ID
+          schema:
+            type: integer
+            example: 1
+      responses:
+        '200':
+          description: Episode segments retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SegmentResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/episodes/{episode_id}/metadata:
+    patch:
+      summary: Update episode metadata
+      operationId: updateEpisodeMetadata
+      tags:
+        - Episodes
+      description: |
+        Update episode title and/or description.
+        Partial update - only provided fields will be updated.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: episode_id
+          in: path
+          required: true
+          description: Episode ID
+          schema:
+            type: integer
+            example: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EpisodeMetadataUpdateRequest'
+      responses:
+        '200':
+          description: Episode metadata updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  episodeId:
+                    type: integer
+                    description: Episode ID
+                    example: 1
+                  title:
+                    type: string
+                    description: Updated episode title
+                    example: "Updated Episode Title"
+                  description:
+                    type: string
+                    nullable: true
+                    description: Updated episode description
+                    example: "Updated episode description"
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/episodes/{episode_id}/share:
+    post:
+      summary: Generate episode share token
+      operationId: generateShareToken
+      tags:
+        - Episodes
+      description: |
+        Generate JWT token for episode sharing.
+        Token can be used to access the episode without authentication.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: episode_id
+          in: path
+          required: true
+          description: Episode ID
+          schema:
+            type: integer
+            example: 1
+        - name: expires_hours
+          in: query
+          required: false
+          description: Token expiry in hours
+          schema:
+            type: integer
+            default: 72
+            minimum: 1
+            maximum: 168
+            example: 72
+      responses:
+        '200':
+          description: Share token generated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EpisodeShareResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/episodes/{episode_id}:
+    delete:
+      summary: Archive episode
+      operationId: archiveEpisode
+      tags:
+        - Episodes
+      description: |
+        Soft delete episode by setting is_active=false.
+        The episode data is retained but marked as inactive.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: episode_id
+          in: path
+          required: true
+          description: Episode ID
+          schema:
+            type: integer
+            example: 1
+      responses:
+        '204':
+          description: Episode archived successfully
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  # ========== Segment Endpoints ==========
+
+  /api/v1/segments/{segment_id}/audio:
+    get:
+      summary: Stream segment audio
+      operationId: streamSegmentAudio
+      tags:
+        - Segments
+      description: |
+        Stream audio file for a specific segment.
+        Returns MP3 audio with support for range requests.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: segment_id
+          in: path
+          required: true
+          description: Segment ID
+          schema:
+            type: integer
+            example: 1
+      responses:
+        '200':
+          description: Segment audio retrieved successfully
+          content:
+            audio/mpeg:
+              schema:
+                type: string
+                format: binary
+          headers:
+            Content-Disposition:
+              description: Inline display with filename
+              schema:
+                type: string
+                example: "inline; filename=segment_1.mp3"
+            Accept-Ranges:
+              description: Accepts byte range requests
+              schema:
+                type: string
+                example: "bytes"
+            Cache-Control:
+              description: Cache for 1 hour
+              schema:
+                type: string
+                example: "public, max-age=3600"
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+# ========== Components ==========
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT token obtained from authentication endpoint
+
+  schemas:
+    # ========== Podcast Schemas ==========
+
+    PodcastUpdateRequest:
+      type: object
+      description: Request schema for podcast updates (partial update)
+      properties:
+        title:
+          type: string
+          maxLength: 200
+          nullable: true
+          description: Podcast title
+          example: "Updated Podcast Title"
+        description:
+          type: string
+          nullable: true
+          description: Podcast description
+          example: "Updated podcast description"
+        episodeFrequency:
+          type: string
+          nullable: true
+          enum: [daily, weekly, manual]
+          description: Episode generation frequency
+          example: "weekly"
+        publicationSchedule:
+          type: object
+          nullable: true
+          description: Publication schedule configuration
+          properties:
+            dayOfWeek:
+              type: string
+              enum: [monday, tuesday, wednesday, thursday, friday, saturday, sunday]
+              description: Day of week for publication
+              example: "monday"
+            timeOfDay:
+              type: string
+              pattern: '^([01]?[0-9]|2[0-3]):[0-5][0-9]$'
+              description: Time in HH:MM format
+              example: "09:00"
+          example:
+            dayOfWeek: "monday"
+            timeOfDay: "09:00"
+        contentAreaIds:
+          type: array
+          items:
+            type: integer
+          maxItems: 5
+          nullable: true
+          description: List of content area IDs (max 5)
+          example: [1, 2, 3]
+      example:
+        title: "Tech News Daily - Updated"
+        episodeFrequency: "weekly"
+        publicationSchedule:
+          dayOfWeek: "monday"
+          timeOfDay: "09:00"
+        contentAreaIds: [1, 2, 3]
+
+    PodcastResponse:
+      type: object
+      description: Podcast response schema
+      required:
+        - podcastId
+        - title
+        - languageCode
+        - targetDurationMinutes
+        - isActive
+        - createdDate
+      properties:
+        podcastId:
+          type: integer
+          description: Podcast ID
+          example: 1
+        title:
+          type: string
+          description: Podcast title
+          example: "Tech News Daily"
+        description:
+          type: string
+          nullable: true
+          description: Podcast description
+          example: "Daily technology news podcast"
+        languageCode:
+          type: string
+          pattern: '^[a-z]{2}$'
+          description: ISO 639-1 language code
+          example: "en"
+        targetDurationMinutes:
+          type: integer
+          minimum: 5
+          maximum: 120
+          description: Target episode duration in minutes
+          example: 20
+        topicFocus:
+          type: string
+          nullable: true
+          description: Topic focus description
+          example: "Technology, startups, AI"
+        eligibleHostCasters:
+          type: array
+          items:
+            type: integer
+          nullable: true
+          description: List of eligible host caster IDs
+          example: [1, 2]
+        eligibleGuestCasters:
+          type: array
+          items:
+            type: integer
+          nullable: true
+          description: List of eligible guest caster IDs
+          example: [3, 4]
+        contentAreas:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContentAreaResponse'
+          description: List of content areas for this podcast
+        contentAreaIds:
+          type: array
+          items:
+            type: integer
+          description: List of content area IDs (for frontend convenience)
+          example: [1, 2]
+        isActive:
+          type: boolean
+          description: Active status
+          example: true
+        createdDate:
+          type: string
+          format: date-time
+          description: Creation timestamp
+          example: "2025-10-25T10:00:00Z"
+
+    ContentAreaResponse:
+      type: object
+      description: Content area response
+      required:
+        - areaId
+        - areaName
+      properties:
+        areaId:
+          type: integer
+          description: Content area ID
+          example: 1
+        areaName:
+          type: string
+          description: Content area name
+          example: "Technology"
+        areaDescription:
+          type: string
+          nullable: true
+          description: Content area description
+          example: "Technology and software news"
+
+    CasterResponse:
+      type: object
+      description: Caster response for enhanced detail
+      required:
+        - casterId
+        - casterName
+        - role
+        - languageCode
+      properties:
+        casterId:
+          type: integer
+          description: Caster ID
+          example: 1
+        casterName:
+          type: string
+          description: Caster name
+          example: "Alex"
+        role:
+          type: string
+          enum: [host, guest]
+          description: Caster role
+          example: "host"
+        languageCode:
+          type: string
+          pattern: '^[a-z]{2}$'
+          description: ISO 639-1 language code
+          example: "en"
+
+    PodcastStatsResponse:
+      type: object
+      description: Podcast statistics
+      required:
+        - episodeCount
+        - totalDurationMinutes
+      properties:
+        episodeCount:
+          type: integer
+          description: Total number of episodes
+          example: 10
+        lastEpisodeDate:
+          type: string
+          format: date-time
+          nullable: true
+          description: Date of last episode
+          example: "2025-11-12T00:00:00Z"
+        totalDurationMinutes:
+          type: integer
+          description: Total duration of all episodes in minutes
+          example: 150
+
+    EnhancedPodcastDetailResponse:
+      type: object
+      description: Enhanced podcast detail with eager-loaded data
+      required:
+        - podcastId
+        - title
+        - languageCode
+        - episodeFrequency
+        - casters
+        - contentAreas
+        - stats
+      properties:
+        podcastId:
+          type: integer
+          description: Podcast ID
+          example: 1
+        title:
+          type: string
+          description: Podcast title
+          example: "Tech News Daily"
+        description:
+          type: string
+          nullable: true
+          description: Podcast description
+          example: "Daily tech news podcast"
+        languageCode:
+          type: string
+          pattern: '^[a-z]{2}$'
+          description: ISO 639-1 language code
+          example: "en"
+        episodeFrequency:
+          type: string
+          enum: [daily, weekly, manual]
+          description: Episode generation frequency
+          example: "daily"
+        publicationSchedule:
+          type: object
+          nullable: true
+          description: Publication schedule configuration
+          properties:
+            dayOfWeek:
+              type: string
+              enum: [monday, tuesday, wednesday, thursday, friday, saturday, sunday]
+              description: Day of week for publication
+            timeOfDay:
+              type: string
+              pattern: '^([01]?[0-9]|2[0-3]):[0-5][0-9]$'
+              description: Time in HH:MM format
+          example:
+            timeOfDay: "09:00"
+        casters:
+          type: array
+          items:
+            $ref: '#/components/schemas/CasterResponse'
+          description: List of casters for this podcast
+        contentAreas:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContentAreaResponse'
+          description: List of content areas for this podcast
+        stats:
+          $ref: '#/components/schemas/PodcastStatsResponse'
+      example:
+        podcastId: 1
+        title: "Tech News Daily"
+        description: "Daily tech news podcast"
+        languageCode: "en"
+        episodeFrequency: "daily"
+        publicationSchedule:
+          timeOfDay: "09:00"
+        casters:
+          - casterId: 1
+            casterName: "Alex"
+            role: "host"
+            languageCode: "en"
+        contentAreas:
+          - areaId: 1
+            areaName: "Technology"
+            areaDescription: "Tech news"
+        stats:
+          episodeCount: 10
+          lastEpisodeDate: "2025-11-12T00:00:00Z"
+          totalDurationMinutes: 150
+
+    # ========== Episode Schemas ==========
+
+    SegmentResponse:
+      type: object
+      description: Episode segment response
+      required:
+        - segmentId
+        - segmentOrder
+        - segmentType
+        - scriptText
+      properties:
+        segmentId:
+          type: integer
+          description: Segment ID
+          example: 1
+        segmentOrder:
+          type: integer
+          description: Segment order in episode
+          example: 1
+        segmentType:
+          type: string
+          enum: [intro, news, main_transition, topic, quick_transition, outro]
+          description: Segment type
+          example: "intro"
+        scriptText:
+          type: string
+          description: Script text for the segment
+          example: "Welcome to Tech News Daily..."
+        audioFilePath:
+          type: string
+          nullable: true
+          description: Path to audio file
+          example: "/audio/segments/intro_123.mp3"
+        audioDurationSeconds:
+          type: integer
+          nullable: true
+          description: Audio duration in seconds
+          example: 30
+      example:
+        segmentId: 1
+        segmentOrder: 1
+        segmentType: "intro"
+        scriptText: "Welcome to Tech News Daily..."
+        audioFilePath: "/audio/segments/intro_123.mp3"
+        audioDurationSeconds: 30
+
+    EpisodeMetadataUpdateRequest:
+      type: object
+      description: Request schema for episode metadata updates (partial update)
+      properties:
+        title:
+          type: string
+          maxLength: 200
+          nullable: true
+          description: Episode title
+          example: "Updated Episode Title"
+        description:
+          type: string
+          nullable: true
+          description: Episode description
+          example: "Updated episode description"
+      example:
+        title: "Updated Episode Title"
+        description: "Updated episode description"
+
+    EpisodeShareResponse:
+      type: object
+      description: Response for episode share token generation
+      required:
+        - token
+        - expiresHours
+      properties:
+        token:
+          type: string
+          description: JWT share token
+          example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlcGlzb2RlX2lkIjoxLCJleHAiOjE2OTk5OTk5OTl9.abcdef123456"
+        expiresHours:
+          type: integer
+          description: Token expiry in hours
+          example: 72
+      example:
+        token: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+        expiresHours: 72
+
+    # ========== Error Schemas ==========
+
+    ErrorResponse:
+      type: object
+      description: Standard error response
+      required:
+        - detail
+      properties:
+        detail:
+          type: string
+          description: Error message
+          example: "Resource not found"
+        code:
+          type: string
+          description: Error code
+          example: "NOT_FOUND"
+      example:
+        detail: "Podcast with ID 1 not found"
+        code: "NOT_FOUND"
+
+  responses:
+    ValidationError:
+      description: Validation error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            detail: "Validation error: title is required"
+            code: "VALIDATION_ERROR"
+
+    UnauthorizedError:
+      description: Missing or invalid authentication
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            detail: "Not authenticated"
+            code: "UNAUTHORIZED"
+
+    ForbiddenError:
+      description: Insufficient permissions
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            detail: "Insufficient permissions"
+            code: "FORBIDDEN"
+
+    NotFoundError:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            detail: "Resource not found"
+            code: "NOT_FOUND"
+
+    InternalServerError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            detail: "Internal server error"
+            code: "INTERNAL_ERROR"
