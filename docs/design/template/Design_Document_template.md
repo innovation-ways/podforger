@@ -6,6 +6,17 @@
 **Created**: [YYYY-MM-DD]
 **Last Updated**: [YYYY-MM-DD]
 **Status**: `DRAFT | IN_REVIEW | APPROVED | IMPLEMENTED`
+**Workflow**: `Workflow A - Full Pipeline` (for contract/schema changes)
+
+---
+
+## AI Development Strategy References
+
+This document follows the **AI Development Strategy** (docs/AI_DEVELOPMENT_STRATEGY.md):
+- **Workflow**: Workflow A (Full Pipeline) - Use this template for complex features requiring contract/schema changes
+- **Agent Responsible**: Design Architect Agent (Phase 1)
+- **Contract-First Development**: OpenAPI contracts must be defined BEFORE implementation
+- **Output**: This document + OpenAPI contracts + Alembic migrations (if needed)
 
 ---
 
