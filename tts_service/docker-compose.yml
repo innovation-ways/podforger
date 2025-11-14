@@ -10,7 +10,7 @@ services:
         BUILDKIT_INLINE_CACHE: 1
         # Set to "true" for production builds with 16GB+ RAM
         # Development default: "false" to avoid compilation errors
-        INSTALL_FLASH_ATTN: ${INSTALL_FLASH_ATTN:-false}
+        INSTALL_FLASH_ATTN: ${INSTALL_FLASH_ATTN:-true}
       shm_size: "2gb"
     container_name: podforger-tts-api
     restart: unless-stopped
@@ -53,8 +53,8 @@ services:
     deploy:
       resources:
         limits:
-          cpus: "8"        # Use 50% of 16 cores for better performance
-          memory: 16G      # Enough for model + flash-attention
+          cpus: "8" # Use 50% of 16 cores for better performance
+          memory: 16G # Enough for model + flash-attention
         reservations:
           cpus: "4"
           memory: 8G
@@ -135,8 +135,8 @@ services:
     deploy:
       resources:
         limits:
-          cpus: "8"        # Use 50% of 16 cores for better performance
-          memory: 16G      # Enough for model + flash-attention
+          cpus: "8" # Use 50% of 16 cores for better performance
+          memory: 16G # Enough for model + flash-attention
         reservations:
           cpus: "4"
           memory: 8G

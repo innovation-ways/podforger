@@ -266,7 +266,7 @@ services:
       context: ./tts_service
       dockerfile: Dockerfile
       args:
-        INSTALL_FLASH_ATTN: ${INSTALL_FLASH_ATTN:-false}
+        INSTALL_FLASH_ATTN: ${INSTALL_FLASH_ATTN:-true}
       shm_size: "2gb"
     container_name: podforger-tts-api
     restart: unless-stopped
@@ -296,11 +296,11 @@ services:
     deploy:
       resources:
         limits:
+          cpus: "4"
+          memory: 8G
+        reservations:
           cpus: "2"
           memory: 4G
-        reservations:
-          cpus: "1"
-          memory: 2G
           devices:
             - driver: nvidia
               count: 1
@@ -326,7 +326,7 @@ services:
       context: ./tts_service
       dockerfile: Dockerfile
       args:
-        INSTALL_FLASH_ATTN: ${INSTALL_FLASH_ATTN:-false}
+        INSTALL_FLASH_ATTN: ${INSTALL_FLASH_ATTN:-true}
       shm_size: "2gb"
     container_name: podforger-tts-worker
     restart: unless-stopped
@@ -353,11 +353,11 @@ services:
     deploy:
       resources:
         limits:
-          cpus: "2"
-          memory: 4G
+          cpus: "8"
+          memory: 16G
         reservations:
-          cpus: "1"
-          memory: 2G
+          cpus: "8"
+          memory: 16G
           devices:
             - driver: nvidia
               count: 1
