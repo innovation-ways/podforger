@@ -1,0 +1,1279 @@
+openapi: 3.0.0
+info:
+  title: Users API
+  version: 1.0.0
+  description: |
+    **PodForger Users API** - User profile management and administration.
+
+    Extracted from existing backend implementation on 2025-11-14.
+
+    **Field Naming Convention**: All fields use **camelCase** (standardized for frontend compatibility).
+    Backend Pydantic models use snake_case internally but accept camelCase via Field(alias="...").
+
+    **API Groups**:
+    - **User Profile** (`/api/v1/users/me/*`) - Self-service profile management (authenticated users)
+    - **Admin Users** (`/api/v1/admin/users/*`) - User administration (admin only)
+
+servers:
+  - url: http://localhost:8000
+    description: Development server
+  - url: https://api.podforger.com
+    description: Production server
+
+tags:
+  - name: user-profile
+    description: User profile self-service operations
+  - name: admin-users
+    description: User administration (admin only)
+
+paths:
+  # ============================================================================
+  # USER PROFILE API (/api/v1/users/me/*)
+  # ============================================================================
+
+  /api/v1/users/me/profile:
+    get:
+      summary: Get user profile
+      operationId: getUserProfile
+      tags:
+        - user-profile
+      security:
+        - bearerAuth: []
+      description: Get authenticated user's profile information including personal details, preferences, and timestamps.
+      responses:
+        '200':
+          description: User profile retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+              example:
+                userId: 123
+                email: "john.doe@example.com"
+                firstName: "John"
+                lastName: "Doe"
+                role: "user"
+                isActive: true
+                isVerified: true
+                timezone: "America/New_York"
+                country: "US"
+                preferredLanguage: "en"
+                hasAvatar: true
+                createdDate: "2025-01-15T10:30:00Z"
+                lastLogin: "2025-11-14T08:15:00Z"
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: User profile not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "User profile not found"
+
+    patch:
+      summary: Update user profile
+      operationId: updateUserProfile
+      tags:
+        - user-profile
+      security:
+        - bearerAuth: []
+      description: Update authenticated user's profile information (partial update).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserProfileUpdate'
+            example:
+              firstName: "John"
+              lastName: "Doe"
+              timezone: "America/Los_Angeles"
+              country: "US"
+              preferredLanguage: "en-US"
+      responses:
+        '200':
+          description: Profile updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: User not found
+        '500':
+          description: Failed to update profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/users/me/activity:
+    get:
+      summary: Get user activity statistics
+      operationId: getUserActivity
+      tags:
+        - user-profile
+      security:
+        - bearerAuth: []
+      description: Get activity statistics for authenticated user including podcast counts and listening time.
+      responses:
+        '200':
+          description: Activity statistics retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserActivityStats'
+              example:
+                podcastsCreated: 5
+                podcastsCollaborating: 3
+                totalEpisodes: 47
+                totalListeningTimeMinutes: 2350
+                lastActiveDate: "2025-11-14T08:15:00Z"
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          description: Failed to get activity stats
+
+  /api/v1/users/me/preferences:
+    get:
+      summary: Get user preferences
+      operationId: getUserPreferences
+      tags:
+        - user-profile
+      security:
+        - bearerAuth: []
+      description: Get all user preferences including theme and email notification settings.
+      responses:
+        '200':
+          description: Preferences retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPreferences'
+              example:
+                preferenceId: 123
+                userId: 123
+                theme: "dark"
+                emailOnEpisodeComplete: true
+                emailOnEpisodeError: true
+                emailOnPodcastInvite: true
+                emailWeeklyDigest: false
+                emailMarketing: false
+                createdDate: "2025-01-15T10:30:00Z"
+                updatedDate: "2025-11-14T08:15:00Z"
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: User not found
+
+    patch:
+      summary: Update user preferences (partial)
+      operationId: updateUserPreferences
+      tags:
+        - user-profile
+      security:
+        - bearerAuth: []
+      description: Partially update user preferences (only provided fields are updated).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserPreferencesUpdate'
+            example:
+              theme: "dark"
+              emailWeeklyDigest: true
+      responses:
+        '200':
+          description: Preferences updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPreferences'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: User not found
+        '500':
+          description: Failed to update preferences
+
+    put:
+      summary: Replace user preferences (full)
+      operationId: replaceUserPreferences
+      tags:
+        - user-profile
+      security:
+        - bearerAuth: []
+      description: Replace all user preferences with new values (full update, all fields required).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserPreferencesReplace'
+            example:
+              theme: "dark"
+              emailOnEpisodeComplete: true
+              emailOnEpisodeError: true
+              emailOnPodcastInvite: true
+              emailWeeklyDigest: true
+              emailMarketing: false
+      responses:
+        '200':
+          description: Preferences replaced successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPreferences'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: User not found
+        '500':
+          description: Failed to replace preferences
+
+  /api/v1/users/me/avatar:
+    post:
+      summary: Upload user avatar
+      operationId: uploadAvatar
+      tags:
+        - user-profile
+      security:
+        - bearerAuth: []
+      description: Upload user avatar image (max 5MB, JPEG/PNG/WebP supported).
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Avatar image file
+              required:
+                - file
+      responses:
+        '200':
+          description: Avatar uploaded successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AvatarUploadResponse'
+              example:
+                success: true
+                message: "Avatar uploaded successfully"
+                hasAvatar: true
+                avatarUpdatedDate: "2025-11-14T08:15:00Z"
+        '400':
+          description: Invalid file (not an image or too large)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "File must be an image"
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          description: Failed to upload avatar
+
+    get:
+      summary: Get user avatar image
+      operationId: getAvatar
+      tags:
+        - user-profile
+      security:
+        - bearerAuth: []
+      description: Get user avatar image (returns image binary data).
+      responses:
+        '200':
+          description: Avatar image
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Avatar not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "Avatar not found"
+
+    delete:
+      summary: Delete user avatar
+      operationId: deleteAvatar
+      tags:
+        - user-profile
+      security:
+        - bearerAuth: []
+      description: Delete user avatar image.
+      responses:
+        '200':
+          description: Avatar deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+              example:
+                success: true
+                message: "Avatar deleted successfully"
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: User not found
+        '500':
+          description: Failed to delete avatar
+
+  /api/v1/users/me/avatar/info:
+    get:
+      summary: Get avatar metadata
+      operationId: getAvatarInfo
+      tags:
+        - user-profile
+      security:
+        - bearerAuth: []
+      description: Get avatar metadata without downloading the image.
+      responses:
+        '200':
+          description: Avatar info retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AvatarInfoResponse'
+              example:
+                hasAvatar: true
+                avatarUrl: "/api/v1/users/me/avatar"
+                avatarUpdatedDate: "2025-11-14T08:15:00Z"
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: User not found
+
+  # ============================================================================
+  # ADMIN USERS API (/api/v1/admin/users/*)
+  # ============================================================================
+
+  /api/v1/admin/users:
+    get:
+      summary: List users
+      operationId: listUsers
+      tags:
+        - admin-users
+      security:
+        - bearerAuth: []
+      description: |
+        List users with pagination, sorting, and filtering. Admin only.
+
+        **Features**:
+        - Pagination (page, limit)
+        - Sorting (sortField, sortOrder)
+        - Search (q - searches email, firstName, lastName)
+        - Filtering (role, isActive/status)
+      parameters:
+        - name: page
+          in: query
+          description: Page number (1-indexed)
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+        - name: limit
+          in: query
+          description: Items per page
+          schema:
+            type: integer
+            default: 10
+            minimum: 1
+            maximum: 100
+        - name: sortField
+          in: query
+          description: Field to sort by
+          schema:
+            type: string
+            default: "created_date"
+            enum:
+              - created_date
+              - email
+              - first_name
+              - last_name
+              - role
+              - is_active
+        - name: sortOrder
+          in: query
+          description: Sort order
+          schema:
+            type: string
+            default: "DESC"
+            enum:
+              - ASC
+              - DESC
+        - name: q
+          in: query
+          description: Search query (searches email, firstName, lastName)
+          schema:
+            type: string
+        - name: role
+          in: query
+          description: Filter by role
+          schema:
+            type: string
+            enum:
+              - user
+              - admin
+              - system_admin
+        - name: status
+          in: query
+          description: Filter by active status (alias for isActive)
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: User list retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AdminUserSummary'
+                  total:
+                    type: integer
+                    description: Total number of users (for pagination)
+              example:
+                items:
+                  - id: 123
+                    email: "john.doe@example.com"
+                    name: "John Doe"
+                    role: "user"
+                    status: "active"
+                    isVerified: true
+                    podcastCount: 5
+                    lastLoginAt: "2025-11-14T08:15:00Z"
+                    createdAt: "2025-01-15T10:30:00Z"
+                  - id: 124
+                    email: "jane.smith@example.com"
+                    name: "Jane Smith"
+                    role: "admin"
+                    status: "active"
+                    isVerified: true
+                    podcastCount: 2
+                    lastLoginAt: "2025-11-13T14:20:00Z"
+                    createdAt: "2025-02-01T09:00:00Z"
+                total: 47
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+    post:
+      summary: Create user (admin)
+      operationId: createUser
+      tags:
+        - admin-users
+      security:
+        - bearerAuth: []
+      description: |
+        Create new user account (admin-initiated). Admin only.
+
+        **Notes**:
+        - Admin-created users are automatically verified (isVerified=true)
+        - Default password is "changeme123" if not provided
+        - User receives email with credentials
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminUserCreate'
+            example:
+              email: "newuser@example.com"
+              name: "New User"
+              role: "user"
+              status: "active"
+              password: "SecurePassword123!"
+      responses:
+        '201':
+          description: User created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserSummary'
+              example:
+                id: 125
+                email: "newuser@example.com"
+                name: "New User"
+                role: "user"
+                status: "active"
+                isVerified: true
+        '400':
+          description: Validation error or duplicate email
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "User with this email already exists"
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+    put:
+      summary: Bulk update users
+      operationId: updateManyUsers
+      tags:
+        - admin-users
+      security:
+        - bearerAuth: []
+      description: |
+        Update multiple users at once (bulk update). Admin only.
+
+        **Use case**: Change role or status for multiple users simultaneously.
+      parameters:
+        - name: ids
+          in: query
+          required: true
+          description: User IDs to update (comma-separated)
+          schema:
+            type: array
+            items:
+              type: integer
+          style: form
+          explode: false
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                role:
+                  type: string
+                  enum: [user, admin, system_admin]
+                status:
+                  type: string
+                  enum: [active, inactive]
+            example:
+              role: "user"
+              status: "active"
+      responses:
+        '200':
+          description: Users updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  updatedCount:
+                    type: integer
+              example:
+                updatedCount: 5
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+    delete:
+      summary: Bulk delete users
+      operationId: deleteManyUsers
+      tags:
+        - admin-users
+      security:
+        - bearerAuth: []
+      description: |
+        Delete multiple users at once (bulk delete). Admin only.
+
+        **Notes**:
+        - Admin cannot delete their own account via bulk delete
+        - Cascade deletes related data (podcasts, episodes, etc.)
+      parameters:
+        - name: ids
+          in: query
+          required: true
+          description: User IDs to delete (comma-separated)
+          schema:
+            type: array
+            items:
+              type: integer
+          style: form
+          explode: false
+      responses:
+        '200':
+          description: Users deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  deletedCount:
+                    type: integer
+              example:
+                deletedCount: 3
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/admin/users/{userId}:
+    get:
+      summary: Get user details (admin)
+      operationId: getUser
+      tags:
+        - admin-users
+      security:
+        - bearerAuth: []
+      description: Get single user details by ID. Admin only.
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          description: User ID
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: User details retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserSummary'
+              example:
+                id: 123
+                email: "john.doe@example.com"
+                name: "John Doe"
+                role: "user"
+                status: "active"
+                isVerified: true
+                podcastCount: 5
+                lastLoginAt: "2025-11-14T08:15:00Z"
+                createdAt: "2025-01-15T10:30:00Z"
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "User 123 not found"
+
+    put:
+      summary: Update user (admin)
+      operationId: updateUser
+      tags:
+        - admin-users
+      security:
+        - bearerAuth: []
+      description: Update user account details. Admin only.
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          description: User ID
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminUserUpdate'
+            example:
+              email: "john.updated@example.com"
+              name: "John Updated"
+              role: "admin"
+              status: "active"
+      responses:
+        '200':
+          description: User updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserSummary'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: User not found
+
+    delete:
+      summary: Delete user (admin)
+      operationId: deleteUser
+      tags:
+        - admin-users
+      security:
+        - bearerAuth: []
+      description: |
+        Delete user account permanently. Admin only.
+
+        **Notes**:
+        - Admin cannot delete their own account
+        - Cascade deletes related data (podcasts, episodes, etc.)
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          description: User ID
+          schema:
+            type: integer
+      responses:
+        '204':
+          description: User deleted successfully
+        '400':
+          description: Cannot delete own account
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "Cannot delete your own account"
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: User not found
+
+# ==============================================================================
+# COMPONENTS
+# ==============================================================================
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT token obtained from authentication endpoint
+
+  schemas:
+    # ==========================================================================
+    # USER PROFILE SCHEMAS
+    # ==========================================================================
+
+    UserProfile:
+      type: object
+      description: User profile information (authenticated user)
+      required:
+        - userId
+        - email
+        - role
+        - isActive
+        - isVerified
+        - timezone
+        - preferredLanguage
+        - hasAvatar
+        - createdDate
+      properties:
+        userId:
+          type: integer
+          description: User ID
+          example: 123
+        email:
+          type: string
+          format: email
+          description: User email address
+          example: "john.doe@example.com"
+        firstName:
+          type: string
+          nullable: true
+          maxLength: 100
+          description: User first name
+          example: "John"
+        lastName:
+          type: string
+          nullable: true
+          maxLength: 100
+          description: User last name
+          example: "Doe"
+        role:
+          type: string
+          enum: [user, admin, system_admin]
+          description: User role
+          example: "user"
+        isActive:
+          type: boolean
+          description: Whether user account is active
+          example: true
+        isVerified:
+          type: boolean
+          description: Whether user email is verified
+          example: true
+        timezone:
+          type: string
+          maxLength: 50
+          description: IANA timezone (e.g., 'America/New_York')
+          example: "America/New_York"
+        country:
+          type: string
+          nullable: true
+          minLength: 2
+          maxLength: 2
+          description: ISO 3166-1 alpha-2 country code
+          example: "US"
+        preferredLanguage:
+          type: string
+          maxLength: 10
+          description: ISO 639-1 language code (e.g., 'en', 'en-US')
+          example: "en"
+        hasAvatar:
+          type: boolean
+          description: Whether user has uploaded an avatar
+          example: true
+        createdDate:
+          type: string
+          format: date-time
+          description: Account creation timestamp
+          example: "2025-01-15T10:30:00Z"
+        lastLogin:
+          type: string
+          format: date-time
+          nullable: true
+          description: Last login timestamp
+          example: "2025-11-14T08:15:00Z"
+
+    UserProfileUpdate:
+      type: object
+      description: User profile update request (partial update)
+      properties:
+        email:
+          type: string
+          format: email
+          description: New email address
+          example: "john.updated@example.com"
+        firstName:
+          type: string
+          nullable: true
+          maxLength: 100
+          description: First name
+          example: "John"
+        lastName:
+          type: string
+          nullable: true
+          maxLength: 100
+          description: Last name
+          example: "Doe"
+        timezone:
+          type: string
+          nullable: true
+          maxLength: 50
+          description: IANA timezone (e.g., 'America/New_York')
+          example: "America/Los_Angeles"
+        country:
+          type: string
+          nullable: true
+          minLength: 2
+          maxLength: 2
+          description: ISO 3166-1 alpha-2 country code
+          example: "US"
+        preferredLanguage:
+          type: string
+          nullable: true
+          maxLength: 10
+          description: ISO 639-1 language code
+          example: "en-US"
+
+    UserActivityStats:
+      type: object
+      description: User activity statistics
+      required:
+        - podcastsCreated
+        - podcastsCollaborating
+        - totalEpisodes
+        - totalListeningTimeMinutes
+      properties:
+        podcastsCreated:
+          type: integer
+          description: Number of podcasts user owns
+          example: 5
+        podcastsCollaborating:
+          type: integer
+          description: Number of podcasts user collaborates on
+          example: 3
+        totalEpisodes:
+          type: integer
+          description: Total episodes across all podcasts
+          example: 47
+        totalListeningTimeMinutes:
+          type: integer
+          description: Estimated total listening time (minutes)
+          example: 2350
+        lastActiveDate:
+          type: string
+          format: date-time
+          nullable: true
+          description: Last activity timestamp
+          example: "2025-11-14T08:15:00Z"
+
+    UserPreferences:
+      type: object
+      description: User preferences (theme + notifications)
+      required:
+        - preferenceId
+        - userId
+        - theme
+        - emailOnEpisodeComplete
+        - emailOnEpisodeError
+        - emailOnPodcastInvite
+        - emailWeeklyDigest
+        - emailMarketing
+        - createdDate
+        - updatedDate
+      properties:
+        preferenceId:
+          type: integer
+          description: Preference ID
+          example: 123
+        userId:
+          type: integer
+          description: User ID
+          example: 123
+        theme:
+          type: string
+          enum: [light, dark, system]
+          description: UI theme preference
+          default: "system"
+          example: "dark"
+        emailOnEpisodeComplete:
+          type: boolean
+          description: Email when episode completes
+          default: true
+          example: true
+        emailOnEpisodeError:
+          type: boolean
+          description: Email when episode generation fails
+          default: true
+          example: true
+        emailOnPodcastInvite:
+          type: boolean
+          description: Email when invited to podcast
+          default: true
+          example: true
+        emailWeeklyDigest:
+          type: boolean
+          description: Weekly digest email
+          default: false
+          example: false
+        emailMarketing:
+          type: boolean
+          description: Marketing and promotional emails
+          default: false
+          example: false
+        createdDate:
+          type: string
+          format: date-time
+          description: Preferences creation timestamp
+          example: "2025-01-15T10:30:00Z"
+        updatedDate:
+          type: string
+          format: date-time
+          description: Last update timestamp
+          example: "2025-11-14T08:15:00Z"
+
+    UserPreferencesUpdate:
+      type: object
+      description: User preferences partial update (PATCH)
+      properties:
+        theme:
+          type: string
+          enum: [light, dark, system]
+          nullable: true
+          example: "dark"
+        emailOnEpisodeComplete:
+          type: boolean
+          nullable: true
+          example: true
+        emailOnEpisodeError:
+          type: boolean
+          nullable: true
+          example: true
+        emailOnPodcastInvite:
+          type: boolean
+          nullable: true
+          example: true
+        emailWeeklyDigest:
+          type: boolean
+          nullable: true
+          example: true
+        emailMarketing:
+          type: boolean
+          nullable: true
+          example: false
+
+    UserPreferencesReplace:
+      type: object
+      description: User preferences full replace (PUT)
+      required:
+        - theme
+        - emailOnEpisodeComplete
+        - emailOnEpisodeError
+        - emailOnPodcastInvite
+        - emailWeeklyDigest
+        - emailMarketing
+      properties:
+        theme:
+          type: string
+          enum: [light, dark, system]
+          default: "system"
+          example: "dark"
+        emailOnEpisodeComplete:
+          type: boolean
+          default: true
+          example: true
+        emailOnEpisodeError:
+          type: boolean
+          default: true
+          example: true
+        emailOnPodcastInvite:
+          type: boolean
+          default: true
+          example: true
+        emailWeeklyDigest:
+          type: boolean
+          default: false
+          example: true
+        emailMarketing:
+          type: boolean
+          default: false
+          example: false
+
+    AvatarUploadResponse:
+      type: object
+      description: Avatar upload response
+      required:
+        - success
+        - message
+        - hasAvatar
+        - avatarUpdatedDate
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: "Avatar uploaded successfully"
+        hasAvatar:
+          type: boolean
+          example: true
+        avatarUpdatedDate:
+          type: string
+          format: date-time
+          example: "2025-11-14T08:15:00Z"
+
+    AvatarInfoResponse:
+      type: object
+      description: Avatar metadata response
+      required:
+        - hasAvatar
+      properties:
+        hasAvatar:
+          type: boolean
+          example: true
+        avatarUrl:
+          type: string
+          nullable: true
+          description: Relative URL to avatar image
+          example: "/api/v1/users/me/avatar"
+        avatarUpdatedDate:
+          type: string
+          format: date-time
+          nullable: true
+          example: "2025-11-14T08:15:00Z"
+
+    # ==========================================================================
+    # ADMIN USER SCHEMAS
+    # ==========================================================================
+
+    AdminUserSummary:
+      type: object
+      description: User summary for admin list/detail views
+      required:
+        - id
+        - email
+        - name
+        - role
+        - status
+        - isVerified
+      properties:
+        id:
+          type: integer
+          description: User ID
+          example: 123
+        email:
+          type: string
+          format: email
+          description: User email
+          example: "john.doe@example.com"
+        name:
+          type: string
+          description: Full name (firstName + lastName)
+          example: "John Doe"
+        role:
+          type: string
+          enum: [user, admin, system_admin]
+          description: User role
+          example: "user"
+        status:
+          type: string
+          enum: [active, inactive]
+          description: Account status (mapped from isActive)
+          example: "active"
+        isVerified:
+          type: boolean
+          description: Email verification status
+          example: true
+        podcastCount:
+          type: integer
+          description: Number of podcasts owned by user
+          example: 5
+        lastLoginAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Last login timestamp
+          example: "2025-11-14T08:15:00Z"
+        createdAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Account creation timestamp
+          example: "2025-01-15T10:30:00Z"
+
+    AdminUserCreate:
+      type: object
+      description: Create user request (admin)
+      required:
+        - email
+      properties:
+        email:
+          type: string
+          format: email
+          description: User email address
+          example: "newuser@example.com"
+        name:
+          type: string
+          description: Full name
+          example: "New User"
+        role:
+          type: string
+          enum: [user, admin, system_admin]
+          default: "user"
+          description: User role
+          example: "user"
+        status:
+          type: string
+          enum: [active, inactive]
+          default: "active"
+          description: Account status
+          example: "active"
+        password:
+          type: string
+          minLength: 12
+          description: Initial password (default 'changeme123' if not provided)
+          example: "SecurePassword123!"
+
+    AdminUserUpdate:
+      type: object
+      description: Update user request (admin)
+      properties:
+        email:
+          type: string
+          format: email
+          example: "john.updated@example.com"
+        name:
+          type: string
+          example: "John Updated"
+        role:
+          type: string
+          enum: [user, admin, system_admin]
+          example: "admin"
+        status:
+          type: string
+          enum: [active, inactive]
+          example: "active"
+
+    # ==========================================================================
+    # ERROR SCHEMAS
+    # ==========================================================================
+
+    ErrorResponse:
+      type: object
+      description: Standard error response
+      required:
+        - detail
+      properties:
+        detail:
+          type: string
+          description: Error message
+          example: "Resource not found"
+        code:
+          type: string
+          description: Error code (optional)
+          example: "NOT_FOUND"
+
+  responses:
+    BadRequest:
+      description: Validation error or invalid request
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            detail: "Validation error: invalid email format"
+
+    Unauthorized:
+      description: Authentication required or invalid token
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            detail: "Unauthorized"
+
+    Forbidden:
+      description: Insufficient permissions (admin required)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            detail: "Admin access required"
