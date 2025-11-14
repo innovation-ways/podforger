@@ -1,6 +1,23 @@
 # DD-XX Implementation Prompt: [Feature Name]
 
-## Context
+**Workflow**: Workflow A - Phase 3 OR Workflow B - Phase 2
+
+## AI Development Strategy Context
+
+⚠️ **NOTE**: This template is **SUPERSEDED** by the new specialized agent prompts:
+- **Backend Implementation Agent**: `docs/prompts/agents/04_BACKEND_IMPLEMENTATION_AGENT.md`
+- **Frontend Implementation Agent**: `docs/prompts/agents/05_FRONTEND_IMPLEMENTATION_AGENT.md`
+
+**For New Implementations**: Use the specialized prompts above which include:
+- ✅ Contract-Driven TDD (Test strategy → Scaffolding → Implementation)
+- ✅ Auto-generated types usage (TypeScript from OpenAPI, Pydantic models)
+- ✅ Complete implementations only (no TODOs, stubs, placeholders)
+- ✅ 80%+ code coverage enforcement
+- ✅ Security best practices (OWASP Top 10)
+
+---
+
+## Legacy Context (For Reference Only)
 
 You are an AI developer implementing the **[Feature Name]** for PodForger. [Brief description of what this feature does and why it's important for the system].
 
@@ -10,6 +27,7 @@ You are an AI developer implementing the **[Feature Name]** for PodForger. [Brie
 
 1. **Project Instructions**:
    - `CLAUDE.md` - TDD requirements, quality standards, AI-first development philosophy
+   - `docs/AI_DEVELOPMENT_STRATEGY.md` - NEW: AI-driven workflow specifications
 
 2. **Database Schema** (if applicable):
    - `docs/db_datamodel.md` - [Specific tables: table1, table2, table3]
@@ -20,6 +38,9 @@ You are an AI developer implementing the **[Feature Name]** for PodForger. [Brie
 4. **Related Designs** (if applicable):
    - `docs/design/DD-YY-[Related-Feature].md` - [Brief description of dependency]
    - `docs/design/DD-ZZ-[Related-Feature].md` - [Brief description of dependency]
+
+5. **Contract Validation** (if API changes):
+   - Run `scripts/validate-and-generate-types.sh` to ensure types are synchronized
 
 ## Your Task
 

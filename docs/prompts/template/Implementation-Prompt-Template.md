@@ -4,10 +4,40 @@
 **Design Document**: `docs/design/F0XX-Feature-Name.md`
 **Target Agent**: AI Developer Agent
 **Created**: YYYY-MM-DD
+**Workflow**: Workflow A - Phase 3 (Implementation) OR Workflow B - Phase 2 (Implementation)
 
 ---
 
-## Mission
+## AI Development Strategy Context
+
+This template is **SUPERSEDED** by the new specialized agent prompts:
+- **Backend Implementation Agent**: `docs/prompts/agents/04_BACKEND_IMPLEMENTATION_AGENT.md`
+- **Frontend Implementation Agent**: `docs/prompts/agents/05_FRONTEND_IMPLEMENTATION_AGENT.md`
+
+The new prompts include:
+- ✅ **Contract-Driven TDD** (Test strategy → Scaffolding → Implementation)
+- ✅ **Auto-generated types usage** (TypeScript from OpenAPI, Pydantic models)
+- ✅ **Type safety enforcement** (never manual type definitions)
+- ✅ **Complete implementations only** (no TODOs, no stubs, no placeholders)
+- ✅ **80%+ code coverage** requirement with enforcement
+- ✅ **Security best practices** (OWASP Top 10, input validation)
+- ✅ **Performance optimization** (N+1 query prevention, caching)
+
+**For New Implementations**:
+- Backend work: Use `docs/prompts/agents/04_BACKEND_IMPLEMENTATION_AGENT.md`
+- Frontend work: Use `docs/prompts/agents/05_FRONTEND_IMPLEMENTATION_AGENT.md`
+
+**Reference**:
+- Master Strategy: `docs/AI_DEVELOPMENT_STRATEGY.md`
+- Workflow A - Phase 3: `docs/workflows/WORKFLOW_A_FULL_PIPELINE.md#phase-3-implementation`
+- Workflow B - Phase 2: `docs/workflows/WORKFLOW_B_FAST_TRACK.md#phase-2-implementation`
+- Contract Validation: `scripts/validate-and-generate-types.sh`
+
+---
+
+## Legacy Mission (For Reference Only)
+
+⚠️ **NOTE**: The prompt below is kept for reference but should be replaced with the new specialized agent prompts.
 
 You are an **AI Developer Agent** tasked with implementing the following feature for PodForger:
 

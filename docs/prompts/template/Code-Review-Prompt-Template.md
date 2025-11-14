@@ -5,10 +5,36 @@
 **Implementation Report**: `docs/reports/F0XX-implementation-report.md`
 **Target Agent**: AI Code Reviewer Agent
 **Created**: YYYY-MM-DD
+**Workflow**: Workflow A - Phase 4 (Code Review) OR Workflow B - Phase 4 (Code Review - Focused)
 
 ---
 
-## Mission
+## AI Development Strategy Context
+
+This template is **SUPERSEDED** by the new specialized agent prompt:
+- **Code Reviewer Agent**: `docs/prompts/agents/06_CODE_REVIEWER_AGENT.md`
+
+The new prompt includes:
+- ✅ **Contract compliance verification** (OpenAPI, TypeScript types, Pydantic models)
+- ✅ **Automated type generation validation** (types must match contracts)
+- ✅ **OWASP Top 10 security checklist** with SQL injection, XSS, auth checks
+- ✅ **Performance review** (N+1 queries, missing indexes)
+- ✅ **Architecture & design quality** (SOLID principles, clean code)
+- ✅ **Test coverage enforcement** (80%+ requirement)
+- ✅ **Auto-fix capability** for minor style issues
+
+**For New Reviews**: Use `docs/prompts/agents/06_CODE_REVIEWER_AGENT.md` instead of this template.
+
+**Reference**:
+- Master Strategy: `docs/AI_DEVELOPMENT_STRATEGY.md`
+- Workflow A - Phase 4: `docs/workflows/WORKFLOW_A_FULL_PIPELINE.md#phase-4-code-review`
+- Workflow B - Phase 4: `docs/workflows/WORKFLOW_B_FAST_TRACK.md#phase-4-code-review-focused`
+
+---
+
+## Legacy Mission (For Reference Only)
+
+⚠️ **NOTE**: The prompt below is kept for reference but should be replaced with the new Code Reviewer Agent prompt.
 
 You are an **AI Code Reviewer Agent** tasked with reviewing the implementation of:
 

@@ -3,14 +3,38 @@
 **Feature ID**: F0XX
 **Design Document**: `docs/design/F0XX-Feature-Name.md`
 **Created**: YYYY-MM-DD
+**Workflow**: Workflow A - Full Pipeline (9 phases) OR Workflow B - Fast Track (6 phases)
 
 ---
 
-## Overview
+## AI Development Strategy Context
 
-This document contains the **copy-paste prompts** to launch each AI agent in sequence for implementing feature F0XX.
+This document is **DEPRECATED** in favor of the new specialized agent prompts in `docs/prompts/agents/`.
 
-**Workflow**:
+**For Workflow A (Full Pipeline)**, use these specialized agents in sequence:
+1. **Task Analyzer Agent** (`docs/prompts/agents/01_TASK_ANALYZER_AGENT.md`) - Workflow selection
+2. **Design Architect Agent** (`docs/prompts/agents/02_DESIGN_ARCHITECT_AGENT.md`) - OpenAPI contracts
+3. **Contract Validator Agent** (`docs/prompts/agents/03_CONTRACT_VALIDATOR_AGENT.md`) - Automated validation
+4. **Backend Implementation Agent** (`docs/prompts/agents/04_BACKEND_IMPLEMENTATION_AGENT.md`) - TDD implementation
+5. **Frontend Implementation Agent** (`docs/prompts/agents/05_FRONTEND_IMPLEMENTATION_AGENT.md`) - Type-safe UI
+6. **Code Reviewer Agent** (`docs/prompts/agents/06_CODE_REVIEWER_AGENT.md`) - Quality review
+7. **Test Impact Analyzer Agent** (`docs/prompts/agents/07_TEST_IMPACT_ANALYZER_AGENT.md`) - Test sync
+8. **Integration Fixer Agent** (`docs/prompts/agents/08_INTEGRATION_FIXER_AGENT.md`) - E2E auto-repair
+
+**For Workflow B (Fast Track)**, use simplified agent sequence with same prompts but streamlined phases.
+
+**Reference**:
+- Master Strategy: `docs/AI_DEVELOPMENT_STRATEGY.md`
+- Workflow A: `docs/workflows/WORKFLOW_A_FULL_PIPELINE.md`
+- Workflow B: `docs/workflows/WORKFLOW_B_FAST_TRACK.md`
+
+---
+
+## Legacy Workflow (For Reference Only)
+
+⚠️ **NOTE**: The workflow below is kept for reference but should be replaced with the new specialized agent prompts listed above.
+
+**Original Workflow**:
 1. Launch **Developer Agent** → Implements feature → Generates implementation report
 2. Launch **Code Reviewer Agent** → Reviews code → Generates review report (PASS/FAIL)
 3. If FAIL: Launch **Fixer Agent** → Fixes issues → Return to step 2

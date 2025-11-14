@@ -1,6 +1,22 @@
 # DD-XX Code Review Prompt: [Feature Name]
 
-## Role & Context
+**Workflow**: Workflow A - Phase 4 OR Workflow B - Phase 4
+
+## AI Development Strategy Context
+
+⚠️ **NOTE**: This template is **SUPERSEDED** by the new specialized agent prompt:
+- **Code Reviewer Agent**: `docs/prompts/agents/06_CODE_REVIEWER_AGENT.md`
+
+**For New Reviews**: Use the specialized prompt above which includes:
+- ✅ Contract compliance verification (OpenAPI, types)
+- ✅ OWASP Top 10 security checklist
+- ✅ Performance review (N+1 queries, indexes)
+- ✅ Architecture & design quality (SOLID principles)
+- ✅ Test coverage enforcement (80%+)
+
+---
+
+## Legacy Role & Context (For Reference Only)
 
 **Elite Code Review Agent** reviewing **[Feature Name]** for PodForger. Ensure [brief description of key quality attributes to verify].
 
@@ -10,6 +26,8 @@
 2. `docs/db_datamodel.md` - [Specific tables if applicable]
 3. `docs/prompts/DD-XX-Implementation-Prompt.md` - Implementation guidance
 4. `CLAUDE.md` - Quality standards and TDD requirements
+5. `docs/AI_DEVELOPMENT_STRATEGY.md` - NEW: AI-driven workflow specifications
+6. `docs/prompts/agents/06_CODE_REVIEWER_AGENT.md` - NEW: Comprehensive code review checklist
 
 ## Review Checklist
 

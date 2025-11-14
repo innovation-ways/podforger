@@ -6,6 +6,28 @@
 **Status**: Design / In Progress / Complete
 **Author**: [AI Designer Agent or Human]
 **Reviewer**: [Name]
+**Workflow**: Workflow A - Full Pipeline (for contract/schema changes) OR Workflow B - Fast Track (for bug fixes)
+
+---
+
+## AI Development Strategy References
+
+This document follows the **AI Development Strategy** (docs/AI_DEVELOPMENT_STRATEGY.md):
+- **Workflow Type**: [Workflow A | Workflow B] - Select based on task complexity and contract/schema changes
+- **Agent Responsible**: Design Architect Agent (Phase 1 - Workflow A) OR Task Analyzer Agent (Workflow B)
+- **Contract-First Development**: OpenAPI contracts MUST be defined BEFORE implementation (if Workflow A)
+- **Expected Outputs**:
+  - This design document
+  - OpenAPI contracts in `api-contracts/v1/` (if API changes)
+  - Alembic migrations (if DB schema changes)
+  - Updated `docs/db_datamodel.md` (if DB changes)
+
+**Reference Documents**:
+- Master Strategy: `docs/AI_DEVELOPMENT_STRATEGY.md`
+- Workflow A Specification: `docs/workflows/WORKFLOW_A_FULL_PIPELINE.md`
+- Workflow B Specification: `docs/workflows/WORKFLOW_B_FAST_TRACK.md`
+- Agent Prompts: `docs/prompts/agents/`
+- Automation Scripts: `scripts/AUTOMATION_SCRIPTS.md`
 
 ---
 
