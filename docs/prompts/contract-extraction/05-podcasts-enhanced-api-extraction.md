@@ -1,34 +1,3 @@
-# Contract Extraction Prompt: Podcasts Enhanced API
-
-**API Module**: Podcasts Enhanced (e.g., Podcasts, Episodes, Users)
-**Backend Files**: backend/app/api/v1/podcasts_f058.py
-**Contract Output**: `api-contracts/v1/podcasts-enhanced-api.yaml`
-**Status**: Ready for extraction
-**Standard**: **camelCase** for all field names
-
----
-
-## ⚙️ CUSTOMIZATION GUIDE
-
-**To adapt this prompt for a specific API, replace the following placeholders**:
-
-| Placeholder | Example | Description |
-|-------------|---------|-------------|
-| `Podcasts Enhanced` | `Podcasts` | Capitalized API name |
-| `podcasts-enhanced` | `podcasts` | Lowercase hyphenated name |
-| `backend/app/api/v1/podcasts_f058.py` | `backend/app/api/v1/podcasts.py`<br>`backend/app/api/v1/user_podcasts.py` | All backend files for this API |
-| `11` | `28` | Approximate number of endpoints |
-| `Enhanced Podcast View (MEDIUM Priority)` | `Core Feature` / `Admin` / `Support` | API priority category |
-
-**Quick Customization Steps**:
-1. Copy this file to `docs/prompts/contract-extraction/podcasts-enhanced-extraction.md`
-2. Find-replace `Podcasts Enhanced` with actual API name
-3. Find-replace `podcasts-enhanced` with lowercase-hyphenated name
-4. Update `backend/app/api/v1/podcasts_f058.py` with actual file paths
-5. Update `11` from API_MODULES_TO_EXTRACT.md
-6. Set `Enhanced Podcast View (MEDIUM Priority)` based on priority
-
----
 
 ## Context
 

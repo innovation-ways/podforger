@@ -1,34 +1,3 @@
-# Contract Extraction Prompt: Podcasts Wizard API
-
-**API Module**: Podcasts Wizard (e.g., Podcasts, Episodes, Users)
-**Backend Files**: backend/app/api/v1/podcast_wizard.py backend/app/api/v1/podcasts_f004.py
-**Contract Output**: `api-contracts/v1/podcasts-wizard-api.yaml`
-**Status**: Ready for extraction
-**Standard**: **camelCase** for all field names
-
----
-
-## ⚙️ CUSTOMIZATION GUIDE
-
-**To adapt this prompt for a specific API, replace the following placeholders**:
-
-| Placeholder | Example | Description |
-|-------------|---------|-------------|
-| `Podcasts Wizard` | `Podcasts` | Capitalized API name |
-| `podcasts-wizard` | `podcasts` | Lowercase hyphenated name |
-| `backend/app/api/v1/podcast_wizard.py backend/app/api/v1/podcasts_f004.py` | `backend/app/api/v1/podcasts.py`<br>`backend/app/api/v1/user_podcasts.py` | All backend files for this API |
-| `20` | `28` | Approximate number of endpoints |
-| `Podcast Creation Wizard (HIGH Priority)` | `Core Feature` / `Admin` / `Support` | API priority category |
-
-**Quick Customization Steps**:
-1. Copy this file to `docs/prompts/contract-extraction/podcasts-wizard-extraction.md`
-2. Find-replace `Podcasts Wizard` with actual API name
-3. Find-replace `podcasts-wizard` with lowercase-hyphenated name
-4. Update `backend/app/api/v1/podcast_wizard.py backend/app/api/v1/podcasts_f004.py` with actual file paths
-5. Update `20` from API_MODULES_TO_EXTRACT.md
-6. Set `Podcast Creation Wizard (HIGH Priority)` based on priority
-
----
 
 ## Context
 

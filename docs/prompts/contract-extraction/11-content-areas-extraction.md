@@ -1,34 +1,4 @@
-# Contract Extraction Prompt: Content Areas API
 
-**API Module**: Content Areas (e.g., Podcasts, Episodes, Users)
-**Backend Files**: backend/app/api/v1/content_areas.py
-**Contract Output**: `api-contracts/v1/content-areas-api.yaml`
-**Status**: Ready for extraction
-**Standard**: **camelCase** for all field names
-
----
-
-## ⚙️ CUSTOMIZATION GUIDE
-
-**To adapt this prompt for a specific API, replace the following placeholders**:
-
-| Placeholder | Example | Description |
-|-------------|---------|-------------|
-| `Content Areas` | `Podcasts` | Capitalized API name |
-| `content-areas` | `podcasts` | Lowercase hyphenated name |
-| `backend/app/api/v1/content_areas.py` | `backend/app/api/v1/podcasts.py`<br>`backend/app/api/v1/user_podcasts.py` | All backend files for this API |
-| `2` | `28` | Approximate number of endpoints |
-| `Configuration (LOW Priority - Read-Only)` | `Core Feature` / `Admin` / `Support` | API priority category |
-
-**Quick Customization Steps**:
-1. Copy this file to `docs/prompts/contract-extraction/content-areas-extraction.md`
-2. Find-replace `Content Areas` with actual API name
-3. Find-replace `content-areas` with lowercase-hyphenated name
-4. Update `backend/app/api/v1/content_areas.py` with actual file paths
-5. Update `2` from API_MODULES_TO_EXTRACT.md
-6. Set `Configuration (LOW Priority - Read-Only)` based on priority
-
----
 
 ## Context
 
