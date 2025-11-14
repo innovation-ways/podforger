@@ -1,0 +1,1138 @@
+openapi: 3.0.0
+info:
+  title: Casters API
+  version: 1.0.0
+  description: |
+    Extracted from existing PodForger backend implementation.
+
+    **Field Naming**: camelCase (standardized for frontend compatibility)
+
+    **Authentication**: Bearer JWT token required for all endpoints except public reference endpoints.
+
+    **API Groups**:
+    - `/api/v1/casters` - Main caster management with voice file uploads
+    - `/api/v1/casters/references` - Public caster reference browsing
+    - `/api/v1/admin/casters` - Admin caster management (JSON API)
+
+servers:
+  - url: http://localhost:8000
+    description: Development server
+  - url: https://api.podforger.com
+    description: Production server
+
+paths:
+  # ==================== Main Casters API ====================
+
+  /api/v1/casters:
+    post:
+      summary: Create caster with voice file
+      operationId: createCaster
+      tags:
+        - Casters
+      security:
+        - bearerAuth: []
+      description: |
+        Create a new caster with voice file upload.
+        Requires `system_admin` or `podcast_owner` role.
+
+        Uses multipart/form-data to support file upload.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - casterName
+                - casterBio
+                - role
+                - voiceFile
+              properties:
+                casterName:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                  description: Caster display name
+                  example: "Alex Thompson"
+                casterBio:
+                  type: string
+                  minLength: 1
+                  description: Caster biography
+                  example: "Tech journalist with 10 years of experience covering AI and software development"
+                role:
+                  type: string
+                  enum: [host, guest]
+                  description: Caster role
+                  example: "host"
+                voiceFile:
+                  type: string
+                  format: binary
+                  description: Voice file (WAV format, max 10MB)
+                languageCode:
+                  type: string
+                  default: "en"
+                  minLength: 2
+                  maxLength: 10
+                  description: Language code (2-letter ISO 639-1)
+                  example: "en"
+                personalityTraits:
+                  type: string
+                  description: Personality traits (JSON string)
+                  example: '{"tone": "friendly", "pace": "moderate"}'
+                expertiseAreas:
+                  type: string
+                  description: Expertise areas (comma-separated)
+                  example: "technology,AI,software development"
+      responses:
+        '201':
+          description: Caster created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CasterResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+    get:
+      summary: List casters
+      operationId: listCasters
+      tags:
+        - Casters
+      security:
+        - bearerAuth: []
+      description: |
+        List casters with pagination and filtering.
+        Requires authentication.
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+          description: Page number
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 100
+          description: Items per page
+        - name: isActive
+          in: query
+          schema:
+            type: boolean
+          description: Filter by active status
+        - name: role
+          in: query
+          schema:
+            type: string
+            enum: [host, guest]
+          description: Filter by role
+        - name: languageCode
+          in: query
+          schema:
+            type: string
+          description: Filter by language code
+      responses:
+        '200':
+          description: Paginated list of casters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CasterList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/casters/{casterId}:
+    get:
+      summary: Get caster by ID
+      operationId: getCaster
+      tags:
+        - Casters
+      security:
+        - bearerAuth: []
+      description: Retrieve single caster by ID
+      parameters:
+        - name: casterId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Caster ID
+          example: 123
+      responses:
+        '200':
+          description: Caster details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CasterResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+    put:
+      summary: Update caster
+      operationId: updateCaster
+      tags:
+        - Casters
+      security:
+        - bearerAuth: []
+      description: |
+        Update caster with optional voice file replacement.
+        Requires `system_admin` or `podcast_owner` role.
+
+        All fields are optional for partial updates.
+      parameters:
+        - name: casterId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Caster ID
+          example: 123
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                casterName:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                  description: Updated caster name
+                casterBio:
+                  type: string
+                  minLength: 1
+                  description: Updated biography
+                role:
+                  type: string
+                  enum: [host, guest]
+                  description: Updated role
+                voiceFile:
+                  type: string
+                  format: binary
+                  description: New voice file (WAV, max 10MB)
+                languageCode:
+                  type: string
+                  minLength: 2
+                  maxLength: 10
+                  description: Updated language code
+                personalityTraits:
+                  type: string
+                  description: Updated personality traits (JSON string)
+                expertiseAreas:
+                  type: string
+                  description: Updated expertise areas (comma-separated)
+      responses:
+        '200':
+          description: Caster updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CasterResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+    delete:
+      summary: Delete caster
+      operationId: deleteCaster
+      tags:
+        - Casters
+      security:
+        - bearerAuth: []
+      description: |
+        Soft delete caster (sets isActive=false).
+        Requires `system_admin` or `podcast_owner` role.
+      parameters:
+        - name: casterId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Caster ID
+          example: 123
+      responses:
+        '204':
+          description: Caster deleted successfully
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  # ==================== Caster References (Public) ====================
+
+  /api/v1/casters/references:
+    get:
+      summary: List caster references
+      operationId: listCasterReferences
+      tags:
+        - Caster References
+      description: |
+        Get paginated list of public caster references.
+        No authentication required.
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+            minimum: 1
+            maximum: 100
+          description: Maximum items to return
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+            minimum: 0
+          description: Number of items to skip
+        - name: language
+          in: query
+          schema:
+            type: string
+          description: Filter by language code (e.g., 'en')
+          example: "en"
+        - name: voiceProvider
+          in: query
+          schema:
+            type: string
+          description: Filter by voice provider (e.g., 'edge-tts')
+          example: "edge-tts"
+        - name: gender
+          in: query
+          schema:
+            type: string
+          description: Filter by gender
+          example: "female"
+        - name: accent
+          in: query
+          schema:
+            type: string
+          description: Filter by accent
+          example: "american"
+        - name: activeOnly
+          in: query
+          schema:
+            type: boolean
+            default: false
+          description: Filter to only active casters
+        - name: search
+          in: query
+          schema:
+            type: string
+          description: Search by caster name (case insensitive)
+          example: "Alex"
+      responses:
+        '200':
+          description: List of caster references
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CasterReferenceListResponse'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/casters/references/statistics:
+    get:
+      summary: Get caster statistics
+      operationId: getCasterStatistics
+      tags:
+        - Caster References
+      description: |
+        Get aggregated statistics about caster references.
+        No authentication required.
+      responses:
+        '200':
+          description: Caster statistics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CasterReferenceStatistics'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/casters/references/{casterRefId}:
+    get:
+      summary: Get caster reference by ID
+      operationId: getCasterReference
+      tags:
+        - Caster References
+      description: |
+        Get single caster reference by ID.
+        No authentication required.
+      parameters:
+        - name: casterRefId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Caster reference ID
+          example: 456
+      responses:
+        '200':
+          description: Caster reference details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CasterReferenceSummary'
+        '404':
+          description: Caster reference not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "Caster reference not found"
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  # ==================== Admin Casters API ====================
+
+  /api/v1/admin/casters:
+    get:
+      summary: List casters (Admin)
+      operationId: adminListCasters
+      tags:
+        - Admin Casters
+      security:
+        - bearerAuth: []
+      description: |
+        List casters with React-Admin compatible pagination and filtering.
+        Requires `system_admin` role.
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+          description: Page number
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+            minimum: 1
+            maximum: 100
+          description: Items per page
+        - name: sortField
+          in: query
+          schema:
+            type: string
+            default: "casterName"
+          description: Field to sort by
+          example: "casterName"
+        - name: sortOrder
+          in: query
+          schema:
+            type: string
+            enum: [ASC, DESC]
+            default: "ASC"
+          description: Sort order
+        - name: q
+          in: query
+          schema:
+            type: string
+          description: Search query
+          example: "Alex"
+        - name: role
+          in: query
+          schema:
+            type: string
+            enum: [host, guest]
+          description: Filter by role
+        - name: isActive
+          in: query
+          schema:
+            type: boolean
+          description: Filter by active status
+      responses:
+        '200':
+          description: Admin caster list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CasterResponse'
+                  total:
+                    type: integer
+                    description: Total number of casters
+                    example: 150
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+    post:
+      summary: Create caster (Admin)
+      operationId: adminCreateCaster
+      tags:
+        - Admin Casters
+      security:
+        - bearerAuth: []
+      description: |
+        Create new caster via JSON API.
+        Requires `system_admin` role.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CasterCreateRequest'
+            example:
+              casterName: "Sarah Johnson"
+              casterBio: "Climate scientist and environmental journalist"
+              role: "guest"
+              personalityTraits: "thoughtful and analytical"
+              expertiseAreas: ["climate", "environment", "sustainability"]
+              voiceProvider: "edge-tts"
+              voiceFilename: "en-US-JennyNeural.wav"
+              voiceSpeed: 100
+              voicePitch: 100
+              languageCode: "en"
+              isActive: true
+              podcastId: 42
+      responses:
+        '201':
+          description: Caster created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CasterResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/admin/casters/{casterId}:
+    get:
+      summary: Get caster (Admin)
+      operationId: adminGetCaster
+      tags:
+        - Admin Casters
+      security:
+        - bearerAuth: []
+      description: |
+        Get single caster by ID.
+        Requires `system_admin` role.
+      parameters:
+        - name: casterId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Caster ID
+          example: 123
+      responses:
+        '200':
+          description: Caster details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CasterResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+    put:
+      summary: Update caster (Admin)
+      operationId: adminUpdateCaster
+      tags:
+        - Admin Casters
+      security:
+        - bearerAuth: []
+      description: |
+        Update caster via JSON API.
+        Requires `system_admin` role.
+        All fields are optional for partial updates.
+      parameters:
+        - name: casterId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Caster ID
+          example: 123
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CasterUpdateRequest'
+            example:
+              isActive: false
+              voicePitch: 85
+      responses:
+        '200':
+          description: Caster updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CasterResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+    delete:
+      summary: Delete caster (Admin)
+      operationId: adminDeleteCaster
+      tags:
+        - Admin Casters
+      security:
+        - bearerAuth: []
+      description: |
+        Hard delete caster from database.
+        Requires `system_admin` role.
+      parameters:
+        - name: casterId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Caster ID
+          example: 123
+      responses:
+        '204':
+          description: Caster deleted successfully
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+# ==================== Components ====================
+
+components:
+  schemas:
+    # Response Schemas
+
+    CasterResponse:
+      type: object
+      description: Complete caster details
+      properties:
+        casterId:
+          type: integer
+          description: Unique caster identifier
+          example: 123
+        casterName:
+          type: string
+          description: Caster display name
+          example: "Alex Thompson"
+        casterBio:
+          type: string
+          description: Caster biography
+          example: "Tech journalist with 10 years of experience"
+        role:
+          type: string
+          enum: [host, guest]
+          description: Caster role
+          example: "host"
+        voiceFile:
+          type: string
+          nullable: true
+          description: S3 URL to voice file
+          example: "s3://podforger/voices/alex-thompson.wav"
+        voiceProvider:
+          type: string
+          nullable: true
+          description: Voice provider name
+          example: "edge-tts"
+        voiceFilename:
+          type: string
+          nullable: true
+          description: Original voice filename
+          example: "en-US-GuyNeural.wav"
+        voiceSpeed:
+          type: integer
+          minimum: 50
+          maximum: 200
+          description: Voice speed (50-200, 100=normal)
+          example: 100
+        voicePitch:
+          type: integer
+          minimum: 50
+          maximum: 200
+          description: Voice pitch (50-200, 100=normal)
+          example: 100
+        languageCode:
+          type: string
+          description: Language code (ISO 639-1)
+          example: "en"
+        personalityTraits:
+          type: string
+          nullable: true
+          description: Personality description
+          example: "friendly and enthusiastic"
+        expertiseAreas:
+          type: array
+          items:
+            type: string
+          nullable: true
+          description: Areas of expertise
+          example: ["technology", "AI", "software"]
+        isActive:
+          type: boolean
+          description: Active status
+          example: true
+        createdDate:
+          type: string
+          format: date-time
+          description: Creation timestamp
+          example: "2025-11-14T10:30:00Z"
+      required:
+        - casterId
+        - casterName
+        - casterBio
+        - role
+        - voiceSpeed
+        - voicePitch
+        - languageCode
+        - isActive
+        - createdDate
+
+    CasterList:
+      type: object
+      description: Paginated list of casters
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CasterResponse'
+        totalCount:
+          type: integer
+          description: Total number of casters
+          example: 150
+        page:
+          type: integer
+          description: Current page number
+          example: 1
+        pageSize:
+          type: integer
+          description: Items per page
+          example: 20
+      required:
+        - items
+        - totalCount
+        - page
+        - pageSize
+
+    CasterReferenceSummary:
+      type: object
+      description: Caster reference details (public)
+      properties:
+        casterRefId:
+          type: integer
+          description: Caster reference ID
+          example: 456
+        casterName:
+          type: string
+          description: Caster name
+          example: "Morgan Rivers"
+        voiceProvider:
+          type: string
+          description: Voice provider
+          example: "edge-tts"
+        voiceModel:
+          type: string
+          nullable: true
+          description: Voice model identifier
+          example: "en-US-AriaNeural"
+        voiceFilename:
+          type: string
+          nullable: true
+          description: Voice filename
+          example: "morgan-rivers.wav"
+        personalityTraits:
+          type: string
+          nullable: true
+          description: Personality traits
+          example: "warm and professional"
+        speakingStyle:
+          type: string
+          nullable: true
+          description: Speaking style
+          example: "conversational"
+        bio:
+          type: string
+          nullable: true
+          description: Biography
+          example: "Experienced podcast host specializing in tech news"
+        gender:
+          type: string
+          nullable: true
+          description: Gender
+          example: "female"
+        ageRange:
+          type: string
+          nullable: true
+          description: Age range
+          example: "30-40"
+        accent:
+          type: string
+          nullable: true
+          description: Accent
+          example: "american"
+        language:
+          type: string
+          description: Language code
+          example: "en"
+        isActive:
+          type: boolean
+          description: Active status
+          example: true
+        createdAt:
+          type: string
+          format: date-time
+          description: Creation timestamp
+          example: "2025-11-01T12:00:00Z"
+        updatedAt:
+          type: string
+          format: date-time
+          description: Last update timestamp
+          example: "2025-11-10T15:30:00Z"
+      required:
+        - casterRefId
+        - casterName
+        - voiceProvider
+        - language
+        - isActive
+        - createdAt
+        - updatedAt
+
+    CasterReferenceListResponse:
+      type: object
+      description: Paginated list of caster references
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CasterReferenceSummary'
+        total:
+          type: integer
+          description: Total number of caster references
+          example: 250
+      required:
+        - items
+        - total
+
+    CasterReferenceStatistics:
+      type: object
+      description: Aggregated caster reference statistics
+      properties:
+        totalCasters:
+          type: integer
+          description: Total number of caster references
+          example: 250
+        activeCasters:
+          type: integer
+          description: Number of active casters
+          example: 200
+        languages:
+          type: array
+          items:
+            type: string
+          description: Available languages
+          example: ["en", "es", "fr", "de"]
+        voiceProviders:
+          type: array
+          items:
+            type: string
+          description: Available voice providers
+          example: ["edge-tts", "google-tts", "aws-polly"]
+      required:
+        - totalCasters
+        - activeCasters
+        - languages
+        - voiceProviders
+
+    # Request Schemas
+
+    CasterCreateRequest:
+      type: object
+      description: Request schema for creating a new caster (Admin JSON API)
+      required:
+        - casterName
+        - casterBio
+        - role
+        - voiceProvider
+        - voiceFilename
+        - podcastId
+      properties:
+        casterName:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Caster display name
+          example: "Sarah Johnson"
+        casterBio:
+          type: string
+          minLength: 1
+          description: Caster biography
+          example: "Climate scientist and environmental journalist"
+        role:
+          type: string
+          enum: [host, guest]
+          description: Caster role
+          example: "guest"
+        personalityTraits:
+          type: string
+          nullable: true
+          description: Personality description
+          example: "thoughtful and analytical"
+        expertiseAreas:
+          type: array
+          items:
+            type: string
+          nullable: true
+          description: Areas of expertise
+          example: ["climate", "environment", "sustainability"]
+        voiceProvider:
+          type: string
+          minLength: 1
+          maxLength: 50
+          description: Voice provider name
+          example: "edge-tts"
+        voiceFilename:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Voice filename
+          example: "en-US-JennyNeural.wav"
+        voiceSpeed:
+          type: integer
+          minimum: 50
+          maximum: 200
+          default: 100
+          description: Voice speed (50-200, 100=normal)
+          example: 100
+        voicePitch:
+          type: integer
+          minimum: 50
+          maximum: 200
+          default: 100
+          description: Voice pitch (50-200, 100=normal)
+          example: 100
+        languageCode:
+          type: string
+          minLength: 2
+          maxLength: 10
+          default: "en"
+          description: Language code (ISO 639-1)
+          example: "en"
+        isActive:
+          type: boolean
+          default: true
+          description: Active status
+          example: true
+        podcastId:
+          type: integer
+          description: Podcast ID this caster belongs to
+          example: 42
+
+    CasterUpdateRequest:
+      type: object
+      description: |
+        Request schema for updating a caster.
+        All fields are optional to support partial updates.
+      properties:
+        casterName:
+          type: string
+          minLength: 1
+          maxLength: 200
+          nullable: true
+          description: Updated caster name
+        casterBio:
+          type: string
+          minLength: 1
+          nullable: true
+          description: Updated biography
+        role:
+          type: string
+          enum: [host, guest]
+          nullable: true
+          description: Updated role
+        personalityTraits:
+          type: string
+          nullable: true
+          description: Updated personality description
+        expertiseAreas:
+          type: array
+          items:
+            type: string
+          nullable: true
+          description: Updated expertise areas
+        voiceProvider:
+          type: string
+          minLength: 1
+          maxLength: 50
+          nullable: true
+          description: Updated voice provider
+        voiceFilename:
+          type: string
+          minLength: 1
+          maxLength: 200
+          nullable: true
+          description: Updated voice filename
+        voiceSpeed:
+          type: integer
+          minimum: 50
+          maximum: 200
+          nullable: true
+          description: Updated voice speed
+        voicePitch:
+          type: integer
+          minimum: 50
+          maximum: 200
+          nullable: true
+          description: Updated voice pitch
+        languageCode:
+          type: string
+          minLength: 2
+          maxLength: 10
+          nullable: true
+          description: Updated language code
+        isActive:
+          type: boolean
+          nullable: true
+          description: Updated active status
+        podcastId:
+          type: integer
+          nullable: true
+          description: Updated podcast ID
+      example:
+        isActive: false
+        voicePitch: 85
+
+    # Error Schemas
+
+    ErrorResponse:
+      type: object
+      description: Standard error response
+      properties:
+        detail:
+          type: string
+          description: Error message
+          example: "Caster not found"
+      required:
+        - detail
+
+  # Reusable Response Definitions
+
+  responses:
+    Unauthorized:
+      description: Missing or invalid authentication token
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            detail: "Not authenticated"
+
+    Forbidden:
+      description: Insufficient permissions
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            detail: "Insufficient permissions. Requires system_admin role."
+
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            detail: "Caster 123 not found"
+
+    UnprocessableEntity:
+      description: Validation error or business logic error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            validation_error:
+              summary: Validation error
+              value:
+                detail: "Invalid personality_traits JSON: Expecting value"
+            business_logic_error:
+              summary: Business logic error
+              value:
+                detail: "Voice file size exceeds 10MB limit"
+
+    InternalServerError:
+      description: Server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            detail: "Failed to list caster references"
+
+  # Security Schemes
+
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        JWT token obtained from `/api/v1/auth/login`.
+        Include in Authorization header as: `Bearer <token>`
