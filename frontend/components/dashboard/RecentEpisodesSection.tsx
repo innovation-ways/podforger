@@ -33,7 +33,7 @@ export function RecentEpisodesSection({ className }: RecentEpisodesSectionProps)
 
       <div className="space-y-3">
         {episodes.map((episode) => (
-          <EpisodeRow key={episode.episode_id} episode={episode} />
+          <EpisodeRow key={episode.episodeId} episode={episode} />
         ))}
       </div>
     </section>

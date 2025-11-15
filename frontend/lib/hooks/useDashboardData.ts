@@ -1,28 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api/client';
-
-export interface RecentEpisode {
-  episode_id: number;
-  podcast_id: number;
-  podcast_title: string;
-  podcast_cover_url: string | null;
-  episode_number: number;
-  title: string;
-  description: string;
-  status: string;
-  display_status: string;
-  status_icon: string | null;
-  status_color: string | null;
-  audio_file_path: string | null;
-  audio_duration_seconds: number | null;
-  total_cost_usd: number;
-  created_date: string;
-  completed_date: string | null;
-  published_date: string | null;
-}
+import { RecentEpisodeItem } from '@/lib/types/episode';
 
 export interface DashboardData {
-  episodes: RecentEpisode[];
+  episodes: RecentEpisodeItem[];
   total: number;
   hasPodcasts: boolean;
   isLoading: boolean;
@@ -44,7 +25,7 @@ export function useDashboardData(): DashboardData {
   const episodesQuery = useQuery({
     queryKey: ['episodes', 'recent'],
     queryFn: async () => {
-      const response = await apiClient<{ total: number; items: RecentEpisode[] }>(
+      const response = await apiClient<{ total: number; items: RecentEpisodeItem[] }>(
         '/episodes/recent?limit=5'
       );
       return response;

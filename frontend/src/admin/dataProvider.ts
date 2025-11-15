@@ -41,16 +41,17 @@ const httpClientWithErrorHandling = async (url: string, options: HttpClientOptio
 };
 
 // Map resource-specific ID fields
-// Note: Admin API contract uses 'id' as the primary key for all resources
+// Note: Backend API now accepts camelCase thanks to Pydantic aliases with populate_by_name=True
 const idFieldMap: Record<string, string> = {
-  'rss-sources': 'id',
-  'casters': 'id',
-  'podcasts': 'id',
-  'episodes': 'id',
-  'users': 'id',
-  'llm-configs': 'id',
-  'task-queue': 'id',
-  'scheduled-tasks': 'id',
+  'rss-sources': 'rssId',
+  'casters': 'casterId',
+  'podcasts': 'podcastId',
+  'episodes': 'episodeId',
+  'users': 'userId',
+  'llm-configs': 'llmConfigId',
+  'task-queue': 'taskId',
+  'scheduled-tasks': 'scheduleId',
+  'content-areas': 'contentAreaId',
 };
 
 // Helper function to add 'id' field based on resource type
