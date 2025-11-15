@@ -52,3 +52,10 @@ export const EPISODE_ENDPOINTS = {
   DOWNLOAD: (episodeId: number) => `/episodes/${episodeId}/download`,
   STATISTICS: (episodeId: number) => `/episodes/${episodeId}/statistics`,
 } as const;
+
+/**
+ * Articles API endpoints
+ */
+export const ARTICLE_ENDPOINTS = {
+  UNCLASSIFIED_COUNT: '/articles/unclassified/count',
+} as const;

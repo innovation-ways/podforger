@@ -81,7 +81,7 @@ export default function EpisodesPage() {
   };
 
   // Get active episode for player
-  const activeEpisode = episodes?.find((ep) => ep.episode_id === activePlayerEpisodeId);
+  const activeEpisode = episodes?.find((ep) => ep.episodeId === activePlayerEpisodeId);
 
   // Mock podcast data (in real app, fetch from API)
   const podcastTitle = 'Tech News Daily';
@@ -139,10 +139,10 @@ export default function EpisodesPage() {
       />
 
       {/* Inline Audio Player */}
-      {activeEpisode && activeEpisode.audio_url && (
+      {activeEpisode && activeEpisode.audioFilePath && (
         <InlineAudioPlayer
           episodeTitle={activeEpisode.title}
-          audioUrl={activeEpisode.audio_url}
+          audioUrl={activeEpisode.audioFilePath}
           onClose={handlePlayerClose}
           isVisible={Boolean(activePlayerEpisodeId)}
         />
@@ -152,10 +152,10 @@ export default function EpisodesPage() {
       <div className="space-y-4">
         {episodes.map((episode) => (
           <EpisodeCard
-            key={episode.episode_id}
+            key={episode.episodeId}
             episode={episode}
             podcastId={podcastId}
-            onPlayClick={() => handlePlayClick(episode.episode_id)}
+            onPlayClick={() => handlePlayClick(episode.episodeId)}
           />
         ))}
       </div>
