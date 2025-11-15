@@ -8,17 +8,17 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { EpisodeStatusBadge } from "@/components/shared/EpisodeStatusBadge";
 import { formatDuration } from "@/lib/utils/format";
-import { RecentEpisode } from "@/lib/hooks/useDashboardData";
+import { RecentEpisodeItem } from "@/lib/types/episode";
 
 interface EpisodeRowProps {
-  episode: RecentEpisode;
+  episode: RecentEpisodeItem;
 }
 
 export function EpisodeRow({ episode }: EpisodeRowProps) {
   const router = useRouter();
 
   const handleRowClick = () => {
-    router.push(`/episodes/${episode.episode_id}`);
+    router.push(`/episodes/${episode.episodeId}`);
   };
 
   const handlePlayClick = (e: React.MouseEvent) => {
@@ -27,7 +27,7 @@ export function EpisodeRow({ episode }: EpisodeRowProps) {
   };
 
   // Use podcast cover as thumbnail (episodes don't have their own thumbnails)
-  const thumbnailUrl = episode.podcast_cover_url || "/images/default-podcast-cover.jpg";
+  const thumbnailUrl = episode.podcastCoverUrl || "/images/default-podcast-cover.jpg";
 
   return (
     <Card
@@ -40,7 +40,7 @@ export function EpisodeRow({ episode }: EpisodeRowProps) {
         <div className="w-12 h-12 relative rounded-lg overflow-hidden shrink-0">
           <Image
             src={thumbnailUrl}
-            alt={episode.podcast_title}
+            alt={episode.podcastTitle}
             fill
             className="object-cover"
           />
@@ -50,18 +50,18 @@ export function EpisodeRow({ episode }: EpisodeRowProps) {
         <div className="flex-1 min-w-0">
           <h3 className="font-semibold truncate">{episode.title}</h3>
           <p className="text-sm text-gray-600 dark:text-gray-400">
-            Episode {episode.episode_number}
+            Episode {episode.episodeNumber}
           </p>
         </div>
 
         {/* Status Badge */}
-        <EpisodeStatusBadge status={episode.display_status} color={episode.status_color} />
+        <EpisodeStatusBadge status={episode.displayStatus} color={episode.statusColor} />
 
         {/* Duration and Play Button */}
         <div className="flex items-center gap-3 shrink-0">
-          {episode.audio_duration_seconds && (
+          {episode.audioDurationSeconds && (
             <span className="text-sm text-gray-600 dark:text-gray-400">
-              {formatDuration(episode.audio_duration_seconds)}
+              {formatDuration(episode.audioDurationSeconds)}
             </span>
           )}
           <Button
