@@ -267,10 +267,10 @@ services:
       dockerfile: Dockerfile
       args:
         INSTALL_FLASH_ATTN: ${INSTALL_FLASH_ATTN:-true}
-      shm_size: "2gb"
     container_name: podforger-tts-api
     restart: unless-stopped
     runtime: nvidia
+    shm_size: "8gb"  # Increased from 2GB for better GPU performance
     environment:
       # Database - use container name 'postgres'
       DATABASE_URL: postgresql://podforger:podforger_dev@postgres:5432/podforger
@@ -327,10 +327,10 @@ services:
       dockerfile: Dockerfile
       args:
         INSTALL_FLASH_ATTN: ${INSTALL_FLASH_ATTN:-true}
-      shm_size: "2gb"
     container_name: podforger-tts-worker
     restart: unless-stopped
     runtime: nvidia
+    shm_size: "8gb"  # Increased from 2GB for better GPU performance
     environment:
       # Database - use container name 'postgres'
       DATABASE_URL: postgresql://podforger:podforger_dev@postgres:5432/podforger

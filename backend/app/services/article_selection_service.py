@@ -242,7 +242,7 @@ class ArticleSelectionService:
         - Reading speed: 150-200 words/minute
         - Average duration per article: 2 minutes
         """
-        count = int(target_duration_minutes / avg_article_duration_minutes)
+        count = round(target_duration_minutes / avg_article_duration_minutes)
 
         logger.info(
             "calculated_target_article_count",
