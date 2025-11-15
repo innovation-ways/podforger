@@ -11,10 +11,17 @@ import {
   DeleteButton,
   TopToolbar,
   useRecordContext,
+  BooleanField,
+  ArrayField,
+  NumberField,
 } from 'react-admin';
 import { Box, Typography, Card, CardContent, Divider } from '@mui/material';
 import { PodcastDuplicateButton } from './components/PodcastDuplicateButton';
 import { SegmentMixDisplay } from './components/SegmentMixDisplay';
+import { components } from '@/types/api/podcasts-core.generated';
+
+type PodcastResponse = components['schemas']['PodcastResponse'];
+type ContentAreaResponse = components['schemas']['ContentAreaResponse'];
 
 /**
  * Actions toolbar for show view
@@ -31,14 +38,14 @@ const PodcastShowActions = () => (
  * Cover image component with fallback
  */
 const PodcastCoverImage: React.FC = () => {
-  const record = useRecordContext();
+  const record = useRecordContext<PodcastResponse>();
   const [imageError, setImageError] = React.useState(false);
 
   if (!record) return null;
 
   const coverImageUrl = imageError
     ? '/api/v1/podcasts/placeholder-cover'
-    : `/api/v1/podcasts/${record.id}/cover`;
+    : `/api/v1/podcasts/${record.podcastId}/cover`;
 
   return (
     <Box sx={{ mb: 3 }}>
@@ -123,11 +130,12 @@ export const PodcastShow: React.FC = () => {
             <Typography variant="h6" gutterBottom>
               Basic Information
             </Typography>
-            <TextField source="id" label="ID" />
+            <TextField source="podcastId" label="ID" />
             <TextField source="title" label="Title" />
             <TextField source="description" label="Description" />
-            <TextField source="language" label="Language" />
-            <ChipField source="status" label="Status" />
+            <TextField source="languageCode" label="Language" />
+            <BooleanField source="isActive" label="Active" />
+            <TextField source="topicFocus" label="Topic Focus" emptyText="Not specified" />
           </CardContent>
         </Card>
 
@@ -151,7 +159,6 @@ export const PodcastShow: React.FC = () => {
               Metadata
             </Typography>
             <DateField source="createdDate" label="Created" showTime />
-            <DateField source="archivedAt" label="Archived" showTime emptyText="Not archived" />
           </CardContent>
         </Card>
 
@@ -162,20 +169,36 @@ export const PodcastShow: React.FC = () => {
           Related Entities
         </Typography>
 
-        {/* Casters */}
+        {/* Host Casters */}
         <Box sx={{ mt: 2 }}>
           <Typography variant="h6" gutterBottom>
-            Casters
+            Host Casters
           </Typography>
           <ReferenceArrayField
             reference="casters"
-            source="guestCasterIds"
+            source="eligibleHostCasters"
             label={false}
           >
             <Datagrid bulkActionButtons={false}>
               <TextField source="name" label="Name" />
               <TextField source="voiceId" label="Voice ID" />
-              <ChipField source="personality" label="Personality" />
+            </Datagrid>
+          </ReferenceArrayField>
+        </Box>
+
+        {/* Guest Casters */}
+        <Box sx={{ mt: 2 }}>
+          <Typography variant="h6" gutterBottom>
+            Guest Casters
+          </Typography>
+          <ReferenceArrayField
+            reference="casters"
+            source="eligibleGuestCasters"
+            label={false}
+          >
+            <Datagrid bulkActionButtons={false}>
+              <TextField source="name" label="Name" />
+              <TextField source="voiceId" label="Voice ID" />
             </Datagrid>
           </ReferenceArrayField>
         </Box>
@@ -185,16 +208,14 @@ export const PodcastShow: React.FC = () => {
           <Typography variant="h6" gutterBottom>
             Content Areas
           </Typography>
-          <ReferenceArrayField
-            reference="content-areas"
-            source="contentAreaIds"
-            label={false}
-          >
+          {/* Display embedded contentAreas if available */}
+          <ArrayField source="contentAreas" label={false}>
             <Datagrid bulkActionButtons={false}>
               <TextField source="name" label="Name" />
-              <TextField source="keywords" label="Keywords" />
+              <TextField source="description" label="Description" />
+              <TextField source="slug" label="Slug" />
             </Datagrid>
-          </ReferenceArrayField>
+          </ArrayField>
         </Box>
       </SimpleShowLayout>
     </Show>

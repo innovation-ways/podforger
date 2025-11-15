@@ -1,4 +1,4 @@
-import { Show, SimpleShowLayout, TextField, EmailField, ChipField, DateField, NumberField } from 'react-admin';
+import { Show, SimpleShowLayout, TextField, EmailField, ChipField, DateField, NumberField, BooleanField } from 'react-admin';
 
 export const UserShow = () => (
   <Show>
@@ -8,9 +8,10 @@ export const UserShow = () => (
       <TextField source="name" />
       <ChipField source="role" />
       <ChipField source="status" />
-      <NumberField source="podcast_count" label="Podcasts" />
-      <DateField source="created_at" showTime />
-      <DateField source="last_login_at" showTime />
+      <BooleanField source="isVerified" label="Email Verified" />
+      <NumberField source="podcastCount" label="Podcasts" />
+      <DateField source="createdAt" showTime label="Created" />
+      <DateField source="lastLoginAt" showTime label="Last Login" />
     </SimpleShowLayout>
   </Show>
 );

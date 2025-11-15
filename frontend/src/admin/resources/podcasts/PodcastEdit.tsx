@@ -9,11 +9,15 @@ import {
   SaveButton,
   Toolbar,
   useRecordContext,
+  BooleanInput,
 } from 'react-admin';
 import { Box, Typography } from '@mui/material';
 import { CasterSelector } from './components/CasterSelector';
 import { ContentAreaSelector } from './components/ContentAreaSelector';
 import { SegmentMixDisplay } from './components/SegmentMixDisplay';
+import { components } from '@/types/api/podcasts-core.generated';
+
+type PodcastUpdateRequest = components['schemas']['PodcastUpdateRequest'];
 
 /**
  * Custom toolbar with save button only
@@ -29,7 +33,14 @@ const PodcastEditToolbar = () => (
  */
 export const PodcastEdit: React.FC = () => {
   return (
-    <Edit mutationMode="pessimistic" title="Edit Podcast">
+    <Edit
+      mutationMode="pessimistic"
+      title="Edit Podcast"
+      transform={(data: any) => {
+        console.log('Updating podcast with data:', data);
+        return data;
+      }}
+    >
       <SimpleForm toolbar={<PodcastEditToolbar />}>
         {/* Basic Information */}
         <Typography variant="h6" gutterBottom>
@@ -49,7 +60,7 @@ export const PodcastEdit: React.FC = () => {
           helperText="Brief description of the podcast"
         />
         <SelectInput
-          source="language"
+          source="languageCode"
           validate={required()}
           choices={[
             { id: 'en', name: 'English' },
@@ -59,13 +70,12 @@ export const PodcastEdit: React.FC = () => {
           ]}
           helperText="Primary language for episodes"
         />
-        <SelectInput
-          source="status"
-          choices={[
-            { id: 'active', name: 'Active' },
-            { id: 'archived', name: 'Archived' },
-          ]}
-          helperText="Active podcasts generate episodes; archived do not"
+        <TextInput
+          source="topicFocus"
+          multiline
+          rows={2}
+          fullWidth
+          helperText="Optional: Describe the topic focus for this podcast"
         />
 
         {/* Episode Configuration */}
@@ -85,19 +95,6 @@ export const PodcastEdit: React.FC = () => {
         {/* Read-only segment mix display */}
         <SegmentMixDisplay source="segmentMix" />
 
-        <SelectInput
-          source="episodeFrequency"
-          validate={required()}
-          choices={[
-            { id: 'daily', name: 'Daily' },
-            { id: 'weekly', name: 'Weekly' },
-            { id: 'weekly_custom', name: 'Weekly (Custom Days)' },
-            { id: 'monthly', name: 'Monthly' },
-            { id: 'manual', name: 'Manual' },
-          ]}
-          helperText="How often new episodes are generated"
-        />
-
         {/* Relations */}
         <Box sx={{ mt: 3 }}>
           <Typography variant="h6" gutterBottom>
@@ -105,20 +102,21 @@ export const PodcastEdit: React.FC = () => {
           </Typography>
         </Box>
         <CasterSelector
-          source="hostCasterId"
-          label="Host Caster"
-          helperText="Primary host for the podcast"
+          source="eligibleHostCasters"
+          label="Eligible Host Casters"
+          multiple
+          helperText="Casters eligible to host episodes"
         />
         <CasterSelector
-          source="guestCasterIds"
-          label="Guest Casters"
+          source="eligibleGuestCasters"
+          label="Eligible Guest Casters"
           multiple
-          helperText="Additional casters who can appear in episodes"
+          helperText="Casters eligible to be guests in episodes"
         />
         <ContentAreaSelector
           source="contentAreaIds"
           label="Content Areas"
-          helperText="Topics this podcast covers"
+          helperText="Topics this podcast covers (max 5)"
         />
       </SimpleForm>
     </Edit>

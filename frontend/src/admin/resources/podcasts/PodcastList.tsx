@@ -14,9 +14,14 @@ import {
   ExportButton,
   FilterButton,
   BulkDeleteButton,
+  BooleanField,
+  NumberField,
 } from 'react-admin';
 import { PodcastDuplicateButton } from './components/PodcastDuplicateButton';
 import { PodcastBulkActions } from './components/PodcastBulkActions';
+import { components } from '@/types/api/podcasts-core.generated';
+
+type PodcastResponse = components['schemas']['PodcastResponse'];
 
 /**
  * Filters for podcast list
@@ -33,8 +38,8 @@ const PodcastFilters = [
     alwaysOn
   />,
   <SelectInput
-    key="language"
-    source="language"
+    key="languageCode"
+    source="languageCode"
     label="Language"
     choices={[
       { id: 'en', name: 'English' },
@@ -81,17 +86,15 @@ export const PodcastList: React.FC = () => {
       title="Podcasts"
     >
       <Datagrid rowClick="show" bulkActionButtons={<PodcastBulkActions />}>
-        <TextField source="id" label="ID" />
+        <TextField source="podcastId" label="ID" />
         <TextField source="title" label="Title" />
-        <TextField source="language" label="Language" />
-        <ChipField
-          source="status"
-          label="Status"
-        />
+        <TextField source="languageCode" label="Language" />
+        <BooleanField source="isActive" label="Active" />
         <FunctionField
           label="Frequency"
-          render={(record: any) => record.episodeFrequency?.replace('_', ' ').toUpperCase()}
+          render={(record: PodcastResponse) => record.episodeFrequency?.replace('_', ' ').toUpperCase() || 'N/A'}
         />
+        <NumberField source="targetDurationMinutes" label="Duration (min)" />
         <DateField
           source="createdDate"
           label="Created"
