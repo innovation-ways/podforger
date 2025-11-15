@@ -4,6 +4,10 @@
  */
 
 import { AuthProvider } from 'react-admin';
+import type { components } from '@/types/api/auth.generated';
+
+type LoginResponse = components['schemas']['LoginResponse'];
+type UserResponse = components['schemas']['UserResponse'];
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
 const authUrl = process.env.NEXT_PUBLIC_AUTH_URL || 'http://localhost:8000';
@@ -26,13 +30,14 @@ export const authProvider: AuthProvider = {
       throw new Error('Invalid credentials');
     }
 
-    const { access_token } = await loginResponse.json();
+    const loginData: LoginResponse = await loginResponse.json();
+    const { accessToken, tokenType } = loginData;
 
     // Step 2: Fetch user data using the token
     const userResponse = await fetch(`${apiUrl}/users/me`, {
       method: 'GET',
       headers: new Headers({
-        'Authorization': `Bearer ${access_token}`,
+        'Authorization': `Bearer ${accessToken}`,
         'Content-Type': 'application/json',
       }),
     });
@@ -41,10 +46,10 @@ export const authProvider: AuthProvider = {
       throw new Error('Failed to fetch user data');
     }
 
-    const user = await userResponse.json();
+    const user: UserResponse = await userResponse.json();
 
     // Store JWT token and user info
-    localStorage.setItem('token', access_token);
+    localStorage.setItem('token', accessToken);
     localStorage.setItem('user', JSON.stringify(user));
 
     // Check if user is admin
@@ -93,10 +98,12 @@ export const authProvider: AuthProvider = {
   getIdentity: () => {
     const user = localStorage.getItem('user');
     if (user) {
-      const userData = JSON.parse(user);
+      const userData: UserResponse = JSON.parse(user);
       return Promise.resolve({
-        id: userData.id || userData.user_id, // Support both id (alias) and user_id
-        fullName: userData.full_name || userData.email,
+        id: userData.id,
+        fullName: userData.firstName && userData.lastName
+          ? `${userData.firstName} ${userData.lastName}`
+          : userData.email,
         avatar: undefined, // No avatar field in current schema
       });
     }

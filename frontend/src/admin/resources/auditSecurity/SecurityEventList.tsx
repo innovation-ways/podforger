@@ -21,7 +21,7 @@ const SecurityEventFilters = () => (
   <Filter>
     <SelectInput
       label="Event Type"
-      source="event_type"
+      source="eventType"
       choices={[
         { id: 'failed_login', name: 'Failed Login' },
         { id: 'unauthorized_access', name: 'Unauthorized Access' },
@@ -72,23 +72,23 @@ export const SecurityEventList: React.FC = () => {
   return (
     <List
       filters={<SecurityEventFilters />}
-      sort={{ field: 'created_at', order: 'DESC' }}
+      sort={{ field: 'createdAt', order: 'DESC' }}
       perPage={25}
       title="Security Events"
     >
       <Datagrid rowClick="show">
         <TextField source="id" label="ID" />
-        <TextField source="event_type" label="Event Type" />
+        <TextField source="eventType" label="Event Type" />
         <FunctionField
           label="Severity"
           render={(record: SecurityEvent) => (
             <SeverityBadge severity={record.severity} />
           )}
         />
-        <TextField source="ip_address" label="IP Address" />
+        <TextField source="ipAddress" label="IP Address" />
         <BooleanField source="resolved" label="Resolved" />
         <DateField
-          source="created_at"
+          source="createdAt"
           label="Occurred At"
           showTime
           options={{

@@ -19,10 +19,10 @@ import { AuditLog } from './types';
  */
 const AuditLogFilters = () => (
   <Filter>
-    <TextInput label="User ID" source="user_id" alwaysOn />
+    <TextInput label="User ID" source="userId" alwaysOn />
     <SelectInput
       label="Action Type"
-      source="action_type"
+      source="actionType"
       choices={[
         { id: 'create', name: 'Create' },
         { id: 'update', name: 'Update' },
@@ -37,7 +37,7 @@ const AuditLogFilters = () => (
     />
     <SelectInput
       label="Resource Type"
-      source="resource_type"
+      source="resourceType"
       choices={[
         { id: 'user', name: 'User' },
         { id: 'podcast', name: 'Podcast' },
@@ -47,8 +47,8 @@ const AuditLogFilters = () => (
       ]}
       alwaysOn
     />
-    <DateInput label="Date From" source="date_from" />
-    <DateInput label="Date To" source="date_to" />
+    <DateInput label="Date From" source="dateFrom" />
+    <DateInput label="Date To" source="dateTo" />
   </Filter>
 );
 
@@ -63,8 +63,8 @@ const UserField: React.FC = () => {
   }
 
   const fullName =
-    record.user.first_name && record.user.last_name
-      ? `${record.user.first_name} ${record.user.last_name}`
+    record.user.firstName && record.user.lastName
+      ? `${record.user.firstName} ${record.user.lastName}`
       : null;
 
   return (
@@ -86,18 +86,18 @@ export const AuditLogList: React.FC = () => {
   return (
     <List
       filters={<AuditLogFilters />}
-      sort={{ field: 'created_at', order: 'DESC' }}
+      sort={{ field: 'createdAt', order: 'DESC' }}
       perPage={25}
       title="Audit Logs"
     >
       <Datagrid rowClick="show" bulkActionButtons={false}>
         <TextField source="id" label="ID" />
         <FunctionField label="User" render={() => <UserField />} sortable={false} />
-        <TextField source="action_type" label="Action" />
-        <TextField source="resource_type" label="Resource" />
-        <TextField source="resource_id" label="Resource ID" />
+        <TextField source="actionType" label="Action" />
+        <TextField source="resourceType" label="Resource" />
+        <TextField source="resourceId" label="Resource ID" />
         <DateField
-          source="created_at"
+          source="createdAt"
           label="Timestamp"
           showTime
           options={{

@@ -1,4 +1,5 @@
 import { Show, SimpleShowLayout, TextField, BooleanField, DateField, FunctionField } from 'react-admin';
+import { RssSourceResponse } from '@/types/api/rss-sources.generated';
 
 const formatFrequency = (minutes: number) => {
   if (minutes === 30) return 'Every 30 minutes';
@@ -15,18 +16,18 @@ export const RSSSourceShow = () => (
     <SimpleShowLayout>
       <TextField source="id" />
       <TextField source="name" />
-      <TextField source="feed_url" label="Feed URL" />
+      <TextField source="feedUrl" label="Feed URL" />
       <TextField source="description" />
       <TextField source="category" />
       <FunctionField
-        source="fetch_interval_minutes"
+        source="fetchIntervalMinutes"
         label="Fetch Frequency"
-        render={(record: any) => formatFrequency(record.fetch_interval_minutes)}
+        render={(record: RssSourceResponse) => formatFrequency(record.fetchIntervalMinutes)}
       />
-      <BooleanField source="is_active" label="Active" />
-      <DateField source="last_fetched_at" label="Last Fetched" showTime />
-      <DateField source="created_at" label="Created" showTime />
-      <DateField source="updated_at" label="Updated" showTime />
+      <BooleanField source="isActive" label="Active" />
+      <DateField source="lastFetchedAt" label="Last Fetched" showTime />
+      <DateField source="createdAt" label="Created" showTime />
+      <DateField source="updatedAt" label="Updated" showTime />
     </SimpleShowLayout>
   </Show>
 );

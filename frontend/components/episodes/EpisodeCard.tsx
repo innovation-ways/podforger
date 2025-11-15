@@ -31,13 +31,13 @@ function areEpisodesEqual(
   nextProps: EpisodeCardProps
 ): boolean {
   // Compare episode data
-  if (prevProps.episode.episode_id !== nextProps.episode.episode_id) return false;
+  if (prevProps.episode.episodeId !== nextProps.episode.episodeId) return false;
   if (prevProps.episode.title !== nextProps.episode.title) return false;
   if (prevProps.episode.status !== nextProps.episode.status) return false;
-  if (prevProps.episode.duration_seconds !== nextProps.episode.duration_seconds) return false;
-  if (prevProps.episode.audio_url !== nextProps.episode.audio_url) return false;
-  if (prevProps.episode.publish_date !== nextProps.episode.publish_date) return false;
-  if (prevProps.episode.updated_at !== nextProps.episode.updated_at) return false;
+  if (prevProps.episode.audioDurationSeconds !== nextProps.episode.audioDurationSeconds) return false;
+  if (prevProps.episode.audioFilePath !== nextProps.episode.audioFilePath) return false;
+  if (prevProps.episode.publishedDate !== nextProps.episode.publishedDate) return false;
+  if (prevProps.episode.updatedDate !== nextProps.episode.updatedDate) return false;
 
   // Compare other props
   if (prevProps.podcastId !== nextProps.podcastId) return false;
@@ -49,8 +49,8 @@ function areEpisodesEqual(
 }
 
 const EpisodeCardComponent = ({ episode, podcastId, onPlayClick }: EpisodeCardProps) => {
-  const hasAudio = Boolean(episode.audio_url);
-  const hasThumbnail = Boolean(episode.thumbnail_url);
+  const hasAudio = Boolean(episode.audioFilePath);
+  const hasThumbnail = Boolean(episode.thumbnailUrl);
 
   return (
     <Card data-testid="episode-card" className="overflow-hidden hover:shadow-lg transition-shadow">
@@ -58,9 +58,9 @@ const EpisodeCardComponent = ({ episode, podcastId, onPlayClick }: EpisodeCardPr
         <div className="flex gap-4">
           {/* Thumbnail */}
           <div className="shrink-0">
-            {hasThumbnail && episode.thumbnail_url ? (
+            {hasThumbnail && episode.thumbnailUrl ? (
               <Image
-                src={episode.thumbnail_url}
+                src={episode.thumbnailUrl}
                 alt={episode.title}
                 width={120}
                 height={120}
@@ -82,7 +82,7 @@ const EpisodeCardComponent = ({ episode, podcastId, onPlayClick }: EpisodeCardPr
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 mb-1">
                   <span className="text-sm text-muted-foreground font-medium">
-                    Episode {episode.episode_number}
+                    Episode {episode.episodeNumber}
                   </span>
                   <EpisodeStatusBadge status={episode.status} />
                 </div>
@@ -94,10 +94,10 @@ const EpisodeCardComponent = ({ episode, podcastId, onPlayClick }: EpisodeCardPr
 
             {/* Metadata */}
             <div className="flex items-center gap-4 text-sm text-muted-foreground mb-4">
-              <span>Duration: {formatDuration(episode.duration_seconds)}</span>
-              {episode.publish_date && (
+              <span>Duration: {formatDuration(episode.audioDurationSeconds)}</span>
+              {episode.publishedDate && (
                 <span>
-                  {new Date(episode.publish_date).toLocaleDateString('en-US', {
+                  {new Date(episode.publishedDate).toLocaleDateString('en-US', {
                     month: 'short',
                     day: 'numeric',
                     year: 'numeric',
@@ -120,7 +120,7 @@ const EpisodeCardComponent = ({ episode, podcastId, onPlayClick }: EpisodeCardPr
                 Play
               </Button>
 
-              <Link href={`/podcasts/${podcastId}/episodes/${episode.episode_id}`}>
+              <Link href={`/podcasts/${podcastId}/episodes/${episode.episodeId}`}>
                 <Button
                   data-testid="view-details-button"
                   variant="outline"
