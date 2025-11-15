@@ -14,6 +14,7 @@ from app.core.database import get_db
 from app.models.user import User
 from app.models.podcast import Podcast
 from app.auth.permissions import require_admin
+from app.schemas.admin_user import AdminUserSummary, AdminUserCreate, AdminUserUpdate
 
 logger = structlog.get_logger()
 
@@ -29,8 +30,8 @@ router = APIRouter(
 async def list_users(
     page: int = Query(1, ge=1),
     limit: int = Query(10, ge=1, le=100),
-    sort_field: str = Query("created_date"),
-    sort_order: str = Query("DESC"),
+    sort_field: str = Query("created_date", alias="sortField"),
+    sort_order: str = Query("DESC", alias="sortOrder"),
     q: Optional[str] = Query(None, description="Search query"),
     role: Optional[str] = Query(None),
     is_active: Optional[bool] = Query(None, alias="status"),
@@ -93,17 +94,19 @@ async def list_users(
     # Transform users to match React-Admin expected format
     user_data = []
     for user in users:
-        user_data.append({
-            "id": user.user_id,
-            "email": user.email,
-            "name": user.full_name or "",
-            "role": user.role,
-            "status": "active" if user.is_active else "inactive",
-            "is_verified": user.is_verified,
-            "podcast_count": podcast_counts.get(user.user_id, 0),
-            "last_login_at": user.last_login.isoformat() if user.last_login else None,
-            "created_at": user.created_date.isoformat() if user.created_date else None,
-        })
+        # Use AdminUserSummary schema for proper camelCase serialization
+        user_summary = AdminUserSummary(
+            id=user.user_id,
+            email=user.email,
+            name=user.full_name or "",
+            role=user.role,
+            status="active" if user.is_active else "inactive",
+            is_verified=user.is_verified,
+            podcast_count=podcast_counts.get(user.user_id, 0),
+            last_login_at=user.last_login.isoformat() if user.last_login else None,
+            created_at=user.created_date.isoformat() if user.created_date else None,
+        )
+        user_data.append(user_summary.model_dump(by_alias=True))
 
     return {
         "items": user_data,

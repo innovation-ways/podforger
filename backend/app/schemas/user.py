@@ -1,6 +1,6 @@
 """User Pydantic schemas for API."""
 from typing import Optional
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator, ConfigDict
 import re
 from datetime import datetime
 
@@ -11,13 +11,13 @@ class UserPreferencesRead(BaseModel):
     """User preferences response schema."""
 
     theme: str = "system"
-    email_on_episode_complete: bool = True
-    email_on_episode_error: bool = True
-    email_on_podcast_invite: bool = True
-    email_weekly_digest: bool = False
-    email_marketing: bool = False
+    email_on_episode_complete: bool = Field(True, alias="emailOnEpisodeComplete")
+    email_on_episode_error: bool = Field(True, alias="emailOnEpisodeError")
+    email_on_podcast_invite: bool = Field(True, alias="emailOnPodcastInvite")
+    email_weekly_digest: bool = Field(False, alias="emailWeeklyDigest")
+    email_marketing: bool = Field(False, alias="emailMarketing")
 
-    model_config = {"from_attributes": True}
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
 
 class UserRead(BaseModel):
@@ -25,29 +25,29 @@ class UserRead(BaseModel):
 
     user_id: int = Field(..., alias="id")
     email: EmailStr
-    first_name: Optional[str] = None
-    last_name: Optional[str] = None
+    first_name: Optional[str] = Field(None, alias="firstName")
+    last_name: Optional[str] = Field(None, alias="lastName")
     role: str
-    is_active: bool
-    is_verified: bool
-    is_superuser: bool
+    is_active: bool = Field(..., alias="isActive")
+    is_verified: bool = Field(..., alias="isVerified")
+    is_superuser: bool = Field(..., alias="isSuperuser")
 
     # User details
-    timezone: str = "UTC"
+    timezone: str = Field(default="UTC")
     country: Optional[str] = None
-    preferred_language: str = "en"
+    preferred_language: str = Field(default="en", alias="preferredLanguage")
 
     # Avatar info (computed fields, not direct database fields)
-    has_avatar: bool = False
+    has_avatar: bool = Field(default=False, alias="hasAvatar")
 
     # User preferences
     preferences: Optional[UserPreferencesRead] = None
 
     # Timestamps
-    created_date: datetime
-    updated_date: datetime
+    created_date: datetime = Field(..., alias="createdDate")
+    updated_date: datetime = Field(..., alias="updatedDate")
 
-    model_config = {"from_attributes": True, "populate_by_name": True}
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
 
 class UserCreate(BaseModel):
@@ -55,8 +55,10 @@ class UserCreate(BaseModel):
 
     email: EmailStr
     password: str = Field(..., min_length=12, max_length=128)
-    first_name: Optional[str] = Field(None, max_length=100)
-    last_name: Optional[str] = Field(None, max_length=100)
+    first_name: Optional[str] = Field(None, max_length=100, alias="firstName")
+    last_name: Optional[str] = Field(None, max_length=100, alias="lastName")
+
+    model_config = ConfigDict(populate_by_name=True)
 
     def create_update_dict(self):
         """Compatibility method for FastAPI-Users (Pydantic v1 compatibility)."""
@@ -104,13 +106,15 @@ class UserUpdate(BaseModel):
 
     password: Optional[str] = Field(None, min_length=12, max_length=128)
     email: Optional[EmailStr] = None
-    first_name: Optional[str] = Field(None, max_length=100)
-    last_name: Optional[str] = Field(None, max_length=100)
+    first_name: Optional[str] = Field(None, max_length=100, alias="firstName")
+    last_name: Optional[str] = Field(None, max_length=100, alias="lastName")
 
     # User details
     timezone: Optional[str] = Field(None, max_length=50)
     country: Optional[str] = Field(None, min_length=2, max_length=2)  # ISO 3166-1 alpha-2
-    preferred_language: Optional[str] = Field(None, max_length=10)  # ISO 639-1
+    preferred_language: Optional[str] = Field(None, max_length=10, alias="preferredLanguage")  # ISO 639-1
+
+    model_config = ConfigDict(populate_by_name=True)
 
     @field_validator("country")
     @classmethod
@@ -169,7 +173,22 @@ class PasswordResetConfirm(BaseModel):
     """Password reset confirmation schema."""
 
     token: str
-    new_password: str = Field(..., min_length=12, max_length=128)
+    new_password: str = Field(..., min_length=12, max_length=128, alias="newPassword")
+
+    model_config = ConfigDict(populate_by_name=True)
+
+
+class LoginResponse(BaseModel):
+    """Login response schema with JWT token.
+
+    Note: FastAPI-Users library handles the actual login response.
+    This model is primarily for OpenAPI documentation.
+    """
+
+    access_token: str = Field(..., alias="accessToken", description="JWT access token")
+    token_type: str = Field(default="bearer", alias="tokenType", description="Token type (always 'bearer')")
+
+    model_config = ConfigDict(populate_by_name=True)
 
 
 class EmailVerificationRequest(BaseModel):

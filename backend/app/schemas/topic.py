@@ -2,7 +2,7 @@
 Topic Pydantic schemas for API request/response validation.
 """
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 from typing import Optional
 from datetime import datetime, date
 
@@ -58,37 +58,70 @@ class TopicUpdate(BaseModel):
 class TopicResponse(BaseModel):
     """Schema for topic response."""
 
-    topic_id: int
-    podcast_id: int
-    title: str = Field(..., description="Topic title", alias="topic_title")
-    description: Optional[str] = Field(None, alias="topic_description")
-    topic_source: str = Field(..., description="Source: 'manual', 'llm', or 'search'")
-    is_used: bool = Field(..., description="Whether topic has been used in an episode")
-    used_in_episode_id: Optional[int] = Field(None, description="Episode ID if used")
-    status: str = Field(..., description="Status: 'active', 'used', or 'archived'")
-    relevance_score: Optional[int] = Field(None, description="Relevance score (0-100)")
-    source_article_count: int = Field(0, description="Number of source articles")
-    created_date: datetime = Field(..., description="Creation timestamp")
+    # Primary Keys - Add camelCase aliases
+    topic_id: int = Field(..., alias="topicId", description="Unique topic identifier")
+    podcast_id: int = Field(..., alias="podcastId", description="Parent podcast ID")
 
-    model_config = {
-        "from_attributes": True,
-        "populate_by_name": True,
-        "json_schema_extra": {
+    # Basic Info - Keep existing aliases (they work with populate_by_name)
+    title: str = Field(..., description="Topic title", alias="topic_title")
+    description: Optional[str] = Field(None, alias="topic_description", description="Topic description")
+
+    # Metadata - Add camelCase aliases
+    topic_source: str = Field(
+        ...,
+        alias="topicSource",
+        description="Source: 'manual', 'llm', or 'search'"
+    )
+    is_used: bool = Field(
+        ...,
+        alias="isUsed",
+        description="Whether topic has been used in an episode"
+    )
+    used_in_episode_id: Optional[int] = Field(
+        None,
+        alias="usedInEpisodeId",
+        description="Episode ID if used"
+    )
+    status: str = Field(..., description="Status: 'active', 'used', or 'archived'")
+
+    # Stats - Add camelCase aliases
+    relevance_score: Optional[int] = Field(
+        None,
+        alias="relevanceScore",
+        description="Relevance score (0-100)"
+    )
+    source_article_count: int = Field(
+        0,
+        alias="sourceArticleCount",
+        description="Number of source articles"
+    )
+
+    # Timestamps - Add camelCase alias
+    created_date: datetime = Field(
+        ...,
+        alias="createdDate",
+        description="Creation timestamp"
+    )
+
+    model_config = ConfigDict(
+        from_attributes=True,
+        populate_by_name=True,  # CRITICAL: Accept both snake_case and camelCase
+        json_schema_extra={
             "example": {
-                "topic_id": 123,
-                "podcast_id": 1,
+                "topicId": 456,              # ✅ camelCase in examples
+                "podcastId": 123,            # ✅ camelCase
                 "title": "AI in Healthcare",
                 "description": "Recent breakthroughs in medical AI",
-                "topic_source": "manual",
-                "is_used": False,
-                "used_in_episode_id": None,
+                "topicSource": "manual",     # ✅ camelCase
+                "isUsed": False,             # ✅ camelCase
+                "usedInEpisodeId": None,     # ✅ camelCase
                 "status": "active",
-                "relevance_score": 85,
-                "source_article_count": 0,
-                "created_date": "2025-10-28T10:30:00Z"
+                "relevanceScore": 100,       # ✅ camelCase
+                "sourceArticleCount": 0,     # ✅ camelCase
+                "createdDate": "2025-11-14T10:30:00Z"  # ✅ camelCase
             }
         }
-    }
+    )
 
 
 class TopicListResponse(BaseModel):
@@ -97,15 +130,16 @@ class TopicListResponse(BaseModel):
     topics: list[TopicResponse]
     total: int
     page: int
-    page_size: int
+    page_size: int = Field(..., alias="pageSize", description="Items per page")
 
-    model_config = {
-        "json_schema_extra": {
+    model_config = ConfigDict(
+        populate_by_name=True,
+        json_schema_extra={
             "example": {
                 "topics": [],
-                "total": 10,
+                "total": 25,
                 "page": 1,
-                "page_size": 20
+                "pageSize": 20  # ✅ camelCase in example
             }
         }
-    }
+    )
