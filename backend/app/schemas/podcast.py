@@ -7,7 +7,7 @@ Request and response schemas with validation for podcast operations.
 from datetime import datetime
 from typing import List
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, ConfigDict
 
 from app.schemas.content_area import ContentAreaResponse
 
@@ -18,32 +18,42 @@ class PodcastCreate(BaseModel):
     title: str = Field(..., min_length=1, max_length=200, description="Podcast title")
     description: str | None = Field(None, max_length=1000, description="Podcast description")
     language_code: str = Field(
-        default="en", pattern="^[a-z]{2}$", description="ISO 639-1 language code"
+        default="en",
+        pattern="^[a-z]{2}$",
+        description="ISO 639-1 language code",
+        alias="languageCode",
     )
     target_duration_minutes: int = Field(
-        default=15, ge=5, le=120, description="Target episode duration (5-120 minutes)"
+        default=15,
+        ge=5,
+        le=120,
+        description="Target episode duration (5-120 minutes)",
+        alias="targetDurationMinutes",
     )
-    topic_focus: str | None = Field(None, max_length=500, description="Topic focus description")
+    topic_focus: str | None = Field(
+        None, max_length=500, description="Topic focus description", alias="topicFocus"
+    )
     eligible_host_casters: list[int] | None = Field(
-        default=None, description="List of eligible host caster IDs"
+        default=None, description="List of eligible host caster IDs", alias="eligibleHostCasters"
     )
     eligible_guest_casters: list[int] | None = Field(
-        default=None, description="List of eligible guest caster IDs"
+        default=None, description="List of eligible guest caster IDs", alias="eligibleGuestCasters"
     )
 
-    model_config = {
-        "json_schema_extra": {
+    model_config = ConfigDict(
+        populate_by_name=True,
+        json_schema_extra={
             "example": {
                 "title": "Tech News Daily",
                 "description": "Daily technology news podcast",
-                "language_code": "en",
-                "target_duration_minutes": 20,
-                "topic_focus": "Technology, startups, AI",
-                "eligible_host_casters": [1, 2],
-                "eligible_guest_casters": [3, 4],
+                "languageCode": "en",
+                "targetDurationMinutes": 20,
+                "topicFocus": "Technology, startups, AI",
+                "eligibleHostCasters": [1, 2],
+                "eligibleGuestCasters": [3, 4],
             }
-        }
-    }
+        },
+    )
 
 
 class PodcastUpdate(BaseModel):
@@ -52,27 +62,30 @@ class PodcastUpdate(BaseModel):
     title: str | None = Field(None, min_length=1, max_length=200, description="Podcast title")
     description: str | None = Field(None, max_length=1000, description="Podcast description")
     language_code: str | None = Field(
-        None, pattern="^[a-z]{2}$", description="ISO 639-1 language code"
+        None, pattern="^[a-z]{2}$", description="ISO 639-1 language code", alias="languageCode"
     )
     target_duration_minutes: int | None = Field(
-        None, ge=5, le=120, description="Target episode duration"
+        None, ge=5, le=120, description="Target episode duration", alias="targetDurationMinutes"
     )
-    topic_focus: str | None = Field(None, max_length=500, description="Topic focus description")
+    topic_focus: str | None = Field(
+        None, max_length=500, description="Topic focus description", alias="topicFocus"
+    )
     eligible_host_casters: list[int] | None = Field(
-        None, description="List of eligible host caster IDs"
+        None, description="List of eligible host caster IDs", alias="eligibleHostCasters"
     )
     eligible_guest_casters: list[int] | None = Field(
-        None, description="List of eligible guest caster IDs"
+        None, description="List of eligible guest caster IDs", alias="eligibleGuestCasters"
     )
     content_area_ids: List[int] | None = Field(
-        None, max_length=5, description="List of content area IDs (max 5)"
+        None, max_length=5, description="List of content area IDs (max 5)", alias="contentAreaIds"
     )
 
-    model_config = {
-        "json_schema_extra": {
-            "example": {"title": "Updated Podcast Title", "target_duration_minutes": 30}
-        }
-    }
+    model_config = ConfigDict(
+        populate_by_name=True,
+        json_schema_extra={
+            "example": {"title": "Updated Podcast Title", "targetDurationMinutes": 30}
+        },
+    )
 
 
 class PodcastResponse(BaseModel):
@@ -117,82 +130,94 @@ class PodcastResponse(BaseModel):
         ..., description="Creation timestamp", serialization_alias="createdDate"
     )
 
-    model_config = {
-        "from_attributes": True,
-        "json_schema_extra": {
+    model_config = ConfigDict(
+        from_attributes=True,
+        json_schema_extra={
             "example": {
-                "podcast_id": 1,
+                "podcastId": 1,
                 "title": "Tech News Daily",
                 "description": "Daily technology news podcast",
-                "language_code": "en",
-                "target_duration_minutes": 20,
-                "topic_focus": "Technology, startups, AI",
-                "eligible_host_casters": [1, 2],
-                "eligible_guest_casters": [3, 4],
-                "is_active": True,
-                "created_date": "2025-10-25T10:00:00Z",
+                "languageCode": "en",
+                "targetDurationMinutes": 20,
+                "topicFocus": "Technology, startups, AI",
+                "eligibleHostCasters": [1, 2],
+                "eligibleGuestCasters": [3, 4],
+                "contentAreas": [],
+                "contentAreaIds": [],
+                "isActive": True,
+                "createdDate": "2025-10-25T10:00:00Z",
             }
         },
-    }
+    )
 
 
 class PodcastList(BaseModel):
     """Schema for paginated podcast list response."""
 
     items: list[PodcastResponse] = Field(..., description="List of podcasts")
-    total_count: int = Field(..., description="Total number of podcasts matching filter")
+    total_count: int = Field(
+        ..., description="Total number of podcasts matching filter", serialization_alias="totalCount"
+    )
     page: int = Field(..., description="Current page number")
-    page_size: int = Field(..., description="Items per page")
+    page_size: int = Field(..., description="Items per page", serialization_alias="pageSize")
 
-    model_config = {
-        "json_schema_extra": {
+    model_config = ConfigDict(
+        json_schema_extra={
             "example": {
                 "items": [
                     {
-                        "podcast_id": 1,
+                        "podcastId": 1,
                         "title": "Tech News Daily",
                         "description": "Daily technology news podcast",
-                        "language_code": "en",
-                        "target_duration_minutes": 20,
-                        "topic_focus": "Technology, startups, AI",
-                        "eligible_host_casters": [1, 2],
-                        "eligible_guest_casters": [3, 4],
-                        "is_active": True,
-                        "created_date": "2025-10-25T10:00:00Z",
+                        "languageCode": "en",
+                        "targetDurationMinutes": 20,
+                        "topicFocus": "Technology, startups, AI",
+                        "eligibleHostCasters": [1, 2],
+                        "eligibleGuestCasters": [3, 4],
+                        "contentAreas": [],
+                        "contentAreaIds": [],
+                        "isActive": True,
+                        "createdDate": "2025-10-25T10:00:00Z",
                     }
                 ],
-                "total_count": 1,
+                "totalCount": 1,
                 "page": 1,
-                "page_size": 20,
+                "pageSize": 20,
             }
         }
-    }
+    )
 
 
 class PodcastStats(BaseModel):
     """Schema for podcast statistics response."""
 
-    episode_count: int = Field(..., description="Total number of episodes")
-    last_episode_date: datetime | None = Field(None, description="Date of last episode")
+    episode_count: int = Field(
+        ..., description="Total number of episodes", serialization_alias="episodeCount"
+    )
+    last_episode_date: datetime | None = Field(
+        None, description="Date of last episode", serialization_alias="lastEpisodeDate"
+    )
     total_duration_minutes: int = Field(
-        ..., description="Total duration of all episodes in minutes"
+        ...,
+        description="Total duration of all episodes in minutes",
+        serialization_alias="totalDurationMinutes",
     )
 
-    model_config = {
-        "json_schema_extra": {
+    model_config = ConfigDict(
+        json_schema_extra={
             "example": {
-                "episode_count": 15,
-                "last_episode_date": "2025-10-24T14:00:00Z",
-                "total_duration_minutes": 450,
+                "episodeCount": 15,
+                "lastEpisodeDate": "2025-10-24T14:00:00Z",
+                "totalDurationMinutes": 450,
             }
         }
-    }
+    )
 
 
 class UserPodcastCreate(BaseModel):
     """Schema for adding user to podcast (collaboration)."""
 
-    user_id: int = Field(..., gt=0, description="User ID to add")
+    user_id: int = Field(..., gt=0, description="User ID to add", alias="userId")
     role: str = Field(
         ..., pattern="^(owner|editor|viewer)$", description="User role (owner/editor/viewer)"
     )
@@ -205,27 +230,32 @@ class UserPodcastCreate(BaseModel):
             raise ValueError("Role must be owner, editor, or viewer")
         return v
 
-    model_config = {"json_schema_extra": {"example": {"user_id": 2, "role": "editor"}}}
+    model_config = ConfigDict(
+        populate_by_name=True,
+        json_schema_extra={"example": {"userId": 2, "role": "editor"}},
+    )
 
 
 class UserPodcastResponse(BaseModel):
     """Schema for user-podcast relationship response."""
 
     id: int = Field(..., description="Relationship ID")
-    user_id: int = Field(..., description="User ID")
-    podcast_id: int = Field(..., description="Podcast ID")
+    user_id: int = Field(..., description="User ID", serialization_alias="userId")
+    podcast_id: int = Field(..., description="Podcast ID", serialization_alias="podcastId")
     role: str = Field(..., description="User role (owner/editor/viewer)")
-    created_date: datetime = Field(..., description="Creation timestamp")
+    created_date: datetime = Field(
+        ..., description="Creation timestamp", serialization_alias="createdDate"
+    )
 
-    model_config = {
-        "from_attributes": True,
-        "json_schema_extra": {
+    model_config = ConfigDict(
+        from_attributes=True,
+        json_schema_extra={
             "example": {
                 "id": 1,
-                "user_id": 2,
-                "podcast_id": 1,
+                "userId": 2,
+                "podcastId": 1,
                 "role": "editor",
-                "created_date": "2025-10-25T10:00:00Z",
+                "createdDate": "2025-10-25T10:00:00Z",
             }
         },
-    }
+    )
