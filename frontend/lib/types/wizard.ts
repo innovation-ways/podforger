@@ -8,6 +8,24 @@
 import { DayOfWeek } from '@/lib/utils/date-utils';
 
 /**
+ * Import generated types from OpenAPI contract (F058 - Enhanced Podcast API)
+ * These types are auto-generated from api-contracts/v1/podcasts-enhanced-api.yaml
+ */
+import type { components } from '@/types/api/podcasts-enhanced.generated';
+
+// Re-export generated types for convenience
+export type EnhancedPodcastDetailResponse = components["schemas"]["EnhancedPodcastDetailResponse"];
+export type CasterResponseGenerated = components["schemas"]["CasterResponse"];
+export type ContentAreaResponseGenerated = components["schemas"]["ContentAreaResponse"];
+export type PodcastStatsResponse = components["schemas"]["PodcastStatsResponse"];
+export type SegmentResponseGenerated = components["schemas"]["SegmentResponse"];
+export type EpisodeMetadataUpdateRequest = components["schemas"]["EpisodeMetadataUpdateRequest"];
+export type EpisodeShareResponse = components["schemas"]["EpisodeShareResponse"];
+export type ErrorResponse = components["schemas"]["ErrorResponse"];
+export type PodcastUpdateRequestGenerated = components["schemas"]["PodcastUpdateRequest"];
+export type PodcastResponseGenerated = components["schemas"]["PodcastResponse"];
+
+/**
  * Episode frequency options
  */
 export type EpisodeFrequency =
