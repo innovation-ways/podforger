@@ -116,7 +116,7 @@ export function EpisodeDetailDrawer({
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-2">
                     <span className="text-sm font-medium text-slate-500 dark:text-slate-400">
-                      Episode {episode.episode_number}
+                      Episode {episode.episodeNumber}
                     </span>
                     <Badge
                       variant={getEpisodeStatusColor(episode.status) as any}
@@ -129,15 +129,15 @@ export function EpisodeDetailDrawer({
                     {episode.title}
                   </h2>
                   <p className="text-sm text-slate-500 dark:text-slate-400">
-                    {new Date(episode.created_at).toLocaleDateString('en-US', {
+                    {new Date(episode.createdDate).toLocaleDateString('en-US', {
                       year: 'numeric',
                       month: 'long',
                       day: 'numeric',
                     })}
-                    {episode.duration_seconds && (
+                    {episode.audioDurationSeconds && (
                       <>
                         {' • '}
-                        {Math.floor(episode.duration_seconds / 60)} min
+                        {Math.floor(episode.audioDurationSeconds / 60)} min
                       </>
                     )}
                   </p>

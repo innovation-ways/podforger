@@ -37,7 +37,7 @@ export function EpisodeDetailHeader({ episode }: EpisodeDetailHeaderProps) {
   };
 
   const handleRetry = () => {
-    retryEpisode(episode.episode_id);
+    retryEpisode(episode.episodeId);
   };
 
   const statusColor = getEpisodeStatusColor(episode.status);
@@ -48,7 +48,7 @@ export function EpisodeDetailHeader({ episode }: EpisodeDetailHeaderProps) {
       {/* Episode Number and Status */}
       <div className="flex items-center gap-3 mb-2">
         <span className="text-sm text-muted-foreground">
-          Episode {episode.episode_number}
+          Episode {episode.episodeNumber}
         </span>
         <Badge
           data-testid="episode-status-badge"
@@ -68,18 +68,18 @@ export function EpisodeDetailHeader({ episode }: EpisodeDetailHeaderProps) {
 
       {/* Episode Metadata */}
       <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground mb-6">
-        {episode.publish_date && (
+        {episode.publishedDate && (
           <span>
             Published:{' '}
-            {new Date(episode.publish_date).toLocaleDateString('en-US', {
+            {new Date(episode.publishedDate).toLocaleDateString('en-US', {
               year: 'numeric',
               month: 'short',
               day: 'numeric',
             })}
           </span>
         )}
-        {episode.duration_seconds && (
-          <span>Duration: {formatDuration(episode.duration_seconds)}</span>
+        {episode.audioDurationSeconds && (
+          <span>Duration: {formatDuration(episode.audioDurationSeconds)}</span>
         )}
       </div>
 

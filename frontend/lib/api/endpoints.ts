@@ -62,4 +62,9 @@ export const TOPIC_ENDPOINTS = {
     `/api/v1/podcasts/${podcastId}/topics/${topicId}`,
   DELETE: (podcastId: number, topicId: number) =>
     `/api/v1/podcasts/${podcastId}/topics/${topicId}`,
+/**
+ * Articles API endpoints
+ */
+export const ARTICLE_ENDPOINTS = {
+  UNCLASSIFIED_COUNT: '/articles/unclassified/count',
 } as const;
