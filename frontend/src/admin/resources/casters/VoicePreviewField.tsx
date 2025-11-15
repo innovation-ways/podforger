@@ -4,6 +4,10 @@ import StopIcon from '@mui/icons-material/Stop';
 import { useState } from 'react';
 import { useRecordContext, useNotify } from 'react-admin';
 
+/**
+ * ✅ UPDATED: Using camelCase field names from OpenAPI contract
+ * Contract: api-contracts/v1/casters-api.yaml
+ */
 export const VoicePreviewField = ({ source }: { source: string; label?: string }) => {
   const record = useRecordContext();
   const notify = useNotify();
@@ -22,8 +26,8 @@ export const VoicePreviewField = ({ source }: { source: string; label?: string }
           'Authorization': `Bearer ${localStorage.getItem('token')}`,
         },
         body: JSON.stringify({
-          voice_id: record[source],
-          text: `Hello, I'm ${record.name}, and this is what I sound like.`
+          voiceFilename: record[source],
+          text: `Hello, I'm ${record.casterName}, and this is what I sound like.`
         }),
       });
 
