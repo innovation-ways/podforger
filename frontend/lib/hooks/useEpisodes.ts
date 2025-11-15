@@ -9,10 +9,12 @@ import { apiClient } from '@/lib/api/client';
 import { EPISODE_ENDPOINTS } from '@/lib/api/endpoints';
 import {
   EpisodeListItem,
-  EpisodeDetail,
-  EpisodeGenerateRequest,
-  EpisodeGenerateResponse,
+  EpisodeDetailResponse,
+  EpisodeGenerationRequest,
+  EpisodeGenerationResponse,
   EpisodeRetryResponse,
+  EpisodeStatusResponse,
+  EpisodeStatisticsResponse,
   EpisodeFilters,
 } from '@/lib/types/episode';
 
@@ -53,7 +55,7 @@ export function useEpisode(episodeId: number | undefined) {
     queryFn: async () => {
       if (!episodeId) return null;
 
-      return apiClient<EpisodeDetail>(EPISODE_ENDPOINTS.DETAIL(episodeId));
+      return apiClient<EpisodeDetailResponse>(EPISODE_ENDPOINTS.DETAIL(episodeId));
     },
     enabled: !!episodeId,
     staleTime: 1000 * 30,
@@ -69,9 +71,7 @@ export function useEpisodeStatus(episodeId: number | undefined) {
     queryFn: async () => {
       if (!episodeId) return null;
 
-      return apiClient<{ episode_id: number; status: string; progress_percentage: number }>(
-        EPISODE_ENDPOINTS.STATUS(episodeId)
-      );
+      return apiClient<EpisodeStatusResponse>(EPISODE_ENDPOINTS.STATUS(episodeId));
     },
     enabled: !!episodeId,
     refetchInterval: 5000, // Poll every 5 seconds
@@ -86,15 +86,15 @@ export function useGenerateEpisode() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (data: EpisodeGenerateRequest) => {
-      return apiClient<EpisodeGenerateResponse>(EPISODE_ENDPOINTS.GENERATE, {
+    mutationFn: async (data: EpisodeGenerationRequest) => {
+      return apiClient<EpisodeGenerationResponse>(EPISODE_ENDPOINTS.GENERATE, {
         method: 'POST',
         body: JSON.stringify(data),
       });
     },
     onSuccess: (response, variables) => {
       // Invalidate episodes list for this podcast
-      queryClient.invalidateQueries({ queryKey: ['episodes', variables.podcast_id] });
+      queryClient.invalidateQueries({ queryKey: ['episodes', variables.podcastId] });
 
       toast.success('Episode generation started!', {
         description: 'The episode is being generated in the background.',
@@ -177,11 +177,7 @@ export function useEpisodeStatistics(episodeId: number | undefined) {
     queryFn: async () => {
       if (!episodeId) return null;
 
-      return apiClient<{
-        total_plays: number;
-        total_downloads: number;
-        average_listen_duration: number;
-      }>(EPISODE_ENDPOINTS.STATISTICS(episodeId));
+      return apiClient<EpisodeStatisticsResponse>(EPISODE_ENDPOINTS.STATISTICS(episodeId));
     },
     enabled: !!episodeId,
     staleTime: 1000 * 60 * 5, // Cache for 5 minutes

@@ -41,27 +41,27 @@ export function SegmentTimeline({ segments }: SegmentTimelineProps) {
           {segments.map((segment) => {
             const widthPercent =
               totalDuration > 0
-                ? ((segment.duration_seconds || 0) / totalDuration) * 100
+                ? ((segment.durationSeconds || 0) / totalDuration) * 100
                 : 100 / segments.length;
 
             return (
               <button
-                key={segment.episode_segment_id}
+                key={segment.segmentId}
                 data-testid="segment-block"
                 onClick={() => setSelectedSegment(segment)}
                 className={`
-                  ${segmentColors[segment.segment_type] || 'bg-gray-500'}
+                  ${segmentColors[segment.segmentType] || 'bg-gray-500'}
                   hover:opacity-80 transition-opacity
                   cursor-pointer
                   relative
                   group
                 `}
                 style={{ width: `${widthPercent}%` }}
-                title={formatSegmentType(segment.segment_type)}
+                title={formatSegmentType(segment.segmentType)}
               >
                 {/* Tooltip on hover */}
                 <span className="absolute top-full left-1/2 -translate-x-1/2 mt-2 px-2 py-1 bg-black text-white text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none z-10">
-                  {formatSegmentType(segment.segment_type)}
+                  {formatSegmentType(segment.segmentType)}
                 </span>
               </button>
             );
@@ -72,22 +72,22 @@ export function SegmentTimeline({ segments }: SegmentTimelineProps) {
         <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-3">
           {segments.map((segment) => (
             <button
-              key={segment.episode_segment_id}
+              key={segment.segmentId}
               onClick={() => setSelectedSegment(segment)}
               className="flex items-center gap-3 p-3 rounded-lg border bg-card hover:bg-accent transition-colors text-left"
             >
               <div
                 className={`w-3 h-3 rounded-full ${
-                  segmentColors[segment.segment_type] || 'bg-gray-500'
+                  segmentColors[segment.segmentType] || 'bg-gray-500'
                 }`}
               />
               <div className="flex-1 min-w-0">
                 <p className="font-medium text-sm truncate">
-                  {formatSegmentType(segment.segment_type)}
+                  {formatSegmentType(segment.segmentType)}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  {segment.duration_seconds
-                    ? formatDuration(segment.duration_seconds)
+                  {segment.durationSeconds
+                    ? formatDuration(segment.durationSeconds)
                     : '--:--'}
                 </p>
               </div>

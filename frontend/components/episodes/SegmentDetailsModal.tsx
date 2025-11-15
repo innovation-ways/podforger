@@ -35,10 +35,10 @@ export function SegmentDetailsModal({
         className="max-w-2xl max-h-[80vh] overflow-y-auto"
       >
         <DialogHeader>
-          <DialogTitle>{formatSegmentType(segment.segment_type)}</DialogTitle>
+          <DialogTitle>{formatSegmentType(segment.segmentType)}</DialogTitle>
           <DialogDescription>
-            {segment.duration_seconds
-              ? `Duration: ${formatDuration(segment.duration_seconds)}`
+            {segment.durationSeconds
+              ? `Duration: ${formatDuration(segment.durationSeconds)}`
               : 'Duration: N/A'}
           </DialogDescription>
         </DialogHeader>

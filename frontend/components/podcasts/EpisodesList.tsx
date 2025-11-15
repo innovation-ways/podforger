@@ -87,30 +87,30 @@ export function EpisodesList({
           <div className="p-4 space-y-3">
             {completedEpisodes.map((episode) => (
               <button
-                key={episode.episode_id}
-                onClick={() => handleEpisodeClick(episode.episode_id)}
+                key={episode.episodeId}
+                onClick={() => handleEpisodeClick(episode.episodeId)}
                 className="w-full text-left p-4 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-purple-300 dark:hover:border-purple-700 hover:shadow-md transition-all"
-                data-testid={`episode-item-${episode.episode_id}`}
+                data-testid={`episode-item-${episode.episodeId}`}
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1">
                       <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                        Episode {episode.episode_number}
+                        Episode {episode.episodeNumber}
                       </span>
                       <EpisodeStatusBadge status={episode.status} />
                     </div>
                     <h3 className="font-medium text-sm mb-1 truncate text-slate-900 dark:text-white">
-                      {episode.title || `Episode ${episode.episode_number}`}
+                      {episode.title || `Episode ${episode.episodeNumber}`}
                     </h3>
                     <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
                       <span className="flex items-center gap-1">
                         <Clock className="w-3 h-3" />
-                        {formatDuration(episode.duration_seconds)}
+                        {formatDuration(episode.audioDurationSeconds)}
                       </span>
                       <span className="flex items-center gap-1">
                         <Calendar className="w-3 h-3" />
-                        {new Date(episode.created_at).toLocaleDateString()}
+                        {new Date(episode.createdDate).toLocaleDateString()}
                       </span>
                     </div>
                   </div>

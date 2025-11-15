@@ -1,6 +1,9 @@
-import { List, Datagrid, TextField, ChipField, DateField, NumberField, EditButton, DeleteButton, BulkDeleteButton, BulkUpdateButton, SearchInput, SelectInput, FunctionField, useDataProvider, useRefresh, useNotify } from 'react-admin';
+import { List, Datagrid, TextField, ChipField, DateField, NumberField, BooleanField, EditButton, DeleteButton, BulkDeleteButton, BulkUpdateButton, SearchInput, SelectInput, FunctionField, useDataProvider, useRefresh, useNotify } from 'react-admin';
 import { Chip, Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions, Button } from '@mui/material';
 import { useState } from 'react';
+import { components } from '@/types/api/users.generated';
+
+type AdminUserSummary = components['schemas']['AdminUserSummary'];
 
 const userFilters = [
   <SearchInput source="q" alwaysOn key="search" />,
@@ -24,7 +27,7 @@ const UserBulkActionButtons = () => (
 );
 
 // Clickable status chip component
-const StatusField = ({ record }: any) => {
+const StatusField = ({ record }: { record: AdminUserSummary }) => {
   const dataProvider = useDataProvider();
   const refresh = useRefresh();
   const notify = useNotify();
@@ -90,7 +93,7 @@ const StatusField = ({ record }: any) => {
 };
 
 // Clickable role chip component
-const RoleField = ({ record }: any) => {
+const RoleField = ({ record }: { record: AdminUserSummary }) => {
   const dataProvider = useDataProvider();
   const refresh = useRefresh();
   const notify = useNotify();
@@ -156,15 +159,16 @@ const RoleField = ({ record }: any) => {
 };
 
 export const UserList = () => (
-  <List filters={userFilters} sort={{ field: 'created_at', order: 'DESC' }}>
+  <List filters={userFilters} sort={{ field: 'createdAt', order: 'DESC' }}>
     <Datagrid rowClick="edit" bulkActionButtons={<UserBulkActionButtons />}>
       <TextField source="email" />
       <TextField source="name" />
-      <FunctionField label="Role" render={(record: any) => <RoleField record={record} />} />
-      <FunctionField label="Status" render={(record: any) => <StatusField record={record} />} />
-      <NumberField source="podcast_count" label="Podcasts" />
-      <DateField source="created_at" />
-      <DateField source="last_login_at" label="Last Login" showTime />
+      <FunctionField label="Role" render={(record: AdminUserSummary) => <RoleField record={record} />} />
+      <FunctionField label="Status" render={(record: AdminUserSummary) => <StatusField record={record} />} />
+      <BooleanField source="isVerified" label="Verified" />
+      <NumberField source="podcastCount" label="Podcasts" />
+      <DateField source="createdAt" label="Created" />
+      <DateField source="lastLoginAt" label="Last Login" showTime />
       <EditButton />
       <DeleteButton />
     </Datagrid>

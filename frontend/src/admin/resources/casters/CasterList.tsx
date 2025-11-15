@@ -1,3 +1,8 @@
+/**
+ * ✅ UPDATED: Using camelCase field names from OpenAPI contract
+ * Contract: api-contracts/v1/casters-api.yaml
+ */
+
 import { List, Datagrid, TextField, ImageField, ChipField, EditButton, DeleteButton, SearchInput, SelectInput, BooleanField } from 'react-admin';
 import { VoicePreviewField } from './VoicePreviewField';
 
@@ -7,20 +12,20 @@ const casterFilters = [
     { id: 'host', name: 'Host' },
     { id: 'guest', name: 'Guest' },
   ]} key="role" />,
-  <SelectInput source="is_active" choices={[
+  <SelectInput source="isActive" choices={[
     { id: true, name: 'Active' },
     { id: false, name: 'Inactive' },
-  ]} key="is_active" />,
+  ]} key="isActive" />,
 ];
 
 export const CasterList = () => (
-  <List filters={casterFilters} sort={{ field: 'caster_name', order: 'ASC' }}>
+  <List filters={casterFilters} sort={{ field: 'casterName', order: 'ASC' }}>
     <Datagrid rowClick="edit">
-      <TextField source="caster_name" label="Name" />
-      <TextField source="voice_filename" label="Voice File" />
+      <TextField source="casterName" label="Name" />
+      <TextField source="voiceFilename" label="Voice File" />
       <ChipField source="role" />
-      <BooleanField source="is_active" label="Active" />
-      <VoicePreviewField source="voice_filename" label="Voice Preview" />
+      <BooleanField source="isActive" label="Active" />
+      <VoicePreviewField source="voiceFilename" label="Voice Preview" />
       <EditButton />
       <DeleteButton />
     </Datagrid>
