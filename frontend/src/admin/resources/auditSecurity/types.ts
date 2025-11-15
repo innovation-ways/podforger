@@ -2,6 +2,10 @@
  * TypeScript types for Audit & Security components
  */
 
+import type { components } from '@/types/api/auth.generated';
+
+type UserResponse = components['schemas']['UserResponse'];
+
 // Enums
 export type ActionType =
   | 'create' | 'update' | 'delete' | 'view' | 'list'
@@ -24,25 +28,20 @@ export type SecurityEventType =
 
 export type SecuritySeverity = 'low' | 'medium' | 'high' | 'critical';
 
-// User info interface
-export interface AuditLogUser {
-  id: number;
-  email: string;
-  first_name: string | null;
-  last_name: string | null;
-}
+// User info type (from generated auth types)
+export type AuditLogUser = Pick<UserResponse, 'id' | 'email' | 'firstName' | 'lastName'>;
 
 // Audit Log interface
 export interface AuditLog {
   id: number;
   user: AuditLogUser | null;
-  action_type: ActionType;
-  resource_type: ResourceType;
-  resource_id: number | null;
+  actionType: ActionType;
+  resourceType: ResourceType;
+  resourceId: number | null;
   details: Record<string, any>;
-  ip_address: string | null;
-  user_agent: string | null;
-  created_at: string;
+  ipAddress: string | null;
+  userAgent: string | null;
+  createdAt: string;
 }
 
 // Audit Log list response
@@ -50,23 +49,23 @@ export interface AuditLogListResponse {
   data: AuditLog[];
   total: number;
   page: number;
-  page_size: number;
-  total_pages: number;
+  pageSize: number;
+  totalPages: number;
 }
 
 // Security Event interface
 export interface SecurityEvent {
   id: number;
-  event_type: SecurityEventType;
+  eventType: SecurityEventType;
   severity: SecuritySeverity;
   user: AuditLogUser | null;
-  ip_address: string | null;
-  user_agent: string | null;
+  ipAddress: string | null;
+  userAgent: string | null;
   details: Record<string, any>;
   resolved: boolean;
-  resolved_by: AuditLogUser | null;
-  resolved_at: string | null;
-  created_at: string;
+  resolvedBy: AuditLogUser | null;
+  resolvedAt: string | null;
+  createdAt: string;
 }
 
 // Security Event list response
@@ -74,8 +73,8 @@ export interface SecurityEventListResponse {
   data: SecurityEvent[];
   total: number;
   page: number;
-  page_size: number;
-  total_pages: number;
+  pageSize: number;
+  totalPages: number;
 }
 
 // Component prop types

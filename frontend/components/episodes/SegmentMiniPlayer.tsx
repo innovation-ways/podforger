@@ -63,7 +63,7 @@ export function SegmentMiniPlayer({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -10 }}
       className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg shadow-lg p-3"
-      data-testid={`segment-mini-player-${segment.episode_segment_id}`}
+      data-testid={`segment-mini-player-${segment.segmentId}`}
     >
       <div className="flex items-center gap-3">
         {/* Play/Pause Button */}

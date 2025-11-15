@@ -79,7 +79,7 @@ export function CasterCard({ caster, isSelected, onToggle }: CasterCardProps) {
               {caster.avatarUrl ? (
                 <img
                   src={caster.avatarUrl}
-                  alt={caster.name}
+                  alt={caster.casterName || caster.name || ''}
                   className="w-full h-full object-cover"
                 />
               ) : (
@@ -91,11 +91,11 @@ export function CasterCard({ caster, isSelected, onToggle }: CasterCardProps) {
           {/* Name and bio */}
           <div className="flex-1 min-w-0 pr-6">
             <h4 className="font-semibold text-sm text-slate-900 dark:text-white mb-1">
-              {caster.name}
+              {caster.casterName || caster.name}
             </h4>
-            {caster.bio && (
+            {(caster.casterBio || caster.bio) && (
               <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2">
-                {caster.bio}
+                {caster.casterBio || caster.bio}
               </p>
             )}
           </div>
