@@ -4,6 +4,7 @@ Unit tests for Classification Job Service.
 Tests batch classification job management and metrics tracking.
 """
 
+from datetime import datetime
 from unittest.mock import AsyncMock, Mock
 
 import pytest
