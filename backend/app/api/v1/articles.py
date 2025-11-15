@@ -27,7 +27,11 @@ router = APIRouter(prefix="/api/v1/articles", tags=["articles"])
     description="Count articles that haven't been classified for a specific podcast.",
 )
 async def get_unclassified_count(
-    podcast_id: int = Query(..., description="Podcast ID to check unclassified articles for"),
+    podcast_id: int = Query(
+        ...,
+        alias="podcastId",
+        description="Podcast ID to check unclassified articles for"
+    ),
     session: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> dict[str, int]:
@@ -38,7 +42,7 @@ async def get_unclassified_count(
     that don't have a classification entry for this podcast_id.
 
     Args:
-        podcast_id: Podcast ID to check
+        podcast_id: Podcast ID to check (accepts 'podcastId' or 'podcast_id' in query)
         session: Database session
         current_user: Current authenticated user
 
