@@ -7,7 +7,7 @@ Request/response models for cover images, voice samples, segments, and sharing.
 from datetime import datetime
 from typing import List, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 # ========== Cover Image Schemas ==========
@@ -15,21 +15,38 @@ from pydantic import BaseModel, Field
 class CoverImageUploadRequest(BaseModel):
     """Request schema for cover image upload with optional crop"""
 
-    crop_x: Optional[int] = Field(None, description="X coordinate of crop area (pixels)")
-    crop_y: Optional[int] = Field(None, description="Y coordinate of crop area (pixels)")
-    crop_width: Optional[int] = Field(None, description="Width of crop area (pixels)")
-    crop_height: Optional[int] = Field(None, description="Height of crop area (pixels)")
+    crop_x: Optional[int] = Field(
+        None,
+        alias="cropX",
+        description="X coordinate of crop area (pixels)"
+    )
+    crop_y: Optional[int] = Field(
+        None,
+        alias="cropY",
+        description="Y coordinate of crop area (pixels)"
+    )
+    crop_width: Optional[int] = Field(
+        None,
+        alias="cropWidth",
+        description="Width of crop area (pixels)"
+    )
+    crop_height: Optional[int] = Field(
+        None,
+        alias="cropHeight",
+        description="Height of crop area (pixels)"
+    )
 
-    model_config = {
-        "json_schema_extra": {
+    model_config = ConfigDict(
+        populate_by_name=True,
+        json_schema_extra={
             "example": {
-                "crop_x": 100,
-                "crop_y": 100,
-                "crop_width": 800,
-                "crop_height": 800
+                "cropX": 100,
+                "cropY": 100,
+                "cropWidth": 800,
+                "cropHeight": 800
             }
         }
-    }
+    )
 
 
 # ========== Podcast Schemas ==========
@@ -37,17 +54,26 @@ class CoverImageUploadRequest(BaseModel):
 class PodcastScheduleUpdate(BaseModel):
     """Publication schedule configuration"""
 
-    time_of_day: Optional[str] = Field(None, description="Time in HH:MM format")
-    day_of_week: Optional[str] = Field(None, description="Day of week (monday-sunday)")
+    time_of_day: Optional[str] = Field(
+        None,
+        alias="timeOfDay",
+        description="Time in HH:MM format"
+    )
+    day_of_week: Optional[str] = Field(
+        None,
+        alias="dayOfWeek",
+        description="Day of week (monday-sunday)"
+    )
 
-    model_config = {
-        "json_schema_extra": {
+    model_config = ConfigDict(
+        populate_by_name=True,
+        json_schema_extra={
             "example": {
-                "day_of_week": "monday",
-                "time_of_day": "09:00"
+                "dayOfWeek": "monday",
+                "timeOfDay": "09:00"
             }
         }
-    }
+    )
 
 
 class PodcastUpdateRequest(BaseModel):
@@ -55,79 +81,110 @@ class PodcastUpdateRequest(BaseModel):
 
     title: Optional[str] = Field(None, max_length=200)
     description: Optional[str] = None
-    episode_frequency: Optional[str] = Field(None, description="daily, weekly, or manual")
-    publication_schedule: Optional[dict] = None
-    content_area_ids: Optional[List[int]] = Field(None, max_length=5, description="Max 5 content areas")
+    episode_frequency: Optional[str] = Field(
+        None,
+        alias="episodeFrequency",
+        description="daily, weekly, or manual"
+    )
+    publication_schedule: Optional[dict] = Field(
+        None,
+        alias="publicationSchedule"
+    )
+    content_area_ids: Optional[List[int]] = Field(
+        None,
+        alias="contentAreaIds",
+        max_length=5,
+        description="Max 5 content areas"
+    )
 
-    model_config = {
-        "json_schema_extra": {
+    model_config = ConfigDict(
+        populate_by_name=True,
+        json_schema_extra={
             "example": {
                 "title": "Updated Podcast Title",
-                "episode_frequency": "weekly",
-                "publication_schedule": {"day_of_week": "monday", "time_of_day": "09:00"},
-                "content_area_ids": [1, 2, 3]
+                "episodeFrequency": "weekly",
+                "publicationSchedule": {"dayOfWeek": "monday", "timeOfDay": "09:00"},
+                "contentAreaIds": [1, 2, 3]
             }
         }
-    }
+    )
 
 
 class CasterResponse(BaseModel):
     """Caster response for enhanced detail"""
 
-    caster_id: int
-    caster_name: str
+    caster_id: int = Field(..., serialization_alias="casterId")
+    caster_name: str = Field(..., serialization_alias="casterName")
     role: str
-    language_code: str
+    language_code: str = Field(..., serialization_alias="languageCode")
 
-    model_config = {"from_attributes": True}
+    model_config = ConfigDict(from_attributes=True)
 
 
 class ContentAreaResponse(BaseModel):
     """Content area response"""
 
-    area_id: int
-    area_name: str
-    area_description: Optional[str]
+    area_id: int = Field(..., serialization_alias="areaId")
+    area_name: str = Field(..., serialization_alias="areaName")
+    area_description: Optional[str] = Field(
+        None,
+        serialization_alias="areaDescription"
+    )
 
-    model_config = {"from_attributes": True}
+    model_config = ConfigDict(from_attributes=True)
 
 
 class PodcastStatsResponse(BaseModel):
     """Podcast statistics"""
 
-    episode_count: int
-    last_episode_date: Optional[datetime]
-    total_duration_minutes: int
+    episode_count: int = Field(..., serialization_alias="episodeCount")
+    last_episode_date: Optional[datetime] = Field(
+        None,
+        serialization_alias="lastEpisodeDate"
+    )
+    total_duration_minutes: int = Field(
+        ...,
+        serialization_alias="totalDurationMinutes"
+    )
+
+    model_config = ConfigDict(from_attributes=True)
 
 
 class EnhancedPodcastDetailResponse(BaseModel):
     """Enhanced podcast detail with eager-loaded data (F058)"""
 
-    podcast_id: int
+    podcast_id: int = Field(..., serialization_alias="podcastId")
     title: str
     description: Optional[str]
-    language_code: str
-    episode_frequency: str
-    publication_schedule: Optional[dict]
+    language_code: str = Field(..., serialization_alias="languageCode")
+    episode_frequency: str = Field(..., serialization_alias="episodeFrequency")
+    publication_schedule: Optional[dict] = Field(
+        None,
+        serialization_alias="publicationSchedule"
+    )
     casters: List[CasterResponse]
-    content_areas: List[ContentAreaResponse]
+    content_areas: List[ContentAreaResponse] = Field(
+        ...,
+        serialization_alias="contentAreas"
+    )
     stats: PodcastStatsResponse
 
-    model_config = {
-        "json_schema_extra": {
+    model_config = ConfigDict(
+        from_attributes=True,
+        json_schema_extra={
             "example": {
-                "podcast_id": 1,
+                "podcastId": 1,
                 "title": "Tech News Daily",
                 "description": "Daily tech news podcast",
-                "language_code": "en",
-                "episode_frequency": "daily",
-                "publication_schedule": {"time_of_day": "09:00"},
-                "casters": [{"caster_id": 1, "caster_name": "Alex", "role": "host", "language_code": "en"}],
-                "content_areas": [{"area_id": 1, "area_name": "Technology", "area_description": "Tech news"}],
-                "stats": {"episode_count": 10, "last_episode_date": "2025-11-12T00:00:00Z", "total_duration_minutes": 150}
+                "languageCode": "en",
+                "episodeFrequency": "daily",
+                "publicationSchedule": {"timeOfDay": "09:00"},
+                "casters": [{"casterId": 1, "casterName": "Alex", "role": "host", "languageCode": "en"}],
+                "contentAreas": [{"areaId": 1, "areaName": "Technology", "areaDescription": "Tech news"}],
+                "stats": {"episodeCount": 10, "lastEpisodeDate": "2025-11-12T00:00:00Z", "totalDurationMinutes": 150}
             }
         }
-    }
+    )
 
 
 # ========== Episode Schemas ==========
@@ -135,25 +192,32 @@ class EnhancedPodcastDetailResponse(BaseModel):
 class SegmentResponse(BaseModel):
     """Episode segment response"""
 
-    segment_id: int
-    segment_order: int
-    segment_type: str
-    script_text: str
-    audio_file_path: Optional[str]
-    audio_duration_seconds: Optional[int]
+    segment_id: int = Field(..., serialization_alias="segmentId")
+    segment_order: int = Field(..., serialization_alias="segmentOrder")
+    segment_type: str = Field(..., serialization_alias="segmentType")
+    script_text: str = Field(..., serialization_alias="scriptText")
+    audio_file_path: Optional[str] = Field(
+        None,
+        serialization_alias="audioFilePath"
+    )
+    audio_duration_seconds: Optional[int] = Field(
+        None,
+        serialization_alias="audioDurationSeconds"
+    )
 
-    model_config = {
-        "json_schema_extra": {
+    model_config = ConfigDict(
+        from_attributes=True,
+        json_schema_extra={
             "example": {
-                "segment_id": 1,
-                "segment_order": 1,
-                "segment_type": "intro",
-                "script_text": "Welcome to Tech News Daily...",
-                "audio_file_path": "/audio/segments/intro_123.mp3",
-                "audio_duration_seconds": 30
+                "segmentId": 1,
+                "segmentOrder": 1,
+                "segmentType": "intro",
+                "scriptText": "Welcome to Tech News Daily...",
+                "audioFilePath": "/audio/segments/intro_123.mp3",
+                "audioDurationSeconds": 30
             }
         }
-    }
+    )
 
 
 class EpisodeMetadataUpdateRequest(BaseModel):
@@ -162,27 +226,33 @@ class EpisodeMetadataUpdateRequest(BaseModel):
     title: Optional[str] = Field(None, max_length=200)
     description: Optional[str] = None
 
-    model_config = {
-        "json_schema_extra": {
+    model_config = ConfigDict(
+        populate_by_name=True,
+        json_schema_extra={
             "example": {
                 "title": "Updated Episode Title",
                 "description": "Updated episode description"
             }
         }
-    }
+    )
 
 
 class EpisodeShareResponse(BaseModel):
     """Response for episode share token generation"""
 
     token: str = Field(..., description="JWT share token")
-    expires_hours: int = Field(..., description="Token expiry in hours")
+    expires_hours: int = Field(
+        ...,
+        serialization_alias="expiresHours",
+        description="Token expiry in hours"
+    )
 
-    model_config = {
-        "json_schema_extra": {
+    model_config = ConfigDict(
+        from_attributes=True,
+        json_schema_extra={
             "example": {
                 "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-                "expires_hours": 72
+                "expiresHours": 72
             }
         }
-    }
+    )
