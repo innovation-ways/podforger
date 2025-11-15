@@ -3,6 +3,10 @@
  * TypeScript type definitions for episode management module
  */
 
+import type { components } from '@/src/types/api/topics.generated';
+
+type TopicResponse = components['schemas']['TopicResponse'];
+
 export type EpisodeStatus =
   | 'pending'
   | 'generating_content'
@@ -52,19 +56,20 @@ export interface EpisodeSegment {
 }
 
 export interface ResearchSource {
-  source_id: number;
+  sourceId: number;
   url: string;
   title: string;
   description: string;
-  retrieved_at: string;
+  retrievedAt: string;
 }
 
-export interface EpisodeTopic {
-  topic_id: number;
-  title: string;
-  description: string;
-  is_manual: boolean;
-  research_sources: ResearchSource[];
+/**
+ * Episode topic with research sources
+ * Extends TopicResponse from Topics API with episode-specific research sources
+ * Note: research_sources field comes from Episode Details API, not Topics API
+ */
+export interface EpisodeTopic extends TopicResponse {
+  researchSources: ResearchSource[];
 }
 
 export interface SourceArticle {
