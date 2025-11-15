@@ -52,3 +52,30 @@ export const EPISODE_ENDPOINTS = {
   DOWNLOAD: (episodeId: number) => `/episodes/${episodeId}/download`,
   STATISTICS: (episodeId: number) => `/episodes/${episodeId}/statistics`,
 } as const;
+
+export const PODCAST_SCHEDULE_ENDPOINTS = {
+  // Podcast-level schedules (user-facing)
+  LIST: (podcastId: number) => `/api/v1/podcasts/${podcastId}/schedules`,
+  CREATE: (podcastId: number) => `/api/v1/podcasts/${podcastId}/schedules`,
+  DETAIL: (podcastId: number, scheduleId: number) =>
+    `/api/v1/podcasts/${podcastId}/schedules/${scheduleId}`,
+  UPDATE: (podcastId: number, scheduleId: number) =>
+    `/api/v1/podcasts/${podcastId}/schedules/${scheduleId}`,
+  DELETE: (podcastId: number, scheduleId: number) =>
+    `/api/v1/podcasts/${podcastId}/schedules/${scheduleId}`,
+  ACTIVATE: (podcastId: number, scheduleId: number) =>
+    `/api/v1/podcasts/${podcastId}/schedules/${scheduleId}/activate`,
+  DEACTIVATE: (podcastId: number, scheduleId: number) =>
+    `/api/v1/podcasts/${podcastId}/schedules/${scheduleId}/deactivate`,
+} as const;
+
+export const ADMIN_SCHEDULE_ENDPOINTS = {
+  // Admin system schedules
+  LIST: '/api/v1/admin/schedules',
+  CREATE: '/api/v1/admin/schedules',
+  DETAIL: (scheduleId: number) => `/api/v1/admin/schedules/${scheduleId}`,
+  UPDATE: (scheduleId: number) => `/api/v1/admin/schedules/${scheduleId}`,
+  DELETE: (scheduleId: number) => `/api/v1/admin/schedules/${scheduleId}`,
+  ACTIVATE: (scheduleId: number) => `/api/v1/admin/schedules/${scheduleId}/activate`,
+  DEACTIVATE: (scheduleId: number) => `/api/v1/admin/schedules/${scheduleId}/deactivate`,
+} as const;

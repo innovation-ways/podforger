@@ -24,8 +24,8 @@ import { Input } from '@/components/ui/input';
 
 export interface ScheduleValue {
   frequency: 'daily' | 'weekly' | 'monthly' | 'manual';
-  day_of_week: number | null; // 0 = Monday, 6 = Sunday
-  time_of_day: string | null; // HH:MM format
+  dayOfWeek: number | null; // 0 = Monday, 6 = Sunday
+  timeOfDay: string | null; // HH:MM format
 }
 
 interface ScheduleSelectorProps {
@@ -48,21 +48,21 @@ export function ScheduleSelector({ value, onChange, disabled = false }: Schedule
   const handleFrequencyChange = (newFrequency: ScheduleValue['frequency']) => {
     const updates: ScheduleValue = {
       frequency: newFrequency,
-      day_of_week: value.day_of_week,
-      time_of_day: value.time_of_day,
+      dayOfWeek: value.dayOfWeek,
+      timeOfDay: value.timeOfDay,
     };
 
     // Set defaults based on frequency
     if (newFrequency === 'weekly') {
-      updates.day_of_week = value.day_of_week ?? 0; // Default to Monday
-      updates.time_of_day = value.time_of_day ?? '09:00';
+      updates.dayOfWeek = value.dayOfWeek ?? 0; // Default to Monday
+      updates.timeOfDay = value.timeOfDay ?? '09:00';
     } else if (newFrequency === 'manual') {
-      updates.day_of_week = null;
-      updates.time_of_day = null;
+      updates.dayOfWeek = null;
+      updates.timeOfDay = null;
     } else {
       // daily or monthly
-      updates.day_of_week = null;
-      updates.time_of_day = value.time_of_day ?? '09:00';
+      updates.dayOfWeek = null;
+      updates.timeOfDay = value.timeOfDay ?? '09:00';
     }
 
     onChange(updates);
@@ -71,14 +71,14 @@ export function ScheduleSelector({ value, onChange, disabled = false }: Schedule
   const handleDayChange = (dayValue: string) => {
     onChange({
       ...value,
-      day_of_week: parseInt(dayValue, 10),
+      dayOfWeek: parseInt(dayValue, 10),
     });
   };
 
   const handleTimeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     onChange({
       ...value,
-      time_of_day: e.target.value,
+      timeOfDay: e.target.value,
     });
   };
 
@@ -112,13 +112,13 @@ export function ScheduleSelector({ value, onChange, disabled = false }: Schedule
       {/* Day of Week (shown only for weekly) */}
       {showDaySelector && (
         <div className="space-y-2">
-          <Label htmlFor="day_of_week">Day of Week</Label>
+          <Label htmlFor="dayOfWeek">Day of Week</Label>
           <Select
-            value={value.day_of_week?.toString() ?? '0'}
+            value={value.dayOfWeek?.toString() ?? '0'}
             onValueChange={handleDayChange}
             disabled={disabled}
           >
-            <SelectTrigger id="day_of_week" aria-label="Day of Week">
+            <SelectTrigger id="dayOfWeek" aria-label="Day of Week">
               <SelectValue placeholder="Select day" />
             </SelectTrigger>
             <SelectContent>
@@ -138,11 +138,11 @@ export function ScheduleSelector({ value, onChange, disabled = false }: Schedule
       {/* Time of Day (shown for daily/weekly/monthly) */}
       {showTimeSelector && (
         <div className="space-y-2">
-          <Label htmlFor="time_of_day">Time of Day</Label>
+          <Label htmlFor="timeOfDay">Time of Day</Label>
           <Input
-            id="time_of_day"
+            id="timeOfDay"
             type="time"
-            value={value.time_of_day ?? '09:00'}
+            value={value.timeOfDay ?? '09:00'}
             onChange={handleTimeChange}
             disabled={disabled}
             aria-label="Time of Day"
@@ -165,12 +165,12 @@ export function ScheduleSelector({ value, onChange, disabled = false }: Schedule
         </p>
         <p className="text-sm text-blue-800 dark:text-blue-200 mt-1">
           {value.frequency === 'manual' && 'Episodes will be generated manually'}
-          {value.frequency === 'daily' && `Episodes will be generated daily at ${value.time_of_day}`}
+          {value.frequency === 'daily' && `Episodes will be generated daily at ${value.timeOfDay}`}
           {value.frequency === 'weekly' &&
-            value.day_of_week !== null &&
-            `Episodes will be generated every ${DAYS_OF_WEEK[value.day_of_week].label} at ${value.time_of_day}`}
+            value.dayOfWeek !== null &&
+            `Episodes will be generated every ${DAYS_OF_WEEK[value.dayOfWeek].label} at ${value.timeOfDay}`}
           {value.frequency === 'monthly' &&
-            `Episodes will be generated on the 1st of each month at ${value.time_of_day}`}
+            `Episodes will be generated on the 1st of each month at ${value.timeOfDay}`}
         </p>
       </div>
     </div>

@@ -42,48 +42,46 @@ export interface TaskRetryRequest {
 }
 
 export interface ScheduledTask {
-  id: number;
-  task_type: string;
-  cron_expression: string;
-  payload: Record<string, any>;
-  is_active: boolean;
+  scheduleId: number;
+  taskType: string;
+  cronExpression: string;
+  payloadTemplate: Record<string, any>;
+  isActive: boolean;
   description?: string;
-  next_run_at?: string;
-  last_run_at?: string;
-  run_count: number;
-  last_task_id?: number;
-  created_date: string;
-  updated_date: string;
+  nextRun?: string;
+  lastRun?: string;
+  runCount: number;
+  lastTaskId?: number;
+  createdAt: string;
 }
 
 export interface ScheduledTaskListResponse {
   data: ScheduledTask[];
   total: number;
   page: number;
-  page_size: number;
+  pageSize: number;
 }
 
 export interface ScheduledTaskCreateRequest {
-  task_type: string;
-  cron_expression: string;
-  payload: Record<string, any>;
-  is_active: boolean;
+  taskType: string;
+  payloadTemplate: Record<string, any>;
+  cronExpression: string;
   description?: string;
+  isActive?: boolean;
 }
 
 export interface ScheduledTaskUpdateRequest {
-  task_type: string;
-  cron_expression: string;
-  payload: Record<string, any>;
-  is_active: boolean;
+  cronExpression?: string;
   description?: string;
+  payloadTemplate?: Record<string, any>;
+  // Note: taskType and isActive removed - use activate/deactivate endpoints
 }
 
 export interface ScheduledTaskTestExecuteResponse {
   success: boolean;
-  queued_task_id: number;
+  queuedTaskId: number;
   message: string;
-  task_type: string;
+  taskType: string;
   payload: Record<string, any>;
 }
 
@@ -94,7 +92,7 @@ export interface TaskQueueFilterValues {
 }
 
 export interface ScheduledTaskFilterValues {
-  is_active?: boolean;
+  isActive?: boolean;
 }
 
 // Status badge color mapping
