@@ -12,34 +12,38 @@ from decimal import Decimal
 class EpisodeGenerateRequest(BaseModel):
     """Schema for episode generation request."""
 
-    podcast_id: int = Field(..., description="Podcast ID")
+    podcast_id: int = Field(..., alias="podcastId", description="Podcast ID")
     date: date_type = Field(..., description="Episode date (YYYY-MM-DD)")
+
+    model_config = ConfigDict(populate_by_name=True)
 
 
 class EpisodeRegenerateRequest(BaseModel):
     """Schema for episode regeneration request."""
 
-    regenerate_topics: bool = Field(False, description="Regenerate topics")
-    regenerate_scripts: bool = Field(True, description="Regenerate scripts")
-    regenerate_audio: bool = Field(False, description="Regenerate audio")
+    regenerate_topics: bool = Field(False, alias="regenerateTopics", description="Regenerate topics")
+    regenerate_scripts: bool = Field(True, alias="regenerateScripts", description="Regenerate scripts")
+    regenerate_audio: bool = Field(False, alias="regenerateAudio", description="Regenerate audio")
+
+    model_config = ConfigDict(populate_by_name=True)
 
 
 class EpisodeResponse(BaseModel):
     """Schema for episode response."""
 
-    episode_id: int
-    podcast_id: int
+    episode_id: int = Field(..., serialization_alias="episodeId")
+    podcast_id: int = Field(..., serialization_alias="podcastId")
     title: str
     description: Optional[str]
     date: date_type
     status: str
-    duration_seconds: Optional[int]
-    audio_file_path: Optional[str]
-    script_generated_at: Optional[datetime]
-    audio_generated_at: Optional[datetime]
-    error_message: Optional[str]
-    created_at: datetime
-    updated_at: datetime
+    duration_seconds: Optional[int] = Field(None, serialization_alias="durationSeconds")
+    audio_file_path: Optional[str] = Field(None, serialization_alias="audioFilePath")
+    script_generated_at: Optional[datetime] = Field(None, serialization_alias="scriptGeneratedAt")
+    audio_generated_at: Optional[datetime] = Field(None, serialization_alias="audioGeneratedAt")
+    error_message: Optional[str] = Field(None, serialization_alias="errorMessage")
+    created_at: datetime = Field(..., serialization_alias="createdAt")
+    updated_at: datetime = Field(..., serialization_alias="updatedAt")
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -47,20 +51,20 @@ class EpisodeResponse(BaseModel):
 class EpisodeSegmentResponse(BaseModel):
     """Schema for episode segment response."""
 
-    segment_id: int
-    episode_id: int
-    topic_id: Optional[int]
-    segment_type: str
-    segment_order: int
-    script_text: Optional[str]
-    participating_casters: List[int]
-    audio_file_path: Optional[str]
-    duration_seconds: Optional[int]
+    segment_id: int = Field(..., serialization_alias="segmentId")
+    episode_id: int = Field(..., serialization_alias="episodeId")
+    topic_id: Optional[int] = Field(None, serialization_alias="topicId")
+    segment_type: str = Field(..., serialization_alias="segmentType")
+    segment_order: int = Field(..., serialization_alias="segmentOrder")
+    script_text: Optional[str] = Field(None, serialization_alias="scriptText")
+    participating_casters: List[int] = Field(..., serialization_alias="participatingCasters")
+    audio_file_path: Optional[str] = Field(None, serialization_alias="audioFilePath")
+    duration_seconds: Optional[int] = Field(None, serialization_alias="durationSeconds")
     status: str
-    llm_config_id: Optional[int]
-    llm_cost: Optional[Decimal]
-    created_at: datetime
-    updated_at: datetime
+    llm_config_id: Optional[int] = Field(None, serialization_alias="llmConfigId")
+    llm_cost: Optional[Decimal] = Field(None, serialization_alias="llmCost")
+    created_at: datetime = Field(..., serialization_alias="createdAt")
+    updated_at: datetime = Field(..., serialization_alias="updatedAt")
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -70,17 +74,17 @@ class EpisodeSegmentResponse(BaseModel):
 class EpisodeListItem(BaseModel):
     """Episode item in list view."""
 
-    episode_id: int
-    podcast_id: int
-    episode_number: int
+    episode_id: int = Field(..., serialization_alias="episodeId")
+    podcast_id: int = Field(..., serialization_alias="podcastId")
+    episode_number: int = Field(..., serialization_alias="episodeNumber")
     title: Optional[str] = None
     description: Optional[str] = None
     status: str
-    audio_file_path: Optional[str] = None
-    audio_duration_seconds: Optional[int] = None
-    total_cost_usd: float
-    created_date: Optional[str] = None
-    completed_date: Optional[str] = None
+    audio_file_path: Optional[str] = Field(None, serialization_alias="audioFilePath")
+    audio_duration_seconds: Optional[int] = Field(None, serialization_alias="audioDurationSeconds")
+    total_cost_usd: float = Field(..., serialization_alias="totalCostUsd")
+    created_date: Optional[str] = Field(None, serialization_alias="createdDate")
+    completed_date: Optional[str] = Field(None, serialization_alias="completedDate")
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -90,7 +94,7 @@ class EpisodeListResponse(BaseModel):
 
     total: int
     page: int
-    per_page: int
+    per_page: int = Field(..., serialization_alias="perPage")
     items: List[EpisodeListItem]
 
     model_config = ConfigDict(from_attributes=True)
@@ -99,8 +103,8 @@ class EpisodeListResponse(BaseModel):
 class EpisodeArticleResponse(BaseModel):
     """Episode article association information."""
 
-    article_id: int
-    assigned_date: Optional[str] = None
+    article_id: int = Field(..., serialization_alias="articleId")
+    assigned_date: Optional[str] = Field(None, serialization_alias="assignedDate")
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -108,21 +112,21 @@ class EpisodeArticleResponse(BaseModel):
 class EpisodeDetailResponse(BaseModel):
     """Detailed episode information with relationships."""
 
-    episode_id: int
-    podcast_id: int
-    podcast_title: Optional[str] = None
-    episode_number: int
+    episode_id: int = Field(..., serialization_alias="episodeId")
+    podcast_id: int = Field(..., serialization_alias="podcastId")
+    podcast_title: Optional[str] = Field(None, serialization_alias="podcastTitle")
+    episode_number: int = Field(..., serialization_alias="episodeNumber")
     title: Optional[str] = None
     description: Optional[str] = None
     status: str
-    script_content: Optional[str] = None
-    audio_file_path: Optional[str] = None
-    audio_duration_seconds: Optional[int] = None
-    audio_file_size_bytes: Optional[int] = None
-    total_cost_usd: float
-    created_date: Optional[str] = None
-    completed_date: Optional[str] = None
-    published_date: Optional[str] = None
+    script_content: Optional[str] = Field(None, serialization_alias="scriptContent")
+    audio_file_path: Optional[str] = Field(None, serialization_alias="audioFilePath")
+    audio_duration_seconds: Optional[int] = Field(None, serialization_alias="audioDurationSeconds")
+    audio_file_size_bytes: Optional[int] = Field(None, serialization_alias="audioFileSizeBytes")
+    total_cost_usd: float = Field(..., serialization_alias="totalCostUsd")
+    created_date: Optional[str] = Field(None, serialization_alias="createdDate")
+    completed_date: Optional[str] = Field(None, serialization_alias="completedDate")
+    published_date: Optional[str] = Field(None, serialization_alias="publishedDate")
     segments: List[EpisodeSegmentResponse]
     articles: List[EpisodeArticleResponse]
 
@@ -132,17 +136,17 @@ class EpisodeDetailResponse(BaseModel):
 class EpisodeGenerationRequest(BaseModel):
     """Request to trigger episode generation."""
 
-    podcast_id: int = Field(..., description="Podcast ID to generate episode for", example=1)
+    podcast_id: int = Field(..., alias="podcastId", description="Podcast ID to generate episode for", example=1)
 
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(populate_by_name=True)
 
 
 class EpisodeGenerationResponse(BaseModel):
     """Response from episode generation trigger."""
 
-    episode_id: int
-    podcast_id: int
-    episode_number: int
+    episode_id: int = Field(..., serialization_alias="episodeId")
+    podcast_id: int = Field(..., serialization_alias="podcastId")
+    episode_number: int = Field(..., serialization_alias="episodeNumber")
     status: str
 
     model_config = ConfigDict(from_attributes=True)
@@ -151,11 +155,11 @@ class EpisodeGenerationResponse(BaseModel):
 class EpisodeStatusResponse(BaseModel):
     """Episode generation status with progress."""
 
-    episode_id: int
+    episode_id: int = Field(..., serialization_alias="episodeId")
     status: str
-    total_segments: int
-    completed_segments: int
-    progress_percent: int
+    total_segments: int = Field(..., serialization_alias="totalSegments")
+    completed_segments: int = Field(..., serialization_alias="completedSegments")
+    progress_percent: int = Field(..., serialization_alias="progressPercent")
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -163,7 +167,7 @@ class EpisodeStatusResponse(BaseModel):
 class EpisodeRetryResponse(BaseModel):
     """Response from episode retry."""
 
-    episode_id: int
+    episode_id: int = Field(..., serialization_alias="episodeId")
     status: str
 
     model_config = ConfigDict(from_attributes=True)
@@ -172,9 +176,9 @@ class EpisodeRetryResponse(BaseModel):
 class EpisodeStatisticsResponse(BaseModel):
     """Episode statistics calculated from segments."""
 
-    total_segments: int
-    total_duration_seconds: int
-    total_cost_usd: float
+    total_segments: int = Field(..., serialization_alias="totalSegments")
+    total_duration_seconds: int = Field(..., serialization_alias="totalDurationSeconds")
+    total_cost_usd: float = Field(..., serialization_alias="totalCostUsd")
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -184,23 +188,23 @@ class EpisodeStatisticsResponse(BaseModel):
 class RecentEpisodeItem(BaseModel):
     """Episode item with podcast info and status mapping for recent episodes list."""
 
-    episode_id: int
-    podcast_id: int
-    podcast_title: str
-    podcast_cover_url: Optional[str] = None
-    episode_number: int
+    episode_id: int = Field(..., serialization_alias="episodeId")
+    podcast_id: int = Field(..., serialization_alias="podcastId")
+    podcast_title: str = Field(..., serialization_alias="podcastTitle")
+    podcast_cover_url: Optional[str] = Field(None, serialization_alias="podcastCoverUrl")
+    episode_number: int = Field(..., serialization_alias="episodeNumber")
     title: Optional[str] = None
     description: Optional[str] = None
     status: str
-    display_status: str
-    status_icon: Optional[str] = None
-    status_color: Optional[str] = None
-    audio_file_path: Optional[str] = None
-    audio_duration_seconds: Optional[int] = None
-    total_cost_usd: float
-    created_date: str
-    completed_date: Optional[str] = None
-    published_date: Optional[str] = None
+    display_status: str = Field(..., serialization_alias="displayStatus")
+    status_icon: Optional[str] = Field(None, serialization_alias="statusIcon")
+    status_color: Optional[str] = Field(None, serialization_alias="statusColor")
+    audio_file_path: Optional[str] = Field(None, serialization_alias="audioFilePath")
+    audio_duration_seconds: Optional[int] = Field(None, serialization_alias="audioDurationSeconds")
+    total_cost_usd: float = Field(..., serialization_alias="totalCostUsd")
+    created_date: str = Field(..., serialization_alias="createdDate")
+    completed_date: Optional[str] = Field(None, serialization_alias="completedDate")
+    published_date: Optional[str] = Field(None, serialization_alias="publishedDate")
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -219,7 +223,7 @@ class EpisodeFilteredListResponse(BaseModel):
 
     total: int
     page: int
-    per_page: int
+    per_page: int = Field(..., serialization_alias="perPage")
     items: List[RecentEpisodeItem]  # Reuse same schema as recent episodes
 
     model_config = ConfigDict(from_attributes=True)
@@ -229,6 +233,6 @@ class PodcastCountResponse(BaseModel):
     """Podcast count response for empty state detection."""
 
     count: int
-    has_podcasts: bool
+    has_podcasts: bool = Field(..., serialization_alias="hasPodcasts")
 
     model_config = ConfigDict(from_attributes=True)
