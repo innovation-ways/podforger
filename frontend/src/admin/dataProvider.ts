@@ -77,8 +77,8 @@ export const dataProvider: DataProvider = {
     const query = {
       page: page,
       limit: perPage,
-      sort_field: convertSortField(resource, field),
-      sort_order: order,
+      sortField: convertSortField(resource, field),
+      sortOrder: order,
       ...params.filter,
     };
     const url = `${apiUrl}/admin/${resource}?${queryString.stringify(query)}`;
@@ -113,8 +113,8 @@ export const dataProvider: DataProvider = {
     const query = {
       page: page,
       limit: perPage,
-      sort_field: convertSortField(resource, field),
-      sort_order: order,
+      sortField: convertSortField(resource, field),
+      sortOrder: order,
       [params.target]: params.id,
       ...params.filter,
     };
