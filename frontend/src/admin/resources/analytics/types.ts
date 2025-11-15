@@ -1,9 +1,10 @@
 /**
  * TypeScript type definitions for Analytics dashboards.
  *
- * These types match the backend Pydantic schemas defined in:
- * backend/app/schemas/admin/analytics.py
+ * Re-exports generated types from the Admin API contract.
  */
+
+import { components } from '@/types/api/admin.generated';
 
 // ============================================================================
 // Date Range Filters
@@ -17,100 +18,24 @@ export interface DateRangeOption {
 }
 
 // ============================================================================
+// Re-export Generated Types from Admin API Contract
+// ============================================================================
+
 // LLM Costs Analytics Types
-// ============================================================================
+export type ProviderCostBreakdown = components['schemas']['ProviderCostBreakdown'];
+export type LLMCostsResponse = components['schemas']['LlmCostsResponse'];
 
-export interface ProviderCostBreakdown {
-  provider: string;
-  request_count: number;
-  total_input_tokens: number;
-  total_output_tokens: number;
-  total_tokens: number;
-  total_cost: string; // Decimal as string
-  average_cost_per_request: string; // Decimal as string
-}
-
-export interface LLMCostsResponse {
-  costs_by_provider: ProviderCostBreakdown[];
-  total_cost: string; // Decimal as string
-  total_requests: number;
-  total_tokens: number;
-  date_range: string;
-  period_start?: string; // ISO date string
-  period_end?: string; // ISO date string
-}
-
-// ============================================================================
 // Episode Statistics Types
-// ============================================================================
+export type EpisodeStatusCount = components['schemas']['EpisodeStatusCount'];
+export type EpisodeStatisticsResponse = components['schemas']['EpisodeStatisticsResponse'];
 
-export interface EpisodeStatusCount {
-  status: string;
-  count: number;
-  percentage: number;
-}
-
-export interface EpisodeStatisticsResponse {
-  total_episodes: number;
-  status_breakdown: EpisodeStatusCount[];
-  success_rate: number;
-  average_generation_time_minutes: number;
-  date_range: string;
-  period_start?: string;
-  period_end?: string;
-}
-
-// ============================================================================
 // RSS Health Monitoring Types
-// ============================================================================
+export type RSSSourceHealth = components['schemas']['RssSourceHealth'];
+export type RSSHealthResponse = components['schemas']['RssHealthResponse'];
 
-export interface RSSSourceHealth {
-  source_id: number;
-  source_name: string;
-  source_url: string;
-  is_stale: boolean;
-  last_fetch?: string; // ISO datetime string
-  total_fetch_jobs: number;
-  successful_fetches: number;
-  failed_fetches: number;
-  fetch_success_rate: number;
-  total_articles_fetched: number;
-  average_articles_per_fetch: number;
-}
-
-export interface RSSHealthResponse {
-  total_sources: number;
-  active_sources: number;
-  stale_sources: number;
-  overall_fetch_success_rate: number;
-  source_stats: RSSSourceHealth[];
-  date_range: string;
-  period_start?: string;
-  period_end?: string;
-}
-
-// ============================================================================
 // User Activity Analytics Types
-// ============================================================================
-
-export interface UserGrowthDataPoint {
-  date: string; // ISO date string
-  count: number;
-}
-
-export interface UserActivityResponse {
-  total_users: number;
-  active_users_today: number;
-  active_users_7days: number;
-  active_users_30days: number;
-  new_users_today: number;
-  new_users_7days: number;
-  new_users_30days: number;
-  user_growth_data: UserGrowthDataPoint[];
-  date_range: string;
-  period_start?: string;
-  period_end?: string;
-}
+export type UserGrowthDataPoint = components['schemas']['UserGrowthDataPoint'];
+export type UserActivityResponse = components['schemas']['UserActivityResponse'];
 
 // ============================================================================
 // Component Props Types
@@ -147,9 +72,9 @@ export interface MetricCardProps {
 // ============================================================================
 
 export interface AnalyticsQueryParams {
-  date_range?: DateRangeFilter;
-  start_date?: string;
-  end_date?: string;
+  dateRange?: DateRangeFilter;
+  startDate?: string;
+  endDate?: string;
   export?: 'csv';
 }
 
