@@ -13,6 +13,9 @@ import { Box, Typography, Alert } from '@mui/material';
 import { CasterSelector } from './components/CasterSelector';
 import { ContentAreaSelector } from './components/ContentAreaSelector';
 import { RSSSourceSelector } from './components/RSSSourceSelector';
+import { components } from '@/types/api/podcasts-core.generated';
+
+type PodcastCreateRequest = components['schemas']['PodcastCreateRequest'];
 
 /**
  * Custom toolbar for create form
@@ -28,14 +31,19 @@ const PodcastCreateToolbar = () => (
  */
 export const PodcastCreate: React.FC = () => {
   return (
-    <Create title="Create Podcast">
+    <Create
+      title="Create Podcast"
+      transform={(data: any) => {
+        // Transform to match API contract
+        console.log('Creating podcast with data:', data);
+        return data;
+      }}
+    >
       <SimpleForm
         toolbar={<PodcastCreateToolbar />}
         defaultValues={{
-          language: 'en',
+          languageCode: 'en',
           targetDurationMinutes: 15,
-          episodeFrequency: 'daily',
-          status: 'active',
         }}
       >
         <Alert severity="info" sx={{ mb: 2 }}>
@@ -62,7 +70,7 @@ export const PodcastCreate: React.FC = () => {
           helperText="Brief description of the podcast"
         />
         <SelectInput
-          source="language"
+          source="languageCode"
           validate={required()}
           choices={[
             { id: 'en', name: 'English' },
@@ -72,6 +80,13 @@ export const PodcastCreate: React.FC = () => {
           ]}
           defaultValue="en"
           helperText="Primary language for episodes"
+        />
+        <TextInput
+          source="topicFocus"
+          multiline
+          rows={2}
+          fullWidth
+          helperText="Optional: Describe the topic focus for this podcast"
         />
 
         {/* Episode Configuration */}
@@ -86,20 +101,7 @@ export const PodcastCreate: React.FC = () => {
           min={5}
           max={120}
           defaultValue={15}
-          helperText="Target episode length in minutes"
-        />
-
-        <SelectInput
-          source="episodeFrequency"
-          validate={required()}
-          choices={[
-            { id: 'daily', name: 'Daily' },
-            { id: 'weekly', name: 'Weekly' },
-            { id: 'monthly', name: 'Monthly' },
-            { id: 'manual', name: 'Manual' },
-          ]}
-          defaultValue="daily"
-          helperText="How often new episodes are generated"
+          helperText="Target episode length in minutes (5-120)"
         />
 
         {/* Relations */}
@@ -109,25 +111,16 @@ export const PodcastCreate: React.FC = () => {
           </Typography>
         </Box>
         <CasterSelector
-          source="hostCasterId"
-          label="Host Caster"
-          helperText="Primary host for the podcast"
+          source="eligibleHostCasters"
+          label="Eligible Host Casters"
+          multiple
+          helperText="Casters eligible to host episodes"
         />
         <CasterSelector
-          source="guestCasterIds"
-          label="Guest Casters"
+          source="eligibleGuestCasters"
+          label="Eligible Guest Casters"
           multiple
-          helperText="Additional casters (optional)"
-        />
-        <ContentAreaSelector
-          source="contentAreaIds"
-          label="Content Areas"
-          helperText="Topics this podcast covers"
-        />
-        <RSSSourceSelector
-          source="rssSourceIds"
-          label="RSS Sources"
-          helperText="News sources for episode content"
+          helperText="Casters eligible to be guests (optional)"
         />
       </SimpleForm>
     </Create>
