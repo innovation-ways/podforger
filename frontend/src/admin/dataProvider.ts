@@ -50,6 +50,7 @@ const idFieldMap: Record<string, string> = {
   'llm-configs': 'llm_config_id',
   'task-queue': 'task_id',
   'scheduled-tasks': 'schedule_id',
+  'content-areas': 'content_area_id',
 };
 
 // Helper function to add 'id' field based on resource type
