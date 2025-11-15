@@ -6,6 +6,49 @@
 
 import { components } from '@/types/api/admin.generated';
 
+export interface ScheduledTask {
+  scheduleId: number;
+  taskType: string;
+  cronExpression: string;
+  payloadTemplate: Record<string, any>;
+  isActive: boolean;
+  description?: string;
+  nextRun?: string;
+  lastRun?: string;
+  runCount: number;
+  lastTaskId?: number;
+  createdAt: string;
+}
+
+export interface ScheduledTaskListResponse {
+  data: ScheduledTask[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface ScheduledTaskCreateRequest {
+  taskType: string;
+  payloadTemplate: Record<string, any>;
+  cronExpression: string;
+  description?: string;
+  isActive?: boolean;
+}
+
+export interface ScheduledTaskUpdateRequest {
+  cronExpression?: string;
+  description?: string;
+  payloadTemplate?: Record<string, any>;
+  // Note: taskType and isActive removed - use activate/deactivate endpoints
+}
+
+export interface ScheduledTaskTestExecuteResponse {
+  success: boolean;
+  queuedTaskId: number;
+  message: string;
+  taskType: string;
+  payload: Record<string, any>;
+}
 // Re-export generated types from Admin API contract
 export type TaskQueue = components['schemas']['TaskQueueResponse'];
 export type TaskQueueListResponse = components['schemas']['TaskQueueListResponse'];

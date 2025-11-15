@@ -33,12 +33,12 @@ import { ScheduledTask } from './types';
 
 const scheduledTasksFilters = [
   <SelectInput
-    source="is_active"
+    source="isActive"
     choices={[
       { id: true, name: 'Active' },
       { id: false, name: 'Inactive' },
     ]}
-    key="is_active"
+    key="isActive"
     label="Status"
   />,
 ];
@@ -60,7 +60,7 @@ const TestExecuteButton = ({ record }: { record?: ScheduledTask }) => {
   const handleTestExecute = async (e: React.MouseEvent) => {
     e.stopPropagation();
 
-    if (!window.confirm(`Test execute scheduled task "${record.task_type}"?`)) {
+    if (!window.confirm(`Test execute scheduled task "${record.taskType}"?`)) {
       return;
     }
 
@@ -68,13 +68,13 @@ const TestExecuteButton = ({ record }: { record?: ScheduledTask }) => {
       await update(
         'scheduled-tasks',
         {
-          id: record.id,
+          id: record.scheduleId,
           data: { action: 'test_execute' },
           previousData: record,
         },
         {
           onSuccess: (data: any) => {
-            notify(`Task queued with ID: ${data.queued_task_id}`, { type: 'success' });
+            notify(`Task queued with ID: ${data.queuedTaskId}`, { type: 'success' });
             refresh();
           },
           onError: (error: any) => {
@@ -107,7 +107,7 @@ const CronField = ({ record, label }: { record?: ScheduledTask; label?: string }
 
   let description = '';
   try {
-    description = cronstrue.toString(record.cron_expression);
+    description = cronstrue.toString(record.cronExpression);
   } catch (error) {
     description = 'Invalid cron expression';
   }
@@ -115,7 +115,7 @@ const CronField = ({ record, label }: { record?: ScheduledTask; label?: string }
   return (
     <div>
       <Typography variant="body2" fontFamily="monospace">
-        {record.cron_expression}
+        {record.cronExpression}
       </Typography>
       <Typography variant="caption" color="text.secondary">
         {description}
@@ -130,8 +130,8 @@ const ActiveField = ({ record, label }: { record?: ScheduledTask; label?: string
 
   return (
     <Chip
-      label={record.is_active ? 'Active' : 'Inactive'}
-      color={record.is_active ? 'success' : 'default'}
+      label={record.isActive ? 'Active' : 'Inactive'}
+      color={record.isActive ? 'success' : 'default'}
       size="small"
     />
   );
@@ -140,17 +140,17 @@ const ActiveField = ({ record, label }: { record?: ScheduledTask; label?: string
 export const ScheduledTasksList = () => (
   <List
     filters={scheduledTasksFilters}
-    sort={{ field: 'created_date', order: 'DESC' }}
+    sort={{ field: 'createdAt', order: 'DESC' }}
     actions={<ListActions />}
   >
     <Datagrid rowClick="show" bulkActionButtons={false}>
-      <TextField source="id" label="ID" />
-      <TextField source="task_type" label="Task Type" />
+      <TextField source="scheduleId" label="ID" />
+      <TextField source="taskType" label="Task Type" />
       <CronField label="Schedule" />
       <ActiveField label="Status" />
-      <DateField source="next_run_at" label="Next Run" showTime />
-      <DateField source="last_run_at" label="Last Run" showTime />
-      <TextField source="run_count" label="Run Count" />
+      <DateField source="nextRun" label="Next Run" showTime />
+      <DateField source="lastRun" label="Last Run" showTime />
+      <TextField source="runCount" label="Run Count" />
       <FunctionField
         label="Actions"
         render={(record: ScheduledTask) => (

@@ -56,10 +56,10 @@ export const ScheduledTasksCreate = () => {
     }
 
     return {
-      task_type: data.task_type,
-      cron_expression: data.cron_expression,
-      payload,
-      is_active: data.is_active ?? true,
+      taskType: data.taskType,
+      cronExpression: data.cronExpression,
+      payloadTemplate: payload,
+      isActive: data.isActive ?? true,
       description: data.description,
     };
   };
@@ -72,15 +72,15 @@ export const ScheduledTasksCreate = () => {
         </Typography>
 
         <TextInput
-          source="task_type"
+          source="taskType"
           label="Task Type"
-          helperText="e.g., episode_generation, rss_fetch, classification"
+          helperText="e.g., episode_generation, rss_fetch_single, rss_fetch_all, classify_articles"
           validate={[required()]}
           fullWidth
         />
 
         <TextInput
-          source="cron_expression"
+          source="cronExpression"
           label="Cron Expression"
           helperText='Examples: "0 */6 * * *" (every 6 hours), "0 0 * * *" (daily at midnight)'
           validate={[required(), validateCron]}
@@ -89,8 +89,8 @@ export const ScheduledTasksCreate = () => {
 
         <TextInput
           source="payload_json"
-          label="Payload (JSON)"
-          helperText="Task parameters as JSON. Leave empty for empty object {}"
+          label="Payload Template (JSON)"
+          helperText="Task parameters as JSON (supports {date}, {timestamp} placeholders). Leave empty for empty object {}"
           validate={[validateJSON]}
           multiline
           rows={6}
@@ -106,7 +106,7 @@ export const ScheduledTasksCreate = () => {
           fullWidth
         />
 
-        <BooleanInput source="is_active" label="Active" defaultValue={true} />
+        <BooleanInput source="isActive" label="Active" defaultValue={true} />
 
         <Box sx={{ mt: 2, p: 2, bgcolor: 'info.light', borderRadius: 1 }}>
           <Typography variant="caption" color="info.contrastText">
