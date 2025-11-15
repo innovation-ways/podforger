@@ -8,6 +8,24 @@
 import { DayOfWeek } from '@/lib/utils/date-utils';
 
 /**
+ * Import generated types from OpenAPI contract (F058 - Enhanced Podcast API)
+ * These types are auto-generated from api-contracts/v1/podcasts-enhanced-api.yaml
+ */
+import type { components } from '@/types/api/podcasts-enhanced.generated';
+
+// Re-export generated types for convenience
+export type EnhancedPodcastDetailResponse = components["schemas"]["EnhancedPodcastDetailResponse"];
+export type CasterResponseGenerated = components["schemas"]["CasterResponse"];
+export type ContentAreaResponseGenerated = components["schemas"]["ContentAreaResponse"];
+export type PodcastStatsResponse = components["schemas"]["PodcastStatsResponse"];
+export type SegmentResponseGenerated = components["schemas"]["SegmentResponse"];
+export type EpisodeMetadataUpdateRequest = components["schemas"]["EpisodeMetadataUpdateRequest"];
+export type EpisodeShareResponse = components["schemas"]["EpisodeShareResponse"];
+export type ErrorResponse = components["schemas"]["ErrorResponse"];
+export type PodcastUpdateRequestGenerated = components["schemas"]["PodcastUpdateRequest"];
+export type PodcastResponseGenerated = components["schemas"]["PodcastResponse"];
+
+/**
  * Episode frequency options
  */
 export type EpisodeFrequency =
@@ -450,21 +468,39 @@ export interface ContentArea {
 
 /**
  * Legacy Caster type (backward compatible)
+ * ✅ UPDATED: Using camelCase field names from OpenAPI contract
+ * Contract: api-contracts/v1/casters-api.yaml
  */
 export interface Caster {
   casterId: number;
-  name: string;
-  bio?: string;
+  casterName: string;
+  casterBio?: string;
   personalityTraits?: string;
-  personalityPrompt?: string;
   expertiseAreas?: string[];
-  voiceId?: string;
   voiceProvider?: string;
   voiceFilename: string;
+  voiceSpeed?: number;
+  voicePitch?: number;
   languageCode: string;
   isActive: boolean;
+  role?: 'host' | 'guest';
+  podcastId?: number;
+  createdDate?: string;
+
+  // Legacy fields for backward compatibility
+  /** @deprecated Use casterName instead */
+  name?: string;
+  /** @deprecated Use casterBio instead */
+  bio?: string;
+  /** @deprecated Field removed from contract */
+  personalityPrompt?: string;
+  /** @deprecated Field removed from contract */
+  voiceId?: string;
+  /** @deprecated Field removed from contract */
   avatarUrl?: string;
+  /** @deprecated Field removed from contract */
   voiceSampleUrl?: string;
+  /** @deprecated Field removed from contract */
   sampleAudioUrl?: string;
 }
 

@@ -52,3 +52,19 @@ export const EPISODE_ENDPOINTS = {
   DOWNLOAD: (episodeId: number) => `/episodes/${episodeId}/download`,
   STATISTICS: (episodeId: number) => `/episodes/${episodeId}/statistics`,
 } as const;
+
+export const TOPIC_ENDPOINTS = {
+  CREATE: (podcastId: number) => `/api/v1/podcasts/${podcastId}/topics`,
+  LIST: (podcastId: number) => `/api/v1/podcasts/${podcastId}/topics`,
+  DETAIL: (podcastId: number, topicId: number) =>
+    `/api/v1/podcasts/${podcastId}/topics/${topicId}`,
+  UPDATE: (podcastId: number, topicId: number) =>
+    `/api/v1/podcasts/${podcastId}/topics/${topicId}`,
+  DELETE: (podcastId: number, topicId: number) =>
+    `/api/v1/podcasts/${podcastId}/topics/${topicId}`,
+/**
+ * Articles API endpoints
+ */
+export const ARTICLE_ENDPOINTS = {
+  UNCLASSIFIED_COUNT: '/articles/unclassified/count',
+} as const;

@@ -1,8 +1,86 @@
 /**
  * Episode Management Types
  * TypeScript type definitions for episode management module
+ *
+ * ✅ UPDATED: Using generated types from OpenAPI contract
+ * Contract: api-contracts/v1/episodes-api.yaml
+ * Generated: frontend/src/types/api/episodes.generated.ts
  */
 
+// ========================================
+// Import Generated Types from Contract
+// ========================================
+
+import type { components } from '@/types/api/episodes.generated';
+
+// Main API Types
+export type EpisodeGenerationRequest = components['schemas']['EpisodeGenerationRequest'];
+export type EpisodeGenerationResponse = components['schemas']['EpisodeGenerationResponse'];
+export type EpisodeRegenerateRequest = components['schemas']['EpisodeRegenerateRequest'];
+
+export type EpisodeListItem = components['schemas']['EpisodeListItem'];
+export type EpisodeListResponse = components['schemas']['EpisodeListResponse'];
+export type EpisodeDetailResponse = components['schemas']['EpisodeDetailResponse'];
+export type EpisodeSegmentResponse = components['schemas']['EpisodeSegmentResponse'];
+export type EpisodeArticleResponse = components['schemas']['EpisodeArticleResponse'];
+export type EpisodeStatusResponse = components['schemas']['EpisodeStatusResponse'];
+export type EpisodeRetryResponse = components['schemas']['EpisodeRetryResponse'];
+export type EpisodeStatisticsResponse = components['schemas']['EpisodeStatisticsResponse'];
+
+export type RecentEpisodeItem = components['schemas']['RecentEpisodeItem'];
+export type RecentEpisodesResponse = components['schemas']['RecentEpisodesResponse'];
+export type EpisodeFilteredListResponse = components['schemas']['EpisodeFilteredListResponse'];
+
+// Admin API Types
+export type AdminEpisodeCreateRequest = components['schemas']['AdminEpisodeCreateRequest'];
+export type AdminEpisodeUpdateRequest = components['schemas']['AdminEpisodeUpdateRequest'];
+export type StateTransitionRequest = components['schemas']['StateTransitionRequest'];
+export type BulkStateUpdateRequest = components['schemas']['BulkStateUpdateRequest'];
+export type BulkDeleteRequest = components['schemas']['BulkDeleteRequest'];
+
+export type AdminEpisodeResponse = components['schemas']['AdminEpisodeResponse'];
+export type AdminEpisodeListItem = components['schemas']['AdminEpisodeListItem'];
+export type AdminEpisodeDetailResponse = components['schemas']['AdminEpisodeDetailResponse'];
+export type StateTransitionResponse = components['schemas']['StateTransitionResponse'];
+export type BulkOperationResponse = components['schemas']['BulkOperationResponse'];
+
+// Legacy API Types
+export type LegacyEpisodeGenerateRequest = components['schemas']['LegacyEpisodeGenerateRequest'];
+export type LegacyEpisodeResponse = components['schemas']['LegacyEpisodeResponse'];
+
+// Error Types
+export type ErrorResponse = components['schemas']['ErrorResponse'];
+
+// ========================================
+// Type Aliases for Backward Compatibility
+// ========================================
+
+/**
+ * @deprecated Use EpisodeListItem instead
+ * Kept for backward compatibility during migration
+ */
+export type EpisodeListItemLegacy = EpisodeListItem;
+
+/**
+ * @deprecated Use EpisodeDetailResponse instead
+ * Kept for backward compatibility during migration
+ */
+export type EpisodeDetail = EpisodeDetailResponse;
+
+/**
+ * @deprecated Use EpisodeSegmentResponse instead
+ * Kept for backward compatibility during migration
+ */
+export type EpisodeSegment = EpisodeSegmentResponse;
+
+// ========================================
+// Episode Status and Segment Type Enums
+// ========================================
+
+/**
+ * Episode Status Enum (11 states)
+ * Matches contract enum values
+ */
 export type EpisodeStatus =
   | 'pending'
   | 'generating_content'
@@ -12,8 +90,14 @@ export type EpisodeStatus =
   | 'processing_audio'
   | 'concatenating_audio'
   | 'completed'
-  | 'failed';
+  | 'failed'
+  | 'cancelled'
+  | 'archived';
 
+/**
+ * Segment Type Enum (6 types)
+ * Matches contract enum values
+ */
 export type SegmentType =
   | 'intro'
   | 'news'
@@ -52,19 +136,20 @@ export interface EpisodeSegment {
 }
 
 export interface ResearchSource {
-  source_id: number;
+  sourceId: number;
   url: string;
   title: string;
   description: string;
-  retrieved_at: string;
+  retrievedAt: string;
 }
 
-export interface EpisodeTopic {
-  topic_id: number;
-  title: string;
-  description: string;
-  is_manual: boolean;
-  research_sources: ResearchSource[];
+/**
+ * Episode topic with research sources
+ * Extends TopicResponse from Topics API with episode-specific research sources
+ * Note: research_sources field comes from Episode Details API, not Topics API
+ */
+export interface EpisodeTopic extends TopicResponse {
+  researchSources: ResearchSource[];
 }
 
 export interface SourceArticle {
@@ -118,12 +203,19 @@ export interface EpisodeRetryResponse {
 }
 
 /**
- * Utility type for episode filters
+ * Episode filters for list views
  */
 export interface EpisodeFilters {
   status?: EpisodeStatus | 'all';
   sortBy?: 'date_desc' | 'date_asc';
+  podcastId?: number;
+  dateFrom?: string; // YYYY-MM-DD
+  dateTo?: string;   // YYYY-MM-DD
 }
+
+// ========================================
+// Utility Functions
+// ========================================
 
 /**
  * Utility function to format episode status for display
@@ -139,6 +231,8 @@ export function formatEpisodeStatus(status: EpisodeStatus): string {
     concatenating_audio: 'Finalizing',
     completed: 'Completed',
     failed: 'Failed',
+    cancelled: 'Cancelled',
+    archived: 'Archived',
   };
 
   return statusMap[status] || status;
@@ -147,8 +241,8 @@ export function formatEpisodeStatus(status: EpisodeStatus): string {
 /**
  * Utility function to format duration in MM:SS format
  */
-export function formatDuration(seconds: number | null): string {
-  if (seconds === null) {
+export function formatDuration(seconds: number | null | undefined): string {
+  if (seconds === null || seconds === undefined) {
     return '--:--';
   }
 
@@ -171,6 +265,8 @@ export function getEpisodeStatusColor(status: EpisodeStatus): string {
     concatenating_audio: 'blue',
     completed: 'green',
     failed: 'red',
+    cancelled: 'orange',
+    archived: 'gray',
   };
 
   return colorMap[status] || 'gray';
@@ -205,4 +301,20 @@ export function formatSegmentType(type: SegmentType): string {
   };
 
   return typeMap[type] || type;
+}
+
+/**
+ * Utility function to get segment type icon
+ */
+export function getSegmentTypeIcon(type: SegmentType): string {
+  const iconMap: Record<SegmentType, string> = {
+    intro: '🎙️',
+    news: '📰',
+    main_transition: '🔀',
+    topic: '💡',
+    quick_transition: '➡️',
+    outro: '👋',
+  };
+
+  return iconMap[type] || '🎯';
 }

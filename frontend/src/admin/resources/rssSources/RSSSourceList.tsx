@@ -1,4 +1,5 @@
 import { List, Datagrid, TextField, BooleanField, DateField, EditButton, DeleteButton, SearchInput, SelectInput, FunctionField } from 'react-admin';
+import { RssSourceResponse } from '@/types/api/rss-sources.generated';
 
 const rssSourceFilters = [
   <SearchInput source="q" alwaysOn key="search" />,
@@ -12,18 +13,18 @@ const rssSourceFilters = [
     { id: 'Sports', name: 'Sports' },
     { id: 'Other', name: 'Other' },
   ]} key="category" />,
-  <SelectInput source="is_active" label="Active" choices={[
+  <SelectInput source="isActive" label="Active" choices={[
     { id: 'true', name: 'Active' },
     { id: 'false', name: 'Inactive' },
-  ]} key="is_active" />,
-  <SelectInput source="fetch_interval_minutes" label="Frequency" choices={[
+  ]} key="isActive" />,
+  <SelectInput source="fetchIntervalMinutes" label="Frequency" choices={[
     { id: 30, name: 'Every 30 minutes' },
     { id: 60, name: 'Hourly' },
     { id: 120, name: 'Every 2 hours' },
     { id: 360, name: 'Every 6 hours' },
     { id: 720, name: 'Every 12 hours' },
     { id: 1440, name: 'Daily' },
-  ]} key="fetch_interval_minutes" />,
+  ]} key="fetchIntervalMinutes" />,
 ];
 
 const formatFrequency = (minutes: number) => {
@@ -37,19 +38,19 @@ const formatFrequency = (minutes: number) => {
 };
 
 export const RSSSourceList = () => (
-  <List filters={rssSourceFilters} sort={{ field: 'created_at', order: 'DESC' }}>
+  <List filters={rssSourceFilters} sort={{ field: 'createdAt', order: 'DESC' }}>
     <Datagrid rowClick="edit">
       <TextField source="id" />
       <TextField source="name" />
-      <TextField source="feed_url" label="Feed URL" />
+      <TextField source="feedUrl" label="Feed URL" />
       <TextField source="category" />
-      <BooleanField source="is_active" label="Active" />
+      <BooleanField source="isActive" label="Active" />
       <FunctionField
-        source="fetch_interval_minutes"
+        source="fetchIntervalMinutes"
         label="Frequency"
-        render={(record: any) => formatFrequency(record.fetch_interval_minutes)}
+        render={(record: RssSourceResponse) => formatFrequency(record.fetchIntervalMinutes)}
       />
-      <DateField source="last_fetched_at" label="Last Fetched" showTime />
+      <DateField source="lastFetchedAt" label="Last Fetched" showTime />
       <EditButton />
       <DeleteButton />
     </Datagrid>
