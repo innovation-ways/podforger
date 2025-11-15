@@ -39,6 +39,7 @@ import SecurityIcon from '@mui/icons-material/Security';
 import DescriptionIcon from '@mui/icons-material/Description';
 import QueueIcon from '@mui/icons-material/Queue';
 import ScheduleIcon from '@mui/icons-material/Schedule';
+import CategoryIcon from '@mui/icons-material/Category';
 
 export const AdminApp = () => {
   const { theme: currentTheme, resolvedTheme, setTheme } = useTheme();
@@ -185,6 +186,11 @@ export const AdminApp = () => {
         show={ScheduledTasksShow}
         icon={ScheduleIcon}
         options={{ label: 'Scheduled Tasks' }}
+      />
+      <Resource
+        name="content-areas"
+        icon={CategoryIcon}
+        options={{ label: 'Content Areas' }}
       />
     </Admin>
   );

@@ -2,26 +2,29 @@ import { List, Datagrid, TextField, NumberField, BooleanField, ChipField, EditBu
 import { LLMTestButton } from './LLMTestButton';
 
 const llmConfigFilters = [
-  <SelectInput source="provider" choices={[
+  <SelectInput source="providerName" choices={[
     { id: 'openai', name: 'OpenAI' },
     { id: 'anthropic', name: 'Anthropic' },
     { id: 'ollama', name: 'Ollama' },
-  ]} key="provider" />,
-  <SelectInput source="enabled" choices={[
-    { id: 'true', name: 'Enabled' },
-    { id: 'false', name: 'Disabled' },
-  ]} key="enabled" />,
+  ]} key="providerName" />,
+  <SelectInput source="isActive" choices={[
+    { id: 'true', name: 'Active' },
+    { id: 'false', name: 'Inactive' },
+  ]} key="isActive" />,
 ];
 
 export const LLMConfigList = () => (
   <List filters={llmConfigFilters} sort={{ field: 'priority', order: 'DESC' }}>
     <Datagrid rowClick="edit">
-      <ChipField source="provider" />
-      <TextField source="model_name" />
+      <TextField source="configName" label="Configuration Name" />
+      <ChipField source="providerName" label="Provider" />
+      <TextField source="modelName" label="Model" />
+      <TextField source="usageContext" label="Usage Context" />
       <NumberField source="temperature" />
-      <NumberField source="max_tokens" />
+      <NumberField source="maxTokens" label="Max Tokens" />
       <NumberField source="priority" />
-      <BooleanField source="enabled" />
+      <BooleanField source="isActive" label="Active" />
+      <BooleanField source="isDefaultForContext" label="Default" />
       <LLMTestButton />
       <EditButton />
       <DeleteButton />

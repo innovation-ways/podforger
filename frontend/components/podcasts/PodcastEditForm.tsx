@@ -54,8 +54,8 @@ export function PodcastEditForm({ podcast, onSave, onCancel }: PodcastEditFormPr
       description: podcast.description || '',
       schedule: {
         frequency: podcast.episodeFrequency || 'weekly',
-        day_of_week: podcast.publicationSchedule?.day_of_week ?? 0,
-        time_of_day: podcast.publicationSchedule?.time_of_day ?? '09:00',
+        dayOfWeek: podcast.publicationSchedule?.dayOfWeek ?? 0,
+        timeOfDay: podcast.publicationSchedule?.timeOfDay ?? '09:00',
       },
       content_area_ids: podcast.contentAreaIds || [],
     },
@@ -129,8 +129,8 @@ export function PodcastEditForm({ podcast, onSave, onCancel }: PodcastEditFormPr
         <ScheduleSelector
           value={{
             frequency: watch('schedule.frequency'),
-            day_of_week: watch('schedule.day_of_week') ?? null,
-            time_of_day: watch('schedule.time_of_day') ?? null,
+            dayOfWeek: watch('schedule.dayOfWeek') ?? null,
+            timeOfDay: watch('schedule.timeOfDay') ?? null,
           }}
           onChange={(newSchedule) => {
             setValue('schedule', newSchedule);

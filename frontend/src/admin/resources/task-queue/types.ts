@@ -1,100 +1,76 @@
 /**
  * TypeScript types for Task Queue Monitoring
  *
- * Types for:
- * - Task queue items
- * - Scheduled tasks
- * - API requests/responses
+ * Re-exports generated types from the Admin API contract.
  */
 
-export interface TaskQueue {
-  id: number;
-  task_type: string;
-  status: TaskStatus;
-  progress_percent: number;
-  task_payload?: Record<string, any>;
-  result?: Record<string, any>;
-  error_message?: string;
-  retry_count: number;
-  max_retries: number;
-  priority: number;
-  scheduled_for?: string;
-  started_at?: string;
-  completed_at?: string;
-  created_date: string;
-}
-
-export type TaskStatus = 'pending' | 'running' | 'completed' | 'failed' | 'cancelled';
-
-export interface TaskQueueListResponse {
-  data: TaskQueue[];
-  total: number;
-  page: number;
-  page_size: number;
-}
-
-export interface TaskCancelRequest {
-  reason?: string;
-}
-
-export interface TaskRetryRequest {
-  reason?: string;
-}
+import { components } from '@/types/api/admin.generated';
 
 export interface ScheduledTask {
-  id: number;
-  task_type: string;
-  cron_expression: string;
-  payload: Record<string, any>;
-  is_active: boolean;
+  scheduleId: number;
+  taskType: string;
+  cronExpression: string;
+  payloadTemplate: Record<string, any>;
+  isActive: boolean;
   description?: string;
-  next_run_at?: string;
-  last_run_at?: string;
-  run_count: number;
-  last_task_id?: number;
-  created_date: string;
-  updated_date: string;
+  nextRun?: string;
+  lastRun?: string;
+  runCount: number;
+  lastTaskId?: number;
+  createdAt: string;
 }
 
 export interface ScheduledTaskListResponse {
   data: ScheduledTask[];
   total: number;
   page: number;
-  page_size: number;
+  pageSize: number;
 }
 
 export interface ScheduledTaskCreateRequest {
-  task_type: string;
-  cron_expression: string;
-  payload: Record<string, any>;
-  is_active: boolean;
+  taskType: string;
+  payloadTemplate: Record<string, any>;
+  cronExpression: string;
   description?: string;
+  isActive?: boolean;
 }
 
 export interface ScheduledTaskUpdateRequest {
-  task_type: string;
-  cron_expression: string;
-  payload: Record<string, any>;
-  is_active: boolean;
+  cronExpression?: string;
   description?: string;
+  payloadTemplate?: Record<string, any>;
+  // Note: taskType and isActive removed - use activate/deactivate endpoints
 }
 
 export interface ScheduledTaskTestExecuteResponse {
   success: boolean;
-  queued_task_id: number;
+  queuedTaskId: number;
   message: string;
-  task_type: string;
+  taskType: string;
   payload: Record<string, any>;
 }
+// Re-export generated types from Admin API contract
+export type TaskQueue = components['schemas']['TaskQueueResponse'];
+export type TaskQueueListResponse = components['schemas']['TaskQueueListResponse'];
+export type TaskCancelRequest = components['schemas']['TaskQueueCancelRequest'];
+export type TaskRetryRequest = components['schemas']['TaskQueueRetryRequest'];
+export type ScheduledTask = components['schemas']['ScheduledTaskResponse'];
+export type ScheduledTaskListResponse = components['schemas']['ScheduledTaskListResponse'];
+export type ScheduledTaskCreateRequest = components['schemas']['ScheduledTaskCreateRequest'];
+export type ScheduledTaskUpdateRequest = components['schemas']['ScheduledTaskUpdateRequest'];
+export type ScheduledTaskTestExecuteResponse = components['schemas']['ScheduledTaskTestExecuteResponse'];
+
+// Extract task status type from the generated schema
+export type TaskStatus = components['schemas']['TaskQueueResponse']['status'];
 
 // Helper types for component props
 export interface TaskQueueFilterValues {
   status?: TaskStatus;
-  task_type?: string;
+  taskType?: string;
 }
 
 export interface ScheduledTaskFilterValues {
-  is_active?: boolean;
+  isActive?: boolean;
 }
 
 // Status badge color mapping

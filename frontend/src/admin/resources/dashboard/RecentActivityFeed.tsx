@@ -38,7 +38,7 @@ const RecentActivityFeed: React.FC = () => {
       const response = await dataProvider.getList('dashboard/activity', {
         pagination: { page, perPage: limit },
         filter: {},
-        sort: { field: 'created_at', order: 'DESC' },
+        sort: { field: 'createdAt', order: 'DESC' },
       });
 
       setActivities(response.data || []);
@@ -92,17 +92,17 @@ const RecentActivityFeed: React.FC = () => {
             <ListItemText
               primary={
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                  <Typography variant="body2">{activity.user_name}</Typography>
-                  <Chip label={activity.action_type} size="small" />
+                  <Typography variant="body2">{activity.userName}</Typography>
+                  <Chip label={activity.actionType} size="small" />
                 </Box>
               }
               secondary={
                 <>
                   <Typography variant="caption" display="block">
-                    {activity.resource_type && `${activity.resource_type} #${activity.resource_id}`}
+                    {activity.resourceType && `${activity.resourceType} #${activity.resourceId}`}
                   </Typography>
                   <Typography variant="caption" color="text.secondary">
-                    {formatTimestamp(activity.created_at)}
+                    {formatTimestamp(activity.createdAt)}
                   </Typography>
                 </>
               }

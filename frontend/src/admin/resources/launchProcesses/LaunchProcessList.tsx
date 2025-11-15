@@ -32,18 +32,10 @@ import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
 
-interface RSSSource {
-  rss_id: number;
-  rss_name: string;
-  feed_url: string;
-  is_active: boolean;
-}
+import { components } from '@/types/api/admin.generated';
 
-interface Podcast {
-  podcast_id: number;
-  title: string;
-  is_active: boolean;
-}
+type RSSSource = components['schemas']['RssSourceInfo'];
+type Podcast = components['schemas']['PodcastInfo'];
 
 export const LaunchProcessList = () => {
   const dataProvider = useDataProvider();
@@ -123,7 +115,7 @@ export const LaunchProcessList = () => {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          source_ids: fetchAll ? null : selectedSources,
+          sourceIds: fetchAll ? null : selectedSources,
         }),
       });
 
@@ -156,7 +148,7 @@ export const LaunchProcessList = () => {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          podcast_id: selectedPodcastClass,
+          podcastId: selectedPodcastClass,
           limit: classLimit,
         }),
       });
@@ -195,7 +187,7 @@ export const LaunchProcessList = () => {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          podcast_id: selectedPodcastEpisode,
+          podcastId: selectedPodcastEpisode,
           date: formattedDate,
         }),
       });
@@ -259,16 +251,16 @@ export const LaunchProcessList = () => {
                   renderValue={(selected) => (
                     <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
                       {selected.map((id) => {
-                        const source = rssSources.find((s) => s.rss_id === id);
-                        return <Chip key={id} label={source?.rss_name || id} size="small" />;
+                        const source = rssSources.find((s) => s.rssId === id);
+                        return <Chip key={id} label={source?.rssName || id} size="small" />;
                       })}
                     </Box>
                   )}
                 >
                   {rssSources.map((source) => (
-                    <MenuItem key={source.rss_id} value={source.rss_id}>
-                      <Checkbox checked={selectedSources.indexOf(source.rss_id) > -1} />
-                      <ListItemText primary={source.rss_name} secondary={source.feed_url} />
+                    <MenuItem key={source.rssId} value={source.rssId}>
+                      <Checkbox checked={selectedSources.indexOf(source.rssId) > -1} />
+                      <ListItemText primary={source.rssName} secondary={source.feedUrl} />
                     </MenuItem>
                   ))}
                 </Select>
@@ -327,7 +319,7 @@ export const LaunchProcessList = () => {
                   onChange={(e) => setSelectedPodcastClass(e.target.value as number)}
                 >
                   {podcasts.map((podcast) => (
-                    <MenuItem key={podcast.podcast_id} value={podcast.podcast_id}>
+                    <MenuItem key={podcast.podcastId} value={podcast.podcastId}>
                       {podcast.title}
                     </MenuItem>
                   ))}
@@ -386,7 +378,7 @@ export const LaunchProcessList = () => {
                   onChange={(e) => setSelectedPodcastEpisode(e.target.value as number)}
                 >
                   {podcasts.map((podcast) => (
-                    <MenuItem key={podcast.podcast_id} value={podcast.podcast_id}>
+                    <MenuItem key={podcast.podcastId} value={podcast.podcastId}>
                       {podcast.title}
                     </MenuItem>
                   ))}

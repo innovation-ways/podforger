@@ -44,8 +44,8 @@ export function PodcastDetailView({
         description: data.description,
         episodeFrequency: data.schedule.frequency,
         publicationSchedule: {
-          dayOfWeek: data.schedule.day_of_week,
-          timeOfDay: data.schedule.time_of_day,
+          dayOfWeek: data.schedule.dayOfWeek,
+          timeOfDay: data.schedule.timeOfDay,
         },
         // Ensure content_area_ids are integers, not strings
         contentAreaIds: data.content_area_ids.map((id: any) => parseInt(id, 10)),

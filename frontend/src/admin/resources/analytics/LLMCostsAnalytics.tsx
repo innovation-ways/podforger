@@ -70,9 +70,9 @@ export const LLMCostsAnalytics: React.FC = () => {
     setError(null);
 
     try {
-      const token = localStorage.getItem('auth_token');
+      const token = localStorage.getItem('token');
       const response = await fetch(
-        `/api/v1/admin/analytics/llm-costs?date_range=${dateRange}`,
+        `/api/v1/admin/analytics/llm-costs?dateRange=${dateRange}`,
         {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -99,9 +99,9 @@ export const LLMCostsAnalytics: React.FC = () => {
 
   const handleExport = async () => {
     try {
-      const token = localStorage.getItem('auth_token');
+      const token = localStorage.getItem('token');
       const response = await fetch(
-        `/api/v1/admin/analytics/llm-costs?date_range=${dateRange}&export=csv`,
+        `/api/v1/admin/analytics/llm-costs?dateRange=${dateRange}&export=csv`,
         {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -146,10 +146,10 @@ export const LLMCostsAnalytics: React.FC = () => {
   if (!data) return null;
 
   // Prepare chart data
-  const chartData = data.costs_by_provider.map((provider) => ({
+  const chartData = data.costsByProvider.map((provider) => ({
     name: provider.provider.charAt(0).toUpperCase() + provider.provider.slice(1),
-    cost: parseFloat(provider.total_cost),
-    requests: provider.request_count,
+    cost: parseFloat(provider.totalCost.toString()),
+    requests: provider.requestCount,
   }));
 
   return (
@@ -194,10 +194,10 @@ export const LLMCostsAnalytics: React.FC = () => {
                 </Typography>
               </Box>
               <Typography variant="h4" color="primary">
-                ${parseFloat(data.total_cost).toFixed(4)}
+                ${parseFloat(data.totalCost.toString()).toFixed(4)}
               </Typography>
               <Typography variant="caption" color="textSecondary">
-                {data.date_range}
+                {data.dateRange}
               </Typography>
             </CardContent>
           </Card>
@@ -213,7 +213,7 @@ export const LLMCostsAnalytics: React.FC = () => {
                 </Typography>
               </Box>
               <Typography variant="h4" color="secondary">
-                {data.total_requests.toLocaleString()}
+                {data.totalRequests.toLocaleString()}
               </Typography>
               <Typography variant="caption" color="textSecondary">
                 API calls
@@ -229,7 +229,7 @@ export const LLMCostsAnalytics: React.FC = () => {
                 Total Tokens
               </Typography>
               <Typography variant="h4">
-                {(data.total_tokens / 1000000).toFixed(2)}M
+                {(data.totalTokens / 1000000).toFixed(2)}M
               </Typography>
               <Typography variant="caption" color="textSecondary">
                 tokens processed
@@ -245,7 +245,7 @@ export const LLMCostsAnalytics: React.FC = () => {
                 Avg Cost per Request
               </Typography>
               <Typography variant="h4">
-                ${(parseFloat(data.total_cost) / data.total_requests).toFixed(4)}
+                ${(parseFloat(data.totalCost.toString()) / data.totalRequests).toFixed(4)}
               </Typography>
               <Typography variant="caption" color="textSecondary">
                 USD
@@ -317,7 +317,7 @@ export const LLMCostsAnalytics: React.FC = () => {
                 </tr>
               </thead>
               <tbody>
-                {data.costs_by_provider.map((provider) => (
+                {data.costsByProvider.map((provider) => (
                   <tr
                     key={provider.provider}
                     style={{ borderBottom: '1px solid #eee' }}
@@ -326,26 +326,26 @@ export const LLMCostsAnalytics: React.FC = () => {
                       {provider.provider.charAt(0).toUpperCase() + provider.provider.slice(1)}
                     </td>
                     <td style={{ padding: '12px', textAlign: 'right' }} >
-                      {provider.request_count.toLocaleString()}
+                      {provider.requestCount.toLocaleString()}
                     </td>
                     <td style={{ padding: '12px', textAlign: 'right' }} >
-                      {provider.total_input_tokens.toLocaleString()}
+                      {provider.totalInputTokens.toLocaleString()}
                     </td>
                     <td style={{ padding: '12px', textAlign: 'right' }} >
-                      {provider.total_output_tokens.toLocaleString()}
+                      {provider.totalOutputTokens.toLocaleString()}
                     </td>
                     <td
                       style={{
                         padding: '12px',
                         textAlign: 'right',
                         fontWeight: 'bold',
-                        color: parseFloat(provider.total_cost) > 0 ? '#f44336' : '#4caf50',
+                        color: parseFloat(provider.totalCost.toString()) > 0 ? '#f44336' : '#4caf50',
                       }}
                     >
-                      ${parseFloat(provider.total_cost).toFixed(4)}
+                      ${parseFloat(provider.totalCost.toString()).toFixed(4)}
                     </td>
                     <td style={{ padding: '12px', textAlign: 'right' }} >
-                      ${parseFloat(provider.average_cost_per_request).toFixed(4)}
+                      ${parseFloat(provider.averageCostPerRequest.toString()).toFixed(4)}
                     </td>
                   </tr>
                 ))}

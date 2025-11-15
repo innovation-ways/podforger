@@ -25,20 +25,20 @@ export const AuditLogShow: React.FC = () => {
             return (
               <Box>
                 <Typography>{record.user.email}</Typography>
-                {record.user.first_name && (
+                {record.user.firstName && (
                   <Typography variant="body2">
-                    {record.user.first_name} {record.user.last_name}
+                    {record.user.firstName} {record.user.lastName}
                   </Typography>
                 )}
               </Box>
             );
           }}
         />
-        <TextField source="action_type" label="Action Type" />
-        <TextField source="resource_type" label="Resource Type" />
-        <TextField source="resource_id" label="Resource ID" />
-        <TextField source="ip_address" label="IP Address" />
-        <DateField source="created_at" label="Timestamp" showTime />
+        <TextField source="actionType" label="Action Type" />
+        <TextField source="resourceType" label="Resource Type" />
+        <TextField source="resourceId" label="Resource ID" />
+        <TextField source="ipAddress" label="IP Address" />
+        <DateField source="createdAt" label="Timestamp" showTime />
         <FunctionField
           label="Details"
           render={(record: AuditLog) => (

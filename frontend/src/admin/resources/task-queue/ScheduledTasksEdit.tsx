@@ -53,11 +53,10 @@ export const ScheduledTasksEdit = () => {
     }
 
     return {
-      task_type: data.task_type,
-      cron_expression: data.cron_expression,
-      payload,
-      is_active: data.is_active,
+      cronExpression: data.cronExpression,
+      payloadTemplate: payload,
       description: data.description,
+      // Note: taskType and isActive are not editable (use activate/deactivate endpoints)
     };
   };
 
@@ -68,17 +67,17 @@ export const ScheduledTasksEdit = () => {
           Edit Scheduled Task
         </Typography>
 
-        <TextInput source="id" label="ID" disabled fullWidth />
+        <TextInput source="scheduleId" label="ID" disabled fullWidth />
 
         <TextInput
-          source="task_type"
+          source="taskType"
           label="Task Type"
-          validate={[required()]}
+          disabled
           fullWidth
         />
 
         <TextInput
-          source="cron_expression"
+          source="cronExpression"
           label="Cron Expression"
           helperText='Examples: "0 */6 * * *" (every 6 hours), "0 0 * * *" (daily)'
           validate={[required(), validateCron]}
@@ -87,8 +86,8 @@ export const ScheduledTasksEdit = () => {
 
         <TextInput
           source="payload_json"
-          label="Payload (JSON)"
-          helperText="Task parameters as JSON"
+          label="Payload Template (JSON)"
+          helperText="Task parameters as JSON (supports {date}, {timestamp} placeholders)"
           format={(value: any) => JSON.stringify(value, null, 2)}
           parse={(value: string) => value}
           validate={[validateJSON]}
@@ -105,12 +104,12 @@ export const ScheduledTasksEdit = () => {
           fullWidth
         />
 
-        <BooleanInput source="is_active" label="Active" />
+        <BooleanInput source="isActive" label="Active" disabled />
 
-        <Box sx={{ mt: 2, p: 2, bgcolor: 'warning.light', borderRadius: 1 }}>
-          <Typography variant="caption" color="warning.contrastText">
-            <strong>Note:</strong> Deactivating this task will prevent it from
-            running automatically. You can still test execute it manually.
+        <Box sx={{ mt: 2, p: 2, bgcolor: 'info.light', borderRadius: 1 }}>
+          <Typography variant="caption" color="info.contrastText">
+            <strong>Note:</strong> Task Type and Active status cannot be changed here.
+            Use the activate/deactivate buttons on the list page to change the active status.
           </Typography>
         </Box>
       </SimpleForm>

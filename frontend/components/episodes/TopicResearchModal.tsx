@@ -39,14 +39,14 @@ export function TopicResearchModal({
         </DialogHeader>
 
         {/* Research Sources */}
-        {topic.research_sources.length > 0 && (
+        {topic.researchSources.length > 0 && (
           <div className="space-y-4">
             <h4 className="font-semibold">Research Sources</h4>
 
             <div className="space-y-3">
-              {topic.research_sources.map((source) => (
+              {topic.researchSources.map((source) => (
                 <a
-                  key={source.source_id}
+                  key={source.sourceId}
                   href={source.url}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -62,7 +62,7 @@ export function TopicResearchModal({
                       </p>
                       <p className="text-xs text-muted-foreground">
                         Retrieved:{' '}
-                        {new Date(source.retrieved_at).toLocaleDateString('en-US', {
+                        {new Date(source.retrievedAt).toLocaleDateString('en-US', {
                           year: 'numeric',
                           month: 'short',
                           day: 'numeric',
@@ -78,7 +78,7 @@ export function TopicResearchModal({
         )}
 
         {/* No sources message */}
-        {topic.research_sources.length === 0 && (
+        {topic.researchSources.length === 0 && (
           <div className="text-center py-6">
             <p className="text-sm text-muted-foreground">
               No research sources available for this topic

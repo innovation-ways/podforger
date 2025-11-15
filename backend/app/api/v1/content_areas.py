@@ -4,16 +4,16 @@ Content areas API endpoints.
 Provides endpoints for listing and retrieving content areas.
 """
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
-from typing import List
+from typing import List, Optional
 from app.core.database import get_db
 from app.models.content_area import ContentArea
 from app.schemas.content_area import ContentAreaResponse
 from sqlalchemy import select
 
 router = APIRouter(
-    prefix="/content-areas",
+    prefix="/admin/content-areas",
     tags=["content-areas"],
     responses={404: {"description": "Not found"}},
 )
@@ -21,18 +21,28 @@ router = APIRouter(
 
 @router.get("", response_model=List[ContentAreaResponse])
 async def get_content_areas(
+    ids: Optional[List[int]] = Query(None),
     db: AsyncSession = Depends(get_db)
 ):
     """
     Get all active content areas ordered by display_order.
+
+    Args:
+        ids: Optional list of content area IDs to filter by (for getMany support)
+        db: Database session
 
     Returns only active content areas for user selection.
     """
     stmt = (
         select(ContentArea)
         .where(ContentArea.is_active == True)
-        .order_by(ContentArea.display_order, ContentArea.name)
     )
+
+    # Filter by IDs if provided (for React Admin getMany)
+    if ids:
+        stmt = stmt.where(ContentArea.content_area_id.in_(ids))
+
+    stmt = stmt.order_by(ContentArea.display_order, ContentArea.name)
 
     result = await db.execute(stmt)
     content_areas = result.scalars().all()
