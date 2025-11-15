@@ -15,12 +15,14 @@ class EpisodeCreateRequest(BaseModel):
 
     podcast_id: int = Field(
         ...,
+        alias="podcastId",
         description="Podcast ID to create episode for",
         gt=0,
         example=123
     )
     episode_number: Optional[int] = Field(
         None,
+        alias="episodeNumber",
         description="Episode number (auto-assigned if not provided)",
         gt=0,
         example=42
@@ -38,10 +40,11 @@ class EpisodeCreateRequest(BaseModel):
     )
 
     model_config = ConfigDict(
+        populate_by_name=True,
         json_schema_extra={
             "example": {
-                "podcast_id": 123,
-                "episode_number": 42,
+                "podcastId": 123,
+                "episodeNumber": 42,
                 "title": "Tech News - November 7, 2025",
                 "status": "pending"
             }
@@ -80,6 +83,7 @@ class StateTransitionRequest(BaseModel):
 
     new_state: str = Field(
         ...,
+        alias="newState",
         description="Target state to transition to",
         pattern="^(pending|generating_content|generating_topics|writing_script|"
                 "generating_audio|processing_audio|concatenating_audio|"
@@ -106,9 +110,10 @@ class StateTransitionRequest(BaseModel):
         return v
 
     model_config = ConfigDict(
+        populate_by_name=True,
         json_schema_extra={
             "example": {
-                "new_state": "pending",
+                "newState": "pending",
                 "reason": "Manually resetting after infrastructure upgrade"
             }
         }
@@ -120,6 +125,7 @@ class BulkStateUpdateRequest(BaseModel):
 
     episode_ids: List[int] = Field(
         ...,
+        alias="episodeIds",
         description="List of episode IDs to update",
         min_length=1,
         max_length=100,
@@ -127,6 +133,7 @@ class BulkStateUpdateRequest(BaseModel):
     )
     new_state: str = Field(
         ...,
+        alias="newState",
         description="Target state for all episodes",
         pattern="^(cancelled|archived|pending|failed)$"
     )
@@ -160,10 +167,11 @@ class BulkStateUpdateRequest(BaseModel):
         return v
 
     model_config = ConfigDict(
+        populate_by_name=True,
         json_schema_extra={
             "example": {
-                "episode_ids": [10, 11, 12],
-                "new_state": "archived",
+                "episodeIds": [10, 11, 12],
+                "newState": "archived",
                 "reason": "Archiving episodes from old podcast version"
             }
         }
@@ -175,6 +183,7 @@ class BulkDeleteRequest(BaseModel):
 
     episode_ids: List[int] = Field(
         ...,
+        alias="episodeIds",
         description="List of episode IDs to delete",
         min_length=1,
         max_length=100
@@ -191,9 +200,10 @@ class BulkDeleteRequest(BaseModel):
         return v
 
     model_config = ConfigDict(
+        populate_by_name=True,
         json_schema_extra={
             "example": {
-                "episode_ids": [5, 6, 7]
+                "episodeIds": [5, 6, 7]
             }
         }
     )
@@ -203,32 +213,32 @@ class EpisodeResponse(BaseModel):
     """Response schema for episode data"""
 
     id: int = Field(..., description="Episode ID")
-    podcast_id: int = Field(..., description="Parent podcast ID")
-    episode_number: int = Field(..., description="Episode number")
+    podcast_id: int = Field(..., serialization_alias="podcastId", description="Parent podcast ID")
+    episode_number: int = Field(..., serialization_alias="episodeNumber", description="Episode number")
     title: Optional[str] = Field(None, description="Episode title")
     description: Optional[str] = Field(None, description="Episode description")
     status: str = Field(..., description="Current episode status")
-    audio_file_path: Optional[str] = Field(None, description="Path to final audio file")
-    duration_seconds: Optional[int] = Field(None, description="Audio duration in seconds")
-    file_size_bytes: Optional[int] = Field(None, description="Audio file size in bytes")
-    created_at: datetime = Field(..., description="Creation timestamp")
-    updated_at: datetime = Field(..., description="Last update timestamp")
+    audio_file_path: Optional[str] = Field(None, serialization_alias="audioFilePath", description="Path to final audio file")
+    duration_seconds: Optional[int] = Field(None, serialization_alias="durationSeconds", description="Audio duration in seconds")
+    file_size_bytes: Optional[int] = Field(None, serialization_alias="fileSizeBytes", description="Audio file size in bytes")
+    created_at: datetime = Field(..., serialization_alias="createdAt", description="Creation timestamp")
+    updated_at: datetime = Field(..., serialization_alias="updatedAt", description="Last update timestamp")
 
     model_config = ConfigDict(
         from_attributes=True,
         json_schema_extra={
             "example": {
                 "id": 456,
-                "podcast_id": 123,
-                "episode_number": 42,
+                "podcastId": 123,
+                "episodeNumber": 42,
                 "title": "Tech News - November 7, 2025",
                 "description": "Latest technology news and updates",
                 "status": "completed",
-                "audio_file_path": "/storage/episodes/456/final.mp3",
-                "duration_seconds": 900,
-                "file_size_bytes": 14500000,
-                "created_at": "2025-11-07T08:00:00Z",
-                "updated_at": "2025-11-07T09:30:00Z"
+                "audioFilePath": "/storage/episodes/456/final.mp3",
+                "durationSeconds": 900,
+                "fileSizeBytes": 14500000,
+                "createdAt": "2025-11-07T08:00:00Z",
+                "updatedAt": "2025-11-07T09:30:00Z"
             }
         }
     )
@@ -240,7 +250,7 @@ class EpisodeListResponse(BaseModel):
     data: List[EpisodeResponse] = Field(..., description="List of episodes")
     total: int = Field(..., description="Total episode count")
     page: int = Field(..., description="Current page number (0-indexed)")
-    page_size: int = Field(..., description="Items per page")
+    page_size: int = Field(..., serialization_alias="pageSize", description="Items per page")
 
     model_config = ConfigDict(
         json_schema_extra={
@@ -248,7 +258,7 @@ class EpisodeListResponse(BaseModel):
                 "data": [],  # List of EpisodeResponse objects
                 "total": 150,
                 "page": 0,
-                "page_size": 25
+                "pageSize": 25
             }
         }
     )
@@ -258,15 +268,15 @@ class BulkOperationResponse(BaseModel):
     """Response schema for bulk operations"""
 
     success: bool = Field(..., description="Operation success status")
-    affected_count: int = Field(..., description="Number of episodes affected")
-    episode_ids: List[int] = Field(..., description="IDs of affected episodes")
+    affected_count: int = Field(..., serialization_alias="affectedCount", description="Number of episodes affected")
+    episode_ids: List[int] = Field(..., serialization_alias="episodeIds", description="IDs of affected episodes")
 
     model_config = ConfigDict(
         json_schema_extra={
             "example": {
                 "success": True,
-                "affected_count": 5,
-                "episode_ids": [10, 11, 12, 13, 14]
+                "affectedCount": 5,
+                "episodeIds": [10, 11, 12, 13, 14]
             }
         }
     )
@@ -276,15 +286,15 @@ class StateTransitionResponse(BaseModel):
     """Response schema for state transition operations"""
 
     episode: EpisodeResponse = Field(..., description="Updated episode data")
-    previous_state: str = Field(..., description="State before transition")
-    transition_reason: Optional[str] = Field(None, description="Reason for transition")
+    previous_state: str = Field(..., serialization_alias="previousState", description="State before transition")
+    transition_reason: Optional[str] = Field(None, serialization_alias="transitionReason", description="Reason for transition")
 
     model_config = ConfigDict(
         json_schema_extra={
             "example": {
                 "episode": {},  # EpisodeResponse object
-                "previous_state": "failed",
-                "transition_reason": "Manually retrying after LLM service restoration"
+                "previousState": "failed",
+                "transitionReason": "Manually retrying after LLM service restoration"
             }
         }
     )
