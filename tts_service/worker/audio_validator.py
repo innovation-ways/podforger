@@ -78,17 +78,22 @@ class AudioValidator:
         except Exception as e:
             return ValidationResult(False, f"Failed to extract duration: {e}")
 
+        # TEMPORARY: Disable silence check until proper implementation
+        # The current silence detection is a placeholder that counts occurrences,
+        # not actual silence duration, causing false positives.
+        # TODO: Implement proper silence percentage calculation using ffmpeg duration parsing
+        #
         # Check for excessive silence (simplified check)
-        try:
-            silence_percent = await self._check_silence(audio_path)
-            if silence_percent > 50:
-                return ValidationResult(
-                    False,
-                    f"Excessive silence detected ({silence_percent}%)"
-                )
-        except Exception as e:
-            logger.warning("silence_check_failed", error=str(e))
-            # Don't fail validation if silence check fails
+        # try:
+        #     silence_percent = await self._check_silence(audio_path)
+        #     if silence_percent > 50:
+        #         return ValidationResult(
+        #             False,
+        #             f"Excessive silence detected ({silence_percent}%)"
+        #         )
+        # except Exception as e:
+        #     logger.warning("silence_check_failed", error=str(e))
+        #     # Don't fail validation if silence check fails
 
         logger.info(
             "audio_validation_passed",

@@ -248,12 +248,13 @@ class AudioGenerationService:
                 duration_seconds = await self.storage.get_audio_duration(final_uri)
             except Exception:
                 # Fallback: read duration from file metadata
+                # Use final_uri (NEW location) instead of audio_file_path (OLD location)
                 import wave
-                # If audio_file_path is relative (starts with /output/), prepend base path
-                file_path_for_read = audio_file_path
-                if audio_file_path.startswith('/output/') and hasattr(self.storage, 'base_path'):
+                # If final_uri is relative (starts with /output/), prepend base path
+                file_path_for_read = final_uri
+                if final_uri.startswith('/output/') and hasattr(self.storage, 'base_path'):
                     # Convert /output/file.wav to /mnt/.../tts_service/output/file.wav
-                    file_path_for_read = str(self.storage.base_path / audio_file_path[8:])  # Remove '/output/' prefix
+                    file_path_for_read = str(self.storage.base_path / final_uri[8:])  # Remove '/output/' prefix
 
                 with wave.open(file_path_for_read, 'rb') as wav:
                     frames = wav.getnframes()

@@ -209,7 +209,7 @@ services:
     volumes:
       - ./backend/app:/app/app
       - audio_files:/app/audio_files
-      - tts_output:/output
+      - ./output:/output
     depends_on:
       postgres:
         condition: service_healthy
@@ -292,7 +292,7 @@ services:
     volumes:
       - ./tts_service/models:/models:ro
       - ./tts_service/voices:/voices:ro
-      - tts_output:/output
+      - ./output:/output
     deploy:
       resources:
         limits:
@@ -349,7 +349,7 @@ services:
     volumes:
       - ./tts_service/models:/models:ro
       - ./tts_service/voices:/voices:ro
-      - tts_output:/output
+      - ./output:/output
     deploy:
       resources:
         limits:
