@@ -103,3 +103,6 @@ tmp/
 .env.local
 .env.production
 .env.development
+
+#Playwright
+.playwright-mcp/*.*

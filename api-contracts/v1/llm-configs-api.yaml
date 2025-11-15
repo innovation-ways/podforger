@@ -1,0 +1,940 @@
+openapi: 3.0.0
+info:
+  title: LLM Configurations API
+  version: 1.0.0
+  description: |
+    **PodForger LLM Configurations API**
+
+    Extracted from existing backend implementation.
+
+    **Field Naming Convention**: All field names use **camelCase** (standardized for frontend compatibility).
+    This contract serves as the single source of truth for both backend and frontend.
+
+    **Authentication**: All endpoints require JWT bearer token authentication.
+
+    **Multi-Provider Support**: Supports OpenAI, Anthropic, and Ollama LLM providers
+    with context-specific configurations for different use cases.
+
+servers:
+  - url: http://localhost:8000
+    description: Development server
+  - url: https://api.podforger.com
+    description: Production server
+
+tags:
+  - name: llm-configs
+    description: User-facing LLM configuration endpoints
+  - name: admin-llm-configs
+    description: Admin-only LLM configuration management (React-Admin interface)
+
+paths:
+  /api/v1/llm-configs:
+    post:
+      summary: Create LLM configuration
+      operationId: createLLMConfig
+      tags:
+        - llm-configs
+      security:
+        - bearerAuth: []
+      description: |
+        Create a new LLM configuration.
+
+        **Authorization**: Requires admin or podcast_owner role.
+
+        **Validation**:
+        - providerName: openai, anthropic, or ollama
+        - temperature: 0.0 - 2.0
+        - maxTokens: 1 - 100000
+        - priority: >= 1
+        - Only one default per context allowed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LLMConfigCreateRequest'
+            example:
+              configName: "OpenAI GPT-4 for Scripts"
+              providerName: "openai"
+              modelName: "gpt-4"
+              apiEndpoint: "https://api.openai.com/v1"
+              apiKeyEnvVar: "OPENAI_API_KEY"
+              temperature: 0.7
+              maxTokens: 4000
+              additionalParameters:
+                topP: 1.0
+                frequencyPenalty: 0.0
+              usageContext: "script_generation"
+              isDefaultForContext: true
+              priority: 1
+              costPer1kInputTokens: 0.03
+              costPer1kOutputTokens: 0.06
+      responses:
+        '201':
+          description: LLM configuration created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LLMConfigResponse'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "Invalid provider name. Must be one of: openai, anthropic, ollama"
+        '401':
+          description: Unauthorized - missing or invalid authentication token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden - insufficient permissions (requires admin or podcast_owner role)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict - default configuration already exists for this context
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "A default configuration for context 'script_generation' already exists"
+        '422':
+          description: Unprocessable entity - business logic validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    get:
+      summary: List LLM configurations
+      operationId: listLLMConfigs
+      tags:
+        - llm-configs
+      security:
+        - bearerAuth: []
+      description: |
+        List LLM configurations with pagination and filtering.
+
+        **Authorization**: Requires authentication.
+
+        **Ordering**: Results are ordered by usage_context ASC, priority ASC
+      parameters:
+        - name: page
+          in: query
+          description: Page number (1-based)
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+          example: 1
+        - name: pageSize
+          in: query
+          description: Items per page
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          example: 20
+        - name: isActive
+          in: query
+          description: Filter by active status
+          schema:
+            type: boolean
+            nullable: true
+          example: true
+        - name: providerName
+          in: query
+          description: Filter by provider (openai, anthropic, ollama)
+          schema:
+            type: string
+            enum: [openai, anthropic, ollama]
+            nullable: true
+          example: "openai"
+        - name: usageContext
+          in: query
+          description: Filter by usage context
+          schema:
+            type: string
+            nullable: true
+          example: "script_generation"
+      responses:
+        '200':
+          description: List of LLM configurations
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LLMConfigList'
+        '401':
+          description: Unauthorized
+        '422':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/llm-configs/{llmConfigId}:
+    get:
+      summary: Get LLM configuration by ID
+      operationId: getLLMConfig
+      tags:
+        - llm-configs
+      security:
+        - bearerAuth: []
+      description: |
+        Retrieve an LLM configuration by ID.
+
+        **Authorization**: Requires authentication.
+      parameters:
+        - name: llmConfigId
+          in: path
+          required: true
+          description: LLM configuration ID
+          schema:
+            type: integer
+          example: 123
+      responses:
+        '200':
+          description: LLM configuration details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LLMConfigResponse'
+        '401':
+          description: Unauthorized
+        '404':
+          description: LLM configuration not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "LLM configuration 123 not found"
+
+    put:
+      summary: Update LLM configuration
+      operationId: updateLLMConfig
+      tags:
+        - llm-configs
+      security:
+        - bearerAuth: []
+      description: |
+        Update an existing LLM configuration.
+
+        **Authorization**: Requires admin or podcast_owner role.
+
+        **Validation**: Same as create, applied to non-null fields.
+      parameters:
+        - name: llmConfigId
+          in: path
+          required: true
+          description: LLM configuration ID
+          schema:
+            type: integer
+          example: 123
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LLMConfigUpdateRequest'
+            example:
+              temperature: 0.8
+              maxTokens: 5000
+              isDefaultForContext: false
+      responses:
+        '200':
+          description: LLM configuration updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LLMConfigResponse'
+        '400':
+          description: Validation error
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - insufficient permissions
+        '404':
+          description: LLM configuration not found
+        '409':
+          description: Conflict - default configuration conflict
+        '422':
+          description: Unprocessable entity - business logic validation failed
+
+    delete:
+      summary: Delete LLM configuration
+      operationId: deleteLLMConfig
+      tags:
+        - llm-configs
+      security:
+        - bearerAuth: []
+      description: |
+        Soft delete an LLM configuration (sets isActive=false).
+
+        **Authorization**: Requires admin or podcast_owner role.
+
+        **Note**: This is a soft delete - the configuration is marked inactive but not removed from the database.
+      parameters:
+        - name: llmConfigId
+          in: path
+          required: true
+          description: LLM configuration ID
+          schema:
+            type: integer
+          example: 123
+      responses:
+        '204':
+          description: LLM configuration deleted successfully
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - insufficient permissions
+        '404':
+          description: LLM configuration not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/llm-configs/by-context/{usageContext}:
+    get:
+      summary: Get configurations by usage context
+      operationId: getConfigsByContext
+      tags:
+        - llm-configs
+      security:
+        - bearerAuth: []
+      description: |
+        Get all LLM configurations for a usage context, ordered by priority.
+
+        **Authorization**: Requires authentication.
+
+        **Ordering**: Results are ordered by priority ASC (1=highest priority)
+      parameters:
+        - name: usageContext
+          in: path
+          required: true
+          description: Usage context
+          schema:
+            type: string
+            enum: [classification, topic_generation, script_generation, content_extraction, default]
+          example: "script_generation"
+        - name: isActive
+          in: query
+          description: Filter by active status
+          schema:
+            type: boolean
+            default: true
+          example: true
+      responses:
+        '200':
+          description: List of configurations for the context
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LLMConfigList'
+        '401':
+          description: Unauthorized
+
+  /api/v1/llm-configs/default/{usageContext}:
+    get:
+      summary: Get default configuration for context
+      operationId: getDefaultForContext
+      tags:
+        - llm-configs
+      security:
+        - bearerAuth: []
+      description: |
+        Get the default LLM configuration for a usage context.
+
+        **Authorization**: Requires authentication.
+
+        Returns the configuration marked as default for the specified context.
+      parameters:
+        - name: usageContext
+          in: path
+          required: true
+          description: Usage context
+          schema:
+            type: string
+            enum: [classification, topic_generation, script_generation, content_extraction, default]
+          example: "script_generation"
+      responses:
+        '200':
+          description: Default configuration for the context
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LLMConfigResponse'
+        '401':
+          description: Unauthorized
+        '404':
+          description: No default configuration found for context
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "No default configuration found for context 'script_generation'"
+
+  /api/v1/admin/llm-configs:
+    get:
+      summary: List LLM configurations (Admin)
+      operationId: adminListLLMConfigs
+      tags:
+        - admin-llm-configs
+      security:
+        - bearerAuth: []
+      description: |
+        List LLM configurations with pagination, sorting, and filtering.
+
+        **Authorization**: Requires admin role.
+
+        **React-Admin Compatible**: Returns format compatible with React-Admin data provider.
+      parameters:
+        - name: page
+          in: query
+          description: Page number (1-based)
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+          example: 1
+        - name: limit
+          in: query
+          description: Items per page
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
+          example: 10
+        - name: sortField
+          in: query
+          description: Field to sort by
+          schema:
+            type: string
+            default: "priority"
+          example: "priority"
+        - name: sortOrder
+          in: query
+          description: Sort order (ASC or DESC)
+          schema:
+            type: string
+            enum: [ASC, DESC]
+            default: "DESC"
+          example: "DESC"
+        - name: provider
+          in: query
+          description: Filter by provider
+          schema:
+            type: string
+            enum: [openai, anthropic, ollama]
+            nullable: true
+          example: "openai"
+        - name: enabled
+          in: query
+          description: Filter by enabled status
+          schema:
+            type: boolean
+            nullable: true
+          example: true
+      responses:
+        '200':
+          description: List of LLM configurations (React-Admin format)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/LLMConfigResponse'
+                  total:
+                    type: integer
+                    description: Total count of items
+                required:
+                  - items
+                  - total
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - requires admin role
+
+    post:
+      summary: Create LLM configuration (Admin)
+      operationId: adminCreateLLMConfig
+      tags:
+        - admin-llm-configs
+      security:
+        - bearerAuth: []
+      description: |
+        Create a new LLM configuration.
+
+        **Authorization**: Requires admin role.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LLMConfigCreateRequest'
+      responses:
+        '201':
+          description: LLM configuration created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LLMConfigResponse'
+        '400':
+          description: Validation error
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - requires admin role
+
+  /api/v1/admin/llm-configs/{configId}:
+    get:
+      summary: Get LLM configuration by ID (Admin)
+      operationId: adminGetLLMConfig
+      tags:
+        - admin-llm-configs
+      security:
+        - bearerAuth: []
+      description: |
+        Get single LLM configuration by ID.
+
+        **Authorization**: Requires admin role.
+      parameters:
+        - name: configId
+          in: path
+          required: true
+          description: LLM configuration ID
+          schema:
+            type: integer
+          example: 123
+      responses:
+        '200':
+          description: LLM configuration details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LLMConfigResponse'
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - requires admin role
+        '404':
+          description: LLM configuration not found
+
+    put:
+      summary: Update LLM configuration (Admin)
+      operationId: adminUpdateLLMConfig
+      tags:
+        - admin-llm-configs
+      security:
+        - bearerAuth: []
+      description: |
+        Update LLM configuration.
+
+        **Authorization**: Requires admin role.
+      parameters:
+        - name: configId
+          in: path
+          required: true
+          description: LLM configuration ID
+          schema:
+            type: integer
+          example: 123
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LLMConfigUpdateRequest'
+      responses:
+        '200':
+          description: LLM configuration updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LLMConfigResponse'
+        '400':
+          description: Validation error
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - requires admin role
+        '404':
+          description: LLM configuration not found
+
+    delete:
+      summary: Delete LLM configuration (Admin)
+      operationId: adminDeleteLLMConfig
+      tags:
+        - admin-llm-configs
+      security:
+        - bearerAuth: []
+      description: |
+        Delete LLM configuration.
+
+        **Authorization**: Requires admin role.
+
+        **Note**: This is a hard delete - the configuration is permanently removed from the database.
+      parameters:
+        - name: configId
+          in: path
+          required: true
+          description: LLM configuration ID
+          schema:
+            type: integer
+          example: 123
+      responses:
+        '204':
+          description: LLM configuration deleted successfully
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - requires admin role
+        '404':
+          description: LLM configuration not found
+
+components:
+  schemas:
+    LLMConfigCreateRequest:
+      type: object
+      required:
+        - configName
+        - providerName
+        - modelName
+      properties:
+        configName:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Human-readable configuration name
+          example: "OpenAI GPT-4 for Scripts"
+        providerName:
+          type: string
+          enum: [openai, anthropic, ollama]
+          description: LLM provider name
+          example: "openai"
+        modelName:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Model identifier
+          example: "gpt-4"
+        apiEndpoint:
+          type: string
+          maxLength: 255
+          nullable: true
+          description: API endpoint URL (optional, provider default used if not specified)
+          example: "https://api.openai.com/v1"
+        apiKeyEnvVar:
+          type: string
+          maxLength: 100
+          nullable: true
+          pattern: '^[A-Z][A-Z0-9_]*$'
+          description: |
+            Environment variable name containing API key.
+            Must start with uppercase letter, contain only uppercase letters, numbers, and underscores.
+          example: "OPENAI_API_KEY"
+        temperature:
+          type: number
+          format: float
+          minimum: 0.0
+          maximum: 2.0
+          default: 0.3
+          description: LLM temperature parameter (0.0 = deterministic, 2.0 = very random)
+          example: 0.7
+        maxTokens:
+          type: integer
+          minimum: 1
+          maximum: 100000
+          default: 2500
+          description: Maximum tokens in LLM response
+          example: 4000
+        additionalParameters:
+          type: object
+          nullable: true
+          description: Provider-specific additional parameters (JSON object)
+          example:
+            topP: 1.0
+            frequencyPenalty: 0.0
+            presencePenalty: 0.0
+        usageContext:
+          type: string
+          maxLength: 100
+          default: "default"
+          description: Usage context for this configuration
+          enum: [classification, topic_generation, script_generation, content_extraction, default]
+          example: "script_generation"
+        isDefaultForContext:
+          type: boolean
+          default: false
+          description: Whether this is the default configuration for the usage context
+          example: true
+        priority:
+          type: integer
+          minimum: 1
+          default: 1
+          description: Priority for selection (1 = highest priority)
+          example: 1
+        costPer1kInputTokens:
+          type: number
+          format: float
+          minimum: 0.0
+          default: 0.0
+          description: Cost per 1000 input tokens in USD
+          example: 0.03
+        costPer1kOutputTokens:
+          type: number
+          format: float
+          minimum: 0.0
+          default: 0.0
+          description: Cost per 1000 output tokens in USD
+          example: 0.06
+
+    LLMConfigUpdateRequest:
+      type: object
+      description: Partial update schema - all fields are optional
+      properties:
+        configName:
+          type: string
+          minLength: 1
+          maxLength: 100
+          nullable: true
+          description: Human-readable configuration name
+          example: "OpenAI GPT-4 for Scripts (Updated)"
+        providerName:
+          type: string
+          enum: [openai, anthropic, ollama]
+          nullable: true
+          description: LLM provider name
+          example: "openai"
+        modelName:
+          type: string
+          minLength: 1
+          maxLength: 100
+          nullable: true
+          description: Model identifier
+          example: "gpt-4-turbo"
+        apiEndpoint:
+          type: string
+          maxLength: 255
+          nullable: true
+          description: API endpoint URL
+          example: "https://api.openai.com/v1"
+        apiKeyEnvVar:
+          type: string
+          maxLength: 100
+          nullable: true
+          pattern: '^[A-Z][A-Z0-9_]*$'
+          description: Environment variable name containing API key
+          example: "OPENAI_API_KEY"
+        temperature:
+          type: number
+          format: float
+          minimum: 0.0
+          maximum: 2.0
+          nullable: true
+          description: LLM temperature parameter
+          example: 0.8
+        maxTokens:
+          type: integer
+          minimum: 1
+          maximum: 100000
+          nullable: true
+          description: Maximum tokens in LLM response
+          example: 5000
+        additionalParameters:
+          type: object
+          nullable: true
+          description: Provider-specific additional parameters
+        usageContext:
+          type: string
+          maxLength: 100
+          nullable: true
+          description: Usage context for this configuration
+          example: "script_generation"
+        isDefaultForContext:
+          type: boolean
+          nullable: true
+          description: Whether this is the default configuration for the usage context
+          example: false
+        priority:
+          type: integer
+          minimum: 1
+          nullable: true
+          description: Priority for selection (1 = highest priority)
+          example: 2
+        costPer1kInputTokens:
+          type: number
+          format: float
+          minimum: 0.0
+          nullable: true
+          description: Cost per 1000 input tokens in USD
+          example: 0.04
+        costPer1kOutputTokens:
+          type: number
+          format: float
+          minimum: 0.0
+          nullable: true
+          description: Cost per 1000 output tokens in USD
+          example: 0.08
+
+    LLMConfigResponse:
+      type: object
+      required:
+        - llmConfigId
+        - configName
+        - providerName
+        - modelName
+        - temperature
+        - maxTokens
+        - usageContext
+        - isDefaultForContext
+        - priority
+        - costPer1kInputTokens
+        - costPer1kOutputTokens
+        - isActive
+        - createdDate
+      properties:
+        llmConfigId:
+          type: integer
+          description: Unique configuration identifier
+          example: 123
+        configName:
+          type: string
+          description: Human-readable configuration name
+          example: "OpenAI GPT-4 for Scripts"
+        providerName:
+          type: string
+          enum: [openai, anthropic, ollama]
+          description: LLM provider name
+          example: "openai"
+        modelName:
+          type: string
+          description: Model identifier
+          example: "gpt-4"
+        apiEndpoint:
+          type: string
+          nullable: true
+          description: API endpoint URL
+          example: "https://api.openai.com/v1"
+        apiKeyEnvVar:
+          type: string
+          nullable: true
+          description: Environment variable name containing API key
+          example: "OPENAI_API_KEY"
+        temperature:
+          type: number
+          format: float
+          description: LLM temperature parameter
+          example: 0.7
+        maxTokens:
+          type: integer
+          description: Maximum tokens in LLM response
+          example: 4000
+        additionalParameters:
+          type: object
+          nullable: true
+          description: Provider-specific additional parameters
+          example:
+            topP: 1.0
+            frequencyPenalty: 0.0
+        usageContext:
+          type: string
+          description: Usage context for this configuration
+          example: "script_generation"
+        isDefaultForContext:
+          type: boolean
+          description: Whether this is the default configuration for the usage context
+          example: true
+        priority:
+          type: integer
+          description: Priority for selection (1 = highest priority)
+          example: 1
+        costPer1kInputTokens:
+          type: number
+          format: float
+          description: Cost per 1000 input tokens in USD
+          example: 0.03
+        costPer1kOutputTokens:
+          type: number
+          format: float
+          description: Cost per 1000 output tokens in USD
+          example: 0.06
+        isActive:
+          type: boolean
+          description: Whether this configuration is active (soft delete flag)
+          example: true
+        createdDate:
+          type: string
+          format: date-time
+          description: Configuration creation timestamp
+          example: "2025-11-14T10:30:00Z"
+        updatedDate:
+          type: string
+          format: date-time
+          nullable: true
+          description: Last update timestamp
+          example: "2025-11-14T15:45:00Z"
+
+    LLMConfigList:
+      type: object
+      required:
+        - items
+        - totalCount
+        - page
+        - pageSize
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/LLMConfigResponse'
+          description: List of LLM configurations
+        totalCount:
+          type: integer
+          description: Total number of configurations matching the filter
+          example: 42
+        page:
+          type: integer
+          minimum: 1
+          description: Current page number (1-based)
+          example: 1
+        pageSize:
+          type: integer
+          minimum: 1
+          description: Number of items per page
+          example: 20
+
+    ErrorResponse:
+      type: object
+      required:
+        - detail
+      properties:
+        detail:
+          type: string
+          description: Human-readable error message
+          example: "LLM configuration 123 not found"
+        code:
+          type: string
+          description: Machine-readable error code (optional)
+          example: "NOT_FOUND"
+
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT token obtained from /auth/login endpoint

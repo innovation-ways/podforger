@@ -1,0 +1,851 @@
+openapi: 3.0.0
+info:
+  title: RSS Sources API
+  version: 1.0.0
+  description: |
+    Extracted from existing PodForger backend implementation.
+
+    **Field Naming Convention**: camelCase (standardized for frontend compatibility)
+
+    This API manages RSS feed sources for podcast content generation.
+    Supports both user-facing and admin operations with role-based access control.
+
+    **Authentication**: All endpoints require Bearer JWT authentication.
+
+    **Roles**:
+    - `system_admin`: Full access to all operations
+    - `podcast_owner`: Can manage RSS sources for their podcasts
+    - `authenticated_user`: Read-only access
+
+servers:
+  - url: http://localhost:8000
+    description: Development server
+  - url: https://api.podforger.com
+    description: Production server
+
+tags:
+  - name: rss-sources
+    description: User-facing RSS source management
+  - name: admin-rss-sources
+    description: Admin RSS source management with advanced filtering
+
+paths:
+  /api/v1/rss-sources/:
+    post:
+      summary: Create RSS source
+      operationId: createRssSource
+      tags:
+        - rss-sources
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RssSourceCreateRequest'
+            example:
+              name: "TechCrunch"
+              feedUrl: "https://techcrunch.com/feed/"
+              description: "Technology news and analysis"
+              category: "Technology"
+              fetchIntervalMinutes: 60
+              isActive: true
+      responses:
+        '201':
+          description: RSS source created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RssSourceResponse'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "Invalid feed URL format"
+        '401':
+          description: Unauthorized - Missing or invalid authentication
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden - Insufficient permissions (requires system_admin or podcast_owner role)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Unprocessable Entity - Business logic error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "Feed URL cannot be processed"
+
+    get:
+      summary: List RSS sources
+      operationId: listRssSources
+      tags:
+        - rss-sources
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          description: Page number (1-indexed)
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+        - name: pageSize
+          in: query
+          description: Number of items per page
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 100
+        - name: isActive
+          in: query
+          description: Filter by active status
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: List of RSS sources
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RssSourceList'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/rss-sources/{rssId}:
+    get:
+      summary: Get RSS source by ID
+      operationId: getRssSource
+      tags:
+        - rss-sources
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: rssId
+          in: path
+          required: true
+          description: RSS source ID
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: RSS source details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RssSourceResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: RSS source not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "RSS source 123 not found"
+
+    put:
+      summary: Update RSS source
+      operationId: updateRssSource
+      tags:
+        - rss-sources
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: rssId
+          in: path
+          required: true
+          description: RSS source ID
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RssSourceUpdateRequest'
+            example:
+              name: "TechCrunch Updated"
+              description: "Updated description"
+              fetchIntervalMinutes: 120
+      responses:
+        '200':
+          description: RSS source updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RssSourceResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden - Insufficient permissions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: RSS source not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Unprocessable Entity - Business logic error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    delete:
+      summary: Delete RSS source
+      operationId: deleteRssSource
+      tags:
+        - rss-sources
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: rssId
+          in: path
+          required: true
+          description: RSS source ID
+          schema:
+            type: integer
+      responses:
+        '204':
+          description: RSS source deleted successfully (soft delete - sets isActive=false)
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden - Insufficient permissions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: RSS source not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/rss-sources/fetch-all:
+    post:
+      summary: Trigger fetch for all active sources
+      operationId: triggerFetchAll
+      tags:
+        - rss-sources
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Fetch triggered for all active sources
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FetchAllResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden - Insufficient permissions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "Failed to trigger fetch for all sources: Database connection error"
+
+  /api/v1/rss-sources/{rssId}/fetch:
+    post:
+      summary: Trigger manual fetch for specific source
+      operationId: triggerManualFetch
+      tags:
+        - rss-sources
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: rssId
+          in: path
+          required: true
+          description: RSS source ID
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Manual fetch triggered successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManualFetchResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden - Insufficient permissions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: RSS source not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Unprocessable Entity - Cannot trigger fetch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/admin/rss-sources/:
+    get:
+      summary: List RSS sources (Admin)
+      operationId: adminListRssSources
+      tags:
+        - admin-rss-sources
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          description: Page number (1-indexed)
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+        - name: limit
+          in: query
+          description: Number of items per page
+          schema:
+            type: integer
+            default: 10
+            minimum: 1
+            maximum: 100
+        - name: sortField
+          in: query
+          description: Field to sort by
+          schema:
+            type: string
+            default: "created_date"
+            enum:
+              - created_date
+              - updated_at
+              - rss_name
+              - category
+              - is_active
+        - name: sortOrder
+          in: query
+          description: Sort order
+          schema:
+            type: string
+            default: "DESC"
+            enum:
+              - ASC
+              - DESC
+        - name: q
+          in: query
+          description: Search query (searches in name, feedUrl, description)
+          schema:
+            type: string
+        - name: isActive
+          in: query
+          description: Filter by active status
+          schema:
+            type: boolean
+        - name: category
+          in: query
+          description: Filter by category
+          schema:
+            type: string
+      responses:
+        '200':
+          description: List of RSS sources with total count
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminRssSourceList'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden - Requires admin role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    post:
+      summary: Create RSS source (Admin)
+      operationId: adminCreateRssSource
+      tags:
+        - admin-rss-sources
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RssSourceCreateRequest'
+            example:
+              name: "Wired"
+              feedUrl: "https://www.wired.com/feed/rss"
+              description: "Technology news and reviews"
+              category: "Technology"
+              fetchIntervalMinutes: 90
+              isActive: true
+      responses:
+        '201':
+          description: RSS source created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RssSourceResponse'
+        '400':
+          description: Bad Request - Duplicate feed URL
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "RSS source with this feed URL already exists"
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden - Requires admin role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/admin/rss-sources/{rssId}:
+    get:
+      summary: Get RSS source by ID (Admin)
+      operationId: adminGetRssSource
+      tags:
+        - admin-rss-sources
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: rssId
+          in: path
+          required: true
+          description: RSS source ID
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: RSS source details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RssSourceResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden - Requires admin role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: RSS source not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    put:
+      summary: Update RSS source (Admin)
+      operationId: adminUpdateRssSource
+      tags:
+        - admin-rss-sources
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: rssId
+          in: path
+          required: true
+          description: RSS source ID
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RssSourceUpdateRequest'
+            example:
+              name: "Wired Tech"
+              fetchIntervalMinutes: 180
+      responses:
+        '200':
+          description: RSS source updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RssSourceResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden - Requires admin role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: RSS source not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    delete:
+      summary: Delete RSS source (Admin)
+      operationId: adminDeleteRssSource
+      tags:
+        - admin-rss-sources
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: rssId
+          in: path
+          required: true
+          description: RSS source ID
+          schema:
+            type: integer
+      responses:
+        '204':
+          description: RSS source deleted successfully (hard delete)
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden - Requires admin role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: RSS source not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  schemas:
+    RssSourceCreateRequest:
+      type: object
+      required:
+        - name
+        - feedUrl
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: RSS source name
+          example: "TechCrunch"
+        feedUrl:
+          type: string
+          format: uri
+          description: RSS feed URL (http/https only)
+          example: "https://techcrunch.com/feed/"
+        description:
+          type: string
+          nullable: true
+          description: RSS source description
+          example: "Technology news and analysis"
+        category:
+          type: string
+          maxLength: 100
+          nullable: true
+          description: Content category
+          example: "Technology"
+        fetchIntervalMinutes:
+          type: integer
+          minimum: 15
+          maximum: 1440
+          default: 60
+          description: Fetch interval in minutes (15-1440, default 60)
+          example: 60
+        isActive:
+          type: boolean
+          default: true
+          description: Whether source is active
+          example: true
+
+    RssSourceUpdateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          nullable: true
+          description: RSS source name
+          example: "TechCrunch Updated"
+        feedUrl:
+          type: string
+          format: uri
+          nullable: true
+          description: RSS feed URL (http/https only)
+          example: "https://techcrunch.com/feed/"
+        description:
+          type: string
+          nullable: true
+          description: RSS source description
+        category:
+          type: string
+          maxLength: 100
+          nullable: true
+          description: Content category
+        fetchIntervalMinutes:
+          type: integer
+          minimum: 15
+          maximum: 1440
+          nullable: true
+          description: Fetch interval in minutes (15-1440)
+          example: 120
+        isActive:
+          type: boolean
+          nullable: true
+          description: Whether source is active
+
+    RssSourceResponse:
+      type: object
+      required:
+        - id
+        - name
+        - feedUrl
+        - fetchIntervalMinutes
+        - isActive
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+          description: RSS source ID
+          example: 123
+        name:
+          type: string
+          description: RSS source name
+          example: "TechCrunch"
+        feedUrl:
+          type: string
+          format: uri
+          description: RSS feed URL
+          example: "https://techcrunch.com/feed/"
+        description:
+          type: string
+          nullable: true
+          description: RSS source description
+          example: "Technology news and analysis"
+        category:
+          type: string
+          nullable: true
+          description: Content category
+          example: "Technology"
+        fetchIntervalMinutes:
+          type: integer
+          description: Fetch interval in minutes
+          example: 60
+        isActive:
+          type: boolean
+          description: Whether source is active
+          example: true
+        lastFetchedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Last fetch timestamp
+          example: "2025-11-14T10:30:00Z"
+        createdAt:
+          type: string
+          format: date-time
+          description: Creation timestamp
+          example: "2025-11-01T08:00:00Z"
+        updatedAt:
+          type: string
+          format: date-time
+          description: Last update timestamp
+          example: "2025-11-14T09:15:00Z"
+
+    RssSourceList:
+      type: object
+      required:
+        - items
+        - totalCount
+        - page
+        - pageSize
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RssSourceResponse'
+          description: List of RSS sources
+        totalCount:
+          type: integer
+          description: Total number of RSS sources
+          example: 45
+        page:
+          type: integer
+          description: Current page number (1-indexed)
+          example: 1
+        pageSize:
+          type: integer
+          description: Number of items per page
+          example: 20
+
+    AdminRssSourceList:
+      type: object
+      required:
+        - items
+        - total
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RssSourceResponse'
+          description: List of RSS sources
+        total:
+          type: integer
+          description: Total number of RSS sources matching filters
+          example: 45
+
+    ManualFetchResponse:
+      type: object
+      required:
+        - taskId
+        - message
+      properties:
+        taskId:
+          type: integer
+          description: Background task ID
+          example: 789
+        message:
+          type: string
+          description: Success message
+          example: "Manual fetch triggered for RSS source 123"
+
+    FetchAllResponse:
+      type: object
+      required:
+        - message
+        - results
+        - totalSources
+      properties:
+        message:
+          type: string
+          description: Summary message
+          example: "Fetch triggered for 12 sources"
+        results:
+          type: array
+          items:
+            type: object
+            properties:
+              rssId:
+                type: integer
+                description: RSS source ID
+              rssName:
+                type: string
+                description: RSS source name
+              status:
+                type: string
+                enum: [queued, failed]
+                description: Fetch trigger status
+              taskId:
+                type: integer
+                nullable: true
+                description: Background task ID (if queued)
+              error:
+                type: string
+                nullable: true
+                description: Error message (if failed)
+          description: Per-source fetch results
+        totalSources:
+          type: integer
+          description: Total number of active sources
+          example: 12
+
+    ErrorResponse:
+      type: object
+      required:
+        - detail
+      properties:
+        detail:
+          type: string
+          description: Error message
+          example: "RSS source 123 not found"
+
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        JWT authentication token.
+        Include the token in the Authorization header: `Authorization: Bearer <token>`
