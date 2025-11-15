@@ -468,21 +468,39 @@ export interface ContentArea {
 
 /**
  * Legacy Caster type (backward compatible)
+ * ✅ UPDATED: Using camelCase field names from OpenAPI contract
+ * Contract: api-contracts/v1/casters-api.yaml
  */
 export interface Caster {
   casterId: number;
-  name: string;
-  bio?: string;
+  casterName: string;
+  casterBio?: string;
   personalityTraits?: string;
-  personalityPrompt?: string;
   expertiseAreas?: string[];
-  voiceId?: string;
   voiceProvider?: string;
   voiceFilename: string;
+  voiceSpeed?: number;
+  voicePitch?: number;
   languageCode: string;
   isActive: boolean;
+  role?: 'host' | 'guest';
+  podcastId?: number;
+  createdDate?: string;
+
+  // Legacy fields for backward compatibility
+  /** @deprecated Use casterName instead */
+  name?: string;
+  /** @deprecated Use casterBio instead */
+  bio?: string;
+  /** @deprecated Field removed from contract */
+  personalityPrompt?: string;
+  /** @deprecated Field removed from contract */
+  voiceId?: string;
+  /** @deprecated Field removed from contract */
   avatarUrl?: string;
+  /** @deprecated Field removed from contract */
   voiceSampleUrl?: string;
+  /** @deprecated Field removed from contract */
   sampleAudioUrl?: string;
 }
 

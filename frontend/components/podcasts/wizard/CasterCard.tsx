@@ -36,7 +36,7 @@ export function CasterCard({ caster, mode, selected, disabled, onSelect }: Caste
             value={caster.casterId.toString()}
             disabled={disabled}
             data-testid={`host-radio-${caster.casterId}`}
-            aria-label={`Select ${caster.name} as host`}
+            aria-label={`Select ${caster.casterName || caster.name} as host`}
             className="mt-1"
           />
         ) : (
@@ -45,19 +45,19 @@ export function CasterCard({ caster, mode, selected, disabled, onSelect }: Caste
             disabled={disabled}
             onCheckedChange={() => !disabled && onSelect()}
             data-testid={`guest-checkbox-${caster.casterId}`}
-            aria-label={`Select ${caster.name} as guest`}
+            aria-label={`Select ${caster.casterName || caster.name} as guest`}
             className="mt-1"
           />
         )}
 
         <div className="flex-1 min-w-0">
-          <h4 className="font-semibold text-sm">{caster.name}</h4>
+          <h4 className="font-semibold text-sm">{caster.casterName || caster.name}</h4>
           <p className="text-xs text-muted-foreground mt-1">
-            Voice: {caster.voiceId} ({caster.voiceProvider})
+            Voice: {caster.voiceFilename} ({caster.voiceProvider})
           </p>
-          {caster.personalityPrompt && (
+          {(caster.personalityTraits || caster.personalityPrompt) && (
             <p className="text-xs text-muted-foreground mt-2 line-clamp-2">
-              {caster.personalityPrompt}
+              {caster.personalityTraits || caster.personalityPrompt}
             </p>
           )}
         </div>
