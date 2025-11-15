@@ -150,8 +150,7 @@ export const PodcastShow: React.FC = () => {
             <Typography variant="h6" gutterBottom>
               Metadata
             </Typography>
-            <DateField source="createdAt" label="Created" showTime />
-            <DateField source="updatedAt" label="Updated" showTime />
+            <DateField source="createdDate" label="Created" showTime />
             <DateField source="archivedAt" label="Archived" showTime emptyText="Not archived" />
           </CardContent>
         </Card>
@@ -194,24 +193,6 @@ export const PodcastShow: React.FC = () => {
             <Datagrid bulkActionButtons={false}>
               <TextField source="name" label="Name" />
               <TextField source="keywords" label="Keywords" />
-            </Datagrid>
-          </ReferenceArrayField>
-        </Box>
-
-        {/* RSS Sources */}
-        <Box sx={{ mt: 2 }}>
-          <Typography variant="h6" gutterBottom>
-            RSS Sources
-          </Typography>
-          <ReferenceArrayField
-            reference="rss-sources"
-            source="rssSourceIds"
-            label={false}
-          >
-            <Datagrid bulkActionButtons={false}>
-              <TextField source="name" label="Name" />
-              <TextField source="feedUrl" label="Feed URL" />
-              <ChipField source="isActive" label="Status" />
             </Datagrid>
           </ReferenceArrayField>
         </Box>

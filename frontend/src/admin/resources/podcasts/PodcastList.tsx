@@ -76,7 +76,7 @@ export const PodcastList: React.FC = () => {
     <List
       filters={PodcastFilters}
       actions={<PodcastListActions />}
-      sort={{ field: 'created_at', order: 'DESC' }}
+      sort={{ field: 'createdDate', order: 'DESC' }}
       perPage={25}
       title="Podcasts"
     >
@@ -93,7 +93,7 @@ export const PodcastList: React.FC = () => {
           render={(record: any) => record.episodeFrequency?.replace('_', ' ').toUpperCase()}
         />
         <DateField
-          source="createdAt"
+          source="createdDate"
           label="Created"
           showTime
           options={{

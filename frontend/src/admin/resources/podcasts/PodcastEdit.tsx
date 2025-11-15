@@ -13,7 +13,6 @@ import {
 import { Box, Typography } from '@mui/material';
 import { CasterSelector } from './components/CasterSelector';
 import { ContentAreaSelector } from './components/ContentAreaSelector';
-import { RSSSourceSelector } from './components/RSSSourceSelector';
 import { SegmentMixDisplay } from './components/SegmentMixDisplay';
 
 /**
@@ -120,11 +119,6 @@ export const PodcastEdit: React.FC = () => {
           source="contentAreaIds"
           label="Content Areas"
           helperText="Topics this podcast covers"
-        />
-        <RSSSourceSelector
-          source="rssSourceIds"
-          label="RSS Sources"
-          helperText="News sources for episode content"
         />
       </SimpleForm>
     </Edit>

@@ -1,25 +1,44 @@
+import type {
+  PodcastResponse,
+  PodcastCreateRequest,
+  PodcastUpdateRequest,
+  PodcastListResponse,
+  SegmentConfig as GeneratedSegmentConfig,
+  SegmentMix as GeneratedSegmentMix,
+  PublicationSchedule as GeneratedPublicationSchedule,
+  CasterReferenceResponse,
+  ContentAreaResponse,
+  CoverImageUploadResponse,
+  ErrorResponse,
+  ValidationError,
+} from '@/src/types/api/podcasts-wizard.generated';
+
 /**
  * Core Podcast interface matching backend API response
  * All fields use camelCase as defined by Pydantic aliases
+ *
+ * NOTE: React-Admin requires 'id' field for resource identification.
+ * The dataProvider maps podcastId → id automatically.
  */
 export interface Podcast {
-  id: number;
+  id: number; // React-Admin resource ID (mapped from podcastId)
+  podcastId?: number; // Original backend field (for direct API calls)
   userId: number;
   title: string;
   description: string | null;
   language: string;
   status: PodcastStatus;
-  coverImage: string | null; // Base64 data URI or URL path
+  coverImageUrl: string | null; // ✅ FIXED (was coverImage) - URL path to stored image
+  isPublic: boolean; // ✅ NEW - Whether podcast is publicly visible
+  isActive: boolean; // ✅ NEW - Whether podcast is active
   targetDurationMinutes: number;
-  segmentMix: SegmentMix;
+  segmentMix: SegmentMix | null;
   episodeFrequency: EpisodeFrequency;
   publicationSchedule: PublicationSchedule | null;
   hostCasterId: number | null;
   guestCasterIds: number[];
   contentAreaIds: number[];
-  rssSourceIds: number[];
-  createdAt: string; // ISO 8601 datetime
-  updatedAt: string; // ISO 8601 datetime
+  createdDate: string; // ✅ FIXED (was createdAt) - ISO 8601 datetime
   archivedAt: string | null; // ISO 8601 datetime or null
 }
 
@@ -81,12 +100,16 @@ export interface RSSSource {
 
 /**
  * Form data types for Create/Edit operations
+ *
+ * NOTE: For cover images:
+ * - Request field: coverImageData (base64 string for upload)
+ * - Response field: coverImageUrl (URL path to stored image)
  */
 export interface PodcastFormData {
   title: string;
   description?: string;
   language: string;
-  coverImageData?: string; // Base64 with data URI prefix
+  coverImageData?: string; // Base64 with data URI prefix (for upload)
   targetDurationMinutes: number;
   segmentMix: SegmentMix;
   episodeFrequency: EpisodeFrequency;
@@ -94,7 +117,7 @@ export interface PodcastFormData {
   hostCasterId?: number;
   guestCasterIds: number[];
   contentAreaIds: number[];
-  rssSourceIds: number[];
+  // rssSourceIds removed - not in Podcasts Wizard contract
 }
 
 /**
@@ -105,3 +128,26 @@ export interface PodcastListFilters {
   language?: string;
   episodeFrequency?: EpisodeFrequency;
 }
+
+/**
+ * Re-export generated types for convenience
+ * These are the contract-compliant types from the Podcasts Wizard API
+ */
+export type {
+  PodcastResponse,
+  PodcastCreateRequest,
+  PodcastUpdateRequest,
+  PodcastListResponse,
+  CasterReferenceResponse,
+  ContentAreaResponse,
+  CoverImageUploadResponse,
+  ErrorResponse,
+  ValidationError,
+};
+
+// Re-export with original names for compatibility
+export type {
+  GeneratedSegmentConfig,
+  GeneratedSegmentMix,
+  GeneratedPublicationSchedule,
+};
