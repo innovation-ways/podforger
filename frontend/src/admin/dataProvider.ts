@@ -41,15 +41,17 @@ const httpClientWithErrorHandling = async (url: string, options: HttpClientOptio
 };
 
 // Map resource-specific ID fields
+// Note: Backend API now accepts camelCase thanks to Pydantic aliases with populate_by_name=True
 const idFieldMap: Record<string, string> = {
-  'rss-sources': 'rss_id',
-  'casters': 'caster_id',
-  'podcasts': 'podcast_id',
-  'episodes': 'episode_id',
-  'users': 'user_id',
-  'llm-configs': 'llm_config_id',
-  'task-queue': 'task_id',
-  'scheduled-tasks': 'schedule_id',
+  'rss-sources': 'rssId',
+  'casters': 'casterId',
+  'podcasts': 'podcastId',
+  'episodes': 'episodeId',
+  'users': 'userId',
+  'llm-configs': 'llmConfigId',
+  'task-queue': 'taskId',
+  'scheduled-tasks': 'scheduleId',
+  'content-areas': 'contentAreaId',
 };
 
 // Helper function to add 'id' field based on resource type
