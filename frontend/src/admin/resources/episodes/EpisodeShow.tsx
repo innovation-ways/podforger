@@ -2,7 +2,7 @@
  * Episode Show Component - Detail View
  */
 
-import React from "react";
+import React, { useState } from "react";
 import {
   Show,
   SimpleShowLayout,
@@ -13,8 +13,14 @@ import {
   TopToolbar,
   EditButton,
   ListButton,
+  useRecordContext,
 } from "react-admin";
-import { Chip } from "@mui/material";
+import { Chip, Box, Typography } from "@mui/material";
+import { AudioControls } from "./components/AudioControls";
+import { AudioStatusPanel } from "./components/AudioStatusPanel";
+import type { components } from "@/src/types/api/audio.generated";
+
+type EpisodeAudioStatusResponse = components['schemas']['EpisodeAudioStatusResponse'];
 
 const STATUS_COLORS: Record<string, any> = {
   pending: "default",
@@ -59,6 +65,38 @@ const ShowActions = () => (
   </TopToolbar>
 );
 
+const AudioSection = () => {
+  const record = useRecordContext();
+  const [audioStatus, setAudioStatus] = useState<EpisodeAudioStatusResponse | null>(null);
+
+  if (!record) return null;
+
+  return (
+    <>
+      {/* Audio Controls */}
+      <Box sx={{ mt: 3 }}>
+        <Typography variant="h6" gutterBottom>
+          Audio Generation
+        </Typography>
+        <AudioControls
+          episodeId={record.id}
+          currentStatus={record.status}
+          onStatusUpdate={setAudioStatus}
+        />
+      </Box>
+
+      {/* Audio Status Panel */}
+      <Box sx={{ mt: 3 }}>
+        <AudioStatusPanel
+          episodeId={record.id}
+          autoRefresh={record.status === 'generating_audio' || record.status === 'processing_audio'}
+          refreshInterval={5000}
+        />
+      </Box>
+    </>
+  );
+};
+
 export const EpisodeShow = () => (
   <Show actions={<ShowActions />}>
     <SimpleShowLayout>
@@ -97,6 +135,9 @@ export const EpisodeShow = () => (
       <DateField source="updated_at" label="Updated" showTime />
       <DateField source="completed_at" label="Completed" showTime />
       <DateField source="published_at" label="Published" showTime />
+
+      {/* Audio Generation Section */}
+      <AudioSection />
     </SimpleShowLayout>
   </Show>
 );
