@@ -54,20 +54,20 @@ export function EpisodeTimeline({ segments }: EpisodeTimelineProps) {
         ) : (
           segments.map((segment) => {
             const widthPercent = totalDuration > 0
-              ? ((segment.duration_seconds || 0) / totalDuration) * 100
+              ? ((segment.durationSeconds || 0) / totalDuration) * 100
               : 0;
 
             return (
               <SegmentBlock
-                key={segment.episode_segment_id}
-                segmentId={segment.episode_segment_id}
-                segmentType={segment.segment_type}
+                key={segment.segmentId}
+                segmentId={segment.segmentId}
+                segmentType={segment.segmentType}
                 widthPercent={widthPercent}
-                isHovered={hoveredSegmentId === segment.episode_segment_id}
-                isPlaying={playingSegmentId === segment.episode_segment_id}
-                onHover={() => setHoveredSegmentId(segment.episode_segment_id)}
+                isHovered={hoveredSegmentId === segment.segmentId}
+                isPlaying={playingSegmentId === segment.segmentId}
+                onHover={() => setHoveredSegmentId(segment.segmentId)}
                 onLeave={() => setHoveredSegmentId(null)}
-                onPlay={() => handlePlaySegment(segment.episode_segment_id)}
+                onPlay={() => handlePlaySegment(segment.segmentId)}
               />
             );
           })
