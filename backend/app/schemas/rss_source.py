@@ -1,0 +1,324 @@
+"""
+Pydantic schemas for RSS Sources API.
+
+Defines request/response models with camelCase aliases for RSS source operations.
+Maps database field names (snake_case) to API field names (camelCase).
+
+Database to API Field Mappings:
+- rss_id → id
+- rss_name → name
+- feed_url → feedUrl
+- fetch_interval_minutes → fetchIntervalMinutes
+- is_active → isActive
+- last_fetched_date → lastFetchedAt
+- created_date → createdAt
+- updated_at → updatedAt
+"""
+
+from datetime import datetime
+
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl
+
+
+class RssSourceCreateRequest(BaseModel):
+    """Schema for creating RSS source.
+
+    Accepts both camelCase (API) and snake_case (internal) field names.
+    """
+
+    name: str = Field(
+        ...,
+        min_length=1,
+        max_length=200,
+        description="RSS source name",
+        examples=["TechCrunch"],
+    )
+    feed_url: HttpUrl = Field(
+        ...,
+        alias="feedUrl",
+        description="RSS feed URL (http/https only)",
+        examples=["https://techcrunch.com/feed/"],
+    )
+    description: str | None = Field(
+        None,
+        description="RSS source description",
+        examples=["Technology news and analysis"],
+    )
+    category: str | None = Field(
+        None,
+        max_length=100,
+        description="Content category",
+        examples=["Technology"],
+    )
+    fetch_interval_minutes: int = Field(
+        default=60,
+        alias="fetchIntervalMinutes",
+        ge=15,
+        le=1440,
+        description="Fetch interval in minutes (15-1440, default 60)",
+        examples=[60],
+    )
+    is_active: bool = Field(
+        default=True,
+        alias="isActive",
+        description="Whether source is active",
+        examples=[True],
+    )
+
+    model_config = ConfigDict(
+        populate_by_name=True,
+        json_schema_extra={
+            "example": {
+                "name": "TechCrunch",
+                "feedUrl": "https://techcrunch.com/feed/",
+                "description": "Technology news and analysis",
+                "category": "Technology",
+                "fetchIntervalMinutes": 60,
+                "isActive": True,
+            }
+        },
+    )
+
+
+class RssSourceUpdateRequest(BaseModel):
+    """Schema for updating RSS source (partial update).
+
+    All fields are optional. Accepts both camelCase and snake_case field names.
+    """
+
+    name: str | None = Field(
+        None,
+        min_length=1,
+        max_length=200,
+        description="RSS source name",
+        examples=["TechCrunch Updated"],
+    )
+    feed_url: HttpUrl | None = Field(
+        None,
+        alias="feedUrl",
+        description="RSS feed URL (http/https only)",
+        examples=["https://techcrunch.com/feed/"],
+    )
+    description: str | None = Field(
+        None,
+        description="RSS source description",
+    )
+    category: str | None = Field(
+        None,
+        max_length=100,
+        description="Content category",
+    )
+    fetch_interval_minutes: int | None = Field(
+        None,
+        alias="fetchIntervalMinutes",
+        ge=15,
+        le=1440,
+        description="Fetch interval in minutes (15-1440)",
+        examples=[120],
+    )
+    is_active: bool | None = Field(
+        None,
+        alias="isActive",
+        description="Whether source is active",
+    )
+
+    model_config = ConfigDict(
+        populate_by_name=True,
+        json_schema_extra={
+            "example": {
+                "name": "TechCrunch Updated",
+                "description": "Updated description",
+                "fetchIntervalMinutes": 120,
+            }
+        },
+    )
+
+
+class RssSourceResponse(BaseModel):
+    """Schema for RSS source response.
+
+    Serializes to camelCase for API responses.
+    Maps database fields to API field names via aliases.
+
+    Database field names (from RSSSource model) are used as Pydantic field names,
+    with aliases for API serialization in camelCase.
+    """
+
+    rss_id: int = Field(
+        ...,
+        serialization_alias="id",
+        description="RSS source ID",
+        examples=[123],
+    )
+    rss_name: str = Field(
+        ...,
+        serialization_alias="name",
+        description="RSS source name",
+        examples=["TechCrunch"],
+    )
+    feed_url: str = Field(
+        ...,
+        serialization_alias="feedUrl",
+        description="RSS feed URL",
+        examples=["https://techcrunch.com/feed/"],
+    )
+    description: str | None = Field(
+        None,
+        description="RSS source description",
+        examples=["Technology news and analysis"],
+    )
+    category: str | None = Field(
+        None,
+        description="Content category",
+        examples=["Technology"],
+    )
+    fetch_interval_minutes: int = Field(
+        ...,
+        serialization_alias="fetchIntervalMinutes",
+        description="Fetch interval in minutes",
+        examples=[60],
+    )
+    is_active: bool = Field(
+        ...,
+        serialization_alias="isActive",
+        description="Whether source is active",
+        examples=[True],
+    )
+    last_fetched_date: datetime | None = Field(
+        None,
+        serialization_alias="lastFetchedAt",
+        description="Last fetch timestamp",
+        examples=["2025-11-14T10:30:00Z"],
+    )
+    created_date: datetime = Field(
+        ...,
+        serialization_alias="createdAt",
+        description="Creation timestamp",
+        examples=["2025-11-01T08:00:00Z"],
+    )
+    updated_at: datetime = Field(
+        ...,
+        serialization_alias="updatedAt",
+        description="Last update timestamp",
+        examples=["2025-11-14T09:15:00Z"],
+    )
+
+    model_config = ConfigDict(
+        from_attributes=True,
+        populate_by_name=True,
+    )
+
+
+class RssSourceList(BaseModel):
+    """Schema for paginated RSS source list response."""
+
+    items: list[RssSourceResponse] = Field(
+        ...,
+        description="List of RSS sources",
+    )
+    total_count: int = Field(
+        ...,
+        serialization_alias="totalCount",
+        description="Total number of RSS sources",
+        examples=[45],
+    )
+    page: int = Field(
+        ...,
+        description="Current page number (1-indexed)",
+        examples=[1],
+    )
+    page_size: int = Field(
+        ...,
+        serialization_alias="pageSize",
+        description="Number of items per page",
+        examples=[20],
+    )
+
+    model_config = ConfigDict(populate_by_name=True)
+
+
+class AdminRssSourceList(BaseModel):
+    """Schema for admin RSS source list response."""
+
+    items: list[RssSourceResponse] = Field(
+        ...,
+        description="List of RSS sources",
+    )
+    total: int = Field(
+        ...,
+        description="Total number of RSS sources matching filters",
+        examples=[45],
+    )
+
+    model_config = ConfigDict(populate_by_name=True)
+
+
+class ManualFetchResponse(BaseModel):
+    """Schema for manual fetch trigger response."""
+
+    task_id: int = Field(
+        ...,
+        serialization_alias="taskId",
+        description="Background task ID",
+        examples=[789],
+    )
+    message: str = Field(
+        ...,
+        description="Success message",
+        examples=["Manual fetch triggered for RSS source 123"],
+    )
+
+    model_config = ConfigDict(populate_by_name=True)
+
+
+class FetchAllResponse(BaseModel):
+    """Schema for fetch all sources response."""
+
+    message: str = Field(
+        ...,
+        description="Summary message",
+        examples=["Fetch triggered for 12 sources"],
+    )
+    results: list[dict] = Field(
+        ...,
+        description="Per-source fetch results",
+    )
+    total_sources: int = Field(
+        ...,
+        serialization_alias="totalSources",
+        description="Total number of active sources",
+        examples=[12],
+    )
+
+    model_config = ConfigDict(populate_by_name=True)
+
+
+class FetchResultItem(BaseModel):
+    """Schema for individual fetch result item."""
+
+    rss_id: int = Field(
+        ...,
+        serialization_alias="rssId",
+        description="RSS source ID",
+    )
+    rss_name: str = Field(
+        ...,
+        serialization_alias="rssName",
+        description="RSS source name",
+    )
+    status: str = Field(
+        ...,
+        description="Fetch trigger status",
+        examples=["queued", "failed"],
+    )
+    task_id: int | None = Field(
+        None,
+        serialization_alias="taskId",
+        description="Background task ID (if queued)",
+    )
+    error: str | None = Field(
+        None,
+        description="Error message (if failed)",
+    )
+
+    model_config = ConfigDict(populate_by_name=True)
