@@ -46,7 +46,7 @@ const idFieldMap: Record<string, string> = {
   'casters': 'caster_id',
   'podcasts': 'podcast_id',
   'episodes': 'episode_id',
-  'users': 'user_id',
+  'users': 'id',
   'llm-configs': 'llm_config_id',
   'task-queue': 'task_id',
   'scheduled-tasks': 'schedule_id',
