@@ -41,15 +41,16 @@ const httpClientWithErrorHandling = async (url: string, options: HttpClientOptio
 };
 
 // Map resource-specific ID fields
+// Note: Admin API contract uses 'id' as the primary key for all resources
 const idFieldMap: Record<string, string> = {
-  'rss-sources': 'rss_id',
-  'casters': 'caster_id',
-  'podcasts': 'podcast_id',
-  'episodes': 'episode_id',
-  'users': 'user_id',
-  'llm-configs': 'llm_config_id',
-  'task-queue': 'task_id',
-  'scheduled-tasks': 'schedule_id',
+  'rss-sources': 'id',
+  'casters': 'id',
+  'podcasts': 'id',
+  'episodes': 'id',
+  'users': 'id',
+  'llm-configs': 'id',
+  'task-queue': 'id',
+  'scheduled-tasks': 'id',
 };
 
 // Helper function to add 'id' field based on resource type
@@ -77,8 +78,8 @@ export const dataProvider: DataProvider = {
     const query = {
       page: page,
       limit: perPage,
-      sort_field: convertSortField(resource, field),
-      sort_order: order,
+      sortField: convertSortField(resource, field),
+      sortOrder: order,
       ...params.filter,
     };
     const url = `${apiUrl}/admin/${resource}?${queryString.stringify(query)}`;
@@ -113,8 +114,8 @@ export const dataProvider: DataProvider = {
     const query = {
       page: page,
       limit: perPage,
-      sort_field: convertSortField(resource, field),
-      sort_order: order,
+      sortField: convertSortField(resource, field),
+      sortOrder: order,
       [params.target]: params.id,
       ...params.filter,
     };

@@ -41,9 +41,9 @@ const taskQueueFilters = [
     label="Status"
   />,
   <SelectInput
-    source="task_type"
+    source="taskType"
     choices={TASK_TYPES.map((type) => ({ id: type, name: type }))}
-    key="task_type"
+    key="taskType"
     label="Task Type"
   />,
 ];
@@ -69,12 +69,12 @@ const ProgressField = ({ record, label }: { record?: TaskQueue; label?: string }
     <Box sx={{ width: '100%', minWidth: 100 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', mb: 0.5 }}>
         <Typography variant="body2" color="text.secondary">
-          {record.progress_percent}%
+          {record.progressPercent}%
         </Typography>
       </Box>
       <LinearProgress
         variant="determinate"
-        value={record.progress_percent}
+        value={record.progressPercent}
         sx={{ height: 8, borderRadius: 1 }}
       />
     </Box>
@@ -202,28 +202,28 @@ const AutoRefresh = () => {
 };
 
 export const TaskQueueList = () => (
-  <List filters={taskQueueFilters} sort={{ field: 'created_date', order: 'DESC' }}>
+  <List filters={taskQueueFilters} sort={{ field: 'createdDate', order: 'DESC' }}>
     <AutoRefresh />
     <Datagrid rowClick="show" bulkActionButtons={false}>
       <TextField source="id" label="ID" />
-      <TextField source="task_type" label="Task Type" />
+      <TextField source="taskType" label="Task Type" />
       <StatusField label="Status" />
       <ProgressField label="Progress" />
       <FunctionField
         label="Error"
         render={(record: TaskQueue) =>
-          record.error_message ? (
+          record.errorMessage ? (
             <Typography variant="body2" color="error" noWrap sx={{ maxWidth: 200 }}>
-              {record.error_message}
+              {record.errorMessage}
             </Typography>
           ) : (
             '-'
           )
         }
       />
-      <DateField source="created_date" label="Created" showTime />
-      <DateField source="started_at" label="Started" showTime />
-      <DateField source="completed_at" label="Completed" showTime />
+      <DateField source="createdDate" label="Created" showTime />
+      <DateField source="startedAt" label="Started" showTime />
+      <DateField source="completedAt" label="Completed" showTime />
       <FunctionField
         label="Actions"
         render={(record: TaskQueue) => (
