@@ -85,11 +85,8 @@ export interface Caster {
   personality: string | null;
 }
 
-export interface ContentArea {
-  id: number;
-  name: string;
-  keywords: string[];
-}
+// Import ContentArea from centralized location
+export type { ContentArea } from '../contentAreas/types';
 
 export interface RSSSource {
   id: number;
