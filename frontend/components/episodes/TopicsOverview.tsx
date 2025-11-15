@@ -22,7 +22,7 @@ export function TopicsOverview({ topics }: TopicsOverviewProps) {
   const [expandedTopics, setExpandedTopics] = useState<Set<number>>(new Set());
 
   const toggleTopic = (topicId: number) => {
-    setExpandedTopics((prev) => {
+    setExpandedTopics((prev: Set<number>) => {
       const newSet = new Set(prev);
       if (newSet.has(topicId)) {
         newSet.delete(topicId);
@@ -59,13 +59,13 @@ export function TopicsOverview({ topics }: TopicsOverviewProps) {
 
       <div className="space-y-2">
         {topics.map((topic) => {
-          const isExpanded = expandedTopics.has(topic.topic_id);
+          const isExpanded = expandedTopics.has(topic.topicId);
 
           return (
             <Card
-              key={topic.topic_id}
+              key={topic.topicId}
               className="overflow-hidden"
-              data-testid={`topic-card-${topic.topic_id}`}
+              data-testid={`topic-card-${topic.topicId}`}
             >
               <CardContent className="p-4">
                 {/* Topic Header */}
@@ -75,7 +75,7 @@ export function TopicsOverview({ topics }: TopicsOverviewProps) {
                       <h4 className="font-medium text-slate-900 dark:text-white">
                         {topic.title}
                       </h4>
-                      {topic.is_manual && (
+                      {topic.topicSource === 'manual' && (
                         <Badge variant="secondary" className="text-xs">
                           Manual
                         </Badge>
@@ -89,7 +89,7 @@ export function TopicsOverview({ topics }: TopicsOverviewProps) {
                   <Button
                     variant="ghost"
                     size="sm"
-                    onClick={() => toggleTopic(topic.topic_id)}
+                    onClick={() => toggleTopic(topic.topicId)}
                     className="flex-shrink-0"
                   >
                     {isExpanded ? (
@@ -101,15 +101,15 @@ export function TopicsOverview({ topics }: TopicsOverviewProps) {
                 </div>
 
                 {/* Research Sources (Expandable) */}
-                {isExpanded && topic.research_sources.length > 0 && (
+                {isExpanded && topic.researchSources.length > 0 && (
                   <div className="mt-3 pt-3 border-t border-slate-200 dark:border-slate-700">
                     <p className="text-xs font-medium text-slate-700 dark:text-slate-300 mb-2">
-                      Research Sources ({topic.research_sources.length})
+                      Research Sources ({topic.researchSources.length})
                     </p>
                     <div className="space-y-2">
-                      {topic.research_sources.map((source) => (
+                      {topic.researchSources.map((source) => (
                         <a
-                          key={source.source_id}
+                          key={source.sourceId}
                           href={source.url}
                           target="_blank"
                           rel="noopener noreferrer"
@@ -130,7 +130,7 @@ export function TopicsOverview({ topics }: TopicsOverviewProps) {
                   </div>
                 )}
 
-                {isExpanded && topic.research_sources.length === 0 && (
+                {isExpanded && topic.researchSources.length === 0 && (
                   <p className="mt-3 pt-3 border-t border-slate-200 dark:border-slate-700 text-xs text-slate-500 dark:text-slate-400">
                     No research sources available
                   </p>

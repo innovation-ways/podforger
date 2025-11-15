@@ -106,9 +106,101 @@ export type SegmentType =
   | 'quick_transition'
   | 'outro';
 
-// ========================================
-// Filter Types for List Views
-// ========================================
+export interface EpisodeListItem {
+  episode_id: number;
+  episode_number: number;
+  title: string;
+  status: EpisodeStatus;
+  publish_date: string | null;
+  duration_seconds: number | null;
+  audio_url: string | null;
+  thumbnail_url: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CasterInSegment {
+  caster_id: number;
+  name: string;
+  voice_description: string | null;
+}
+
+export interface EpisodeSegment {
+  episode_segment_id: number;
+  segment_type: SegmentType;
+  segment_order: number;
+  duration_seconds: number | null;
+  audio_url: string | null;
+  script: string;
+  casters: CasterInSegment[];
+}
+
+export interface ResearchSource {
+  sourceId: number;
+  url: string;
+  title: string;
+  description: string;
+  retrievedAt: string;
+}
+
+/**
+ * Episode topic with research sources
+ * Extends TopicResponse from Topics API with episode-specific research sources
+ * Note: research_sources field comes from Episode Details API, not Topics API
+ */
+export interface EpisodeTopic extends TopicResponse {
+  researchSources: ResearchSource[];
+}
+
+export interface SourceArticle {
+  article_id: number;
+  title: string;
+  url: string;
+  summary: string;
+  published_at: string;
+  rss_source: {
+    source_id: number;
+    name: string;
+  };
+}
+
+export interface PodcastInEpisode {
+  podcast_id: number;
+  title: string;
+  cover_image_url: string | null;
+}
+
+export interface EpisodeDetail {
+  episode_id: number;
+  episode_number: number;
+  title: string;
+  status: EpisodeStatus;
+  publish_date: string | null;
+  duration_seconds: number | null;
+  audio_url: string | null;
+  thumbnail_url: string | null;
+  created_at: string;
+  updated_at: string;
+  error_message: string | null;
+
+  segments: EpisodeSegment[];
+  topics: EpisodeTopic[];
+  source_articles: SourceArticle[];
+  podcast: PodcastInEpisode;
+}
+
+export interface EpisodeGenerateRequest {
+  podcast_id: number;
+}
+
+export interface EpisodeGenerateResponse {
+  episode_id: number;
+  message: string;
+}
+
+export interface EpisodeRetryResponse {
+  message: string;
+}
 
 /**
  * Episode filters for list views

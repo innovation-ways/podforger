@@ -29,7 +29,7 @@ export function TopicSummary({ topics }: TopicSummaryProps) {
         <div className="flex flex-wrap gap-2">
           {topics.map((topic) => (
             <button
-              key={topic.topic_id}
+              key={topic.topicId}
               onClick={() => setSelectedTopic(topic)}
               className="inline-flex"
             >
@@ -48,16 +48,16 @@ export function TopicSummary({ topics }: TopicSummaryProps) {
         <div className="mt-4 space-y-3">
           {topics.map((topic) => (
             <div
-              key={topic.topic_id}
+              key={topic.topicId}
               className="bg-accent rounded-lg p-4 cursor-pointer hover:bg-accent/80 transition-colors"
               onClick={() => setSelectedTopic(topic)}
             >
               <h3 className="font-semibold mb-1">{topic.title}</h3>
               <p className="text-sm text-muted-foreground">{topic.description}</p>
-              {topic.research_sources.length > 0 && (
+              {topic.researchSources.length > 0 && (
                 <p className="text-xs text-muted-foreground mt-2">
-                  {topic.research_sources.length} research source
-                  {topic.research_sources.length !== 1 ? 's' : ''}
+                  {topic.researchSources.length} research source
+                  {topic.researchSources.length !== 1 ? 's' : ''}
                 </p>
               )}
             </div>
