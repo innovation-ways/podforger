@@ -50,7 +50,7 @@ class VibeVoiceProvider(TTSProvider):
             models_dir = self.config.get("models_dir", "/models")
             voices_dir = self.config.get("voices_dir", "/voices")
             model_version = self.config.get("model_version", "7b")
-            inference_steps = self.config.get("inference_steps", 10)
+            inference_steps = self.config.get("inference_steps", 5)  # Reduced from 10 for 2x speedup
 
             logger.info(
                 "vibevoice_provider_init",

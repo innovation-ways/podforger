@@ -1,10 +1,10 @@
 """
 Pytest configuration for TTS provider tests.
 
-These are pure unit tests that don't require database access.
+Minimal conftest to avoid loading full app dependencies for unit tests.
 """
 
 import pytest
 
-# Override parent conftest to prevent model imports
-# These tests are isolated unit tests with mocked dependencies
+# No database or app imports needed for TTS provider base class tests
+# These are pure unit tests that don't require database or app context
