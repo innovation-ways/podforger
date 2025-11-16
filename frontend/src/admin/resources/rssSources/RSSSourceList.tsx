@@ -1,5 +1,7 @@
 import { List, Datagrid, TextField, BooleanField, DateField, EditButton, DeleteButton, SearchInput, SelectInput, FunctionField } from 'react-admin';
-import { RssSourceResponse } from '@/types/api/rss-sources.generated';
+import type { components } from '@/src/types/api/rss-sources.generated';
+
+type RssSourceResponse = components['schemas']['RssSourceResponse'];
 
 const rssSourceFilters = [
   <SearchInput source="q" alwaysOn key="search" />,

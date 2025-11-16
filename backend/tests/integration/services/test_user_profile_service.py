@@ -66,7 +66,7 @@ def sample_preferences():
     """Sample user preferences for testing."""
     return UserPreference(
         preference_id=1,
-        user_id=1,
+        user_id=test_user.user_id,
         theme="dark",
         email_on_episode_complete=True,
         email_on_episode_error=True,
@@ -81,6 +81,24 @@ def sample_preferences():
 class TestUserProfileRetrieval:
     """Test user profile viewing operations."""
 
+
+    @pytest.fixture
+    async def test_user(self, session):
+        """Create a test user for podcast ownership."""
+        from app.models.user import User
+
+        user = User(
+            email="test@example.com",
+            hashed_password="hashed",
+            first_name="Test",
+            last_name="User",
+            is_active=True
+        )
+        session.add(user)
+        await session.commit()
+        await session.refresh(user)
+        return user
+
     @pytest.mark.asyncio
     async def test_get_user_profile(self, sample_user):
         """Test fetching user profile."""
@@ -92,7 +110,7 @@ class TestUserProfileRetrieval:
         session.execute = AsyncMock(return_value=mock_result)
 
         service = UserProfileService(session)
-        profile = await service.get_user_profile(user_id=1)
+        profile = await service.get_user_profile(user_id=test_user.user_id)
 
         assert profile is not None
         assert profile["user_id"] == 1
@@ -132,7 +150,7 @@ class TestUserProfileRetrieval:
         session.execute = AsyncMock(return_value=mock_result)
 
         service = UserProfileService(session)
-        profile = await service.get_user_profile(user_id=1)
+        profile = await service.get_user_profile(user_id=test_user.user_id)
 
         assert profile is not None
         assert profile["has_avatar"] is True
@@ -157,7 +175,7 @@ class TestUserProfileUpdate:
 
         service = UserProfileService(session)
         updated = await service.update_user_profile(
-            user_id=1,
+            user_id=test_user.user_id,
             first_name="Jane",
         )
 
@@ -180,7 +198,7 @@ class TestUserProfileUpdate:
 
         service = UserProfileService(session)
         updated = await service.update_user_profile(
-            user_id=1,
+            user_id=test_user.user_id,
             last_name="Smith",
         )
 
@@ -220,7 +238,7 @@ class TestUserProfileUpdate:
 
         service = UserProfileService(session)
         updated = await service.update_user_profile(
-            user_id=1,
+            user_id=test_user.user_id,
             email="newemail@example.com",
         )
 
@@ -242,7 +260,7 @@ class TestUserProfileUpdate:
 
         service = UserProfileService(session)
         updated = await service.update_user_profile(
-            user_id=1,
+            user_id=test_user.user_id,
             timezone="America/New_York",
         )
 
@@ -264,7 +282,7 @@ class TestUserProfileUpdate:
 
         service = UserProfileService(session)
         updated = await service.update_user_profile(
-            user_id=1,
+            user_id=test_user.user_id,
             country="GB",
         )
 
@@ -286,7 +304,7 @@ class TestUserProfileUpdate:
 
         service = UserProfileService(session)
         updated = await service.update_user_profile(
-            user_id=1,
+            user_id=test_user.user_id,
             preferred_language="es",
         )
 
@@ -310,7 +328,7 @@ class TestUserProfileUpdate:
 
         service = UserProfileService(session)
         updated = await service.update_user_profile(
-            user_id=1,
+            user_id=test_user.user_id,
             first_name="Jane",
             last_name="Smith",
             timezone="Europe/London",
@@ -360,7 +378,7 @@ class TestUserActivityStats:
         ])
 
         service = UserProfileService(session)
-        stats = await service.get_user_activity_stats(user_id=1)
+        stats = await service.get_user_activity_stats(user_id=test_user.user_id)
 
         assert "podcasts_created" in stats
         assert stats["podcasts_created"] == 2
@@ -398,7 +416,7 @@ class TestUserActivityStats:
         ])
 
         service = UserProfileService(session)
-        stats = await service.get_user_activity_stats(user_id=1)
+        stats = await service.get_user_activity_stats(user_id=test_user.user_id)
 
         # Should return zeros for user with no activity
         assert stats["podcasts_created"] == 0
@@ -425,7 +443,7 @@ class TestUserPreferences:
         session.execute = AsyncMock(return_value=mock_result)
 
         service = UserProfileService(session)
-        prefs = await service.get_user_preferences(user_id=1)
+        prefs = await service.get_user_preferences(user_id=test_user.user_id)
 
         assert prefs is not None
         assert prefs["preference_id"] == 1
@@ -461,7 +479,7 @@ class TestUserPreferences:
         session.refresh = AsyncMock(side_effect=mock_refresh)
 
         service = UserProfileService(session)
-        prefs = await service.get_user_preferences(user_id=1)
+        prefs = await service.get_user_preferences(user_id=test_user.user_id)
 
         assert prefs is not None
         assert prefs["theme"] == "system"
@@ -505,7 +523,7 @@ class TestUserPreferences:
 
         service = UserProfileService(session)
         updated = await service.update_user_preferences(
-            user_id=1,
+            user_id=test_user.user_id,
             theme="light",
             email_on_episode_complete=False,
         )
@@ -539,7 +557,7 @@ class TestUserPreferences:
 
         service = UserProfileService(session)
         updated = await service.update_user_preferences(
-            user_id=1,
+            user_id=test_user.user_id,
             theme="dark",
         )
 
@@ -566,7 +584,7 @@ class TestUserPreferences:
 
         service = UserProfileService(session)
         updated = await service.update_user_preferences(
-            user_id=1,
+            user_id=test_user.user_id,
             email_weekly_digest=True,  # Only update this field
         )
 
@@ -617,7 +635,7 @@ class TestAvatarOperations:
 
         service = UserProfileService(session)
         result = await service.upload_avatar(
-            user_id=1,
+            user_id=test_user.user_id,
             avatar_data=avatar_data,
             mime_type="image/jpeg",
         )
@@ -638,7 +656,7 @@ class TestAvatarOperations:
 
         with pytest.raises(ValueError, match="Avatar file too large"):
             await service.upload_avatar(
-                user_id=1,
+                user_id=test_user.user_id,
                 avatar_data=large_data,
                 mime_type="image/jpeg",
             )
@@ -651,7 +669,7 @@ class TestAvatarOperations:
 
         with pytest.raises(ValueError, match="Invalid avatar format"):
             await service.upload_avatar(
-                user_id=1,
+                user_id=test_user.user_id,
                 avatar_data=b"fake_data",
                 mime_type="image/bmp",
             )
@@ -670,7 +688,7 @@ class TestAvatarOperations:
 
         with pytest.raises(ValueError, match="Invalid image file"):
             await service.upload_avatar(
-                user_id=1,
+                user_id=test_user.user_id,
                 avatar_data=b"not_an_image",
                 mime_type="image/jpeg",
             )
@@ -719,7 +737,7 @@ class TestAvatarOperations:
 
         service = UserProfileService(session)
         result = await service.upload_avatar(
-            user_id=1,
+            user_id=test_user.user_id,
             avatar_data=avatar_data,
             mime_type="image/jpeg",
         )
@@ -740,7 +758,7 @@ class TestAvatarOperations:
         session.execute = AsyncMock(return_value=mock_result)
 
         service = UserProfileService(session)
-        result = await service.get_avatar(user_id=1)
+        result = await service.get_avatar(user_id=test_user.user_id)
 
         assert result is not None
         avatar_data, mime_type = result
@@ -776,7 +794,7 @@ class TestAvatarOperations:
         session.execute = AsyncMock(return_value=mock_result)
 
         service = UserProfileService(session)
-        result = await service.get_avatar(user_id=1)
+        result = await service.get_avatar(user_id=test_user.user_id)
 
         assert result is None
 
@@ -792,7 +810,7 @@ class TestAvatarOperations:
         session.commit = AsyncMock()
 
         service = UserProfileService(session)
-        result = await service.delete_avatar(user_id=1)
+        result = await service.delete_avatar(user_id=test_user.user_id)
 
         assert result is True
         assert sample_user_with_avatar.avatar_data is None

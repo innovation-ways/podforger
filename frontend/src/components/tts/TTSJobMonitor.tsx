@@ -1,7 +1,7 @@
 "use client";
 
-import { useTTSJobPolling } from "@/hooks/useTTSJobPolling";
-import type { TTSJobResponse } from "@/lib/api/tts-jobs";
+import { useTTSJobPolling } from "@/src/hooks/useTTSJobPolling";
+import type { TTSJobResponse } from "@/src/lib/api/tts-jobs";
 
 interface TTSJobMonitorProps {
   /** TTS job ID to monitor */

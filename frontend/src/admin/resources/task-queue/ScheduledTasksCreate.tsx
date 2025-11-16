@@ -58,7 +58,7 @@ export const ScheduledTasksCreate = () => {
     return {
       taskType: data.taskType,
       cronExpression: data.cronExpression,
-      payloadTemplate: payload,
+      payload: payload,
       isActive: data.isActive ?? true,
       description: data.description,
     };

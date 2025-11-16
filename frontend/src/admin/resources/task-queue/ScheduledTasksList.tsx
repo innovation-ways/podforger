@@ -68,7 +68,7 @@ const TestExecuteButton = ({ record }: { record?: ScheduledTask }) => {
       await update(
         'scheduled-tasks',
         {
-          id: record.scheduleId,
+          id: record.id,
           data: { action: 'test_execute' },
           previousData: record,
         },
@@ -144,12 +144,12 @@ export const ScheduledTasksList = () => (
     actions={<ListActions />}
   >
     <Datagrid rowClick="show" bulkActionButtons={false}>
-      <TextField source="scheduleId" label="ID" />
+      <TextField source="id" label="ID" />
       <TextField source="taskType" label="Task Type" />
       <CronField label="Schedule" />
       <ActiveField label="Status" />
-      <DateField source="nextRun" label="Next Run" showTime />
-      <DateField source="lastRun" label="Last Run" showTime />
+      <DateField source="nextRunAt" label="Next Run" showTime />
+      <DateField source="lastRunAt" label="Last Run" showTime />
       <TextField source="runCount" label="Run Count" />
       <FunctionField
         label="Actions"

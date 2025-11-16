@@ -55,10 +55,10 @@ export function PodcastConfigurationDisplay({
   };
 
   const segmentTypes = [
-    { key: 'includeIntro', label: 'Intro', enabled: podcast.segmentMix.includeIntro },
-    { key: 'includeNews', label: 'News', enabled: podcast.segmentMix.includeNews },
-    { key: 'includeTopics', label: 'Topics', enabled: podcast.segmentMix.includeTopics },
-    { key: 'includeOutro', label: 'Outro', enabled: podcast.segmentMix.includeOutro },
+    { key: 'includeIntro', label: 'Intro', enabled: podcast.segmentMix?.includeIntro ?? false },
+    { key: 'includeNews', label: 'News', enabled: podcast.segmentMix?.includeNews ?? false },
+    { key: 'includeTopics', label: 'Topics', enabled: podcast.segmentMix?.includeTopics ?? false },
+    { key: 'includeOutro', label: 'Outro', enabled: podcast.segmentMix?.includeOutro ?? false },
   ];
 
   return (

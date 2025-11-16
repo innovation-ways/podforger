@@ -1,7 +1,7 @@
 import { List, Datagrid, TextField, ChipField, DateField, NumberField, BooleanField, EditButton, DeleteButton, BulkDeleteButton, BulkUpdateButton, SearchInput, SelectInput, FunctionField, useDataProvider, useRefresh, useNotify } from 'react-admin';
 import { Chip, Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions, Button } from '@mui/material';
 import { useState } from 'react';
-import { components } from '@/types/api/users.generated';
+import { components } from '@/src/types/api/users.generated';
 
 type AdminUserSummary = components['schemas']['AdminUserSummary'];
 

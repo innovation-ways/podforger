@@ -21,6 +21,24 @@ from app.services.article_classification_service import ArticleClassificationSer
 class TestArticleClassificationService:
     """Test suite for ArticleClassificationService."""
 
+
+    @pytest.fixture
+    async def test_user(self, session):
+        """Create a test user for podcast ownership."""
+        from app.models.user import User
+
+        user = User(
+            email="test@example.com",
+            hashed_password="hashed",
+            first_name="Test",
+            last_name="User",
+            is_active=True
+        )
+        session.add(user)
+        await session.commit()
+        await session.refresh(user)
+        return user
+
     @pytest.mark.asyncio
     async def test_classify_relevant_article_success(
         self, async_session: AsyncSession
@@ -29,7 +47,7 @@ class TestArticleClassificationService:
         # Arrange
         podcast = Podcast(
             podcast_id=1,
-            user_id=1,
+            user_id=test_user.user_id,
             title="Tech News Daily",
             description="Daily technology news and analysis",
             topic_focus="AI, Machine Learning, Software Development",
@@ -108,7 +126,7 @@ class TestArticleClassificationService:
         # Arrange
         podcast = Podcast(
             podcast_id=1,
-            user_id=1,
+            user_id=test_user.user_id,
             title="Tech News Daily",
             topic_focus="AI, Machine Learning, Software Development",
             language_code="en",
@@ -186,7 +204,7 @@ class TestArticleClassificationService:
         )
         podcast = Podcast(
             podcast_id=1,
-            user_id=1,
+            user_id=test_user.user_id,
             title="Test Podcast",
             language_code="en",
             target_duration_minutes=15,
@@ -236,7 +254,7 @@ class TestArticleClassificationService:
         # Arrange
         podcast = Podcast(
             podcast_id=1,
-            user_id=1,
+            user_id=test_user.user_id,
             title="Test Podcast",
             language_code="en",
             target_duration_minutes=15,
@@ -289,7 +307,7 @@ class TestArticleClassificationService:
         # Arrange
         podcast = Podcast(
             podcast_id=1,
-            user_id=1,
+            user_id=test_user.user_id,
             title="Test Podcast",
             language_code="en",
             target_duration_minutes=15,
@@ -350,7 +368,7 @@ class TestArticleClassificationService:
         # Arrange
         podcast = Podcast(
             podcast_id=1,
-            user_id=1,
+            user_id=test_user.user_id,
             title="Test Podcast",
             language_code="en",
             target_duration_minutes=15,
@@ -413,7 +431,7 @@ class TestArticleClassificationService:
         # Arrange
         podcast = Podcast(
             podcast_id=1,
-            user_id=1,
+            user_id=test_user.user_id,
             title="Test Podcast",
             language_code="en",
             target_duration_minutes=15,
@@ -480,7 +498,7 @@ class TestArticleClassificationService:
         # Arrange
         podcast = Podcast(
             podcast_id=1,
-            user_id=1,
+            user_id=test_user.user_id,
             title="Test Podcast",
             language_code="en",
             target_duration_minutes=15,
@@ -557,7 +575,7 @@ class TestArticleClassificationService:
         # Arrange
         podcast = Podcast(
             podcast_id=1,
-            user_id=1,
+            user_id=test_user.user_id,
             title="Test Podcast",
             language_code="en",
             target_duration_minutes=15,
@@ -599,7 +617,7 @@ class TestArticleClassificationService:
         # Arrange
         podcast = Podcast(
             podcast_id=1,
-            user_id=1,
+            user_id=test_user.user_id,
             title="Test Podcast",
             language_code="en",
             target_duration_minutes=15,
@@ -658,7 +676,7 @@ class TestArticleClassificationService:
         # Arrange
         podcast = Podcast(
             podcast_id=1,
-            user_id=1,
+            user_id=test_user.user_id,
             title="Test Podcast",
             language_code="en",
             target_duration_minutes=15,
@@ -711,7 +729,7 @@ class TestArticleClassificationService:
         # Arrange
         podcast = Podcast(
             podcast_id=1,
-            user_id=1,
+            user_id=test_user.user_id,
             title="Test Podcast",
             language_code="en",
             target_duration_minutes=15,
@@ -768,7 +786,7 @@ class TestArticleClassificationService:
         # Arrange
         podcast = Podcast(
             podcast_id=1,
-            user_id=1,
+            user_id=test_user.user_id,
             title="Test Podcast",
             language_code="en",
             target_duration_minutes=15,
@@ -824,7 +842,7 @@ class TestArticleClassificationService:
         # Arrange
         podcast = Podcast(
             podcast_id=1,
-            user_id=1,
+            user_id=test_user.user_id,
             title="Test Podcast",
             language_code="en",
             target_duration_minutes=15,
@@ -882,7 +900,7 @@ class TestArticleClassificationService:
         # Arrange
         podcast = Podcast(
             podcast_id=1,
-            user_id=1,
+            user_id=test_user.user_id,
             title="Test Podcast",
             language_code="en",
             target_duration_minutes=15,
@@ -924,7 +942,7 @@ class TestArticleClassificationService:
         # Arrange
         podcast = Podcast(
             podcast_id=1,
-            user_id=1,
+            user_id=test_user.user_id,
             title="Test Podcast",
             language_code="en",
             target_duration_minutes=15,
@@ -981,7 +999,7 @@ class TestArticleClassificationService:
         # Arrange
         podcast = Podcast(
             podcast_id=1,
-            user_id=1,
+            user_id=test_user.user_id,
             title="Test Podcast",
             language_code="en",
             target_duration_minutes=15,
@@ -1037,7 +1055,7 @@ class TestArticleClassificationService:
         # Arrange
         podcast = Podcast(
             podcast_id=1,
-            user_id=1,
+            user_id=test_user.user_id,
             title="Test Podcast",
             language_code="en",
             target_duration_minutes=15,
@@ -1096,7 +1114,7 @@ class TestArticleClassificationService:
         # Arrange
         podcast = Podcast(
             podcast_id=1,
-            user_id=1,
+            user_id=test_user.user_id,
             title="Test Podcast",
             language_code="en",
             target_duration_minutes=15,
@@ -1152,7 +1170,7 @@ class TestArticleClassificationService:
         # Arrange
         podcast = Podcast(
             podcast_id=1,
-            user_id=1,
+            user_id=test_user.user_id,
             title="Test Podcast",
             language_code="en",
             target_duration_minutes=15,
@@ -1209,7 +1227,7 @@ class TestArticleClassificationService:
         # Arrange
         podcast = Podcast(
             podcast_id=1,
-            user_id=1,
+            user_id=test_user.user_id,
             title="Test Podcast",
             language_code="en",
             target_duration_minutes=15,
@@ -1262,7 +1280,7 @@ class TestArticleClassificationService:
         # Arrange
         podcast = Podcast(
             podcast_id=1,
-            user_id=1,
+            user_id=test_user.user_id,
             title="Test Podcast",
             language_code="en",
             target_duration_minutes=15,
@@ -1323,7 +1341,7 @@ class TestArticleClassificationService:
         # Arrange
         podcast = Podcast(
             podcast_id=1,
-            user_id=1,
+            user_id=test_user.user_id,
             title="Test Podcast",
             language_code="en",
             target_duration_minutes=15,

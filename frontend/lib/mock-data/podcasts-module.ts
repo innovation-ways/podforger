@@ -34,14 +34,14 @@ export const MOCK_PODCASTS: Podcast[] = [
     guestCasterIds: [2, 3],
     contentAreaIds: [1, 2], // Tech & AI, Finance
     isPublic: true,
+    isActive: true,
     episodeStats: {
       total: 45,
       published: 42,
       draft: 2,
       generating: 1,
     },
-    createdAt: "2025-09-15T10:00:00Z",
-    updatedAt: "2025-10-31T08:00:00Z",
+    createdDate: "2025-09-15T10:00:00Z",
   },
   {
     podcastId: 2,
@@ -69,14 +69,14 @@ export const MOCK_PODCASTS: Podcast[] = [
     guestCasterIds: [],
     contentAreaIds: [3], // Gardening
     isPublic: true,
+    isActive: true,
     episodeStats: {
       total: 12,
       published: 10,
       draft: 1,
       generating: 1,
     },
-    createdAt: "2025-08-01T14:00:00Z",
-    updatedAt: "2025-10-28T07:00:00Z",
+    createdDate: "2025-08-01T14:00:00Z",
   },
   {
     podcastId: 3,
@@ -99,14 +99,14 @@ export const MOCK_PODCASTS: Podcast[] = [
     guestCasterIds: [3],
     contentAreaIds: [4, 5], // Home Renovations, Health
     isPublic: false,
+    isActive: true,
     episodeStats: {
       total: 8,
       published: 8,
       draft: 0,
       generating: 0,
     },
-    createdAt: "2025-07-10T11:00:00Z",
-    updatedAt: "2025-09-20T15:00:00Z",
+    createdDate: "2025-07-10T11:00:00Z",
     archivedAt: "2025-09-20T15:00:00Z",
   },
   {
@@ -135,14 +135,14 @@ export const MOCK_PODCASTS: Podcast[] = [
     guestCasterIds: [1],
     contentAreaIds: [2], // Finance & Investing
     isPublic: true,
+    isActive: true,
     episodeStats: {
       total: 24,
       published: 22,
       draft: 1,
       generating: 1,
     },
-    createdAt: "2025-06-01T09:00:00Z",
-    updatedAt: "2025-10-30T06:30:00Z",
+    createdDate: "2025-06-01T09:00:00Z",
   },
 ];
 
@@ -159,7 +159,7 @@ export const MOCK_CONTENT_AREAS: ContentArea[] = [
     displayOrder: 1,
     isActive: true,
     createdAt: "2025-06-01T00:00:00Z",
-    updatedAt: "2025-06-01T00:00:00Z",
+    updatedAt: "2025-10-01T00:00:00Z",
   },
   {
     contentAreaId: 2,
@@ -170,7 +170,7 @@ export const MOCK_CONTENT_AREAS: ContentArea[] = [
     displayOrder: 2,
     isActive: true,
     createdAt: "2025-06-01T00:00:00Z",
-    updatedAt: "2025-06-01T00:00:00Z",
+    updatedAt: "2025-10-01T00:00:00Z",
   },
   {
     contentAreaId: 3,
@@ -181,7 +181,7 @@ export const MOCK_CONTENT_AREAS: ContentArea[] = [
     displayOrder: 3,
     isActive: true,
     createdAt: "2025-06-01T00:00:00Z",
-    updatedAt: "2025-06-01T00:00:00Z",
+    updatedAt: "2025-10-01T00:00:00Z",
   },
   {
     contentAreaId: 4,
@@ -192,7 +192,7 @@ export const MOCK_CONTENT_AREAS: ContentArea[] = [
     displayOrder: 4,
     isActive: true,
     createdAt: "2025-06-01T00:00:00Z",
-    updatedAt: "2025-06-01T00:00:00Z",
+    updatedAt: "2025-10-01T00:00:00Z",
   },
   {
     contentAreaId: 5,
@@ -203,7 +203,7 @@ export const MOCK_CONTENT_AREAS: ContentArea[] = [
     displayOrder: 5,
     isActive: true,
     createdAt: "2025-06-01T00:00:00Z",
-    updatedAt: "2025-06-01T00:00:00Z",
+    updatedAt: "2025-10-01T00:00:00Z",
   },
   {
     contentAreaId: 6,
@@ -214,7 +214,7 @@ export const MOCK_CONTENT_AREAS: ContentArea[] = [
     displayOrder: 6,
     isActive: true,
     createdAt: "2025-06-01T00:00:00Z",
-    updatedAt: "2025-06-01T00:00:00Z",
+    updatedAt: "2025-10-01T00:00:00Z",
   },
 ];
 
@@ -225,6 +225,7 @@ export const MOCK_CASTERS: Caster[] = [
   {
     casterId: 1,
     name: "Alex Thompson",
+    casterName: "Alex Thompson",
     voiceId: "alloy",
     voiceProvider: "openai",
     voiceFilename: "alloy",
@@ -236,6 +237,7 @@ export const MOCK_CASTERS: Caster[] = [
   {
     casterId: 2,
     name: "Sarah Martinez",
+    casterName: "Sarah Martinez",
     voiceId: "nova",
     voiceProvider: "openai",
     voiceFilename: "nova",
@@ -247,6 +249,7 @@ export const MOCK_CASTERS: Caster[] = [
   {
     casterId: 3,
     name: "David Chen",
+    casterName: "David Chen",
     voiceId: "onyx",
     voiceProvider: "openai",
     voiceFilename: "onyx",

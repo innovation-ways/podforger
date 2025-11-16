@@ -19,7 +19,7 @@ import {
 } from 'react-admin';
 import { PodcastDuplicateButton } from './components/PodcastDuplicateButton';
 import { PodcastBulkActions } from './components/PodcastBulkActions';
-import { components } from '@/types/api/podcasts-core.generated';
+import { components } from '@/src/types/api/podcasts-core.generated';
 
 type PodcastResponse = components['schemas']['PodcastResponse'];
 
@@ -92,7 +92,7 @@ export const PodcastList: React.FC = () => {
         <BooleanField source="isActive" label="Active" />
         <FunctionField
           label="Frequency"
-          render={(record: PodcastResponse) => record.episodeFrequency?.replace('_', ' ').toUpperCase() || 'N/A'}
+          render={(record: PodcastResponse) => (record as any).episodeFrequency?.replace('_', ' ').toUpperCase() || 'N/A'}
         />
         <NumberField source="targetDurationMinutes" label="Duration (min)" />
         <DateField

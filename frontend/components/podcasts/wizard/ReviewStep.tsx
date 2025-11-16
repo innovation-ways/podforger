@@ -28,6 +28,10 @@ export function ReviewStep({ data, onEditStep }: ReviewStepProps) {
   const { data: casters } = useCasters();
   const { data: contentAreas } = useContentAreas();
 
+  // Handle response objects or direct arrays
+  const casterItems = (casters as any)?.items || casters || [];
+  const contentAreaItems = (contentAreas as any)?.items || contentAreas || [];
+
   const isSubmitting = createMutation.isPending || uploadMutation.isPending;
 
   const languageLabel = LANGUAGE_OPTIONS.find(opt => opt.value === data.language)?.label || data.language;
@@ -104,11 +108,11 @@ export function ReviewStep({ data, onEditStep }: ReviewStepProps) {
   };
 
   // Get selected casters
-  const hostCaster = casters?.find(c => c.casterId === data.hostCasterId);
-  const guestCasters = casters?.filter(c => data.guestCasterIds?.includes(c.casterId)) || [];
+  const hostCaster = casterItems.find((c: any) => c.casterId === data.hostCasterId);
+  const guestCasters = casterItems.filter((c: any) => data.guestCasterIds?.includes(c.casterId)) || [];
 
   // Get selected content areas
-  const selectedContentAreas = contentAreas?.filter(ca => data.contentAreaIds?.includes(ca.contentAreaId)) || [];
+  const selectedContentAreas = contentAreaItems.filter((ca: any) => data.contentAreaIds?.includes(ca.contentAreaId)) || [];
 
   // Get day of week label
   const dayOfWeekLabel = data.publicationSchedule?.dayOfWeek !== undefined
@@ -234,7 +238,7 @@ export function ReviewStep({ data, onEditStep }: ReviewStepProps) {
             <div>
               <span className="text-sm text-muted-foreground">Guests:</span>
               <div className="flex flex-wrap gap-2 mt-1" data-testid="review-guests">
-                {guestCasters.map(guest => (
+                {guestCasters.map((guest: any) => (
                   <Badge key={guest.casterId} variant="outline">
                     {guest.name}
                   </Badge>
@@ -262,7 +266,7 @@ export function ReviewStep({ data, onEditStep }: ReviewStepProps) {
         <div>
           <span className="text-sm text-muted-foreground">Selected Areas:</span>
           <div className="flex flex-wrap gap-2 mt-2" data-testid="review-content-areas">
-            {selectedContentAreas.map(area => (
+            {selectedContentAreas.map((area: any) => (
               <Badge key={area.contentAreaId} variant="secondary">
                 {area.name}
               </Badge>

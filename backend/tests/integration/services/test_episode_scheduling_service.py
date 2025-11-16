@@ -297,7 +297,7 @@ class TestEpisodeSchedulingService:
         mock_task1 = Mock(schedule_id=10)
         mock_task2 = Mock(schedule_id=11)
 
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none, scalar, scalars, all are NOT async
         mock_result.scalars.return_value.all.return_value = [mock_task1, mock_task2]
         mock_db.execute = AsyncMock(return_value=mock_result)
 
@@ -321,7 +321,7 @@ class TestEpisodeSchedulingService:
         mock_task1 = Mock(schedule_id=10)
         mock_task2 = Mock(schedule_id=11)
 
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none, scalar, scalars, all are NOT async
         mock_result.scalars.return_value.all.return_value = [mock_task1, mock_task2]
         mock_db.execute = AsyncMock(return_value=mock_result)
 
@@ -341,7 +341,7 @@ class TestEpisodeSchedulingService:
         # Arrange
         mock_task1 = Mock(schedule_id=10)
 
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none, scalar, scalars, all are NOT async
         mock_result.scalars.return_value.all.return_value = [mock_task1]
         mock_db.execute = AsyncMock(return_value=mock_result)
 

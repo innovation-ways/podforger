@@ -21,6 +21,24 @@ from app.services.classification_job_service import ClassificationJobService
 class TestClassificationJobService:
     """Test suite for ClassificationJobService."""
 
+
+    @pytest.fixture
+    async def test_user(self, session):
+        """Create a test user for podcast ownership."""
+        from app.models.user import User
+
+        user = User(
+            email="test@example.com",
+            hashed_password="hashed",
+            first_name="Test",
+            last_name="User",
+            is_active=True
+        )
+        session.add(user)
+        await session.commit()
+        await session.refresh(user)
+        return user
+
     @pytest.mark.asyncio
     async def test_create_and_run_job_success(
         self, async_session: AsyncSession
@@ -29,7 +47,7 @@ class TestClassificationJobService:
         # Arrange - Create podcast and 5 articles
         podcast = Podcast(
             podcast_id=1,
-            user_id=1,
+            user_id=test_user.user_id,
             title="Tech News",
             topic_focus="AI, Software",
             language_code="en",
@@ -128,7 +146,7 @@ class TestClassificationJobService:
         # Arrange
         podcast = Podcast(
             podcast_id=1,
-            user_id=1,
+            user_id=test_user.user_id,
             title="Test Podcast",
             language_code="en",
             target_duration_minutes=15,
@@ -203,7 +221,7 @@ class TestClassificationJobService:
         # Arrange - Create 10 articles, classify 6
         podcast = Podcast(
             podcast_id=1,
-            user_id=1,
+            user_id=test_user.user_id,
             title="Test Podcast",
             language_code="en",
             target_duration_minutes=15,
@@ -264,7 +282,7 @@ class TestClassificationJobService:
         # Arrange
         podcast = Podcast(
             podcast_id=1,
-            user_id=1,
+            user_id=test_user.user_id,
             title="Test Podcast",
             language_code="en",
             target_duration_minutes=15,
@@ -336,7 +354,7 @@ class TestClassificationJobService:
         # Arrange
         podcast = Podcast(
             podcast_id=1,
-            user_id=1,
+            user_id=test_user.user_id,
             title="Test Podcast",
             language_code="en",
             target_duration_minutes=15,

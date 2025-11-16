@@ -1,0 +1,85 @@
+# Use NVIDIA CUDA development image for Flash Attention compilation
+FROM nvidia/cuda:12.8.0-devel-ubuntu22.04 as cuda-base
+
+# Set environment variables
+ENV PYTHONUNBUFFERED=1
+ENV DEBIAN_FRONTEND=noninteractive
+ENV PYTHONPATH=/app
+ENV FLASH_ATTENTION_SKIP_CUDA_BUILD=FALSE
+
+# Model Management Environment Variables (set in docker-compose.yml or at runtime):
+# DEFAULT_MODEL - Model to load at startup (e.g., "VibeVoice-1.5B", "vibevoice-7b-4bit")
+# ALLOW_MULTI_MODEL - Enable multi-model support ("YES"/"NO", default: "NO")
+# NB_MODELS_IN_PARALLEL - Max models in memory (integer >= 1, default: 1)
+
+# Install system dependencies including build tools for flash-attn
+RUN apt-get update && apt-get install -y \
+    python3 \
+    python3-pip \
+    python3-dev \
+    build-essential \
+    ninja-build \
+    ffmpeg \
+    libmp3lame0 \
+    git \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Verify ffmpeg is working with MP3 support
+RUN ffmpeg -version && ffmpeg -encoders | grep mp3
+
+# Create app directory
+WORKDIR /app
+
+# Copy requirements first for better caching
+COPY requirements.txt .
+
+# Install Python dependencies
+RUN pip install --no-cache-dir --upgrade pip
+
+# Install PyTorch with CUDA support first (matching CUDA 12.8)
+RUN pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
+
+# Install build dependencies for flash-attn
+RUN pip install --no-cache-dir packaging wheel setuptools
+
+# Install flash-attn separately (remove from requirements.txt)
+RUN pip install --no-cache-dir flash-attn --no-build-isolation || echo "Flash attention failed to install, will use fallback"
+
+# Install bitsandbytes separately (needs CUDA)
+RUN pip install --no-cache-dir bitsandbytes>=0.48.1
+
+# Install other dependencies (excluding flash-attn and bitsandbytes which we handled above)
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy and run VibeVoice setup script
+COPY ./scripts/setup_vibevoice.py .
+RUN python3 setup_vibevoice.py 
+
+# Copy the application code
+COPY app/ ./app/
+
+# Create directories for voices, output, and models
+RUN mkdir -p /app/voices /app/output /app/models
+
+# Copy voice files (if any)
+COPY voices/ ./voices/
+
+# Copy model files (if any) - supports both 1.5B and 7B models
+# Models should be in ./models/vibevoice-1.5b/ and ./models/vibevoice-7b/
+# If models directory doesn't exist, it will be mounted at runtime
+# Note: Comment this out if you want to mount models at runtime instead
+# COPY models/ ./models/
+
+# Set permissions
+RUN chmod -R 755 /app
+
+# Expose port
+EXPOSE 8000
+
+# Health check
+#HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
+#    CMD curl -f http://localhost:8000/health || exit 1
+
+# Run the application
+CMD ["python3", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]

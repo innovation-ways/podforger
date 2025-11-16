@@ -24,10 +24,28 @@ async def episode_service(db_session: AsyncSession) -> EpisodeService:
 
 
 @pytest.fixture
-async def test_podcast(db_session: AsyncSession) -> Podcast:
+async def test_user(db_session: AsyncSession):
+    """Create a test user for podcast ownership."""
+    from app.models.user import User
+
+    user = User(
+        email="test@example.com",
+        hashed_password="hashed",
+        first_name="Test",
+        last_name="User",
+        is_active=True
+    )
+    db_session.add(user)
+    await db_session.commit()
+    await db_session.refresh(user)
+    return user
+
+
+@pytest.fixture
+async def test_podcast(db_session: AsyncSession, test_user) -> Podcast:
     """Create test podcast."""
     podcast = Podcast(
-        user_id=1,
+        user_id=test_user.user_id,
         title="Test Podcast",
         description="Test podcast description",
         language_code="en",

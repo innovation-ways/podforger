@@ -4,7 +4,7 @@
  */
 
 import { AuthProvider } from 'react-admin';
-import type { components } from '@/types/api/auth.generated';
+import type { components } from '@/src/types/api/auth.generated';
 
 type LoginResponse = components['schemas']['LoginResponse'];
 type UserResponse = components['schemas']['UserResponse'];

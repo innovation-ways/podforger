@@ -15,7 +15,7 @@ Following TDD best practices:
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, Mock, patch
 
 from app.services.rbac_service import RBACService, Role
 from app.models.user import User
@@ -24,6 +24,24 @@ from app.models.podcast import Podcast
 
 class TestRoleEnum:
     """Test Role enumeration."""
+
+
+    @pytest.fixture
+    async def test_user(self, session):
+        """Create a test user for podcast ownership."""
+        from app.models.user import User
+
+        user = User(
+            email="test@example.com",
+            hashed_password="hashed",
+            first_name="Test",
+            last_name="User",
+            is_active=True
+        )
+        session.add(user)
+        await session.commit()
+        await session.refresh(user)
+        return user
 
     def test_role_enum_exists(self):
         """Test Role enum is defined."""
@@ -84,7 +102,7 @@ class TestHasRoleMethod:
         session = AsyncMock(spec=AsyncSession)
 
         # Mock query result - no user found
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none, scalar, scalars, all are NOT async
         mock_result.scalar_one_or_none.return_value = None
         session.execute.return_value = mock_result
 
@@ -106,13 +124,13 @@ class TestHasRoleMethod:
         mock_user.role = "user"
         mock_user.is_superuser = True
 
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none, scalar, scalars, all are NOT async
         mock_result.scalar_one_or_none.return_value = mock_user
         session.execute.return_value = mock_result
 
         service = RBACService(session)
 
-        has_role = await service.has_role(user_id=1, role=Role.SYSTEM_ADMIN)
+        has_role = await service.has_role(user_id=test_user.user_id, role=Role.SYSTEM_ADMIN)
 
         assert has_role is True
 
@@ -127,13 +145,13 @@ class TestHasRoleMethod:
         mock_user.role = "admin"
         mock_user.is_superuser = False
 
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none, scalar, scalars, all are NOT async
         mock_result.scalar_one_or_none.return_value = mock_user
         session.execute.return_value = mock_result
 
         service = RBACService(session)
 
-        has_role = await service.has_role(user_id=1, role=Role.SYSTEM_ADMIN)
+        has_role = await service.has_role(user_id=test_user.user_id, role=Role.SYSTEM_ADMIN)
 
         assert has_role is True
 
@@ -148,13 +166,13 @@ class TestHasRoleMethod:
         mock_user.role = "user"
         mock_user.is_superuser = False
 
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none, scalar, scalars, all are NOT async
         mock_result.scalar_one_or_none.return_value = mock_user
         session.execute.return_value = mock_result
 
         service = RBACService(session)
 
-        has_role = await service.has_role(user_id=1, role=Role.SYSTEM_ADMIN)
+        has_role = await service.has_role(user_id=test_user.user_id, role=Role.SYSTEM_ADMIN)
 
         assert has_role is False
 
@@ -169,13 +187,13 @@ class TestHasRoleMethod:
         mock_user.role = "user"
         mock_user.is_superuser = False
 
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none, scalar, scalars, all are NOT async
         mock_result.scalar_one_or_none.return_value = mock_user
         session.execute.return_value = mock_result
 
         service = RBACService(session)
 
-        has_role = await service.has_role(user_id=1, role=Role.PODCAST_OWNER)
+        has_role = await service.has_role(user_id=test_user.user_id, role=Role.PODCAST_OWNER)
 
         assert has_role is True
 
@@ -190,13 +208,13 @@ class TestHasRoleMethod:
         mock_user.role = "editor"
         mock_user.is_superuser = False
 
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none, scalar, scalars, all are NOT async
         mock_result.scalar_one_or_none.return_value = mock_user
         session.execute.return_value = mock_result
 
         service = RBACService(session)
 
-        has_role = await service.has_role(user_id=1, role=Role.PODCAST_EDITOR)
+        has_role = await service.has_role(user_id=test_user.user_id, role=Role.PODCAST_EDITOR)
 
         assert has_role is True
 
@@ -211,13 +229,13 @@ class TestHasRoleMethod:
         mock_user.role = "viewer"
         mock_user.is_superuser = False
 
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none, scalar, scalars, all are NOT async
         mock_result.scalar_one_or_none.return_value = mock_user
         session.execute.return_value = mock_result
 
         service = RBACService(session)
 
-        has_role = await service.has_role(user_id=1, role=Role.VIEWER)
+        has_role = await service.has_role(user_id=test_user.user_id, role=Role.VIEWER)
 
         assert has_role is True
 
@@ -232,13 +250,13 @@ class TestHasRoleMethod:
         mock_user.role = "viewer"
         mock_user.is_superuser = False
 
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none, scalar, scalars, all are NOT async
         mock_result.scalar_one_or_none.return_value = mock_user
         session.execute.return_value = mock_result
 
         service = RBACService(session)
 
-        has_role = await service.has_role(user_id=1, role=Role.PODCAST_EDITOR)
+        has_role = await service.has_role(user_id=test_user.user_id, role=Role.PODCAST_EDITOR)
 
         assert has_role is False
 
@@ -257,13 +275,13 @@ class TestCanManagePodcast:
         mock_user.role = "admin"
         mock_user.is_superuser = True
 
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none, scalar, scalars, all are NOT async
         mock_result.scalar_one_or_none.return_value = mock_user
         session.execute.return_value = mock_result
 
         service = RBACService(session)
 
-        can_manage = await service.can_manage_podcast(user_id=1, podcast_id=999)
+        can_manage = await service.can_manage_podcast(user_id=test_user.user_id, podcast_id=999)
 
         # Admin should be able to manage any podcast
         assert can_manage is True
@@ -295,7 +313,7 @@ class TestCanManagePodcast:
 
         service = RBACService(session)
 
-        can_manage = await service.can_manage_podcast(user_id=1, podcast_id=5)
+        can_manage = await service.can_manage_podcast(user_id=test_user.user_id, podcast_id=5)
 
         assert can_manage is True
 
@@ -321,7 +339,7 @@ class TestCanManagePodcast:
 
         service = RBACService(session)
 
-        can_manage = await service.can_manage_podcast(user_id=1, podcast_id=999)
+        can_manage = await service.can_manage_podcast(user_id=test_user.user_id, podcast_id=999)
 
         assert can_manage is False
 
@@ -346,7 +364,7 @@ class TestCanManagePodcast:
 
         service = RBACService(session)
 
-        await service.can_manage_podcast(user_id=1, podcast_id=5)
+        await service.can_manage_podcast(user_id=test_user.user_id, podcast_id=5)
 
         # Should have called execute twice (admin check + ownership check)
         assert session.execute.call_count == 2
@@ -363,7 +381,7 @@ class TestAssignPodcastRole:
 
         # Should not raise error (placeholder implementation)
         result = await service.assign_podcast_role(
-            user_id=1,
+            user_id=test_user.user_id,
             podcast_id=5,
             role=Role.PODCAST_EDITOR
         )
@@ -378,7 +396,7 @@ class TestAssignPodcastRole:
         service = RBACService(session)
 
         await service.assign_podcast_role(
-            user_id=1,
+            user_id=test_user.user_id,
             podcast_id=5,
             role=Role.PODCAST_EDITOR
         )
@@ -402,14 +420,14 @@ class TestRBACServiceIntegration:
         mock_user.role = "admin"
         mock_user.is_superuser = True
 
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none, scalar, scalars, all are NOT async
         mock_result.scalar_one_or_none.return_value = mock_user
         session.execute.return_value = mock_result
 
         service = RBACService(session)
 
         # Admin should be able to manage podcast they don't own
-        can_manage = await service.can_manage_podcast(user_id=1, podcast_id=999)
+        can_manage = await service.can_manage_podcast(user_id=test_user.user_id, podcast_id=999)
 
         assert can_manage is True
         # Should only check admin role, not ownership
@@ -426,7 +444,7 @@ class TestRBACServiceIntegration:
         mock_user.role = "user"
         mock_user.is_superuser = False
 
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none, scalar, scalars, all are NOT async
         mock_result.scalar_one_or_none.return_value = mock_user
         session.execute.return_value = mock_result
 

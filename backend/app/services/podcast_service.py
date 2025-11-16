@@ -299,6 +299,34 @@ class PodcastService:
         result = await self.session.execute(query)
         items = list(result.scalars().all())
 
+        # Add episode statistics for each podcast
+        from app.models.episode import Episode
+        for podcast in items:
+            # Count completed episodes
+            stats_query = select(func.count(Episode.episode_id)).where(
+                Episode.podcast_id == podcast.podcast_id,
+                Episode.status == 'completed'
+            )
+            completed_result = await self.session.execute(stats_query)
+            completed_count = completed_result.scalar() or 0
+
+            # Get last completed episode date
+            last_episode_query = select(Episode.completed_date).where(
+                Episode.podcast_id == podcast.podcast_id,
+                Episode.status == 'completed'
+            ).order_by(Episode.completed_date.desc()).limit(1)
+            last_date_result = await self.session.execute(last_episode_query)
+            last_date = last_date_result.scalar()
+
+            # Add episode_stats as a dynamic attribute
+            podcast.episode_stats = {
+                'total': completed_count,
+                'published': completed_count,  # For now, completed = published
+                'draft': 0,
+                'generating': 0,
+                'last_generated_date': last_date.isoformat() if last_date else None
+            }
+
         logger.info(
             "podcasts_listed",
             page=page,

@@ -903,6 +903,37 @@ components:
           nullable: true
           description: List of content area IDs (max 5)
 
+    EpisodeStats:
+      type: object
+      required:
+        - total
+        - published
+        - draft
+        - generating
+      properties:
+        total:
+          type: integer
+          default: 0
+          description: Total number of completed episodes
+        published:
+          type: integer
+          default: 0
+          description: Number of published episodes
+        draft:
+          type: integer
+          default: 0
+          description: Number of draft episodes
+        generating:
+          type: integer
+          default: 0
+          description: Number of episodes currently generating
+        lastGeneratedDate:
+          type: string
+          format: date-time
+          nullable: true
+          description: Date of last generated episode
+      description: Episode statistics for podcast list view
+
     PodcastResponse:
       type: object
       required:
@@ -962,6 +993,10 @@ components:
           type: string
           format: date-time
           description: Creation timestamp
+        episodeStats:
+          $ref: '#/components/schemas/EpisodeStats'
+          nullable: true
+          description: Episode statistics (available in list view)
 
     PodcastListResponse:
       type: object

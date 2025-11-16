@@ -4,7 +4,7 @@
  * Re-exports generated types from the Admin API contract.
  */
 
-import { components } from '@/types/api/admin.generated';
+import { components } from '@/src/types/api/admin.generated';
 
 // ============================================================================
 // Date Range Filters

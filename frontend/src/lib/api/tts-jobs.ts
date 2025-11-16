@@ -4,7 +4,7 @@
  * All field names are camelCase (matching contract)
  */
 
-import type { components } from "@/types/api/tts-jobs.generated";
+import type { components } from "@/src/types/api/tts-jobs.generated";
 
 // Type aliases for better readability
 export type CreateTTSJobRequest = components["schemas"]["CreateTTSJobRequest"];

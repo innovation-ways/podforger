@@ -11,7 +11,7 @@ Target: 90%+ coverage (complex orchestration service)
 """
 
 import pytest
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, Mock, patch
 from datetime import datetime
 
 from app.services.episode_workflow_service import EpisodeWorkflowService
@@ -113,7 +113,7 @@ class TestGenerateCompleteEpisode:
         mock_session.commit = AsyncMock()
 
         # Mock execute result for casters
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none, scalar, scalars, all are NOT async
         mock_result.scalars.return_value.all.return_value = mock_casters
         mock_session.execute.return_value = mock_result
 
@@ -160,7 +160,7 @@ class TestGenerateCompleteEpisode:
         mock_session.get.return_value = mock_episode
         mock_session.commit = AsyncMock()
 
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none, scalar, scalars, all are NOT async
         mock_result.scalars.return_value.all.return_value = mock_casters
         mock_session.execute.return_value = mock_result
 
@@ -209,7 +209,7 @@ class TestGenerateCompleteEpisode:
         mock_session.get.return_value = mock_episode
         mock_session.commit = AsyncMock()
 
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none, scalar, scalars, all are NOT async
         mock_result.scalars.return_value.all.return_value = mock_casters
         mock_session.execute.return_value = mock_result
 
@@ -405,7 +405,7 @@ class TestGenerateAllScripts:
     ):
         """Test generates intro, news, topics, transitions, and outro."""
         # Arrange
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none, scalar, scalars, all are NOT async
         mock_result.scalars.return_value.all.return_value = mock_casters
         mock_session.execute.return_value = mock_result
         mock_session.commit = AsyncMock()
@@ -453,7 +453,7 @@ class TestGenerateAllScripts:
         # Arrange
         few_articles = [(MagicMock(), MagicMock())]  # Only 1 article
 
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none, scalar, scalars, all are NOT async
         mock_result.scalars.return_value.all.return_value = mock_casters
         mock_session.execute.return_value = mock_result
         mock_session.commit = AsyncMock()
@@ -487,7 +487,7 @@ class TestGenerateAllScripts:
     ):
         """Test raises error when no active casters found."""
         # Arrange
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none, scalar, scalars, all are NOT async
         mock_result.scalars.return_value.all.return_value = []  # No casters
         mock_session.execute.return_value = mock_result
 
@@ -505,7 +505,7 @@ class TestGenerateAllScripts:
     ):
         """Test generates transitions between topic segments."""
         # Arrange
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none, scalar, scalars, all are NOT async
         mock_result.scalars.return_value.all.return_value = mock_casters
         mock_session.execute.return_value = mock_result
         mock_session.commit = AsyncMock()
@@ -583,7 +583,7 @@ class TestGenerateScriptsForExistingEpisode:
         # Arrange
         mock_session.get.return_value = mock_episode
 
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none, scalar, scalars, all are NOT async
         mock_result.scalars.return_value.all.return_value = []  # No topics
         mock_session.execute.return_value = mock_result
 
@@ -602,7 +602,7 @@ class TestGenerateScriptsForExistingEpisode:
         mock_session.get.return_value = mock_episode
         mock_session.commit = AsyncMock()
 
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none, scalar, scalars, all are NOT async
         mock_result.scalars.return_value.all.return_value = [MagicMock()]
         mock_session.execute.return_value = mock_result
 
@@ -714,7 +714,7 @@ class TestRegenerateEpisodeScripts:
         mock_session.get.return_value = mock_episode
         mock_session.commit = AsyncMock()
 
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none, scalar, scalars, all are NOT async
         mock_result.scalars.return_value.all.return_value = mock_topics
         mock_session.execute.side_effect = [
             AsyncMock(),

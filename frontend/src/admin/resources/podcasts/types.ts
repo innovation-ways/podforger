@@ -1,17 +1,18 @@
-import type {
-  PodcastResponse,
-  PodcastCreateRequest,
-  PodcastUpdateRequest,
-  PodcastListResponse,
-  SegmentConfig as GeneratedSegmentConfig,
-  SegmentMix as GeneratedSegmentMix,
-  PublicationSchedule as GeneratedPublicationSchedule,
-  CasterReferenceResponse,
-  ContentAreaResponse,
-  CoverImageUploadResponse,
-  ErrorResponse,
-  ValidationError,
-} from '@/src/types/api/podcasts-wizard.generated';
+import type { components } from '@/src/types/api/podcasts-wizard.generated';
+
+// Extract types from generated schemas
+type PodcastResponse = components['schemas']['PodcastResponse'];
+type PodcastCreateRequest = components['schemas']['PodcastCreateRequest'];
+type PodcastUpdateRequest = components['schemas']['PodcastUpdateRequest'];
+type PodcastListResponse = components['schemas']['PodcastListResponse'];
+type GeneratedSegmentConfig = components['schemas']['SegmentConfig'];
+type GeneratedSegmentMix = components['schemas']['SegmentMix'];
+type GeneratedPublicationSchedule = components['schemas']['PublicationSchedule'];
+type CasterReferenceResponse = components['schemas']['CasterReferenceResponse'];
+type ContentAreaResponse = components['schemas']['ContentAreaResponse'];
+type CoverImageUploadResponse = components['schemas']['CoverImageUploadResponse'];
+type ErrorResponse = components['schemas']['ErrorResponse'];
+type ValidationError = components['schemas']['ValidationError'];
 
 /**
  * Core Podcast interface matching backend API response
@@ -140,10 +141,6 @@ export type {
   CoverImageUploadResponse,
   ErrorResponse,
   ValidationError,
-};
-
-// Re-export with original names for compatibility
-export type {
   GeneratedSegmentConfig,
   GeneratedSegmentMix,
   GeneratedPublicationSchedule,

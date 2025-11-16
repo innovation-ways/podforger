@@ -274,9 +274,7 @@ class ScriptGenerationService:
 
         return segment
 
-    async def _build_intro_prompt(
-        self, episode: Episode, casters: list[Caster]
-    ) -> str:
+    async def _build_intro_prompt(self, episode: Episode, casters: list[Caster]) -> str:
         """Build prompt for intro segment from database template (DD-18)."""
         caster_info = self._format_casters_for_prompt(casters)
 
@@ -358,9 +356,7 @@ class ScriptGenerationService:
                 variables={"caster_info": caster_info},
             )
 
-    async def _build_outro_prompt(
-        self, episode: Episode, casters: list[Caster]
-    ) -> str:
+    async def _build_outro_prompt(self, episode: Episode, casters: list[Caster]) -> str:
         """Build prompt for outro segment from database template (DD-18)."""
         caster_info = self._format_casters_for_prompt(casters)
 
@@ -383,7 +379,7 @@ class ScriptGenerationService:
                 traits_str = caster.personality_traits[:100]
             else:
                 traits_str = "friendly"
-            lines.append(f"CASTER_{i} ({caster.caster_name}): {caster.role}, {traits_str}")
+            lines.append(f"CASTER_{i}: {caster.role}, {traits_str}")
         return "\n".join(lines)
 
     async def _call_llm_for_script(
@@ -443,10 +439,11 @@ class ScriptGenerationService:
 
             # Count casters used in script (extract numbers from "CASTER_N:" or "Speaker N:" patterns)
             import re
+
             caster_numbers = []
             for line in script.split("\n"):
                 # Match CASTER_N: or Speaker N: patterns
-                match = re.search(r'(CASTER_|Speaker\s+)(\d+)\s*:', line)
+                match = re.search(r"(CASTER_|Speaker\s+)(\d+)\s*:", line)
                 if match:
                     caster_numbers.append(int(match.group(2)))
 

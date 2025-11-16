@@ -107,10 +107,10 @@ export default function EpisodeDetailPage() {
       <EpisodeDetailHeader episode={episode} />
 
       {/* Failed Episode Error Message */}
-      {isFailed && (episode as any).error_message && (
+      {isFailed && (episode as any).errorMessage && (
         <div className="bg-destructive/10 text-destructive rounded-lg p-6 mb-6">
           <p className="font-semibold mb-2">Episode Generation Failed</p>
-          <p className="text-sm">{(episode as any).error_message}</p>
+          <p className="text-sm">{(episode as any).errorMessage}</p>
         </div>
       )}
 
@@ -120,11 +120,11 @@ export default function EpisodeDetailPage() {
       )}
 
       {/* Completed Episode: Audio Player */}
-      {isCompleted && (episode as any).audio_url && (
+      {isCompleted && (episode as any).audioFilePath && (
         <EpisodeAudioPlayer
-          audioUrl={(episode as any).audio_url}
+          audioUrl={(episode as any).audioFilePath}
           episodeTitle={(episode as any).title || ''}
-          durationSeconds={(episode as any).duration_seconds || undefined}
+          durationSeconds={(episode as any).audioDurationSeconds || undefined}
         />
       )}
 
@@ -144,9 +144,9 @@ export default function EpisodeDetailPage() {
       )}
 
       {/* Source Articles Section */}
-      {episode.source_articles.length > 0 && (
+      {episode.articles.length > 0 && (
         <div className="mb-8">
-          <SourceArticlesSection articles={episode.source_articles} />
+          <SourceArticlesSection articles={episode.articles} />
         </div>
       )}
 
@@ -155,7 +155,7 @@ export default function EpisodeDetailPage() {
         <p className="text-sm text-muted-foreground">
           From podcast:{' '}
           <span className="font-medium text-foreground">
-            {episode.podcast.title}
+            {episode.podcastTitle}
           </span>
         </p>
       </div>

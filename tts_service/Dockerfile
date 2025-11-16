@@ -12,8 +12,10 @@ ENV PYTHONUNBUFFERED=1
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONPATH=/app
 ENV FLASH_ATTENTION_SKIP_CUDA_BUILD=FALSE
-ENV MAX_JOBS=4
-ENV TORCH_CUDA_ARCH_LIST="8.0;8.6;8.9;9.0"
+# Removed MAX_JOBS and TORCH_CUDA_ARCH_LIST to speed up compilation:
+# - MAX_JOBS=4 limited to 4 cores (now uses all 16 cores)
+# - TORCH_CUDA_ARCH_LIST compiled for 4 architectures (now auto-detects RTX 5080)
+# Expected: 150 min → 15 min build time (10x faster)
 ENV INSTALL_FLASH_ATTN=${INSTALL_FLASH_ATTN}
 
 # Install system dependencies (including build tools for flash-attn)
@@ -58,11 +60,11 @@ RUN if [ "$INSTALL_FLASH_ATTN" = "true" ]; then \
 
 # 4. Install flash-attn for 3-4x faster TTS generation (CONDITIONAL)
 # This step takes 10-15 minutes to compile and requires 16GB+ RAM
-# Using optimized build settings: MAX_JOBS=4, specific CUDA architectures
+# POC approach: No version pin - pip will install latest available (may use pre-built wheel)
 # Set INSTALL_FLASH_ATTN=true in docker-compose.yml for production builds
 RUN if [ "$INSTALL_FLASH_ATTN" = "true" ]; then \
         echo "🔨 Building flash-attn (this will take 10-15 minutes)..." && \
-        pip3 install --no-cache-dir flash-attn==2.7.3 --no-build-isolation && \
+        pip3 install --no-cache-dir flash-attn --no-build-isolation && \
         python3 -c "import flash_attn; print(f'✅ Flash Attention {flash_attn.__version__} installed successfully')"; \
     else \
         echo "⚠️  Flash Attention DISABLED - using standard SDPA attention (3-4x slower)"; \
@@ -70,17 +72,20 @@ RUN if [ "$INSTALL_FLASH_ATTN" = "true" ]; then \
     fi
 
 # 5. Install bitsandbytes (needs CUDA)
-RUN pip3 install --no-cache-dir bitsandbytes>=0.48.1
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip3 install bitsandbytes>=0.48.1
 
-# 6. Install other dependencies from requirements.txt
-RUN pip3 install --no-cache-dir -r requirements.txt
+# 6. Install other dependencies from requirements.txt (with BuildKit cache for faster rebuilds)
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip3 install -r requirements.txt
 
 # 7. Install VibeVoice SDK from local source
 # Using locally extracted package from POC container
 # Copy vibevoice package directly to Python site-packages
 COPY vibevoice_src/ /usr/local/lib/python3.11/dist-packages/vibevoice/
 # Install VibeVoice dependencies (from setup.py requirements)
-RUN pip3 install --no-cache-dir accelerate>=0.20.0 diffusers>=0.21.0
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip3 install accelerate>=0.20.0 diffusers>=0.21.0
 
 # Create app user (non-root for security) after building everything
 RUN useradd -m -u 1000 ttsuser && \

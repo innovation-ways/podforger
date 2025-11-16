@@ -13,13 +13,30 @@ from decimal import Decimal
 class TestEpisodeModel:
     """Test Episode model functionality."""
 
-    async def test_episode_creation_with_required_fields(self, session):
+    @pytest.fixture
+    async def test_user(self, session):
+        """Create a test user for podcast ownership."""
+        from app.models.user import User
+
+        user = User(
+            email="test@example.com",
+            hashed_password="hashed",
+            first_name="Test",
+            last_name="User",
+            is_active=True
+        )
+        session.add(user)
+        await session.commit()
+        await session.refresh(user)
+        return user
+
+    async def test_episode_creation_with_required_fields(self, session, test_user):
         """Test creating episode with required fields."""
         from app.models.podcast import Podcast
         from app.models.episode import Episode
 
         # Create podcast first
-        podcast = Podcast(user_id=1, title="Test Podcast", description="Test")
+        podcast = Podcast(user_id=test_user.user_id, title="Test Podcast", description="Test")
         session.add(podcast)
         await session.commit()
         await session.refresh(podcast)
@@ -39,12 +56,12 @@ class TestEpisodeModel:
         assert episode.status == "pending"  # Default
         assert episode.created_date is not None
 
-    async def test_episode_status_defaults_to_pending(self, session):
+    async def test_episode_status_defaults_to_pending(self, session, test_user):
         """Test episode status defaults to pending."""
         from app.models.podcast import Podcast
         from app.models.episode import Episode
 
-        podcast = Podcast(user_id=1, title="Test", description="Test")
+        podcast = Podcast(user_id=test_user.user_id, title="Test", description="Test")
         session.add(podcast)
         await session.commit()
         await session.refresh(podcast)
@@ -56,12 +73,12 @@ class TestEpisodeModel:
 
         assert episode.status == "pending"
 
-    async def test_episode_unique_number_per_podcast(self, session):
+    async def test_episode_unique_number_per_podcast(self, session, test_user):
         """Test episode_number is unique within podcast."""
         from app.models.podcast import Podcast
         from app.models.episode import Episode
 
-        podcast = Podcast(user_id=1, title="Test", description="Test")
+        podcast = Podcast(user_id=test_user.user_id, title="Test", description="Test")
         session.add(podcast)
         await session.commit()
         await session.refresh(podcast)
@@ -78,12 +95,12 @@ class TestEpisodeModel:
         with pytest.raises(IntegrityError):
             await session.commit()
 
-    async def test_episode_cascade_delete_with_podcast(self, session):
+    async def test_episode_cascade_delete_with_podcast(self, session, test_user):
         """Test episode is deleted when podcast is deleted."""
         from app.models.podcast import Podcast
         from app.models.episode import Episode
 
-        podcast = Podcast(user_id=1, title="Test", description="Test")
+        podcast = Podcast(user_id=test_user.user_id, title="Test", description="Test")
         session.add(podcast)
         await session.commit()
         await session.refresh(podcast)
@@ -103,12 +120,12 @@ class TestEpisodeModel:
         result = await session.get(Episode, episode_id)
         assert result is None
 
-    async def test_episode_cost_tracking(self, session):
+    async def test_episode_cost_tracking(self, session, test_user):
         """Test episode cost tracking fields."""
         from app.models.podcast import Podcast
         from app.models.episode import Episode
 
-        podcast = Podcast(user_id=1, title="Test", description="Test")
+        podcast = Podcast(user_id=test_user.user_id, title="Test", description="Test")
         session.add(podcast)
         await session.commit()
         await session.refresh(podcast)
@@ -124,12 +141,12 @@ class TestEpisodeModel:
 
         assert episode.total_cost_usd == Decimal("12.5500")
 
-    async def test_episode_with_audio_metadata(self, session):
+    async def test_episode_with_audio_metadata(self, session, test_user):
         """Test episode with audio file metadata."""
         from app.models.podcast import Podcast
         from app.models.episode import Episode
 
-        podcast = Podcast(user_id=1, title="Test", description="Test")
+        podcast = Podcast(user_id=test_user.user_id, title="Test", description="Test")
         session.add(podcast)
         await session.commit()
         await session.refresh(podcast)
@@ -149,12 +166,12 @@ class TestEpisodeModel:
         assert episode.audio_duration_seconds == 1800
         assert episode.audio_file_size_bytes == 25000000
 
-    async def test_episode_status_transitions(self, session):
+    async def test_episode_status_transitions(self, session, test_user):
         """Test episode can transition through various statuses."""
         from app.models.podcast import Podcast
         from app.models.episode import Episode
 
-        podcast = Podcast(user_id=1, title="Test", description="Test")
+        podcast = Podcast(user_id=test_user.user_id, title="Test", description="Test")
         session.add(podcast)
         await session.commit()
         await session.refresh(podcast)
@@ -177,12 +194,29 @@ class TestEpisodeModel:
 class TestEpisodeSegmentModel:
     """Test EpisodeSegment model functionality."""
 
-    async def test_segment_creation(self, session):
+    @pytest.fixture
+    async def test_user(self, session):
+        """Create a test user for podcast ownership."""
+        from app.models.user import User
+
+        user = User(
+            email="segment_test@example.com",
+            hashed_password="hashed",
+            first_name="Segment",
+            last_name="User",
+            is_active=True
+        )
+        session.add(user)
+        await session.commit()
+        await session.refresh(user)
+        return user
+
+    async def test_segment_creation(self, session, test_user):
         """Test creating episode segment."""
         from app.models.podcast import Podcast
         from app.models.episode import Episode, EpisodeSegment
 
-        podcast = Podcast(user_id=1, title="Test", description="Test")
+        podcast = Podcast(user_id=test_user.user_id, title="Test", description="Test")
         session.add(podcast)
         await session.commit()
         await session.refresh(podcast)
@@ -208,12 +242,12 @@ class TestEpisodeSegmentModel:
         assert segment.segment_order == 1
         assert segment.script_text == "Welcome to the show!"
 
-    async def test_segment_types_validation(self, session):
+    async def test_segment_types_validation(self, session, test_user):
         """Test segment type enum validation."""
         from app.models.podcast import Podcast
         from app.models.episode import Episode, EpisodeSegment
 
-        podcast = Podcast(user_id=1, title="Test", description="Test")
+        podcast = Podcast(user_id=test_user.user_id, title="Test", description="Test")
         session.add(podcast)
         await session.commit()
         await session.refresh(podcast)
@@ -237,12 +271,12 @@ class TestEpisodeSegmentModel:
 
         await session.commit()  # Should succeed for all valid types
 
-    async def test_segment_cascade_delete_with_episode(self, session):
+    async def test_segment_cascade_delete_with_episode(self, session, test_user):
         """Test segment is deleted when episode is deleted."""
         from app.models.podcast import Podcast
         from app.models.episode import Episode, EpisodeSegment
 
-        podcast = Podcast(user_id=1, title="Test", description="Test")
+        podcast = Podcast(user_id=test_user.user_id, title="Test", description="Test")
         session.add(podcast)
         await session.commit()
         await session.refresh(podcast)

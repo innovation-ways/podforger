@@ -12,7 +12,7 @@ Target: 90%+ coverage (audio pipeline module)
 """
 
 import pytest
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, Mock, patch
 
 from app.tasks.audio_tasks import (
     execute_segment_audio_generation,
@@ -167,7 +167,7 @@ class TestExecuteEpisodeProcessing:
         mock_segment1 = MagicMock(audio_file_path="s3://bucket/seg1.mp3")
         mock_segment2 = MagicMock(audio_file_path="s3://bucket/seg2.mp3")
 
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none, scalar, scalars, all are NOT async
         mock_result.scalars.return_value.all.return_value = [mock_segment1, mock_segment2]
         mock_session.execute.return_value = mock_result
 
@@ -192,7 +192,7 @@ class TestExecuteEpisodeProcessing:
         # Arrange
         mock_session = AsyncMock()
 
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none, scalar, scalars, all are NOT async
         mock_result.scalars.return_value.all.return_value = []  # No segments
         mock_session.execute.return_value = mock_result
 
@@ -214,7 +214,7 @@ class TestExecuteEpisodeProcessing:
         mock_session = AsyncMock()
 
         mock_segment = MagicMock(audio_file_path="s3://bucket/seg1.mp3")
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none, scalar, scalars, all are NOT async
         mock_result.scalars.return_value.all.return_value = [mock_segment]
         mock_session.execute.return_value = mock_result
 
@@ -237,7 +237,7 @@ class TestExecuteEpisodeProcessing:
         mock_segment1 = MagicMock(audio_file_path="s3://bucket/seg1.mp3")
         mock_segment2 = MagicMock(audio_file_path=None)  # No audio path
 
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none, scalar, scalars, all are NOT async
         mock_result.scalars.return_value.all.return_value = [mock_segment1, mock_segment2]
         mock_session.execute.return_value = mock_result
 

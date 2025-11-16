@@ -1,6 +1,6 @@
 # PodForger API Design Specification
 
-**Last Updated**: 2025-11-12
+**Last Updated**: 2025-11-16
 **Status**: ✅ Implementation Complete - Phase 1 (100% + EXCEEDS EXPECTATIONS)
 **Implemented Endpoints**: 212 (201 + 11 F058 endpoints)
 **Phase**: Phase 1 Complete - Backend Implementation
@@ -407,6 +407,13 @@ Authorization: Bearer <access_token>
       "language": "en",
       "status": "active",
       "episode_count": 45,
+      "episodeStats": {
+        "total": 45,
+        "published": 42,
+        "draft": 2,
+        "generating": 1,
+        "lastGeneratedDate": "2025-10-25T08:30:00Z"
+      },
       "created_at": "2025-01-15T10:00:00Z",
       "updated_at": "2025-10-25T08:30:00Z"
     }
@@ -462,6 +469,13 @@ Authorization: Bearer <access_token>
     }
   ],
   "episode_count": 45,
+  "episodeStats": {
+    "total": 45,
+    "published": 42,
+    "draft": 2,
+    "generating": 1,
+    "lastGeneratedDate": "2025-10-25T08:30:00Z"
+  },
   "total_duration_minutes": 2250,
   "created_at": "2025-01-15T10:00:00Z",
   "updated_at": "2025-10-25T08:30:00Z"

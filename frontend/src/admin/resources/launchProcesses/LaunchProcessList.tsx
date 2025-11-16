@@ -32,7 +32,7 @@ import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
 
-import { components } from '@/types/api/admin.generated';
+import { components } from '@/src/types/api/admin.generated';
 
 type RSSSource = components['schemas']['RssSourceInfo'];
 type Podcast = components['schemas']['PodcastInfo'];

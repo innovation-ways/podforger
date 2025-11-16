@@ -7,14 +7,15 @@ Create Date: 2025-11-08 11:48:04.409602
 DD-18: Seed prompt templates for database-driven LLM prompts.
 Migrates 8 hardcoded prompts from services to database for runtime configurability.
 """
+
 from alembic import op
 from sqlalchemy import text
 import json
 
 
 # revision identifiers, used by Alembic.
-revision = 'b72d1944fce6'
-down_revision = 'ab798b1d42af'
+revision = "b72d1944fce6"
+down_revision = "ab798b1d42af"
 branch_labels = None
 depends_on = None
 
@@ -109,11 +110,11 @@ Create a warm, welcoming intro (30-45 seconds) where the casters:
 - Set an engaging tone
 
 CRITICAL: Format as multi-speaker dialogue using EXACTLY this format:
-CASTER_1: [First caster's line]
-CASTER_2: [Second caster's response]
+Speaker 1: [First caster's line]
+Speaker 2: [Second caster's response]
 
 IMPORTANT:
-- Use "CASTER_1:", "CASTER_2:", "CASTER_3:" format
+- Use "Speaker 1:", "Speaker 2:", "Speaker 1:" format
 - No stage directions, no sound effects, no parentheticals
 - Pure dialogue only
 - Keep it natural and conversational""",
@@ -139,9 +140,9 @@ Create engaging dialogue where casters:
 - Have natural back-and-forth conversation
 
 CRITICAL: Format using EXACTLY this format:
-CASTER_1: [Discussion of first story]
-CASTER_2: [Response or additional insight]
-CASTER_1: [Next story]
+Speaker 1: [Discussion of first story]
+Speaker 2: [Response or additional insight]
+Speaker 3: [Next story]
 
 IMPORTANT:
 - Use "CASTER_1:", "CASTER_2:", "CASTER_3:" format
@@ -178,12 +179,12 @@ Create engaging dialogue (~{target_words} words) where casters:
 - Reference article facts
 
 CRITICAL: Format using EXACTLY this format:
-CASTER_1: [Opens topic discussion]
-CASTER_2: [Adds perspective]
-CASTER_1: [Further analysis]
+Speaker 1: [Opens topic discussion]
+Speaker 2: [Adds perspective]
+Speaker 3: [Further analysis]
 
 IMPORTANT:
-- Use "CASTER_1:", "CASTER_2:", "CASTER_3:" format
+- Use "Speaker 1:", "Speaker 2:", "Speaker 3:" format
 - No stage directions, no sound effects
 - Pure dialogue only
 - Make it informative but conversational.""",
@@ -212,10 +213,10 @@ Create a brief, smooth transition (10-15 seconds) that:
 - Maintains energy and flow
 
 CRITICAL: Format using EXACTLY this format:
-CASTER_1: [Transition line]
+Speaker 1: [Transition line]
 
 IMPORTANT:
-- Use "CASTER_1:" format
+- Use "Speaker 1:" format
 - No stage directions, no sound effects
 - Pure dialogue only
 - Keep it brief and natural.""",
@@ -239,10 +240,10 @@ Caster:
 Create a very brief segue (5-8 seconds).
 
 CRITICAL: Format using EXACTLY this format:
-CASTER_1: [Quick transition]
+Speaker 1: [Quick transition]
 
 IMPORTANT:
-- Use "CASTER_1:" format
+- Use "Speaker 1:" format
 - No stage directions, no sound effects
 - Pure dialogue only
 - Examples: "Next up...", "Moving on...", "Let's talk about..."
@@ -266,12 +267,12 @@ Create a warm closing (20-30 seconds) where casters:
 - Sign off with personality
 
 CRITICAL: Format using EXACTLY this format:
-CASTER_1: [Recap]
-CASTER_2: [Thanks/sign-off]
-CASTER_1: [Final farewell]
+Speaker 1: [Recap]
+Speaker 2: [Thanks/sign-off]
+Speaker 1: [Final farewell]
 
 IMPORTANT:
-- Use "CASTER_1:", "CASTER_2:", "CASTER_3:" format
+- Use "Speaker 1:", "Speaker 2:", "Speaker 3:" format
 - No stage directions, no sound effects
 - Pure dialogue only
 - Natural and friendly tone.""",

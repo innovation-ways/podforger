@@ -13,7 +13,7 @@ import { Box, Typography, Alert } from '@mui/material';
 import { CasterSelector } from './components/CasterSelector';
 import { ContentAreaSelector } from './components/ContentAreaSelector';
 import { RSSSourceSelector } from './components/RSSSourceSelector';
-import { components } from '@/types/api/podcasts-core.generated';
+import { components } from '@/src/types/api/podcasts-core.generated';
 
 type PodcastCreateRequest = components['schemas']['PodcastCreateRequest'];
 

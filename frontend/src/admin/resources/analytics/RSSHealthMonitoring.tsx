@@ -175,7 +175,7 @@ export const RSSHealthMonitoring: React.FC = () => {
                   Total Sources
                 </Typography>
               </Box>
-              <Typography variant="h3">{data.total_sources}</Typography>
+              <Typography variant="h3">{data.totalSources}</Typography>
             </CardContent>
           </Card>
         </Grid>
@@ -190,7 +190,7 @@ export const RSSHealthMonitoring: React.FC = () => {
                 </Typography>
               </Box>
               <Typography variant="h3" color="success.main">
-                {data.active_sources}
+                {data.activeSources}
               </Typography>
               <Typography variant="caption" color="textSecondary">
                 Recently fetched (&lt;48h)
@@ -209,7 +209,7 @@ export const RSSHealthMonitoring: React.FC = () => {
                 </Typography>
               </Box>
               <Typography variant="h3" color="warning.main">
-                {data.stale_sources}
+                {data.staleSources}
               </Typography>
               <Typography variant="caption" color="textSecondary">
                 Not fetched in 48+ hours
@@ -226,9 +226,9 @@ export const RSSHealthMonitoring: React.FC = () => {
               </Typography>
               <Typography
                 variant="h3"
-                color={data.overall_fetch_success_rate >= 90 ? 'success.main' : 'warning.main'}
+                color={data.overallFetchSuccessRate >= 90 ? 'success.main' : 'warning.main'}
               >
-                {data.overall_fetch_success_rate.toFixed(1)}%
+                {data.overallFetchSuccessRate.toFixed(1)}%
               </Typography>
             </CardContent>
           </Card>
@@ -257,23 +257,23 @@ export const RSSHealthMonitoring: React.FC = () => {
                 </TableRow>
               </TableHead>
               <TableBody>
-                {data.source_stats.map((source) => (
+                {data.sourceStats.map((source) => (
                   <TableRow
-                    key={source.source_id}
+                    key={source.sourceId}
                     sx={{
-                      backgroundColor: source.is_stale ? '#fff3e0' : 'inherit',
+                      backgroundColor: source.isStale ? '#fff3e0' : 'inherit',
                     }}
                   >
                     <TableCell>
                       <Typography variant="body2" fontWeight="bold">
-                        {source.source_name}
+                        {source.sourceName}
                       </Typography>
                       <Typography variant="caption" color="textSecondary">
-                        {source.source_url}
+                        {source.sourceUrl}
                       </Typography>
                     </TableCell>
                     <TableCell>
-                      {source.is_stale ? (
+                      {source.isStale ? (
                         <Chip
                           label="Stale"
                           size="small"
@@ -294,37 +294,37 @@ export const RSSHealthMonitoring: React.FC = () => {
                         variant="body2"
                         fontWeight="bold"
                         color={
-                          source.fetch_success_rate >= 90
+                          source.fetchSuccessRate >= 90
                             ? 'success.main'
-                            : source.fetch_success_rate >= 75
+                            : source.fetchSuccessRate >= 75
                             ? 'warning.main'
                             : 'error.main'
                         }
                       >
-                        {source.fetch_success_rate.toFixed(1)}%
+                        {source.fetchSuccessRate.toFixed(1)}%
                       </Typography>
                     </TableCell>
-                    <TableCell align="right">{source.total_fetch_jobs}</TableCell>
-                    <TableCell align="right">{source.successful_fetches}</TableCell>
+                    <TableCell align="right">{source.totalFetchJobs}</TableCell>
+                    <TableCell align="right">{source.successfulFetches}</TableCell>
                     <TableCell align="right">
-                      {source.failed_fetches > 0 ? (
+                      {source.failedFetches > 0 ? (
                         <Typography variant="body2" color="error.main" fontWeight="bold">
-                          {source.failed_fetches}
+                          {source.failedFetches}
                         </Typography>
                       ) : (
-                        source.failed_fetches
+                        source.failedFetches
                       )}
                     </TableCell>
                     <TableCell align="right">
-                      {source.total_articles_fetched.toLocaleString()}
+                      {source.totalArticlesFetched.toLocaleString()}
                     </TableCell>
                     <TableCell align="right">
-                      {source.average_articles_per_fetch.toFixed(1)}
+                      {source.averageArticlesPerFetch.toFixed(1)}
                     </TableCell>
                     <TableCell>
                       <Typography variant="caption">
-                        {source.last_fetch
-                          ? new Date(source.last_fetch).toLocaleString()
+                        {source.lastFetch
+                          ? new Date(source.lastFetch).toLocaleString()
                           : 'Never'}
                       </Typography>
                     </TableCell>

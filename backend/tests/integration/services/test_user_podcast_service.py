@@ -12,6 +12,24 @@ from sqlalchemy.ext.asyncio import AsyncSession
 class TestUserPodcastListing:
     """Test user's podcast listing and discovery."""
 
+
+    @pytest.fixture
+    async def test_user(self, session):
+        """Create a test user for podcast ownership."""
+        from app.models.user import User
+
+        user = User(
+            email="test@example.com",
+            hashed_password="hashed",
+            first_name="Test",
+            last_name="User",
+            is_active=True
+        )
+        session.add(user)
+        await session.commit()
+        await session.refresh(user)
+        return user
+
     @pytest.mark.asyncio
     async def test_get_user_podcasts(self, session: AsyncSession):
         """Test fetching all podcasts owned by a user."""
@@ -20,7 +38,7 @@ class TestUserPodcastListing:
         service = UserPodcastService(session)
 
         # User owns 3 podcasts
-        result = await service.get_user_podcasts(user_id=1, limit=10, offset=0)
+        result = await service.get_user_podcasts(user_id=test_user.user_id, limit=10, offset=0)
 
         assert "items" in result
         assert "total" in result
@@ -35,11 +53,11 @@ class TestUserPodcastListing:
         service = UserPodcastService(session)
 
         # Get first page
-        page1 = await service.get_user_podcasts(user_id=1, limit=2, offset=0)
+        page1 = await service.get_user_podcasts(user_id=test_user.user_id, limit=2, offset=0)
         assert len(page1["items"]) == 2
 
         # Get second page
-        page2 = await service.get_user_podcasts(user_id=1, limit=2, offset=2)
+        page2 = await service.get_user_podcasts(user_id=test_user.user_id, limit=2, offset=2)
         assert len(page2["items"]) <= 2
 
         # Verify no overlap
@@ -55,7 +73,7 @@ class TestUserPodcastListing:
         service = UserPodcastService(session)
 
         # User owns podcast 1
-        podcast = await service.get_user_podcast(user_id=1, podcast_id=1)
+        podcast = await service.get_user_podcast(user_id=test_user.user_id, podcast_id=1)
 
         assert podcast is not None
         assert podcast["podcast_id"] == 1
@@ -70,7 +88,7 @@ class TestUserPodcastListing:
         service = UserPodcastService(session)
 
         # User 1 tries to access podcast owned by user 2
-        podcast = await service.get_user_podcast(user_id=1, podcast_id=999)
+        podcast = await service.get_user_podcast(user_id=test_user.user_id, podcast_id=999)
 
         assert podcast is None
 
@@ -87,7 +105,7 @@ class TestPodcastPrivacy:
 
         # Owner makes podcast public
         result = await service.set_podcast_privacy(
-            user_id=1, podcast_id=1, is_public=True
+            user_id=test_user.user_id, podcast_id=1, is_public=True
         )
 
         assert result["is_public"] is True
@@ -100,7 +118,7 @@ class TestPodcastPrivacy:
         service = UserPodcastService(session)
 
         result = await service.set_podcast_privacy(
-            user_id=1, podcast_id=1, is_public=False
+            user_id=test_user.user_id, podcast_id=1, is_public=False
         )
 
         assert result["is_public"] is False
@@ -131,7 +149,7 @@ class TestCollaboratorManagement:
 
         # Owner adds editor
         result = await service.add_collaborator(
-            owner_user_id=1,
+            owner_user_id=test_user.user_id,
             podcast_id=1,
             collaborator_user_id=2,
             role="editor"
@@ -150,7 +168,7 @@ class TestCollaboratorManagement:
 
         with pytest.raises(ValueError, match="Invalid role"):
             await service.add_collaborator(
-                owner_user_id=1,
+                owner_user_id=test_user.user_id,
                 podcast_id=1,
                 collaborator_user_id=2,
                 role="invalid"
@@ -165,7 +183,7 @@ class TestCollaboratorManagement:
 
         # Owner removes editor
         result = await service.remove_collaborator(
-            owner_user_id=1,
+            owner_user_id=test_user.user_id,
             podcast_id=1,
             collaborator_user_id=2
         )
@@ -181,7 +199,7 @@ class TestCollaboratorManagement:
 
         # Podcast has 1 owner, 2 editors, 1 viewer
         collaborators = await service.list_collaborators(
-            user_id=1, podcast_id=1
+            user_id=test_user.user_id, podcast_id=1
         )
 
         assert len(collaborators) == 4
@@ -197,7 +215,7 @@ class TestCollaboratorManagement:
 
         # Owner upgrades editor to owner
         result = await service.update_collaborator_role(
-            owner_user_id=1,
+            owner_user_id=test_user.user_id,
             podcast_id=1,
             collaborator_user_id=2,
             new_role="owner"
@@ -216,7 +234,7 @@ class TestPodcastStatistics:
 
         service = UserPodcastService(session)
 
-        stats = await service.get_podcast_stats(user_id=1, podcast_id=1)
+        stats = await service.get_podcast_stats(user_id=test_user.user_id, podcast_id=1)
 
         assert "episode_count" in stats
         assert "total_duration_minutes" in stats
@@ -230,7 +248,7 @@ class TestPodcastStatistics:
 
         service = UserPodcastService(session)
 
-        summary = await service.get_user_dashboard(user_id=1)
+        summary = await service.get_user_dashboard(user_id=test_user.user_id)
 
         assert "total_podcasts" in summary
         assert "total_episodes" in summary

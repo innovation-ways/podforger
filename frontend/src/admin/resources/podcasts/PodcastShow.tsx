@@ -18,7 +18,7 @@ import {
 import { Box, Typography, Card, CardContent, Divider } from '@mui/material';
 import { PodcastDuplicateButton } from './components/PodcastDuplicateButton';
 import { SegmentMixDisplay } from './components/SegmentMixDisplay';
-import { components } from '@/types/api/podcasts-core.generated';
+import { components } from '@/src/types/api/podcasts-core.generated';
 
 type PodcastResponse = components['schemas']['PodcastResponse'];
 type ContentAreaResponse = components['schemas']['ContentAreaResponse'];

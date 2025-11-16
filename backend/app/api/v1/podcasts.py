@@ -197,8 +197,21 @@ async def list_podcasts(
         user_id=user_id, page=page, page_size=page_size, is_active=is_active
     )
 
-    # Convert items to PodcastResponse
-    podcast_responses = [PodcastResponse.model_validate(item) for item in result["items"]]
+    # Convert items to PodcastResponse with episode stats
+    from app.schemas.podcast import EpisodeStats
+
+    podcast_responses = []
+    for item in result["items"]:
+        # Debug: Check if episode_stats exists
+        logger.debug(f"Podcast {item.podcast_id}: has episode_stats = {hasattr(item, 'episode_stats')}")
+        if hasattr(item, 'episode_stats'):
+            logger.debug(f"Episode stats: {item.episode_stats}")
+
+        podcast_dict = {
+            **{k: v for k, v in item.__dict__.items() if not k.startswith('_')},
+            'episode_stats': EpisodeStats(**item.episode_stats) if hasattr(item, 'episode_stats') else None
+        }
+        podcast_responses.append(PodcastResponse.model_validate(podcast_dict))
 
     return PodcastList(
         items=podcast_responses,

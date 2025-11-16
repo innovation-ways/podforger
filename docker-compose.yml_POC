@@ -1,0 +1,56 @@
+services:
+  podforger-tts:
+    build: .
+    container_name: podforger_tts
+    ports:
+      - "5055:8000"
+    volumes:
+      # Mount voices directory
+      - ./voices:/app/voices:ro
+      # Mount output directory for generated files
+      - ./output:/app/output
+      # Mount local models for offline operation (PRODUCTION-READY)
+      - ../backend/app/models:/app/models:ro
+      # Optional: mount app code for development
+      - ./app:/app/app
+    environment:
+      # Model Configuration
+      # Default TTS model to load at startup (e.g., VibeVoice-1.5B, VibeVoice-7B, vibevoice-7b-4bit)
+      - DEFAULT_MODEL=vibevoice-1.5b
+
+      # Multi-Model Support (YES/NO, case-insensitive)
+      # NO (default): Only DEFAULT_MODEL is used, user requests ignored
+      # YES: Honor user model requests, enable model switching
+      - ALLOW_MULTI_MODEL=YES
+
+      # Number of models to keep loaded in memory simultaneously (integer >= 1)
+      # Only applies when ALLOW_MULTI_MODEL=YES
+      # Higher values = faster model switching but more memory usage
+      - NB_MODELS_IN_PARALLEL=1
+
+      # Device and Performance
+      - DEVICE=cuda
+      - INFERENCE_STEPS=10
+      - HOST=0.0.0.0
+      - PORT=8000
+      - LOG_LEVEL=INFO
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 180s  # Allow 3 minutes for model loading
+    # Increase container timeout limits for long-running audio generation
+    ulimits:
+      nproc: 65535
+      nofile:
+        soft: 65535
+        hard: 65535

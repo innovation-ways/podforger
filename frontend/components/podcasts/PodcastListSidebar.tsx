@@ -98,7 +98,7 @@ export function PodcastListSidebar({
       <aside className="w-[300px] border-r bg-gray-50 dark:bg-gray-900 overflow-y-auto">
         {/* Filter Tabs */}
         <div className="p-4 border-b">
-          <Tabs value={filter} onValueChange={onFilterChange}>
+          <Tabs value={filter} onValueChange={(value) => onFilterChange(value as any)}>
             <TabsList className="w-full grid grid-cols-3">
               <TabsTrigger value="all">All</TabsTrigger>
               <TabsTrigger value="active">Active</TabsTrigger>
@@ -121,7 +121,7 @@ export function PodcastListSidebar({
     <aside className="w-[300px] border-r bg-gray-50 dark:bg-gray-900 overflow-y-auto">
       {/* Filter Tabs */}
       <div className="p-4 border-b">
-        <Tabs value={filter} onValueChange={onFilterChange}>
+        <Tabs value={filter} onValueChange={(value) => onFilterChange(value as any)}>
           <TabsList className="w-full grid grid-cols-3">
             <TabsTrigger value="all">All</TabsTrigger>
             <TabsTrigger value="active">Active</TabsTrigger>

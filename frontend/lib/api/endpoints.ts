@@ -70,3 +70,34 @@ export const TOPIC_ENDPOINTS = {
 export const ARTICLE_ENDPOINTS = {
   UNCLASSIFIED_COUNT: '/articles/unclassified/count',
 } as const;
+
+/**
+ * Podcast Schedule API endpoints (User-level)
+ */
+export const PODCAST_SCHEDULE_ENDPOINTS = {
+  LIST: (podcastId: number) => `/api/v1/podcasts/${podcastId}/schedules`,
+  CREATE: (podcastId: number) => `/api/v1/podcasts/${podcastId}/schedules`,
+  DETAIL: (podcastId: number, scheduleId: number) =>
+    `/api/v1/podcasts/${podcastId}/schedules/${scheduleId}`,
+  UPDATE: (podcastId: number, scheduleId: number) =>
+    `/api/v1/podcasts/${podcastId}/schedules/${scheduleId}`,
+  DELETE: (podcastId: number, scheduleId: number) =>
+    `/api/v1/podcasts/${podcastId}/schedules/${scheduleId}`,
+  ACTIVATE: (podcastId: number, scheduleId: number) =>
+    `/api/v1/podcasts/${podcastId}/schedules/${scheduleId}/activate`,
+  DEACTIVATE: (podcastId: number, scheduleId: number) =>
+    `/api/v1/podcasts/${podcastId}/schedules/${scheduleId}/deactivate`,
+} as const;
+
+/**
+ * Admin Schedule API endpoints (System-level)
+ */
+export const ADMIN_SCHEDULE_ENDPOINTS = {
+  LIST: '/api/v1/admin/schedules',
+  CREATE: '/api/v1/admin/schedules',
+  DETAIL: (scheduleId: number) => `/api/v1/admin/schedules/${scheduleId}`,
+  UPDATE: (scheduleId: number) => `/api/v1/admin/schedules/${scheduleId}`,
+  DELETE: (scheduleId: number) => `/api/v1/admin/schedules/${scheduleId}`,
+  ACTIVATE: (scheduleId: number) => `/api/v1/admin/schedules/${scheduleId}/activate`,
+  DEACTIVATE: (scheduleId: number) => `/api/v1/admin/schedules/${scheduleId}/deactivate`,
+} as const;

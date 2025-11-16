@@ -44,7 +44,7 @@ export const TaskQueueShow = () => (
     <AutoRefresh />
     <SimpleShowLayout>
       <TextField source="id" label="Task ID" />
-      <TextField source="task_type" label="Task Type" />
+      <TextField source="taskType" label="Task Type" />
 
       <FunctionField
         label="Status"
@@ -63,12 +63,12 @@ export const TaskQueueShow = () => (
             <Box sx={{ width: '100%', maxWidth: 300 }}>
               <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
                 <Typography variant="body1" sx={{ mr: 2 }}>
-                  {record.progress_percent}%
+                  {record.progressPercent}%
                 </Typography>
               </Box>
               <LinearProgress
                 variant="determinate"
-                value={record.progress_percent}
+                value={record.progressPercent}
                 sx={{ height: 10, borderRadius: 1 }}
               />
             </Box>
@@ -89,7 +89,7 @@ export const TaskQueueShow = () => (
             elevation={0}
             sx={{ p: 2, bgcolor: 'grey.100', overflow: 'auto', maxHeight: 300 }}
           >
-            <pre>{JSON.stringify(record.task_payload, null, 2)}</pre>
+            <pre>{JSON.stringify(record.taskPayload, null, 2)}</pre>
           </Paper>
         )}
       />
@@ -115,12 +115,12 @@ export const TaskQueueShow = () => (
       <FunctionField
         label="Error Message"
         render={(record: TaskQueue) =>
-          record.error_message ? (
+          record.errorMessage ? (
             <Paper
               elevation={0}
               sx={{ p: 2, bgcolor: 'error.light', color: 'error.contrastText' }}
             >
-              <Typography variant="body1">{record.error_message}</Typography>
+              <Typography variant="body1">{record.errorMessage}</Typography>
             </Paper>
           ) : (
             <Typography variant="body2" color="text.secondary">

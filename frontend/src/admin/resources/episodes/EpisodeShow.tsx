@@ -79,7 +79,7 @@ const AudioSection = () => {
           Audio Generation
         </Typography>
         <AudioControls
-          episodeId={record.id}
+          episodeId={Number(record.id)}
           currentStatus={record.status}
           onStatusUpdate={setAudioStatus}
         />
@@ -88,7 +88,7 @@ const AudioSection = () => {
       {/* Audio Status Panel */}
       <Box sx={{ mt: 3 }}>
         <AudioStatusPanel
-          episodeId={record.id}
+          episodeId={Number(record.id)}
           autoRefresh={record.status === 'generating_audio' || record.status === 'processing_audio'}
           refreshInterval={5000}
         />

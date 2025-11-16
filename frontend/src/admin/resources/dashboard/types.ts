@@ -7,7 +7,7 @@
  * Updated to use generated types from api-contracts/v1/admin-api.yaml
  */
 
-import { components } from '@/types/api/admin.generated';
+import { components } from '@/src/types/api/admin.generated';
 
 // Re-export generated types from Admin API contract
 export type DashboardStats = components['schemas']['DashboardStatsResponse'];

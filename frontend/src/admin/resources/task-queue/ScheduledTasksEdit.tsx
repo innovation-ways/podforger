@@ -54,7 +54,7 @@ export const ScheduledTasksEdit = () => {
 
     return {
       cronExpression: data.cronExpression,
-      payloadTemplate: payload,
+      payload: payload,
       description: data.description,
       // Note: taskType and isActive are not editable (use activate/deactivate endpoints)
     };
@@ -67,7 +67,7 @@ export const ScheduledTasksEdit = () => {
           Edit Scheduled Task
         </Typography>
 
-        <TextInput source="scheduleId" label="ID" disabled fullWidth />
+        <TextInput source="id" label="ID" disabled fullWidth />
 
         <TextInput
           source="taskType"

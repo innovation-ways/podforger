@@ -15,7 +15,7 @@ import { Box, Typography } from '@mui/material';
 import { CasterSelector } from './components/CasterSelector';
 import { ContentAreaSelector } from './components/ContentAreaSelector';
 import { SegmentMixDisplay } from './components/SegmentMixDisplay';
-import { components } from '@/types/api/podcasts-core.generated';
+import { components } from '@/src/types/api/podcasts-core.generated';
 
 type PodcastUpdateRequest = components['schemas']['PodcastUpdateRequest'];
 

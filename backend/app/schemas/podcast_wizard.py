@@ -231,6 +231,20 @@ class PodcastPublishRequest(BaseModel):
     }
 
 
+class EpisodeStats(BaseModel):
+    """Episode statistics for podcast list view."""
+
+    total: int = Field(0, description="Total number of episodes")
+    published: int = Field(0, description="Number of published episodes")
+    draft: int = Field(0, description="Number of draft episodes")
+    generating: int = Field(0, description="Number of generating episodes")
+    lastGeneratedDate: Optional[str] = Field(None, alias="lastGeneratedDate")
+
+    model_config = {
+        "populate_by_name": True,
+    }
+
+
 class PodcastResponse(BaseModel):
     """Response schema for podcast with all wizard fields"""
 
@@ -249,6 +263,7 @@ class PodcastResponse(BaseModel):
     hostCasterId: Optional[int] = Field(None, alias="hostCasterId")
     guestCasterIds: List[int] = Field(default_factory=list, alias="guestCasterIds")
     contentAreaIds: List[int] = Field(default_factory=list, alias="contentAreaIds")
+    episodeStats: Optional[EpisodeStats] = Field(None, alias="episodeStats")
     isActive: bool = Field(..., alias="isActive")
     createdDate: datetime = Field(..., alias="createdDate")
     archivedAt: Optional[datetime] = Field(None, alias="archivedAt")

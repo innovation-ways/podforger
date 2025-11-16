@@ -67,8 +67,11 @@ export function CasterCardList({
     );
   }
 
+  // Handle response object or direct array
+  const casterItems = (casters as any)?.items || casters || [];
+
   // Empty state
-  if (!casters || casters.length === 0) {
+  if (!casterItems || casterItems.length === 0) {
     return (
       <div className="p-8 text-center">
         <Users className="w-12 h-12 mx-auto mb-3 text-slate-300 dark:text-slate-700" />
@@ -80,7 +83,7 @@ export function CasterCardList({
   }
 
   // Filter to active casters only
-  const activeCasters = casters.filter((c: any) => c.isActive);
+  const activeCasters = casterItems.filter((c: any) => c.isActive);
 
   return (
     <div className="space-y-3">

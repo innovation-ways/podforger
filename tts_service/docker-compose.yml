@@ -12,6 +12,7 @@ services:
         # Development default: "false" to avoid compilation errors
         INSTALL_FLASH_ATTN: ${INSTALL_FLASH_ATTN:-true}
       shm_size: "2gb"
+    image: podforger-tts:latest  # Tag image to reuse for worker (avoid building twice)
     container_name: podforger-tts-api
     restart: unless-stopped
 
@@ -85,15 +86,7 @@ services:
 
   # DD-16: TTS Job Worker - processes async TTS jobs from database queue
   tts-job-worker:
-    build:
-      context: .
-      dockerfile: Dockerfile
-      args:
-        BUILDKIT_INLINE_CACHE: 1
-        # Set to "true" for production builds with 16GB+ RAM
-        # Development default: "false" to avoid compilation errors
-        INSTALL_FLASH_ATTN: ${INSTALL_FLASH_ATTN:-true}
-      shm_size: "2gb"
+    image: podforger-tts:latest  # Reuse image from tts-service (no rebuild needed!)
     container_name: podforger-tts-worker
     restart: unless-stopped
 

@@ -18,7 +18,7 @@ import { ScheduledTask } from './types';
 export const ScheduledTasksShow = () => (
   <Show>
     <SimpleShowLayout>
-      <TextField source="scheduleId" label="Schedule ID" />
+      <TextField source="id" label="Schedule ID" />
       <TextField source="taskType" label="Task Type" />
 
       <FunctionField
@@ -63,13 +63,13 @@ export const ScheduledTasksShow = () => (
             elevation={0}
             sx={{ p: 2, bgcolor: 'grey.100', overflow: 'auto', maxHeight: 300 }}
           >
-            <pre>{JSON.stringify(record.payloadTemplate, null, 2)}</pre>
+            <pre>{JSON.stringify(record.payload, null, 2)}</pre>
           </Paper>
         )}
       />
 
-      <DateField source="nextRun" label="Next Run" showTime />
-      <DateField source="lastRun" label="Last Run" showTime />
+      <DateField source="nextRunAt" label="Next Run" showTime />
+      <DateField source="lastRunAt" label="Last Run" showTime />
       <TextField source="runCount" label="Total Runs" />
       <TextField source="lastTaskId" label="Last Task ID" />
 

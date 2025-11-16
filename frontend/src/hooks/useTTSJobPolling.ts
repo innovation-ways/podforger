@@ -4,8 +4,8 @@
  */
 
 import { useState, useEffect, useCallback } from "react";
-import { ttsJobsAPI } from "@/lib/api/tts-jobs";
-import type { TTSJobResponse } from "@/lib/api/tts-jobs";
+import { ttsJobsAPI } from "@/src/lib/api/tts-jobs";
+import type { TTSJobResponse } from "@/src/lib/api/tts-jobs";
 
 interface UseTTSJobPollingOptions {
   /** TTS job ID to poll */

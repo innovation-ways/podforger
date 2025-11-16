@@ -202,11 +202,13 @@ class VibeVoiceClient:
                 self.model = torch.compile(
                     self.model,
                     mode="reduce-overhead",  # Best for inference workloads
-                    fullgraph=True           # Maximum optimization
+                    # fullgraph=True removed - prevents compilation with dynamic control flow
+                    # VibeVoice has variable-length audio generation, fullgraph was failing silently
                 )
                 logger.info("model_compiled_successfully",
                            optimization="torch.compile",
-                           mode="reduce-overhead")
+                           mode="reduce-overhead",
+                           fullgraph=False)
             except Exception as e:
                 logger.warning("torch_compile_failed",
                              error=str(e),

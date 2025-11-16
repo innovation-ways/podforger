@@ -473,6 +473,9 @@ async def get_podcast_or_404(db: AsyncSession, podcast_id: int, user_id: int) ->
 
 async def build_podcast_response(db: AsyncSession, podcast: Podcast) -> PodcastResponse:
     """Build PodcastResponse from Podcast model with optimized content area loading"""
+    from app.models.episode import Episode
+    from app.schemas.podcast_wizard import EpisodeStats
+
     host_caster_id = podcast.eligible_host_casters[0] if podcast.eligible_host_casters else None
     guest_caster_ids = podcast.eligible_guest_casters or []
 
@@ -495,6 +498,30 @@ async def build_podcast_response(db: AsyncSession, podcast: Podcast) -> PodcastR
         # Already loaded - use the relationship
         content_area_ids = [ca.content_area_id for ca in podcast.content_areas]
 
+    # Get episode statistics
+    stats_query = select(func.count(Episode.episode_id)).where(
+        Episode.podcast_id == podcast.podcast_id,
+        Episode.status == 'completed'
+    )
+    completed_result = await db.execute(stats_query)
+    completed_count = completed_result.scalar() or 0
+
+    # Get last completed episode date
+    last_episode_query = select(Episode.completed_date).where(
+        Episode.podcast_id == podcast.podcast_id,
+        Episode.status == 'completed'
+    ).order_by(Episode.completed_date.desc()).limit(1)
+    last_date_result = await db.execute(last_episode_query)
+    last_date = last_date_result.scalar()
+
+    episode_stats = EpisodeStats(
+        total=completed_count,
+        published=completed_count,
+        draft=0,
+        generating=0,
+        lastGeneratedDate=last_date.isoformat() if last_date else None
+    )
+
     return PodcastResponse(
         podcastId=podcast.podcast_id,
         userId=podcast.user_id,
@@ -511,6 +538,7 @@ async def build_podcast_response(db: AsyncSession, podcast: Podcast) -> PodcastR
         hostCasterId=host_caster_id,
         guestCasterIds=guest_caster_ids,
         contentAreaIds=content_area_ids,
+        episodeStats=episode_stats,
         isActive=podcast.is_active,
         createdDate=podcast.created_date,
         archivedAt=podcast.archived_at

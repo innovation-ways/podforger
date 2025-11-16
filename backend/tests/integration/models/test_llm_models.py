@@ -13,7 +13,25 @@ from datetime import datetime, timezone
 class TestLLMConfigurationModel:
     """Test LLMConfiguration model functionality."""
 
-    async def test_llm_config_creation(self, session):
+
+    @pytest.fixture
+    async def test_user(self, session):
+        """Create a test user for podcast ownership."""
+        from app.models.user import User
+
+        user = User(
+            email="test@example.com",
+            hashed_password="hashed",
+            first_name="Test",
+            last_name="User",
+            is_active=True
+        )
+        session.add(user)
+        await session.commit()
+        await session.refresh(user)
+        return user
+
+    async def test_llm_config_creation(self, session, test_user):
         """Test creating LLM configuration."""
         from app.models.llm import LLMConfiguration
 
@@ -37,7 +55,7 @@ class TestLLMConfigurationModel:
         assert config.temperature == 0.3
         assert config.is_active is True  # Default
 
-    async def test_llm_config_name_unique(self, session):
+    async def test_llm_config_name_unique(self, session, test_user):
         """Test config name must be unique."""
         from app.models.llm import LLMConfiguration
 
@@ -59,7 +77,7 @@ class TestLLMConfigurationModel:
         with pytest.raises(IntegrityError):
             await session.commit()
 
-    async def test_llm_config_with_costs(self, session):
+    async def test_llm_config_with_costs(self, session, test_user):
         """Test LLM config with cost tracking."""
         from app.models.llm import LLMConfiguration
 
@@ -78,7 +96,7 @@ class TestLLMConfigurationModel:
         assert config.cost_per_1k_input_tokens == 0.01
         assert config.cost_per_1k_output_tokens == 0.03
 
-    async def test_llm_config_priority(self, session):
+    async def test_llm_config_priority(self, session, test_user):
         """Test LLM config priority for fallback chain."""
         from app.models.llm import LLMConfiguration
 
@@ -100,13 +118,13 @@ class TestLLMConfigurationModel:
 class TestClassificationJobModel:
     """Test ClassificationJob model functionality."""
 
-    async def test_classification_job_creation(self, session):
+    async def test_classification_job_creation(self, session, test_user):
         """Test creating classification job."""
         from app.models.podcast import Podcast
         from app.models.llm import LLMConfiguration
         from app.models.classification import ClassificationJob
 
-        podcast = Podcast(user_id=1, title="Test", description="Test")
+        podcast = Podcast(user_id=test_user.user_id, title="Test", description="Test")
         session.add(podcast)
         await session.commit()
         await session.refresh(podcast)
@@ -135,13 +153,13 @@ class TestClassificationJobModel:
         assert job.status == "pending"
         assert job.total_articles == 0  # Default
 
-    async def test_classification_job_with_results(self, session):
+    async def test_classification_job_with_results(self, session, test_user):
         """Test classification job with completion results."""
         from app.models.podcast import Podcast
         from app.models.llm import LLMConfiguration
         from app.models.classification import ClassificationJob
 
-        podcast = Podcast(user_id=1, title="Test", description="Test")
+        podcast = Podcast(user_id=test_user.user_id, title="Test", description="Test")
         session.add(podcast)
         await session.commit()
         await session.refresh(podcast)
@@ -180,14 +198,14 @@ class TestClassificationJobModel:
 class TestRSSArticleClassificationModel:
     """Test RSSArticleClassification model functionality."""
 
-    async def test_classification_creation(self, session):
+    async def test_classification_creation(self, session, test_user):
         """Test creating article classification."""
         from app.models.podcast import Podcast
         from app.models.rss import RSSSource, RSSArticle
         from app.models.llm import LLMConfiguration
         from app.models.classification import RSSArticleClassification
 
-        podcast = Podcast(user_id=1, title="Test", description="Test")
+        podcast = Podcast(user_id=test_user.user_id, title="Test", description="Test")
         session.add(podcast)
         await session.commit()
         await session.refresh(podcast)
@@ -232,14 +250,14 @@ class TestRSSArticleClassificationModel:
         assert classification.is_relevant is True
         assert classification.confidence_score == 85
 
-    async def test_classification_unique_per_article_podcast(self, session):
+    async def test_classification_unique_per_article_podcast(self, session, test_user):
         """Test classification is unique per article-podcast pair."""
         from app.models.podcast import Podcast
         from app.models.rss import RSSSource, RSSArticle
         from app.models.llm import LLMConfiguration
         from app.models.classification import RSSArticleClassification
 
-        podcast = Podcast(user_id=1, title="Test", description="Test")
+        podcast = Podcast(user_id=test_user.user_id, title="Test", description="Test")
         session.add(podcast)
         await session.commit()
         await session.refresh(podcast)

@@ -88,6 +88,20 @@ class PodcastUpdate(BaseModel):
     )
 
 
+class EpisodeStats(BaseModel):
+    """Episode statistics for podcast list view."""
+
+    total: int = Field(0, description="Total number of episodes")
+    published: int = Field(0, description="Number of published episodes")
+    draft: int = Field(0, description="Number of draft episodes")
+    generating: int = Field(0, description="Number of generating episodes")
+    last_generated_date: str | None = Field(
+        None, description="Last episode generation date", serialization_alias="lastGeneratedDate"
+    )
+
+    model_config = ConfigDict(from_attributes=True)
+
+
 class PodcastResponse(BaseModel):
     """Schema for podcast response."""
 
@@ -128,6 +142,9 @@ class PodcastResponse(BaseModel):
     is_active: bool = Field(..., description="Active status", serialization_alias="isActive")
     created_date: datetime = Field(
         ..., description="Creation timestamp", serialization_alias="createdDate"
+    )
+    episode_stats: EpisodeStats | None = Field(
+        None, description="Episode statistics", serialization_alias="episodeStats"
     )
 
     model_config = ConfigDict(

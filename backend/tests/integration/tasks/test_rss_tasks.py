@@ -11,7 +11,7 @@ Target: 90%+ coverage (RSS tasks module)
 """
 
 import pytest
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, Mock, patch
 
 from app.tasks.rss_tasks import (
     rss_fetch_single_task,
@@ -176,7 +176,7 @@ class TestRssFetchAllTask:
         mock_source2 = MagicMock(rss_id=2, rss_name="Source 2")
         mock_source3 = MagicMock(rss_id=3, rss_name="Source 3")
 
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none, scalar, scalars, all are NOT async
         mock_result.scalars.return_value.all.return_value = [
             mock_source1, mock_source2, mock_source3
         ]
@@ -206,7 +206,7 @@ class TestRssFetchAllTask:
         mock_source1 = MagicMock(rss_id=1, rss_name="Source 1")
         mock_source2 = MagicMock(rss_id=2, rss_name="Source 2")
 
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none, scalar, scalars, all are NOT async
         mock_result.scalars.return_value.all.return_value = [mock_source1, mock_source2]
         mock_session.execute.return_value = mock_result
 
@@ -232,7 +232,7 @@ class TestRssFetchAllTask:
         mock_session = AsyncMock()
 
         sources = [MagicMock(rss_id=i, rss_name=f"Source {i}") for i in range(5)]
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none, scalar, scalars, all are NOT async
         mock_result.scalars.return_value.all.return_value = sources
         mock_session.execute.return_value = mock_result
 
@@ -261,7 +261,7 @@ class TestRssFetchAllTask:
         mock_source2 = MagicMock(rss_id=2, rss_name="Source 2")
         mock_source3 = MagicMock(rss_id=3, rss_name="Source 3")
 
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none, scalar, scalars, all are NOT async
         mock_result.scalars.return_value.all.return_value = [
             mock_source1, mock_source2, mock_source3
         ]
@@ -299,7 +299,7 @@ class TestRssFetchAllTask:
             MagicMock(rss_id=2, rss_name="Source 2"),
             MagicMock(rss_id=3, rss_name="Source 3"),
         ]
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none, scalar, scalars, all are NOT async
         mock_result.scalars.return_value.all.return_value = sources
         mock_session.execute.return_value = mock_result
 
@@ -333,7 +333,7 @@ class TestRssFetchAllTask:
         # Arrange
         mock_session = AsyncMock()
 
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none, scalar, scalars, all are NOT async
         mock_result.scalars.return_value.all.return_value = []
         mock_session.execute.return_value = mock_result
 
@@ -353,7 +353,7 @@ class TestRssFetchAllTask:
         # Arrange
         mock_session = AsyncMock()
 
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none, scalar, scalars, all are NOT async
         mock_result.scalars.return_value.all.return_value = []  # No sources
         mock_session.execute.return_value = mock_result
 
@@ -377,7 +377,7 @@ class TestRssFetchAllTask:
             MagicMock(rss_id=1, rss_name="Source 1"),
             MagicMock(rss_id=2, rss_name="Source 2"),
         ]
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none, scalar, scalars, all are NOT async
         mock_result.scalars.return_value.all.return_value = sources
         mock_session.execute.return_value = mock_result
 
@@ -410,7 +410,7 @@ class TestRssFetchAllTask:
             MagicMock(rss_id=1, rss_name="Source 1"),
             MagicMock(rss_id=2, rss_name="Source 2"),
         ]
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none, scalar, scalars, all are NOT async
         mock_result.scalars.return_value.all.return_value = sources
         mock_session.execute.return_value = mock_result
 
@@ -441,7 +441,7 @@ class TestRssFetchAllTask:
         # Arrange
         mock_session = AsyncMock()
 
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none, scalar, scalars, all are NOT async
         mock_result.scalars.return_value.all.return_value = []
         mock_session.execute.return_value = mock_result
 
@@ -465,7 +465,7 @@ class TestRssFetchAllTask:
         mock_session = AsyncMock()
 
         sources = [MagicMock(rss_id=i, rss_name=f"Source {i}") for i in range(3)]
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none, scalar, scalars, all are NOT async
         mock_result.scalars.return_value.all.return_value = sources
         mock_session.execute.return_value = mock_result
 

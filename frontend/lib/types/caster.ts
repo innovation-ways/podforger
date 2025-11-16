@@ -10,7 +10,7 @@
 // Import Generated Types from Contract
 // ========================================
 
-import type { components } from '@/types/api/casters.generated';
+import type { components } from '@/src/types/api/casters.generated';
 
 // Request Types
 export type CasterCreateRequest = components['schemas']['CasterCreateRequest'];
@@ -114,19 +114,19 @@ export function casterUpdateRequestToFormData(
 ): FormData {
   const formData = new FormData();
 
-  if (data.casterName !== undefined) {
+  if (data.casterName !== undefined && data.casterName !== null) {
     formData.append('casterName', data.casterName);
   }
-  if (data.casterBio !== undefined) {
+  if (data.casterBio !== undefined && data.casterBio !== null) {
     formData.append('casterBio', data.casterBio);
   }
-  if (data.role !== undefined) {
+  if (data.role !== undefined && data.role !== null) {
     formData.append('role', data.role);
   }
-  if (data.voiceProvider !== undefined) {
+  if (data.voiceProvider !== undefined && data.voiceProvider !== null) {
     formData.append('voiceProvider', data.voiceProvider);
   }
-  if (data.voiceFilename !== undefined) {
+  if (data.voiceFilename !== undefined && data.voiceFilename !== null) {
     formData.append('voiceFilename', data.voiceFilename);
   }
   if (data.voiceSpeed !== undefined) {
@@ -135,16 +135,16 @@ export function casterUpdateRequestToFormData(
   if (data.voicePitch !== undefined) {
     formData.append('voicePitch', String(data.voicePitch));
   }
-  if (data.languageCode !== undefined) {
+  if (data.languageCode !== undefined && data.languageCode !== null) {
     formData.append('languageCode', data.languageCode);
   }
   if (data.isActive !== undefined) {
     formData.append('isActive', String(data.isActive));
   }
-  if (data.personalityTraits !== undefined) {
+  if (data.personalityTraits !== undefined && data.personalityTraits !== null) {
     formData.append('personalityTraits', data.personalityTraits);
   }
-  if (data.expertiseAreas !== undefined) {
+  if (data.expertiseAreas !== undefined && data.expertiseAreas !== null) {
     formData.append('expertiseAreas', data.expertiseAreas.join(','));
   }
   if (data.voiceFile) {

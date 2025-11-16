@@ -136,7 +136,7 @@ export const EpisodeStatistics: React.FC = () => {
   if (!data) return null;
 
   // Prepare pie chart data
-  const pieData: PieChartData[] = data.status_breakdown.map((item) => ({
+  const pieData: PieChartData[] = data.statusBreakdown.map((item) => ({
     name: item.status.charAt(0).toUpperCase() + item.status.slice(1),
     value: item.count,
     percentage: item.percentage,
@@ -145,7 +145,7 @@ export const EpisodeStatistics: React.FC = () => {
 
   // Calculate success rate color
   const successRateColor =
-    data.success_rate >= 90 ? '#4caf50' : data.success_rate >= 75 ? '#ff9800' : '#f44336';
+    data.successRate >= 90 ? '#4caf50' : data.successRate >= 75 ? '#ff9800' : '#f44336';
 
   return (
     <Box sx={{ p: 3 }} >
@@ -185,9 +185,9 @@ export const EpisodeStatistics: React.FC = () => {
               <Typography variant="subtitle2" color="textSecondary" mb={1}>
                 Total Episodes
               </Typography>
-              <Typography variant="h3">{data.total_episodes.toLocaleString()}</Typography>
+              <Typography variant="h3">{data.totalEpisodes.toLocaleString()}</Typography>
               <Typography variant="caption" color="textSecondary">
-                {data.date_range}
+                {data.dateRange}
               </Typography>
             </CardContent>
           </Card>
@@ -203,11 +203,11 @@ export const EpisodeStatistics: React.FC = () => {
                 </Typography>
               </Box>
               <Typography variant="h3" sx={{ color: successRateColor }} >
-                {data.success_rate.toFixed(1)}%
+                {data.successRate.toFixed(1)}%
               </Typography>
               <LinearProgress
                 variant="determinate"
-                value={data.success_rate}
+                value={data.successRate}
                 sx={{
                   mt: 1,
                   height: 8,
@@ -232,7 +232,7 @@ export const EpisodeStatistics: React.FC = () => {
                 </Typography>
               </Box>
               <Typography variant="h3" color="primary">
-                {data.average_generation_time_minutes.toFixed(1)}
+                {data.averageGenerationTimeMinutes.toFixed(1)}
               </Typography>
               <Typography variant="caption" color="textSecondary">
                 minutes
@@ -248,7 +248,7 @@ export const EpisodeStatistics: React.FC = () => {
                 Completed Episodes
               </Typography>
               <Typography variant="h3" color="success.main">
-                {data.status_breakdown
+                {data.statusBreakdown
                   .find((s) => s.status === 'completed')
                   ?.count.toLocaleString() || '0'}
               </Typography>
@@ -301,7 +301,7 @@ export const EpisodeStatistics: React.FC = () => {
                 Status Breakdown
               </Typography>
               <Box sx={{ mt: 2 }} >
-                {data.status_breakdown.map((item) => (
+                {data.statusBreakdown.map((item) => (
                   <Box key={item.status} sx={{ mb: 2 }} >
                     <Box display="flex" justifyContent="space-between" mb={0.5}>
                       <Typography variant="body2">

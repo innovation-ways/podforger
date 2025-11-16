@@ -20,7 +20,7 @@ interface CoverImageUploadProps {
 export function CoverImageUpload({ value, preview, onChange, className }: CoverImageUploadProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
-  const previousPreviewRef = useRef<string | undefined>();
+  const previousPreviewRef = useRef<string | undefined>(undefined);
 
   // Cleanup previous preview URL when it changes
   useEffect(() => {

@@ -22,6 +22,9 @@ interface CastersStepProps {
 export function CastersStep({ data, onChange, errors }: CastersStepProps) {
   const { data: casters, isLoading, error } = useCasters();
 
+  // Handle response object or direct array
+  const casterItems = (casters as any)?.items || casters || [];
+
   const handleHostSelect = (casterId: number) => {
     onChange('hostCasterId', casterId);
 
@@ -80,7 +83,7 @@ export function CastersStep({ data, onChange, errors }: CastersStepProps) {
           className="space-y-3"
           data-testid="host-caster-selection"
         >
-          {casters?.map((caster) => (
+          {casterItems.map((caster: any) => (
             <CasterCard
               key={caster.casterId}
               caster={caster}
@@ -109,7 +112,7 @@ export function CastersStep({ data, onChange, errors }: CastersStepProps) {
           Optionally select up to 3 guest casters for your episodes
         </p>
         <div className="space-y-3" data-testid="guest-caster-selection">
-          {casters?.map((caster) => {
+          {casterItems.map((caster: any) => {
             const isHost = data.hostCasterId === caster.casterId;
             const isSelected = data.guestCasterIds.includes(caster.casterId);
             const isDisabled = isHost || (!isSelected && maxGuestsReached);

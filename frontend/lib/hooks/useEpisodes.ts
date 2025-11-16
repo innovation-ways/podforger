@@ -9,6 +9,7 @@ import { apiClient } from '@/lib/api/client';
 import { EPISODE_ENDPOINTS } from '@/lib/api/endpoints';
 import {
   EpisodeListItem,
+  EpisodeListResponse,
   EpisodeDetailResponse,
   EpisodeGenerationRequest,
   EpisodeGenerationResponse,
@@ -39,7 +40,9 @@ export function useEpisodes(podcastId: number | undefined, filters?: EpisodeFilt
         ? `${EPISODE_ENDPOINTS.LIST(podcastId)}?${params}`
         : EPISODE_ENDPOINTS.LIST(podcastId);
 
-      return apiClient<EpisodeListItem[]>(endpoint);
+      // API returns paginated response { total, page, perPage, items }
+      const response = await apiClient<EpisodeListResponse>(endpoint);
+      return response.items || [];
     },
     enabled: !!podcastId,
     staleTime: 1000 * 30, // Cache for 30 seconds (shorter for episodes that may be generating)

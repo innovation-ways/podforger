@@ -138,7 +138,7 @@ export const UserActivityAnalytics: React.FC = () => {
   if (!data) return null;
 
   // Prepare chart data
-  const chartData = data.user_growth_data.map((point) => ({
+  const chartData = data.userGrowthData.map((point) => ({
     name: new Date(point.date).toLocaleDateString('en-US', {
       month: 'short',
       day: 'numeric',
@@ -188,7 +188,7 @@ export const UserActivityAnalytics: React.FC = () => {
                 </Typography>
               </Box>
               <Typography variant="h3" color="primary">
-                {data.total_users.toLocaleString()}
+                {data.totalUsers.toLocaleString()}
               </Typography>
             </CardContent>
           </Card>
@@ -204,10 +204,10 @@ export const UserActivityAnalytics: React.FC = () => {
                 </Typography>
               </Box>
               <Typography variant="h3" color="success.main">
-                {data.active_users_30days.toLocaleString()}
+                {data.activeUsers30days.toLocaleString()}
               </Typography>
               <Typography variant="caption" color="textSecondary">
-                {((data.active_users_30days / data.total_users) * 100).toFixed(1)}% of total
+                {((data.activeUsers30days / data.totalUsers) * 100).toFixed(1)}% of total
               </Typography>
             </CardContent>
           </Card>
@@ -223,10 +223,10 @@ export const UserActivityAnalytics: React.FC = () => {
                 </Typography>
               </Box>
               <Typography variant="h3" color="info.main">
-                {data.new_users_7days}
+                {data.newUsers7days}
               </Typography>
               <Typography variant="caption" color="textSecondary">
-                {data.new_users_today} today
+                {data.newUsersToday} today
               </Typography>
             </CardContent>
           </Card>
@@ -238,9 +238,9 @@ export const UserActivityAnalytics: React.FC = () => {
               <Typography variant="subtitle2" color="textSecondary" mb={1}>
                 Active Users (7d)
               </Typography>
-              <Typography variant="h3">{data.active_users_7days.toLocaleString()}</Typography>
+              <Typography variant="h3">{data.activeUsers7days.toLocaleString()}</Typography>
               <Typography variant="caption" color="textSecondary">
-                {data.active_users_today} today
+                {data.activeUsersToday} today
               </Typography>
             </CardContent>
           </Card>
@@ -286,19 +286,19 @@ export const UserActivityAnalytics: React.FC = () => {
                 <Box display="flex" justifyContent="space-between" mb={2}>
                   <Typography variant="body1">Today</Typography>
                   <Typography variant="body1" fontWeight="bold">
-                    {data.active_users_today.toLocaleString()}
+                    {data.activeUsersToday.toLocaleString()}
                   </Typography>
                 </Box>
                 <Box display="flex" justifyContent="space-between" mb={2}>
                   <Typography variant="body1">Last 7 Days</Typography>
                   <Typography variant="body1" fontWeight="bold">
-                    {data.active_users_7days.toLocaleString()}
+                    {data.activeUsers7days.toLocaleString()}
                   </Typography>
                 </Box>
                 <Box display="flex" justifyContent="space-between">
                   <Typography variant="body1">Last 30 Days</Typography>
                   <Typography variant="body1" fontWeight="bold">
-                    {data.active_users_30days.toLocaleString()}
+                    {data.activeUsers30days.toLocaleString()}
                   </Typography>
                 </Box>
               </Box>
@@ -321,19 +321,19 @@ export const UserActivityAnalytics: React.FC = () => {
                 <Box display="flex" justifyContent="space-between" mb={2}>
                   <Typography variant="body1">Today</Typography>
                   <Typography variant="body1" fontWeight="bold" color="info.main">
-                    {data.new_users_today}
+                    {data.newUsersToday}
                   </Typography>
                 </Box>
                 <Box display="flex" justifyContent="space-between" mb={2}>
                   <Typography variant="body1">Last 7 Days</Typography>
                   <Typography variant="body1" fontWeight="bold" color="info.main">
-                    {data.new_users_7days}
+                    {data.newUsers7days}
                   </Typography>
                 </Box>
                 <Box display="flex" justifyContent="space-between">
                   <Typography variant="body1">Last 30 Days</Typography>
                   <Typography variant="body1" fontWeight="bold" color="info.main">
-                    {data.new_users_30days}
+                    {data.newUsers30days}
                   </Typography>
                 </Box>
               </Box>

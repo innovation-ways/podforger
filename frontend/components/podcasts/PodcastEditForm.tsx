@@ -31,7 +31,7 @@ const podcastEditSchema = z.object({
     day_of_week: z.number().min(0).max(6).nullable().optional(),
     time_of_day: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable().optional(),
   }),
-  content_area_ids: z.array(z.number()).max(5).default([]),
+  content_area_ids: z.array(z.number()).max(5).optional(),
   // Note: caster_ids not included - F058 endpoint doesn't accept them
 });
 
@@ -53,9 +53,9 @@ export function PodcastEditForm({ podcast, onSave, onCancel }: PodcastEditFormPr
       title: podcast.title,
       description: podcast.description || '',
       schedule: {
-        frequency: podcast.episodeFrequency || 'weekly',
-        dayOfWeek: podcast.publicationSchedule?.dayOfWeek ?? 0,
-        timeOfDay: podcast.publicationSchedule?.timeOfDay ?? '09:00',
+        frequency: (podcast.episodeFrequency === 'weekly_custom' ? 'weekly' : podcast.episodeFrequency) || 'weekly',
+        day_of_week: podcast.publicationSchedule?.dayOfWeek ?? 0,
+        time_of_day: podcast.publicationSchedule?.timeOfDay ?? '09:00',
       },
       content_area_ids: podcast.contentAreaIds || [],
     },
@@ -128,12 +128,12 @@ export function PodcastEditForm({ podcast, onSave, onCancel }: PodcastEditFormPr
         <Label>Episode Schedule</Label>
         <ScheduleSelector
           value={{
-            frequency: watch('schedule.frequency'),
-            dayOfWeek: watch('schedule.dayOfWeek') ?? null,
-            timeOfDay: watch('schedule.timeOfDay') ?? null,
+            frequency: watch('schedule.frequency') as any,
+            dayOfWeek: (watch('schedule.day_of_week') ?? null) as any,
+            timeOfDay: (watch('schedule.time_of_day') ?? null) as any,
           }}
           onChange={(newSchedule) => {
-            setValue('schedule', newSchedule);
+            setValue('schedule', newSchedule as any);
           }}
         />
       </div>
@@ -146,7 +146,7 @@ export function PodcastEditForm({ podcast, onSave, onCancel }: PodcastEditFormPr
         ) : (
           <ContentAreaChipSelector
             allContentAreas={contentAreas || []}
-            selectedIds={watch('content_area_ids')}
+            selectedIds={watch('content_area_ids') || []}
             onChange={(ids) => setValue('content_area_ids', ids)}
             maxAreas={5}
           />

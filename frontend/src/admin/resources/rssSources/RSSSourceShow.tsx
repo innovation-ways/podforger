@@ -1,5 +1,7 @@
 import { Show, SimpleShowLayout, TextField, BooleanField, DateField, FunctionField } from 'react-admin';
-import { RssSourceResponse } from '@/types/api/rss-sources.generated';
+import type { components } from '@/src/types/api/rss-sources.generated';
+
+type RssSourceResponse = components['schemas']['RssSourceResponse'];
 
 const formatFrequency = (minutes: number) => {
   if (minutes === 30) return 'Every 30 minutes';

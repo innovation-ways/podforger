@@ -68,10 +68,33 @@ def setup_test_db():
 
     yield
 
-    # Teardown: Drop all tables to ensure clean state for next run
-    print(f"\n[TEARDOWN] Dropping all tables for clean state...")
-    Base.metadata.drop_all(engine)
-    engine.dispose()
+    # Teardown: Clear table data while preserving schema
+    print(f"\n[TEARDOWN] Clearing table data for clean state...")
+    try:
+        from sqlalchemy import text
+        with engine.begin() as conn:
+            # Disable foreign key checks temporarily
+            conn.execute(text("SET session_replication_role = 'replica'"))
+
+            # Get all table names
+            inspector = inspect(engine)
+            tables = inspector.get_table_names()
+
+            # Truncate all tables (clear data but keep schema)
+            for table_name in tables:
+                try:
+                    conn.execute(text(f'TRUNCATE TABLE "{table_name}" CASCADE'))
+                except Exception as e:
+                    print(f"[WARNING] Could not truncate table {table_name}: {e}")
+
+            # Re-enable foreign key checks
+            conn.execute(text("SET session_replication_role = 'origin'"))
+
+        print(f"[TEARDOWN] Successfully cleared data from {len(tables)} tables")
+    except Exception as e:
+        print(f"[ERROR] Failed to clear table data: {e}")
+    finally:
+        engine.dispose()
 
 
 @pytest.fixture(scope="session")

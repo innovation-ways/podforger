@@ -12,8 +12,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi import status as http_status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.dependencies import get_current_user
 from app.core.config import settings
 from app.core.database import get_db
+from app.models.user import User
 from app.schemas.episode import (
     EpisodeDetailResponse,
     EpisodeGenerationRequest,
@@ -49,20 +51,6 @@ logger = structlog.get_logger(__name__)
 router = APIRouter(prefix="/episodes", tags=["episodes"])
 
 
-async def get_current_user_id() -> int:
-    """
-    Get current authenticated user ID.
-
-    NOTE: This is a placeholder for DD-02 authentication integration.
-    When DD-02 is complete, replace this with the actual JWT dependency.
-
-    Returns:
-        int: User ID for testing (always returns 1)
-    """
-    # INTEGRATION POINT: Replace with actual JWT auth from DD-02
-    return 1  # Mock user ID for testing
-
-
 @router.get(
     "/podcasts/{podcast_id}/episodes",
     response_model=EpisodeListResponse,
@@ -75,7 +63,7 @@ async def list_episodes(
     per_page: int = Query(20, ge=1, le=100, description="Results per page"),
     status: Optional[EpisodeStatus] = Query(None, description="Filter by status"),
     db: AsyncSession = Depends(get_db),
-    user_id: int = Depends(get_current_user_id),
+    current_user: User = Depends(get_current_user),
     audit: AuditLogger = Depends(get_audit_logger),
 ) -> EpisodeListResponse:
     """
@@ -91,13 +79,13 @@ async def list_episodes(
     service = EpisodeService(db)
 
     # Check access
-    has_access = await service.check_podcast_access(user_id, podcast_id, required_role="viewer")
+    has_access = await service.check_podcast_access(current_user.user_id, podcast_id, required_role="viewer")
     if not has_access:
-        logger.warning("access_denied", user_id=user_id, podcast_id=podcast_id)
+        logger.warning("access_denied", user_id=current_user.user_id, podcast_id=podcast_id)
         # Audit access denied
         await audit.log_access_denied(
             action_type="episode_list",
-            user_id=user_id,
+            user_id=current_user.user_id,
             resource_type="podcast",
             resource_id=podcast_id,
             reason="User does not have viewer access to podcast",
@@ -123,7 +111,7 @@ async def list_episodes(
 
     # Audit successful list operation
     await audit.log_success(
-        user_id=user_id,
+        user_id=current_user.user_id,
         action_type="episode_list",
         resource_type="podcast",
         resource_id=podcast_id,
@@ -142,7 +130,7 @@ async def list_episodes(
 async def get_episode_detail(
     episode_id: int,
     db: AsyncSession = Depends(get_db),
-    user_id: int = Depends(get_current_user_id),
+    current_user: User = Depends(get_current_user),
 ) -> EpisodeDetailResponse:
     """
     Get detailed episode information including segments, topics, and articles.
@@ -162,10 +150,10 @@ async def get_episode_detail(
 
     # Check access
     has_access = await service.check_podcast_access(
-        user_id, episode_data["podcast_id"], required_role="viewer"
+        current_user.user_id, episode_data["podcast_id"], required_role="viewer"
     )
     if not has_access:
-        logger.warning("access_denied", user_id=user_id, episode_id=episode_id)
+        logger.warning("access_denied", user_id=current_user.user_id, episode_id=episode_id)
         raise HTTPException(
             status_code=http_status.HTTP_403_FORBIDDEN,
             detail="You do not have access to this episode",
@@ -184,7 +172,7 @@ async def get_episode_detail(
 async def trigger_episode_generation(
     request: EpisodeGenerationRequest,
     db: AsyncSession = Depends(get_db),
-    user_id: int = Depends(get_current_user_id),
+    current_user: User = Depends(get_current_user),
     audit: AuditLogger = Depends(get_audit_logger),
 ) -> EpisodeGenerationResponse:
     """
@@ -199,14 +187,14 @@ async def trigger_episode_generation(
 
     # Check access (editor required for generation)
     has_access = await service.check_podcast_access(
-        user_id, request.podcast_id, required_role="editor"
+        current_user.user_id, request.podcast_id, required_role="editor"
     )
     if not has_access:
-        logger.warning("access_denied", user_id=user_id, podcast_id=request.podcast_id)
+        logger.warning("access_denied", user_id=current_user.user_id, podcast_id=request.podcast_id)
         # Audit access denied
         await audit.log_access_denied(
             action_type="episode_generation",
-            user_id=user_id,
+            user_id=current_user.user_id,
             resource_type="podcast",
             resource_id=request.podcast_id,
             reason="User does not have editor access to podcast",
@@ -238,7 +226,7 @@ async def trigger_episode_generation(
 
     # Audit successful episode generation trigger
     await audit.log_success(
-        user_id=user_id,
+        user_id=current_user.user_id,
         action_type="episode_generation_triggered",
         resource_type="episode",
         resource_id=result["episode_id"],
@@ -261,7 +249,7 @@ async def trigger_episode_generation(
 async def get_episode_status(
     episode_id: int,
     db: AsyncSession = Depends(get_db),
-    user_id: int = Depends(get_current_user_id),
+    current_user: User = Depends(get_current_user),
 ) -> EpisodeStatusResponse:
     """
     Get episode generation status with progress information.
@@ -284,10 +272,10 @@ async def get_episode_status(
 
     # Check access
     has_access = await service.check_podcast_access(
-        user_id, episode_detail["podcast_id"], required_role="viewer"
+        current_user.user_id, episode_detail["podcast_id"], required_role="viewer"
     )
     if not has_access:
-        logger.warning("access_denied", user_id=user_id, episode_id=episode_id)
+        logger.warning("access_denied", user_id=current_user.user_id, episode_id=episode_id)
         raise HTTPException(
             status_code=http_status.HTTP_403_FORBIDDEN,
             detail="You do not have access to this episode",
@@ -306,7 +294,7 @@ async def get_episode_status(
 async def retry_episode(
     episode_id: int,
     db: AsyncSession = Depends(get_db),
-    user_id: int = Depends(get_current_user_id),
+    current_user: User = Depends(get_current_user),
 ) -> EpisodeRetryResponse:
     """
     Retry failed episode generation.
@@ -327,10 +315,10 @@ async def retry_episode(
 
     # Check access (editor required)
     has_access = await service.check_podcast_access(
-        user_id, episode_detail["podcast_id"], required_role="editor"
+        current_user.user_id, episode_detail["podcast_id"], required_role="editor"
     )
     if not has_access:
-        logger.warning("access_denied", user_id=user_id, episode_id=episode_id)
+        logger.warning("access_denied", user_id=current_user.user_id, episode_id=episode_id)
         raise HTTPException(
             status_code=http_status.HTTP_403_FORBIDDEN,
             detail="You do not have editor access to this episode",
@@ -355,7 +343,7 @@ async def retry_episode(
 async def delete_episode(
     episode_id: int,
     db: AsyncSession = Depends(get_db),
-    user_id: int = Depends(get_current_user_id),
+    current_user: User = Depends(get_current_user),
     audit: AuditLogger = Depends(get_audit_logger),
 ) -> None:
     """
@@ -376,7 +364,7 @@ async def delete_episode(
         await audit.log_failure(
             action_type="episode_delete",
             error_message=f"Episode not found: {str(e)}",
-            user_id=user_id,
+            user_id=current_user.user_id,
             resource_type="episode",
             resource_id=episode_id,
         )
@@ -384,14 +372,14 @@ async def delete_episode(
 
     # Check access (editor required)
     has_access = await service.check_podcast_access(
-        user_id, episode_detail["podcast_id"], required_role="editor"
+        current_user.user_id, episode_detail["podcast_id"], required_role="editor"
     )
     if not has_access:
-        logger.warning("access_denied", user_id=user_id, episode_id=episode_id)
+        logger.warning("access_denied", user_id=current_user.user_id, episode_id=episode_id)
         # Audit access denied
         await audit.log_access_denied(
             action_type="episode_delete",
-            user_id=user_id,
+            user_id=current_user.user_id,
             resource_type="episode",
             resource_id=episode_id,
             reason="User does not have editor access to episode's podcast",
@@ -408,7 +396,7 @@ async def delete_episode(
 
     # Audit successful deletion (CRITICAL for compliance)
     await audit.log_success(
-        user_id=user_id,
+        user_id=current_user.user_id,
         action_type="episode_deleted",
         resource_type="episode",
         resource_id=episode_id,
@@ -428,7 +416,7 @@ async def delete_episode(
 async def get_episode_audio_url(
     episode_id: int,
     db: AsyncSession = Depends(get_db),
-    user_id: int = Depends(get_current_user_id),
+    current_user: User = Depends(get_current_user),
 ) -> dict:
     """
     Generate presigned S3 URL for episode audio download.
@@ -449,10 +437,10 @@ async def get_episode_audio_url(
 
     # Check access
     has_access = await service.check_podcast_access(
-        user_id, episode_detail["podcast_id"], required_role="viewer"
+        current_user.user_id, episode_detail["podcast_id"], required_role="viewer"
     )
     if not has_access:
-        logger.warning("access_denied", user_id=user_id, episode_id=episode_id)
+        logger.warning("access_denied", user_id=current_user.user_id, episode_id=episode_id)
         raise HTTPException(
             status_code=http_status.HTTP_403_FORBIDDEN,
             detail="You do not have access to this episode",
@@ -498,7 +486,7 @@ async def get_episode_audio_url(
 async def get_episode_statistics(
     episode_id: int,
     db: AsyncSession = Depends(get_db),
-    user_id: int = Depends(get_current_user_id),
+    current_user: User = Depends(get_current_user),
 ) -> EpisodeStatisticsResponse:
     """
     Get episode statistics calculated from segments.
@@ -519,10 +507,10 @@ async def get_episode_statistics(
 
     # Check access
     has_access = await service.check_podcast_access(
-        user_id, episode_detail["podcast_id"], required_role="viewer"
+        current_user.user_id, episode_detail["podcast_id"], required_role="viewer"
     )
     if not has_access:
-        logger.warning("access_denied", user_id=user_id, episode_id=episode_id)
+        logger.warning("access_denied", user_id=current_user.user_id, episode_id=episode_id)
         raise HTTPException(
             status_code=http_status.HTTP_403_FORBIDDEN,
             detail="You do not have access to this episode",
@@ -549,7 +537,7 @@ async def get_episode_statistics(
 async def get_recent_episodes(
     limit: int = Query(5, ge=1, le=100, description="Number of episodes to return"),
     db: AsyncSession = Depends(get_db),
-    user_id: int = Depends(get_current_user_id),
+    current_user: User = Depends(get_current_user),
 ) -> RecentEpisodesResponse:
     """
     Get recent episodes for user across all their podcasts.
@@ -557,10 +545,10 @@ async def get_recent_episodes(
     Returns most recent episodes ordered by creation date (newest first).
     Includes podcast information and status mappings.
     """
-    logger.info("get_recent_episodes_request", user_id=user_id, limit=limit)
+    logger.info("get_recent_episodes_request", user_id=current_user.user_id, limit=limit)
 
     service = EpisodeService(db)
-    result = await service.get_recent_episodes(user_id, limit=limit)
+    result = await service.get_recent_episodes(current_user.user_id, limit=limit)
 
     return RecentEpisodesResponse(**result)
 
@@ -579,7 +567,7 @@ async def get_all_episodes(
     date_from: Optional[str] = Query(None, regex=r'^\d{4}-\d{2}-\d{2}$', description="Filter from date (YYYY-MM-DD)"),
     date_to: Optional[str] = Query(None, regex=r'^\d{4}-\d{2}-\d{2}$', description="Filter to date (YYYY-MM-DD)"),
     db: AsyncSession = Depends(get_db),
-    user_id: int = Depends(get_current_user_id),
+    current_user: User = Depends(get_current_user),
 ) -> EpisodeFilteredListResponse:
     """
     Get all episodes for user with filtering and pagination.
@@ -591,7 +579,7 @@ async def get_all_episodes(
     """
     logger.info(
         "get_all_episodes_request",
-        user_id=user_id,
+        user_id=current_user.user_id,
         page=page,
         per_page=per_page,
         podcast_id=podcast_id,
@@ -602,7 +590,7 @@ async def get_all_episodes(
 
     try:
         result = await service.get_all_episodes_filtered(
-            user_id=user_id,
+            user_id=current_user.user_id,
             page=page,
             per_page=per_page,
             podcast_id=podcast_id,

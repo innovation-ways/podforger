@@ -2,7 +2,7 @@
  * TypeScript types for Audit & Security components
  */
 
-import type { components } from '@/types/api/auth.generated';
+import type { components } from '@/src/types/api/auth.generated';
 
 type UserResponse = components['schemas']['UserResponse'];
 
