@@ -6,8 +6,9 @@
 
 import { Label } from '@/components/ui/label';
 import { ContentAreaCard } from './ContentAreaCard';
-import { useContentAreas } from '@/lib/hooks/useContentAreas';
+import { contentAreasApi } from '@/lib/api/wizard-api';
 import { Loader2 } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
 
 interface ContentAreasStepProps {
   data: {
@@ -18,7 +19,14 @@ interface ContentAreasStepProps {
 }
 
 export function ContentAreasStep({ data, onChange, errors }: ContentAreasStepProps) {
-  const { data: contentAreas, isLoading, error } = useContentAreas();
+  // Fetch content areas from wizard API
+  const { data: contentAreasResponse, isLoading, error } = useQuery({
+    queryKey: ['wizard-content-areas'],
+    queryFn: () => contentAreasApi.list(),
+  });
+
+  // Extract content areas array from response
+  const contentAreas = contentAreasResponse?.contentAreas || [];
 
   const handleToggle = (contentAreaId: number) => {
     const isCurrentlySelected = data.contentAreaIds.includes(contentAreaId);

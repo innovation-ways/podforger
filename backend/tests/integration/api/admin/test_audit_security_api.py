@@ -115,6 +115,7 @@ class TestSecurityValidation:
         incident = SecurityIncident(
             incident_type="failed_login",
             severity="medium",
+            description="Multiple failed login attempts detected",
             status="unresolved",
             detected_date=datetime.utcnow()
         )
@@ -292,6 +293,7 @@ class TestSecurityIncidentsListEndpoint:
             incident = SecurityIncident(
                 incident_type="failed_login",
                 severity=severity,
+                description=f"Failed login attempt - {severity} severity",
                 status="unresolved",
                 detected_date=datetime.utcnow()
             )
@@ -313,6 +315,7 @@ class TestSecurityIncidentsListEndpoint:
             incident = SecurityIncident(
                 incident_type="unauthorized_access",
                 severity=severity,
+                description=f"Unauthorized access attempt - {severity}",
                 status="unresolved",
                 detected_date=datetime.utcnow()
             )
@@ -339,6 +342,7 @@ class TestSecurityIncidentResolveEndpoint:
         incident = SecurityIncident(
             incident_type="failed_login",
             severity="medium",
+            description="Multiple failed login attempts",
             status="unresolved",
             detected_date=datetime.utcnow()
         )
@@ -370,6 +374,7 @@ class TestSecurityIncidentResolveEndpoint:
         incident = SecurityIncident(
             incident_type="failed_login",
             severity="low",
+            description="Previously resolved failed login attempt",
             status="resolved",
             detected_date=datetime.utcnow(),
             resolved_date=datetime.utcnow()

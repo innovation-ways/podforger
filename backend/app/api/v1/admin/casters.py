@@ -13,6 +13,7 @@ from app.core.database import get_db
 from app.models.user import User
 from app.models.caster import Caster
 from app.auth.permissions import require_admin
+from app.services.prompt_injection_validator import PromptInjectionValidator
 # Import schemas from existing casters API
 from app.api.v1.casters import CasterResponse
 from app.schemas.caster import CasterCreateRequest, CasterUpdateRequest
@@ -116,7 +117,15 @@ async def create_caster(
 ):
     """Create new caster."""
 
-    caster = Caster(**data.model_dump())
+    # Sanitize XSS from text fields
+    validator = PromptInjectionValidator()
+    caster_data = data.model_dump()
+    if caster_data.get("caster_name"):
+        caster_data["caster_name"] = validator.sanitize_content(caster_data["caster_name"], max_length=200)
+    if caster_data.get("caster_bio"):
+        caster_data["caster_bio"] = validator.sanitize_content(caster_data["caster_bio"], max_length=1000)
+
+    caster = Caster(**caster_data)
     session.add(caster)
     await session.commit()
     await session.refresh(caster)

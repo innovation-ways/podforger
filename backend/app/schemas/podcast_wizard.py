@@ -314,13 +314,13 @@ class CasterReferenceResponse(BaseModel):
 class ContentAreaResponse(BaseModel):
     """Response schema for content area"""
 
-    contentAreaId: int = Field(..., alias="contentAreaId")
-    name: str = Field(..., alias="name")
-    slug: str = Field(..., alias="slug")
-    description: Optional[str] = Field(None, alias="description")
-    iconName: Optional[str] = Field(None, alias="iconName")
-    displayOrder: int = Field(..., alias="displayOrder")
-    isActive: bool = Field(..., alias="isActive")
+    content_area_id: int = Field(..., alias="contentAreaId", serialization_alias="contentAreaId")
+    name: str = Field(...)
+    slug: str = Field(...)
+    description: Optional[str] = Field(None)
+    icon_name: Optional[str] = Field(None, alias="iconName", serialization_alias="iconName")
+    display_order: int = Field(..., alias="displayOrder", serialization_alias="displayOrder")
+    is_active: bool = Field(..., alias="isActive", serialization_alias="isActive")
 
     model_config = {
         "populate_by_name": True,

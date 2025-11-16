@@ -75,7 +75,7 @@ class TestSecurityValidation:
         response = await client_admin.post(
             "/api/v1/admin/rss-sources",
             json={
-                "rss_name": xss,
+                "name": xss,
                 "feed_url": "https://example.com/feed",
                 "is_active": True
             }
@@ -84,7 +84,7 @@ class TestSecurityValidation:
         # Should either reject (422) or sanitize
         if response.status_code == 201:
             data = response.json()
-            assert "<script>" not in data.get("rss_name", "")
+            assert "<script>" not in data.get("name", "")
 
 
 @pytest.mark.asyncio
@@ -157,7 +157,7 @@ class TestRSSSourcesGetEndpoint:
 
         assert response.status_code == 200
         data = response.json()
-        assert data["rss_name"] == "Tech News"
+        assert data["name"] == "Tech News"
 
     async def test_get_rss_source_not_found(self, client_admin: AsyncClient):
         """Should return 404 for non-existent RSS source."""
@@ -174,7 +174,7 @@ class TestRSSSourcesCreateEndpoint:
         response = await client_admin.post(
             "/api/v1/admin/rss-sources",
             json={
-                "rss_name": "New Feed",
+                "name": "New Feed",
                 "feed_url": "https://newfeed.com/rss",
                 "is_active": True
             }
@@ -182,14 +182,14 @@ class TestRSSSourcesCreateEndpoint:
 
         assert response.status_code == 201
         data = response.json()
-        assert data["rss_name"] == "New Feed"
+        assert data["name"] == "New Feed"
 
     async def test_create_rss_source_validation_error(self, client_admin: AsyncClient):
         """Should return 422 for invalid data."""
         response = await client_admin.post(
             "/api/v1/admin/rss-sources",
             json={
-                "rss_name": "Incomplete"
+                "name": "Incomplete"
                 # Missing required feed_url
             }
         )
@@ -201,7 +201,7 @@ class TestRSSSourcesCreateEndpoint:
         response = await client_admin.post(
             "/api/v1/admin/rss-sources",
             json={
-                "rss_name": "Bad URL",
+                "name": "Bad URL",
                 "feed_url": "not-a-valid-url",
                 "is_active": True
             }
@@ -229,7 +229,7 @@ class TestRSSSourcesUpdateEndpoint:
         response = await client_admin.put(
             f"/api/v1/admin/rss-sources/{source.rss_id}",
             json={
-                "rss_name": "Updated Name",
+                "name": "Updated Name",
                 "feed_url": "https://updated.com/feed",
                 "is_active": False
             }
@@ -237,13 +237,13 @@ class TestRSSSourcesUpdateEndpoint:
 
         assert response.status_code == 200
         data = response.json()
-        assert data["rss_name"] == "Updated Name"
+        assert data["name"] == "Updated Name"
 
     async def test_update_rss_source_not_found(self, client_admin: AsyncClient):
         """Should return 404 for non-existent RSS source."""
         response = await client_admin.put(
             "/api/v1/admin/rss-sources/999999",
-            json={"rss_name": "Test"}
+            json={"name": "Test"}
         )
 
         assert response.status_code == 404

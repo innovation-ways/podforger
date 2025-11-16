@@ -75,7 +75,13 @@ app.include_router(audio.router, prefix="/api/v1")
 app.include_router(rss_sources.router)
 app.include_router(casters.router)
 app.include_router(llm_configs.router, prefix="/api/v1")
-app.include_router(podcasts.router)
+
+# IMPORTANT: podcast_wizard must come BEFORE podcasts to prevent route conflicts
+# podcast_wizard has static routes (/content-areas, /casters/references)
+# podcasts has dynamic route (/{podcast_id}) which would match first if included before wizard
+app.include_router(podcast_wizard.router, prefix="/api/v1")  # Wizard routes (static paths)
+app.include_router(podcasts.router)  # Legacy podcast routes (dynamic /{podcast_id})
+
 app.include_router(podcast_schedules.router)
 app.include_router(admin_schedules.router)
 app.include_router(articles.router)
@@ -91,7 +97,6 @@ app.include_router(caster_references.router)
 app.include_router(content_areas.router, prefix="/api/v1")
 app.include_router(podcasts_f004.router, prefix="/api/v1/f004")
 app.include_router(podcasts_f058.router)  # F058: Enhanced Podcast View API (routes include prefix)
-app.include_router(podcast_wizard.router, prefix="/api/v1")
 
 # Admin interface routers (React-Admin)
 app.include_router(admin_dashboard.router, prefix="/api/v1")  # DD-F005 Admin Dashboard

@@ -87,7 +87,7 @@ async def test_create_episode_requires_authentication(client: AsyncClient):
 @pytest.mark.asyncio
 async def test_update_episode_state_requires_authentication(client: AsyncClient):
     """Test unauthenticated access returns 401."""
-    response = await client.post("/api/v1/admin/episodes/1/state-transition", json={})
+    response = await client.put("/api/v1/admin/episodes/1/state", json={"new_state": "pending"})
     assert response.status_code == 401
 
 
@@ -110,7 +110,7 @@ async def test_list_episodes_success(client_admin: AsyncClient, test_episodes: l
 @pytest.mark.asyncio
 async def test_list_episodes_pagination(client_admin: AsyncClient, test_episodes: list):
     """Test episodes pagination."""
-    response = await client_admin.get("/api/v1/admin/episodes?page=1&page_size=2")
+    response = await client_admin.get("/api/v1/admin/episodes?page=1&limit=2")
     assert response.status_code == 200
 
     data = response.json()
@@ -144,7 +144,7 @@ async def test_list_episodes_filter_by_status(client_admin: AsyncClient, test_ep
 @pytest.mark.asyncio
 async def test_list_episodes_sorting(client_admin: AsyncClient, test_episodes: list):
     """Test sorting episodes."""
-    response = await client_admin.get("/api/v1/admin/episodes?sort_by=episode_number&sort_order=asc")
+    response = await client_admin.get("/api/v1/admin/episodes?sort_field=episode_number&sort_order=ASC")
     assert response.status_code == 200
 
 
@@ -242,8 +242,8 @@ async def test_episode_state_transition_success(client_admin: AsyncClient, test_
         "new_state": "generating_content",
     }
 
-    response = await client_admin.post(
-        f"/api/v1/admin/episodes/{episode.episode_id}/state-transition", json=transition_data
+    response = await client_admin.put(
+        f"/api/v1/admin/episodes/{episode.episode_id}/state", json=transition_data
     )
     assert response.status_code in [200, 202]
 
@@ -257,8 +257,8 @@ async def test_episode_state_transition_invalid(client_admin: AsyncClient, test_
         "new_state": "pending",  # Invalid transition from completed to pending
     }
 
-    response = await client_admin.post(
-        f"/api/v1/admin/episodes/{episode.episode_id}/state-transition", json=transition_data
+    response = await client_admin.put(
+        f"/api/v1/admin/episodes/{episode.episode_id}/state", json=transition_data
     )
     # Should reject invalid transition
     assert response.status_code in [400, 422]
@@ -328,8 +328,12 @@ async def test_bulk_delete_episodes(client_admin: AsyncClient, test_episodes: li
     """Test bulk delete episodes."""
     episode_ids = [e.episode_id for e in test_episodes[:2]]
 
-    response = await client_admin.delete(
-        f"/api/v1/admin/episodes?ids={episode_ids[0]}&ids={episode_ids[1]}"
+    delete_data = {
+        "episodeIds": episode_ids  # Use camelCase as per Pydantic alias
+    }
+
+    response = await client_admin.post(
+        "/api/v1/admin/episodes/bulk-delete", json=delete_data
     )
     assert response.status_code == 200
 
@@ -342,11 +346,11 @@ async def test_bulk_state_update(client_admin: AsyncClient, test_episodes: list)
 
     if episode_ids:
         update_data = {
-            "episode_ids": episode_ids,
-            "new_state": "generating_content",
+            "episodeIds": episode_ids,  # Use camelCase as per Pydantic alias
+            "newState": "failed",  # Use allowed bulk state that exists in DB constraint
         }
 
-        response = await client_admin.post("/api/v1/admin/episodes/bulk-state-update", json=update_data)
+        response = await client_admin.post("/api/v1/admin/episodes/bulk-state", json=update_data)
         assert response.status_code in [200, 202]
 
 
@@ -390,7 +394,7 @@ async def test_list_episodes_performance(client_admin: AsyncClient, test_episode
     import time
 
     start = time.time()
-    response = await client_admin.get("/api/v1/admin/episodes?page=1&page_size=10")
+    response = await client_admin.get("/api/v1/admin/episodes?page=1&limit=10")
     duration = time.time() - start
 
     assert response.status_code == 200

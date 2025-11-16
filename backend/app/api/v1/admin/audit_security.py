@@ -18,7 +18,7 @@ from datetime import datetime
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
-from sqlalchemy import and_, case, func, select
+from sqlalchemy import Text, and_, case, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.permissions import require_admin
@@ -37,6 +37,7 @@ from app.core.metrics import (
 )
 from app.models.audit import AuditLog, SecurityIncident
 from app.models.user import User
+from app.services.prompt_injection_validator import PromptInjectionValidator
 from app.schemas.admin.audit_security import (
     AuditLogExportRequest,
     AuditLogListResponse,
@@ -277,7 +278,7 @@ async def list_audit_logs(
 
     if search:
         # Search in action_details JSON field (PostgreSQL specific)
-        filters.append(func.cast(AuditLog.action_details, func.TEXT).ilike(f"%{search}%"))
+        filters.append(cast(AuditLog.action_details, Text).ilike(f"%{search}%"))
 
     if filters:
         query = query.where(and_(*filters))
@@ -829,7 +830,9 @@ async def resolve_security_incident(
     incident.resolved_by = admin.user_id
     incident.resolved_date = datetime.utcnow()
     if request.notes:
-        incident.resolution_notes = request.notes
+        # Sanitize notes to prevent XSS
+        validator = PromptInjectionValidator()
+        incident.resolution_notes = validator.sanitize_content(request.notes, max_length=5000)
 
     await session.commit()
     await session.refresh(incident)

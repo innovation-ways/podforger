@@ -9,14 +9,26 @@ from prometheus_client import Counter, Histogram, REGISTRY
 def _get_or_create_counter(name, description, labelnames):
     """Get existing counter or create new one if it doesn't exist."""
     try:
-        return REGISTRY._names_to_collectors[name]
+        existing = REGISTRY._names_to_collectors[name]
+        # Check if label names match
+        if hasattr(existing, '_labelnames') and existing._labelnames == tuple(labelnames):
+            return existing
+        # Label mismatch - unregister and recreate
+        REGISTRY.unregister(existing)
+        return Counter(name, description, labelnames)
     except KeyError:
         return Counter(name, description, labelnames)
 
 def _get_or_create_histogram(name, description, labelnames, buckets):
     """Get existing histogram or create new one if it doesn't exist."""
     try:
-        return REGISTRY._names_to_collectors[name]
+        existing = REGISTRY._names_to_collectors[name]
+        # Check if label names match
+        if hasattr(existing, '_labelnames') and existing._labelnames == tuple(labelnames):
+            return existing
+        # Label mismatch - unregister and recreate
+        REGISTRY.unregister(existing)
+        return Histogram(name, description, labelnames, buckets=buckets)
     except KeyError:
         return Histogram(name, description, labelnames, buckets=buckets)
 

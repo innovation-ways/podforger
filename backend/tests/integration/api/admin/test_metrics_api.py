@@ -22,7 +22,7 @@ class TestMetricDefinitions:
         from app.api.v1.admin.metrics import episodes_created_total
 
         assert episodes_created_total is not None
-        assert episodes_created_total._name == "episodes_created_total"
+        assert episodes_created_total._name == "episodes_created"  # Prometheus strips _total suffix
         assert "podcast_id" in episodes_created_total._labelnames
         assert "status" in episodes_created_total._labelnames
 
@@ -31,14 +31,14 @@ class TestMetricDefinitions:
         from app.api.v1.admin.metrics import episodes_deleted_total
 
         assert episodes_deleted_total is not None
-        assert episodes_deleted_total._name == "episodes_deleted_total"
+        assert episodes_deleted_total._name == "episodes_deleted"  # Prometheus strips _total suffix
 
     def test_episodes_updated_total_metric_exists(self):
         """Should have episodes_updated_total counter metric."""
         from app.api.v1.admin.metrics import episodes_updated_total
 
         assert episodes_updated_total is not None
-        assert episodes_updated_total._name == "episodes_updated_total"
+        assert episodes_updated_total._name == "episodes_updated"  # Prometheus strips _total suffix
 
     def test_episode_state_transitions_total_metric_exists(self):
         """Should have episode_state_transitions_total counter metric."""

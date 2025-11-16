@@ -8,10 +8,18 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { EpisodeStatusBadge } from "@/components/shared/EpisodeStatusBadge";
 import { formatDuration } from "@/lib/utils/format";
-import { RecentEpisodeItem } from "@/lib/types/episode";
 
 interface EpisodeRowProps {
-  episode: RecentEpisodeItem;
+  episode: {
+    episodeId: number;
+    title: string | null;
+    podcastTitle?: string;
+    podcastCoverUrl?: string | null;
+    episodeNumber?: number;
+    displayStatus?: string;
+    statusColor?: string;
+    audioDurationSeconds?: number;
+  };
 }
 
 export function EpisodeRow({ episode }: EpisodeRowProps) {
@@ -48,14 +56,16 @@ export function EpisodeRow({ episode }: EpisodeRowProps) {
 
         {/* Episode Info */}
         <div className="flex-1 min-w-0">
-          <h3 className="font-semibold truncate">{episode.title}</h3>
+          <h3 className="font-semibold truncate">{episode.title || 'Untitled Episode'}</h3>
           <p className="text-sm text-gray-600 dark:text-gray-400">
-            Episode {episode.episodeNumber}
+            {episode.podcastTitle || 'Unknown Podcast'}
           </p>
         </div>
 
-        {/* Status Badge */}
-        <EpisodeStatusBadge status={episode.displayStatus || ''} color={episode.statusColor || 'gray'} />
+        {/* Status Badge - only show if available */}
+        {episode.displayStatus && (
+          <EpisodeStatusBadge status={episode.displayStatus} color={episode.statusColor || 'gray'} />
+        )}
 
         {/* Duration and Play Button */}
         <div className="flex items-center gap-3 shrink-0">

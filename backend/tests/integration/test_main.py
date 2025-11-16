@@ -13,7 +13,7 @@ Following TDD best practices:
 - Target: 90%+ coverage
 """
 
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch, ANY
 
 import pytest
 from fastapi import FastAPI
@@ -61,7 +61,7 @@ class TestApplicationCreation:
         """Test redirect_slashes is disabled to prevent CORS issues."""
         from app.main import app
 
-        assert app.redirect_slashes is False
+        assert app.router.redirect_slashes is False
 
     def test_app_has_lifespan_handler(self):
         """Test app has lifespan context manager."""
@@ -79,7 +79,7 @@ class TestMiddlewareConfiguration:
         from app.main import app
 
         # Check that middleware is registered
-        middleware_types = [type(m.cls).__name__ for m in app.user_middleware]
+        middleware_types = [m.cls.__name__ for m in app.user_middleware]
 
         assert "RequestTracingMiddleware" in middleware_types
 
@@ -88,7 +88,7 @@ class TestMiddlewareConfiguration:
         from app.main import app
 
         # Check that CORS middleware is registered
-        middleware_types = [type(m.cls).__name__ for m in app.user_middleware]
+        middleware_types = [m.cls.__name__ for m in app.user_middleware]
 
         assert "CORSMiddleware" in middleware_types
 
@@ -100,7 +100,7 @@ class TestMiddlewareConfiguration:
         # Find CORS middleware
         cors_middleware = None
         for middleware in app.user_middleware:
-            if type(middleware.cls).__name__ == "CORSMiddleware":
+            if middleware.cls.__name__ == "CORSMiddleware":
                 cors_middleware = middleware
                 break
 
@@ -118,7 +118,7 @@ class TestMiddlewareConfiguration:
         # Find CORS middleware
         cors_middleware = None
         for middleware in app.user_middleware:
-            if type(middleware.cls).__name__ == "CORSMiddleware":
+            if middleware.cls.__name__ == "CORSMiddleware":
                 cors_middleware = middleware
                 break
 
@@ -132,7 +132,7 @@ class TestMiddlewareConfiguration:
         # Find CORS middleware
         cors_middleware = None
         for middleware in app.user_middleware:
-            if type(middleware.cls).__name__ == "CORSMiddleware":
+            if middleware.cls.__name__ == "CORSMiddleware":
                 cors_middleware = middleware
                 break
 
@@ -146,7 +146,7 @@ class TestMiddlewareConfiguration:
         # Find CORS middleware
         cors_middleware = None
         for middleware in app.user_middleware:
-            if type(middleware.cls).__name__ == "CORSMiddleware":
+            if middleware.cls.__name__ == "CORSMiddleware":
                 cors_middleware = middleware
                 break
 
@@ -157,9 +157,9 @@ class TestMiddlewareConfiguration:
         """Test RequestTracingMiddleware is added before CORSMiddleware."""
         from app.main import app
 
-        # Middleware is executed in reverse order of registration
-        # So first added = last executed
-        middleware_names = [type(m.cls).__name__ for m in app.user_middleware]
+        # Middleware list is in REVERSE order of registration
+        # So first added = higher index in user_middleware
+        middleware_names = [m.cls.__name__ for m in app.user_middleware]
 
         # RequestTracingMiddleware should come before CORS in registration order
         # (which means it executes after CORS)
@@ -167,8 +167,8 @@ class TestMiddlewareConfiguration:
         cors_idx = middleware_names.index("CORSMiddleware")
 
         # RequestTracingMiddleware should be registered before CORS
-        # (lower index = registered first)
-        assert request_tracing_idx < cors_idx
+        # (higher index = registered first, due to reverse ordering)
+        assert request_tracing_idx > cors_idx
 
 
 class TestRouterRegistration:
@@ -338,8 +338,8 @@ class TestLifespanEvents:
         """Test lifespan startup configures logging."""
         from app.main import app, lifespan
 
-        with patch("app.main.configure_logging") as mock_configure:
-            with patch("app.main.get_logger") as mock_get_logger:
+        with patch("app.core.logging.configure_logging") as mock_configure:
+            with patch("app.core.logging.get_logger") as mock_get_logger:
                 mock_logger = MagicMock()
                 mock_get_logger.return_value = mock_logger
 
@@ -354,8 +354,8 @@ class TestLifespanEvents:
                 mock_logger.info.assert_any_call(
                     "application_started",
                     app_name="PodForger",
-                    environment=pytest.any,
-                    debug_mode=pytest.any
+                    environment=ANY,
+                    debug_mode=ANY
                 )
 
     @pytest.mark.asyncio
@@ -363,8 +363,8 @@ class TestLifespanEvents:
         """Test lifespan normalizes environment setting."""
         from app.main import app, lifespan
 
-        with patch("app.main.configure_logging") as mock_configure:
-            with patch("app.main.get_logger") as mock_get_logger:
+        with patch("app.core.logging.configure_logging") as mock_configure:
+            with patch("app.core.logging.get_logger") as mock_get_logger:
                 mock_logger = MagicMock()
                 mock_get_logger.return_value = mock_logger
 
@@ -385,8 +385,8 @@ class TestLifespanEvents:
         """Test lifespan shutdown logs shutdown event."""
         from app.main import app, lifespan
 
-        with patch("app.main.configure_logging") as mock_configure:
-            with patch("app.main.get_logger") as mock_get_logger:
+        with patch("app.core.logging.configure_logging") as mock_configure:
+            with patch("app.core.logging.get_logger") as mock_get_logger:
                 mock_logger = MagicMock()
                 mock_get_logger.return_value = mock_logger
 
@@ -405,8 +405,8 @@ class TestLifespanEvents:
         """Test lifespan handles development environment."""
         from app.main import app, lifespan
 
-        with patch("app.main.configure_logging") as mock_configure:
-            with patch("app.main.get_logger") as mock_get_logger:
+        with patch("app.core.logging.configure_logging") as mock_configure:
+            with patch("app.core.logging.get_logger") as mock_get_logger:
                 mock_logger = MagicMock()
                 mock_get_logger.return_value = mock_logger
 
@@ -426,8 +426,8 @@ class TestLifespanEvents:
         """Test lifespan handles production environment."""
         from app.main import app, lifespan
 
-        with patch("app.main.configure_logging") as mock_configure:
-            with patch("app.main.get_logger") as mock_get_logger:
+        with patch("app.core.logging.configure_logging") as mock_configure:
+            with patch("app.core.logging.get_logger") as mock_get_logger:
                 mock_logger = MagicMock()
                 mock_get_logger.return_value = mock_logger
 
@@ -526,7 +526,7 @@ class TestApplicationConfiguration:
         # Find CORS middleware
         cors_middleware = None
         for middleware in app.user_middleware:
-            if type(middleware.cls).__name__ == "CORSMiddleware":
+            if middleware.cls.__name__ == "CORSMiddleware":
                 cors_middleware = middleware
                 break
 

@@ -77,12 +77,23 @@ class PodcastStats(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class DashboardRecentEpisode(BaseModel):
+    """Simplified schema for recent episodes in dashboard."""
+
+    episode_id: int = Field(..., serialization_alias="episodeId")
+    title: str | None = None
+    created_date: datetime = Field(..., serialization_alias="createdDate")
+    podcast_title: str = Field(..., serialization_alias="podcastTitle")
+
+    model_config = ConfigDict(from_attributes=True)
+
+
 class UserDashboard(BaseModel):
     """Schema for user dashboard summary."""
 
     total_podcasts: int = Field(..., serialization_alias="totalPodcasts")
     public_podcasts: int = Field(..., serialization_alias="publicPodcasts")
     total_episodes: int = Field(..., serialization_alias="totalEpisodes")
-    recent_episodes: list[dict] = Field(..., serialization_alias="recentEpisodes")
+    recent_episodes: list[DashboardRecentEpisode] = Field(..., serialization_alias="recentEpisodes")
 
     model_config = ConfigDict(from_attributes=True)

@@ -9,12 +9,12 @@ import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { useCreatePodcast, useUploadCoverImage } from '@/lib/hooks/usePodcasts';
-import { useCasters } from '@/lib/hooks/useCasters';
-import { useContentAreas } from '@/lib/hooks/useContentAreas';
+import { castersApi, contentAreasApi } from '@/lib/api/wizard-api';
 import { WizardFormData, PodcastCreateRequest, LANGUAGE_OPTIONS, DAY_OF_WEEK_OPTIONS } from '@/lib/types/wizard';
 import { Loader2, Edit, CheckCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
+import { useQuery } from '@tanstack/react-query';
 
 interface ReviewStepProps {
   data: WizardFormData;
@@ -25,16 +25,51 @@ export function ReviewStep({ data, onEditStep }: ReviewStepProps) {
   const router = useRouter();
   const createMutation = useCreatePodcast();
   const uploadMutation = useUploadCoverImage();
-  const { data: casters } = useCasters();
-  const { data: contentAreas } = useContentAreas();
 
-  // Handle response objects or direct arrays
-  const casterItems = (casters as any)?.items || casters || [];
-  const contentAreaItems = (contentAreas as any)?.items || contentAreas || [];
+  // Fetch casters using wizard API
+  const { data: castersResponse } = useQuery({
+    queryKey: ['wizard-casters-review'],
+    queryFn: () => castersApi.listReferences(),
+  });
+
+  // Fetch content areas using wizard API
+  const { data: contentAreasResponse } = useQuery({
+    queryKey: ['wizard-content-areas-review'],
+    queryFn: () => contentAreasApi.list(),
+  });
+
+  // Extract arrays from responses
+  const casterItems = castersResponse?.casters || [];
+  const contentAreaItems = contentAreasResponse?.contentAreas || [];
 
   const isSubmitting = createMutation.isPending || uploadMutation.isPending;
 
   const languageLabel = LANGUAGE_OPTIONS.find(opt => opt.value === data.language)?.label || data.language;
+
+  // Transform legacy segmentMix format to backend format
+  const transformSegmentMix = (legacyMix: any, totalDuration: number) => {
+    // If already in new format, return as-is
+    if (legacyMix.totalDurationMinutes && legacyMix.segments) {
+      return legacyMix;
+    }
+
+    // Calculate time distribution
+    const overhead = 4; // intro (2) + outro (2)
+    const transitions = 3; // default overhead
+    const contentTime = totalDuration - overhead - transitions;
+    const segmentsEnabled = [legacyMix.includeNews, legacyMix.includeTopics].filter(Boolean).length;
+    const timePerSegment = segmentsEnabled > 0 ? Math.floor(contentTime / segmentsEnabled) : 0;
+
+    return {
+      totalDurationMinutes: totalDuration,
+      segments: {
+        intro: { included: true, estimatedMinutes: 2 },
+        outro: { included: true, estimatedMinutes: 2 },
+        news: { included: legacyMix.includeNews, targetMinutes: legacyMix.includeNews ? timePerSegment : 0 },
+        topics: { included: legacyMix.includeTopics, targetMinutes: legacyMix.includeTopics ? timePerSegment : 0 }
+      }
+    };
+  };
 
   const handleCreatePodcast = async () => {
     try {
@@ -53,7 +88,7 @@ export function ReviewStep({ data, onEditStep }: ReviewStepProps) {
         language: data.language,
         coverImageUrl,
         targetDurationMinutes: data.targetDurationMinutes,
-        segmentMix: data.segmentMix,
+        segmentMix: transformSegmentMix(data.segmentMix, data.targetDurationMinutes),
         episodeFrequency: data.episodeFrequency,
         publicationSchedule: data.publicationSchedule,
         hostCasterId: data.hostCasterId!,
@@ -89,7 +124,7 @@ export function ReviewStep({ data, onEditStep }: ReviewStepProps) {
         language: data.language,
         coverImageUrl,
         targetDurationMinutes: data.targetDurationMinutes,
-        segmentMix: data.segmentMix,
+        segmentMix: transformSegmentMix(data.segmentMix, data.targetDurationMinutes),
         episodeFrequency: data.episodeFrequency,
         publicationSchedule: data.publicationSchedule,
         hostCasterId: data.hostCasterId!,
@@ -108,8 +143,8 @@ export function ReviewStep({ data, onEditStep }: ReviewStepProps) {
   };
 
   // Get selected casters
-  const hostCaster = casterItems.find((c: any) => c.casterId === data.hostCasterId);
-  const guestCasters = casterItems.filter((c: any) => data.guestCasterIds?.includes(c.casterId)) || [];
+  const hostCaster = casterItems.find((c: any) => c.casterRefId === data.hostCasterId);
+  const guestCasters = casterItems.filter((c: any) => data.guestCasterIds?.includes(c.casterRefId)) || [];
 
   // Get selected content areas
   const selectedContentAreas = contentAreaItems.filter((ca: any) => data.contentAreaIds?.includes(ca.contentAreaId)) || [];
@@ -231,7 +266,7 @@ export function ReviewStep({ data, onEditStep }: ReviewStepProps) {
           <div>
             <span className="text-sm text-muted-foreground">Host:</span>
             <p className="text-sm" data-testid="review-host">
-              {hostCaster?.name || 'Not selected'}
+              {hostCaster?.casterName || 'Not selected'}
             </p>
           </div>
           {guestCasters.length > 0 && (
@@ -239,8 +274,8 @@ export function ReviewStep({ data, onEditStep }: ReviewStepProps) {
               <span className="text-sm text-muted-foreground">Guests:</span>
               <div className="flex flex-wrap gap-2 mt-1" data-testid="review-guests">
                 {guestCasters.map((guest: any) => (
-                  <Badge key={guest.casterId} variant="outline">
-                    {guest.name}
+                  <Badge key={guest.casterRefId} variant="outline">
+                    {guest.casterName}
                   </Badge>
                 ))}
               </div>

@@ -120,7 +120,7 @@ export const podcastsApi = {
 export const contentAreasApi = {
   /**
    * List all active content areas
-   * GET /api/v1/content-areas
+   * GET /api/v1/podcasts/content-areas
    */
   list: async (params?: {
     includeInactive?: boolean;
@@ -130,16 +130,19 @@ export const contentAreasApi = {
       queryParams.append('includeInactive', 'true');
     }
 
-    const path = `/content-areas${queryParams.toString() ? '?' + queryParams.toString() : ''}`;
-    return apiClient(path);
+    const path = `/podcasts/content-areas${queryParams.toString() ? '?' + queryParams.toString() : ''}`;
+    const contentAreas = await apiClient<ContentAreaResponse[]>(path);
+
+    // Backend returns array directly, wrap in expected format
+    return { contentAreas, total: contentAreas.length };
   },
 
   /**
    * Get content area by ID
-   * GET /api/v1/content-areas/{id}
+   * GET /api/v1/podcasts/content-areas/{id}
    */
   getById: async (id: number): Promise<ContentAreaResponse> => {
-    return apiClient<ContentAreaResponse>(`/content-areas/${id}`);
+    return apiClient<ContentAreaResponse>(`/podcasts/content-areas/${id}`);
   },
 };
 
@@ -149,7 +152,7 @@ export const contentAreasApi = {
 export const castersApi = {
   /**
    * List caster references filtered by content areas
-   * GET /api/v1/casters/references
+   * GET /api/v1/podcasts/casters/references
    */
   listReferences: async (params?: {
     contentAreaSlugs?: string[];
@@ -172,16 +175,19 @@ export const castersApi = {
       queryParams.append('includeInactive', 'true');
     }
 
-    const path = `/casters/references${queryParams.toString() ? '?' + queryParams.toString() : ''}`;
-    return apiClient(path);
+    const path = `/podcasts/casters/references${queryParams.toString() ? '?' + queryParams.toString() : ''}`;
+    const casters = await apiClient<CasterReference[]>(path);
+
+    // Backend returns array directly, wrap in expected format
+    return { casters, total: casters.length };
   },
 
   /**
    * Get caster reference by ID
-   * GET /api/v1/casters/references/{id}
+   * GET /api/v1/podcasts/casters/references/{id}
    */
   getReferenceById: async (id: number): Promise<CasterReference> => {
-    return apiClient<CasterReference>(`/casters/references/${id}`);
+    return apiClient<CasterReference>(`/podcasts/casters/references/${id}`);
   },
 
   /**
@@ -189,7 +195,7 @@ export const castersApi = {
    */
   getAvatarUrl: (casterRefId: number): string => {
     const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
-    return `${baseUrl}/casters/references/${casterRefId}/avatar`;
+    return `${baseUrl}/podcasts/casters/references/${casterRefId}/avatar`;
   },
 
   /**
@@ -197,7 +203,7 @@ export const castersApi = {
    */
   getVoiceSampleUrl: (casterRefId: number): string => {
     const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
-    return `${baseUrl}/casters/references/${casterRefId}/voice-sample`;
+    return `${baseUrl}/podcasts/casters/references/${casterRefId}/voice-sample`;
   },
 };
 

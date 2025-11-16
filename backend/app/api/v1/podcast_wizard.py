@@ -256,6 +256,82 @@ async def list_podcasts(
     )
 
 
+# ========== Content Area Endpoints ==========
+
+@router.get("/content-areas", response_model=List[ContentAreaResponse])
+async def list_content_areas(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """List all active content areas"""
+    result = await db.execute(
+        select(ContentArea)
+        .where(ContentArea.is_active == True)
+        .order_by(ContentArea.display_order, ContentArea.name)
+    )
+    content_areas = result.scalars().all()
+
+    return [ContentAreaResponse.model_validate(ca) for ca in content_areas]
+
+
+# ========== Caster Reference Endpoints ==========
+
+@router.get("/casters/references", response_model=List[CasterReferenceResponse])
+async def list_caster_references(
+    contentAreaSlugs: Optional[List[str]] = Query(None),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """List caster references, optionally filtered by content areas"""
+    if contentAreaSlugs:
+        casters = await get_casters_by_content_areas(db, contentAreaSlugs)
+    else:
+        casters = await get_all_active_casters(db)
+
+    base_url = "/api/v1"
+    return [build_caster_response(c, base_url) for c in casters]
+
+
+@router.get("/casters/references/{caster_ref_id}/avatar")
+async def get_caster_avatar(
+    caster_ref_id: int,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Stream caster avatar image"""
+    try:
+        avatar_bytes, content_type = await get_caster_avatar_bytes(db, caster_ref_id)
+    except ValueError as e:
+        raise HTTPException(404, str(e))
+
+    return StreamingResponse(
+        BytesIO(avatar_bytes),
+        media_type=content_type,
+        headers={"Cache-Control": "public, max-age=86400"}
+    )
+
+
+@router.get("/casters/references/{caster_ref_id}/voice-sample")
+async def get_caster_voice_sample(
+    caster_ref_id: int,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Stream caster voice sample audio"""
+    try:
+        sample_bytes, content_type = await get_caster_voice_sample_bytes(db, caster_ref_id)
+    except ValueError as e:
+        raise HTTPException(404, str(e))
+
+    return StreamingResponse(
+        BytesIO(sample_bytes),
+        media_type=content_type,
+        headers={"Cache-Control": "public, max-age=86400"}
+    )
+
+
+# ========== Podcast Detail & Update Endpoints ==========
+
 @router.get("/{podcast_id}", response_model=PodcastResponse)
 async def get_podcast(
     podcast_id: int,
@@ -377,80 +453,6 @@ async def publish_podcast(
     await db.refresh(podcast)
 
     return await build_podcast_response(db, podcast)
-
-
-# ========== Content Area Endpoints ==========
-
-@router.get("/content-areas", response_model=List[ContentAreaResponse])
-async def list_content_areas(
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
-):
-    """List all active content areas"""
-    result = await db.execute(
-        select(ContentArea)
-        .where(ContentArea.is_active == True)
-        .order_by(ContentArea.display_order, ContentArea.name)
-    )
-    content_areas = result.scalars().all()
-
-    return [ContentAreaResponse.model_validate(ca) for ca in content_areas]
-
-
-# ========== Caster Reference Endpoints ==========
-
-@router.get("/casters/references", response_model=List[CasterReferenceResponse])
-async def list_caster_references(
-    contentAreaSlugs: Optional[List[str]] = Query(None),
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
-):
-    """List caster references, optionally filtered by content areas"""
-    if contentAreaSlugs:
-        casters = await get_casters_by_content_areas(db, contentAreaSlugs)
-    else:
-        casters = await get_all_active_casters(db)
-
-    base_url = "/api/v1"
-    return [build_caster_response(c, base_url) for c in casters]
-
-
-@router.get("/casters/references/{caster_ref_id}/avatar")
-async def get_caster_avatar(
-    caster_ref_id: int,
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
-):
-    """Stream caster avatar image"""
-    try:
-        avatar_bytes, content_type = await get_caster_avatar_bytes(db, caster_ref_id)
-    except ValueError as e:
-        raise HTTPException(404, str(e))
-
-    return StreamingResponse(
-        BytesIO(avatar_bytes),
-        media_type=content_type,
-        headers={"Cache-Control": "public, max-age=86400"}
-    )
-
-
-@router.get("/casters/references/{caster_ref_id}/voice-sample")
-async def get_caster_voice_sample(
-    caster_ref_id: int,
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
-):
-    """Stream caster voice sample audio"""
-    try:
-        sample_bytes, content_type = await get_caster_voice_sample_bytes(db, caster_ref_id)
-    except ValueError as e:
-        raise HTTPException(404, str(e))
-
-    return StreamingResponse(
-        BytesIO(sample_bytes),
-        media_type=content_type,
-        headers={"Cache-Control": "public, max-age=86400"}
-    )
 
 
 # ========== Helper Functions ==========

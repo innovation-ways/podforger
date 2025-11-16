@@ -10,7 +10,7 @@ Implements full CRUD operations with:
 - Authorization (admin-only)
 """
 
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -82,7 +82,7 @@ async def list_podcasts(
         sort_order=sort_order,
     )
 
-    query = select(Podcast)
+    query = select(Podcast).options(selectinload(Podcast.content_areas))
 
     # Get total count
     count_query = select(func.count()).select_from(query.subquery())
@@ -130,7 +130,9 @@ async def get_podcast(
     """
     logger.info("admin_podcasts_get_request", podcast_id=podcast_id)
 
-    result = await session.execute(select(Podcast).where(Podcast.podcast_id == podcast_id))
+    result = await session.execute(
+        select(Podcast).options(selectinload(Podcast.content_areas)).where(Podcast.podcast_id == podcast_id)
+    )
     podcast = result.scalar_one_or_none()
 
     if not podcast:
@@ -442,7 +444,7 @@ async def delete_podcast(
 
     try:
         # Soft delete (set archived_at)
-        podcast.archived_at = datetime.now(UTC)
+        podcast.archived_at = datetime.now(timezone.utc)
 
         # Delete scheduled tasks
         await session.execute(
@@ -651,7 +653,7 @@ async def bulk_delete_podcasts(
         result = await session.execute(
             update(Podcast)
             .where(Podcast.podcast_id.in_(podcast_ids))
-            .values(archived_at=datetime.now(UTC))
+            .values(archived_at=datetime.now(timezone.utc))
         )
 
         # Delete scheduled tasks

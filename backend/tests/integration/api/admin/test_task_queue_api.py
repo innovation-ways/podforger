@@ -87,7 +87,8 @@ class TestSecurityValidation:
         task = TaskQueue(
             task_type="test_task",
             status="pending",
-            priority=1
+            priority=1,
+            task_payload={}
         )
         session.add(task)
         await session.commit()
@@ -115,7 +116,8 @@ class TestTaskQueueListEndpoint:
             task = TaskQueue(
                 task_type="episode_generation",
                 status="pending",
-                priority=i
+                priority=i,
+                task_payload={}
             )
             session.add(task)
         await session.commit()
@@ -135,7 +137,8 @@ class TestTaskQueueListEndpoint:
             task = TaskQueue(
                 task_type="test_task",
                 status=status,
-                priority=1
+                priority=1,
+                task_payload={}
             )
             session.add(task)
         await session.commit()
@@ -157,7 +160,8 @@ class TestTaskQueueGetEndpoint:
         task = TaskQueue(
             task_type="rss_fetch",
             status="completed",
-            priority=5
+            priority=5,
+            task_payload={}
         )
         session.add(task)
         await session.commit()
@@ -167,7 +171,7 @@ class TestTaskQueueGetEndpoint:
 
         assert response.status_code == 200
         data = response.json()
-        assert data["task_id"] == task.task_id
+        assert data["id"] == task.task_id
 
     async def test_get_task_not_found(self, client_admin: AsyncClient):
         """Should return 404 for non-existent task."""
@@ -184,7 +188,8 @@ class TestTaskQueueCancelEndpoint:
         task = TaskQueue(
             task_type="classification",
             status="pending",
-            priority=1
+            priority=1,
+            task_payload={}
         )
         session.add(task)
         await session.commit()
@@ -205,7 +210,8 @@ class TestTaskQueueCancelEndpoint:
         task = TaskQueue(
             task_type="test_task",
             status="completed",
-            priority=1
+            priority=1,
+            task_payload={}
         )
         session.add(task)
         await session.commit()
@@ -228,7 +234,8 @@ class TestTaskQueueRetryEndpoint:
             task_type="episode_generation",
             status="failed",
             priority=1,
-            error_message="Test error"
+            error_message="Test error",
+            task_payload={}
         )
         session.add(task)
         await session.commit()
@@ -249,7 +256,8 @@ class TestTaskQueueRetryEndpoint:
         task = TaskQueue(
             task_type="test_task",
             status="completed",
-            priority=1
+            priority=1,
+            task_payload={}
         )
         session.add(task)
         await session.commit()
@@ -281,7 +289,7 @@ class TestScheduledTasksCreateEndpoint:
 
         assert response.status_code == 201
         data = response.json()
-        assert "schedule_id" in data
+        assert "id" in data
         assert data["task_type"] == "rss_fetch"
 
     async def test_create_scheduled_task_invalid_cron(self, client_admin: AsyncClient):
@@ -343,7 +351,7 @@ class TestScheduledTasksCRUDEndpoints:
 
         assert response.status_code == 200
         data = response.json()
-        assert data["schedule_id"] == task.schedule_id
+        assert data["id"] == task.schedule_id
 
     async def test_update_scheduled_task(self, client_admin: AsyncClient, session: AsyncSession):
         """Should update scheduled task."""

@@ -55,6 +55,7 @@ export default function CreatePodcastPage() {
     episodeFrequency: 'manual',
 
     // Step 3: Casters
+    hostCasterId: undefined,
     guestCasterIds: [],
 
     // Step 4: Content Areas

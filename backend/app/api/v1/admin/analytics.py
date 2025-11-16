@@ -13,7 +13,7 @@ All endpoints require admin authentication.
 import csv
 import io
 import time
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
 import structlog
@@ -106,7 +106,7 @@ def get_date_range(
     Returns:
         Tuple of (start_datetime, end_datetime)
     """
-    now = datetime.now()
+    now = datetime.now(timezone.utc)
     end_dt = now
 
     if date_range == DateRangeFilter.TODAY:
@@ -504,7 +504,7 @@ async def get_rss_health(
         start_dt, end_dt = get_date_range(date_range, start_date, end_date)
 
         # Define stale threshold (48 hours)
-        stale_threshold = datetime.now() - timedelta(hours=48)
+        stale_threshold = datetime.now(timezone.utc) - timedelta(hours=48)
 
         # Get all RSS sources
         query_start = time.time()
@@ -676,7 +676,7 @@ async def get_user_activity(
         # Get date range
         start_dt, end_dt = get_date_range(date_range, start_date, end_date)
 
-        now = datetime.now()
+        now = datetime.now(timezone.utc)
 
         # Get total users
         query_start = time.time()

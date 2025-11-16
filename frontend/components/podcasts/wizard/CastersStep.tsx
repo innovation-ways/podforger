@@ -4,11 +4,13 @@
 
 'use client';
 
+import { useEffect } from 'react';
 import { Label } from '@/components/ui/label';
 import { RadioGroup } from '@/components/ui/radio-group';
 import { CasterCard } from './CasterCard';
-import { useCasters } from '@/lib/hooks/useCasters';
+import { castersApi } from '@/lib/api/wizard-api';
 import { Loader2 } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
 
 interface CastersStepProps {
   data: {
@@ -20,10 +22,14 @@ interface CastersStepProps {
 }
 
 export function CastersStep({ data, onChange, errors }: CastersStepProps) {
-  const { data: casters, isLoading, error } = useCasters();
+  // Fetch caster references from wizard API
+  const { data: castersResponse, isLoading, error } = useQuery({
+    queryKey: ['wizard-casters'],
+    queryFn: () => castersApi.listReferences(),
+  });
 
-  // Handle response object or direct array
-  const casterItems = (casters as any)?.items || casters || [];
+  // Extract casters array from response
+  const casterItems = castersResponse?.casters || [];
 
   const handleHostSelect = (casterId: number) => {
     onChange('hostCasterId', casterId);
@@ -85,11 +91,16 @@ export function CastersStep({ data, onChange, errors }: CastersStepProps) {
         >
           {casterItems.map((caster: any) => (
             <CasterCard
-              key={caster.casterId}
-              caster={caster}
+              key={caster.casterRefId}
+              caster={{
+                ...caster,
+                casterId: caster.casterRefId, // Map casterRefId to casterId for CasterCard
+                casterName: caster.casterName,
+                casterBio: caster.casterBio,
+              }}
               mode="host"
-              selected={data.hostCasterId === caster.casterId}
-              onSelect={() => handleHostSelect(caster.casterId)}
+              selected={data.hostCasterId === caster.casterRefId}
+              onSelect={() => handleHostSelect(caster.casterRefId)}
             />
           ))}
         </RadioGroup>
@@ -113,18 +124,23 @@ export function CastersStep({ data, onChange, errors }: CastersStepProps) {
         </p>
         <div className="space-y-3" data-testid="guest-caster-selection">
           {casterItems.map((caster: any) => {
-            const isHost = data.hostCasterId === caster.casterId;
-            const isSelected = data.guestCasterIds.includes(caster.casterId);
+            const isHost = data.hostCasterId === caster.casterRefId;
+            const isSelected = data.guestCasterIds.includes(caster.casterRefId);
             const isDisabled = isHost || (!isSelected && maxGuestsReached);
 
             return (
               <CasterCard
-                key={caster.casterId}
-                caster={caster}
+                key={caster.casterRefId}
+                caster={{
+                  ...caster,
+                  casterId: caster.casterRefId, // Map casterRefId to casterId for CasterCard
+                  casterName: caster.casterName,
+                  casterBio: caster.casterBio,
+                }}
                 mode="guest"
                 selected={isSelected}
                 disabled={isDisabled}
-                onSelect={() => handleGuestToggle(caster.casterId)}
+                onSelect={() => handleGuestToggle(caster.casterRefId)}
               />
             );
           })}

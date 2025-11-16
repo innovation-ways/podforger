@@ -73,6 +73,10 @@ class PromptInjectionValidator:
         # Remove any XML/HTML-like tags
         sanitized = re.sub(r"<[^>]+>", "", sanitized)
 
+        # Remove javascript: protocol handlers and other XSS vectors
+        sanitized = re.sub(r"javascript:", "", sanitized, flags=re.IGNORECASE)
+        sanitized = re.sub(r"on\w+\s*=", "", sanitized, flags=re.IGNORECASE)  # Remove event handlers like onerror=
+
         # Remove excessive whitespace
         sanitized = re.sub(r"\s+", " ", sanitized)
 

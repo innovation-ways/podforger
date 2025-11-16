@@ -6,7 +6,7 @@
 
 'use client';
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { PodcastCreationWizard } from '@/components/wizard/PodcastCreationWizard';
 import { useWizard } from '@/lib/hooks/useWizard';
@@ -26,11 +26,21 @@ export default function CreatePodcastPage() {
   const wizardData = usePodcastWizardData({
     autoFetch: true,
     languageCode: wizard.formData.language,
-    contentAreaSlugs: wizard.formData.contentAreaIds.map(
-      (id) =>
-        wizardData.contentAreas.find((ca) => ca.id === id)?.slug || ''
-    ).filter(Boolean),
+    // Don't pass contentAreaSlugs here - will fetch after content areas load
   });
+
+  // Fetch casters when content areas are selected
+  useEffect(() => {
+    if (wizard.formData.contentAreaIds.length > 0 && wizardData.contentAreas.length > 0) {
+      const slugs = wizard.formData.contentAreaIds
+        .map((id) => wizardData.contentAreas.find((ca) => ca.id === id)?.slug)
+        .filter((slug): slug is string => Boolean(slug));
+
+      if (slugs.length > 0) {
+        wizardData.refetchCasters({ contentAreaSlugs: slugs });
+      }
+    }
+  }, [wizard.formData.contentAreaIds, wizardData.contentAreas, wizardData]);
 
   // Podcast creation
   const creation = usePodcastCreation();

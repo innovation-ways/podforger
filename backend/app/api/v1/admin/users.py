@@ -169,11 +169,18 @@ async def create_user(
     # Hash password
     hashed_password = pwd_context.hash(data.get("password", "changeme123"))
 
+    # Parse name into first_name and last_name
+    name = data.get("name", "")
+    name_parts = name.split(" ", 1) if name else []
+    first_name = name_parts[0] if len(name_parts) > 0 else None
+    last_name = name_parts[1] if len(name_parts) > 1 else None
+
     # Create user
     user = User(
         email=data["email"],
         hashed_password=hashed_password,
-        full_name=data.get("name", ""),
+        first_name=first_name,
+        last_name=last_name,
         role=data.get("role", "user"),
         is_active=data.get("status", "active") == "active",
         is_verified=True,  # Admin-created users are pre-verified
@@ -222,7 +229,10 @@ async def update_user(
     if "email" in data:
         user.email = data["email"]
     if "name" in data:
-        user.full_name = data["name"]
+        # Parse name into first_name and last_name
+        name_parts = data["name"].split(" ", 1) if data["name"] else []
+        user.first_name = name_parts[0] if len(name_parts) > 0 else None
+        user.last_name = name_parts[1] if len(name_parts) > 1 else None
     if "role" in data:
         user.role = data["role"]
     if "status" in data:
@@ -297,7 +307,7 @@ async def delete_many_users(
 
     # Get users to delete
     result = await session.execute(
-        select(User).where(User.user_id.in_(user_ids_to_delete))
+        select(User).where(User.id.in_(user_ids_to_delete))
     )
     users_to_delete = result.scalars().all()
 
@@ -328,7 +338,7 @@ async def update_many_users(
     """Update multiple users (bulk update)."""
     # Get users to update
     result = await session.execute(
-        select(User).where(User.user_id.in_(ids))
+        select(User).where(User.id.in_(ids))
     )
     users_to_update = result.scalars().all()
 

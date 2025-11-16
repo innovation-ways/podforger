@@ -308,7 +308,7 @@ async def list_episodes(
             items.append(item)
 
         return {
-            "items": items,
+            "data": items,
             "total": total,
         }
     finally:
@@ -665,11 +665,12 @@ async def retry_episode(
             )
 
         old_state = episode.status
-        old_error = episode.error_message
+        # Note: error_message field doesn't exist on Episode model
+        old_error = None
 
         # Reset to pending
         episode.status = "pending"
-        episode.error_message = None  # Clear error message
+        # episode.error_message = None  # Field doesn't exist on Episode model
         episode.updated_at = datetime.utcnow()
 
         # Audit log
