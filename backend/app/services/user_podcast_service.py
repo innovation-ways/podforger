@@ -232,7 +232,7 @@ class UserPodcastService:
 
         # Get all collaborators
         query = (
-            select(UserPodcast, User.username)
+            select(UserPodcast, User.email)
             .join(User, UserPodcast.user_id == User.user_id)
             .where(UserPodcast.podcast_id == podcast_id)
         )
@@ -242,10 +242,10 @@ class UserPodcastService:
         return [
             {
                 "user_id": user_podcast.user_id,
-                "username": username,
+                "email": email,
                 "role": user_podcast.role,
             }
-            for user_podcast, username in rows
+            for user_podcast, email in rows
         ]
 
     async def update_collaborator_role(
@@ -317,9 +317,9 @@ class UserPodcastService:
 
         # Get last episode date
         last_episode_query = (
-            select(Episode.date)
+            select(Episode.created_date)
             .where(Episode.podcast_id == podcast_id)
-            .order_by(Episode.date.desc())
+            .order_by(Episode.created_date.desc())
             .limit(1)
         )
         last_episode_result = await self.session.execute(last_episode_query)
@@ -374,11 +374,11 @@ class UserPodcastService:
 
         # Get recent episodes
         recent_query = (
-            select(Episode.episode_id, Episode.title, Episode.date, Podcast.title)
+            select(Episode.episode_id, Episode.title, Episode.created_date, Podcast.title)
             .join(Podcast, Episode.podcast_id == Podcast.podcast_id)
             .join(UserPodcast, Podcast.podcast_id == UserPodcast.podcast_id)
             .where(UserPodcast.user_id == user_id)
-            .order_by(Episode.date.desc())
+            .order_by(Episode.created_date.desc())
             .limit(5)
         )
         recent_result = await self.session.execute(recent_query)
@@ -386,10 +386,10 @@ class UserPodcastService:
             {
                 "episode_id": ep_id,
                 "title": ep_title,
-                "date": ep_date,
+                "created_date": ep_created_date,
                 "podcast_title": pod_title,
             }
-            for ep_id, ep_title, ep_date, pod_title in recent_result.all()
+            for ep_id, ep_title, ep_created_date, pod_title in recent_result.all()
         ]
 
         return {

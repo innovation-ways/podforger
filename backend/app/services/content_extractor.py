@@ -120,7 +120,7 @@ class ContentExtractor:
                     shortfall=self.target_word_count - word_count,
                 )
 
-            # Validate minimum content length
+            # Validate minimum content length (log warning but still return)
             if len(text) < self.min_content_length:
                 logger.warning(
                     "content_below_minimum_length",
@@ -128,7 +128,6 @@ class ContentExtractor:
                     content_length=len(text),
                     min_content_length=self.min_content_length,
                 )
-                return None
 
             logger.info(
                 "content_extracted",

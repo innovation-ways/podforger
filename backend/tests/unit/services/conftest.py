@@ -1,14 +1,10 @@
 """
-Local conftest for TTS provider unit tests.
+Local conftest for unit tests - minimal fixtures without database dependencies.
 
-This provides minimal fixtures for testing TTS providers in isolation,
-without requiring full database setup.
+Unit tests use mocks, so no real database or complex setup required.
 """
 
 import pytest
-import sys
-from pathlib import Path
 
-# Add backend directory to Python path so we can import app modules
-backend_dir = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(backend_dir))
+# This file intentionally left minimal - unit tests use mocks
+# and don't require database setup from parent conftest
