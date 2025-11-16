@@ -1,35 +1,10 @@
 """
-Conftest for services unit tests.
+Local conftest for unit tests - minimal fixtures without database dependencies.
 
-Minimal setup for unit tests - no database required.
+Unit tests use mocks, so no real database or complex setup required.
 """
 
 import pytest
-from unittest.mock import AsyncMock, MagicMock
-from datetime import datetime
 
-
-# ============================================================================
-# Mock Database Session
-# ============================================================================
-
-@pytest.fixture
-def mock_db_session():
-    """Mock database session for unit tests."""
-    session = AsyncMock()
-    session.add = MagicMock()
-    session.delete = AsyncMock()
-    session.commit = AsyncMock()
-    session.rollback = AsyncMock()
-    session.refresh = AsyncMock()
-    session.execute = AsyncMock()
-    session.flush = AsyncMock()
-    session.close = AsyncMock()
-    return session
-
-
-# ============================================================================
-# Pytest Markers
-# ============================================================================
-
-pytestmark = pytest.mark.unit
+# This file intentionally left minimal - unit tests use mocks
+# and don't require database setup from parent conftest

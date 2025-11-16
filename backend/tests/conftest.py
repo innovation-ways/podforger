@@ -691,6 +691,7 @@ async def sample_topic(session: AsyncSession, sample_podcast):
 @pytest.fixture(autouse=True)
 def clear_task_registry():
     """Clear task registry before each test to avoid registration conflicts."""
+    clear_registry = None
     try:
         from app.tasks.registry import clear_registry
 
@@ -700,13 +701,11 @@ def clear_task_registry():
         yield
 
         # Clear after test
-        clear_registry()
+        if clear_registry:
+            clear_registry()
     except ImportError:
         # Registry module not available, skip clearing
         yield
-    finally:
-        # Clear after test
-        clear_registry()
 
 
 # Admin API Testing Fixtures (DD-F009)
