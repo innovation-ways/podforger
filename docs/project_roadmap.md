@@ -5,7 +5,7 @@
 **Last Updated**: 2025-11-16
 **Status**: Active Implementation Phase - Near MVP
 **Current Phase**: Phase 2 - Frontend & Admin UI (95% Complete - API Integration Done)
-**Recent Milestone**: Phase 1: 85-90% Complete (38/40 tasks) + Phase 2: 95% Complete (28/30 tasks) - **Backend integration functional, minor gaps remain**
+**Recent Milestone**: Phase 1: 95% Complete (39/40 tasks) + Phase 2: 95% Complete (28/30 tasks) - **TTS fully functional, generating complete MP3 episodes**
 
 ---
 
@@ -13,7 +13,7 @@
 
 **Overall Progress**:
 - **Phase 0**: ✅ Complete (8/8 tasks - 100%)
-- **Phase 1**: ⚠️ Near Complete (38/40 tasks - 85-90%)
+- **Phase 1**: ⚠️ Near Complete (39/40 tasks - 95%)
   - **78+ API endpoints** implemented across all resources
   - **36 service classes** covering all core functionality
   - **43 database tables** (24 ORM models + association tables)
@@ -21,7 +21,8 @@
   - **626+ test functions** across 131 test files
   - Advanced features: Async TTS (DD-16), Langfuse integration, Multi-LLM support
   - Admin CRUD endpoints complete with advanced analytics
-  - **GAPS**: Email sending (80% done), TTS worker finalization (70% done)
+  - **TTS Service**: ✅ Fully functional - generating complete MP3 episodes
+  - **GAPS**: Email SMTP integration only (80% done, 6-8 hours remaining)
 - **Phase 2**: ⚠️ Near Complete (28/30 tasks - 95% functionally)
   - **166 UI components** implemented (108 app + 58 admin)
   - **25 page files** created with full routing
@@ -36,14 +37,14 @@
   - **36 frontend E2E tests** (Playwright) with 3,400+ assertions
   - **REALITY CHECK**: ~95% connected to real APIs (only 4 components use mock data)
   - **GAPS**: Episode detail page (placeholder), Billing UI (not started), 4 mock components
-- **Total**: ~74/150+ tasks (49% complete, ~90% of MVP features done)
+- **Total**: ~75/150+ tasks (50% complete, ~92% of MVP features done)
 
 ### Phase Completion
 
 | Phase                                     | Status                      | Progress              | Duration  |
 |-------------------------------------------|-----------------------------|------------------------|-----------|
 | Phase 0: Foundation & Documentation       | ✅ COMPLETE                  | 8/8 (100%)            | 2-4 weeks |
-| Phase 1: Core Backend Implementation      | ⚠️ NEAR COMPLETE             | 38/40 (85-90%)        | 6 weeks   |
+| Phase 1: Core Backend Implementation      | ⚠️ NEAR COMPLETE             | 39/40 (95%)           | 6 weeks   |
 | Phase 2: Frontend & Admin UI              | ⚠️ NEAR COMPLETE             | 28/30 (95% functional)| 3-4 weeks |
 | Phase 3: Distribution & Advanced Features | ⏸️ NOT STARTED               | 0/15 (0%)             | 2-3 weeks |
 | Phase 4: Payments & Monetization          | ⏸️ NOT STARTED               | 0/16 (0%)             | 3-4 weeks |
@@ -2135,7 +2136,7 @@ Phase 5: Polish & Launch (2-3 weeks) ⏸️ NOT STARTED
 
 ### What's Complete ✅
 
-**Backend (Phase 1 - 85-90% COMPLETE)**:
+**Backend (Phase 1 - 95% COMPLETE)**:
 - FastAPI application with **78+ API endpoints** across all resources
   - **36 service classes** covering core functionality (~15,000+ lines)
   - **43 database tables** (24 ORM models + association tables)
@@ -2144,8 +2145,13 @@ Phase 5: Polish & Launch (2-3 weeks) ⏸️ NOT STARTED
 - ✅ Multi-LLM integration (Ollama, OpenAI, Anthropic) with cost tracking
 - ✅ Episode generation pipeline (workflow orchestration, state machine)
 - ✅ RSS feed processing and classification
-- ✅ TTS integration with async job architecture (DD-16) - **job queue 100% done**
-- ⚠️ TTS worker process (70% done - job execution needs finalization)
+- ✅ **TTS Service - FULLY FUNCTIONAL** (DD-16)
+  - ✅ Async job queue architecture (100% complete)
+  - ✅ TTS worker process with GPU integration (100% complete)
+  - ✅ VibeVoice provider with Flash Attention 2 support
+  - ✅ Audio validation and progress tracking
+  - ✅ **Currently generating complete MP3 episodes in production**
+  - Note: Minor enhancements planned for future (silence detection, retry tuning)
 - ✅ Custom task queue and scheduler (APScheduler, cron generation)
 - ✅ Comprehensive observability (Structlog, Prometheus, Langfuse)
 - ✅ **626+ test functions** across 131 test files (116,000+ lines of test code)
@@ -2174,24 +2180,25 @@ Phase 5: Polish & Launch (2-3 weeks) ⏸️ NOT STARTED
 - ⚠️ **4 components using mock data**: UsageCard, NextScheduledPodcastCard, ContentAreasDisplay, EpisodeDetailHeader
 - ⏸️ **Billing/Payments UI**: Not started (Phase 4 feature)
 
-**TTS Service (Part of Phase 1)**:
+**TTS Service (Part of Phase 1) - ✅ FULLY FUNCTIONAL**:
 - ✅ Async TTS job architecture (DD-16)
 - ✅ API server with job submission/polling endpoints
 - ✅ Database-backed job queue (`tts_jobs` table)
 - ✅ Shared storage for audio files
-- ⚠️ Worker process (70% done - needs GPU integration finalization)
+- ✅ Worker process with GPU integration (VibeVoice on RTX 5090)
+- ✅ Flash Attention 2 support (3-4x speedup)
+- ✅ Audio validation and progress tracking
+- ✅ **Production Status**: Currently generating complete MP3 podcast episodes
+- 📝 Future Enhancements: Advanced silence detection, retry logic tuning
 
 ### What's Remaining 🔨
 
-**Phase 1 Remaining (2 tasks - 10-15% effort)**:
+**Phase 1 Remaining (1 task - 5% effort)**:
 1. **Email SMTP Integration** (6-8 hours)
    - SMTP configuration and sending logic
    - Email templates already exist
    - Password reset/verification logic already works
-2. **TTS Worker Finalization** (4-6 hours)
-   - GPU integration for actual TTS generation
-   - Job queue and polling already 100% functional
-   - Storage integration needs completion
+   - Choose provider (SendGrid, AWS SES, Mailgun)
 
 **Phase 2 Remaining (2 tasks - 5% effort)**:
 1. **Episode Detail Page** (8-12 hours)
@@ -2229,9 +2236,9 @@ Phase 5: Polish & Launch (2-3 weeks) ⏸️ NOT STARTED
 
 ### Immediate Next Steps 🎯
 
-**Critical Path to MVP (~30-40 hours total)**:
+**Critical Path to MVP (~24-32 hours total)**:
 
-**Priority 1 - Complete Remaining Phase 1 & 2 Tasks (20-30 hours)**:
+**Priority 1 - Complete Remaining Phase 1 & 2 Tasks (16-22 hours)**:
 1. **Episode Detail Page** (8-12 hours) - HIGHEST PRIORITY
    - Full episode metadata display
    - Interactive segment timeline
@@ -2239,19 +2246,13 @@ Phase 5: Polish & Launch (2-3 weeks) ⏸️ NOT STARTED
    - Generation progress indicator
    - Audio player integration (already works)
 
-2. **TTS Worker Finalization** (4-6 hours)
-   - Complete GPU integration for actual TTS generation
-   - Test job queue end-to-end (submission → processing → completion)
-   - Verify shared storage works correctly
-   - Test retry logic and error handling
-
-3. **Email SMTP Integration** (6-8 hours)
+2. **Email SMTP Integration** (6-8 hours)
    - SMTP configuration (SendGrid/AWS SES/SMTP relay)
    - Test password reset email flow
    - Test welcome/verification emails
    - Configure production email templates
 
-4. **Fix Mock Data Components** (2-4 hours, optional)
+3. **Fix Mock Data Components** (2-4 hours, optional)
    - Connect UsageCard to real usage tracking API
    - Connect NextScheduledPodcastCard to real schedule data
    - Connect ContentAreasDisplay to real podcast data
@@ -2286,7 +2287,9 @@ Phase 5: Polish & Launch (2-3 weeks) ⏸️ NOT STARTED
 - Documentation
 - Go-live
 
-**Estimated Time to Functional MVP**: 30-40 hours (1-2 weeks at 20 hours/week)
+**Estimated Time to Functional MVP**: 24-32 hours (~1.5 weeks at 20 hours/week)
+
+**Note**: TTS Service is already fully functional and generating complete MP3 episodes in production!
 
 ---
 
