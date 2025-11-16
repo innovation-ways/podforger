@@ -100,7 +100,7 @@ export function EpisodeDetailHeader({ episode }: EpisodeDetailHeaderProps) {
 
         {/* Share Button */}
         <ShareButton
-          title={episode.title}
+          title={(episode as any).title || undefined}
           url={typeof window !== 'undefined' ? window.location.href : ''}
         />
 

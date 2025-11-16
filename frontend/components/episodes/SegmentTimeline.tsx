@@ -29,7 +29,7 @@ export function SegmentTimeline({ segments }: SegmentTimelineProps) {
 
   // Calculate total duration for proportional sizing
   const totalDuration = segments.reduce(
-    (sum, seg) => sum + (seg.duration_seconds || 0),
+    (sum, seg) => sum + (seg.durationSeconds || 0),
     0
   );
 
@@ -50,18 +50,18 @@ export function SegmentTimeline({ segments }: SegmentTimelineProps) {
                 data-testid="segment-block"
                 onClick={() => setSelectedSegment(segment)}
                 className={`
-                  ${segmentColors[segment.segmentType] || 'bg-gray-500'}
+                  ${segmentColors[segment.segmentType!] || 'bg-gray-500'}
                   hover:opacity-80 transition-opacity
                   cursor-pointer
                   relative
                   group
                 `}
                 style={{ width: `${widthPercent}%` }}
-                title={formatSegmentType(segment.segmentType)}
+                title={formatSegmentType(segment.segmentType!)}
               >
                 {/* Tooltip on hover */}
                 <span className="absolute top-full left-1/2 -translate-x-1/2 mt-2 px-2 py-1 bg-black text-white text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none z-10">
-                  {formatSegmentType(segment.segmentType)}
+                  {formatSegmentType(segment.segmentType!)}
                 </span>
               </button>
             );
@@ -78,12 +78,12 @@ export function SegmentTimeline({ segments }: SegmentTimelineProps) {
             >
               <div
                 className={`w-3 h-3 rounded-full ${
-                  segmentColors[segment.segmentType] || 'bg-gray-500'
+                  segmentColors[segment.segmentType!] || 'bg-gray-500'
                 }`}
               />
               <div className="flex-1 min-w-0">
                 <p className="font-medium text-sm truncate">
-                  {formatSegmentType(segment.segmentType)}
+                  {formatSegmentType(segment.segmentType!)}
                 </p>
                 <p className="text-xs text-muted-foreground">
                   {segment.durationSeconds

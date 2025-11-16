@@ -173,9 +173,9 @@ class UserProfileService:
             total_episodes = 0
             total_listening_time_minutes = 0
 
-        # Get last active date (most recent podcast update)
+        # Get last active date (most recent podcast creation)
         if podcast_ids:
-            last_active_query = select(func.max(Podcast.updated_date)).where(
+            last_active_query = select(func.max(Podcast.created_date)).where(
                 Podcast.podcast_id.in_(podcast_ids)
             )
             last_active_result = await self.session.execute(last_active_query)

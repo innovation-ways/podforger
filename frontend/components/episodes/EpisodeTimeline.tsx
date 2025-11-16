@@ -23,7 +23,7 @@ export function EpisodeTimeline({ segments }: EpisodeTimelineProps) {
 
   // Calculate total duration
   const totalDuration = segments.reduce(
-    (sum, seg) => sum + (seg.duration_seconds || 0),
+    (sum, seg) => sum + (seg.durationSeconds || 0),
     0
   );
 
@@ -36,7 +36,7 @@ export function EpisodeTimeline({ segments }: EpisodeTimelineProps) {
   };
 
   const hoveredSegment = segments.find(
-    (s) => s.episode_segment_id === hoveredSegmentId
+    (s) => s.segmentId === hoveredSegmentId
   );
 
   return (
@@ -60,14 +60,14 @@ export function EpisodeTimeline({ segments }: EpisodeTimelineProps) {
             return (
               <SegmentBlock
                 key={segment.segmentId}
-                segmentId={segment.segmentId}
-                segmentType={segment.segmentType}
+                segmentId={segment.segmentId!}
+                segmentType={segment.segmentType!}
                 widthPercent={widthPercent}
                 isHovered={hoveredSegmentId === segment.segmentId}
                 isPlaying={playingSegmentId === segment.segmentId}
-                onHover={() => setHoveredSegmentId(segment.segmentId)}
+                onHover={() => setHoveredSegmentId(segment.segmentId!)}
                 onLeave={() => setHoveredSegmentId(null)}
-                onPlay={() => handlePlaySegment(segment.segmentId)}
+                onPlay={() => handlePlaySegment(segment.segmentId!)}
               />
             );
           })
@@ -79,8 +79,8 @@ export function EpisodeTimeline({ segments }: EpisodeTimelineProps) {
         {hoveredSegment && (
           <SegmentMiniPlayer
             segment={hoveredSegment}
-            isPlaying={playingSegmentId === hoveredSegment.episode_segment_id}
-            onPlay={() => handlePlaySegment(hoveredSegment.episode_segment_id)}
+            isPlaying={playingSegmentId === hoveredSegment.segmentId}
+            onPlay={() => handlePlaySegment(hoveredSegment.segmentId!)}
             onPause={handlePauseSegment}
           />
         )}

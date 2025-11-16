@@ -24,10 +24,12 @@ interface SegmentDetailsModalProps {
 }
 
 export function SegmentDetailsModal({
-  segment,
+  segment: segmentProp,
   isOpen,
   onClose,
 }: SegmentDetailsModalProps) {
+  const segment = segmentProp as any;
+
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent
@@ -35,17 +37,17 @@ export function SegmentDetailsModal({
         className="max-w-2xl max-h-[80vh] overflow-y-auto"
       >
         <DialogHeader>
-          <DialogTitle>{formatSegmentType(segment.segmentType)}</DialogTitle>
+          <DialogTitle>{formatSegmentType(segmentProp.segmentType!)}</DialogTitle>
           <DialogDescription>
-            {segment.durationSeconds
-              ? `Duration: ${formatDuration(segment.durationSeconds)}`
+            {segmentProp.durationSeconds
+              ? `Duration: ${formatDuration(segmentProp.durationSeconds)}`
               : 'Duration: N/A'}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-6">
           {/* Casters Section */}
-          {segment.casters.length > 0 && (
+          {segment.casters?.length > 0 && (
             <div>
               <h4 className="font-semibold mb-3">Casters</h4>
               <div className="flex flex-wrap gap-3">

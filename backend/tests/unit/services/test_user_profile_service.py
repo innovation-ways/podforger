@@ -41,7 +41,7 @@ def sample_user():
         timezone="UTC",
         country="US",
         preferred_language="en",
-        has_avatar=False,
+        avatar_data=None,  # has_avatar is computed from this
         avatar_updated_date=None,
         created_date=datetime(2024, 1, 1),
         last_login=datetime(2024, 1, 15),

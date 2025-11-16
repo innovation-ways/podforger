@@ -72,13 +72,13 @@ class LocalAudioStorageService:
         if key.startswith("/"):
             raise ValueError(f"Invalid object key (absolute path not allowed): {key}")
 
+        # Ensure key is not empty (check this before regex to give more specific error)
+        if not key.strip():
+            raise ValueError("Object key cannot be empty")
+
         # Validate characters (alphanumeric, dash, underscore, slash, dot)
         if not re.match(r'^[a-zA-Z0-9/_.-]+$', key):
             raise ValueError(f"Invalid characters in object key: {key}")
-
-        # Ensure key is not empty
-        if not key.strip():
-            raise ValueError("Object key cannot be empty")
 
     async def upload_audio(
         self,

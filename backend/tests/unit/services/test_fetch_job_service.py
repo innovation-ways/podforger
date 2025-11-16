@@ -17,7 +17,7 @@ Tests for RSS fetch job execution service including:
 
 import pytest
 from datetime import datetime, timezone
-from unittest.mock import AsyncMock, MagicMock, call
+from unittest.mock import AsyncMock, MagicMock, Mock, call
 from sqlalchemy.exc import IntegrityError
 
 from app.services.fetch_job_service import FetchJobService
@@ -36,6 +36,7 @@ class TestFetchJobService:
         session.rollback = AsyncMock()
         session.refresh = AsyncMock()
         session.execute = AsyncMock()
+        session.execute.return_value = Mock()  # Result methods (scalar, scalars, etc.) are NOT async
         session.flush = AsyncMock()
         return session
 

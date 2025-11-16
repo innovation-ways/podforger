@@ -88,7 +88,7 @@ export function EpisodesList({
             {completedEpisodes.map((episode) => (
               <button
                 key={episode.episodeId}
-                onClick={() => handleEpisodeClick(episode.episodeId)}
+                onClick={() => handleEpisodeClick(episode.episodeId!)}
                 className="w-full text-left p-4 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-purple-300 dark:hover:border-purple-700 hover:shadow-md transition-all"
                 data-testid={`episode-item-${episode.episodeId}`}
               >
@@ -98,7 +98,7 @@ export function EpisodesList({
                       <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
                         Episode {episode.episodeNumber}
                       </span>
-                      <EpisodeStatusBadge status={episode.status} />
+                      <EpisodeStatusBadge status={episode.status! as any} />
                     </div>
                     <h3 className="font-medium text-sm mb-1 truncate text-slate-900 dark:text-white">
                       {episode.title || `Episode ${episode.episodeNumber}`}
@@ -110,7 +110,7 @@ export function EpisodesList({
                       </span>
                       <span className="flex items-center gap-1">
                         <Calendar className="w-3 h-3" />
-                        {new Date(episode.createdDate).toLocaleDateString()}
+                        {new Date(episode.createdDate || Date.now()).toLocaleDateString()}
                       </span>
                     </div>
                   </div>

@@ -80,7 +80,7 @@ export function CasterCardList({
   }
 
   // Filter to active casters only
-  const activeCasters = casters.filter((c) => c.isActive);
+  const activeCasters = casters.filter((c: any) => c.isActive);
 
   return (
     <div className="space-y-3">
@@ -102,7 +102,7 @@ export function CasterCardList({
         className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"
         data-testid="caster-card-list"
       >
-        {activeCasters.map((caster) => (
+        {activeCasters.map((caster: any) => (
           <CasterCard
             key={caster.casterId}
             caster={caster}

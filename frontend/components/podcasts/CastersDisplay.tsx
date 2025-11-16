@@ -82,12 +82,14 @@ export function CastersDisplay({ podcast }: CastersDisplayProps) {
       </CardHeader>
       <CardContent className="space-y-4">
         {/* Host Caster */}
-        <div>
-          <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-            Host
-          </p>
-          <CasterCard casterId={podcast.hostCasterId} isHost={true} />
-        </div>
+        {podcast.hostCasterId && (
+          <div>
+            <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+              Host
+            </p>
+            <CasterCard casterId={podcast.hostCasterId} isHost={true} />
+          </div>
+        )}
 
         {/* Guest Casters */}
         {podcast.guestCasterIds.length > 0 && (

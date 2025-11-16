@@ -45,15 +45,6 @@
      - **Total**: $200-500+ per episode, 5-10 hours of work
    - Automated tools still require manual scripting and recording
 
-### Market Validation Data Points
-
-- **77% of US adults** listen to online audio weekly (Edison Research 2024)
-- **Podcast listener growth**: 42% YoY in niche/long-tail content
-- **Average daily commute**: 54 minutes (US Census 2023)
-- **RSS still alive**: 30M+ daily RSS reader users globally
-- **Newsletter fatigue**: 62% of knowledge workers report email newsletter overload
-
----
 
 ## Target Customer
 

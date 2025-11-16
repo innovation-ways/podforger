@@ -22,11 +22,12 @@ interface SegmentMiniPlayerProps {
 }
 
 export function SegmentMiniPlayer({
-  segment,
+  segment: segmentProp,
   isPlaying,
   onPlay,
   onPause,
 }: SegmentMiniPlayerProps) {
+  const segment = segmentProp as any;
   const audioRef = useRef<HTMLAudioElement>(null);
   const [currentTime, setCurrentTime] = useState(0);
 
