@@ -8,7 +8,7 @@
 import { useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useMockEpisode } from '@/lib/mock-data/episodes';
-import { isEpisodeInProgress } from '@/lib/types/episode';
+import { isEpisodeInProgress, type EpisodeStatus } from '@/lib/types/episode';
 import { EpisodeDetailHeader } from '@/components/episodes/EpisodeDetailHeader';
 import { EpisodeAudioPlayer } from '@/components/episodes/EpisodeAudioPlayer';
 import { EpisodeGenerationProgress } from '@/components/episodes/EpisodeGenerationProgress';
@@ -22,11 +22,12 @@ export default function EpisodeDetailPage() {
   const episodeId = Number(params.episode_id);
 
   // Fetch episode data
-  const { data: episode, isLoading, error, refetch } = useMockEpisode(episodeId);
+  const { data: episodeData, isLoading, error, refetch } = useMockEpisode(episodeId);
+  const episode = episodeData as any;
 
   // Polling for in-progress episodes with Visibility API optimization
   useEffect(() => {
-    if (!episode || !isEpisodeInProgress(episode.status)) {
+    if (!episode || !episode.status || !isEpisodeInProgress(episode.status as EpisodeStatus)) {
       return;
     }
 
@@ -96,7 +97,7 @@ export default function EpisodeDetailPage() {
     );
   }
 
-  const isInProgress = isEpisodeInProgress(episode.status);
+  const isInProgress = episode.status ? isEpisodeInProgress(episode.status as EpisodeStatus) : false;
   const isFailed = episode.status === 'failed';
   const isCompleted = episode.status === 'completed';
 
@@ -106,29 +107,29 @@ export default function EpisodeDetailPage() {
       <EpisodeDetailHeader episode={episode} />
 
       {/* Failed Episode Error Message */}
-      {isFailed && episode.error_message && (
+      {isFailed && (episode as any).error_message && (
         <div className="bg-destructive/10 text-destructive rounded-lg p-6 mb-6">
           <p className="font-semibold mb-2">Episode Generation Failed</p>
-          <p className="text-sm">{episode.error_message}</p>
+          <p className="text-sm">{(episode as any).error_message}</p>
         </div>
       )}
 
       {/* In-Progress Episode: Generation Progress */}
-      {isInProgress && (
-        <EpisodeGenerationProgress status={episode.status} />
+      {isInProgress && episode.status && (
+        <EpisodeGenerationProgress status={episode.status as EpisodeStatus} />
       )}
 
       {/* Completed Episode: Audio Player */}
-      {isCompleted && episode.audio_url && (
+      {isCompleted && (episode as any).audio_url && (
         <EpisodeAudioPlayer
-          audioUrl={episode.audio_url}
-          episodeTitle={episode.title}
-          durationSeconds={episode.duration_seconds}
+          audioUrl={(episode as any).audio_url}
+          episodeTitle={(episode as any).title || ''}
+          durationSeconds={(episode as any).duration_seconds || undefined}
         />
       )}
 
       {/* Segment Timeline (only for completed episodes with segments) */}
-      {isCompleted && episode.segments.length > 0 && (
+      {isCompleted && episode.segments && episode.segments.length > 0 && (
         <div className="mb-8">
           <h2 className="text-2xl font-bold mb-4">Episode Segments</h2>
           <SegmentTimeline segments={episode.segments} />

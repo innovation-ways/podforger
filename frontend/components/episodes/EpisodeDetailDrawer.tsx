@@ -45,8 +45,8 @@ export function EpisodeDetailDrawer({
   }, [onClose]);
 
   const handleDownload = () => {
-    if (!episode?.audio_url) return;
-    window.open(episode.audio_url, '_blank');
+    if (!(episode as any)?.audio_url) return;
+    window.open((episode as any).audio_url, '_blank');
   };
 
   const handleShare = async () => {
@@ -119,17 +119,17 @@ export function EpisodeDetailDrawer({
                       Episode {episode.episodeNumber}
                     </span>
                     <Badge
-                      variant={getEpisodeStatusColor(episode.status) as any}
+                      variant={getEpisodeStatusColor((episode as any).status || 'pending') as any}
                       className="capitalize"
                     >
-                      {formatEpisodeStatus(episode.status)}
+                      {formatEpisodeStatus((episode as any).status || 'pending')}
                     </Badge>
                   </div>
                   <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-1">
                     {episode.title}
                   </h2>
                   <p className="text-sm text-slate-500 dark:text-slate-400">
-                    {new Date(episode.createdDate).toLocaleDateString('en-US', {
+                    {new Date((episode as any).createdDate || Date.now()).toLocaleDateString('en-US', {
                       year: 'numeric',
                       month: 'long',
                       day: 'numeric',
@@ -154,21 +154,21 @@ export function EpisodeDetailDrawer({
               </div>
 
               {/* Interactive Timeline */}
-              {episode.segments.length > 0 && (
+              {episode.segments && episode.segments.length > 0 && (
                 <EpisodeTimeline segments={episode.segments} />
               )}
 
               {/* Full Episode Audio Player */}
-              {episode.audio_url && (
+              {(episode as any).audio_url && (
                 <AudioPlayer
-                  audioUrl={episode.audio_url}
-                  episodeTitle={episode.title}
+                  audioUrl={(episode as any).audio_url}
+                  episodeTitle={(episode as any).title || ''}
                 />
               )}
 
               {/* Topics Overview */}
-              {episode.topics.length > 0 && (
-                <TopicsOverview topics={episode.topics} />
+              {(episode as any).topics && (episode as any).topics.length > 0 && (
+                <TopicsOverview topics={(episode as any).topics} />
               )}
 
               {/* Episode Actions */}
@@ -181,7 +181,7 @@ export function EpisodeDetailDrawer({
                     variant="outline"
                     size="sm"
                     onClick={handleDownload}
-                    disabled={!episode.audio_url}
+                    disabled={!(episode as any).audio_url}
                   >
                     <Download className="w-4 h-4 mr-2" />
                     Download

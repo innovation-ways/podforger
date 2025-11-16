@@ -141,7 +141,7 @@ export default function EpisodesPage() {
       {/* Inline Audio Player */}
       {activeEpisode && activeEpisode.audioFilePath && (
         <InlineAudioPlayer
-          episodeTitle={activeEpisode.title}
+          episodeTitle={activeEpisode.title || ''}
           audioUrl={activeEpisode.audioFilePath}
           onClose={handlePlayerClose}
           isVisible={Boolean(activePlayerEpisodeId)}
@@ -155,7 +155,8 @@ export default function EpisodesPage() {
             key={episode.episodeId}
             episode={episode}
             podcastId={podcastId}
-            onPlayClick={() => handlePlayClick(episode.episodeId)}
+            onPlayClick={() => handlePlayClick(episode.episodeId!)}
+
           />
         ))}
       </div>

@@ -40,7 +40,7 @@ export function EpisodeRow({ episode }: EpisodeRowProps) {
         <div className="w-12 h-12 relative rounded-lg overflow-hidden shrink-0">
           <Image
             src={thumbnailUrl}
-            alt={episode.podcastTitle}
+            alt={episode.podcastTitle || ''}
             fill
             className="object-cover"
           />
@@ -55,7 +55,7 @@ export function EpisodeRow({ episode }: EpisodeRowProps) {
         </div>
 
         {/* Status Badge */}
-        <EpisodeStatusBadge status={episode.displayStatus} color={episode.statusColor} />
+        <EpisodeStatusBadge status={episode.displayStatus || ''} color={episode.statusColor || 'gray'} />
 
         {/* Duration and Play Button */}
         <div className="flex items-center gap-3 shrink-0">

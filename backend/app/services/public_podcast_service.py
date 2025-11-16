@@ -158,10 +158,10 @@ class PublicPodcastService:
 
         # Get last episode date
         last_episode_query = (
-            select(Episode.date)
+            select(Episode.created_date)
             .where(Episode.podcast_id == podcast.podcast_id)
             .where(Episode.status == "completed")
-            .order_by(Episode.date.desc())
+            .order_by(Episode.created_date.desc())
             .limit(1)
         )
         last_episode_result = await self.session.execute(last_episode_query)

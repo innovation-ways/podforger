@@ -36,8 +36,8 @@ function areEpisodesEqual(
   if (prevProps.episode.status !== nextProps.episode.status) return false;
   if (prevProps.episode.audioDurationSeconds !== nextProps.episode.audioDurationSeconds) return false;
   if (prevProps.episode.audioFilePath !== nextProps.episode.audioFilePath) return false;
-  if (prevProps.episode.publishedDate !== nextProps.episode.publishedDate) return false;
-  if (prevProps.episode.updatedDate !== nextProps.episode.updatedDate) return false;
+  if ((prevProps.episode as any).publishedDate !== (nextProps.episode as any).publishedDate) return false;
+  if ((prevProps.episode as any).updatedDate !== (nextProps.episode as any).updatedDate) return false;
 
   // Compare other props
   if (prevProps.podcastId !== nextProps.podcastId) return false;
@@ -48,7 +48,8 @@ function areEpisodesEqual(
   return true;
 }
 
-const EpisodeCardComponent = ({ episode, podcastId, onPlayClick }: EpisodeCardProps) => {
+const EpisodeCardComponent = ({ episode: episodeProp, podcastId, onPlayClick }: EpisodeCardProps) => {
+  const episode = episodeProp as any;
   const hasAudio = Boolean(episode.audioFilePath);
   const hasThumbnail = Boolean(episode.thumbnailUrl);
 

@@ -46,12 +46,17 @@ export default function PodcastEditPage() {
 
         // Step 2: Episode Config
         targetDurationMinutes: podcast.targetDurationMinutes,
-        segmentMix: podcast.segmentMix,
+        segmentMix: podcast.segmentMix ?? {
+          includeIntro: true,
+          includeNews: true,
+          includeTopics: true,
+          includeOutro: true,
+        },
         episodeFrequency: podcast.episodeFrequency,
-        publicationSchedule: podcast.publicationSchedule,
+        publicationSchedule: podcast.publicationSchedule ?? undefined,
 
         // Step 3: Casters
-        hostCasterId: podcast.hostCasterId,
+        hostCasterId: podcast.hostCasterId ?? undefined,
         guestCasterIds: podcast.guestCasterIds,
 
         // Step 4: Content Areas

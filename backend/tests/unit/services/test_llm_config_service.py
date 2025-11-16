@@ -446,7 +446,7 @@ class TestDuplicateDefaultConstraint:
             is_default_for_context=True
         )
 
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none is NOT async
         mock_result.scalar_one_or_none.return_value = existing_default
         mock_db_session.execute.return_value = mock_result
 
@@ -512,7 +512,7 @@ class TestGetLLMConfig:
         service = LLMConfigService(mock_db_session)
         config = llm_config_factory(llm_config_id=42, config_name="Test Config")
 
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none is NOT async
         mock_result.scalar_one_or_none.return_value = config
         mock_db_session.execute.return_value = mock_result
 
@@ -531,7 +531,7 @@ class TestGetLLMConfig:
         # Arrange
         service = LLMConfigService(mock_db_session)
 
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none is NOT async
         mock_result.scalar_one_or_none.return_value = None
         mock_db_session.execute.return_value = mock_result
 
@@ -564,7 +564,7 @@ class TestGetConfigsByContext:
             llm_config_factory(priority=3, config_name="Priority 3"),
         ]
 
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none is NOT async
         mock_result.scalars.return_value.all.return_value = configs
         mock_db_session.execute.return_value = mock_result
 
@@ -590,7 +590,7 @@ class TestGetConfigsByContext:
             llm_config_factory(is_active=True, config_name="Active 2"),
         ]
 
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none is NOT async
         mock_result.scalars.return_value.all.return_value = active_configs
         mock_db_session.execute.return_value = mock_result
 
@@ -607,7 +607,7 @@ class TestGetConfigsByContext:
         # Arrange
         service = LLMConfigService(mock_db_session)
 
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none is NOT async
         mock_result.scalars.return_value.all.return_value = []
         mock_db_session.execute.return_value = mock_result
 
@@ -640,7 +640,7 @@ class TestGetDefaultForContext:
             is_active=True,
         )
 
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none is NOT async
         mock_result.scalar_one_or_none.return_value = default_config
         mock_db_session.execute.return_value = mock_result
 
@@ -658,7 +658,7 @@ class TestGetDefaultForContext:
         # Arrange
         service = LLMConfigService(mock_db_session)
 
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none is NOT async
         mock_result.scalar_one_or_none.return_value = None
         mock_db_session.execute.return_value = mock_result
 
@@ -687,8 +687,8 @@ class TestUpdateLLMConfig:
             config_name="Original Name"
         )
 
-        # Mock get_llm_config
-        mock_result = AsyncMock()
+        # Mock get_llm_config - scalar_one_or_none is NOT async
+        mock_result = Mock()  # NOT AsyncMock
         mock_result.scalar_one_or_none.return_value = config
         mock_db_session.execute.return_value = mock_result
 
@@ -707,7 +707,7 @@ class TestUpdateLLMConfig:
         service = LLMConfigService(mock_db_session)
         config = llm_config_factory(provider_name="openai")
 
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none is NOT async
         mock_result.scalar_one_or_none.return_value = config
         mock_db_session.execute.return_value = mock_result
 
@@ -726,7 +726,7 @@ class TestUpdateLLMConfig:
         service = LLMConfigService(mock_db_session)
         config = llm_config_factory()
 
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none is NOT async
         mock_result.scalar_one_or_none.return_value = config
         mock_db_session.execute.return_value = mock_result
 
@@ -741,7 +741,7 @@ class TestUpdateLLMConfig:
         service = LLMConfigService(mock_db_session)
         config = llm_config_factory(temperature=0.3)
 
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none is NOT async
         mock_result.scalar_one_or_none.return_value = config
         mock_db_session.execute.return_value = mock_result
 
@@ -760,7 +760,7 @@ class TestUpdateLLMConfig:
         service = LLMConfigService(mock_db_session)
         config = llm_config_factory()
 
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none is NOT async
         mock_result.scalar_one_or_none.return_value = config
         mock_db_session.execute.return_value = mock_result
 
@@ -775,7 +775,7 @@ class TestUpdateLLMConfig:
         service = LLMConfigService(mock_db_session)
         config = llm_config_factory(max_tokens=2500)
 
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none is NOT async
         mock_result.scalar_one_or_none.return_value = config
         mock_db_session.execute.return_value = mock_result
 
@@ -794,7 +794,7 @@ class TestUpdateLLMConfig:
         service = LLMConfigService(mock_db_session)
         config = llm_config_factory()
 
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none is NOT async
         mock_result.scalar_one_or_none.return_value = config
         mock_db_session.execute.return_value = mock_result
 
@@ -809,7 +809,7 @@ class TestUpdateLLMConfig:
         service = LLMConfigService(mock_db_session)
         config = llm_config_factory(usage_context="classification")
 
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none is NOT async
         mock_result.scalar_one_or_none.return_value = config
         mock_db_session.execute.return_value = mock_result
 
@@ -828,7 +828,7 @@ class TestUpdateLLMConfig:
         service = LLMConfigService(mock_db_session)
         config = llm_config_factory()
 
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none is NOT async
         mock_result.scalar_one_or_none.return_value = config
         mock_db_session.execute.return_value = mock_result
 
@@ -843,7 +843,7 @@ class TestUpdateLLMConfig:
         service = LLMConfigService(mock_db_session)
         config = llm_config_factory(priority=1)
 
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none is NOT async
         mock_result.scalar_one_or_none.return_value = config
         mock_db_session.execute.return_value = mock_result
 
@@ -862,7 +862,7 @@ class TestUpdateLLMConfig:
         service = LLMConfigService(mock_db_session)
         config = llm_config_factory()
 
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none is NOT async
         mock_result.scalar_one_or_none.return_value = config
         mock_db_session.execute.return_value = mock_result
 
@@ -876,7 +876,7 @@ class TestUpdateLLMConfig:
         # Arrange
         service = LLMConfigService(mock_db_session)
 
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none is NOT async
         mock_result.scalar_one_or_none.return_value = None
         mock_db_session.execute.return_value = mock_result
 
@@ -897,7 +897,7 @@ class TestUpdateLLMConfig:
         )
 
         # Mock get_llm_config
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none is NOT async
         mock_result.scalar_one_or_none.return_value = config
         mock_db_session.execute.return_value = mock_result
 
@@ -928,7 +928,7 @@ class TestUpdateLLMConfig:
             priority=1
         )
 
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none is NOT async
         mock_result.scalar_one_or_none.return_value = config
         mock_db_session.execute.return_value = mock_result
 
@@ -963,7 +963,7 @@ class TestDeleteLLMConfig:
         service = LLMConfigService(mock_db_session)
         config = llm_config_factory(is_active=True)
 
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none is NOT async
         mock_result.scalar_one_or_none.return_value = config
         mock_db_session.execute.return_value = mock_result
 
@@ -981,7 +981,7 @@ class TestDeleteLLMConfig:
         # Arrange
         service = LLMConfigService(mock_db_session)
 
-        mock_result = AsyncMock()
+        mock_result = Mock()  # scalar_one_or_none is NOT async
         mock_result.scalar_one_or_none.return_value = None
         mock_db_session.execute.return_value = mock_result
 
@@ -1007,11 +1007,11 @@ class TestListLLMConfigs:
         configs = [llm_config_factory(config_name=f"Config {i}") for i in range(10)]
 
         # Mock count query
-        mock_count_result = AsyncMock()
+        mock_count_result = Mock()  # scalar is NOT async
         mock_count_result.scalar.return_value = 25
 
         # Mock items query
-        mock_items_result = AsyncMock()
+        mock_items_result = Mock()  # scalars().all() are NOT async
         mock_items_result.scalars.return_value.all.return_value = configs
 
         # Setup execute to return different results based on call order
@@ -1039,10 +1039,10 @@ class TestListLLMConfigs:
             for i in range(3)
         ]
 
-        mock_count_result = AsyncMock()
+        mock_count_result = Mock()  # scalar is NOT async
         mock_count_result.scalar.return_value = 3
 
-        mock_items_result = AsyncMock()
+        mock_items_result = Mock()  # scalars().all() are NOT async
         mock_items_result.scalars.return_value.all.return_value = active_configs
 
         mock_db_session.execute.side_effect = [mock_count_result, mock_items_result]
@@ -1065,10 +1065,10 @@ class TestListLLMConfigs:
             for i in range(2)
         ]
 
-        mock_count_result = AsyncMock()
+        mock_count_result = Mock()  # scalar is NOT async
         mock_count_result.scalar.return_value = 2
 
-        mock_items_result = AsyncMock()
+        mock_items_result = Mock()  # scalars().all() are NOT async
         mock_items_result.scalars.return_value.all.return_value = openai_configs
 
         mock_db_session.execute.side_effect = [mock_count_result, mock_items_result]
@@ -1106,10 +1106,10 @@ class TestListLLMConfigs:
             for i in range(3)
         ]
 
-        mock_count_result = AsyncMock()
+        mock_count_result = Mock()  # scalar is NOT async
         mock_count_result.scalar.return_value = 3
 
-        mock_items_result = AsyncMock()
+        mock_items_result = Mock()  # scalars().all() are NOT async
         mock_items_result.scalars.return_value.all.return_value = classification_configs
 
         mock_db_session.execute.side_effect = [mock_count_result, mock_items_result]
@@ -1146,10 +1146,10 @@ class TestListLLMConfigs:
             )
         ]
 
-        mock_count_result = AsyncMock()
+        mock_count_result = Mock()  # scalar is NOT async
         mock_count_result.scalar.return_value = 1
 
-        mock_items_result = AsyncMock()
+        mock_items_result = Mock()  # scalars().all() are NOT async
         mock_items_result.scalars.return_value.all.return_value = configs
 
         mock_db_session.execute.side_effect = [mock_count_result, mock_items_result]
@@ -1173,10 +1173,10 @@ class TestListLLMConfigs:
         # Arrange
         service = LLMConfigService(mock_db_session)
 
-        mock_count_result = AsyncMock()
+        mock_count_result = Mock()  # scalar is NOT async
         mock_count_result.scalar.return_value = 0
 
-        mock_items_result = AsyncMock()
+        mock_items_result = Mock()  # scalars().all() are NOT async
         mock_items_result.scalars.return_value.all.return_value = []
 
         mock_db_session.execute.side_effect = [mock_count_result, mock_items_result]

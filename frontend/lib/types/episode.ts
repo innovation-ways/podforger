@@ -11,7 +11,8 @@
 // Import Generated Types from Contract
 // ========================================
 
-import type { components } from '@/types/api/episodes.generated';
+import type { components } from '@/src/types/api/episodes.generated';
+import type { components as topicComponents } from '@/src/types/api/topics.generated';
 
 // Main API Types
 export type EpisodeGenerationRequest = components['schemas']['EpisodeGenerationRequest'];
@@ -142,6 +143,11 @@ export interface ResearchSource {
   description: string;
   retrievedAt: string;
 }
+
+/**
+ * Topic response from Topics API
+ */
+export type TopicResponse = topicComponents['schemas']['TopicResponse'];
 
 /**
  * Episode topic with research sources

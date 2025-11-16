@@ -62,6 +62,8 @@ export const TOPIC_ENDPOINTS = {
     `/api/v1/podcasts/${podcastId}/topics/${topicId}`,
   DELETE: (podcastId: number, topicId: number) =>
     `/api/v1/podcasts/${podcastId}/topics/${topicId}`,
+} as const;
+
 /**
  * Articles API endpoints
  */

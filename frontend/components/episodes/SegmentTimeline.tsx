@@ -15,7 +15,7 @@ interface SegmentTimelineProps {
 }
 
 // Color mapping for segment types
-const segmentColors = {
+const segmentColors: Record<string, string> = {
   intro: 'bg-blue-500',
   news: 'bg-green-500',
   main_transition: 'bg-gray-500',

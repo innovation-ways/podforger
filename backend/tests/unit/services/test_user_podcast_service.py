@@ -157,11 +157,11 @@ class TestGetUserPodcasts:
         podcast2 = create_mock_podcast(podcast_id=2, title="Podcast 2")
 
         # Mock count query
-        count_result = AsyncMock()
+        count_result = Mock()  # scalar_one is NOT async
         count_result.scalar_one.return_value = 2
 
         # Mock data query
-        data_result = AsyncMock()
+        data_result = Mock()  # all() is NOT async
         data_result.all.return_value = [
             (podcast1, "owner"),
             (podcast2, "editor"),
@@ -193,10 +193,10 @@ class TestGetUserPodcasts:
         # Arrange
         podcast = create_mock_podcast(podcast_id=1)
 
-        count_result = AsyncMock()
+        count_result = Mock()  # scalar_one is NOT async
         count_result.scalar_one.return_value = 10
 
-        data_result = AsyncMock()
+        data_result = Mock()  # all() is NOT async
         data_result.all.return_value = [(podcast, "owner")]
 
         mock_db_session.execute.side_effect = [count_result, data_result]
@@ -216,10 +216,10 @@ class TestGetUserPodcasts:
     ):
         """Should return empty list when user has no podcasts."""
         # Arrange
-        count_result = AsyncMock()
+        count_result = Mock()  # scalar_one is NOT async
         count_result.scalar_one.return_value = 0
 
-        data_result = AsyncMock()
+        data_result = Mock()  # all() is NOT async
         data_result.all.return_value = []
 
         mock_db_session.execute.side_effect = [count_result, data_result]
@@ -247,7 +247,7 @@ class TestGetUserPodcast:
         # Arrange
         podcast = create_mock_podcast(podcast_id=1, title="My Podcast")
 
-        result_mock = AsyncMock()
+        result_mock = Mock()  # one_or_none and scalar methods are NOT async
         result_mock.one_or_none.return_value = (podcast, "owner")
         mock_db_session.execute.return_value = result_mock
 
@@ -270,7 +270,7 @@ class TestGetUserPodcast:
     ):
         """Should return None when podcast not found or no access."""
         # Arrange
-        result_mock = AsyncMock()
+        result_mock = Mock()  # one_or_none and scalar methods are NOT async
         result_mock.one_or_none.return_value = None
         mock_db_session.execute.return_value = result_mock
 
@@ -300,11 +300,11 @@ class TestSetPodcastPrivacy:
         podcast = create_mock_podcast(podcast_id=1, is_public=False)
 
         # Mock user_podcast query
-        user_podcast_result = AsyncMock()
+        user_podcast_result = Mock()  # scalar_one_or_none is NOT async
         user_podcast_result.scalar_one_or_none.return_value = user_podcast
 
         # Mock podcast query
-        podcast_result = AsyncMock()
+        podcast_result = Mock()  # scalar_one is NOT async
         podcast_result.scalar_one.return_value = podcast
 
         mock_db_session.execute.side_effect = [
@@ -331,7 +331,7 @@ class TestSetPodcastPrivacy:
         # Arrange
         user_podcast = create_mock_user_podcast(role="editor")
 
-        user_podcast_result = AsyncMock()
+        user_podcast_result = Mock()  # scalar_one_or_none is NOT async
         user_podcast_result.scalar_one_or_none.return_value = user_podcast
         mock_db_session.execute.return_value = user_podcast_result
 
@@ -347,7 +347,7 @@ class TestSetPodcastPrivacy:
     ):
         """Should raise error when user has no access."""
         # Arrange
-        user_podcast_result = AsyncMock()
+        user_podcast_result = Mock()  # scalar_one_or_none is NOT async
         user_podcast_result.scalar_one_or_none.return_value = None
         mock_db_session.execute.return_value = user_podcast_result
 
@@ -373,7 +373,7 @@ class TestAddCollaborator:
         # Arrange
         owner_check = create_mock_user_podcast(role="owner")
 
-        owner_result = AsyncMock()
+        owner_result = Mock()  # scalar_one_or_none is NOT async
         owner_result.scalar_one_or_none.return_value = owner_check
         mock_db_session.execute.return_value = owner_result
 
@@ -412,7 +412,7 @@ class TestAddCollaborator:
     ):
         """Should raise error when non-owner tries to add collaborator."""
         # Arrange
-        owner_result = AsyncMock()
+        owner_result = Mock()  # scalar_one_or_none is NOT async
         owner_result.scalar_one_or_none.return_value = None
         mock_db_session.execute.return_value = owner_result
 
@@ -442,10 +442,10 @@ class TestRemoveCollaborator:
         owner_check = create_mock_user_podcast(user_id=1, role="owner")
         collaborator = create_mock_user_podcast(user_id=2, role="editor")
 
-        owner_result = AsyncMock()
+        owner_result = Mock()  # scalar_one_or_none is NOT async
         owner_result.scalar_one_or_none.return_value = owner_check
 
-        collab_result = AsyncMock()
+        collab_result = Mock()  # scalar_one_or_none and all() are NOT async
         collab_result.scalar_one_or_none.return_value = collaborator
 
         mock_db_session.execute.side_effect = [owner_result, collab_result]
@@ -468,10 +468,10 @@ class TestRemoveCollaborator:
         # Arrange
         owner_check = create_mock_user_podcast(role="owner")
 
-        owner_result = AsyncMock()
+        owner_result = Mock()  # scalar_one_or_none is NOT async
         owner_result.scalar_one_or_none.return_value = owner_check
 
-        collab_result = AsyncMock()
+        collab_result = Mock()  # scalar_one_or_none and all() are NOT async
         collab_result.scalar_one_or_none.return_value = None
 
         mock_db_session.execute.side_effect = [owner_result, collab_result]
@@ -491,7 +491,7 @@ class TestRemoveCollaborator:
     ):
         """Should raise error when non-owner tries to remove collaborator."""
         # Arrange
-        owner_result = AsyncMock()
+        owner_result = Mock()  # scalar_one_or_none is NOT async
         owner_result.scalar_one_or_none.return_value = None
         mock_db_session.execute.return_value = owner_result
 
@@ -520,15 +520,15 @@ class TestListCollaborators:
         user_podcast3 = create_mock_user_podcast(user_id=3, role="viewer")
 
         # Mock access check
-        access_result = AsyncMock()
+        access_result = Mock()  # scalar_one_or_none is NOT async
         access_result.scalar_one_or_none.return_value = user_podcast1
 
         # Mock collaborators query
-        collab_result = AsyncMock()
+        collab_result = Mock()  # scalar_one_or_none and all() are NOT async
         collab_result.all.return_value = [
-            (user_podcast1, "owner_user"),
-            (user_podcast2, "editor_user"),
-            (user_podcast3, "viewer_user"),
+            (user_podcast1, "owner@example.com"),
+            (user_podcast2, "editor@example.com"),
+            (user_podcast3, "viewer@example.com"),
         ]
 
         mock_db_session.execute.side_effect = [access_result, collab_result]
@@ -541,7 +541,7 @@ class TestListCollaborators:
         # Assert
         assert len(result) == 3
         assert result[0]["user_id"] == 1
-        assert result[0]["username"] == "owner_user"
+        assert result[0]["email"] == "owner@example.com"
         assert result[0]["role"] == "owner"
 
     @pytest.mark.asyncio
@@ -550,7 +550,7 @@ class TestListCollaborators:
     ):
         """Should raise error when user has no access."""
         # Arrange
-        access_result = AsyncMock()
+        access_result = Mock()  # scalar_one_or_none is NOT async
         access_result.scalar_one_or_none.return_value = None
         mock_db_session.execute.return_value = access_result
 
@@ -577,10 +577,10 @@ class TestUpdateCollaboratorRole:
         owner_check = create_mock_user_podcast(user_id=1, role="owner")
         collaborator = create_mock_user_podcast(user_id=2, role="viewer")
 
-        owner_result = AsyncMock()
+        owner_result = Mock()  # scalar_one_or_none is NOT async
         owner_result.scalar_one_or_none.return_value = owner_check
 
-        collab_result = AsyncMock()
+        collab_result = Mock()  # scalar_one_or_none and all() are NOT async
         collab_result.scalar_one.return_value = collaborator
 
         mock_db_session.execute.side_effect = [owner_result, collab_result]
@@ -619,7 +619,7 @@ class TestUpdateCollaboratorRole:
     ):
         """Should raise error when non-owner tries to update role."""
         # Arrange
-        owner_result = AsyncMock()
+        owner_result = Mock()  # scalar_one_or_none is NOT async
         owner_result.scalar_one_or_none.return_value = None
         mock_db_session.execute.return_value = owner_result
 
@@ -649,19 +649,19 @@ class TestGetPodcastStats:
         user_podcast = create_mock_user_podcast(user_id=1, role="owner")
 
         # Mock access check
-        access_result = AsyncMock()
+        access_result = Mock()  # scalar_one_or_none is NOT async
         access_result.scalar_one_or_none.return_value = user_podcast
 
         # Mock episode count
-        count_result = AsyncMock()
+        count_result = Mock()  # scalar_one is NOT async
         count_result.scalar_one.return_value = 10
 
         # Mock last episode date
-        date_result = AsyncMock()
+        date_result = Mock()  # scalar_one_or_none is NOT async
         date_result.scalar_one_or_none.return_value = date(2025, 11, 15)
 
         # Mock total duration
-        duration_result = AsyncMock()
+        duration_result = Mock()  # scalar_one is NOT async
         duration_result.scalar_one.return_value = 18000  # 300 minutes
 
         mock_db_session.execute.side_effect = [
@@ -688,7 +688,7 @@ class TestGetPodcastStats:
     ):
         """Should raise error when user has no access."""
         # Arrange
-        access_result = AsyncMock()
+        access_result = Mock()  # scalar_one_or_none is NOT async
         access_result.scalar_one_or_none.return_value = None
         mock_db_session.execute.return_value = access_result
 
@@ -706,16 +706,16 @@ class TestGetPodcastStats:
         # Arrange
         user_podcast = create_mock_user_podcast(user_id=1, role="owner")
 
-        access_result = AsyncMock()
+        access_result = Mock()  # scalar_one_or_none is NOT async
         access_result.scalar_one_or_none.return_value = user_podcast
 
-        count_result = AsyncMock()
+        count_result = Mock()  # scalar_one is NOT async
         count_result.scalar_one.return_value = 0
 
-        date_result = AsyncMock()
+        date_result = Mock()  # scalar_one_or_none is NOT async
         date_result.scalar_one_or_none.return_value = None
 
-        duration_result = AsyncMock()
+        duration_result = Mock()  # scalar_one is NOT async
         duration_result.scalar_one.return_value = None
 
         mock_db_session.execute.side_effect = [
@@ -750,19 +750,19 @@ class TestGetUserDashboard:
         """Should return user dashboard summary."""
         # Arrange
         # Mock total podcasts
-        total_result = AsyncMock()
+        total_result = Mock()  # scalar_one is NOT async
         total_result.scalar_one.return_value = 5
 
         # Mock public podcasts
-        public_result = AsyncMock()
+        public_result = Mock()  # scalar_one is NOT async
         public_result.scalar_one.return_value = 3
 
         # Mock total episodes
-        episodes_result = AsyncMock()
+        episodes_result = Mock()  # scalar_one is NOT async
         episodes_result.scalar_one.return_value = 20
 
         # Mock recent episodes
-        recent_result = AsyncMock()
+        recent_result = Mock()  # all() is NOT async
         recent_result.all.return_value = [
             (1, "Episode 1", date(2025, 11, 15), "Podcast A"),
             (2, "Episode 2", date(2025, 11, 14), "Podcast B"),
@@ -792,16 +792,16 @@ class TestGetUserDashboard:
     ):
         """Should handle user with no podcasts."""
         # Arrange
-        total_result = AsyncMock()
+        total_result = Mock()  # scalar_one is NOT async
         total_result.scalar_one.return_value = 0
 
-        public_result = AsyncMock()
+        public_result = Mock()  # scalar_one is NOT async
         public_result.scalar_one.return_value = 0
 
-        episodes_result = AsyncMock()
+        episodes_result = Mock()  # scalar_one is NOT async
         episodes_result.scalar_one.return_value = 0
 
-        recent_result = AsyncMock()
+        recent_result = Mock()  # all() is NOT async
         recent_result.all.return_value = []
 
         mock_db_session.execute.side_effect = [
@@ -834,7 +834,7 @@ class TestAddUserToPodcast:
     ):
         """Should create new user-podcast association."""
         # Arrange
-        existing_result = AsyncMock()
+        existing_result = Mock()  # scalar_one_or_none is NOT async
         existing_result.scalar_one_or_none.return_value = None
         mock_db_session.execute.return_value = existing_result
 
@@ -858,7 +858,7 @@ class TestAddUserToPodcast:
         # Arrange
         existing = create_mock_user_podcast(user_id=1, role="viewer")
 
-        existing_result = AsyncMock()
+        existing_result = Mock()  # scalar_one_or_none is NOT async
         existing_result.scalar_one_or_none.return_value = existing
         mock_db_session.execute.return_value = existing_result
 
@@ -900,7 +900,7 @@ class TestRemoveUserFromPodcast:
         # Arrange
         user_podcast = create_mock_user_podcast(user_id=1, podcast_id=1)
 
-        result_mock = AsyncMock()
+        result_mock = Mock()  # one_or_none and scalar methods are NOT async
         result_mock.scalar_one_or_none.return_value = user_podcast
         mock_db_session.execute.return_value = result_mock
 
@@ -920,7 +920,7 @@ class TestRemoveUserFromPodcast:
     ):
         """Should return False when association not found."""
         # Arrange
-        result_mock = AsyncMock()
+        result_mock = Mock()  # one_or_none and scalar methods are NOT async
         result_mock.scalar_one_or_none.return_value = None
         mock_db_session.execute.return_value = result_mock
 
@@ -947,7 +947,7 @@ class TestGetUserRole:
     ):
         """Should return user's role for podcast."""
         # Arrange
-        result_mock = AsyncMock()
+        result_mock = Mock()  # one_or_none and scalar methods are NOT async
         result_mock.scalar_one_or_none.return_value = "owner"
         mock_db_session.execute.return_value = result_mock
 
@@ -965,7 +965,7 @@ class TestGetUserRole:
     ):
         """Should return None when user has no access."""
         # Arrange
-        result_mock = AsyncMock()
+        result_mock = Mock()  # one_or_none and scalar methods are NOT async
         result_mock.scalar_one_or_none.return_value = None
         mock_db_session.execute.return_value = result_mock
 

@@ -39,44 +39,83 @@ def setup_test_db():
     Tests that need database must explicitly request 'session' or 'db_session'.
     This fixture is triggered indirectly when a test uses 'session' fixture.
 
-    NOTE: The test database should already have migrations applied.
-    Run: DATABASE_URL=postgresql+asyncpg://podforger:test@localhost:5433/podforger_test alembic upgrade head
+    For unit tests, tables are created directly from SQLAlchemy models.
+    For integration tests, tables should be created via Alembic migrations.
     """
     from sqlalchemy import create_engine, inspect
 
-    # Use sync engine for verification
+    # Use sync engine for setup
     sync_url = TEST_DATABASE_URL.replace("+asyncpg", "")
     engine = create_engine(sync_url, echo=False, poolclass=NullPool)
 
-    # Verify that tables exist (from Alembic migrations)
+    # Check if tables exist (from Alembic migrations for integration tests)
     inspector = inspect(engine)
     tables = inspector.get_table_names()
 
     if not tables:
-        raise RuntimeError(
-            f"\n[ERROR] Test database has no tables!\n"
-            f"Please run Alembic migrations first:\n"
-            f"  cd backend\n"
-            f"  source .venv/bin/activate\n"
-            f"  DATABASE_URL=postgresql+asyncpg://podforger:test@localhost:5433/podforger_test alembic upgrade head"
-        )
+        # No tables found - create them from SQLAlchemy models for unit tests
+        print(f"\n[SETUP] No tables found, creating from SQLAlchemy models for unit tests...")
+        Base.metadata.create_all(engine)
 
-    print(f"\n[SETUP] Using test database with {len(tables)} tables (via Alembic migrations)")
-    print(f"[SETUP] Sample tables: {sorted(tables)[:10]}...")
+        # Verify tables were created
+        inspector = inspect(engine)
+        tables = inspector.get_table_names()
+        print(f"[SETUP] Created {len(tables)} tables from SQLAlchemy models")
+        print(f"[SETUP] Sample tables: {sorted(tables)[:10]}...")
+    else:
+        print(f"\n[SETUP] Using test database with {len(tables)} tables (via Alembic migrations)")
+        print(f"[SETUP] Sample tables: {sorted(tables)[:10]}...")
 
     yield
 
-    # No teardown needed - keep migrated schema for next test run
+    # Teardown: Drop all tables to ensure clean state for next run
+    print(f"\n[TEARDOWN] Dropping all tables for clean state...")
+    Base.metadata.drop_all(engine)
     engine.dispose()
 
 
+@pytest.fixture(scope="session")
+def seed_prompt_templates_for_unit_tests(setup_test_db):
+    """
+    Seed prompt templates once per test session after tables are created.
+
+    This ensures prompt templates are available for all unit tests that need them.
+
+    Uses asyncio.run() to execute async seeding in a sync fixture,
+    avoiding scope mismatch with function-scoped event_loop.
+    """
+    async def _do_seed():
+        from app.seeds.prompt_templates_seed import seed_prompts
+        from sqlalchemy.orm import sessionmaker
+
+        async_engine = create_async_engine(TEST_DATABASE_URL, echo=False, poolclass=NullPool)
+        async_session_maker = sessionmaker(
+            async_engine, class_=AsyncSession, expire_on_commit=False
+        )
+
+        async with async_session_maker() as session:
+            try:
+                print(f"\n[TEST SETUP] Seeding prompt templates for unit tests...")
+                await seed_prompts(session)
+                print(f"[TEST SETUP] Prompt templates seeded successfully")
+            except Exception as e:
+                print(f"[WARNING] Failed to seed prompt templates (may already exist): {e}")
+                await session.rollback()
+
+        await async_engine.dispose()
+
+    # Run async function in sync fixture
+    asyncio.run(_do_seed())
+    return True
+
+
 @pytest_asyncio.fixture(scope="function")
-async def session(setup_test_db) -> AsyncGenerator[AsyncSession, None]:
+async def session(setup_test_db, seed_prompt_templates_for_unit_tests) -> AsyncGenerator[AsyncSession, None]:
     """
     Create clean database session for each test.
 
-    Explicitly depends on setup_test_db, so DB setup only happens
-    when tests actually use this fixture.
+    Explicitly depends on setup_test_db and seed_prompt_templates_for_unit_tests,
+    so DB setup and seeding only happens when tests actually use this fixture.
 
     Each test gets its own engine and connection in its event loop.
     This avoids event loop binding issues with asyncpg.

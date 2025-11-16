@@ -94,7 +94,7 @@ export function SegmentMiniPlayer({
             {segment.casters.length > 0 && (
               <>
                 <span>•</span>
-                <span>{segment.casters.map((c) => c.name).join(', ')}</span>
+                <span>{segment.casters.map((c: { name: string }) => c.name).join(', ')}</span>
               </>
             )}
           </div>

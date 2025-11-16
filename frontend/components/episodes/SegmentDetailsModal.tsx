@@ -49,7 +49,7 @@ export function SegmentDetailsModal({
             <div>
               <h4 className="font-semibold mb-3">Casters</h4>
               <div className="flex flex-wrap gap-3">
-                {segment.casters.map((caster) => (
+                {segment.casters.map((caster: { caster_id: number; name: string; voice_description?: string }) => (
                   <div
                     key={caster.caster_id}
                     className="flex items-center gap-2 bg-accent rounded-lg px-3 py-2"
