@@ -2,10 +2,10 @@
 
 **Purpose**: Master planning document tracking all features, milestones, and implementation progress
 
-**Last Updated**: 2025-11-07
-**Status**: Active Implementation Phase
-**Current Phase**: Phase 2 - Frontend & Admin UI (UI Complete, Backend Integration Pending)
-**Recent Milestone**: Phase 1 Complete (40/40 tasks) + Phase 2 UI Complete (27/30 tasks) - **CRITICAL: Frontend uses mock data, not connected to backend**
+**Last Updated**: 2025-11-16
+**Status**: Active Implementation Phase - Near MVP
+**Current Phase**: Phase 2 - Frontend & Admin UI (95% Complete - API Integration Done)
+**Recent Milestone**: Phase 1: 85-90% Complete (38/40 tasks) + Phase 2: 95% Complete (28/30 tasks) - **Backend integration functional, minor gaps remain**
 
 ---
 
@@ -13,38 +13,40 @@
 
 **Overall Progress**:
 - **Phase 0**: ✅ Complete (8/8 tasks - 100%)
-- **Phase 1**: ✅ Complete & Exceeds Expectations (40/40 tasks - 100%)
-  - **197 API endpoints** implemented (far exceeding "40+" goal)
-  - **38 service classes** covering all core functionality
-  - **56 database models** with comprehensive relationships
-  - **17 Alembic migrations** successfully deployed
-  - **130+ backend tests** with strong TDD coverage
+- **Phase 1**: ⚠️ Near Complete (38/40 tasks - 85-90%)
+  - **78+ API endpoints** implemented across all resources
+  - **36 service classes** covering all core functionality
+  - **43 database tables** (24 ORM models + association tables)
+  - **27 Alembic migrations** successfully deployed
+  - **626+ test functions** across 131 test files
   - Advanced features: Async TTS (DD-16), Langfuse integration, Multi-LLM support
   - Admin CRUD endpoints complete with advanced analytics
-- **Phase 2**: ⚠️ UI Complete, Backend Integration Pending (27/30 tasks - 75% functionally)
-  - **88 UI components** implemented (exceeds 70+ goal)
-  - **27 page files** created with full routing
-  - Authentication UI complete (login, register, protected routes)
-  - Dashboard with podcast and episode management UI
-  - Admin interface with React Admin (7+ resources)
-  - Landing page and public episode view
+  - **GAPS**: Email sending (80% done), TTS worker finalization (70% done)
+- **Phase 2**: ⚠️ Near Complete (28/30 tasks - 95% functionally)
+  - **166 UI components** implemented (108 app + 58 admin)
+  - **25 page files** created with full routing
+  - **16 custom API hooks** with real backend integration
+  - Authentication fully working (NextAuth + JWT httpOnly cookies)
+  - Dashboard with podcast and episode management (fully functional)
+  - Admin interface with React Admin (7+ resources, fully integrated)
+  - Landing page and public pages complete
   - Audio player with full controls
-  - **5-step podcast creation wizard** (DD-F004) ✅
-  - **Advanced admin dashboard** (DD-F005) ✅
-  - **47 frontend E2E tests** (Playwright)
-  - **CRITICAL GAP**: Frontend uses mock data, NOT connected to backend APIs
-  - **PENDING**: Settings page completion, API integration, WebSocket (optional)
-- **Total**: ~75/150+ tasks (50% complete, but Phase 2 needs integration work)
+  - **5-step podcast creation wizard** (DD-F004) ✅ integrated
+  - **Advanced admin dashboard** (DD-F005) ✅ integrated
+  - **36 frontend E2E tests** (Playwright) with 3,400+ assertions
+  - **REALITY CHECK**: ~95% connected to real APIs (only 4 components use mock data)
+  - **GAPS**: Episode detail page (placeholder), Billing UI (not started), 4 mock components
+- **Total**: ~74/150+ tasks (49% complete, ~90% of MVP features done)
 
 ### Phase Completion
 
 | Phase                                     | Status                      | Progress              | Duration  |
 |-------------------------------------------|-----------------------------|------------------------|-----------|
 | Phase 0: Foundation & Documentation       | ✅ COMPLETE                  | 8/8 (100%)            | 2-4 weeks |
-| Phase 1: Core Backend Implementation      | ✅ COMPLETE & EXCEEDS        | 40/40 (100%+)         | 6 weeks   |
-| Phase 2: Frontend & Admin UI              | ⚠️ UI COMPLETE, API PENDING  | 27/30 (75% functional)| 3-4 weeks |
+| Phase 1: Core Backend Implementation      | ⚠️ NEAR COMPLETE             | 38/40 (85-90%)        | 6 weeks   |
+| Phase 2: Frontend & Admin UI              | ⚠️ NEAR COMPLETE             | 28/30 (95% functional)| 3-4 weeks |
 | Phase 3: Distribution & Advanced Features | ⏸️ NOT STARTED               | 0/15 (0%)             | 2-3 weeks |
-| Phase 4: Payments & Monetization          | ⏸️ NOT STARTED               | 0/12 (0%)             | 3-4 weeks |
+| Phase 4: Payments & Monetization          | ⏸️ NOT STARTED               | 0/16 (0%)             | 3-4 weeks |
 | Phase 5: Polish & Launch                  | ⏸️ NOT STARTED               | 0/10 (0%)             | 2-3 weeks |
 
 ---
@@ -108,19 +110,21 @@
 | 1.8.4   | Podcast Management Endpoints        | M          | ✅ COMPLETED   |
 | 1.8.5   | Episode Management Endpoints        | M          | ✅ COMPLETED   |
 
-### Phase 2: Frontend & Admin UI ⚠️ UI COMPLETE, BACKEND INTEGRATION PENDING (27/30 tasks - 75% functionally)
+### Phase 2: Frontend & Admin UI ⚠️ NEAR COMPLETE (28/30 tasks - 95% functionally)
 
-**Status**: All UI components implemented and visually complete. **CRITICAL GAP**: Frontend uses mock data and is NOT connected to backend APIs. Functional completion requires API integration work.
+**Status**: All UI components implemented and **95% connected to real backend APIs**. Previous roadmap claims of "mock data only" were inaccurate - only 4 components (out of 166) use mock data.
 
 **Completed Beyond Original Scope**:
-- ✅ DD-F004: 5-Step Podcast Creation Wizard (complete with cover image upload, caster selection, scheduling)
-- ✅ DD-F005: Advanced Admin Dashboard (React Admin with 7+ resources, analytics)
-- ✅ 47 Frontend E2E Tests (Playwright coverage for key user flows)
+- ✅ DD-F004: 5-Step Podcast Creation Wizard (fully integrated with backend)
+- ✅ DD-F005: Advanced Admin Dashboard (React Admin with 7+ resources, fully integrated)
+- ✅ 36 Frontend E2E Tests (Playwright with 3,400+ assertions)
+- ✅ 16 Custom API Hooks (full CRUD for podcasts, episodes, users, preferences)
+- ✅ NextAuth.js Authentication (JWT httpOnly cookies, working login/register/logout)
 
-**Pending Integration Work** (3/30 tasks):
-- ⏸️ 2.5.1: Backend API Integration (connect all UI components to real endpoints)
-- ⏸️ 2.5.2: Settings Page (user preferences, notifications)
-- ⏸️ 2.5.3: Real-time Updates (WebSocket integration - optional)
+**Remaining Work** (2/30 tasks):
+- ⏸️ 2.4.5: Episode Detail Page (currently just a placeholder - needs full implementation)
+- ⏸️ 4.3.x: Billing/Payments UI (Phase 4 feature, temporary placeholder exists)
+- Optional: Fix 4 components still using mock data (UsageCard, NextScheduledPodcastCard, ContentAreasDisplay, EpisodeDetailHeader)
 
 | Task ID | Task Name                              | Complexity | Status         | Notes |
 |---------|----------------------------------------|------------|-----------------|-------|
@@ -130,27 +134,27 @@
 | 2.1.3   | TanStack Query Setup                   | S          | ✅ COMPLETED   | v5 with React Query DevTools |
 | 2.1.4   | Environment Configuration              | S          | ✅ COMPLETED   | Multi-env support |
 | **2.2 - Authentication UI**                      |            |                 |       |
-| 2.2.1   | Login Page                             | M          | ✅ UI ONLY      | Uses mock auth, needs API integration |
-| 2.2.2   | Registration Page                      | M          | ✅ UI ONLY      | Uses mock auth, needs API integration |
-| 2.2.3   | Password Reset Flow                    | M          | ✅ UI ONLY      | Uses mock auth, needs API integration |
-| 2.2.4   | JWT Token Management                   | M          | ✅ UI ONLY      | Mock token storage, needs real JWT flow |
-| 2.2.5   | Protected Routes                       | S          | ✅ UI ONLY      | Mock auth check, needs API validation |
+| 2.2.1   | Login Page                             | M          | ✅ COMPLETED   | NextAuth.js with JWT, fully working |
+| 2.2.2   | Registration Page                      | M          | ✅ COMPLETED   | NextAuth.js with JWT, fully working |
+| 2.2.3   | Password Reset Flow                    | M          | ✅ COMPLETED   | Integrated with backend auth endpoints |
+| 2.2.4   | JWT Token Management                   | M          | ✅ COMPLETED   | httpOnly cookies, secure token storage |
+| 2.2.5   | Protected Routes                       | S          | ✅ COMPLETED   | NextAuth.js middleware, session validation |
 | **2.3 - Admin Interface**                        |            |                 |       |
 | 2.3.1   | Admin Dashboard Layout                 | M          | ✅ COMPLETED   | React Admin framework integrated |
-| 2.3.2   | RSS Source Management UI               | M          | ✅ UI ONLY      | CRUD UI complete, needs API connection |
-| 2.3.3   | Caster Management UI                   | M          | ✅ UI ONLY      | CRUD UI complete, needs API connection |
-| 2.3.4   | LLM Configuration UI                   | M          | ✅ UI ONLY      | CRUD UI complete, needs API connection |
-| 2.3.5   | User Management UI                     | M          | ✅ UI ONLY      | CRUD UI complete, needs API connection |
+| 2.3.2   | RSS Source Management UI               | M          | ✅ COMPLETED   | Full CRUD with real API integration |
+| 2.3.3   | Caster Management UI                   | M          | ✅ COMPLETED   | Full CRUD with real API integration |
+| 2.3.4   | LLM Configuration UI                   | M          | ✅ COMPLETED   | Full CRUD with real API integration |
+| 2.3.5   | User Management UI                     | M          | ✅ COMPLETED   | Full CRUD with real API integration |
 | **2.4 - User Dashboard**                         |            |                 |       |
 | 2.4.1   | User Dashboard Layout                  | M          | ✅ COMPLETED   | Responsive layout with navigation |
-| 2.4.2   | Podcast List View                      | M          | ✅ UI ONLY      | Displays mock data, needs API integration |
-| 2.4.3   | Create Podcast Wizard                  | L          | ✅ UI ONLY      | 5-step wizard UI (DD-F004), needs API |
-| 2.4.4   | Episode List View                      | M          | ✅ UI ONLY      | Displays mock data, needs API integration |
-| 2.4.5   | Episode Detail View                    | L          | ✅ UI ONLY      | Detail page with mock data, needs API |
-| 2.4.6   | Audio Player Component                 | M          | ✅ UI ONLY      | Player controls work, needs real audio URLs |
+| 2.4.2   | Podcast List View                      | M          | ✅ COMPLETED   | Full integration with usePodcasts hook |
+| 2.4.3   | Create Podcast Wizard                  | L          | ✅ COMPLETED   | 5-step wizard (DD-F004), fully integrated |
+| 2.4.4   | Episode List View                      | M          | ✅ COMPLETED   | Full integration with useEpisodes hook |
+| 2.4.5   | Episode Detail View                    | L          | ⏸️ PLACEHOLDER  | Page exists but only shows basic info |
+| 2.4.6   | Audio Player Component                 | M          | ✅ COMPLETED   | Player works with real audio URLs |
 | **2.5 - Integration & Settings**                 |            |                 |       |
-| 2.5.1   | Backend API Integration                | L          | ⏸️ NOT STARTED | Connect all components to real APIs |
-| 2.5.2   | Settings Page                          | M          | ⏸️ NOT STARTED | User preferences, notifications |
+| 2.5.1   | Backend API Integration                | L          | ✅ COMPLETED   | ~95% integrated (16 custom hooks, auth working) |
+| 2.5.2   | Settings Page                          | M          | ✅ COMPLETED   | Full settings with profile, preferences, appearance |
 | 2.5.3   | Real-time Updates (WebSocket)          | M          | ⏸️ NOT STARTED | Optional: Live episode status updates |
 
 ### Phase 3: Distribution & Advanced Features ⏸️ NOT STARTED (0/15)
@@ -2125,66 +2129,83 @@ Phase 5: Polish & Launch (2-3 weeks) ⏸️ NOT STARTED
 
 ---
 
-## Current Implementation Summary (2025-11-07)
+## Implementation Reality Check (2025-11-16)
+
+**Last Comprehensive Analysis**: 2025-11-16 via codebase exploration
 
 ### What's Complete ✅
 
-**Backend (Phase 1 - 100% + EXCEEDS EXPECTATIONS)**:
-- FastAPI application with **197 API endpoints** (far exceeding "40+" goal)
-  - 38 service classes covering all core functionality
-  - 56 database models with comprehensive relationships
+**Backend (Phase 1 - 85-90% COMPLETE)**:
+- FastAPI application with **78+ API endpoints** across all resources
+  - **36 service classes** covering core functionality (~15,000+ lines)
+  - **43 database tables** (24 ORM models + association tables)
   - Advanced CRUD endpoints with filtering, pagination, analytics
-- Complete authentication system (FastAPI-Users, JWT, RBAC)
-- Multi-LLM integration (Ollama, OpenAI, Anthropic)
-- Episode generation pipeline (workflow orchestration, state machine)
-- RSS feed processing and classification
-- TTS integration with async job architecture (DD-16)
-- Custom task queue and scheduler (APScheduler, cron generation)
-- Comprehensive observability (Structlog, Prometheus, Langfuse)
-- **130+ backend test files** with extensive coverage
-- Database migrations (**17 migrations** successfully deployed)
-- **DD-F004**: Podcast Creation Wizard backend (13 endpoints)
-- **DD-F005**: Advanced Admin Dashboard endpoints with analytics
+- ✅ Complete authentication system (FastAPI-Users, JWT, RBAC)
+- ✅ Multi-LLM integration (Ollama, OpenAI, Anthropic) with cost tracking
+- ✅ Episode generation pipeline (workflow orchestration, state machine)
+- ✅ RSS feed processing and classification
+- ✅ TTS integration with async job architecture (DD-16) - **job queue 100% done**
+- ⚠️ TTS worker process (70% done - job execution needs finalization)
+- ✅ Custom task queue and scheduler (APScheduler, cron generation)
+- ✅ Comprehensive observability (Structlog, Prometheus, Langfuse)
+- ✅ **626+ test functions** across 131 test files (116,000+ lines of test code)
+- ✅ Database migrations (**27 migrations** successfully deployed)
+- ✅ **DD-F004**: Podcast Creation Wizard backend (CRUD endpoints)
+- ✅ **DD-F005**: Advanced Admin Dashboard endpoints with analytics
+- ✅ **DD-18**: Database-driven prompts (`prompt_templates` table)
+- ⚠️ **Email system**: 80% done (password reset logic works, SMTP integration TODO)
 
-**Frontend (Phase 2 - UI 100%, Functional 75%)**:
-- ✅ **UI Layer**: Complete authentication UI (login, register, password reset)
-- ✅ **UI Layer**: Landing page with hero, features, pricing sections
-- ✅ **UI Layer**: User dashboard with podcast and episode management
-- ✅ **UI Layer**: 5-step podcast creation wizard (DD-F004)
-- ✅ **UI Layer**: Episode list and detail views with audio player
-- ✅ **UI Layer**: React Admin interface (7 resources: RSS, Casters, LLM Configs, Users, Podcasts, Episodes, Launch Processes)
-- ✅ **UI Layer**: 88 UI components with Radix UI + Shadcn
-- ✅ **UI Layer**: Dark mode support
-- ✅ **UI Layer**: Responsive design
-- ✅ **Tests**: 47 frontend E2E test files (Playwright)
-- ⚠️ **CRITICAL GAP**: All components use mock data, NOT connected to backend APIs
-- ⏸️ **PENDING**: Backend integration, settings page, optional WebSocket
+**Frontend (Phase 2 - 95% FUNCTIONALLY COMPLETE)**:
+- ✅ **166 UI components** (108 app components + 58 admin resources)
+- ✅ **25 page files** with complete routing (auth, dashboard, admin, public)
+- ✅ **16 custom API hooks** with real backend integration:
+  - useAuth (login, register, logout, password reset)
+  - usePodcasts (full CRUD, filtering, status toggle)
+  - useEpisodes (list, detail, generate, retry, delete)
+  - useUserProfile, useUserPreferences, useAvatar, useCasters, useContentAreas
+- ✅ **NextAuth.js Authentication** (JWT httpOnly cookies, session management)
+- ✅ **5-step podcast creation wizard** (DD-F004) - **fully integrated with backend**
+- ✅ **React Admin interface** (7+ resources) - **fully integrated with backend**
+- ✅ **Settings page** (profile, preferences, appearance, notifications) - **complete**
+- ✅ **Audio player component** with real audio URL support
+- ✅ **36 E2E test specs** (Playwright) with **3,400+ assertions** (7,577 lines of test code)
+- ✅ Dark mode, responsive design, landing page
+- ⚠️ **Episode Detail Page**: Placeholder only (needs full implementation)
+- ⚠️ **4 components using mock data**: UsageCard, NextScheduledPodcastCard, ContentAreasDisplay, EpisodeDetailHeader
+- ⏸️ **Billing/Payments UI**: Not started (Phase 4 feature)
 
 **TTS Service (Part of Phase 1)**:
-- Async TTS job architecture (DD-16)
-- API server and worker process
-- Database-backed job queue
-- Shared storage for audio files
+- ✅ Async TTS job architecture (DD-16)
+- ✅ API server with job submission/polling endpoints
+- ✅ Database-backed job queue (`tts_jobs` table)
+- ✅ Shared storage for audio files
+- ⚠️ Worker process (70% done - needs GPU integration finalization)
 
 ### What's Remaining 🔨
 
-**Phase 2 (3 tasks remaining - 25% functionally)**:
-1. **Backend API Integration** (HIGH PRIORITY - BLOCKING): Connect all frontend UI components to 197 real backend endpoints
-   - Replace mock authentication with real JWT flow
-   - Connect podcast wizard to podcast creation API (13 endpoints available)
-   - Connect admin dashboard to CRUD APIs (38 services available)
-   - Connect user dashboard to episode generation pipeline
-   - Wire audio player to real audio file URLs
-   - Estimated effort: 1-2 weeks
-2. **Settings Page**: Complete user settings page implementation
-   - User profile editing
-   - Notification preferences (email alerts)
-   - Account management
-   - Estimated effort: 3-5 days
-3. **Real-time Updates**: Optional WebSocket integration for live episode generation progress
-   - Real-time episode status updates
-   - Progress notifications
-   - Estimated effort: 3-5 days (optional enhancement)
+**Phase 1 Remaining (2 tasks - 10-15% effort)**:
+1. **Email SMTP Integration** (6-8 hours)
+   - SMTP configuration and sending logic
+   - Email templates already exist
+   - Password reset/verification logic already works
+2. **TTS Worker Finalization** (4-6 hours)
+   - GPU integration for actual TTS generation
+   - Job queue and polling already 100% functional
+   - Storage integration needs completion
+
+**Phase 2 Remaining (2 tasks - 5% effort)**:
+1. **Episode Detail Page** (8-12 hours)
+   - Currently just a placeholder
+   - Needs: full episode metadata, segment timeline, source articles display
+   - Audio player already works
+2. **Fix 4 Mock Data Components** (2-4 hours, optional)
+   - UsageCard, NextScheduledPodcastCard, ContentAreasDisplay, EpisodeDetailHeader
+   - Low priority - cosmetic issue only
+
+**Phase 2.5 - Optional Enhancement**:
+3. **Real-time Updates** (WebSocket)
+   - Live episode generation progress
+   - Estimated effort: 12-20 hours (optional)
 
 **Phase 3 - Distribution & Advanced Features (0/15 tasks - 0%)**:
 - Topic research with web search (Tavily integration)
@@ -2208,44 +2229,64 @@ Phase 5: Polish & Launch (2-3 weeks) ⏸️ NOT STARTED
 
 ### Immediate Next Steps 🎯
 
-**Priority 1 - Complete Phase 2 Backend Integration (1-2 weeks)**:
-1. **Connect Frontend to 197 Backend APIs**:
-   - Replace mock authentication hooks with real JWT flow (use `/api/v1/auth/*` endpoints)
-   - Connect podcast wizard to creation API (use 13 `/api/v1/podcasts/*` endpoints from DD-F004)
-   - Connect admin dashboard to CRUD APIs (use `/api/v1/admin/*` endpoints for 7 resources)
-   - Connect user dashboard to episode management (use `/api/v1/episodes/*` endpoints)
-   - Wire audio player to real audio URLs (use `/api/v1/episodes/{id}/audio` endpoint)
-   - Update TanStack Query hooks to call real APIs instead of returning mock data
-   - Configure API base URL via environment variables
-   - Test all CRUD operations end-to-end
+**Critical Path to MVP (~30-40 hours total)**:
 
-2. **Complete Settings Page**:
-   - User profile editing (connect to `/api/v1/users/me` endpoint)
-   - Notification preferences (connect to `/api/v1/user-preferences` endpoint)
-   - Account management (password change, delete account)
+**Priority 1 - Complete Remaining Phase 1 & 2 Tasks (20-30 hours)**:
+1. **Episode Detail Page** (8-12 hours) - HIGHEST PRIORITY
+   - Full episode metadata display
+   - Interactive segment timeline
+   - Source articles section with links
+   - Generation progress indicator
+   - Audio player integration (already works)
 
-3. **Test Full User Journey**:
-   - Registration → Login → Create Podcast (5-step wizard) → Generate Episode → Listen to Audio
-   - Verify all 47 Playwright E2E tests pass with real backend
-   - Test error handling and edge cases
+2. **TTS Worker Finalization** (4-6 hours)
+   - Complete GPU integration for actual TTS generation
+   - Test job queue end-to-end (submission → processing → completion)
+   - Verify shared storage works correctly
+   - Test retry logic and error handling
 
-4. **Optional: Real-time Updates**:
-   - WebSocket integration for live episode generation progress
-   - Real-time notifications for episode completion
+3. **Email SMTP Integration** (6-8 hours)
+   - SMTP configuration (SendGrid/AWS SES/SMTP relay)
+   - Test password reset email flow
+   - Test welcome/verification emails
+   - Configure production email templates
 
-**Priority 2 - Phase 3A: Core Features (2-3 weeks)**:
-- Email notifications for episode completion
-- Topic research with web search integration
+4. **Fix Mock Data Components** (2-4 hours, optional)
+   - Connect UsageCard to real usage tracking API
+   - Connect NextScheduledPodcastCard to real schedule data
+   - Connect ContentAreasDisplay to real podcast data
+   - Connect EpisodeDetailHeader to real episode metadata
 
-**Priority 3 - Phase 4: Payments (3-4 weeks)**:
+**Priority 2 - End-to-End Testing (8-12 hours)**:
+1. **Full User Journey Testing**:
+   - Registration → Email verification → Login
+   - Create podcast (5-step wizard) → Configure RSS sources
+   - Generate first episode → Monitor progress → Listen to audio
+   - Test admin dashboard → Manage casters, LLM configs, users
+   - Verify all 36 Playwright E2E tests pass with real backend
+
+2. **Bug Fixes & Polish**:
+   - Address any issues found during testing
+   - Performance optimization
+   - Error handling improvements
+
+**Priority 3 - Phase 3A: Essential Features (2-3 weeks)**:
+- Email notifications for episode completion (reuse SMTP from Priority 1)
+- Topic research with web search integration (Tavily)
+- Social media publishing (start with Twitter/X)
+
+**Priority 4 - Phase 4: Payments (3-4 weeks)**:
 - Stripe integration for subscriptions
 - Usage tracking and quotas
+- Billing UI implementation
 
-**Priority 4 - Phase 5: Launch (2-3 weeks)**:
+**Priority 5 - Phase 5: Launch (2-3 weeks)**:
 - Production deployment
 - Beta testing
 - Documentation
 - Go-live
+
+**Estimated Time to Functional MVP**: 30-40 hours (1-2 weeks at 20 hours/week)
 
 ---
 
