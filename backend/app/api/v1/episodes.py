@@ -10,6 +10,7 @@ from typing import Optional
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi import status as http_status
+from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_current_user
@@ -603,3 +604,124 @@ async def get_all_episodes(
         raise HTTPException(status_code=http_status.HTTP_400_BAD_REQUEST, detail=str(e))
 
     return EpisodeFilteredListResponse(**result)
+
+
+# NEW: Audio Streaming Endpoints
+
+@router.get(
+    "/{episode_id}/audio",
+    summary="Stream episode audio",
+    description="Stream episode audio file with range request support for seeking",
+    response_class=FileResponse
+)
+async def stream_episode_audio(
+    episode_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Stream episode audio file.
+
+    Supports range requests for seeking in audio player.
+    Requires user to have access to the episode's podcast (public or owner).
+    """
+    logger.info("stream_episode_audio_request", episode_id=episode_id, user_id=current_user.user_id)
+
+    service = EpisodeService(db)
+
+    # Check access (respecting is_public flag)
+    has_access = await service.check_episode_access(
+        current_user.user_id, episode_id
+    )
+    if not has_access:
+        logger.warning("access_denied", user_id=current_user.user_id, episode_id=episode_id)
+        raise HTTPException(
+            status_code=http_status.HTTP_403_FORBIDDEN,
+            detail="You do not have access to this episode"
+        )
+
+    # Get episode to check audio file exists
+    try:
+        episode_detail = await service.get_episode_detail(episode_id)
+    except ValueError as e:
+        logger.warning("episode_not_found", episode_id=episode_id)
+        raise HTTPException(status_code=http_status.HTTP_404_NOT_FOUND, detail=str(e))
+
+    # Check audio file exists
+    if not episode_detail.get("audio_file_path"):
+        logger.warning("no_audio_file", episode_id=episode_id)
+        raise HTTPException(
+            status_code=http_status.HTTP_404_NOT_FOUND,
+            detail="Episode audio file not available"
+        )
+
+    # Stream audio file
+    from app.services.audio_streaming_service import AudioStreamingService
+
+    audio_service = AudioStreamingService(base_path=settings.LOCAL_STORAGE_PATH if hasattr(settings, 'LOCAL_STORAGE_PATH') else "/output")
+
+    return await audio_service.stream_audio_file(episode_detail["audio_file_path"])
+
+
+@router.get(
+    "/{episode_id}/segments/{segment_id}/audio",
+    summary="Stream segment audio",
+    description="Stream individual segment audio file with range request support",
+    response_class=FileResponse
+)
+async def stream_segment_audio(
+    episode_id: int,
+    segment_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Stream segment audio file.
+
+    Supports range requests for seeking.
+    Requires user to have access to the episode's podcast.
+    """
+    logger.info("stream_segment_audio_request", episode_id=episode_id, segment_id=segment_id, user_id=current_user.user_id)
+
+    from app.models.episode import EpisodeSegment
+    from app.services.audio_streaming_service import AudioStreamingService
+
+    service = EpisodeService(db)
+
+    # Check episode access first
+    has_access = await service.check_episode_access(current_user.user_id, episode_id)
+    if not has_access:
+        logger.warning("access_denied", user_id=current_user.user_id, episode_id=episode_id)
+        raise HTTPException(
+            status_code=http_status.HTTP_403_FORBIDDEN,
+            detail="You do not have access to this episode"
+        )
+
+    # Get segment
+    from sqlalchemy import select
+    result = await db.execute(
+        select(EpisodeSegment).where(
+            EpisodeSegment.segment_id == segment_id,
+            EpisodeSegment.episode_id == episode_id
+        )
+    )
+    segment = result.scalar_one_or_none()
+
+    if not segment:
+        logger.warning("segment_not_found", segment_id=segment_id, episode_id=episode_id)
+        raise HTTPException(
+            status_code=http_status.HTTP_404_NOT_FOUND,
+            detail="Segment not found"
+        )
+
+    if not segment.audio_file_path:
+        logger.warning("no_segment_audio", segment_id=segment_id)
+        raise HTTPException(
+            status_code=http_status.HTTP_404_NOT_FOUND,
+            detail="Segment audio file not available"
+        )
+
+    # Stream segment audio
+    audio_service = AudioStreamingService(base_path=settings.LOCAL_STORAGE_PATH if hasattr(settings, 'LOCAL_STORAGE_PATH') else "/output")
+
+    return await audio_service.stream_audio_file(segment.audio_file_path)
