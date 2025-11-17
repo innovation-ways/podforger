@@ -50,7 +50,7 @@ class TestDatabaseManager:
             engine = create_async_engine(self.database_url, echo=False)
             async with engine.connect() as conn:
                 result = await conn.execute(text("SELECT 1"))
-                await result.fetchone()
+                result.fetchone()  # fetchone() is synchronous in SQLAlchemy 2.0 async
             await engine.dispose()
             return True, "✓ Database connection successful"
         except Exception as e:
@@ -58,10 +58,16 @@ class TestDatabaseManager:
             if "Connection refused" in error_msg:
                 return False, (
                     f"✗ Database connection failed: Connection refused\n"
+                    f"  Location: verify_connection() in database_manager.py\n"
+                    f"  Issue: Cannot connect to PostgreSQL server\n"
                     f"  Is PostgreSQL running?\n"
                     f"  URL: {self._sanitize_url(self.database_url)}"
                 )
-            return False, f"✗ Database connection failed: {error_msg}"
+            return False, (
+                f"✗ Database connection failed: {error_msg}\n"
+                f"  Location: verify_connection() in database_manager.py\n"
+                f"  URL: {self._sanitize_url(self.database_url)}"
+            )
 
     async def verify_migrations(self) -> Tuple[bool, str]:
         """
@@ -81,7 +87,12 @@ class TestDatabaseManager:
             )
 
             if result.returncode != 0:
-                return False, f"✗ Failed to check migration status: {result.stderr.strip()}"
+                return False, (
+                    f"✗ Failed to check migration status: {result.stderr.strip()}\n"
+                    f"  Location: verify_migrations() in database_manager.py\n"
+                    f"  Command: alembic current\n"
+                    f"  Working directory: {self.backend_path}"
+                )
 
             current_output = result.stdout.strip()
 
@@ -95,7 +106,12 @@ class TestDatabaseManager:
             )
 
             if result.returncode != 0:
-                return False, f"✗ Failed to get latest migration: {result.stderr.strip()}"
+                return False, (
+                    f"✗ Failed to get latest migration: {result.stderr.strip()}\n"
+                    f"  Location: verify_migrations() in database_manager.py\n"
+                    f"  Command: alembic heads\n"
+                    f"  Working directory: {self.backend_path}"
+                )
 
             latest_output = result.stdout.strip()
 
@@ -106,12 +122,15 @@ class TestDatabaseManager:
             if not current_rev:
                 return False, (
                     f"✗ No migrations applied!\n"
+                    f"  Location: verify_migrations() in database_manager.py\n"
+                    f"  Issue: Database has no migration version\n"
                     f"  Run: podtest db migrate"
                 )
 
             if current_rev != latest_rev:
                 return False, (
                     f"✗ Migrations out of date!\n"
+                    f"  Location: verify_migrations() in database_manager.py\n"
                     f"  Current: {current_rev}\n"
                     f"  Latest:  {latest_rev}\n"
                     f"  Run: podtest db migrate"
@@ -120,9 +139,16 @@ class TestDatabaseManager:
             return True, f"✓ Migrations up to date ({current_rev})"
 
         except subprocess.TimeoutExpired:
-            return False, "✗ Migration check timed out"
+            return False, (
+                f"✗ Migration check timed out\n"
+                f"  Location: verify_migrations() in database_manager.py\n"
+                f"  Issue: alembic command took longer than 10 seconds"
+            )
         except Exception as e:
-            return False, f"✗ Migration check failed: {str(e)}"
+            return False, (
+                f"✗ Migration check failed: {str(e)}\n"
+                f"  Location: verify_migrations() in database_manager.py"
+            )
 
     async def verify_tables_exist(self) -> Tuple[bool, str]:
         """
@@ -140,7 +166,8 @@ class TestDatabaseManager:
                     WHERE table_schema = 'public'
                     AND table_type = 'BASE TABLE'
                 """))
-                count = (await result.fetchone())[0]
+                row = result.fetchone()  # fetchone() is synchronous in SQLAlchemy 2.0 async
+                count = row[0] if row else 0
 
             await engine.dispose()
 
@@ -150,14 +177,18 @@ class TestDatabaseManager:
             if count < expected_tables:
                 return False, (
                     f"✗ Expected {expected_tables} tables, found {count}\n"
-                    f"  Database schema incomplete!\n"
+                    f"  Location: verify_tables_exist() in database_manager.py\n"
+                    f"  Issue: Database schema incomplete!\n"
                     f"  Run: podtest db rebuild"
                 )
 
             return True, f"✓ All {count} tables exist"
 
         except Exception as e:
-            return False, f"✗ Table verification failed: {str(e)}"
+            return False, (
+                f"✗ Table verification failed: {str(e)}\n"
+                f"  Location: verify_tables_exist() in database_manager.py"
+            )
 
     async def rebuild_database(self) -> Tuple[bool, str]:
         """
@@ -206,21 +237,36 @@ class TestDatabaseManager:
             )
 
             if result.returncode != 0:
-                return False, f"✗ Migration failed: {result.stderr.strip()}"
+                return False, (
+                    f"✗ Migration failed: {result.stderr.strip()}\n"
+                    f"  Location: rebuild_database() in database_manager.py\n"
+                    f"  Command: alembic upgrade head\n"
+                    f"  Working directory: {self.backend_path}"
+                )
 
             print("  ✓ Migrations applied")
 
             # Verify tables created
             success, message = await self.verify_tables_exist()
             if not success:
-                return False, f"✗ Rebuild failed: {message}"
+                return False, (
+                    f"✗ Rebuild failed: {message}\n"
+                    f"  Location: rebuild_database() in database_manager.py"
+                )
 
             return True, "✓ Database rebuilt successfully"
 
         except subprocess.TimeoutExpired:
-            return False, "✗ Rebuild timed out (migrations took >2 minutes)"
+            return False, (
+                f"✗ Rebuild timed out (migrations took >2 minutes)\n"
+                f"  Location: rebuild_database() in database_manager.py\n"
+                f"  Issue: alembic upgrade head took longer than 120 seconds"
+            )
         except Exception as e:
-            return False, f"✗ Rebuild failed: {str(e)}"
+            return False, (
+                f"✗ Rebuild failed: {str(e)}\n"
+                f"  Location: rebuild_database() in database_manager.py"
+            )
 
     async def run_migrations(self) -> Tuple[bool, str]:
         """
@@ -240,7 +286,12 @@ class TestDatabaseManager:
             )
 
             if result.returncode != 0:
-                return False, f"✗ Migration failed: {result.stderr.strip()}"
+                return False, (
+                    f"✗ Migration failed: {result.stderr.strip()}\n"
+                    f"  Location: run_migrations() in database_manager.py\n"
+                    f"  Command: alembic upgrade head\n"
+                    f"  Working directory: {self.backend_path}"
+                )
 
             # Show migration output if verbose
             if result.stdout.strip():
@@ -250,9 +301,16 @@ class TestDatabaseManager:
             return True, "✓ Migrations applied"
 
         except subprocess.TimeoutExpired:
-            return False, "✗ Migration timed out"
+            return False, (
+                f"✗ Migration timed out\n"
+                f"  Location: run_migrations() in database_manager.py\n"
+                f"  Issue: alembic upgrade head took longer than 120 seconds"
+            )
         except Exception as e:
-            return False, f"✗ Migration failed: {str(e)}"
+            return False, (
+                f"✗ Migration failed: {str(e)}\n"
+                f"  Location: run_migrations() in database_manager.py"
+            )
 
     async def get_status(self) -> Dict[str, Tuple[bool, str]]:
         """
