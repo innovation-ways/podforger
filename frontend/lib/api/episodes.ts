@@ -1,0 +1,162 @@
+/**
+ * Episodes API Client
+ * Provides functions for interacting with episode endpoints
+ */
+
+import { apiClient } from './client';
+import type {
+  EpisodeDetailResponse,
+  EpisodeListResponse,
+  EpisodeGenerationRequest,
+  EpisodeGenerationResponse,
+  EpisodeStatusResponse,
+  EpisodeRetryResponse,
+  EpisodeStatisticsResponse,
+  RecentEpisodesResponse,
+  EpisodeFilteredListResponse,
+} from '@/lib/types/episode';
+
+/**
+ * Get episode detail with all relationships (segments, topics, articles)
+ */
+export async function getEpisodeDetail(episodeId: number): Promise<EpisodeDetailResponse> {
+  return apiClient<EpisodeDetailResponse>(`/episodes/${episodeId}`);
+}
+
+/**
+ * List episodes for a specific podcast
+ */
+export async function listEpisodesByPodcast(
+  podcastId: number,
+  params?: {
+    page?: number;
+    perPage?: number;
+    status?: string;
+  }
+): Promise<EpisodeListResponse> {
+  const queryParams = new URLSearchParams();
+  if (params?.page) queryParams.append('page', params.page.toString());
+  if (params?.perPage) queryParams.append('perPage', params.perPage.toString());
+  if (params?.status) queryParams.append('status', params.status);
+
+  const queryString = queryParams.toString();
+  const endpoint = `/episodes/podcasts/${podcastId}/episodes${queryString ? `?${queryString}` : ''}`;
+
+  return apiClient<EpisodeListResponse>(endpoint);
+}
+
+/**
+ * Trigger episode generation for a podcast
+ */
+export async function triggerEpisodeGeneration(
+  request: EpisodeGenerationRequest
+): Promise<EpisodeGenerationResponse> {
+  return apiClient<EpisodeGenerationResponse>('/episodes/generate', {
+    method: 'POST',
+    body: JSON.stringify(request),
+  });
+}
+
+/**
+ * Get episode generation status with progress tracking
+ */
+export async function getEpisodeStatus(episodeId: number): Promise<EpisodeStatusResponse> {
+  return apiClient<EpisodeStatusResponse>(`/episodes/${episodeId}/status`);
+}
+
+/**
+ * Retry failed episode generation
+ */
+export async function retryEpisode(episodeId: number): Promise<EpisodeRetryResponse> {
+  return apiClient<EpisodeRetryResponse>(`/episodes/${episodeId}/retry`, {
+    method: 'POST',
+  });
+}
+
+/**
+ * Get episode statistics (segments, duration, costs)
+ */
+export async function getEpisodeStatistics(episodeId: number): Promise<EpisodeStatisticsResponse> {
+  return apiClient<EpisodeStatisticsResponse>(`/episodes/${episodeId}/statistics`);
+}
+
+/**
+ * Get recent episodes for authenticated user
+ */
+export async function getRecentEpisodes(limit?: number): Promise<RecentEpisodesResponse> {
+  const queryParams = new URLSearchParams();
+  if (limit) queryParams.append('limit', limit.toString());
+
+  const queryString = queryParams.toString();
+  const endpoint = `/episodes/recent${queryString ? `?${queryString}` : ''}`;
+
+  return apiClient<RecentEpisodesResponse>(endpoint);
+}
+
+/**
+ * Get all episodes with filtering
+ */
+export async function getAllEpisodes(params?: {
+  page?: number;
+  perPage?: number;
+  podcastId?: number;
+  status?: string;
+  dateFrom?: string;
+  dateTo?: string;
+}): Promise<EpisodeFilteredListResponse> {
+  const queryParams = new URLSearchParams();
+  if (params?.page) queryParams.append('page', params.page.toString());
+  if (params?.perPage) queryParams.append('perPage', params.perPage.toString());
+  if (params?.podcastId) queryParams.append('podcastId', params.podcastId.toString());
+  if (params?.status) queryParams.append('status', params.status);
+  if (params?.dateFrom) queryParams.append('dateFrom', params.dateFrom);
+  if (params?.dateTo) queryParams.append('dateTo', params.dateTo);
+
+  const queryString = queryParams.toString();
+  const endpoint = `/episodes${queryString ? `?${queryString}` : ''}`;
+
+  return apiClient<EpisodeFilteredListResponse>(endpoint);
+}
+
+/**
+ * Delete an episode
+ */
+export async function deleteEpisode(episodeId: number): Promise<void> {
+  return apiClient<void>(`/episodes/${episodeId}`, {
+    method: 'DELETE',
+  });
+}
+
+/**
+ * Get episode audio stream URL
+ * Returns the URL that can be used directly in <audio> element
+ */
+export function getEpisodeAudioUrl(episodeId: number): string {
+  const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
+  return `${baseUrl}/episodes/${episodeId}/audio`;
+}
+
+/**
+ * Get segment audio stream URL
+ * Returns the URL that can be used directly in <audio> element
+ */
+export function getSegmentAudioUrl(episodeId: number, segmentId: number): string {
+  const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
+  return `${baseUrl}/episodes/${episodeId}/segments/${segmentId}/audio`;
+}
+
+/**
+ * Get episode audio download URL
+ * Returns a presigned URL that expires after 24 hours
+ */
+export async function getEpisodeAudioDownloadUrl(episodeId: number): Promise<{
+  episodeId: number;
+  downloadUrl: string;
+  expiresInHours: number;
+}> {
+  return apiClient<{
+    episodeId: number;
+    downloadUrl: string;
+    expiresInHours: number;
+  }>(`/episodes/${episodeId}/download`);
+}
