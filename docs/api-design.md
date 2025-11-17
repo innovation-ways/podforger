@@ -1,8 +1,8 @@
 # PodForger API Design Specification
 
-**Last Updated**: 2025-11-16
+**Last Updated**: 2025-11-17
 **Status**: ✅ Implementation Complete - Phase 1 (100% + EXCEEDS EXPECTATIONS)
-**Implemented Endpoints**: 212 (201 + 11 F058 endpoints)
+**Implemented Endpoints**: 214 (201 + 11 F058 + 2 Audio Streaming endpoints)
 **Phase**: Phase 1 Complete - Backend Implementation
 **API Version**: v1
 
@@ -79,7 +79,7 @@
 
 ### Implemented Endpoint Summary
 
-**Total**: 212 endpoints across 16+ resource categories
+**Total**: 214 endpoints across 16+ resource categories
 
 | Category | Endpoints | Description | Status |
 |----------|-----------|-------------|--------|
@@ -87,7 +87,7 @@
 | **User Management** | 12 | User CRUD, profile, preferences, roles, permissions | ✅ Complete |
 | **Podcasts** | 28 | CRUD, wizard (DD-F004), scheduling, publishing, analytics | ✅ Complete |
 | **F058: Enhanced Podcast View** | 11 | Enhanced detail, cover upload, voice samples, episode metadata, sharing, soft delete | ✅ Complete |
-| **Episodes** | 24 | CRUD, generation, status tracking, audio management | ✅ Complete |
+| **Episodes** | 26 | CRUD, generation, status tracking, audio streaming with range requests | ✅ Complete |
 | **Casters** | 18 | CRUD, references, avatars, voice samples, personality traits | ✅ Complete |
 | **RSS Sources** | 16 | CRUD, feed fetching, article extraction, classification | ✅ Complete |
 | **Topics** | 12 | Discovery, classification, assignment to episodes | ✅ Complete |
@@ -1120,6 +1120,71 @@ Authorization: Bearer <access_token>
 ```
 
 **Response** (204): No content
+
+#### Stream Episode Audio
+
+**GET** `/api/v1/episodes/{episode_id}/audio`
+
+Stream episode audio file with HTTP range request support for seeking.
+
+**Headers**:
+```
+Authorization: Bearer <access_token>
+Range: bytes=0-1023 (optional, for partial content)
+```
+
+**Response** (200 - Full Content):
+- Content-Type: audio/mpeg
+- Content-Length: {file_size}
+- Accept-Ranges: bytes
+- Cache-Control: public, max-age=3600
+- Binary audio data
+
+**Response** (206 - Partial Content):
+- Content-Type: audio/mpeg
+- Content-Range: bytes 0-1023/{total_size}
+- Content-Length: 1024
+- Accept-Ranges: bytes
+- Binary audio data (requested range)
+
+**Response** (403): Forbidden (private podcast, user not owner)
+**Response** (404): Episode or audio file not found
+**Response** (416): Range Not Satisfiable (invalid byte range)
+
+**Access Control**:
+- Public podcasts (`is_public=true`): Any authenticated user can stream
+- Private podcasts (`is_public=false`): Only podcast owner can stream
+
+#### Stream Segment Audio
+
+**GET** `/api/v1/episodes/{episode_id}/segments/{segment_id}/audio`
+
+Stream individual segment audio file with HTTP range request support.
+
+**Headers**:
+```
+Authorization: Bearer <access_token>
+Range: bytes=0-1023 (optional, for partial content)
+```
+
+**Response** (200 - Full Content):
+- Content-Type: audio/mpeg
+- Content-Length: {file_size}
+- Accept-Ranges: bytes
+- Cache-Control: public, max-age=3600
+- Binary audio data
+
+**Response** (206 - Partial Content):
+- Content-Type: audio/mpeg
+- Content-Range: bytes 0-1023/{total_size}
+- Content-Length: 1024
+- Binary audio data (requested range)
+
+**Response** (403): Forbidden (private podcast, user not owner)
+**Response** (404): Segment or audio file not found
+**Response** (416): Range Not Satisfiable (invalid byte range)
+
+**Use Case**: Play individual segments in episode detail page, support audio seeking
 
 ---
 
