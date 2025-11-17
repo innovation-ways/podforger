@@ -119,28 +119,39 @@ def cleanup_integration_test_data():
 
     try:
         with engine.begin() as conn:
-            # Disable foreign key checks temporarily
-            conn.execute(text("SET session_replication_role = 'replica'"))
+            try:
+                # Disable foreign key checks temporarily
+                conn.execute(text("SET session_replication_role = 'replica'"))
 
-            # Truncate all tables except alembic_version and prompt_templates
-            tables_to_skip = ['alembic_version', 'prompt_templates']
+                # Truncate all tables except alembic_version and prompt_templates
+                tables_to_skip = ['alembic_version', 'prompt_templates']
 
-            # Get all table names
-            result = conn.execute(text(
-                "SELECT tablename FROM pg_tables WHERE schemaname = 'public'"
-            ))
-            table_names = [row[0] for row in result if row[0] not in tables_to_skip]
+                # Get all table names
+                result = conn.execute(text(
+                    "SELECT tablename FROM pg_tables WHERE schemaname = 'public'"
+                ))
+                table_names = [row[0] for row in result if row[0] not in tables_to_skip]
 
-            # Truncate each table
-            for table_name in table_names:
+                # Truncate each table
+                for table_name in table_names:
+                    try:
+                        conn.execute(text(f'TRUNCATE TABLE "{table_name}" CASCADE'))
+                    except Exception:
+                        # Some tables might not exist in all test scenarios
+                        pass
+
+                # Re-enable foreign key checks
+                conn.execute(text("SET session_replication_role = 'origin'"))
+
+            except Exception:
+                # Rollback on any error
+                conn.execute(text("ROLLBACK"))
+                # Re-enable foreign key checks in error case
                 try:
-                    conn.execute(text(f'TRUNCATE TABLE "{table_name}" CASCADE'))
-                except Exception as e:
-                    # Some tables might not exist in all test scenarios
+                    conn.execute(text("SET session_replication_role = 'origin'"))
+                except Exception:
                     pass
-
-            # Re-enable foreign key checks
-            conn.execute(text("SET session_replication_role = 'origin'"))
+                raise
 
     finally:
         engine.dispose()
