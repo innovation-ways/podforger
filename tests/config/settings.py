@@ -3,6 +3,7 @@ Test Configuration
 
 Central configuration for test infrastructure.
 """
+
 import os
 from pathlib import Path
 from pydantic_settings import BaseSettings
@@ -19,7 +20,9 @@ class TestSettings(BaseSettings):
     OUTPUT_DIR: Path = TESTS_ROOT / "output"
 
     # Database
-    TEST_DATABASE_URL: str = "postgresql+asyncpg://podforger:podforger@localhost:5433/podforger_test"
+    TEST_DATABASE_URL: str = (
+        "postgresql+asyncpg://podforger:test@localhost:5433/podforger_test"
+    )
     MIN_EXPECTED_TABLES: int = 18  # From docs/db_datamodel.md
 
     # Validation
