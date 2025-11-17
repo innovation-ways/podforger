@@ -27,6 +27,7 @@ from app.services.topic_discovery_service import TopicDiscoveryService
 from app.services.script_generation_service import ScriptGenerationService
 from app.services.episode_workflow_service import EpisodeWorkflowService
 from app.services.article_selection_service import ArticleSelectionService
+from tests.utils.factories import TestDataFactory
 
 
 @pytest.mark.asyncio
@@ -137,17 +138,18 @@ class TestTopicScriptWorkflowIntegration:
         Test that manual topics take precedence over LLM-discovered topics
         in episode generation.
         """
+        factory = TestDataFactory()
+
         # Arrange - Create manual topic
-        manual_topic = Topic(
-            podcast_id=sample_podcast.podcast_id,
+        manual_topic = await factory.create_topic(
+            session,
+            podcast=sample_podcast,
             topic_title="Manual Topic: Critical Breaking News",
             topic_description="User-specified priority topic",
             topic_source="manual",
             status="active",
             is_used=False,
         )
-        session.add(manual_topic)
-        await session.commit()
 
         topic_service = TopicDiscoveryService(session)
 
@@ -246,14 +248,15 @@ class TestTopicScriptWorkflowIntegration:
         """
         Test episode transitions to 'failed' state when workflow encounters errors.
         """
+        factory = TestDataFactory()
+
         # Arrange - Create episode with no articles (will fail)
-        episode = Episode(
-            podcast_id=sample_podcast.podcast_id,
-            title="Test Episode - Failure" + timedelta(days=365),  # Future date with no articles
+        episode = await factory.create_episode(
+            session,
+            podcast=sample_podcast,
+            title="Test Episode - Failure",
             status="pending",
         )
-        session.add(episode)
-        await session.commit()
 
         workflow_service = EpisodeWorkflowService(session)
 
@@ -355,9 +358,12 @@ class TestTopicScriptWorkflowIntegration:
         """
         Test that caster personality traits influence segment assignment.
         """
+        factory = TestDataFactory()
+
         # Arrange - Create casters with distinct personalities
-        analytical_caster = Caster(
-            podcast_id=sample_podcast.podcast_id,
+        analytical_caster = await factory.create_caster(
+            session,
+            podcast=sample_podcast,
             caster_name="Dr. Tech",
             caster_bio="Analytical technical expert",
             role=CasterRole.HOST.value,
@@ -367,8 +373,9 @@ class TestTopicScriptWorkflowIntegration:
             is_active=True,
         )
 
-        enthusiastic_caster = Caster(
-            podcast_id=sample_podcast.podcast_id,
+        enthusiastic_caster = await factory.create_caster(
+            session,
+            podcast=sample_podcast,
             caster_name="Hype Host",
             caster_bio="Enthusiastic engaging host",
             role=CasterRole.GUEST.value,
@@ -378,20 +385,16 @@ class TestTopicScriptWorkflowIntegration:
             is_active=True,
         )
 
-        session.add_all([analytical_caster, enthusiastic_caster])
-        await session.commit()
-
         # Create technical topic
-        tech_topic = Topic(
-            podcast_id=sample_podcast.podcast_id,
+        tech_topic = await factory.create_topic(
+            session,
+            podcast=sample_podcast,
             topic_title="Deep Dive: Technical Analysis of AI Architectures",
             topic_description="Technical deep dive into transformer architectures",
             topic_source="manual",
             status="active",
             is_used=False,
         )
-        session.add(tech_topic)
-        await session.commit()
 
         script_service = ScriptGenerationService(session)
 
