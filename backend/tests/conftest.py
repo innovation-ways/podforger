@@ -1018,9 +1018,8 @@ async def any_podcast(session: AsyncSession):
 
     podcast = Podcast(
         user_id=owner.id,
-        podcast_name=f"Any Podcast {uuid.uuid4().hex[:8]}",
-        description="Test podcast for admin",
-        is_active=True
+        title=f"Any Podcast {uuid.uuid4().hex[:8]}",
+        description="Test podcast for admin"
     )
     session.add(podcast)
     await session.commit()
@@ -1036,9 +1035,8 @@ async def new_podcast(session: AsyncSession, regular_user):
 
     podcast = Podcast(
         user_id=regular_user.id,
-        podcast_name=f"New Podcast {uuid.uuid4().hex[:8]}",
-        description="Test podcast for roles",
-        is_active=True
+        title=f"New Podcast {uuid.uuid4().hex[:8]}",
+        description="Test podcast for roles"
     )
     session.add(podcast)
     await session.commit()
@@ -1077,9 +1075,8 @@ async def editor_podcast(session: AsyncSession, editor_user):
 
     podcast = Podcast(
         user_id=editor_user.id,
-        podcast_name=f"Editor Podcast {uuid.uuid4().hex[:8]}",
-        description="Test podcast owned by editor",
-        is_active=True
+        title=f"Editor Podcast {uuid.uuid4().hex[:8]}",
+        description="Test podcast owned by editor"
     )
     session.add(podcast)
     await session.commit()
@@ -1095,9 +1092,8 @@ async def view_only_podcast(session: AsyncSession, viewer_user):
 
     podcast = Podcast(
         user_id=viewer_user.id,
-        podcast_name=f"Viewer Podcast {uuid.uuid4().hex[:8]}",
-        description="Test podcast for viewer",
-        is_active=True
+        title=f"Viewer Podcast {uuid.uuid4().hex[:8]}",
+        description="Test podcast for viewer"
     )
     session.add(podcast)
     await session.commit()

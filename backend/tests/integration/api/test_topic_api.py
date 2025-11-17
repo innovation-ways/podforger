@@ -84,7 +84,8 @@ class TestTopicAPI:
 
         assert response.status_code == 201
         data = response.json()
-        assert data["title"] == "AI in Healthcare"
+        # API returns fields using database column names (aliases)
+        assert data["topic_title"] == "AI in Healthcare"
         assert data["podcast_id"] == sample_podcast.podcast_id
         assert data["topic_source"] == "manual"
         assert data["status"] == "active"
@@ -264,7 +265,7 @@ class TestTopicAPI:
         assert response.status_code == 200
         data = response.json()
         assert data["topic_id"] == topic.topic_id
-        assert data["title"] == "Test Topic"
+        assert data["topic_title"] == "Test Topic"
         assert data["topic_source"] == "manual"
 
     async def test_get_topic_not_found(
@@ -307,8 +308,8 @@ class TestTopicAPI:
 
         assert response.status_code == 200
         data = response.json()
-        assert data["title"] == "Updated Title"
-        assert data["description"] == "Updated description"
+        assert data["topic_title"] == "Updated Title"
+        assert data["topic_description"] == "Updated description"
 
     async def test_update_topic_status_to_archived(
         self, client_user: AsyncClient, sample_podcast, session
@@ -455,18 +456,18 @@ class TestTopicAPI:
         assert response1.status_code == 200
         data1 = response1.json()
         assert len(data1["topics"]) == 1
-        assert data1["topics"][0]["title"] == "Podcast 1 Topic"
+        assert data1["topics"][0]["topic_title"] == "Podcast 1 Topic"
 
         # List topics for podcast2
         response2 = await client_user.get(
             f"/api/v1/podcasts/{podcast2.podcast_id}/topics",
-            
+
         )
 
         assert response2.status_code == 200
         data2 = response2.json()
         assert len(data2["topics"]) == 1
-        assert data2["topics"][0]["title"] == "Podcast 2 Topic"
+        assert data2["topics"][0]["topic_title"] == "Podcast 2 Topic"
 
     async def test_admin_can_manage_any_podcast_topics(
         self, client_admin: AsyncClient, other_user_podcast, session
@@ -483,4 +484,4 @@ class TestTopicAPI:
 
         assert response.status_code == 201
         data = response.json()
-        assert data["title"] == "Admin Created Topic"
+        assert data["topic_title"] == "Admin Created Topic"
