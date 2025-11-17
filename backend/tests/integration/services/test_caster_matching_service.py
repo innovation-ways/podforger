@@ -12,6 +12,7 @@ from app.models.caster import Caster, CasterRole
 from app.models.podcast import Podcast
 from app.models.topic import Topic
 from app.models.episode import SegmentType
+from tests.utils.factories import TestDataFactory
 
 
 class TestCasterMatchingService:
@@ -30,29 +31,27 @@ class TestCasterMatchingService:
         - Speaking order: host → cohost → guest
         """
         service = CasterMatchingService(db_session)
+        factory = TestDataFactory()
 
-        # Create casters with different roles
-        host = Caster(
-            podcast_id=sample_podcast.podcast_id,
+        # Create casters with different roles using TestDataFactory
+        host = await factory.create_caster(
+            db_session,
+            podcast=sample_podcast,
             caster_name="Host",
             caster_bio="Welcoming podcast host",
             role=CasterRole.HOST.value,
             personality_traits='{"traits": ["welcoming", "enthusiastic"]}',
-            voice_provider="VibeVoice",
             voice_filename="voice_host.wav",
         )
-        cohost = Caster(
-            podcast_id=sample_podcast.podcast_id,
+        cohost = await factory.create_caster(
+            db_session,
+            podcast=sample_podcast,
             caster_name="Cohost",
             caster_bio="Friendly co-host",
             role=CasterRole.GUEST.value,
             personality_traits='{"traits": ["friendly", "supportive"]}',
-            voice_provider="VibeVoice",
             voice_filename="voice_cohost.wav",
         )
-
-        db_session.add_all([host, cohost])
-        await db_session.commit()
 
         matched = await service.match_casters_to_segment(
             podcast_id=sample_podcast.podcast_id, segment_type=SegmentType.INTRO
@@ -79,39 +78,36 @@ class TestCasterMatchingService:
         - Minimum 2 casters for dialogue
         """
         service = CasterMatchingService(db_session)
+        factory = TestDataFactory()
 
-        # Create casters with distinct personalities
-        analytical = Caster(
-            podcast_id=sample_podcast.podcast_id,
+        # Create casters with distinct personalities using TestDataFactory
+        analytical = await factory.create_caster(
+            db_session,
+            podcast=sample_podcast,
             caster_name="Analytical",
             caster_bio="Analytical tech expert",
             role=CasterRole.HOST.value,
             personality_traits='{"traits": ["analytical", "technical", "precise"]}',
-            voice_provider="VibeVoice",
             voice_filename="voice_analytical.wav",
         )
-        creative = Caster(
-            podcast_id=sample_podcast.podcast_id,
+        creative = await factory.create_caster(
+            db_session,
+            podcast=sample_podcast,
             caster_name="Creative",
             caster_bio="Creative co-host",
             role=CasterRole.GUEST.value,
             personality_traits='{"traits": ["creative", "enthusiastic", "curious"]}',
-            voice_provider="VibeVoice",
             voice_filename="voice_creative.wav",
         )
 
-        db_session.add_all([analytical, creative])
-        await db_session.commit()
-
-        # Technical topic
-        tech_topic = Topic(
-            podcast_id=sample_podcast.podcast_id,
+        # Technical topic using TestDataFactory
+        tech_topic = await factory.create_topic(
+            db_session,
+            podcast=sample_podcast,
             topic_title="Deep Learning Architecture Advances",
             topic_description="Technical analysis of transformer models",
             topic_source="llm",
         )
-        db_session.add(tech_topic)
-        await db_session.commit()
 
         matched = await service.match_casters_to_segment(
             podcast_id=sample_podcast.podcast_id,
@@ -137,14 +133,21 @@ class TestCasterMatchingService:
         """
         service = CasterMatchingService(db_session)
 
-        caster = Caster(
-            podcast_id=sample_podcast.podcast_id,
+        caster = await factory.create_caster(
+
+
+            db_session,
+
+
+            podcast=sample_podcast,
             caster_name="Test",
             caster_bio="Test caster for personality scoring",
             role=CasterRole.HOST.value,
             personality_traits='{"traits": ["humorous", "technical"]}',
-            voice_provider="VibeVoice",
             voice_filename="voice_test.wav",
+        
+
+
         )
 
         # Test humor scoring
@@ -175,37 +178,50 @@ class TestCasterMatchingService:
         """
         service = CasterMatchingService(db_session)
 
-        host = Caster(
-            podcast_id=sample_podcast.podcast_id,
+        host = await factory.create_caster(
+
+
+            db_session,
+
+
+            podcast=sample_podcast,
             caster_name="Host",
             caster_bio="Primary host",
             role=CasterRole.HOST.value,
             personality_traits='{}',
-            voice_provider="VibeVoice",
             voice_filename="voice_host.wav",
+        
+
+
         )
-        guest = Caster(
-            podcast_id=sample_podcast.podcast_id,
+        guest = await factory.create_caster(
+
+            db_session,
+
+            podcast=sample_podcast,
             caster_name="Guest",
             caster_bio="Guest speaker",
             role=CasterRole.GUEST.value,
             personality_traits='{}',
-            voice_provider="VibeVoice",
             voice_filename="voice_guest.wav",
+        
+
         )
-        cohost = Caster(
-            podcast_id=sample_podcast.podcast_id,
+        cohost = await factory.create_caster(
+
+            db_session,
+
+            podcast=sample_podcast,
             caster_name="Cohost",
             caster_bio="Co-host speaker",
             role=CasterRole.GUEST.value,
             personality_traits='{}',
-            voice_provider="VibeVoice",
             voice_filename="voice_cohost.wav",
+        
+
         )
 
         # Add in random order
-        db_session.add_all([guest, host, cohost])
-        await db_session.commit()
 
         matched = await service.match_casters_to_segment(
             podcast_id=sample_podcast.podcast_id, segment_type=SegmentType.INTRO
@@ -229,29 +245,37 @@ class TestCasterMatchingService:
         """
         service = CasterMatchingService(db_session)
 
-        active = Caster(
-            podcast_id=sample_podcast.podcast_id,
+        active = await factory.create_caster(
+
+
+            db_session,
+
+
+            podcast=sample_podcast,
             caster_name="Active",
             caster_bio="Active caster",
             role=CasterRole.HOST.value,
             personality_traits='{}',
-            voice_provider="VibeVoice",
             voice_filename="voice_active.wav",
             is_active=True,
+        
+
+
         )
-        inactive = Caster(
-            podcast_id=sample_podcast.podcast_id,
+        inactive = await factory.create_caster(
+
+            db_session,
+
+            podcast=sample_podcast,
             caster_name="Inactive",
             caster_bio="Inactive caster",
             role=CasterRole.GUEST.value,
             personality_traits='{}',
-            voice_provider="VibeVoice",
             voice_filename="voice_inactive.wav",
             is_active=False,
-        )
+        
 
-        db_session.add_all([active, inactive])
-        await db_session.commit()
+        )
 
         matched = await service.match_casters_to_segment(
             podcast_id=sample_podcast.podcast_id, segment_type=SegmentType.INTRO
@@ -275,17 +299,22 @@ class TestCasterMatchingService:
         """
         service = CasterMatchingService(db_session)
 
-        solo = Caster(
-            podcast_id=sample_podcast.podcast_id,
+        solo = await factory.create_caster(
+
+
+            db_session,
+
+
+            podcast=sample_podcast,
             caster_name="Solo",
             caster_bio="Solo host",
             role=CasterRole.HOST.value,
             personality_traits='{}',
-            voice_provider="VibeVoice",
             voice_filename="voice_solo.wav",
+        
+
+
         )
-        db_session.add(solo)
-        await db_session.commit()
 
         # Topic segment should still work with 1 caster (narration mode)
         matched = await service.match_casters_to_segment(
@@ -310,7 +339,9 @@ class TestCasterMatchingService:
 
         # Create 4 casters with varying personalities
         casters = [
-            Caster(
+            await factory.create_caster(
+                db_session,
+                podcast=sample_podcast,
                 podcast_id=sample_podcast.podcast_id,
                 caster_name=f"Caster{i}",
                 caster_bio=f"Caster bio {i}",
@@ -355,18 +386,19 @@ class TestCasterMatchingService:
         service = CasterMatchingService(db_session)
 
         # Only HOST role exists now (no NARRATOR)
-        host = Caster(
-            podcast_id=sample_podcast.podcast_id,
+        host = await factory.create_caster(
+
+            db_session,
+
+            podcast=sample_podcast,
             caster_name="Host",
             caster_bio="Host for transitions",
             role=CasterRole.HOST.value,
             personality_traits='{}',
-            voice_provider="VibeVoice",
             voice_filename="voice_host.wav",
-        )
+        
 
-        db_session.add(host)
-        await db_session.commit()
+        )
 
         matched = await service.match_casters_to_segment(
             podcast_id=sample_podcast.podcast_id, segment_type=SegmentType.MAIN_TRANSITION
@@ -390,18 +422,22 @@ class TestCasterMatchingService:
         """
         service = CasterMatchingService(db_session)
 
-        no_traits = Caster(
-            podcast_id=sample_podcast.podcast_id,
+        no_traits = await factory.create_caster(
+
+
+            db_session,
+
+
+            podcast=sample_podcast,
             caster_name="NoTraits",
             caster_bio="Caster with no personality traits",
             role=CasterRole.HOST.value,
-            personality_traits='{}',  # Empty traits
-            voice_provider="VibeVoice",
+            personality_traits='{}',  # Empty traits,
             voice_filename="voice_no_traits.wav",
-        )
+        
 
-        db_session.add(no_traits)
-        await db_session.commit()
+
+        )
 
         matched = await service.match_casters_to_segment(
             podcast_id=sample_podcast.podcast_id, segment_type=SegmentType.INTRO
@@ -424,27 +460,35 @@ class TestCasterMatchingService:
         """
         service = CasterMatchingService(db_session)
 
-        caster1 = Caster(
-            podcast_id=sample_podcast.podcast_id,
+        caster1 = await factory.create_caster(
+
+
+            db_session,
+
+
+            podcast=sample_podcast,
             caster_name="Caster1",
             caster_bio="First caster",
             role=CasterRole.HOST.value,
             personality_traits='{}',
-            voice_provider="VibeVoice",
             voice_filename="voice_1.wav",
+        
+
+
         )
-        caster2 = Caster(
-            podcast_id=sample_podcast.podcast_id,
+        caster2 = await factory.create_caster(
+
+            db_session,
+
+            podcast=sample_podcast,
             caster_name="Caster2",
             caster_bio="Second caster",
             role=CasterRole.GUEST.value,
             personality_traits='{}',
-            voice_provider="VibeVoice",
             voice_filename="voice_2.wav",
-        )
+        
 
-        db_session.add_all([caster1, caster2])
-        await db_session.commit()
+        )
 
         matched = await service.match_casters_to_segment(
             podcast_id=sample_podcast.podcast_id, segment_type=SegmentType.INTRO

@@ -7,6 +7,7 @@ import pytest
 from app.services.episode_service import EpisodeService
 from app.services.episode_state_machine import InvalidTransitionError
 from app.models import Episode, Podcast, EpisodeArticle
+from tests.utils.factories import TestDataFactory
 
 
 class TestEpisodeServiceIntegration:
@@ -19,32 +20,15 @@ class TestEpisodeServiceIntegration:
 
     @pytest.fixture
     async def podcast(self, db_session):
-        """Create test podcast"""
-        # Create user first
-        from app.models.user import User
-        from app.auth.password import hash_password
-
-        user = User(
-            email="episode_test@example.com",
-            hashed_password=hash_password("TestPass123!"),
-            first_name="Episode Test",
-            last_name="User",
-            is_active=True,
-            is_verified=True
-        )
-        db_session.add(user)
-        await db_session.flush()
-
-        podcast = Podcast(
-            user_id=user.user_id,
+        """Create test podcast using TestDataFactory"""
+        factory = TestDataFactory()
+        podcast = await factory.create_podcast(
+            db_session,
             title="Test Podcast",
             description="Test podcast for episode service tests",
             target_duration_minutes=30,
             language_code="en"
         )
-        db_session.add(podcast)
-        await db_session.commit()
-        await db_session.refresh(podcast)
         return podcast
 
     @pytest.mark.asyncio
@@ -94,14 +78,13 @@ class TestEpisodeServiceIntegration:
         db_session
     ):
         """Test valid state transition updates database and timestamp"""
-        episode = Episode(
-            podcast_id=podcast.podcast_id,
+        factory = TestDataFactory()
+        episode = await factory.create_episode(
+            db_session,
+            podcast=podcast,
             episode_number=1,
             status="pending"
         )
-        db_session.add(episode)
-        await db_session.commit()
-        await db_session.refresh(episode)
 
         initial_updated_at = episode.updated_at
 
@@ -121,14 +104,13 @@ class TestEpisodeServiceIntegration:
         db_session
     ):
         """Test invalid state transition raises error and doesn't update database"""
-        episode = Episode(
-            podcast_id=podcast.podcast_id,
+        factory = TestDataFactory()
+        episode = await factory.create_episode(
+            db_session,
+            podcast=podcast,
             episode_number=1,
             status="pending"
         )
-        db_session.add(episode)
-        await db_session.commit()
-        await db_session.refresh(episode)
 
         with pytest.raises(InvalidTransitionError):
             await episode_service.transition_state(
@@ -148,13 +130,13 @@ class TestEpisodeServiceIntegration:
         db_session
     ):
         """Test transitioning to completed sets completed_date"""
-        episode = Episode(
-            podcast_id=podcast.podcast_id,
+        factory = TestDataFactory()
+        episode = await factory.create_episode(
+            db_session,
+            podcast=podcast,
             episode_number=1,
             status="concatenating_audio"
         )
-        db_session.add(episode)
-        await db_session.commit()
 
         updated = await episode_service.transition_state(
             episode_id=episode.episode_id,
@@ -175,14 +157,14 @@ class TestEpisodeServiceIntegration:
         # Use podcast from classified_articles fixture
         podcast = classified_articles["podcast"]
 
-        episode = Episode(
-            podcast_id=podcast.podcast_id,
+        # Create episode using TestDataFactory
+        factory = TestDataFactory()
+        episode = await factory.create_episode(
+            db_session,
+            podcast=podcast,
             episode_number=1,
             status="generating_content"
         )
-        db_session.add(episode)
-        await db_session.commit()
-        await db_session.refresh(episode)
 
         result = await episode_service.select_and_associate_articles(
             episode_id=episode.episode_id,
@@ -213,14 +195,14 @@ class TestEpisodeServiceIntegration:
         # Use podcast from classified_articles fixture
         podcast = classified_articles["podcast"]
 
-        # Create episode
-        episode = Episode(
-            podcast_id=podcast.podcast_id,
+        # Create episode using TestDataFactory
+        factory = TestDataFactory()
+        episode = await factory.create_episode(
+            db_session,
+            podcast=podcast,
             episode_number=1,
             status="generating_content"
         )
-        db_session.add(episode)
-        await db_session.flush()
 
         # Associate articles
         await episode_service.select_and_associate_articles(
@@ -248,6 +230,12 @@ class TestEpisodeServiceIntegration:
 
 class TestF058EpisodeSegments:
     """Test F058 episode segment retrieval"""
+
+    @pytest.fixture
+    async def episode(self, db_session):
+        """Create test episode using TestDataFactory"""
+        factory = TestDataFactory()
+        return await factory.create_episode(db_session)
 
     @pytest.mark.asyncio
     async def test_get_episode_segments(self, db_session, episode):
@@ -288,6 +276,12 @@ class TestF058EpisodeSegments:
 
 class TestF058EpisodeMetadata:
     """Test F058 episode metadata update"""
+
+    @pytest.fixture
+    async def episode(self, db_session):
+        """Create test episode using TestDataFactory"""
+        factory = TestDataFactory()
+        return await factory.create_episode(db_session)
 
     @pytest.mark.asyncio
     async def test_update_episode_metadata(self, db_session, episode):
@@ -339,6 +333,12 @@ class TestF058EpisodeMetadata:
 class TestF058EpisodeSharing:
     """Test F058 episode share token generation"""
 
+    @pytest.fixture
+    async def episode(self, db_session):
+        """Create test episode using TestDataFactory"""
+        factory = TestDataFactory()
+        return await factory.create_episode(db_session)
+
     @pytest.mark.asyncio
     async def test_generate_share_token(self, db_session, episode):
         """Should generate JWT token for episode sharing"""
@@ -374,6 +374,12 @@ class TestF058EpisodeSharing:
 
 class TestF058EpisodeSoftDelete:
     """Test F058 episode soft delete (archiving)"""
+
+    @pytest.fixture
+    async def episode(self, db_session):
+        """Create test episode using TestDataFactory"""
+        factory = TestDataFactory()
+        return await factory.create_episode(db_session)
 
     @pytest.mark.asyncio
     async def test_delete_episode_soft_delete(self, db_session, episode):

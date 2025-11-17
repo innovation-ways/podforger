@@ -7,10 +7,17 @@ Tests segment audio streaming functionality.
 import pytest
 from io import BytesIO
 from PIL import Image
+from tests.utils.factories import TestDataFactory
 
 
 class TestF058SegmentAudioStreaming:
     """Test F058 segment audio streaming"""
+
+    @pytest.fixture
+    async def episode(self, db_session):
+        """Create test episode using TestDataFactory"""
+        factory = TestDataFactory()
+        return await factory.create_episode(db_session)
 
     @pytest.fixture
     def audio_bytes(self):
