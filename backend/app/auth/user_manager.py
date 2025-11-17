@@ -143,19 +143,26 @@ class UserManager(IntegerIDMixin, BaseUserManager[User, int]):
             email=user.email
         )
 
-    async def authenticate(self, credentials: dict) -> Optional[User]:
+    async def authenticate(self, credentials) -> Optional[User]:
         """
         Authenticate user with username (email) and password.
 
         Args:
-            credentials: Dictionary with 'username' and 'password' keys
+            credentials: Dictionary with 'username' and 'password' keys or OAuth2PasswordRequestForm
 
         Returns:
             User object if authentication successful, None otherwise
         """
         try:
-            username = credentials.get("username")
-            password = credentials.get("password")
+            # Handle both dict and OAuth2PasswordRequestForm
+            if hasattr(credentials, "username"):
+                # OAuth2PasswordRequestForm or similar object
+                username = credentials.username
+                password = credentials.password
+            else:
+                # Dictionary
+                username = credentials.get("username")
+                password = credentials.get("password")
 
             if not username or not password:
                 return None

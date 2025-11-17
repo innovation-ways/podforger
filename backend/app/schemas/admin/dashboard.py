@@ -7,7 +7,8 @@ recent activity feed, quick actions, and chart data endpoints.
 Created for DD-F005 Phase 1 - Admin Dashboard implementation.
 """
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
+from pydantic.alias_generators import to_camel
 from typing import Optional
 from datetime import datetime
 
@@ -22,7 +23,7 @@ class TaskQueueStats(BaseModel):
     completed: int = Field(..., description="Number of completed tasks")
     failed: int = Field(..., description="Number of failed tasks")
 
-    model_config = {"from_attributes": True}
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True, alias_generator=to_camel)
 
 
 class EpisodeStats(BaseModel):
@@ -33,7 +34,7 @@ class EpisodeStats(BaseModel):
     completed: int = Field(..., description="Number of completed episodes")
     failed: int = Field(..., description="Number of failed episodes")
 
-    model_config = {"from_attributes": True}
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True, alias_generator=to_camel)
 
 
 class DashboardStatsResponse(BaseModel):
@@ -46,7 +47,7 @@ class DashboardStatsResponse(BaseModel):
     episode_stats: EpisodeStats = Field(..., description="Episode breakdown")
     recent_activity_count: int = Field(..., description="Number of audit log entries in last 24h")
 
-    model_config = {"from_attributes": True}
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True, alias_generator=to_camel)
 
 
 # Recent Activity Schemas
@@ -64,7 +65,7 @@ class ActivityEntry(BaseModel):
     ip_address: Optional[str] = Field(None, description="IP address")
     created_at: datetime = Field(..., description="Timestamp of action")
 
-    model_config = {"from_attributes": True}
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True, alias_generator=to_camel)
 
 
 class RecentActivityResponse(BaseModel):
@@ -75,7 +76,7 @@ class RecentActivityResponse(BaseModel):
     limit: int = Field(..., description="Page size limit")
     offset: int = Field(..., description="Page offset")
 
-    model_config = {"from_attributes": True}
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True, alias_generator=to_camel)
 
 
 # Quick Actions Schemas
@@ -87,7 +88,7 @@ class QuickActionResponse(BaseModel):
     task_id: Optional[int] = Field(None, description="Task queue ID for tracking (if applicable)")
     message: str = Field(..., description="Response message")
 
-    model_config = {"from_attributes": True}
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True, alias_generator=to_camel)
 
 
 # Chart Data Schemas
@@ -100,7 +101,7 @@ class EpisodeTrendData(BaseModel):
     failed: int = Field(..., description="Number of failed episodes on this date")
     pending: int = Field(..., description="Number of pending episodes on this date")
 
-    model_config = {"from_attributes": True}
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True, alias_generator=to_camel)
 
 
 class EpisodeTrendsResponse(BaseModel):
@@ -108,7 +109,7 @@ class EpisodeTrendsResponse(BaseModel):
 
     data: list[EpisodeTrendData] = Field(..., description="Daily episode counts")
 
-    model_config = {"from_attributes": True}
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True, alias_generator=to_camel)
 
 
 class TaskBreakdownData(BaseModel):
@@ -117,7 +118,7 @@ class TaskBreakdownData(BaseModel):
     status: str = Field(..., description="Task status")
     count: int = Field(..., description="Number of tasks with this status")
 
-    model_config = {"from_attributes": True}
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True, alias_generator=to_camel)
 
 
 class TaskBreakdownResponse(BaseModel):
@@ -125,7 +126,7 @@ class TaskBreakdownResponse(BaseModel):
 
     data: list[TaskBreakdownData] = Field(..., description="Task counts by status")
 
-    model_config = {"from_attributes": True}
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True, alias_generator=to_camel)
 
 
 class UserGrowthData(BaseModel):
@@ -135,7 +136,7 @@ class UserGrowthData(BaseModel):
     new_users: int = Field(..., description="Number of new users registered on this date")
     total_users: int = Field(..., description="Cumulative total users as of this date")
 
-    model_config = {"from_attributes": True}
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True, alias_generator=to_camel)
 
 
 class UserGrowthResponse(BaseModel):
@@ -143,4 +144,4 @@ class UserGrowthResponse(BaseModel):
 
     data: list[UserGrowthData] = Field(..., description="Daily user registration trends")
 
-    model_config = {"from_attributes": True}
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True, alias_generator=to_camel)

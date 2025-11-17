@@ -144,6 +144,28 @@ async def test_get_episode_detail_api(
     assert data["title"] == "Detail Test Episode"
     assert len(data["segments"]) == 2
 
+    # NEW ASSERTIONS (Phase 5: Test Impact Analysis)
+    # Verify topics array field
+    assert "topics" in data
+    assert isinstance(data["topics"], list)
+
+    # Verify articles array field
+    assert "articles" in data
+    assert isinstance(data["articles"], list)
+
+    # Verify podcast_cover_url field
+    assert "podcast_cover_url" in data
+    assert data["podcast_cover_url"].startswith("/api/v1/podcasts/")
+    assert data["podcast_cover_url"].endswith("/cover")
+    assert str(episode.podcast_id) in data["podcast_cover_url"]
+
+    # Verify audio_stream_url field
+    assert "audio_stream_url" in data
+    if episode.audio_file_path:
+        assert data["audio_stream_url"] == f"/api/v1/episodes/{episode.episode_id}/audio"
+    else:
+        assert data["audio_stream_url"] is None
+
 
 # Test 3: Trigger episode generation
 async def test_trigger_episode_generation_api(

@@ -65,9 +65,12 @@ export function useEpisodeDetail(
     queryFn: () => getEpisodeDetail(episodeId),
 
     // Polling configuration
-    refetchInterval: (data) => {
+    refetchInterval: (query) => {
       // Only poll if polling is enabled
       if (!enablePolling) return false;
+
+      // Access the actual data from the query state
+      const data = query.state.data;
 
       // Only poll if episode is in progress
       if (!data?.status) return false;

@@ -30,8 +30,8 @@ export const authProvider: AuthProvider = {
       throw new Error('Invalid credentials');
     }
 
-    const loginData: LoginResponse = await loginResponse.json();
-    const { accessToken, tokenType } = loginData;
+    const loginData = await loginResponse.json();
+    const { access_token: accessToken, token_type: tokenType } = loginData;
 
     // Step 2: Fetch user data using the token
     const userResponse = await fetch(`${apiUrl}/users/me`, {

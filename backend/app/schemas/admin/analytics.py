@@ -12,7 +12,8 @@ from datetime import date as Date, datetime
 from decimal import Decimal
 from enum import Enum
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic.alias_generators import to_camel
 
 # ============================================================================
 # Enums
@@ -45,19 +46,22 @@ class ProviderCostBreakdown(BaseModel):
     total_cost: Decimal = Field(..., description="Total cost in USD")
     average_cost_per_request: Decimal = Field(..., description="Average cost per request")
 
-    model_config = {
-        "json_schema_extra": {
+    model_config = ConfigDict(
+        from_attributes=True,
+        populate_by_name=True,
+        alias_generator=to_camel,
+        json_schema_extra={
             "example": {
                 "provider": "openai",
-                "request_count": 150,
-                "total_input_tokens": 300000,
-                "total_output_tokens": 45000,
-                "total_tokens": 345000,
-                "total_cost": "11.70",
-                "average_cost_per_request": "0.078",
+                "requestCount": 150,
+                "totalInputTokens": 300000,
+                "totalOutputTokens": 45000,
+                "totalTokens": 345000,
+                "totalCost": "11.70",
+                "averageCostPerRequest": "0.078",
             }
-        }
-    }
+        },
+    )
 
 
 class LLMCostsResponse(BaseModel):
@@ -73,21 +77,24 @@ class LLMCostsResponse(BaseModel):
     period_start: Date | None = Field(None, description="Start date of analysis period")
     period_end: Date | None = Field(None, description="End date of analysis period")
 
-    model_config = {
-        "json_schema_extra": {
+    model_config = ConfigDict(
+        from_attributes=True,
+        populate_by_name=True,
+        alias_generator=to_camel,
+        json_schema_extra={
             "example": {
-                "costs_by_provider": [
-                    {"provider": "ollama", "request_count": 500, "total_cost": "0.00"}
+                "costsByProvider": [
+                    {"provider": "ollama", "requestCount": 500, "totalCost": "0.00"}
                 ],
-                "total_cost": "23.45",
-                "total_requests": 1000,
-                "total_tokens": 1500000,
-                "date_range": "30days",
-                "period_start": "2025-10-08",
-                "period_end": "2025-11-07",
+                "totalCost": "23.45",
+                "totalRequests": 1000,
+                "totalTokens": 1500000,
+                "dateRange": "30days",
+                "periodStart": "2025-10-08",
+                "periodEnd": "2025-11-07",
             }
-        }
-    }
+        },
+    )
 
 
 # ============================================================================
@@ -102,9 +109,12 @@ class EpisodeStatusCount(BaseModel):
     count: int = Field(..., description="Number of episodes with this status")
     percentage: float = Field(..., description="Percentage of total episodes")
 
-    model_config = {
-        "json_schema_extra": {"example": {"status": "completed", "count": 850, "percentage": 85.0}}
-    }
+    model_config = ConfigDict(
+        from_attributes=True,
+        populate_by_name=True,
+        alias_generator=to_camel,
+        json_schema_extra={"example": {"status": "completed", "count": 850, "percentage": 85.0}},
+    )
 
 
 class EpisodeStatisticsResponse(BaseModel):
@@ -120,21 +130,24 @@ class EpisodeStatisticsResponse(BaseModel):
     period_start: Date | None = Field(None, description="Start date of analysis period")
     period_end: Date | None = Field(None, description="End date of analysis period")
 
-    model_config = {
-        "json_schema_extra": {
+    model_config = ConfigDict(
+        from_attributes=True,
+        populate_by_name=True,
+        alias_generator=to_camel,
+        json_schema_extra={
             "example": {
-                "total_episodes": 1000,
-                "status_breakdown": [
+                "totalEpisodes": 1000,
+                "statusBreakdown": [
                     {"status": "completed", "count": 850, "percentage": 85.0},
                     {"status": "failed", "count": 50, "percentage": 5.0},
                     {"status": "pending", "count": 100, "percentage": 10.0},
                 ],
-                "success_rate": 94.4,
-                "average_generation_time_minutes": 12.5,
-                "date_range": "30days",
+                "successRate": 94.4,
+                "averageGenerationTimeMinutes": 12.5,
+                "dateRange": "30days",
             }
-        }
-    }
+        },
+    )
 
 
 # ============================================================================
@@ -157,23 +170,26 @@ class RSSSourceHealth(BaseModel):
     total_articles_fetched: int = Field(..., description="Total articles fetched")
     average_articles_per_fetch: float = Field(..., description="Average articles per fetch")
 
-    model_config = {
-        "json_schema_extra": {
+    model_config = ConfigDict(
+        from_attributes=True,
+        populate_by_name=True,
+        alias_generator=to_camel,
+        json_schema_extra={
             "example": {
-                "source_id": 1,
-                "source_name": "Tech News",
-                "source_url": "https://example.com/feed.xml",
-                "is_stale": False,
-                "last_fetch": "2025-11-07T10:00:00Z",
-                "total_fetch_jobs": 100,
-                "successful_fetches": 98,
-                "failed_fetches": 2,
-                "fetch_success_rate": 98.0,
-                "total_articles_fetched": 980,
-                "average_articles_per_fetch": 9.8,
+                "sourceId": 1,
+                "sourceName": "Tech News",
+                "sourceUrl": "https://example.com/feed.xml",
+                "isStale": False,
+                "lastFetch": "2025-11-07T10:00:00Z",
+                "totalFetchJobs": 100,
+                "successfulFetches": 98,
+                "failedFetches": 2,
+                "fetchSuccessRate": 98.0,
+                "totalArticlesFetched": 980,
+                "averageArticlesPerFetch": 9.8,
             }
-        }
-    }
+        },
+    )
 
 
 class RSSHealthResponse(BaseModel):
@@ -192,18 +208,21 @@ class RSSHealthResponse(BaseModel):
     period_start: Date | None = Field(None, description="Start date of analysis period")
     period_end: Date | None = Field(None, description="End date of analysis period")
 
-    model_config = {
-        "json_schema_extra": {
+    model_config = ConfigDict(
+        from_attributes=True,
+        populate_by_name=True,
+        alias_generator=to_camel,
+        json_schema_extra={
             "example": {
-                "total_sources": 50,
-                "active_sources": 48,
-                "stale_sources": 2,
-                "overall_fetch_success_rate": 96.5,
-                "source_stats": [],
-                "date_range": "30days",
+                "totalSources": 50,
+                "activeSources": 48,
+                "staleSources": 2,
+                "overallFetchSuccessRate": 96.5,
+                "sourceStats": [],
+                "dateRange": "30days",
             }
-        }
-    }
+        },
+    )
 
 
 # ============================================================================
@@ -217,7 +236,12 @@ class UserGrowthDataPoint(BaseModel):
     date: Date = Field(..., description="Date of data point")
     count: int = Field(..., description="Cumulative user count at this date")
 
-    model_config = {"json_schema_extra": {"example": {"date": "2025-11-07", "count": 1250}}}
+    model_config = ConfigDict(
+        from_attributes=True,
+        populate_by_name=True,
+        alias_generator=to_camel,
+        json_schema_extra={"example": {"date": "2025-11-07", "count": 1250}},
+    )
 
 
 class UserActivityResponse(BaseModel):
