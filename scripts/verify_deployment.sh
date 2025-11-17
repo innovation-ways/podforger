@@ -116,7 +116,7 @@ echo "Check 4: Database Connection"
 echo "----------------------------"
 
 # Check if DATABASE_URL is set
-if docker exec podforger-tts-api printenv DATABASE_URL > /dev/null 2>&1; then
+if docker exec api printenv DATABASE_URL > /dev/null 2>&1; then
     check_pass "DATABASE_URL environment variable set"
 
     # Try to query tts_jobs table
