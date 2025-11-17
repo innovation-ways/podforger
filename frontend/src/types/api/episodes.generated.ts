@@ -4,6 +4,265 @@
  */
 
 export interface paths {
+    "/api/v1/episodes/podcasts/{podcastId}/episodes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List episodes for podcast
+         * @description List episodes with filtering and pagination.
+         *     Requires viewer role access to the podcast.
+         */
+        get: operations["listEpisodesByPodcast"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/episodes/{episodeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get episode detail
+         * @description Get detailed episode information including segments, topics, and articles.
+         *     Requires viewer access to the episode's podcast.
+         */
+        get: operations["getEpisodeDetail"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete episode
+         * @description Delete episode and cascade to segments, topics, and articles.
+         *     Requires editor role access to the episode's podcast.
+         */
+        delete: operations["deleteEpisode"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/episodes/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Trigger episode generation
+         * @description Asynchronously generate new episode for podcast.
+         *
+         *     **Process**:
+         *     1. Creates episode record
+         *     2. Queues background task for generation
+         *     3. Returns immediately with 202 Accepted
+         *
+         *     **Requires**: Editor role access to podcast
+         *
+         *     **Estimated Time**: 5-15 minutes depending on content length
+         */
+        post: operations["triggerEpisodeGeneration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/episodes/{episodeId}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get episode generation status
+         * @description Get episode generation status with progress tracking.
+         *     Use for polling after triggering generation.
+         */
+        get: operations["getEpisodeStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/episodes/{episodeId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retry failed episode
+         * @description Retry episode generation for failed episodes.
+         *     Only works for episodes in 'failed' status.
+         *     Requires editor role access.
+         */
+        post: operations["retryEpisode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/episodes/{episodeId}/audio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stream episode audio
+         * @description Stream episode audio file with range request support for seeking.
+         *
+         *     **Features**:
+         *     - Supports HTTP range requests (for audio seeking)
+         *     - Cached for 1 hour
+         *     - Requires viewer access to episode's podcast
+         *     - Access control respects podcast.is_public flag
+         */
+        get: operations["streamEpisodeAudio"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/episodes/{episodeId}/segments/{segmentId}/audio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stream segment audio
+         * @description Stream individual segment audio file with range request support.
+         *
+         *     **Use Cases**:
+         *     - Play specific segment from timeline
+         *     - Preview segment before full episode playback
+         *     - Interactive segment exploration
+         */
+        get: operations["streamSegmentAudio"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/episodes/{episodeId}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get episode audio download URL
+         * @description Generate presigned S3 URL for episode audio download.
+         *     URL expires after 24 hours.
+         *     Requires viewer access to the episode's podcast.
+         */
+        get: operations["getEpisodeAudioUrl"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/episodes/{episodeId}/statistics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get episode statistics
+         * @description Get calculated statistics from episode segments.
+         *     Includes total segments, duration, and LLM costs.
+         */
+        get: operations["getEpisodeStatistics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/episodes/recent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get recent episodes
+         * @description Get recent episodes for authenticated user across all podcasts.
+         *     Returns most recent episodes ordered by creation date (newest first).
+         */
+        get: operations["getRecentEpisodes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/episodes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get all episodes with filtering
+         * @description Get all episodes for authenticated user with filtering and pagination.
+         *
+         *     **Filters**:
+         *     - podcastId: Show episodes from specific podcast
+         *     - status: Filter by episode status
+         *     - dateFrom/dateTo: Filter by creation date range
+         */
+        get: operations["getAllEpisodes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/episodes": {
         parameters: {
             query?: never;
@@ -88,33 +347,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/admin/episodes/{episodeId}/retry": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Retry failed episode (Admin)
-         * @description Retry failed episode by resetting to pending state.
-         *
-         *     **Requirements**:
-         *     - Episode must be in 'failed' status
-         *     - Clears errorMessage
-         *     - Resets to 'pending' for reprocessing
-         *
-         *     **Audit**: Logs retry action with previous error details
-         */
-        post: operations["adminRetryEpisode"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/admin/episodes/{episodeId}/state": {
         parameters: {
             query?: never;
@@ -139,6 +371,33 @@ export interface paths {
          */
         put: operations["adminTransitionState"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/episodes/{episodeId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retry failed episode (Admin)
+         * @description Retry failed episode by resetting to pending state.
+         *
+         *     **Requirements**:
+         *     - Episode must be in 'failed' status
+         *     - Clears errorMessage
+         *     - Resets to 'pending' for reprocessing
+         *
+         *     **Audit**: Logs retry action with previous error details
+         */
+        post: operations["adminRetryEpisode"];
         delete?: never;
         options?: never;
         head?: never;
@@ -205,80 +464,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/episodes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get all episodes with filtering
-         * @description Get all episodes for authenticated user with filtering and pagination.
-         *
-         *     **Filters**:
-         *     - podcastId: Show episodes from specific podcast
-         *     - status: Filter by episode status
-         *     - dateFrom/dateTo: Filter by creation date range
-         */
-        get: operations["getAllEpisodes"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/episodes/{episodeId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get episode detail
-         * @description Get detailed episode information including segments, topics, and articles.
-         *     Requires viewer access to the episode's podcast.
-         */
-        get: operations["getEpisodeDetail"];
-        put?: never;
-        post?: never;
-        /**
-         * Delete episode
-         * @description Delete episode and cascade to segments, topics, and articles.
-         *     Requires editor role access to the episode's podcast.
-         */
-        delete: operations["deleteEpisode"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/episodes/{episodeId}/download": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get episode audio download URL
-         * @description Generate presigned S3 URL for episode audio download.
-         *     URL expires after 24 hours.
-         *     Requires viewer access to the episode's podcast.
-         */
-        get: operations["getEpisodeAudioUrl"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/episodes/{episodeId}/retry": {
+    "/episodes/generate": {
         parameters: {
             query?: never;
             header?: never;
@@ -288,125 +474,17 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Retry failed episode
-         * @description Retry episode generation for failed episodes.
-         *     Only works for episodes in 'failed' status.
-         *     Requires editor role access.
-         */
-        post: operations["retryEpisode"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/episodes/{episodeId}/statistics": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get episode statistics
-         * @description Get calculated statistics from episode segments.
-         *     Includes total segments, duration, and LLM costs.
-         */
-        get: operations["getEpisodeStatistics"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/episodes/{episodeId}/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get episode generation status
-         * @description Get episode generation status with progress tracking.
-         *     Use for polling after triggering generation.
-         */
-        get: operations["getEpisodeStatus"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/episodes/generate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Trigger episode generation
-         * @description Asynchronously generate new episode for podcast.
+         * Generate episode (Legacy)
+         * @description Trigger episode generation (async).
          *
-         *     **Process**:
-         *     1. Creates episode record
-         *     2. Queues background task for generation
-         *     3. Returns immediately with 202 Accepted
+         *     Creates episode record and queues background task for:
+         *     1. Article selection
+         *     2. Topic discovery
+         *     3. Script generation for all segments
          *
-         *     **Requires**: Editor role access to podcast
-         *
-         *     **Estimated Time**: 5-15 minutes depending on content length
+         *     Returns 202 Accepted with episode ID for status polling.
          */
-        post: operations["triggerEpisodeGeneration"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/episodes/podcasts/{podcastId}/episodes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List episodes for podcast
-         * @description List episodes with filtering and pagination.
-         *     Requires viewer role access to the podcast.
-         */
-        get: operations["listEpisodesByPodcast"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/episodes/recent": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get recent episodes
-         * @description Get recent episodes for authenticated user across all podcasts.
-         *     Returns most recent episodes ordered by creation date (newest first).
-         */
-        get: operations["getRecentEpisodes"];
-        put?: never;
-        post?: never;
+        post: operations["legacyGenerateEpisode"];
         delete?: never;
         options?: never;
         head?: never;
@@ -437,31 +515,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/episodes/{episodeId}/regenerate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Regenerate episode (Legacy)
-         * @description Regenerate episode scripts.
-         *
-         *     Options:
-         *     - regenerateTopics: Discover new topics (default: false)
-         *     - regenerateScripts: Regenerate all scripts (default: true)
-         *     - regenerateAudio: Regenerate audio after scripts (default: false)
-         */
-        post: operations["legacyRegenerateEpisode"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/episodes/{episodeId}/segments": {
         parameters: {
             query?: never;
@@ -482,7 +535,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/episodes/generate": {
+    "/episodes/{episodeId}/regenerate": {
         parameters: {
             query?: never;
             header?: never;
@@ -492,17 +545,15 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Generate episode (Legacy)
-         * @description Trigger episode generation (async).
+         * Regenerate episode (Legacy)
+         * @description Regenerate episode scripts.
          *
-         *     Creates episode record and queues background task for:
-         *     1. Article selection
-         *     2. Topic discovery
-         *     3. Script generation for all segments
-         *
-         *     Returns 202 Accepted with episode ID for status polling.
+         *     Options:
+         *     - regenerateTopics: Discover new topics (default: false)
+         *     - regenerateScripts: Regenerate all scripts (default: true)
+         *     - regenerateAudio: Regenerate audio after scripts (default: false)
          */
-        post: operations["legacyGenerateEpisode"];
+        post: operations["legacyRegenerateEpisode"];
         delete?: never;
         options?: never;
         head?: never;
@@ -533,124 +584,355 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        AdminEpisodeCreateRequest: {
+        ErrorResponse: {
+            /** @description Error message */
+            detail: string;
+            /** @description Error code */
+            code?: string;
+        };
+        EpisodeGenerationRequest: {
             /**
-             * @description Episode number (auto-assigned if not provided)
-             * @example 42
+             * @description Podcast ID to generate episode for
+             * @example 123
              */
-            episodeNumber?: number | null;
+            podcastId: number;
+        };
+        EpisodeGenerationResponse: {
+            /** @description Created episode ID */
+            episodeId?: number;
+            /** @description Podcast ID */
+            podcastId?: number;
+            /** @description Episode number */
+            episodeNumber?: number;
+            /**
+             * @description Current status
+             * @example pending
+             */
+            status?: string;
+        };
+        EpisodeListItem: {
+            episodeId?: number;
+            podcastId?: number;
+            episodeNumber?: number;
+            title?: string | null;
+            description?: string | null;
+            status?: string;
+            audioFilePath?: string | null;
+            audioDurationSeconds?: number | null;
+            /** Format: float */
+            totalCostUsd?: number;
+            /** Format: date-time */
+            createdDate?: string | null;
+            /** Format: date-time */
+            completedDate?: string | null;
+        };
+        EpisodeListResponse: {
+            /** @description Total count of episodes */
+            total?: number;
+            /** @description Current page number */
+            page?: number;
+            /** @description Results per page */
+            perPage?: number;
+            items?: components["schemas"]["EpisodeListItem"][];
+        };
+        EpisodeSegmentResponse: {
+            segmentId?: number;
+            episodeId?: number;
+            topicId?: number | null;
+            /** @enum {string} */
+            segmentType?: "intro" | "news" | "main_transition" | "topic" | "quick_transition" | "outro";
+            segmentOrder?: number;
+            scriptText?: string | null;
+            participatingCasters?: number[];
+            audioFilePath?: string | null;
+            /**
+             * @description URL for streaming segment audio
+             * @example /api/v1/episodes/456/segments/1001/audio
+             */
+            audioStreamUrl?: string | null;
+            durationSeconds?: number | null;
+            status?: string;
+            llmConfigId?: number | null;
+            /** Format: decimal */
+            llmCost?: number | null;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        EpisodeArticleResponse: {
+            /**
+             * @description Unique article identifier
+             * @example 789
+             */
+            articleId: number;
+            /**
+             * @description Article title
+             * @example New AI Breakthrough in Medical Diagnosis
+             */
+            title: string;
+            /**
+             * Format: uri
+             * @description Article URL
+             * @example https://example.com/article/123
+             */
+            url: string;
+            /**
+             * @description Article summary or excerpt
+             * @example Researchers develop new AI model that can detect diseases earlier...
+             */
+            summary?: string | null;
+            /**
+             * Format: date-time
+             * @description Article publication date
+             * @example 2025-11-15T08:30:00Z
+             */
+            publishedAt?: string | null;
+            /** @description RSS source information */
+            rssSource?: {
+                /**
+                 * @description RSS source ID
+                 * @example 42
+                 */
+                sourceId?: number;
+                /**
+                 * @description RSS source name
+                 * @example TechCrunch
+                 */
+                sourceName?: string;
+            } | null;
+            /**
+             * @description Segment type where article was used (intro, news, topic, outro)
+             * @example topic
+             * @enum {string|null}
+             */
+            usedInSegment?: "intro" | "news" | "main_transition" | "topic" | "quick_transition" | "outro" | null;
+            /**
+             * Format: date-time
+             * @description When article was assigned to episode
+             * @example 2025-11-15T10:00:00Z
+             */
+            assignedDate?: string | null;
+        };
+        /** @description Topic with research sources used in episode */
+        EpisodeTopicResponse: {
+            /**
+             * @description Unique topic identifier
+             * @example 456
+             */
+            topicId: number;
+            /**
+             * @description Parent podcast ID
+             * @example 123
+             */
+            podcastId: number;
+            /**
+             * @description Topic title
+             * @example AI in Healthcare
+             */
+            title: string;
+            /**
+             * @description Detailed topic description
+             * @example Recent breakthroughs in medical AI
+             */
+            description?: string | null;
+            /**
+             * @description How the topic was created (manual=user, llm=AI discovered, search=search-based)
+             * @example llm
+             * @enum {string}
+             */
+            topicSource: "manual" | "llm" | "search";
+            /**
+             * @description Whether topic has been used in an episode
+             * @example true
+             */
+            isUsed: boolean;
+            /**
+             * @description Episode ID if topic was used
+             * @example 456
+             */
+            usedInEpisodeId?: number | null;
+            /**
+             * @description Topic status (active=available, used=in episode, archived=deleted)
+             * @example used
+             * @enum {string}
+             */
+            status: "active" | "used" | "archived";
+            /**
+             * @description Topic relevance score (0-100)
+             * @example 85
+             */
+            relevanceScore?: number | null;
+            /**
+             * @description Number of source articles for this topic
+             * @example 3
+             */
+            sourceArticleCount: number;
+            /**
+             * Format: date-time
+             * @description Topic creation timestamp (ISO 8601)
+             * @example 2025-11-14T10:30:00Z
+             */
+            createdDate: string;
+            /** @description Research sources used for this topic in the episode */
+            researchSources: {
+                /**
+                 * @description Research source identifier
+                 * @example 101
+                 */
+                sourceId: number;
+                /**
+                 * Format: uri
+                 * @description Research source URL
+                 * @example https://arxiv.org/abs/2023.12345
+                 */
+                url: string;
+                /**
+                 * @description Research source title
+                 * @example Novel Approaches to AI-Powered Diagnosis
+                 */
+                title: string;
+                /**
+                 * @description Research source description or summary
+                 * @example Comprehensive study on machine learning applications in medical imaging
+                 */
+                description?: string | null;
+                /**
+                 * Format: date-time
+                 * @description When the research source was retrieved
+                 * @example 2025-11-14T09:15:00Z
+                 */
+                retrievedAt?: string;
+            }[];
+        };
+        EpisodeDetailResponse: {
+            episodeId?: number;
+            podcastId?: number;
+            podcastTitle?: string | null;
+            /**
+             * @description URL to podcast cover image
+             * @example /api/v1/podcasts/123/cover
+             */
+            podcastCoverUrl?: string | null;
+            episodeNumber?: number;
+            title?: string | null;
+            description?: string | null;
+            status?: string;
+            scriptContent?: string | null;
+            audioFilePath?: string | null;
+            /**
+             * @description URL for streaming episode audio
+             * @example /api/v1/episodes/456/audio
+             */
+            audioStreamUrl?: string | null;
+            audioDurationSeconds?: number | null;
+            audioFileSizeBytes?: number | null;
+            /** Format: float */
+            totalCostUsd?: number;
+            /** Format: date-time */
+            createdDate?: string | null;
+            /** Format: date-time */
+            completedDate?: string | null;
+            /** Format: date-time */
+            publishedDate?: string | null;
+            segments?: components["schemas"]["EpisodeSegmentResponse"][];
+            /** @description Topics discussed in this episode with research sources */
+            topics?: components["schemas"]["EpisodeTopicResponse"][];
+            articles?: components["schemas"]["EpisodeArticleResponse"][];
+        };
+        EpisodeStatusResponse: {
+            episodeId?: number;
+            status?: string;
+            totalSegments?: number;
+            completedSegments?: number;
+            progressPercent?: number;
+        };
+        EpisodeRetryResponse: {
+            episodeId?: number;
+            status?: string;
+        };
+        EpisodeStatisticsResponse: {
+            totalSegments?: number;
+            totalDurationSeconds?: number;
+            /** Format: float */
+            totalCostUsd?: number;
+        };
+        RecentEpisodeItem: {
+            episodeId?: number;
+            podcastId?: number;
+            podcastTitle?: string;
+            podcastCoverUrl?: string | null;
+            episodeNumber?: number;
+            title?: string | null;
+            description?: string | null;
+            status?: string;
+            /** @description Human-readable status for UI */
+            displayStatus?: string;
+            statusIcon?: string | null;
+            statusColor?: string | null;
+            audioFilePath?: string | null;
+            audioDurationSeconds?: number | null;
+            /** Format: float */
+            totalCostUsd?: number;
+            /** Format: date-time */
+            createdDate?: string;
+            /** Format: date-time */
+            completedDate?: string | null;
+            /** Format: date-time */
+            publishedDate?: string | null;
+        };
+        RecentEpisodesResponse: {
+            total?: number;
+            items?: components["schemas"]["RecentEpisodeItem"][];
+        };
+        EpisodeFilteredListResponse: {
+            total?: number;
+            page?: number;
+            perPage?: number;
+            items?: components["schemas"]["RecentEpisodeItem"][];
+        };
+        AdminEpisodeCreateRequest: {
             /**
              * @description Podcast ID to create episode for
              * @example 123
              */
             podcastId: number;
             /**
-             * @description Initial episode status
-             * @default pending
-             * @enum {string}
+             * @description Episode number (auto-assigned if not provided)
+             * @example 42
              */
-            status: "pending" | "generating_content";
+            episodeNumber?: number | null;
             /**
              * @description Episode title
              * @example Tech News - November 7, 2025
              */
             title?: string | null;
-        };
-        AdminEpisodeDetailResponse: {
-            audioFilePath?: string | null;
-            /** Format: date-time */
-            completedAt?: string | null;
-            /** Format: date-time */
-            createdAt?: string | null;
-            description?: string | null;
-            durationSeconds?: number | null;
-            episodeId?: number;
-            episodeNumber?: number;
-            fileSizeBytes?: number | null;
-            id?: number;
-            podcastId?: number;
-            /** Format: date-time */
-            publishedAt?: string | null;
-            scriptContent?: string | null;
-            status?: string;
-            title?: string | null;
-            /** Format: float */
-            totalCostUsd?: number;
-            /** Format: date-time */
-            updatedAt?: string | null;
-        };
-        AdminEpisodeListItem: {
-            audioFilePath?: string | null;
-            /** Format: date-time */
-            createdAt?: string | null;
-            description?: string | null;
-            durationSeconds?: number | null;
-            episodeId?: number;
-            episodeNumber?: number;
-            fileSizeBytes?: number | null;
-            id?: number;
-            podcastId?: number;
-            status?: string;
-            title?: string | null;
-            /** Format: date-time */
-            updatedAt?: string | null;
-        };
-        AdminEpisodeResponse: {
-            /** @description Path to final audio file */
-            audioFilePath?: string | null;
             /**
-             * Format: date-time
-             * @description Creation timestamp
+             * @description Initial episode status
+             * @default pending
+             * @enum {string}
              */
-            createdAt?: string;
-            /** @description Episode description */
-            description?: string | null;
-            /** @description Audio duration in seconds */
-            durationSeconds?: number | null;
-            /** @description Episode number */
-            episodeNumber?: number;
-            /** @description Audio file size in bytes */
-            fileSizeBytes?: number | null;
-            /** @description Episode ID */
-            id?: number;
-            /** @description Parent podcast ID */
-            podcastId?: number;
-            /** @description Current episode status */
-            status?: string;
-            /** @description Episode title */
-            title?: string | null;
-            /**
-             * Format: date-time
-             * @description Last update timestamp
-             */
-            updatedAt?: string;
+            status: "pending" | "generating_content";
         };
         AdminEpisodeUpdateRequest: {
+            /** @description Episode title */
+            title?: string | null;
             /** @description Episode description */
             description?: string | null;
             /** @description New status (use state transition endpoint for workflow changes) */
             status?: string | null;
-            /** @description Episode title */
-            title?: string | null;
         };
-        BulkDeleteRequest: {
+        StateTransitionRequest: {
             /**
-             * @description List of episode IDs to delete
-             * @example [
-             *       5,
-             *       6,
-             *       7
-             *     ]
+             * @description Target state to transition to
+             * @enum {string}
              */
-            episodeIds: number[];
-        };
-        BulkOperationResponse: {
-            /** @description Number of episodes affected */
-            affectedCount?: number;
-            /** @description IDs of affected episodes */
-            episodeIds?: number[];
-            /** @description Operation success status */
-            success?: boolean;
+            newState: "pending" | "generating_content" | "generating_topics" | "writing_script" | "generating_audio" | "processing_audio" | "concatenating_audio" | "completed" | "failed" | "cancelled" | "archived";
+            /**
+             * @description Reason for manual state transition
+             * @example Manually restarting due to infrastructure issue
+             */
+            reason?: string | null;
         };
         BulkStateUpdateRequest: {
             /**
@@ -675,207 +957,85 @@ export interface components {
              */
             reason?: string | null;
         };
-        EpisodeArticleResponse: {
-            articleId?: number;
-            /** Format: date-time */
-            assignedDate?: string | null;
-        };
-        EpisodeDetailResponse: {
-            articles?: components["schemas"]["EpisodeArticleResponse"][];
-            audioDurationSeconds?: number | null;
-            audioFilePath?: string | null;
-            audioFileSizeBytes?: number | null;
-            /** Format: date-time */
-            completedDate?: string | null;
-            /** Format: date-time */
-            createdDate?: string | null;
-            description?: string | null;
-            episodeId?: number;
-            episodeNumber?: number;
-            podcastId?: number;
-            podcastTitle?: string | null;
-            /** Format: date-time */
-            publishedDate?: string | null;
-            scriptContent?: string | null;
-            segments?: components["schemas"]["EpisodeSegmentResponse"][];
-            status?: string;
-            title?: string | null;
-            /** Format: float */
-            totalCostUsd?: number;
-        };
-        EpisodeFilteredListResponse: {
-            items?: components["schemas"]["RecentEpisodeItem"][];
-            page?: number;
-            perPage?: number;
-            total?: number;
-        };
-        EpisodeGenerationRequest: {
+        BulkDeleteRequest: {
             /**
-             * @description Podcast ID to generate episode for
-             * @example 123
+             * @description List of episode IDs to delete
+             * @example [
+             *       5,
+             *       6,
+             *       7
+             *     ]
              */
-            podcastId: number;
+            episodeIds: number[];
         };
-        EpisodeGenerationResponse: {
-            /** @description Created episode ID */
-            episodeId?: number;
+        AdminEpisodeResponse: {
+            /** @description Episode ID */
+            id?: number;
+            /** @description Parent podcast ID */
+            podcastId?: number;
             /** @description Episode number */
             episodeNumber?: number;
-            /** @description Podcast ID */
-            podcastId?: number;
-            /**
-             * @description Current status
-             * @example pending
-             */
-            status?: string;
-        };
-        EpisodeListItem: {
-            audioDurationSeconds?: number | null;
-            audioFilePath?: string | null;
-            /** Format: date-time */
-            completedDate?: string | null;
-            /** Format: date-time */
-            createdDate?: string | null;
-            description?: string | null;
-            episodeId?: number;
-            episodeNumber?: number;
-            podcastId?: number;
-            status?: string;
+            /** @description Episode title */
             title?: string | null;
-            /** Format: float */
-            totalCostUsd?: number;
-        };
-        EpisodeListResponse: {
-            items?: components["schemas"]["EpisodeListItem"][];
-            /** @description Current page number */
-            page?: number;
-            /** @description Results per page */
-            perPage?: number;
-            /** @description Total count of episodes */
-            total?: number;
-        };
-        EpisodeRegenerateRequest: {
-            /**
-             * @description Regenerate audio
-             * @default false
-             */
-            regenerateAudio: boolean;
-            /**
-             * @description Regenerate scripts
-             * @default true
-             */
-            regenerateScripts: boolean;
-            /**
-             * @description Regenerate topics
-             * @default false
-             */
-            regenerateTopics: boolean;
-        };
-        EpisodeRetryResponse: {
-            episodeId?: number;
+            /** @description Episode description */
+            description?: string | null;
+            /** @description Current episode status */
             status?: string;
-        };
-        EpisodeSegmentResponse: {
+            /** @description Path to final audio file */
             audioFilePath?: string | null;
-            /** Format: date-time */
-            createdAt?: string;
+            /** @description Audio duration in seconds */
             durationSeconds?: number | null;
-            episodeId?: number;
-            llmConfigId?: number | null;
-            /** Format: decimal */
-            llmCost?: number | null;
-            participatingCasters?: number[];
-            scriptText?: string | null;
-            segmentId?: number;
-            segmentOrder?: number;
-            /** @enum {string} */
-            segmentType?: "intro" | "news" | "main_transition" | "topic" | "quick_transition" | "outro";
-            status?: string;
-            topicId?: number | null;
-            /** Format: date-time */
+            /** @description Audio file size in bytes */
+            fileSizeBytes?: number | null;
+            /**
+             * Format: date-time
+             * @description Creation timestamp
+             */
+            createdAt?: string;
+            /**
+             * Format: date-time
+             * @description Last update timestamp
+             */
             updatedAt?: string;
         };
-        EpisodeStatisticsResponse: {
-            /** Format: float */
-            totalCostUsd?: number;
-            totalDurationSeconds?: number;
-            totalSegments?: number;
-        };
-        EpisodeStatusResponse: {
-            completedSegments?: number;
+        AdminEpisodeListItem: {
+            id?: number;
             episodeId?: number;
-            progressPercent?: number;
-            status?: string;
-            totalSegments?: number;
-        };
-        ErrorResponse: {
-            /** @description Error code */
-            code?: string;
-            /** @description Error message */
-            detail: string;
-        };
-        LegacyEpisodeGenerateRequest: {
-            podcastId: number;
-        };
-        LegacyEpisodeResponse: {
-            audioFilePath?: string | null;
-            /** Format: date-time */
-            audioGeneratedAt?: string | null;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date */
-            date?: string;
-            description?: string | null;
-            durationSeconds?: number | null;
-            episodeId?: number;
-            errorMessage?: string | null;
             podcastId?: number;
-            /** Format: date-time */
-            scriptGeneratedAt?: string | null;
-            status?: string;
-            title?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-        };
-        RecentEpisodeItem: {
-            audioDurationSeconds?: number | null;
-            audioFilePath?: string | null;
-            /** Format: date-time */
-            completedDate?: string | null;
-            /** Format: date-time */
-            createdDate?: string;
-            description?: string | null;
-            /** @description Human-readable status for UI */
-            displayStatus?: string;
-            episodeId?: number;
             episodeNumber?: number;
-            podcastCoverUrl?: string | null;
-            podcastId?: number;
-            podcastTitle?: string;
-            /** Format: date-time */
-            publishedDate?: string | null;
-            status?: string;
-            statusColor?: string | null;
-            statusIcon?: string | null;
             title?: string | null;
+            description?: string | null;
+            status?: string;
+            audioFilePath?: string | null;
+            durationSeconds?: number | null;
+            fileSizeBytes?: number | null;
+            /** Format: date-time */
+            createdAt?: string | null;
+            /** Format: date-time */
+            updatedAt?: string | null;
+        };
+        AdminEpisodeDetailResponse: {
+            id?: number;
+            episodeId?: number;
+            podcastId?: number;
+            episodeNumber?: number;
+            title?: string | null;
+            description?: string | null;
+            status?: string;
+            scriptContent?: string | null;
+            audioFilePath?: string | null;
+            durationSeconds?: number | null;
+            fileSizeBytes?: number | null;
             /** Format: float */
             totalCostUsd?: number;
-        };
-        RecentEpisodesResponse: {
-            items?: components["schemas"]["RecentEpisodeItem"][];
-            total?: number;
-        };
-        StateTransitionRequest: {
-            /**
-             * @description Target state to transition to
-             * @enum {string}
-             */
-            newState: "pending" | "generating_content" | "generating_topics" | "writing_script" | "generating_audio" | "processing_audio" | "concatenating_audio" | "completed" | "failed" | "cancelled" | "archived";
-            /**
-             * @description Reason for manual state transition
-             * @example Manually restarting due to infrastructure issue
-             */
-            reason?: string | null;
+            /** Format: date-time */
+            createdAt?: string | null;
+            /** Format: date-time */
+            updatedAt?: string | null;
+            /** Format: date-time */
+            completedAt?: string | null;
+            /** Format: date-time */
+            publishedAt?: string | null;
         };
         StateTransitionResponse: {
             episode?: components["schemas"]["AdminEpisodeResponse"];
@@ -883,6 +1043,54 @@ export interface components {
             previousState?: string;
             /** @description Reason for transition */
             transitionReason?: string | null;
+        };
+        BulkOperationResponse: {
+            /** @description Operation success status */
+            success?: boolean;
+            /** @description Number of episodes affected */
+            affectedCount?: number;
+            /** @description IDs of affected episodes */
+            episodeIds?: number[];
+        };
+        LegacyEpisodeGenerateRequest: {
+            podcastId: number;
+        };
+        LegacyEpisodeResponse: {
+            episodeId?: number;
+            podcastId?: number;
+            title?: string;
+            description?: string | null;
+            /** Format: date */
+            date?: string;
+            status?: string;
+            durationSeconds?: number | null;
+            audioFilePath?: string | null;
+            /** Format: date-time */
+            scriptGeneratedAt?: string | null;
+            /** Format: date-time */
+            audioGeneratedAt?: string | null;
+            errorMessage?: string | null;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        EpisodeRegenerateRequest: {
+            /**
+             * @description Regenerate topics
+             * @default false
+             */
+            regenerateTopics: boolean;
+            /**
+             * @description Regenerate scripts
+             * @default true
+             */
+            regenerateScripts: boolean;
+            /**
+             * @description Regenerate audio
+             * @default false
+             */
+            regenerateAudio: boolean;
         };
     };
     responses: never;
@@ -893,21 +1101,610 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    listEpisodesByPodcast: {
+        parameters: {
+            query?: {
+                /** @description Page number (1-indexed) */
+                page?: number;
+                /** @description Results per page */
+                perPage?: number;
+                /** @description Filter by episode status */
+                status?: "pending" | "generating_content" | "generating_topics" | "writing_script" | "generating_audio" | "processing_audio" | "concatenating_audio" | "completed" | "failed" | "cancelled" | "archived";
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description Podcast ID
+                 * @example 123
+                 */
+                podcastId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Episodes list retrieved successfully */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EpisodeListResponse"];
+                };
+            };
+            /** @description Forbidden - User does not have access to this podcast */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Podcast not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getEpisodeDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Episode ID
+                 * @example 456
+                 */
+                episodeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Episode details retrieved successfully */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EpisodeDetailResponse"];
+                };
+            };
+            /** @description Forbidden - User does not have access to this episode */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Episode not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    deleteEpisode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Episode ID
+                 * @example 456
+                 */
+                episodeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Episode deleted successfully */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden - User does not have editor access */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Episode not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    triggerEpisodeGeneration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "podcastId": 123
+                 *     }
+                 */
+                "application/json": components["schemas"]["EpisodeGenerationRequest"];
+            };
+        };
+        responses: {
+            /** @description Episode generation triggered successfully */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EpisodeGenerationResponse"];
+                };
+            };
+            /** @description Forbidden - User does not have editor access */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Podcast not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getEpisodeStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Episode ID
+                 * @example 456
+                 */
+                episodeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Episode status retrieved successfully */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EpisodeStatusResponse"];
+                };
+            };
+            /** @description Forbidden - User does not have access */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Episode not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    retryEpisode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Episode ID
+                 * @example 456
+                 */
+                episodeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Episode retry triggered successfully */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EpisodeRetryResponse"];
+                };
+            };
+            /** @description Bad Request - Episode not in failed status */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden - User does not have editor access */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Episode not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    streamEpisodeAudio: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Episode ID
+                 * @example 456
+                 */
+                episodeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Audio file stream (full content) */
+            200: {
+                headers: {
+                    "Accept-Ranges"?: string;
+                    "Content-Length"?: number;
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "audio/mpeg": string;
+                };
+            };
+            /** @description Partial content (range request) */
+            206: {
+                headers: {
+                    "Content-Range"?: string;
+                    "Accept-Ranges"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "audio/mpeg": string;
+                };
+            };
+            /** @description Forbidden - User does not have access */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Episode or audio file not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Range not satisfiable */
+            416: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    streamSegmentAudio: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Episode ID
+                 * @example 456
+                 */
+                episodeId: number;
+                /**
+                 * @description Segment ID
+                 * @example 1001
+                 */
+                segmentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Segment audio stream */
+            200: {
+                headers: {
+                    "Accept-Ranges"?: string;
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "audio/mpeg": string;
+                };
+            };
+            /** @description Partial content (range request) */
+            206: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "audio/mpeg": string;
+                };
+            };
+            /** @description Forbidden - User does not have access */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Segment or audio file not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getEpisodeAudioUrl: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Episode ID
+                 * @example 456
+                 */
+                episodeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Download URL generated successfully */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Episode ID */
+                        episodeId?: number;
+                        /**
+                         * Format: uri
+                         * @description Presigned S3 download URL
+                         */
+                        downloadUrl?: string;
+                        /**
+                         * @description URL expiration time in hours
+                         * @example 24
+                         */
+                        expiresInHours?: number;
+                    };
+                };
+            };
+            /** @description Forbidden - User does not have access */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Episode or audio file not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Failed to generate download URL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getEpisodeStatistics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Episode ID
+                 * @example 456
+                 */
+                episodeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Statistics retrieved successfully */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EpisodeStatisticsResponse"];
+                };
+            };
+            /** @description Forbidden - User does not have access */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Episode not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getRecentEpisodes: {
+        parameters: {
+            query?: {
+                /** @description Number of episodes to return */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recent episodes retrieved successfully */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecentEpisodesResponse"];
+                };
+            };
+        };
+    };
+    getAllEpisodes: {
+        parameters: {
+            query?: {
+                /** @description Page number (1-indexed) */
+                page?: number;
+                /** @description Results per page */
+                perPage?: number;
+                /** @description Filter by podcast ID */
+                podcastId?: number;
+                /** @description Filter by episode status */
+                status?: string;
+                /**
+                 * @description Filter from date (YYYY-MM-DD)
+                 * @example 2025-01-01
+                 */
+                dateFrom?: string;
+                /**
+                 * @description Filter to date (YYYY-MM-DD)
+                 * @example 2025-12-31
+                 */
+                dateTo?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Episodes retrieved successfully */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EpisodeFilteredListResponse"];
+                };
+            };
+            /** @description Invalid filter parameters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     adminListEpisodes: {
         parameters: {
             query?: {
-                /** @description Items per page */
-                limit?: number;
-                /** @description Page number (1-indexed) */
-                page?: number;
                 /** @description Filter by podcast ID */
                 podcastId?: number;
+                /** @description Filter by status */
+                status?: string;
+                /** @description Page number (1-indexed) */
+                page?: number;
+                /** @description Items per page */
+                limit?: number;
                 /** @description Field to sort by */
                 sortField?: string;
                 /** @description Sort order */
                 sortOrder?: "ASC" | "DESC";
-                /** @description Filter by status */
-                status?: string;
             };
             header?: never;
             path?: never;
@@ -1070,47 +1867,6 @@ export interface operations {
             };
         };
     };
-    adminRetryEpisode: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Episode ID */
-                episodeId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Episode retry triggered successfully */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StateTransitionResponse"];
-                };
-            };
-            /** @description Episode not in failed status */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Episode not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
     adminTransitionState: {
         parameters: {
             query?: never;
@@ -1137,6 +1893,47 @@ export interface operations {
                 };
             };
             /** @description Invalid state transition */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Episode not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    adminRetryEpisode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Episode ID */
+                episodeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Episode retry triggered successfully */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StateTransitionResponse"];
+                };
+            };
+            /** @description Episode not in failed status */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -1222,348 +2019,7 @@ export interface operations {
             };
         };
     };
-    getAllEpisodes: {
-        parameters: {
-            query?: {
-                /**
-                 * @description Filter from date (YYYY-MM-DD)
-                 * @example 2025-01-01
-                 */
-                dateFrom?: string;
-                /**
-                 * @description Filter to date (YYYY-MM-DD)
-                 * @example 2025-12-31
-                 */
-                dateTo?: string;
-                /** @description Page number (1-indexed) */
-                page?: number;
-                /** @description Results per page */
-                perPage?: number;
-                /** @description Filter by podcast ID */
-                podcastId?: number;
-                /** @description Filter by episode status */
-                status?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Episodes retrieved successfully */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EpisodeFilteredListResponse"];
-                };
-            };
-            /** @description Invalid filter parameters */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    getEpisodeDetail: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /**
-                 * @description Episode ID
-                 * @example 456
-                 */
-                episodeId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Episode details retrieved successfully */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EpisodeDetailResponse"];
-                };
-            };
-            /** @description Forbidden - User does not have access to this episode */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Episode not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    deleteEpisode: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /**
-                 * @description Episode ID
-                 * @example 456
-                 */
-                episodeId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Episode deleted successfully */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Forbidden - User does not have editor access */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Episode not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    getEpisodeAudioUrl: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /**
-                 * @description Episode ID
-                 * @example 456
-                 */
-                episodeId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Download URL generated successfully */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /**
-                         * Format: uri
-                         * @description Presigned S3 download URL
-                         */
-                        downloadUrl?: string;
-                        /** @description Episode ID */
-                        episodeId?: number;
-                        /**
-                         * @description URL expiration time in hours
-                         * @example 24
-                         */
-                        expiresInHours?: number;
-                    };
-                };
-            };
-            /** @description Forbidden - User does not have access */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Episode or audio file not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Failed to generate download URL */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    retryEpisode: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /**
-                 * @description Episode ID
-                 * @example 456
-                 */
-                episodeId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Episode retry triggered successfully */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EpisodeRetryResponse"];
-                };
-            };
-            /** @description Bad Request - Episode not in failed status */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Forbidden - User does not have editor access */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Episode not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    getEpisodeStatistics: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /**
-                 * @description Episode ID
-                 * @example 456
-                 */
-                episodeId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Statistics retrieved successfully */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EpisodeStatisticsResponse"];
-                };
-            };
-            /** @description Forbidden - User does not have access */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Episode not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    getEpisodeStatus: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /**
-                 * @description Episode ID
-                 * @example 456
-                 */
-                episodeId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Episode status retrieved successfully */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EpisodeStatusResponse"];
-                };
-            };
-            /** @description Forbidden - User does not have access */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Episode not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    triggerEpisodeGeneration: {
+    legacyGenerateEpisode: {
         parameters: {
             query?: never;
             header?: never;
@@ -1572,31 +2028,17 @@ export interface operations {
         };
         requestBody: {
             content: {
-                /**
-                 * @example {
-                 *       "podcastId": 123
-                 *     }
-                 */
-                "application/json": components["schemas"]["EpisodeGenerationRequest"];
+                "application/json": components["schemas"]["LegacyEpisodeGenerateRequest"];
             };
         };
         responses: {
-            /** @description Episode generation triggered successfully */
+            /** @description Episode generation triggered */
             202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["EpisodeGenerationResponse"];
-                };
-            };
-            /** @description Forbidden - User does not have editor access */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["LegacyEpisodeResponse"];
                 };
             };
             /** @description Podcast not found */
@@ -1606,80 +2048,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    listEpisodesByPodcast: {
-        parameters: {
-            query?: {
-                /** @description Page number (1-indexed) */
-                page?: number;
-                /** @description Results per page */
-                perPage?: number;
-                /** @description Filter by episode status */
-                status?: "pending" | "generating_content" | "generating_topics" | "writing_script" | "generating_audio" | "processing_audio" | "concatenating_audio" | "completed" | "failed" | "cancelled" | "archived";
-            };
-            header?: never;
-            path: {
-                /**
-                 * @description Podcast ID
-                 * @example 123
-                 */
-                podcastId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Episodes list retrieved successfully */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EpisodeListResponse"];
-                };
-            };
-            /** @description Forbidden - User does not have access to this podcast */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Podcast not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    getRecentEpisodes: {
-        parameters: {
-            query?: {
-                /** @description Number of episodes to return */
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Recent episodes retrieved successfully */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RecentEpisodesResponse"];
                 };
             };
         };
@@ -1744,41 +2112,6 @@ export interface operations {
             };
         };
     };
-    legacyRegenerateEpisode: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                episodeId: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EpisodeRegenerateRequest"];
-            };
-        };
-        responses: {
-            /** @description Episode regeneration triggered */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LegacyEpisodeResponse"];
-                };
-            };
-            /** @description Episode not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
     legacyGetEpisodeSegments: {
         parameters: {
             query?: never;
@@ -1810,21 +2143,23 @@ export interface operations {
             };
         };
     };
-    legacyGenerateEpisode: {
+    legacyRegenerateEpisode: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                episodeId: number;
+            };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["LegacyEpisodeGenerateRequest"];
+                "application/json": components["schemas"]["EpisodeRegenerateRequest"];
             };
         };
         responses: {
-            /** @description Episode generation triggered */
-            202: {
+            /** @description Episode regeneration triggered */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1832,7 +2167,7 @@ export interface operations {
                     "application/json": components["schemas"]["LegacyEpisodeResponse"];
                 };
             };
-            /** @description Podcast not found */
+            /** @description Episode not found */
             404: {
                 headers: {
                     [name: string]: unknown;
