@@ -12,28 +12,22 @@ from sqlalchemy.ext.asyncio import AsyncSession
 class TestUserPodcastListing:
     """Test user's podcast listing and discovery."""
 
-
-    @pytest.fixture
-    async def test_user(self, session):
-        """Create a test user for podcast ownership."""
-        from app.models.user import User
-
-        user = User(
-            email="test@example.com",
-            hashed_password="hashed",
-            first_name="Test",
-            last_name="User",
-            is_active=True
-        )
-        session.add(user)
-        await session.commit()
-        await session.refresh(user)
-        return user
-
     @pytest.mark.asyncio
-    async def test_get_user_podcasts(self, session: AsyncSession):
+    async def test_get_user_podcasts(self, session: AsyncSession, test_user):
         """Test fetching all podcasts owned by a user."""
         from app.services.user_podcast_service import UserPodcastService
+        from app.models.podcast import Podcast
+
+        # Create 3 podcasts for the user
+        for i in range(3):
+            podcast = Podcast(
+                user_id=test_user.user_id,
+                title=f"Test Podcast {i+1}",
+                description=f"Description {i+1}",
+                is_active=True
+            )
+            session.add(podcast)
+        await session.commit()
 
         service = UserPodcastService(session)
 
@@ -46,7 +40,7 @@ class TestUserPodcastListing:
         assert result["total"] == 3
 
     @pytest.mark.asyncio
-    async def test_get_user_podcasts_with_pagination(self, session: AsyncSession):
+    async def test_get_user_podcasts_with_pagination(self, session: AsyncSession, test_user):
         """Test pagination for user podcast listing."""
         from app.services.user_podcast_service import UserPodcastService
 
@@ -66,7 +60,7 @@ class TestUserPodcastListing:
         assert page1_ids.isdisjoint(page2_ids)
 
     @pytest.mark.asyncio
-    async def test_get_user_podcast_by_id(self, session: AsyncSession):
+    async def test_get_user_podcast_by_id(self, session: AsyncSession, test_user):
         """Test getting single podcast with ownership check."""
         from app.services.user_podcast_service import UserPodcastService
 
@@ -81,7 +75,7 @@ class TestUserPodcastListing:
         assert "user_role" in podcast
 
     @pytest.mark.asyncio
-    async def test_get_user_podcast_access_denied(self, session: AsyncSession):
+    async def test_get_user_podcast_access_denied(self, session: AsyncSession, test_user):
         """Test getting podcast user doesn't own returns None."""
         from app.services.user_podcast_service import UserPodcastService
 
@@ -97,7 +91,7 @@ class TestPodcastPrivacy:
     """Test podcast privacy settings management."""
 
     @pytest.mark.asyncio
-    async def test_make_podcast_public(self, session: AsyncSession):
+    async def test_make_podcast_public(self, session: AsyncSession, test_user):
         """Test setting podcast to public."""
         from app.services.user_podcast_service import UserPodcastService
 
@@ -111,7 +105,7 @@ class TestPodcastPrivacy:
         assert result["is_public"] is True
 
     @pytest.mark.asyncio
-    async def test_make_podcast_private(self, session: AsyncSession):
+    async def test_make_podcast_private(self, session: AsyncSession, test_user):
         """Test setting podcast to private."""
         from app.services.user_podcast_service import UserPodcastService
 
@@ -124,7 +118,7 @@ class TestPodcastPrivacy:
         assert result["is_public"] is False
 
     @pytest.mark.asyncio
-    async def test_set_privacy_non_owner_fails(self, session: AsyncSession):
+    async def test_set_privacy_non_owner_fails(self, session: AsyncSession, test_user):
         """Test that non-owners cannot change privacy."""
         from app.services.user_podcast_service import UserPodcastService
 
@@ -141,7 +135,7 @@ class TestCollaboratorManagement:
     """Test podcast collaborator operations."""
 
     @pytest.mark.asyncio
-    async def test_add_collaborator(self, session: AsyncSession):
+    async def test_add_collaborator(self, session: AsyncSession, test_user):
         """Test adding collaborator to podcast."""
         from app.services.user_podcast_service import UserPodcastService
 
@@ -160,7 +154,7 @@ class TestCollaboratorManagement:
         assert result["role"] == "editor"
 
     @pytest.mark.asyncio
-    async def test_add_collaborator_invalid_role(self, session: AsyncSession):
+    async def test_add_collaborator_invalid_role(self, session: AsyncSession, test_user):
         """Test adding collaborator with invalid role fails."""
         from app.services.user_podcast_service import UserPodcastService
 
@@ -175,7 +169,7 @@ class TestCollaboratorManagement:
             )
 
     @pytest.mark.asyncio
-    async def test_remove_collaborator(self, session: AsyncSession):
+    async def test_remove_collaborator(self, session: AsyncSession, test_user):
         """Test removing collaborator from podcast."""
         from app.services.user_podcast_service import UserPodcastService
 
@@ -191,7 +185,7 @@ class TestCollaboratorManagement:
         assert result is True
 
     @pytest.mark.asyncio
-    async def test_list_collaborators(self, session: AsyncSession):
+    async def test_list_collaborators(self, session: AsyncSession, test_user):
         """Test listing all collaborators for a podcast."""
         from app.services.user_podcast_service import UserPodcastService
 
@@ -207,7 +201,7 @@ class TestCollaboratorManagement:
         assert owner["user_id"] == 1
 
     @pytest.mark.asyncio
-    async def test_update_collaborator_role(self, session: AsyncSession):
+    async def test_update_collaborator_role(self, session: AsyncSession, test_user):
         """Test updating collaborator role."""
         from app.services.user_podcast_service import UserPodcastService
 
@@ -228,7 +222,7 @@ class TestPodcastStatistics:
     """Test podcast statistics and metadata."""
 
     @pytest.mark.asyncio
-    async def test_get_podcast_stats(self, session: AsyncSession):
+    async def test_get_podcast_stats(self, session: AsyncSession, test_user):
         """Test getting podcast statistics."""
         from app.services.user_podcast_service import UserPodcastService
 
@@ -242,7 +236,7 @@ class TestPodcastStatistics:
         assert "subscriber_count" in stats
 
     @pytest.mark.asyncio
-    async def test_get_user_dashboard_summary(self, session: AsyncSession):
+    async def test_get_user_dashboard_summary(self, session: AsyncSession, test_user):
         """Test getting user dashboard summary."""
         from app.services.user_podcast_service import UserPodcastService
 

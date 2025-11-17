@@ -104,6 +104,64 @@ def seed_prompt_templates_once():
     return True
 
 
+@pytest.fixture(scope="function", autouse=True)
+def cleanup_integration_test_data():
+    """
+    Clean up test data BEFORE each test to ensure clean state.
+
+    autouse=True ensures this runs before every integration test.
+    Clears all data except alembic_version and prompt_templates.
+    """
+    from sqlalchemy import text
+
+    sync_url = TEST_DATABASE_URL.replace("+asyncpg", "")
+    engine = create_engine(sync_url, echo=False, poolclass=NullPool)
+
+    try:
+        with engine.begin() as conn:
+            try:
+                # Disable foreign key checks temporarily
+                conn.execute(text("SET session_replication_role = 'replica'"))
+
+                # Truncate all tables except alembic_version and prompt_templates
+                tables_to_skip = ['alembic_version', 'prompt_templates']
+
+                # Get all table names
+                result = conn.execute(text(
+                    "SELECT tablename FROM pg_tables WHERE schemaname = 'public'"
+                ))
+                table_names = [row[0] for row in result if row[0] not in tables_to_skip]
+
+                # Truncate each table
+                for table_name in table_names:
+                    try:
+                        conn.execute(text(f'TRUNCATE TABLE "{table_name}" CASCADE'))
+                    except Exception:
+                        # Some tables might not exist in all test scenarios
+                        pass
+
+                # Re-enable foreign key checks
+                conn.execute(text("SET session_replication_role = 'origin'"))
+
+            except Exception:
+                # Rollback on any error
+                conn.execute(text("ROLLBACK"))
+                # Re-enable foreign key checks in error case
+                try:
+                    conn.execute(text("SET session_replication_role = 'origin'"))
+                except Exception:
+                    pass
+                raise
+
+    finally:
+        engine.dispose()
+
+    # Yield control to test
+    yield
+
+    # No cleanup after test - it's done before the next test
+
+
 # ============================================================================
 # Pytest Markers
 # ============================================================================

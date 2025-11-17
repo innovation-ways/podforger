@@ -119,6 +119,7 @@ class TestQuickActionsEndpoints:
         # Create existing pending task
         task = TaskQueue(
             task_type="rss_fetch",
+            task_payload={},
             status="pending",
             priority=5
         )

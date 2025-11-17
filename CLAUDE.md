@@ -146,46 +146,27 @@ This file provides essential context and guidance for Claude Code when working w
 
 ## Quick Commands
 
-### Testing (New Infrastructure)
-```bash
-# Setup
-make install                  # Install all dependencies
-
-# Database Management
-make test-db-status           # Check database health
-make test-db-migrate          # Apply migrations
-make test-db-rebuild          # Rebuild from scratch (nuclear)
-
-# Run Tests
-make test-integration         # Run integration tests
-make test-unit                # Fast unit tests
-make test-coverage            # Full coverage report
-
-# View Results
-make test-report              # Show latest test results
-make help                     # See all commands
-```
-
 ### Backend
 ```bash
 # Development
 docker compose up backend                     # Run backend
-alembic revision -m "description"             # Create migration
-alembic upgrade head                          # Apply migration
-ruff check backend/ && mypy backend/          # Lint + type check
+pytest --cov=backend --cov-report=term-missing # Tests + coverage
+alembic revision -m "description"              # Create migration
+alembic upgrade head                           # Apply migration
+ruff check backend/ && mypy backend/           # Lint + type check
 
 # API docs
-open http://localhost:8000/docs               # OpenAPI docs
+open http://localhost:8000/docs                # OpenAPI docs
 ```
 
 ### Frontend
 ```bash
 # Development
-cd frontend && npm run dev                    # Dev server
-npm run test                                  # Playwright E2E tests
-npm run build                                 # Production build
-npm run type-check                            # TypeScript check
-npm run lint                                  # ESLint
+cd frontend && npm run dev                     # Dev server
+npm run test                                   # Playwright E2E tests
+npm run build                                  # Production build
+npm run type-check                             # TypeScript check
+npm run lint                                   # ESLint
 
 # Open app
 open http://localhost:3000

@@ -77,13 +77,13 @@ export function Step2ContentAreas({
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {contentAreas.map((area) => {
-          const isSelected = formData.contentAreaIds.includes(area.id);
+          const isSelected = formData.contentAreaIds.includes(area.contentAreaId);
           const isDisabled =
             !isSelected && formData.contentAreaIds.length >= 3;
 
           return (
             <Card
-              key={area.id}
+              key={area.contentAreaId}
               className={`relative cursor-pointer transition-all ${
                 isSelected
                   ? 'border-blue-600 bg-blue-50 shadow-md'
@@ -91,7 +91,7 @@ export function Step2ContentAreas({
                   ? 'opacity-50 cursor-not-allowed'
                   : 'hover:border-blue-400 hover:shadow-sm'
               }`}
-              onClick={() => !isDisabled && handleToggleContentArea(area.id)}
+              onClick={() => !isDisabled && handleToggleContentArea(area.contentAreaId)}
               role="checkbox"
               aria-checked={isSelected}
               aria-disabled={isDisabled}
@@ -99,7 +99,7 @@ export function Step2ContentAreas({
               onKeyDown={(e) => {
                 if ((e.key === 'Enter' || e.key === ' ') && !isDisabled) {
                   e.preventDefault();
-                  handleToggleContentArea(area.id);
+                  handleToggleContentArea(area.contentAreaId);
                 }
               }}
             >

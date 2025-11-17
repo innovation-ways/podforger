@@ -22,7 +22,7 @@ class TestCasterModelUpdates:
         """Create a test user"""
         user = User(
             email="caster_test@example.com",
-            password_hash="hashed",
+            hashed_password="hashed",
             first_name="Test",
             last_name="User",
             is_active=True

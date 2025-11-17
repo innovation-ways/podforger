@@ -33,7 +33,7 @@ export default function CreatePodcastPage() {
   useEffect(() => {
     if (wizard.formData.contentAreaIds.length > 0 && wizardData.contentAreas.length > 0) {
       const slugs = wizard.formData.contentAreaIds
-        .map((id) => wizardData.contentAreas.find((ca) => ca.id === id)?.slug)
+        .map((id) => wizardData.contentAreas.find((ca) => ca.contentAreaId === id)?.slug)
         .filter((slug): slug is string => Boolean(slug));
 
       if (slugs.length > 0) {

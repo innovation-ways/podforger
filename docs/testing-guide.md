@@ -84,19 +84,6 @@ Tests are categorized with pytest markers:
 
 ## Running Tests
 
-### Quick Start
-
-```bash
-# 1. Check database is ready
-make test-db-status
-
-# 2. Run tests
-make test-integration
-
-# 3. View results
-make test-report
-```
-
 ### Basic Commands
 
 ```bash
@@ -105,10 +92,9 @@ make test
 
 # Run specific test categories
 make test-unit              # Unit tests (~30s)
-make test-integration       # Integration tests (~5min)
+make test-integration       # Integration tests (~2min)
 make test-security          # Security tests
 make test-performance       # Performance tests
-make test-quick             # Fast (no coverage)
 
 # Run specific test file
 ./test-runner.sh tests/unit/services/test_podcast_service.py
@@ -126,129 +112,11 @@ make test-watch
 # Re-run only failed tests
 make test-failed
 
-# Verbose output
+# Verbose output with full tracebacks
 ./test-runner.sh verbose
-```
 
-## Database Management
-
-PodForger's test infrastructure automatically manages the database lifecycle with validation and transaction isolation.
-
-### Check Database Health
-
-**Verify database is ready:**
-```bash
-make test-db-status
-```
-
-**Output when healthy:**
-```
-✓ Database connection successful
-✓ Migrations up to date (rev: abc123)
-✓ All 18 tables exist
-```
-
-**Output when not ready:**
-```
-✗ Migrations out of date!
-  Current: abc123
-  Latest:  def456
-  Run: make test-db-migrate
-```
-
-### Apply Migrations
-
-**Update database schema:**
-```bash
-make test-db-migrate
-```
-
-This runs `alembic upgrade head` to apply all pending migrations.
-
-### Rebuild Database
-
-**Nuclear option** - when migrations are conflicted or database is corrupted:
-
-```bash
-make test-db-rebuild
-```
-
-**⚠️ Warning:** This will:
-1. Drop all tables
-2. Reset alembic version
-3. Re-run all migrations from scratch
-
-### Validate Infrastructure
-
-**Check everything is ready:**
-```bash
-make test-validate
-```
-
-**Auto-fix issues:**
-```bash
-make test-validate-fix
-```
-
-This will automatically apply pending migrations if needed.
-
-### Transaction Isolation
-
-**Each test runs in isolation:**
-
-Every test automatically gets:
-- Fresh database transaction
-- Automatic rollback after test
-- No cleanup code needed
-- Perfect isolation
-
-Example:
-```python
-async def test_create_podcast(session):
-    # Create test data
-    podcast = Podcast(title="Test")
-    session.add(podcast)
-    await session.commit()
-
-    # Test assertions
-    assert podcast.id is not None
-
-    # After test: automatically rolled back!
-    # No cleanup needed!
-```
-
-### Pre-Test Validation
-
-**Tests are blocked if infrastructure not ready:**
-
-Before running ANY tests, the system validates:
-1. Database connection works
-2. Migrations are up to date
-3. All expected tables exist
-
-If validation fails, you get clear instructions:
-```
-❌ TEST INFRASTRUCTURE NOT READY
-
-✗ Migrations out of date!
-  Run: make test-db-migrate
-```
-
-### Manual Database Operations
-
-For advanced users:
-
-```bash
-# Start PostgreSQL (Docker)
-docker-compose up -d postgres
-
-# Stop PostgreSQL
-docker-compose down postgres
-
-# Reset completely
-docker-compose down postgres -v
-docker-compose up -d postgres
-make test-db-rebuild
+# Quick mode (no coverage, fastest)
+make test-quick
 ```
 
 ### Filtering Tests
@@ -553,25 +421,15 @@ Or use the test runner:
 
 **Problem**: Tests fail with database connection errors
 ```
-ConnectionRefusedError: [Errno 111] Connect call failed ('127.0.0.1', 5433)
+asyncpg.exceptions.InvalidCatalogNameError: database "podforger_test" does not exist
 ```
 
-**Solution**: Check database status and fix
+**Solution**: Start test database
 ```bash
-# Check what's wrong
-make test-db-status
-
-# If PostgreSQL not running
+make test-db-up
+# or
 docker-compose up -d postgres
-
-# If migrations out of date
-make test-db-migrate
-
-# If everything is broken
-make test-db-rebuild
 ```
-
-**Prevention**: Always run `make test-db-status` before testing!
 
 ### Coverage Below Threshold
 

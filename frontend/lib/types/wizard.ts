@@ -110,10 +110,12 @@ export interface PodcastCreateRequest {
  * Content area response from backend
  */
 export interface ContentAreaResponse {
-  id: number;
+  contentAreaId: number;
   name: string;
   slug: string;
   description?: string;
+  iconName?: string;
+  displayOrder?: number;
   isActive: boolean;
   createdAt: string;                       // ISO 8601 datetime
   updatedAt: string;

@@ -310,6 +310,152 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+  /api/v1/episodes/{episodeId}/audio:
+    get:
+      summary: Stream episode audio
+      description: |
+        Stream episode audio file with range request support for seeking.
+
+        **Features**:
+        - Supports HTTP range requests (for audio seeking)
+        - Cached for 1 hour
+        - Requires viewer access to episode's podcast
+        - Access control respects podcast.is_public flag
+      operationId: streamEpisodeAudio
+      tags:
+        - episodes
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: episodeId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Episode ID
+          example: 456
+      responses:
+        '200':
+          description: Audio file stream (full content)
+          content:
+            audio/mpeg:
+              schema:
+                type: string
+                format: binary
+          headers:
+            Accept-Ranges:
+              schema:
+                type: string
+                example: bytes
+            Content-Length:
+              schema:
+                type: integer
+            Cache-Control:
+              schema:
+                type: string
+                example: "public, max-age=3600"
+        '206':
+          description: Partial content (range request)
+          content:
+            audio/mpeg:
+              schema:
+                type: string
+                format: binary
+          headers:
+            Content-Range:
+              schema:
+                type: string
+                example: "bytes 0-1023/14800000"
+            Accept-Ranges:
+              schema:
+                type: string
+                example: bytes
+        '403':
+          description: Forbidden - User does not have access
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Episode or audio file not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '416':
+          description: Range not satisfiable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/episodes/{episodeId}/segments/{segmentId}/audio:
+    get:
+      summary: Stream segment audio
+      description: |
+        Stream individual segment audio file with range request support.
+
+        **Use Cases**:
+        - Play specific segment from timeline
+        - Preview segment before full episode playback
+        - Interactive segment exploration
+      operationId: streamSegmentAudio
+      tags:
+        - episodes
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: episodeId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Episode ID
+          example: 456
+        - name: segmentId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Segment ID
+          example: 1001
+      responses:
+        '200':
+          description: Segment audio stream
+          content:
+            audio/mpeg:
+              schema:
+                type: string
+                format: binary
+          headers:
+            Accept-Ranges:
+              schema:
+                type: string
+                example: bytes
+            Cache-Control:
+              schema:
+                type: string
+                example: "public, max-age=3600"
+        '206':
+          description: Partial content (range request)
+          content:
+            audio/mpeg:
+              schema:
+                type: string
+                format: binary
+        '403':
+          description: Forbidden - User does not have access
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Segment or audio file not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /api/v1/episodes/{episodeId}/download:
     get:
       summary: Get episode audio download URL
@@ -1251,6 +1397,11 @@ components:
         audioFilePath:
           type: string
           nullable: true
+        audioStreamUrl:
+          type: string
+          nullable: true
+          description: URL for streaming segment audio
+          example: "/api/v1/episodes/456/segments/1001/audio"
         durationSeconds:
           type: integer
           nullable: true
@@ -1272,13 +1423,160 @@ components:
 
     EpisodeArticleResponse:
       type: object
+      required:
+        - articleId
+        - title
+        - url
       properties:
         articleId:
           type: integer
+          description: Unique article identifier
+          example: 789
+        title:
+          type: string
+          description: Article title
+          example: "New AI Breakthrough in Medical Diagnosis"
+        url:
+          type: string
+          format: uri
+          description: Article URL
+          example: "https://example.com/article/123"
+        summary:
+          type: string
+          nullable: true
+          description: Article summary or excerpt
+          example: "Researchers develop new AI model that can detect diseases earlier..."
+        publishedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Article publication date
+          example: "2025-11-15T08:30:00Z"
+        rssSource:
+          type: object
+          nullable: true
+          description: RSS source information
+          properties:
+            sourceId:
+              type: integer
+              description: RSS source ID
+              example: 42
+            sourceName:
+              type: string
+              description: RSS source name
+              example: "TechCrunch"
+        usedInSegment:
+          type: string
+          nullable: true
+          description: Segment type where article was used (intro, news, topic, outro)
+          enum: [intro, news, main_transition, topic, quick_transition, outro]
+          example: "topic"
         assignedDate:
           type: string
           format: date-time
           nullable: true
+          description: When article was assigned to episode
+          example: "2025-11-15T10:00:00Z"
+
+    EpisodeTopicResponse:
+      type: object
+      required:
+        - topicId
+        - podcastId
+        - title
+        - topicSource
+        - isUsed
+        - status
+        - sourceArticleCount
+        - createdDate
+        - researchSources
+      properties:
+        topicId:
+          type: integer
+          description: Unique topic identifier
+          example: 456
+        podcastId:
+          type: integer
+          description: Parent podcast ID
+          example: 123
+        title:
+          type: string
+          description: Topic title
+          example: "AI in Healthcare"
+        description:
+          type: string
+          nullable: true
+          description: Detailed topic description
+          example: "Recent breakthroughs in medical AI"
+        topicSource:
+          type: string
+          enum: [manual, llm, search]
+          description: How the topic was created (manual=user, llm=AI discovered, search=search-based)
+          example: "llm"
+        isUsed:
+          type: boolean
+          description: Whether topic has been used in an episode
+          example: true
+        usedInEpisodeId:
+          type: integer
+          nullable: true
+          description: Episode ID if topic was used
+          example: 456
+        status:
+          type: string
+          enum: [active, used, archived]
+          description: Topic status (active=available, used=in episode, archived=deleted)
+          example: "used"
+        relevanceScore:
+          type: integer
+          minimum: 0
+          maximum: 100
+          nullable: true
+          description: Topic relevance score (0-100)
+          example: 85
+        sourceArticleCount:
+          type: integer
+          description: Number of source articles for this topic
+          example: 3
+        createdDate:
+          type: string
+          format: date-time
+          description: Topic creation timestamp (ISO 8601)
+          example: "2025-11-14T10:30:00Z"
+        researchSources:
+          type: array
+          description: Research sources used for this topic in the episode
+          items:
+            type: object
+            required:
+              - sourceId
+              - url
+              - title
+            properties:
+              sourceId:
+                type: integer
+                description: Research source identifier
+                example: 101
+              url:
+                type: string
+                format: uri
+                description: Research source URL
+                example: "https://arxiv.org/abs/2023.12345"
+              title:
+                type: string
+                description: Research source title
+                example: "Novel Approaches to AI-Powered Diagnosis"
+              description:
+                type: string
+                nullable: true
+                description: Research source description or summary
+                example: "Comprehensive study on machine learning applications in medical imaging"
+              retrievedAt:
+                type: string
+                format: date-time
+                description: When the research source was retrieved
+                example: "2025-11-14T09:15:00Z"
+      description: Topic with research sources used in episode
 
     EpisodeDetailResponse:
       type: object
@@ -1290,6 +1588,11 @@ components:
         podcastTitle:
           type: string
           nullable: true
+        podcastCoverUrl:
+          type: string
+          nullable: true
+          description: URL to podcast cover image
+          example: "/api/v1/podcasts/123/cover"
         episodeNumber:
           type: integer
         title:
@@ -1306,6 +1609,11 @@ components:
         audioFilePath:
           type: string
           nullable: true
+        audioStreamUrl:
+          type: string
+          nullable: true
+          description: URL for streaming episode audio
+          example: "/api/v1/episodes/456/audio"
         audioDurationSeconds:
           type: integer
           nullable: true
@@ -1331,6 +1639,11 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/EpisodeSegmentResponse'
+        topics:
+          type: array
+          items:
+            $ref: '#/components/schemas/EpisodeTopicResponse'
+          description: Topics discussed in this episode with research sources
         articles:
           type: array
           items:

@@ -13,6 +13,7 @@ from app.core.database import get_db
 from app.models.user import User
 from app.models.rss import RSSSource
 from app.auth.permissions import require_admin
+from app.services.prompt_injection_validator import PromptInjectionValidator
 # Import schemas from existing rss_sources API
 from app.api.v1.rss_sources import RSSSourceCreate, RSSSourceUpdate, RSSSourceResponse
 
@@ -136,8 +137,14 @@ async def create_rss_source(
             detail="RSS source with this feed URL already exists"
         )
 
+    # Sanitize name to prevent XSS
+    validator = PromptInjectionValidator()
+    source_data = data.model_dump(by_alias=False)
+    if source_data.get('rss_name'):
+        source_data['rss_name'] = validator.sanitize_content(source_data['rss_name'], max_length=500)
+
     # Create source with mapped fields
-    source = RSSSource(**data.model_dump(by_alias=False))
+    source = RSSSource(**source_data)
     session.add(source)
     await session.commit()
     await session.refresh(source)

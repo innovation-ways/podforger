@@ -60,7 +60,8 @@ class ContentArea(Base):
         "CasterRef",
         back_populates="content_area",
         foreign_keys="CasterRef.content_area_slug",
-        primaryjoin="ContentArea.slug == foreign(CasterRef.content_area_slug)"
+        primaryjoin="ContentArea.slug == foreign(CasterRef.content_area_slug)",
+        cascade="all, delete-orphan"
     )
 
     def __repr__(self) -> str:

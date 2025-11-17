@@ -364,9 +364,13 @@ class TestScheduledTasksCRUDEndpoints:
         session.add(task)
         await session.commit()
         await session.refresh(task)
+        task_id = task.schedule_id
+
+        # Close session to release locks before API call
+        await session.close()
 
         response = await client_admin.put(
-            f"/api/v1/admin/scheduled-tasks/{task.schedule_id}",
+            f"/api/v1/admin/scheduled-tasks/{task_id}",
             json={
                 "task_type": "test_task",
                 "cron_expression": "0 */12 * * *",

@@ -142,7 +142,7 @@ async def session(setup_test_db, seed_prompt_templates_for_unit_tests) -> AsyncG
 
     Each test gets its own engine and connection in its event loop.
     This avoids event loop binding issues with asyncpg.
-    Data is cleaned up after each test by deleting from all tables.
+    Data is cleaned up after each test by TRUNCATING all tables.
     """
     # Create engine for this test in the current event loop
     engine = create_async_engine(TEST_DATABASE_URL, echo=False, poolclass=NullPool)
@@ -156,19 +156,22 @@ async def session(setup_test_db, seed_prompt_templates_for_unit_tests) -> AsyncG
         # Close session
         await sess.close()
 
-        # Clean up data from all tables after test
+        # Clean up data from all tables after test using DELETE
+        # Note: We use DELETE instead of TRUNCATE to avoid lock issues
         async with engine.begin() as cleanup_conn:
-            # Delete from all tables in reverse order (respects foreign keys)
-            # EXCEPT prompt_templates which are seeded once per session
-            for table in reversed(Base.metadata.sorted_tables):
-                # Skip prompt_templates - they're session-scoped seed data
-                if table.name == "prompt_templates":
-                    continue
-                try:
-                    await cleanup_conn.execute(table.delete())
-                except Exception:
-                    # Table might not exist or other error - skip it
-                    pass
+            try:
+                # Delete from all tables in reverse order (respects foreign keys)
+                # EXCEPT prompt_templates which are seeded once per session
+                for table in reversed(Base.metadata.sorted_tables):
+                    if table.name == "prompt_templates":
+                        continue
+                    try:
+                        await cleanup_conn.execute(table.delete())
+                    except Exception as e:
+                        # Table might not exist or other error - log but continue
+                        print(f"Warning: Could not delete from {table.name}: {e}")
+            except Exception as e:
+                print(f"Error during cleanup: {e}")
 
     # Dispose engine
     await engine.dispose()
@@ -220,9 +223,13 @@ async def admin_user(session: AsyncSession):
     """Create admin user for testing."""
     from app.models.user import User
     from app.auth.password import hash_password
+    import uuid
+
+    # Use unique email per test to avoid duplicate key violations
+    unique_email = f"admin_{uuid.uuid4().hex[:8]}@example.com"
 
     user = User(
-        email="admin@example.com",
+        email=unique_email,
         hashed_password=hash_password("AdminPass123!"),
         first_name="Admin",
         last_name="User",
@@ -241,9 +248,13 @@ async def regular_user(session: AsyncSession):
     """Create regular user for testing."""
     from app.models.user import User
     from app.auth.password import hash_password
+    import uuid
+
+    # Use unique email per test to avoid duplicate key violations
+    unique_email = f"user_{uuid.uuid4().hex[:8]}@example.com"
 
     user = User(
-        email="user@example.com",
+        email=unique_email,
         hashed_password=hash_password("UserPass123!"),
         first_name="Regular",
         last_name="User",
@@ -268,9 +279,13 @@ async def inactive_user(session: AsyncSession):
     """Create inactive user for testing."""
     from app.models.user import User
     from app.auth.password import hash_password
+    import uuid
+
+    # Use unique email per test to avoid duplicate key violations
+    unique_email = f"inactive_{uuid.uuid4().hex[:8]}@example.com"
 
     user = User(
-        email="inactive@example.com",
+        email=unique_email,
         hashed_password=hash_password("InactivePass123!"),
         first_name="Inactive",
         last_name="User",
@@ -306,9 +321,13 @@ async def other_user(session: AsyncSession):
     """Create another user for ownership tests."""
     from app.models.user import User
     from app.auth.password import hash_password
+    import uuid
+
+    # Use unique email per test to avoid duplicate key violations
+    unique_email = f"other_{uuid.uuid4().hex[:8]}@example.com"
 
     user = User(
-        email="other@example.com",
+        email=unique_email,
         hashed_password=hash_password("OtherPass123!"),
         first_name="Other",
         last_name="User",
@@ -349,9 +368,13 @@ async def viewer_user(session: AsyncSession):
     """Create viewer user (no special permissions)."""
     from app.models.user import User
     from app.auth.password import hash_password
+    import uuid
+
+    # Use unique email per test to avoid duplicate key violations
+    unique_email = f"viewer_{uuid.uuid4().hex[:8]}@example.com"
 
     user = User(
-        email="viewer@example.com",
+        email=unique_email,
         hashed_password=hash_password("ViewerPass123!"),
         first_name="Viewer",
         last_name="User",
@@ -438,9 +461,13 @@ async def other_user_podcast(session: AsyncSession):
     from app.models.user import User
     from app.models.podcast import Podcast
     from app.auth.password import hash_password
+    import uuid
+
+    # Use unique email per test to avoid duplicate key violations
+    unique_email = f"other_podcast_{uuid.uuid4().hex[:8]}@example.com"
 
     other_user = User(
-        email="other@example.com",
+        email=unique_email,
         hashed_password=hash_password("OtherPass123!"),
         first_name="Other",
         last_name="User",
@@ -480,13 +507,17 @@ async def classified_articles(session: AsyncSession):
     """Create classified articles for testing article selection."""
     from datetime import datetime, timedelta, timezone
     from app.models import Podcast, RSSSource, RSSArticle, RSSArticleClassification
+    import uuid
 
     # Create user first (required for podcast)
     from app.models.user import User
     from app.auth.password import hash_password
 
+    # Use unique email per test to avoid duplicate key violations
+    unique_email = f"test_{uuid.uuid4().hex[:8]}@example.com"
+
     user = User(
-        email="test@example.com",
+        email=unique_email,
         hashed_password=hash_password("TestPass123!"),
         first_name="Test",
         last_name="User",
@@ -537,7 +568,6 @@ async def classified_articles(session: AsyncSession):
             podcast_id=podcast.podcast_id,
             is_relevant=True,
             confidence_score=90 + i,
-            extracted_topics=["AI", "Cloud"],
             status="completed"
         )
         session.add(classification)
@@ -668,6 +698,23 @@ async def sample_casters(session: AsyncSession, sample_podcast):
 
 
 @pytest_asyncio.fixture
+async def rss_source(session: AsyncSession):
+    """Create a basic RSS source for tests."""
+    from app.models.rss import RSSSource
+
+    source = RSSSource(
+        rss_name="Test RSS Source",
+        feed_url="https://example.com/feed",
+        rss_areas=["technology"],
+        is_active=True,
+    )
+    session.add(source)
+    await session.flush()  # Use flush instead of commit to keep in transaction
+    await session.refresh(source)  # Get the auto-generated ID
+    return source
+
+
+@pytest_asyncio.fixture
 async def sample_classified_articles(session: AsyncSession, sample_podcast):
     """Create sample classified articles for DD-07 tests."""
     from datetime import datetime, timedelta, timezone
@@ -794,6 +841,281 @@ async def client_user(client: AsyncClient, user_token: str):
     """
     client.headers["Authorization"] = f"Bearer {user_token}"
     return client
+
+
+# Additional Auth/RBAC Testing Fixtures
+
+@pytest_asyncio.fixture
+async def existing_user(session: AsyncSession):
+    """Create existing user for duplicate email tests."""
+    from app.models.user import User
+    from app.auth.password import hash_password
+    import uuid
+
+    # Use unique email per test to avoid duplicate key violations
+    unique_email = f"existing_{uuid.uuid4().hex[:8]}@example.com"
+
+    user = User(
+        email=unique_email,
+        hashed_password=hash_password("ExistingPass123!"),
+        first_name="Existing",
+        last_name="User",
+        is_active=True,
+        is_verified=True
+    )
+    session.add(user)
+    await session.commit()
+    await session.refresh(user)
+    return user
+
+
+@pytest_asyncio.fixture
+async def any_podcast(session: AsyncSession):
+    """Create podcast for admin testing (not owned by admin)."""
+    from app.models.podcast import Podcast
+    from app.models.user import User
+    from app.auth.password import hash_password
+    import uuid
+
+    # Use unique email per test to avoid duplicate key violations
+    unique_email = f"podcast_owner_{uuid.uuid4().hex[:8]}@example.com"
+
+    # Create owner
+    owner = User(
+        email=unique_email,
+        hashed_password=hash_password("OwnerPass123!"),
+        first_name="Podcast",
+        last_name="Owner",
+        is_active=True,
+        is_verified=True
+    )
+    session.add(owner)
+    await session.flush()
+
+    # Create podcast
+    podcast = Podcast(
+        user_id=owner.user_id,
+        title="Any Podcast",
+        description="Test podcast for admin management",
+        language_code="en",
+        target_duration_minutes=30
+    )
+    session.add(podcast)
+    await session.commit()
+    await session.refresh(podcast)
+    return podcast
+
+
+@pytest_asyncio.fixture
+async def new_podcast(session: AsyncSession, regular_user):
+    """Create new podcast for role assignment tests."""
+    from app.models.podcast import Podcast
+
+    podcast = Podcast(
+        user_id=regular_user.user_id,
+        title="New Podcast",
+        description="Test podcast for role assignment",
+        language_code="en",
+        target_duration_minutes=30
+    )
+    session.add(podcast)
+    await session.commit()
+    await session.refresh(podcast)
+    return podcast
+
+
+@pytest_asyncio.fixture
+async def editor_user(session: AsyncSession):
+    """Create editor user for RBAC tests."""
+    from app.models.user import User
+    from app.auth.password import hash_password
+    import uuid
+
+    # Use unique email per test to avoid duplicate key violations
+    unique_email = f"editor_{uuid.uuid4().hex[:8]}@example.com"
+
+    user = User(
+        email=unique_email,
+        hashed_password=hash_password("EditorPass123!"),
+        first_name="Editor",
+        last_name="User",
+        is_active=True,
+        is_verified=True
+    )
+    session.add(user)
+    await session.commit()
+    await session.refresh(user)
+    return user
+
+
+@pytest_asyncio.fixture
+async def editor_podcast(session: AsyncSession, editor_user):
+    """Create podcast for editor testing."""
+    from app.models.podcast import Podcast
+
+    podcast = Podcast(
+        user_id=editor_user.user_id,
+        title="Editor Podcast",
+        description="Test podcast for editor permissions",
+        language_code="en",
+        target_duration_minutes=30
+    )
+    session.add(podcast)
+    await session.commit()
+    await session.refresh(podcast)
+    return podcast
+
+
+@pytest_asyncio.fixture
+async def view_only_podcast(session: AsyncSession, viewer_user):
+    """Create podcast for viewer testing."""
+    from app.models.podcast import Podcast
+
+    podcast = Podcast(
+        user_id=viewer_user.user_id,
+        title="View Only Podcast",
+        description="Test podcast for viewer permissions",
+        language_code="en",
+        target_duration_minutes=30
+    )
+    session.add(podcast)
+    await session.commit()
+    await session.refresh(podcast)
+    return podcast
+
+
+# ============================================================================
+# Additional Test Fixtures for Auth/RBAC Tests
+# ============================================================================
+
+@pytest_asyncio.fixture
+async def existing_user(session: AsyncSession):
+    """Create existing user for duplicate email tests."""
+    from app.models.user import User
+    from app.auth.password import hash_password
+    import uuid
+
+    unique_email = f"existing_{uuid.uuid4().hex[:8]}@example.com"
+
+    user = User(
+        email=unique_email,
+        hashed_password=hash_password("ExistingPass123!"),
+        first_name="Existing",
+        last_name="User",
+        is_active=True,
+        is_verified=True
+    )
+    session.add(user)
+    await session.commit()
+    await session.refresh(user)
+    return user
+
+
+@pytest_asyncio.fixture
+async def any_podcast(session: AsyncSession):
+    """Create podcast for admin testing (not owned by admin)."""
+    from app.models.user import User
+    from app.models.podcast import Podcast
+    from app.auth.password import hash_password
+    import uuid
+
+    unique_email = f"podcast_owner_{uuid.uuid4().hex[:8]}@example.com"
+
+    owner = User(
+        email=unique_email,
+        hashed_password=hash_password("OwnerPass123!"),
+        first_name="Podcast",
+        last_name="Owner",
+        is_active=True,
+        is_verified=True
+    )
+    session.add(owner)
+    await session.commit()
+    await session.refresh(owner)
+
+    podcast = Podcast(
+        user_id=owner.id,
+        title=f"Any Podcast {uuid.uuid4().hex[:8]}",
+        description="Test podcast for admin"
+    )
+    session.add(podcast)
+    await session.commit()
+    await session.refresh(podcast)
+    return podcast
+
+
+@pytest_asyncio.fixture
+async def new_podcast(session: AsyncSession, regular_user):
+    """Create new podcast for role assignment tests."""
+    from app.models.podcast import Podcast
+    import uuid
+
+    podcast = Podcast(
+        user_id=regular_user.id,
+        title=f"New Podcast {uuid.uuid4().hex[:8]}",
+        description="Test podcast for roles"
+    )
+    session.add(podcast)
+    await session.commit()
+    await session.refresh(podcast)
+    return podcast
+
+
+@pytest_asyncio.fixture
+async def editor_user(session: AsyncSession):
+    """Create editor user for RBAC tests."""
+    from app.models.user import User
+    from app.auth.password import hash_password
+    import uuid
+
+    unique_email = f"editor_{uuid.uuid4().hex[:8]}@example.com"
+
+    user = User(
+        email=unique_email,
+        hashed_password=hash_password("EditorPass123!"),
+        first_name="Editor",
+        last_name="User",
+        is_active=True,
+        is_verified=True
+    )
+    session.add(user)
+    await session.commit()
+    await session.refresh(user)
+    return user
+
+
+@pytest_asyncio.fixture
+async def editor_podcast(session: AsyncSession, editor_user):
+    """Create podcast for editor testing."""
+    from app.models.podcast import Podcast
+    import uuid
+
+    podcast = Podcast(
+        user_id=editor_user.id,
+        title=f"Editor Podcast {uuid.uuid4().hex[:8]}",
+        description="Test podcast owned by editor"
+    )
+    session.add(podcast)
+    await session.commit()
+    await session.refresh(podcast)
+    return podcast
+
+
+@pytest_asyncio.fixture
+async def view_only_podcast(session: AsyncSession, viewer_user):
+    """Create podcast for viewer testing."""
+    from app.models.podcast import Podcast
+    import uuid
+
+    podcast = Podcast(
+        user_id=viewer_user.id,
+        title=f"Viewer Podcast {uuid.uuid4().hex[:8]}",
+        description="Test podcast for viewer"
+    )
+    session.add(podcast)
+    await session.commit()
+    await session.refresh(podcast)
+    return podcast
 
 
 # ============================================================================

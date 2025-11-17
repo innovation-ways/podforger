@@ -65,10 +65,10 @@ class Podcast(Base):
 
     # Relationships
     episodes = relationship(
-        "Episode", back_populates="podcast", cascade="all, delete-orphan", passive_deletes=True
+        "Episode", back_populates="podcast", cascade="all, delete-orphan"
     )
     topics = relationship(
-        "Topic", back_populates="podcast", cascade="all, delete-orphan", passive_deletes=True
+        "Topic", back_populates="podcast", cascade="all, delete-orphan"
     )
     # New relationship for DD-F004
     content_areas = relationship(

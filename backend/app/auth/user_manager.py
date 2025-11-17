@@ -3,11 +3,13 @@ from typing import Optional
 from datetime import datetime
 from fastapi import Request
 from fastapi_users import BaseUserManager, IntegerIDMixin
+from fastapi_users.password import PasswordHelper
 import structlog
 
 from app.models.user import User
 from app.models.user_preference import UserPreference
 from app.core.config import settings
+from app.auth.password import pwd_context
 
 logger = structlog.get_logger(__name__)
 
@@ -17,10 +19,16 @@ class UserManager(IntegerIDMixin, BaseUserManager[User, int]):
     User manager for FastAPI-Users.
 
     Handles user lifecycle events and password resets.
+    Uses bcrypt for password hashing (configured via pwd_context).
     """
 
     reset_password_token_secret = settings.SECRET_KEY
     verification_token_secret = settings.SECRET_KEY
+
+    # Override password helper to use our bcrypt context
+    def __init__(self, user_db):
+        super().__init__(user_db)
+        self.password_helper = PasswordHelper(pwd_context)
 
     async def on_after_register(
         self, user: User, request: Optional[Request] = None
@@ -134,3 +142,49 @@ class UserManager(IntegerIDMixin, BaseUserManager[User, int]):
             user_id=user.user_id,
             email=user.email
         )
+
+    async def authenticate(self, credentials: dict) -> Optional[User]:
+        """
+        Authenticate user with username (email) and password.
+
+        Args:
+            credentials: Dictionary with 'username' and 'password' keys
+
+        Returns:
+            User object if authentication successful, None otherwise
+        """
+        try:
+            username = credentials.get("username")
+            password = credentials.get("password")
+
+            if not username or not password:
+                return None
+
+            # Get user by email (case-insensitive)
+            user = await self.get_by_email(username)
+            if not user:
+                # User doesn't exist
+                return None
+
+            # Verify password
+            verified, updated_password_hash = self.password_helper.verify_and_update(
+                password, user.hashed_password
+            )
+            if not verified:
+                # Wrong password
+                return None
+
+            # Update password hash if needed (e.g., bcrypt rounds changed)
+            if updated_password_hash is not None:
+                await self.user_db.update(user, {"hashed_password": updated_password_hash})
+
+            # Check if user is active
+            if not user.is_active:
+                # Inactive users cannot authenticate
+                return None
+
+            return user
+
+        except Exception as e:
+            logger.error("authentication_failed", error=str(e))
+            return None

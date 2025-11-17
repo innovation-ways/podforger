@@ -25,24 +25,6 @@ from app.models.podcast import Podcast
 class TestRoleEnum:
     """Test Role enumeration."""
 
-
-    @pytest.fixture
-    async def test_user(self, session):
-        """Create a test user for podcast ownership."""
-        from app.models.user import User
-
-        user = User(
-            email="test@example.com",
-            hashed_password="hashed",
-            first_name="Test",
-            last_name="User",
-            is_active=True
-        )
-        session.add(user)
-        await session.commit()
-        await session.refresh(user)
-        return user
-
     def test_role_enum_exists(self):
         """Test Role enum is defined."""
         assert Role is not None
@@ -114,7 +96,7 @@ class TestHasRoleMethod:
         session.execute.assert_called_once()
 
     @pytest.mark.asyncio
-    async def test_has_role_admin_via_superuser(self):
+    async def test_has_role_admin_via_superuser(self, test_user):
         """Test has_role returns True for admin via is_superuser flag."""
         session = AsyncMock(spec=AsyncSession)
 
@@ -135,7 +117,7 @@ class TestHasRoleMethod:
         assert has_role is True
 
     @pytest.mark.asyncio
-    async def test_has_role_admin_via_role_field(self):
+    async def test_has_role_admin_via_role_field(self, test_user):
         """Test has_role returns True for admin via role field."""
         session = AsyncMock(spec=AsyncSession)
 
@@ -156,7 +138,7 @@ class TestHasRoleMethod:
         assert has_role is True
 
     @pytest.mark.asyncio
-    async def test_has_role_non_admin_user(self):
+    async def test_has_role_non_admin_user(self, test_user):
         """Test has_role returns False when user is not admin."""
         session = AsyncMock(spec=AsyncSession)
 
@@ -177,7 +159,7 @@ class TestHasRoleMethod:
         assert has_role is False
 
     @pytest.mark.asyncio
-    async def test_has_role_podcast_owner(self):
+    async def test_has_role_podcast_owner(self, test_user):
         """Test has_role returns True for podcast owner role."""
         session = AsyncMock(spec=AsyncSession)
 
@@ -198,7 +180,7 @@ class TestHasRoleMethod:
         assert has_role is True
 
     @pytest.mark.asyncio
-    async def test_has_role_editor(self):
+    async def test_has_role_editor(self, test_user):
         """Test has_role returns True for editor role."""
         session = AsyncMock(spec=AsyncSession)
 
@@ -219,7 +201,7 @@ class TestHasRoleMethod:
         assert has_role is True
 
     @pytest.mark.asyncio
-    async def test_has_role_viewer(self):
+    async def test_has_role_viewer(self, test_user):
         """Test has_role returns True for viewer role."""
         session = AsyncMock(spec=AsyncSession)
 
@@ -240,7 +222,7 @@ class TestHasRoleMethod:
         assert has_role is True
 
     @pytest.mark.asyncio
-    async def test_has_role_wrong_role(self):
+    async def test_has_role_wrong_role(self, test_user):
         """Test has_role returns False when user has different role."""
         session = AsyncMock(spec=AsyncSession)
 
@@ -265,7 +247,7 @@ class TestCanManagePodcast:
     """Test can_manage_podcast() method."""
 
     @pytest.mark.asyncio
-    async def test_admin_can_manage_any_podcast(self):
+    async def test_admin_can_manage_any_podcast(self, test_user):
         """Test admin users can manage any podcast."""
         session = AsyncMock(spec=AsyncSession)
 
@@ -287,7 +269,7 @@ class TestCanManagePodcast:
         assert can_manage is True
 
     @pytest.mark.asyncio
-    async def test_owner_can_manage_own_podcast(self):
+    async def test_owner_can_manage_own_podcast(self, test_user):
         """Test podcast owner can manage their podcast."""
         session = AsyncMock(spec=AsyncSession)
 
@@ -318,7 +300,7 @@ class TestCanManagePodcast:
         assert can_manage is True
 
     @pytest.mark.asyncio
-    async def test_non_owner_cannot_manage_podcast(self):
+    async def test_non_owner_cannot_manage_podcast(self, test_user):
         """Test non-owner cannot manage podcast."""
         session = AsyncMock(spec=AsyncSession)
 
@@ -344,7 +326,7 @@ class TestCanManagePodcast:
         assert can_manage is False
 
     @pytest.mark.asyncio
-    async def test_can_manage_podcast_queries_database(self):
+    async def test_can_manage_podcast_queries_database(self, test_user):
         """Test can_manage_podcast queries database correctly."""
         session = AsyncMock(spec=AsyncSession)
 
@@ -374,7 +356,7 @@ class TestAssignPodcastRole:
     """Test assign_podcast_role() method."""
 
     @pytest.mark.asyncio
-    async def test_assign_podcast_role_placeholder(self):
+    async def test_assign_podcast_role_placeholder(self, test_user):
         """Test assign_podcast_role is a placeholder (Phase 1)."""
         session = AsyncMock(spec=AsyncSession)
         service = RBACService(session)
@@ -390,7 +372,7 @@ class TestAssignPodcastRole:
         assert result is None
 
     @pytest.mark.asyncio
-    async def test_assign_podcast_role_does_not_modify_database(self):
+    async def test_assign_podcast_role_does_not_modify_database(self, test_user):
         """Test assign_podcast_role doesn't modify database in Phase 1."""
         session = AsyncMock(spec=AsyncSession)
         service = RBACService(session)
@@ -410,7 +392,7 @@ class TestRBACServiceIntegration:
     """Test RBAC service integration scenarios."""
 
     @pytest.mark.asyncio
-    async def test_admin_privileges_override_ownership(self):
+    async def test_admin_privileges_override_ownership(self, test_user):
         """Test admin privileges work even without ownership."""
         session = AsyncMock(spec=AsyncSession)
 
