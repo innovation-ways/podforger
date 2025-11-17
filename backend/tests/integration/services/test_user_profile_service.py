@@ -124,7 +124,7 @@ class TestUserProfileRetrieval:
         assert profile is None
 
     @pytest.mark.asyncio
-    async def test_get_user_profile_with_avatar(self, sample_user_with_avatar):
+    async def test_get_user_profile_with_avatar(self, sample_user_with_avatar, test_user):
         """Test fetching user profile with avatar."""
         session = AsyncMock(spec=AsyncSession)
 
@@ -328,7 +328,7 @@ class TestUserActivityStats:
     """Test user activity statistics."""
 
     @pytest.mark.asyncio
-    async def test_get_user_activity_stats_with_podcasts(self):
+    async def test_get_user_activity_stats_with_podcasts(self, test_user):
         """Test getting user activity statistics with podcasts."""
         session = AsyncMock(spec=AsyncSession)
 
@@ -376,7 +376,7 @@ class TestUserActivityStats:
         assert stats["last_active_date"] == datetime(2024, 1, 15)
 
     @pytest.mark.asyncio
-    async def test_activity_stats_for_inactive_user(self):
+    async def test_activity_stats_for_inactive_user(self, test_user):
         """Test activity stats for user with no activity."""
         session = AsyncMock(spec=AsyncSession)
 
@@ -732,7 +732,7 @@ class TestAvatarOperations:
         assert sample_user.avatar_mime_type == "image/jpeg"
 
     @pytest.mark.asyncio
-    async def test_get_avatar_success(self, sample_user_with_avatar):
+    async def test_get_avatar_success(self, sample_user_with_avatar, test_user):
         """Test successful avatar retrieval."""
         session = AsyncMock(spec=AsyncSession)
 
@@ -783,7 +783,7 @@ class TestAvatarOperations:
         assert result is None
 
     @pytest.mark.asyncio
-    async def test_delete_avatar_success(self, sample_user_with_avatar):
+    async def test_delete_avatar_success(self, sample_user_with_avatar, test_user):
         """Test successful avatar deletion."""
         session = AsyncMock(spec=AsyncSession)
 
