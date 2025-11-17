@@ -7,31 +7,29 @@ Tests LLM configurations, classification jobs, and article classifications.
 import pytest
 from sqlalchemy.exc import IntegrityError
 from datetime import datetime, timezone
+from tests.utils.factories import TestDataFactory
 
 
 @pytest.mark.asyncio
 class TestLLMConfigurationModel:
     """Test LLMConfiguration model functionality."""
 
+    @pytest.fixture
+    async def factory(self):
+        """Create TestDataFactory instance"""
+        return TestDataFactory()
 
     @pytest.fixture
     async def test_user(self, session):
-        """Create a test user for podcast ownership."""
-        from app.models.user import User
-
-        user = User(
+        """Create a test user using factory"""
+        return await TestDataFactory.create_user(
+            session,
             email="test@example.com",
-            hashed_password="hashed",
             first_name="Test",
-            last_name="User",
-            is_active=True
+            last_name="User"
         )
-        session.add(user)
-        await session.commit()
-        await session.refresh(user)
-        return user
 
-    async def test_llm_config_creation(self, session, test_user):
+    async def test_llm_config_creation(self, session, test_user, factory):
         """Test creating LLM configuration."""
         from app.models.llm import LLMConfiguration
 
@@ -55,7 +53,7 @@ class TestLLMConfigurationModel:
         assert config.temperature == 0.3
         assert config.is_active is True  # Default
 
-    async def test_llm_config_name_unique(self, session, test_user):
+    async def test_llm_config_name_unique(self, session, test_user, factory):
         """Test config name must be unique."""
         from app.models.llm import LLMConfiguration
 
@@ -77,7 +75,7 @@ class TestLLMConfigurationModel:
         with pytest.raises(IntegrityError):
             await session.commit()
 
-    async def test_llm_config_with_costs(self, session, test_user):
+    async def test_llm_config_with_costs(self, session, test_user, factory):
         """Test LLM config with cost tracking."""
         from app.models.llm import LLMConfiguration
 
@@ -96,7 +94,7 @@ class TestLLMConfigurationModel:
         assert config.cost_per_1k_input_tokens == 0.01
         assert config.cost_per_1k_output_tokens == 0.03
 
-    async def test_llm_config_priority(self, session, test_user):
+    async def test_llm_config_priority(self, session, test_user, factory):
         """Test LLM config priority for fallback chain."""
         from app.models.llm import LLMConfiguration
 
@@ -118,17 +116,35 @@ class TestLLMConfigurationModel:
 class TestClassificationJobModel:
     """Test ClassificationJob model functionality."""
 
-    async def test_classification_job_creation(self, session, test_user):
+    @pytest.fixture
+    async def factory(self):
+        """Create TestDataFactory instance"""
+        return TestDataFactory()
+
+    @pytest.fixture
+    async def test_user(self, session):
+        """Create a test user using factory"""
+        return await TestDataFactory.create_user(
+            session,
+            email="classification_test@example.com",
+            first_name="Test",
+            last_name="User"
+        )
+
+    async def test_classification_job_creation(self, session, test_user, factory):
         """Test creating classification job."""
-        from app.models.podcast import Podcast
         from app.models.llm import LLMConfiguration
         from app.models.classification import ClassificationJob
 
-        podcast = Podcast(user_id=test_user.user_id, title="Test", description="Test")
-        session.add(podcast)
-        await session.commit()
-        await session.refresh(podcast)
+        # Create podcast using factory
+        podcast = await factory.create_podcast(
+            session,
+            user=test_user,
+            title="Test",
+            description="Test"
+        )
 
+        # Create LLM config manually (not in factory)
         llm_config = LLMConfiguration(
             config_name="Test Config",
             provider_name="ollama",
@@ -153,17 +169,20 @@ class TestClassificationJobModel:
         assert job.status == "pending"
         assert job.total_articles == 0  # Default
 
-    async def test_classification_job_with_results(self, session, test_user):
+    async def test_classification_job_with_results(self, session, test_user, factory):
         """Test classification job with completion results."""
-        from app.models.podcast import Podcast
         from app.models.llm import LLMConfiguration
         from app.models.classification import ClassificationJob
 
-        podcast = Podcast(user_id=test_user.user_id, title="Test", description="Test")
-        session.add(podcast)
-        await session.commit()
-        await session.refresh(podcast)
+        # Create podcast using factory
+        podcast = await factory.create_podcast(
+            session,
+            user=test_user,
+            title="Test",
+            description="Test"
+        )
 
+        # Create LLM config manually (not in factory)
         llm_config = LLMConfiguration(
             config_name="Test",
             provider_name="ollama",
@@ -198,33 +217,50 @@ class TestClassificationJobModel:
 class TestRSSArticleClassificationModel:
     """Test RSSArticleClassification model functionality."""
 
-    async def test_classification_creation(self, session, test_user):
+    @pytest.fixture
+    async def factory(self):
+        """Create TestDataFactory instance"""
+        return TestDataFactory()
+
+    @pytest.fixture
+    async def test_user(self, session):
+        """Create a test user using factory"""
+        return await TestDataFactory.create_user(
+            session,
+            email="rss_classification_test@example.com",
+            first_name="Test",
+            last_name="User"
+        )
+
+    async def test_classification_creation(self, session, test_user, factory):
         """Test creating article classification."""
-        from app.models.podcast import Podcast
-        from app.models.rss import RSSSource, RSSArticle
         from app.models.llm import LLMConfiguration
         from app.models.classification import RSSArticleClassification
 
-        podcast = Podcast(user_id=test_user.user_id, title="Test", description="Test")
-        session.add(podcast)
-        await session.commit()
-        await session.refresh(podcast)
+        # Create podcast using factory
+        podcast = await factory.create_podcast(
+            session,
+            user=test_user,
+            title="Test",
+            description="Test"
+        )
 
-        source = RSSSource(rss_name="Test", feed_url="https://test.com/feed/")
-        session.add(source)
-        await session.commit()
-        await session.refresh(source)
+        # Create RSS source and article using factory
+        source = await factory.create_rss_source(
+            session,
+            rss_name="Test",
+            feed_url="https://test.com/feed/"
+        )
 
-        article = RSSArticle(
-            source_id=source.rss_id,
+        article = await factory.create_rss_article(
+            session,
+            source=source,
             title="Test Article",
             url="https://test.com/article",
             published_date=datetime.now(timezone.utc)
         )
-        session.add(article)
-        await session.commit()
-        await session.refresh(article)
 
+        # Create LLM config manually (not in factory)
         llm_config = LLMConfiguration(
             config_name="Test",
             provider_name="ollama",
@@ -250,33 +286,35 @@ class TestRSSArticleClassificationModel:
         assert classification.is_relevant is True
         assert classification.confidence_score == 85
 
-    async def test_classification_unique_per_article_podcast(self, session, test_user):
+    async def test_classification_unique_per_article_podcast(self, session, test_user, factory):
         """Test classification is unique per article-podcast pair."""
-        from app.models.podcast import Podcast
-        from app.models.rss import RSSSource, RSSArticle
         from app.models.llm import LLMConfiguration
         from app.models.classification import RSSArticleClassification
 
-        podcast = Podcast(user_id=test_user.user_id, title="Test", description="Test")
-        session.add(podcast)
-        await session.commit()
-        await session.refresh(podcast)
+        # Create podcast using factory
+        podcast = await factory.create_podcast(
+            session,
+            user=test_user,
+            title="Test",
+            description="Test"
+        )
 
-        source = RSSSource(rss_name="Test", feed_url="https://test.com/feed/")
-        session.add(source)
-        await session.commit()
-        await session.refresh(source)
+        # Create RSS source and article using factory
+        source = await factory.create_rss_source(
+            session,
+            rss_name="Test",
+            feed_url="https://test.com/feed/"
+        )
 
-        article = RSSArticle(
-            source_id=source.rss_id,
+        article = await factory.create_rss_article(
+            session,
+            source=source,
             title="Test",
             url="https://test.com/1",
             published_date=datetime.now(timezone.utc)
         )
-        session.add(article)
-        await session.commit()
-        await session.refresh(article)
 
+        # Create LLM config manually (not in factory)
         llm_config = LLMConfiguration(
             config_name="Test",
             provider_name="ollama",

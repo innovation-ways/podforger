@@ -7,42 +7,26 @@ Tests podcast creation, validation, defaults, and relationships.
 import pytest
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
+from tests.utils.factories import TestDataFactory
 
 
 @pytest.mark.asyncio
 class TestPodcastModel:
     """Test Podcast model functionality."""
 
-
     @pytest.fixture
-    async def test_user(self, session):
-        """Create a test user for podcast ownership."""
-        from app.models.user import User
+    async def factory(self):
+        """Create TestDataFactory instance."""
+        return TestDataFactory()
 
-        user = User(
-            email="test@example.com",
-            hashed_password="hashed",
-            first_name="Test",
-            last_name="User",
-            is_active=True
-        )
-        session.add(user)
-        await session.commit()
-        await session.refresh(user)
-        return user
-
-    async def test_podcast_creation_with_required_fields(self, session, test_user):
+    async def test_podcast_creation_with_required_fields(self, session, factory):
         """Test creating podcast with only required fields."""
-        from app.models.podcast import Podcast
-
-        podcast = Podcast(
-            user_id=test_user.user_id,
+        # Create podcast with factory (auto-creates user)
+        podcast = await factory.create_podcast(
+            session,
             title="Tech Daily",
             description="Daily tech news"
         )
-        session.add(podcast)
-        await session.commit()
-        await session.refresh(podcast)
 
         assert podcast.podcast_id is not None
         assert podcast.title == "Tech Daily"
@@ -52,78 +36,62 @@ class TestPodcastModel:
         assert podcast.language_code == "en"  # Default
         assert podcast.target_duration_minutes == 15  # Default
 
-    async def test_podcast_title_required(self, session, test_user):
+    async def test_podcast_title_required(self, session, factory):
         """Test that podcast title is required."""
         from app.models.podcast import Podcast
 
-        podcast = Podcast(user_id=test_user.user_id, description="Test")
+        # Create user first
+        user = await TestDataFactory.create_user(session, email="titletest@example.com")
+
+        # Try to create podcast without title (should fail)
+        podcast = Podcast(user_id=user.id, description="Test")
 
         with pytest.raises(IntegrityError):
             session.add(podcast)
             await session.commit()
 
-    async def test_podcast_with_custom_duration(self, session, test_user):
+    async def test_podcast_with_custom_duration(self, session, factory):
         """Test podcast with custom target duration."""
-        from app.models.podcast import Podcast
-
-        podcast = Podcast(
-            user_id=test_user.user_id,
+        podcast = await factory.create_podcast(
+            session,
             title="Long Form Podcast",
             description="Long episodes",
             target_duration_minutes=60
         )
-        session.add(podcast)
-        await session.commit()
-        await session.refresh(podcast)
 
         assert podcast.target_duration_minutes == 60
 
-    async def test_podcast_with_caster_arrays(self, session, test_user):
+    async def test_podcast_with_caster_arrays(self, session, factory):
         """Test podcast with eligible casters configured."""
-        from app.models.podcast import Podcast
-
-        podcast = Podcast(
-            user_id=test_user.user_id,
+        podcast = await factory.create_podcast(
+            session,
             title="Multi-Host Show",
             description="Multiple hosts",
             eligible_host_casters=[1, 2, 3],
             eligible_guest_casters=[4, 5, 6]
         )
-        session.add(podcast)
-        await session.commit()
-        await session.refresh(podcast)
 
         assert podcast.eligible_host_casters == [1, 2, 3]
         assert podcast.eligible_guest_casters == [4, 5, 6]
 
-    async def test_podcast_inactive_status(self, session, test_user):
+    async def test_podcast_inactive_status(self, session, factory):
         """Test setting podcast as inactive."""
-        from app.models.podcast import Podcast
-
-        podcast = Podcast(
-            user_id=test_user.user_id,
+        podcast = await factory.create_podcast(
+            session,
             title="Inactive Show",
             description="Not active",
             is_active=False
         )
-        session.add(podcast)
-        await session.commit()
-        await session.refresh(podcast)
 
         assert podcast.is_active is False
 
-    async def test_podcast_with_topic_focus(self, session, test_user):
+    async def test_podcast_with_topic_focus(self, session, factory):
         """Test podcast with specific topic focus."""
-        from app.models.podcast import Podcast
-
-        podcast = Podcast(
-            user_id=test_user.user_id,
+        podcast = await factory.create_podcast(
+            session,
             title="AI Focus",
             description="AI news",
             topic_focus="Artificial Intelligence, Machine Learning, Neural Networks"
         )
-        session.add(podcast)
-        await session.commit()
-        await session.refresh(podcast)
 
         assert "Artificial Intelligence" in podcast.topic_focus

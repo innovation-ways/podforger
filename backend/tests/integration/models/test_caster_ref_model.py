@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.caster_ref import CasterRef
 from app.models.content_area import ContentArea
+from tests.utils.factories import TestDataFactory
 
 
 class TestCasterRefModel:
