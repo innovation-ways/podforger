@@ -415,9 +415,11 @@ class EpisodeService:
         from sqlalchemy.orm import selectinload
         from app.models.episode import EpisodeSegment
         from app.models.podcast import Podcast
+        from app.models.topic import Topic, EpisodeTopic, EpisodeArticle
+        from app.models.rss import RSSArticle, RSSSource
 
         query = (
-            select(Episode, Podcast.title)
+            select(Episode, Podcast.title, Podcast.cover_image)
             .join(Podcast, Episode.podcast_id == Podcast.podcast_id)
             .where(Episode.episode_id == episode_id)
         )
@@ -428,7 +430,7 @@ class EpisodeService:
         if not row:
             raise ValueError(f"Episode {episode_id} not found")
 
-        episode, podcast_title = row
+        episode, podcast_title, podcast_cover_image = row
 
         # Get segments separately
         segments_query = (
@@ -439,17 +441,50 @@ class EpisodeService:
         segments_result = await self.session.execute(segments_query)
         segments = segments_result.scalars().all()
 
+        # NEW: Get topics via episode_topics junction table
+        topics_query = (
+            select(Topic)
+            .join(EpisodeTopic, Topic.topic_id == EpisodeTopic.topic_id)
+            .where(EpisodeTopic.episode_id == episode_id)
+            .order_by(EpisodeTopic.topic_order)
+        )
+        topics_result = await self.session.execute(topics_query)
+        topics = topics_result.scalars().all()
+
+        # NEW: Get articles via episode_articles junction table with RSS source
+        articles_query = (
+            select(
+                RSSArticle,
+                RSSSource,
+                EpisodeArticle.used_in_segment,
+                EpisodeArticle.assigned_date
+            )
+            .join(EpisodeArticle, RSSArticle.article_id == EpisodeArticle.article_id)
+            .join(RSSSource, RSSArticle.source_id == RSSSource.rss_id)
+            .where(EpisodeArticle.episode_id == episode_id)
+        )
+        articles_result = await self.session.execute(articles_query)
+        articles_rows = articles_result.all()
+
         # Build response
         response = {
             "episode_id": episode.episode_id,
             "podcast_id": episode.podcast_id,
             "podcast_title": podcast_title,
+            "podcast_cover_url": (
+                f"/api/v1/podcasts/{episode.podcast_id}/cover"
+                if podcast_cover_image else None
+            ),
             "episode_number": episode.episode_number,
             "title": episode.title,
             "description": episode.description,
             "status": episode.status,
             "script_content": episode.script_content,
             "audio_file_path": episode.audio_file_path,
+            "audio_stream_url": (
+                f"/api/v1/episodes/{episode.episode_id}/audio"
+                if episode.audio_file_path else None
+            ),
             "audio_duration_seconds": episode.audio_duration_seconds,
             "audio_file_size_bytes": episode.audio_file_size_bytes,
             "total_cost_usd": float(episode.total_cost_usd) if episode.total_cost_usd else 0.0,
@@ -466,6 +501,10 @@ class EpisodeService:
                     "script_text": seg.script_text,
                     "participating_casters": seg.participating_casters,
                     "audio_file_path": seg.audio_file_path,
+                    "audio_stream_url": (
+                        f"/api/v1/episodes/{episode.episode_id}/segments/{seg.segment_id}/audio"
+                        if seg.audio_file_path else None
+                    ),
                     "duration_seconds": seg.audio_duration_seconds,
                     "status": seg.status,
                     "llm_config_id": seg.llm_config_id,
@@ -475,10 +514,48 @@ class EpisodeService:
                 }
                 for seg in segments
             ],
-            "articles": [],  # TODO: Add article relationship when podcast_rss_articles table is created
+            "topics": [
+                {
+                    "topic_id": topic.topic_id,
+                    "podcast_id": topic.podcast_id,
+                    "title": topic.topic_title,
+                    "description": topic.topic_description,
+                    "topic_source": topic.topic_source,
+                    "is_used": topic.is_used,
+                    "used_in_episode_id": topic.used_in_episode_id,
+                    "status": topic.status,
+                    "relevance_score": topic.relevance_score,
+                    "source_article_count": topic.source_article_count,
+                    "created_date": topic.created_date.isoformat() if topic.created_date else None,
+                    "research_sources": []  # TODO: Implement research_sources if table exists
+                }
+                for topic in topics
+            ],
+            "articles": [
+                {
+                    "article_id": article.article_id,
+                    "title": article.title,
+                    "url": article.url,
+                    "summary": article.summary or article.content[:500] if article.content else "",
+                    "published_at": article.published_date.isoformat() if article.published_date else None,
+                    "rss_source": {
+                        "source_id": source.rss_id,
+                        "source_name": source.rss_name
+                    },
+                    "used_in_segment": used_in_segment,
+                    "assigned_date": assigned_date.isoformat() if assigned_date else None,
+                }
+                for article, source, used_in_segment, assigned_date in articles_rows
+            ]
         }
 
-        logger.info("episode_detail_retrieved", episode_id=episode_id)
+        logger.info(
+            "episode_detail_retrieved",
+            episode_id=episode_id,
+            segments_count=len(segments),
+            topics_count=len(topics),
+            articles_count=len(articles_rows)
+        )
 
         return response
 
@@ -716,6 +793,65 @@ class EpisodeService:
         required_role_level = role_hierarchy.get(required_role, 0)
 
         return user_role_level >= required_role_level
+
+    async def check_episode_access(self, user_id: int, episode_id: int) -> bool:
+        """
+        Check if user can access episode based on podcast.is_public flag.
+
+        Rules:
+        - If podcast.is_public == True: Any authenticated user can access
+        - If podcast.is_public == False: Only podcast owner can access
+
+        Args:
+            user_id: User ID from JWT token
+            episode_id: Episode ID to check
+
+        Returns:
+            True if user has access, False otherwise
+        """
+        from app.models.podcast import Podcast
+
+        # Get episode and podcast
+        result = await self.session.execute(
+            select(Episode, Podcast.is_public, Podcast.user_id)
+            .join(Podcast, Episode.podcast_id == Podcast.podcast_id)
+            .where(Episode.episode_id == episode_id)
+        )
+
+        row = result.one_or_none()
+
+        if not row:
+            logger.debug("episode_not_found_access_check", episode_id=episode_id)
+            return False  # Episode not found
+
+        episode, is_public, podcast_owner_id = row
+
+        # Public podcast: Allow any authenticated user
+        if is_public:
+            logger.debug(
+                "episode_access_granted_public",
+                episode_id=episode_id,
+                user_id=user_id
+            )
+            return True
+
+        # Private podcast: Only allow owner
+        if podcast_owner_id == user_id:
+            logger.debug(
+                "episode_access_granted_owner",
+                episode_id=episode_id,
+                user_id=user_id
+            )
+            return True
+
+        logger.warning(
+            "episode_access_denied",
+            episode_id=episode_id,
+            user_id=user_id,
+            is_public=is_public,
+            podcast_owner_id=podcast_owner_id
+        )
+        return False
 
     async def validate_episode_podcast(self, episode_id: int, podcast_id: int) -> bool:
         """
