@@ -1,0 +1,377 @@
+"""
+Test Database Manager
+
+Handles database lifecycle, validation, and operations for integration tests.
+Ensures database is ready before tests run and provides transaction isolation.
+"""
+import asyncio
+import subprocess
+import sys
+from pathlib import Path
+from typing import Optional, Dict, Tuple
+from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, AsyncEngine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy import text
+
+
+class TestDatabaseManager:
+    """
+    Manages test database lifecycle and validation.
+
+    Responsibilities:
+    - Verify database connection
+    - Check migrations are up to date
+    - Validate schema integrity
+    - Provide rebuild capability
+    - Manage database sessions with transaction isolation
+    """
+
+    def __init__(self, database_url: str, backend_path: Path):
+        """
+        Initialize database manager.
+
+        Args:
+            database_url: PostgreSQL connection URL
+            backend_path: Path to backend directory (for alembic commands)
+        """
+        self.database_url = database_url
+        self.backend_path = backend_path
+        self.engine: Optional[AsyncEngine] = None
+        self.session_factory: Optional[sessionmaker] = None
+
+    async def verify_connection(self) -> Tuple[bool, str]:
+        """
+        Verify database is accessible.
+
+        Returns:
+            (success: bool, message: str)
+        """
+        try:
+            engine = create_async_engine(self.database_url, echo=False)
+            async with engine.connect() as conn:
+                result = await conn.execute(text("SELECT 1"))
+                await result.fetchone()
+            await engine.dispose()
+            return True, "✓ Database connection successful"
+        except Exception as e:
+            error_msg = str(e)
+            if "Connection refused" in error_msg:
+                return False, (
+                    f"✗ Database connection failed: Connection refused\n"
+                    f"  Is PostgreSQL running?\n"
+                    f"  URL: {self._sanitize_url(self.database_url)}"
+                )
+            return False, f"✗ Database connection failed: {error_msg}"
+
+    async def verify_migrations(self) -> Tuple[bool, str]:
+        """
+        Verify alembic migrations are up to date.
+
+        Returns:
+            (success: bool, message: str)
+        """
+        try:
+            # Check current alembic version
+            result = subprocess.run(
+                ["alembic", "current"],
+                cwd=str(self.backend_path),
+                capture_output=True,
+                text=True,
+                timeout=10
+            )
+
+            if result.returncode != 0:
+                return False, f"✗ Failed to check migration status: {result.stderr.strip()}"
+
+            current_output = result.stdout.strip()
+
+            # Check latest version
+            result = subprocess.run(
+                ["alembic", "heads"],
+                cwd=str(self.backend_path),
+                capture_output=True,
+                text=True,
+                timeout=10
+            )
+
+            if result.returncode != 0:
+                return False, f"✗ Failed to get latest migration: {result.stderr.strip()}"
+
+            latest_output = result.stdout.strip()
+
+            # Extract revision IDs (handle various output formats)
+            current_rev = self._extract_revision(current_output)
+            latest_rev = self._extract_revision(latest_output)
+
+            if not current_rev:
+                return False, (
+                    f"✗ No migrations applied!\n"
+                    f"  Run: podtest db migrate"
+                )
+
+            if current_rev != latest_rev:
+                return False, (
+                    f"✗ Migrations out of date!\n"
+                    f"  Current: {current_rev}\n"
+                    f"  Latest:  {latest_rev}\n"
+                    f"  Run: podtest db migrate"
+                )
+
+            return True, f"✓ Migrations up to date ({current_rev})"
+
+        except subprocess.TimeoutExpired:
+            return False, "✗ Migration check timed out"
+        except Exception as e:
+            return False, f"✗ Migration check failed: {str(e)}"
+
+    async def verify_tables_exist(self) -> Tuple[bool, str]:
+        """
+        Verify expected database tables exist.
+
+        Returns:
+            (success: bool, message: str)
+        """
+        try:
+            engine = create_async_engine(self.database_url, echo=False)
+            async with engine.connect() as conn:
+                result = await conn.execute(text("""
+                    SELECT COUNT(*)
+                    FROM information_schema.tables
+                    WHERE table_schema = 'public'
+                    AND table_type = 'BASE TABLE'
+                """))
+                count = (await result.fetchone())[0]
+
+            await engine.dispose()
+
+            # According to docs/db_datamodel.md: 18 tables
+            expected_tables = 18
+
+            if count < expected_tables:
+                return False, (
+                    f"✗ Expected {expected_tables} tables, found {count}\n"
+                    f"  Database schema incomplete!\n"
+                    f"  Run: podtest db rebuild"
+                )
+
+            return True, f"✓ All {count} tables exist"
+
+        except Exception as e:
+            return False, f"✗ Table verification failed: {str(e)}"
+
+    async def rebuild_database(self) -> Tuple[bool, str]:
+        """
+        Nuclear option: Drop all tables and rebuild from scratch.
+
+        WARNING: This destroys all test data!
+
+        Returns:
+            (success: bool, message: str)
+        """
+        try:
+            print("🔥 Rebuilding database from scratch...")
+
+            # Drop all tables using raw SQL (faster than SQLAlchemy)
+            engine = create_async_engine(self.database_url, echo=False)
+            async with engine.begin() as conn:
+                print("  Dropping all tables...")
+
+                # Get all tables
+                result = await conn.execute(text("""
+                    SELECT tablename
+                    FROM pg_tables
+                    WHERE schemaname = 'public'
+                """))
+                tables = [row[0] for row in result.fetchall()]
+
+                # Drop each table with CASCADE
+                for table in tables:
+                    await conn.execute(text(f'DROP TABLE IF EXISTS "{table}" CASCADE'))
+
+                # Drop alembic version table
+                await conn.execute(text('DROP TABLE IF EXISTS alembic_version CASCADE'))
+
+                print(f"  ✓ Dropped {len(tables)} tables")
+
+            await engine.dispose()
+
+            # Run all migrations from scratch
+            print("  Running migrations...")
+            result = subprocess.run(
+                ["alembic", "upgrade", "head"],
+                cwd=str(self.backend_path),
+                capture_output=True,
+                text=True,
+                timeout=120
+            )
+
+            if result.returncode != 0:
+                return False, f"✗ Migration failed: {result.stderr.strip()}"
+
+            print("  ✓ Migrations applied")
+
+            # Verify tables created
+            success, message = await self.verify_tables_exist()
+            if not success:
+                return False, f"✗ Rebuild failed: {message}"
+
+            return True, "✓ Database rebuilt successfully"
+
+        except subprocess.TimeoutExpired:
+            return False, "✗ Rebuild timed out (migrations took >2 minutes)"
+        except Exception as e:
+            return False, f"✗ Rebuild failed: {str(e)}"
+
+    async def run_migrations(self) -> Tuple[bool, str]:
+        """
+        Apply pending migrations.
+
+        Returns:
+            (success: bool, message: str)
+        """
+        try:
+            print("Applying migrations...")
+            result = subprocess.run(
+                ["alembic", "upgrade", "head"],
+                cwd=str(self.backend_path),
+                capture_output=True,
+                text=True,
+                timeout=120
+            )
+
+            if result.returncode != 0:
+                return False, f"✗ Migration failed: {result.stderr.strip()}"
+
+            # Show migration output if verbose
+            if result.stdout.strip():
+                for line in result.stdout.strip().split('\n'):
+                    print(f"  {line}")
+
+            return True, "✓ Migrations applied"
+
+        except subprocess.TimeoutExpired:
+            return False, "✗ Migration timed out"
+        except Exception as e:
+            return False, f"✗ Migration failed: {str(e)}"
+
+    async def get_status(self) -> Dict[str, Tuple[bool, str]]:
+        """
+        Get comprehensive database status.
+
+        Returns:
+            Status dictionary with all checks and overall health
+        """
+        status = {
+            "connection": await self.verify_connection(),
+            "migrations": await self.verify_migrations(),
+            "tables": await self.verify_tables_exist(),
+        }
+
+        # Overall health: all checks must pass
+        all_ok = all(success for success, _ in status.values())
+        status["healthy"] = (all_ok, "All checks passed" if all_ok else "Some checks failed")
+
+        return status
+
+    async def initialize_for_tests(self) -> None:
+        """
+        Initialize database engine for test session.
+        Should be called once at session start.
+        """
+        self.engine = create_async_engine(
+            self.database_url,
+            echo=False,
+            pool_size=20,  # Support parallel tests
+            max_overflow=10,
+            pool_pre_ping=True  # Verify connections before use
+        )
+
+        self.session_factory = sessionmaker(
+            self.engine,
+            class_=AsyncSession,
+            expire_on_commit=False
+        )
+
+        print("✓ Test database engine initialized")
+
+    async def get_session(self) -> AsyncSession:
+        """
+        Get a new database session for testing.
+
+        Returns:
+            AsyncSession instance
+
+        Raises:
+            RuntimeError: If database not initialized
+        """
+        if not self.session_factory:
+            raise RuntimeError(
+                "Database not initialized. Call initialize_for_tests() first."
+            )
+
+        return self.session_factory()
+
+    async def cleanup(self) -> None:
+        """Cleanup database engine after test session"""
+        if self.engine:
+            await self.engine.dispose()
+            print("✓ Test database engine cleaned up")
+
+    def _sanitize_url(self, url: str) -> str:
+        """Remove password from URL for display"""
+        if '@' in url and ':' in url:
+            # postgresql+asyncpg://user:password@host/db
+            parts = url.split('@')
+            if len(parts) == 2:
+                user_parts = parts[0].split(':')
+                if len(user_parts) >= 2:
+                    return f"{user_parts[0]}:****@{parts[1]}"
+        return url
+
+    def _extract_revision(self, output: str) -> Optional[str]:
+        """
+        Extract revision ID from alembic output.
+
+        Handles formats like:
+        - "abc123 (head)"
+        - "abc123"
+        - "abc123def456 (head)"
+        """
+        if not output:
+            return None
+
+        # Take first line, split by whitespace, get first token
+        line = output.split('\n')[0].strip()
+        if not line:
+            return None
+
+        # Extract revision (first word, first 12 chars for consistency)
+        revision = line.split()[0][:12]
+        return revision if revision else None
+
+
+# Global instance for easy access
+_db_manager: Optional[TestDatabaseManager] = None
+
+
+def get_test_db_manager(database_url: str = None, backend_path: Path = None) -> TestDatabaseManager:
+    """
+    Get global test database manager instance.
+
+    Args:
+        database_url: Database URL (required on first call)
+        backend_path: Backend directory path (required on first call)
+
+    Returns:
+        TestDatabaseManager instance
+    """
+    global _db_manager
+
+    if _db_manager is None:
+        if database_url is None or backend_path is None:
+            raise RuntimeError(
+                "database_url and backend_path required on first call to get_test_db_manager()"
+            )
+        _db_manager = TestDatabaseManager(database_url, backend_path)
+
+    return _db_manager

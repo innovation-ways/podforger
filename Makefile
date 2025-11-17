@@ -1,4 +1,4 @@
-.PHONY: help test test-unit test-integration test-security test-coverage test-quick test-watch test-failed test-verbose clean clean-all dashboard install venv lint format type-check quality
+.PHONY: help test test-unit test-integration test-security test-coverage test-quick test-watch test-failed test-verbose clean clean-all dashboard install venv lint format type-check quality test-db-status test-db-verify test-db-migrate test-db-rebuild test-validate test-report
 
 # Colors for output
 BLUE := \033[0;34m
@@ -40,10 +40,14 @@ install: venv ## Install test dependencies
 	@bash -c "$(VENV)/bin/pip install --upgrade pip"
 	@bash -c "$(VENV)/bin/pip install -r backend/requirements.txt"
 	@bash -c "$(VENV)/bin/pip install -r backend/requirements-test.txt"
+	@bash -c "$(VENV)/bin/pip install -r tests/requirements.txt"
 	@echo "$(GREEN)✓ Dependencies installed$(NC)"
 	@echo ""
 	@echo "$(YELLOW)To activate the virtual environment manually:$(NC)"
 	@echo "  source $(VENV)/bin/activate"
+	@echo ""
+	@echo "$(YELLOW)Test infrastructure ready:$(NC)"
+	@echo "  Check status: ./podtest db status"
 
 test: ## Run all tests with standard coverage
 	@./test-runner.sh
@@ -85,18 +89,10 @@ dashboard: ## Generate test dashboard from last run
 	@echo "$(GREEN)✓ Dashboard: file://$(PWD)/backend/test-dashboard.html$(NC)"
 
 clean: ## Clean test artifacts and coverage data
-	@echo "$(YELLOW)Cleaning test artifacts...$(NC)"
-	find . -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null || true
-	find . -type d -name .pytest_cache -exec rm -rf {} + 2>/dev/null || true
-	find . -type f -name "*.pyc" -delete
-	rm -rf backend/htmlcov backend/.coverage backend/coverage.xml backend/coverage.json
-	rm -rf backend/test-results.json backend/test-dashboard.html
-	@echo "$(GREEN)✓ Cleaned$(NC)"
+	@./podtest clean
 
-clean-all: clean ## Clean everything including virtual environment
-	@echo "$(YELLOW)Removing virtual environment...$(NC)"
-	rm -rf $(VENV)
-	@echo "$(GREEN)✓ Everything cleaned$(NC)"
+clean-all: ## Clean everything including virtual environment
+	@./podtest clean --all
 
 # TDD workflow shortcuts
 tdd: test-watch ## Alias for test-watch (TDD workflow)
@@ -134,20 +130,43 @@ ci: clean ## Run full CI pipeline locally
 	@echo "$(GREEN)╚════════════════════════════════════════════════════════════╝$(NC)"
 	@echo "$(BLUE)View results: file://$(PWD)/backend/test-dashboard.html$(NC)"
 
-# Database management for tests
-test-db-up: ## Start test database
+# Database management for tests (using podtest CLI)
+test-db-status: ## Show test database status
+	@./podtest db status
+
+test-db-verify: ## Quick verification (exit code 0/1 for CI/CD)
+	@./podtest db verify
+
+test-db-migrate: ## Apply pending database migrations
+	@./podtest db migrate
+
+test-db-rebuild: ## 🔥 NUCLEAR: Drop everything and rebuild from scratch
+	@./podtest db rebuild
+
+test-validate: ## Validate test infrastructure is ready
+	@./podtest validate
+
+test-validate-fix: ## Validate and auto-fix issues
+	@./podtest validate --fix
+
+# Test Reports
+test-report: ## Show latest test run summary
+	@./podtest report latest
+
+test-report-list: ## List recent test runs
+	@./podtest report list
+
+test-report-clean: ## Clean old test reports
+	@./podtest report clean
+
+# Legacy database commands (Docker-based)
+test-db-up: ## Start test database (Docker)
 	@docker-compose up -d postgres
 	@echo "$(GREEN)✓ Test database started$(NC)"
 
-test-db-down: ## Stop test database
+test-db-down: ## Stop test database (Docker)
 	@docker-compose down postgres
 	@echo "$(GREEN)✓ Test database stopped$(NC)"
-
-test-db-reset: ## Reset test database
-	@docker-compose down postgres -v
-	@docker-compose up -d postgres
-	@sleep 2
-	@echo "$(GREEN)✓ Test database reset$(NC)"
 
 # Quality checks
 lint: ## Run linting checks
