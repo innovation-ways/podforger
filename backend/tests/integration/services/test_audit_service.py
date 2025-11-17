@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, text
 
 from app.services.audit_service import AuditService
+from tests.utils.factories import TestDataFactory
 
 
 @pytest.fixture
@@ -30,26 +31,10 @@ async def audit_service(test_db_session):
 
 @pytest.fixture
 async def sample_user_id(test_db_session):
-    """Create a sample user and return user_id"""
-    import uuid
-
-    # Generate unique email to avoid conflicts
-    unique_email = f"test_{uuid.uuid4().hex[:8]}@example.com"
-
-    # Insert test user
-    result = await test_db_session.execute(
-        text("""
-            INSERT INTO users (email, hashed_password, first_name, last_name)
-            VALUES (:email, 'hash123', 'Test', 'User')
-            RETURNING user_id
-        """),
-        {"email": unique_email}
-    )
-    await test_db_session.commit()
-    user_id = result.scalar()
-
-    # Return user_id without cleanup - rollback handles it
-    return user_id
+    """Create a sample user and return user_id using TestDataFactory"""
+    factory = TestDataFactory()
+    user = await factory.create_user(test_db_session)
+    return user.user_id
 
 
 @pytest.mark.asyncio
