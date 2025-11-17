@@ -1,303 +1,277 @@
 # PodForger Test Infrastructure
 
-Professional test management with database lifecycle, validation, and comprehensive reporting.
+Professional test management with automated database validation, comprehensive reporting, and transaction-based test isolation.
 
-## Quick Start
+---
 
-```bash
-# Install dependencies
-pip install -r tests/requirements.txt
-
-# Check database status
-./podtest db status
-
-# Run tests
-./podtest run integration
-
-# View latest results
-./podtest report latest
-```
-
-## Architecture
-
-```
-tests/
-├── infrastructure/       # Core test infrastructure
-│   ├── database_manager.py   # Database lifecycle & validation
-│   └── reporter.py            # Multi-format reporting (.log, .ctrl, .json)
-├── cli/                  # Command-line interface
-│   ├── main.py               # Entry point
-│   └── commands/             # Command modules
-│       ├── run.py            # Run tests
-│       ├── db.py             # Database operations
-│       ├── report.py         # View reports
-│       ├── validate.py       # Infrastructure validation
-│       └── clean.py          # Clean artifacts
-├── fixtures/             # Shared test fixtures
-├── config/               # Test configuration
-│   └── settings.py           # Settings management
-└── output/               # Test execution outputs (not committed)
-    ├── logs/                 # Full test logs
-    ├── reports/              # JSON reports
-    └── summaries/            # Machine-readable ctrl files
-```
-
-## Commands
-
-### Run Tests
+## 🚀 Quick Start
 
 ```bash
-./podtest run all              # Run all tests
-./podtest run integration      # Run integration tests only
-./podtest run unit             # Run unit tests only
-./podtest run --parallel       # Run tests in parallel
-./podtest run --coverage       # Generate coverage report
+# 1. Install dependencies
+make install
+
+# 2. Check database status
+make test-db-status
+
+# 3. Run tests
+make test-integration
+
+# 4. View results
+make test-report
+```
+
+That's it! Everything else is automatic.
+
+---
+
+## 📋 Common Commands
+
+### Setup (One-Time)
+
+```bash
+make install              # Install all dependencies
+```
+
+### Daily Testing Workflow
+
+```bash
+make test-db-status       # Check if database is ready
+make test-integration     # Run integration tests
+make test-report          # View latest test results
 ```
 
 ### Database Management
 
 ```bash
-./podtest db status            # Check database health
-./podtest db migrate           # Apply migrations
-./podtest db rebuild           # Nuclear: rebuild from scratch
-./podtest db verify            # Quick verification (exit code 0/1)
+make test-db-status       # Check database health
+make test-db-migrate      # Apply pending migrations
+make test-db-rebuild      # 🔥 Rebuild database from scratch (nuclear option)
+make test-validate        # Validate infrastructure is ready
 ```
 
-### Reports
+### Running Tests
 
 ```bash
-./podtest report latest        # Show latest run summary
-./podtest report list          # List recent runs
-./podtest report show <run_id> # Show specific run
-./podtest report clean         # Clean old reports
+make test                 # Run all tests with coverage
+make test-unit            # Fast unit tests only (~30s)
+make test-integration     # Integration tests only (~5min)
+make test-quick           # Run without coverage (fastest)
+make test-coverage        # Full coverage report + dashboard
 ```
 
-### Validation
+### Viewing Results
 
 ```bash
-./podtest validate             # Check infrastructure
-./podtest validate --fix       # Auto-fix issues
+make test-report          # Show latest test run summary
+make test-report-list     # List all recent test runs
+make dashboard            # Generate visual dashboard
 ```
 
 ### Cleanup
 
 ```bash
-./podtest clean                # Clean test artifacts
-./podtest clean --all          # Clean everything including venv
+make clean                # Clean test artifacts
+make clean-all            # Clean everything including venv
 ```
 
-## How It Works
+---
 
-### Pre-Test Validation
+## 💡 How It Works
 
-Before running tests, the infrastructure performs comprehensive validation:
+### Automatic Pre-Test Validation
 
-1. **Database Connection** - Verifies PostgreSQL is accessible
-2. **Migration Status** - Checks alembic migrations are up to date
-3. **Schema Integrity** - Validates all 18 expected tables exist
+Before running tests, the system automatically checks:
 
-If any check fails, tests are **blocked** with clear remediation steps.
+1. **Database Connection** - Is PostgreSQL accessible?
+2. **Migration Status** - Are all migrations applied?
+3. **Schema Integrity** - Do all 18 expected tables exist?
+
+If any check fails, tests are **blocked** with clear instructions:
+
+```
+❌ TEST INFRASTRUCTURE NOT READY
+
+✗ Migrations out of date!
+  Current: abc123
+  Latest:  def456
+  Run: make test-db-migrate
+```
 
 ### Transaction Isolation
 
-Each test runs in an isolated transaction that's automatically rolled back:
+Each test gets its own transaction that's automatically rolled back:
 
 ```python
-@pytest.fixture
-async def session() -> AsyncSession:
-    """Each test gets isolated transaction"""
-    session = await db_manager.get_session()
-    await session.begin()
+async def test_create_podcast(session):
+    # Create a podcast
+    podcast = Podcast(title="Test")
+    session.add(podcast)
+    await session.commit()
 
-    try:
-        yield session  # Test runs here
-    finally:
-        await session.rollback()  # Undo all changes
-        await session.close()
+    # Test runs, podcast exists
+    assert podcast.id is not None
+
+    # After test: transaction rolled back
+    # Podcast automatically deleted!
 ```
 
 **Benefits:**
-- ✅ Fast (no table truncation)
-- ✅ Perfect isolation
-- ✅ Supports parallel tests
+- ✅ Perfect test isolation
 - ✅ No cleanup code needed
+- ✅ Fast (no table truncation)
+- ✅ Supports parallel tests
 
-### Multi-Format Reporting
+### Comprehensive Reporting
 
-Every test run generates three output formats:
+Every test run generates:
 
-#### 1. .log - Human Readable
-
+**Human-Readable Log** (`tests/output/logs/`)
 ```
-================================================================================
-PodForger Test Suite Execution
-================================================================================
-Run ID:       20251117_143022
-Started:      2025-11-17 14:30:22
-Branch:       claude/fix-integration-tests
-Commit:       359518e
-================================================================================
-
 [14:30:22] 🔍 Validating Test Infrastructure
 [14:30:22] ✓ Database connection successful
-[14:30:22] ✓ Migrations up to date (rev: abc123)
-[14:30:22] ✓ All 18 tables exist
+[14:30:22] ✓ Migrations up to date
+[14:30:23] 🧪 Running Integration Tests
 ...
 ```
 
-#### 2. .ctrl - Machine Readable (INI format)
-
+**Machine-Readable Summary** (`tests/output/summaries/`)
 ```ini
-[metadata]
-run_id=20251117_143022
-timestamp=2025-11-17T14:30:22Z
-duration=323
-branch=claude/fix-integration-tests
-
 [results]
 total=1415
 passed=1203
 failed=187
 success_rate=85.02
-exit_code=1
 ```
 
-**Usage in CI/CD:**
-```bash
-success_rate=$(grep "success_rate" tests/output/summaries/latest.ctrl | cut -d= -f2)
-if (( $(echo "$success_rate < 80.0" | bc -l) )); then
-    echo "❌ Quality gate failed"
-    exit 1
-fi
-```
-
-#### 3. .json - Structured Data
-
+**Structured Data** (`tests/output/reports/`)
 ```json
 {
-  "run_id": "20251117_143022",
-  "duration": 323,
-  "results": {
-    "total": 1415,
-    "passed": 1203,
-    "failed": 187,
-    "success_rate": 85.02
-  },
-  "failures": [...]
+  "results": {"total": 1415, "passed": 1203},
+  "coverage": {"percent": 89.23}
 }
 ```
 
-## Configuration
+---
 
-Edit `tests/config/settings.py` or use environment variables:
+## 🔧 Troubleshooting
 
+### "Connection refused" error
+
+**Problem:** PostgreSQL not running
+
+**Solution:**
 ```bash
-# Database
-export TEST_DATABASE_URL="postgresql+asyncpg://user:pass@localhost:5433/podforger_test"
+# Start PostgreSQL (Docker)
+docker-compose up -d postgres
 
-# Execution
-export TEST_PARALLEL_WORKERS=4
-export TEST_TIMEOUT=300
-
-# Coverage
-export TEST_COVERAGE_THRESHOLD=80
+# Or check if it's running
+make test-db-status
 ```
 
-## Integration with Makefile
+### "Migrations out of date"
 
-The existing Makefile has been updated to use podtest:
+**Problem:** Database schema doesn't match code
 
+**Solution:**
 ```bash
-make test-integration    # Uses: ./podtest run integration
-make test-db-status      # Uses: ./podtest db status
-make test-db-migrate     # Uses: ./podtest db migrate
-make test-db-rebuild     # Uses: ./podtest db rebuild
+make test-db-migrate
 ```
 
-## Troubleshooting
+### "Expected 18 tables, found X"
 
-### Tests fail with "Connection refused"
+**Problem:** Database schema is incomplete
 
-**Cause:** PostgreSQL not running
-
-**Fix:**
+**Solution:**
 ```bash
-# Check if PostgreSQL is running
-./podtest db status
-
-# If not, start it (method depends on your setup)
-docker-compose up -d postgres   # Docker
-# or
-pg_ctl start                    # Local PostgreSQL
+make test-db-rebuild
 ```
 
-### Tests fail with "Migrations out of date"
+### Tests fail immediately with validation errors
 
-**Cause:** Database schema doesn't match code
+**Problem:** Infrastructure not ready
 
-**Fix:**
-```bash
-./podtest db migrate
-```
-
-### Tests fail with "Expected 18 tables, found X"
-
-**Cause:** Database schema is incomplete or corrupted
-
-**Fix:**
-```bash
-./podtest db rebuild --force
-```
-
-### All tests fail immediately
-
-**Cause:** Pre-validation failed
-
-**Fix:**
+**Solution:**
 ```bash
 # Check what's wrong
-./podtest validate
+make test-validate
 
 # Try auto-fix
-./podtest validate --fix
-
-# If that doesn't work, check status
-./podtest db status
+make test-validate-fix
 ```
 
-## Development
+---
 
-### Adding New Tests
+## 📁 Architecture
 
-Test files stay in their current locations:
+The test infrastructure is organized as a dedicated module:
+
+```
+tests/
+├── infrastructure/       # Core test infrastructure
+│   ├── database_manager.py   # Database lifecycle & validation
+│   └── reporter.py            # Multi-format reporting
+├── cli/                  # Command-line tools (internal)
+│   └── commands/             # Database, reporting, validation
+├── fixtures/             # Shared test fixtures
+├── config/               # Test configuration
+└── output/               # Test execution outputs (not committed)
+    ├── logs/                 # Full test logs
+    ├── reports/              # JSON reports
+    └── summaries/            # Machine-readable summaries
+```
+
+**Test files stay in their current locations:**
 - `backend/tests/unit/` - Unit tests
 - `backend/tests/integration/` - Integration tests
 
-Shared fixtures go in:
-- `tests/fixtures/` - Reusable fixtures
+---
 
-### Adding Infrastructure Features
+## 🎯 For Advanced Users
 
-Infrastructure code lives in `tests/infrastructure/`:
-- `database_manager.py` - Database operations
-- `reporter.py` - Reporting functionality
-- Add new modules as needed
+If you need more control, you can use the underlying `podtest` CLI directly:
 
-### Adding CLI Commands
+```bash
+# Run tests with custom options
+./podtest run integration --parallel --coverage --verbose
 
-1. Create new file in `tests/cli/commands/`
-2. Implement command using Click
-3. Register in `tests/cli/main.py`
+# Database operations
+./podtest db status
+./podtest db rebuild --force
 
-## Performance
+# View reports
+./podtest report latest
+./podtest report list --limit 20
+```
 
-Typical execution times:
-- Unit tests: ~30s (600 tests)
-- Integration tests: ~5-8min (1415 tests, sequential)
-- Integration tests (parallel): ~2-3min (with `-p`)
+But for most cases, **just use `make` commands** - they're simpler!
 
-## Links
+---
+
+## 📚 Additional Resources
 
 - **Testing Strategy**: `docs/TESTING_STRATEGY.md`
 - **Testing Guide**: `docs/testing-guide.md`
 - **Database Model**: `docs/db_datamodel.md`
+- **All Commands**: Run `make help`
+
+---
+
+## 🎉 Key Benefits
+
+**Before:**
+- ❌ Tests fail with cryptic errors
+- ❌ No validation (waste time debugging)
+- ❌ Manual database management
+- ❌ Logs scattered everywhere
+
+**After:**
+- ✅ Fail-fast with clear error messages
+- ✅ Automatic validation before tests
+- ✅ Centralized database management
+- ✅ Comprehensive, organized reporting
+- ✅ Perfect test isolation
+- ✅ Simple `make` interface
+
+---
+
+**Need help?** Run `make help` for all available commands.

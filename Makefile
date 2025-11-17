@@ -14,16 +14,40 @@ PYTEST := $(VENV)/bin/pytest
 
 help: ## Show this help message
 	@echo "$(BLUE)╔════════════════════════════════════════════════════════════╗$(NC)"
-	@echo "$(BLUE)║        PodForger Testing Commands - Quick Reference        ║$(NC)"
+	@echo "$(BLUE)║             PodForger Testing - Quick Reference            ║$(NC)"
 	@echo "$(BLUE)╚════════════════════════════════════════════════════════════╝$(NC)"
 	@echo ""
-	@echo "$(YELLOW)Testing Commands:$(NC)"
-	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  $(GREEN)%-20s$(NC) %s\n", $$1, $$2}'
+	@echo "$(YELLOW)📦 Setup:$(NC)"
+	@echo "  $(GREEN)make install$(NC)        Install all dependencies"
 	@echo ""
-	@echo "$(YELLOW)Examples:$(NC)"
-	@echo "  make test-unit          # Fast unit tests only"
-	@echo "  make test-coverage      # Full test suite with coverage"
-	@echo "  make dashboard          # Generate visual test dashboard"
+	@echo "$(YELLOW)🔍 Database Management:$(NC)"
+	@echo "  $(GREEN)make test-db-status$(NC)  Check database health"
+	@echo "  $(GREEN)make test-db-migrate$(NC) Apply pending migrations"
+	@echo "  $(GREEN)make test-db-rebuild$(NC) 🔥 Rebuild database from scratch"
+	@echo "  $(GREEN)make test-validate$(NC)   Validate infrastructure is ready"
+	@echo ""
+	@echo "$(YELLOW)🧪 Running Tests:$(NC)"
+	@echo "  $(GREEN)make test$(NC)            Run all tests with coverage"
+	@echo "  $(GREEN)make test-unit$(NC)       Fast unit tests (~30s)"
+	@echo "  $(GREEN)make test-integration$(NC) Integration tests (~5min)"
+	@echo "  $(GREEN)make test-quick$(NC)      Run without coverage (fastest)"
+	@echo ""
+	@echo "$(YELLOW)📊 Reports:$(NC)"
+	@echo "  $(GREEN)make test-report$(NC)     Show latest test results"
+	@echo "  $(GREEN)make dashboard$(NC)       Generate visual dashboard"
+	@echo ""
+	@echo "$(YELLOW)🧹 Cleanup:$(NC)"
+	@echo "  $(GREEN)make clean$(NC)           Clean test artifacts"
+	@echo "  $(GREEN)make clean-all$(NC)       Clean everything including venv"
+	@echo ""
+	@echo "$(YELLOW)💡 Quick Start:$(NC)"
+	@echo "  1. make install              # Setup"
+	@echo "  2. make test-db-status       # Check database"
+	@echo "  3. make test-integration     # Run tests"
+	@echo "  4. make test-report          # View results"
+	@echo ""
+	@echo "$(YELLOW)🔧 All Commands:$(NC)"
+	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  $(GREEN)%-25s$(NC) %s\n", $$1, $$2}'
 	@echo ""
 
 venv: ## Create virtual environment
@@ -35,7 +59,7 @@ venv: ## Create virtual environment
 		echo "$(GREEN)✓ Virtual environment already exists at $(VENV)$(NC)"; \
 	fi
 
-install: venv ## Install test dependencies
+install: venv ## Install all dependencies
 	@echo "$(BLUE)Installing dependencies...$(NC)"
 	@bash -c "$(VENV)/bin/pip install --upgrade pip"
 	@bash -c "$(VENV)/bin/pip install -r backend/requirements.txt"
@@ -43,11 +67,12 @@ install: venv ## Install test dependencies
 	@bash -c "$(VENV)/bin/pip install -r tests/requirements.txt"
 	@echo "$(GREEN)✓ Dependencies installed$(NC)"
 	@echo ""
-	@echo "$(YELLOW)To activate the virtual environment manually:$(NC)"
-	@echo "  source $(VENV)/bin/activate"
+	@echo "$(YELLOW)Next steps:$(NC)"
+	@echo "  $(GREEN)make test-db-status$(NC)      Check if database is ready"
+	@echo "  $(GREEN)make test-integration$(NC)    Run integration tests"
 	@echo ""
-	@echo "$(YELLOW)Test infrastructure ready:$(NC)"
-	@echo "  Check status: ./podtest db status"
+	@echo "$(YELLOW)Optional - activate venv manually:$(NC)"
+	@echo "  source $(VENV)/bin/activate"
 
 test: ## Run all tests with standard coverage
 	@./test-runner.sh
