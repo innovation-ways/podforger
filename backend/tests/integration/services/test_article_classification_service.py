@@ -182,7 +182,7 @@ class TestArticleClassificationService:
         assert result["confidence_score"] == 95
 
     @pytest.mark.asyncio
-    async def test_cost_tracking_accuracy(self, async_session: AsyncSession, test_user -> None:
+    async def test_cost_tracking_accuracy(self, async_session: AsyncSession, test_user) -> None:
         """Test that LLM costs are accurately calculated."""
         # Arrange
         llm_config = LLMConfiguration(
@@ -249,7 +249,7 @@ class TestArticleClassificationService:
         assert classification.cost_eur == pytest.approx(expected_cost, rel=0.001)
 
     @pytest.mark.asyncio
-    async def test_prompt_injection_blocked(self, async_session: AsyncSession, test_user -> None:
+    async def test_prompt_injection_blocked(self, async_session: AsyncSession, test_user) -> None:
         """Test that prompt injection attempts are blocked."""
         # Arrange
         podcast = Podcast(
@@ -426,7 +426,7 @@ class TestArticleClassificationService:
         assert classification.status == "error"
 
     @pytest.mark.asyncio
-    async def test_langfuse_trace_created(self, async_session: AsyncSession, test_user -> None:
+    async def test_langfuse_trace_created(self, async_session: AsyncSession, test_user) -> None:
         """Test that Langfuse trace is created for each classification."""
         # Arrange
         podcast = Podcast(
@@ -493,7 +493,7 @@ class TestArticleClassificationService:
         assert classification.langfuse_trace_id == "trace-langfuse-test"
 
     @pytest.mark.asyncio
-    async def test_article_not_found(self, async_session: AsyncSession, test_user -> None:
+    async def test_article_not_found(self, async_session: AsyncSession, test_user) -> None:
         """Test classification when article does not exist."""
         # Arrange
         podcast = Podcast(
@@ -533,7 +533,7 @@ class TestArticleClassificationService:
         mock_llm_client.chat_completion.assert_not_called()
 
     @pytest.mark.asyncio
-    async def test_podcast_not_found(self, async_session: AsyncSession, test_user -> None:
+    async def test_podcast_not_found(self, async_session: AsyncSession, test_user) -> None:
         """Test classification when podcast does not exist."""
         # Arrange
         article = RSSArticle(
@@ -570,7 +570,7 @@ class TestArticleClassificationService:
         assert "Resource not found" in result["error"]
 
     @pytest.mark.asyncio
-    async def test_llm_config_not_found(self, async_session: AsyncSession, test_user -> None:
+    async def test_llm_config_not_found(self, async_session: AsyncSession, test_user) -> None:
         """Test classification when LLM config does not exist."""
         # Arrange
         podcast = Podcast(
@@ -724,7 +724,7 @@ class TestArticleClassificationService:
         assert result["is_relevant"] is True
 
     @pytest.mark.asyncio
-    async def test_create_ollama_client(self, async_session: AsyncSession, test_user -> None:
+    async def test_create_ollama_client(self, async_session: AsyncSession, test_user) -> None:
         """Test Ollama LLM client creation."""
         # Arrange
         podcast = Podcast(
@@ -781,7 +781,7 @@ class TestArticleClassificationService:
             mock_ollama.assert_called_once()
 
     @pytest.mark.asyncio
-    async def test_create_openai_client(self, async_session: AsyncSession, test_user -> None:
+    async def test_create_openai_client(self, async_session: AsyncSession, test_user) -> None:
         """Test OpenAI LLM client creation."""
         # Arrange
         podcast = Podcast(
@@ -837,7 +837,7 @@ class TestArticleClassificationService:
             mock_openai.assert_called_once()
 
     @pytest.mark.asyncio
-    async def test_create_anthropic_client(self, async_session: AsyncSession, test_user -> None:
+    async def test_create_anthropic_client(self, async_session: AsyncSession, test_user) -> None:
         """Test Anthropic LLM client creation."""
         # Arrange
         podcast = Podcast(
@@ -937,7 +937,7 @@ class TestArticleClassificationService:
         assert "error" in result
 
     @pytest.mark.asyncio
-    async def test_very_long_article_content(self, async_session: AsyncSession, test_user -> None:
+    async def test_very_long_article_content(self, async_session: AsyncSession, test_user) -> None:
         """Test classification with very long article content."""
         # Arrange
         podcast = Podcast(
@@ -1109,7 +1109,7 @@ class TestArticleClassificationService:
         assert result["is_relevant"] is False
 
     @pytest.mark.asyncio
-    async def test_zero_cost_model_tracking(self, async_session: AsyncSession, test_user -> None:
+    async def test_zero_cost_model_tracking(self, async_session: AsyncSession, test_user) -> None:
         """Test cost tracking for models with zero cost (e.g., local Ollama)."""
         # Arrange
         podcast = Podcast(
@@ -1275,7 +1275,7 @@ class TestArticleClassificationService:
         assert result["is_relevant"] is True
 
     @pytest.mark.asyncio
-    async def test_langfuse_score_recording(self, async_session: AsyncSession, test_user -> None:
+    async def test_langfuse_score_recording(self, async_session: AsyncSession, test_user) -> None:
         """Test that confidence score is recorded in Langfuse trace."""
         # Arrange
         podcast = Podcast(
