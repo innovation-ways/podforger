@@ -14,6 +14,7 @@ import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.caster import Caster
+from tests.utils.factories import TestDataFactory
 
 
 @pytest.mark.asyncio
@@ -98,9 +99,11 @@ class TestCastersListEndpoint:
     async def test_list_casters_success(self, client_admin: AsyncClient, session: AsyncSession, sample_podcast):
         """Should list casters with pagination."""
         # Create test casters
+        factory = TestDataFactory()
         for i in range(3):
-            caster = Caster(
-                podcast_id=sample_podcast.podcast_id,
+            await factory.create_caster(
+                session,
+                podcast=sample_podcast,
                 caster_name=f"Caster {i}",
                 caster_bio=f"Bio {i}",
                 role="host" if i % 2 == 0 else "guest",
@@ -109,8 +112,6 @@ class TestCastersListEndpoint:
                 language_code="en",
                 is_active=True
             )
-            session.add(caster)
-        await session.commit()
 
         response = await client_admin.get("/api/v1/admin/casters")
 
@@ -133,9 +134,11 @@ class TestCastersListEndpoint:
     async def test_list_casters_filter_by_role(self, client_admin: AsyncClient, session: AsyncSession, sample_podcast):
         """Should filter casters by role."""
         # Create casters with different roles
+        factory = TestDataFactory()
         for role in ["host", "guest"]:
-            caster = Caster(
-                podcast_id=sample_podcast.podcast_id,
+            await factory.create_caster(
+                session,
+                podcast=sample_podcast,
                 caster_name=f"{role.title()} Caster",
                 caster_bio="Bio",
                 role=role,
@@ -144,8 +147,6 @@ class TestCastersListEndpoint:
                 language_code="en",
                 is_active=True
             )
-            session.add(caster)
-        await session.commit()
 
         response = await client_admin.get(
             "/api/v1/admin/casters",
@@ -161,8 +162,10 @@ class TestCastersGetEndpoint:
 
     async def test_get_caster_success(self, client_admin: AsyncClient, session: AsyncSession, sample_podcast):
         """Should get caster by ID."""
-        caster = Caster(
-            podcast_id=sample_podcast.podcast_id,
+        factory = TestDataFactory()
+        caster = await factory.create_caster(
+            session,
+            podcast=sample_podcast,
             caster_name="Test Caster",
             caster_bio="Test bio",
             role="host",
@@ -171,9 +174,6 @@ class TestCastersGetEndpoint:
             language_code="en",
             is_active=True
         )
-        session.add(caster)
-        await session.commit()
-        await session.refresh(caster)
 
         response = await client_admin.get(f"/api/v1/admin/casters/{caster.caster_id}")
 
@@ -232,8 +232,10 @@ class TestCastersUpdateEndpoint:
 
     async def test_update_caster_success(self, client_admin: AsyncClient, session: AsyncSession, sample_podcast):
         """Should update caster."""
-        caster = Caster(
-            podcast_id=sample_podcast.podcast_id,
+        factory = TestDataFactory()
+        caster = await factory.create_caster(
+            session,
+            podcast=sample_podcast,
             caster_name="Original Name",
             caster_bio="Original bio",
             role="host",
@@ -242,9 +244,6 @@ class TestCastersUpdateEndpoint:
             language_code="en",
             is_active=True
         )
-        session.add(caster)
-        await session.commit()
-        await session.refresh(caster)
 
         response = await client_admin.put(
             f"/api/v1/admin/casters/{caster.caster_id}",
@@ -274,8 +273,10 @@ class TestCastersDeleteEndpoint:
 
     async def test_delete_caster_success(self, client_admin: AsyncClient, session: AsyncSession, sample_podcast):
         """Should delete caster."""
-        caster = Caster(
-            podcast_id=sample_podcast.podcast_id,
+        factory = TestDataFactory()
+        caster = await factory.create_caster(
+            session,
+            podcast=sample_podcast,
             caster_name="To Delete",
             caster_bio="Bio",
             role="host",
@@ -284,9 +285,6 @@ class TestCastersDeleteEndpoint:
             language_code="en",
             is_active=True
         )
-        session.add(caster)
-        await session.commit()
-        await session.refresh(caster)
 
         response = await client_admin.delete(f"/api/v1/admin/casters/{caster.caster_id}")
 
