@@ -19,7 +19,7 @@ class TestPodcastModelUpdates:
         """Create a test user"""
         user = User(
             email="test@example.com",
-            password_hash="hashed_password",
+            hashed_password="hashed_password",
             first_name="Test",
             last_name="User",
             is_active=True

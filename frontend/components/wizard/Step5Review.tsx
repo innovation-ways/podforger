@@ -37,7 +37,7 @@ export function Step5Review({
 }: Step5ReviewProps) {
   const language = SUPPORTED_LANGUAGES.find((l) => l.code === formData.language);
   const selectedContentAreas = contentAreas.filter((ca) =>
-    formData.contentAreaIds?.includes(ca.id)
+    formData.contentAreaIds?.includes(ca.contentAreaId)
   );
   const host = casters.find((c) => c.casterRefId === formData.hostId);
   const guests = casters.filter((c) => formData.guestIds?.includes(c.casterRefId));
@@ -167,7 +167,7 @@ export function Step5Review({
 
         <div className="flex flex-wrap gap-2">
           {selectedContentAreas.map((area) => (
-            <Badge key={area.id} variant="outline" className="px-3 py-1">
+            <Badge key={area.contentAreaId} variant="outline" className="px-3 py-1">
               {area.name}
             </Badge>
           ))}

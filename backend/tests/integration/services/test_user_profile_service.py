@@ -35,7 +35,7 @@ def sample_user():
         timezone="UTC",
         country="US",
         preferred_language="en",
-        has_avatar=False,
+        avatar_data=None,
         avatar_updated_date=None,
         created_date=datetime(2024, 1, 1),
         last_login=datetime(2024, 1, 15),
@@ -82,22 +82,6 @@ class TestUserProfileRetrieval:
     """Test user profile viewing operations."""
 
 
-    @pytest.fixture
-    async def test_user(self, session):
-        """Create a test user for podcast ownership."""
-        from app.models.user import User
-
-        user = User(
-            email="test@example.com",
-            hashed_password="hashed",
-            first_name="Test",
-            last_name="User",
-            is_active=True
-        )
-        session.add(user)
-        await session.commit()
-        await session.refresh(user)
-        return user
 
     @pytest.mark.asyncio
     async def test_get_user_profile(self, sample_user):

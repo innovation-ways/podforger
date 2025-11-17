@@ -3,11 +3,13 @@ from typing import Optional
 from datetime import datetime
 from fastapi import Request
 from fastapi_users import BaseUserManager, IntegerIDMixin
+from fastapi_users.password import PasswordHelper
 import structlog
 
 from app.models.user import User
 from app.models.user_preference import UserPreference
 from app.core.config import settings
+from app.auth.password import pwd_context
 
 logger = structlog.get_logger(__name__)
 
@@ -17,10 +19,16 @@ class UserManager(IntegerIDMixin, BaseUserManager[User, int]):
     User manager for FastAPI-Users.
 
     Handles user lifecycle events and password resets.
+    Uses bcrypt for password hashing (configured via pwd_context).
     """
 
     reset_password_token_secret = settings.SECRET_KEY
     verification_token_secret = settings.SECRET_KEY
+
+    # Override password helper to use our bcrypt context
+    def __init__(self, user_db):
+        super().__init__(user_db)
+        self.password_helper = PasswordHelper(pwd_context)
 
     async def on_after_register(
         self, user: User, request: Optional[Request] = None

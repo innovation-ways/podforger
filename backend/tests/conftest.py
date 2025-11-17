@@ -537,7 +537,6 @@ async def classified_articles(session: AsyncSession):
             podcast_id=podcast.podcast_id,
             is_relevant=True,
             confidence_score=90 + i,
-            extracted_topics=["AI", "Cloud"],
             status="completed"
         )
         session.add(classification)
@@ -794,6 +793,135 @@ async def client_user(client: AsyncClient, user_token: str):
     """
     client.headers["Authorization"] = f"Bearer {user_token}"
     return client
+
+
+# Additional Auth/RBAC Testing Fixtures
+
+@pytest_asyncio.fixture
+async def existing_user(session: AsyncSession):
+    """Create existing user for duplicate email tests."""
+    from app.models.user import User
+    from app.auth.password import hash_password
+
+    user = User(
+        email="existing@example.com",
+        hashed_password=hash_password("ExistingPass123!"),
+        first_name="Existing",
+        last_name="User",
+        is_active=True,
+        is_verified=True
+    )
+    session.add(user)
+    await session.commit()
+    await session.refresh(user)
+    return user
+
+
+@pytest_asyncio.fixture
+async def any_podcast(session: AsyncSession):
+    """Create podcast for admin testing (not owned by admin)."""
+    from app.models.podcast import Podcast
+    from app.models.user import User
+    from app.auth.password import hash_password
+
+    # Create owner
+    owner = User(
+        email="podcast_owner@example.com",
+        hashed_password=hash_password("OwnerPass123!"),
+        first_name="Podcast",
+        last_name="Owner",
+        is_active=True,
+        is_verified=True
+    )
+    session.add(owner)
+    await session.flush()
+
+    # Create podcast
+    podcast = Podcast(
+        user_id=owner.user_id,
+        title="Any Podcast",
+        description="Test podcast for admin management",
+        language_code="en",
+        target_duration_minutes=30
+    )
+    session.add(podcast)
+    await session.commit()
+    await session.refresh(podcast)
+    return podcast
+
+
+@pytest_asyncio.fixture
+async def new_podcast(session: AsyncSession, regular_user):
+    """Create new podcast for role assignment tests."""
+    from app.models.podcast import Podcast
+
+    podcast = Podcast(
+        user_id=regular_user.user_id,
+        title="New Podcast",
+        description="Test podcast for role assignment",
+        language_code="en",
+        target_duration_minutes=30
+    )
+    session.add(podcast)
+    await session.commit()
+    await session.refresh(podcast)
+    return podcast
+
+
+@pytest_asyncio.fixture
+async def editor_user(session: AsyncSession):
+    """Create editor user for RBAC tests."""
+    from app.models.user import User
+    from app.auth.password import hash_password
+
+    user = User(
+        email="editor@example.com",
+        hashed_password=hash_password("EditorPass123!"),
+        first_name="Editor",
+        last_name="User",
+        is_active=True,
+        is_verified=True
+    )
+    session.add(user)
+    await session.commit()
+    await session.refresh(user)
+    return user
+
+
+@pytest_asyncio.fixture
+async def editor_podcast(session: AsyncSession, editor_user):
+    """Create podcast for editor testing."""
+    from app.models.podcast import Podcast
+
+    podcast = Podcast(
+        user_id=editor_user.user_id,
+        title="Editor Podcast",
+        description="Test podcast for editor permissions",
+        language_code="en",
+        target_duration_minutes=30
+    )
+    session.add(podcast)
+    await session.commit()
+    await session.refresh(podcast)
+    return podcast
+
+
+@pytest_asyncio.fixture
+async def view_only_podcast(session: AsyncSession, viewer_user):
+    """Create podcast for viewer testing."""
+    from app.models.podcast import Podcast
+
+    podcast = Podcast(
+        user_id=viewer_user.user_id,
+        title="View Only Podcast",
+        description="Test podcast for viewer permissions",
+        language_code="en",
+        target_duration_minutes=30
+    )
+    session.add(podcast)
+    await session.commit()
+    await session.refresh(podcast)
+    return podcast
 
 
 # ============================================================================
