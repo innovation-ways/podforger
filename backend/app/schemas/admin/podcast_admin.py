@@ -7,7 +7,8 @@ Reuses validation from DD-F004 podcast_wizard.py where applicable.
 
 from datetime import datetime
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic.alias_generators import to_camel
 
 from app.schemas.podcast_wizard import PublicationSchedule, SegmentMix
 
@@ -75,18 +76,21 @@ class PodcastAdminCreateRequest(BaseModel):
             raise ValueError(f"status must be one of {valid}")
         return v
 
-    model_config = {
-        "json_schema_extra": {
+    model_config = ConfigDict(
+        from_attributes=True,
+        populate_by_name=True,
+        alias_generator=to_camel,
+        json_schema_extra={
             "example": {
-                "user_id": 1,
+                "userId": 1,
                 "title": "Tech News Daily",
                 "description": "Daily technology news podcast",
-                "language_code": "en",
-                "target_duration_minutes": 20,
+                "languageCode": "en",
+                "targetDurationMinutes": 20,
                 "status": "active",
-                "episode_frequency": "daily",
-                "publication_schedule": {"timeOfDay": "09:00"},
-                "segment_mix": {
+                "episodeFrequency": "daily",
+                "publicationSchedule": {"timeOfDay": "09:00"},
+                "segmentMix": {
                     "totalDurationMinutes": 20,
                     "segments": {
                         "intro": {"included": True, "estimatedMinutes": 1},
@@ -94,13 +98,13 @@ class PodcastAdminCreateRequest(BaseModel):
                         "outro": {"included": True, "estimatedMinutes": 1},
                     },
                 },
-                "content_area_ids": [1, 2],
-                "rss_source_ids": [1, 2],
-                "eligible_host_casters": [1],
-                "eligible_guest_casters": [2, 3],
+                "contentAreaIds": [1, 2],
+                "rssSourceIds": [1, 2],
+                "eligibleHostCasters": [1],
+                "eligibleGuestCasters": [2, 3],
             }
-        }
-    }
+        },
+    )
 
 
 class PodcastAdminUpdateRequest(BaseModel):
@@ -151,16 +155,19 @@ class PodcastAdminUpdateRequest(BaseModel):
             raise ValueError(f"status must be one of {valid}")
         return v
 
-    model_config = {
-        "json_schema_extra": {
+    model_config = ConfigDict(
+        from_attributes=True,
+        populate_by_name=True,
+        alias_generator=to_camel,
+        json_schema_extra={
             "example": {
                 "title": "Updated Podcast Title",
                 "description": "Updated description",
-                "target_duration_minutes": 30,
+                "targetDurationMinutes": 30,
                 "status": "active",
             }
-        }
-    }
+        },
+    )
 
 
 class BulkUpdateRequest(BaseModel):
@@ -178,7 +185,12 @@ class BulkUpdateRequest(BaseModel):
             raise ValueError(f"status must be one of {valid}")
         return v
 
-    model_config = {"json_schema_extra": {"example": {"ids": [1, 2, 3], "status": "archived"}}}
+    model_config = ConfigDict(
+        from_attributes=True,
+        populate_by_name=True,
+        alias_generator=to_camel,
+        json_schema_extra={"example": {"ids": [1, 2, 3], "status": "archived"}},
+    )
 
 
 class PodcastAdminResponse(BaseModel):
@@ -216,18 +228,20 @@ class PodcastAdminResponse(BaseModel):
     created_date: datetime = Field(..., description="Creation timestamp")
     archived_at: datetime | None = Field(None, description="Archive timestamp")
 
-    model_config = {
-        "from_attributes": True,
-        "json_schema_extra": {
+    model_config = ConfigDict(
+        from_attributes=True,
+        populate_by_name=True,
+        alias_generator=to_camel,
+        json_schema_extra={
             "example": {
-                "podcast_id": 1,
-                "user_id": 1,
+                "podcastId": 1,
+                "userId": 1,
                 "title": "Tech News Daily",
                 "description": "Daily technology news podcast",
-                "language_code": "en",
+                "languageCode": "en",
                 "status": "active",
-                "target_duration_minutes": 20,
-                "segment_mix": {
+                "targetDurationMinutes": 20,
+                "segmentMix": {
                     "totalDurationMinutes": 20,
                     "segments": {
                         "intro": {"included": True, "estimatedMinutes": 1},
@@ -235,16 +249,16 @@ class PodcastAdminResponse(BaseModel):
                         "outro": {"included": True, "estimatedMinutes": 1},
                     },
                 },
-                "episode_frequency": "daily",
-                "publication_schedule": {"timeOfDay": "09:00"},
-                "eligible_host_casters": [1],
-                "eligible_guest_casters": [2, 3],
-                "is_active": True,
-                "created_date": "2025-11-07T10:00:00Z",
-                "archived_at": None,
+                "episodeFrequency": "daily",
+                "publicationSchedule": {"timeOfDay": "09:00"},
+                "eligibleHostCasters": [1],
+                "eligibleGuestCasters": [2, 3],
+                "isActive": True,
+                "createdDate": "2025-11-07T10:00:00Z",
+                "archivedAt": None,
             }
         },
-    }
+    )
 
 
 class BulkOperationResponse(BaseModel):
@@ -255,12 +269,15 @@ class BulkOperationResponse(BaseModel):
     archived: int | None = Field(None, description="Number of records archived")
     message: str | None = Field(None, description="Operation message")
 
-    model_config = {
-        "json_schema_extra": {
+    model_config = ConfigDict(
+        from_attributes=True,
+        populate_by_name=True,
+        alias_generator=to_camel,
+        json_schema_extra={
             "example": {
                 "success": True,
                 "archived": 3,
                 "message": "Successfully archived 3 podcasts",
             }
-        }
-    }
+        },
+    )

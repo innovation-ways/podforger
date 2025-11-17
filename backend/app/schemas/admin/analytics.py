@@ -259,24 +259,27 @@ class UserActivityResponse(BaseModel):
     period_start: Date | None = Field(None, description="Start date of analysis period")
     period_end: Date | None = Field(None, description="End date of analysis period")
 
-    model_config = {
-        "json_schema_extra": {
+    model_config = ConfigDict(
+        from_attributes=True,
+        populate_by_name=True,
+        alias_generator=to_camel,
+        json_schema_extra={
             "example": {
-                "total_users": 1250,
-                "active_users_today": 87,
-                "active_users_7days": 234,
-                "active_users_30days": 567,
-                "new_users_today": 12,
-                "new_users_7days": 45,
-                "new_users_30days": 123,
-                "user_growth_data": [
+                "totalUsers": 1250,
+                "activeUsersToday": 87,
+                "activeUsers7days": 234,
+                "activeUsers30days": 567,
+                "newUsersToday": 12,
+                "newUsers7days": 45,
+                "newUsers30days": 123,
+                "userGrowthData": [
                     {"date": "2025-11-01", "count": 1180},
                     {"date": "2025-11-07", "count": 1250},
                 ],
-                "date_range": "30days",
+                "dateRange": "30days",
             }
-        }
-    }
+        },
+    )
 
 
 # ============================================================================

@@ -11,7 +11,8 @@ from datetime import datetime
 from enum import Enum
 from typing import Any
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic.alias_generators import to_camel
 
 # ============================================================================
 # ENUMS
@@ -84,16 +85,19 @@ class AuditLogUserInfo(BaseModel):
     first_name: str | None = Field(None, description="User first name")
     last_name: str | None = Field(None, description="User last name")
 
-    model_config = {
-        "json_schema_extra": {
+    model_config = ConfigDict(
+        from_attributes=True,
+        populate_by_name=True,
+        alias_generator=to_camel,
+        json_schema_extra={
             "example": {
                 "id": 42,
                 "email": "admin@podforger.com",
-                "first_name": "Admin",
-                "last_name": "User",
+                "firstName": "Admin",
+                "lastName": "User",
             }
-        }
-    }
+        },
+    )
 
 
 # ============================================================================
@@ -114,32 +118,34 @@ class AuditLogResponse(BaseModel):
     user_agent: str | None = Field(None, description="User agent string")
     created_at: datetime = Field(..., description="Timestamp of action")
 
-    model_config = {
-        "from_attributes": True,
-        "json_schema_extra": {
+    model_config = ConfigDict(
+        from_attributes=True,
+        populate_by_name=True,
+        alias_generator=to_camel,
+        json_schema_extra={
             "example": {
                 "id": 12345,
                 "user": {
                     "id": 42,
                     "email": "admin@podforger.com",
-                    "first_name": "Admin",
-                    "last_name": "User",
+                    "firstName": "Admin",
+                    "lastName": "User",
                 },
-                "action_type": "update",
-                "resource_type": "podcast",
-                "resource_id": 123,
+                "actionType": "update",
+                "resourceType": "podcast",
+                "resourceId": 123,
                 "details": {
                     "changes": {
                         "title": {"old": "Old Title", "new": "New Title"},
                         "description": {"old": "Old desc", "new": "New desc"},
                     }
                 },
-                "ip_address": "192.168.1.100",
-                "user_agent": "Mozilla/5.0...",
-                "created_at": "2025-11-07T10:30:00Z",
+                "ipAddress": "192.168.1.100",
+                "userAgent": "Mozilla/5.0...",
+                "createdAt": "2025-11-07T10:30:00Z",
             }
         },
-    }
+    )
 
 
 class AuditLogListResponse(BaseModel):
@@ -151,27 +157,30 @@ class AuditLogListResponse(BaseModel):
     page_size: int = Field(..., description="Number of entries per page")
     total_pages: int = Field(..., description="Total number of pages")
 
-    model_config = {
-        "json_schema_extra": {
+    model_config = ConfigDict(
+        from_attributes=True,
+        populate_by_name=True,
+        alias_generator=to_camel,
+        json_schema_extra={
             "example": {
                 "data": [
                     {
                         "id": 12345,
                         "user": {"id": 42, "email": "admin@podforger.com"},
-                        "action_type": "update",
-                        "resource_type": "podcast",
-                        "resource_id": 123,
+                        "actionType": "update",
+                        "resourceType": "podcast",
+                        "resourceId": 123,
                         "details": {},
-                        "created_at": "2025-11-07T10:30:00Z",
+                        "createdAt": "2025-11-07T10:30:00Z",
                     }
                 ],
                 "total": 150,
                 "page": 1,
-                "page_size": 25,
-                "total_pages": 6,
+                "pageSize": 25,
+                "totalPages": 6,
             }
-        }
-    }
+        },
+    )
 
 
 class AuditLogStatsResponse(BaseModel):
@@ -183,32 +192,35 @@ class AuditLogStatsResponse(BaseModel):
     most_active_users: list[dict[str, Any]] = Field(..., description="Users with most actions")
     actions_per_day: list[dict[str, Any]] = Field(..., description="Daily action counts")
 
-    model_config = {
-        "json_schema_extra": {
+    model_config = ConfigDict(
+        from_attributes=True,
+        populate_by_name=True,
+        alias_generator=to_camel,
+        json_schema_extra={
             "example": {
-                "total_actions": 1523,
-                "actions_by_type": {
+                "totalActions": 1523,
+                "actionsByType": {
                     "create": 234,
                     "update": 456,
                     "delete": 89,
                     "view": 744,
                 },
-                "actions_by_resource": {
+                "actionsByResource": {
                     "podcast": 456,
                     "episode": 678,
                     "user": 123,
                 },
-                "most_active_users": [
-                    {"user_id": 42, "email": "admin@podforger.com", "count": 345},
-                    {"user_id": 43, "email": "editor@podforger.com", "count": 234},
+                "mostActiveUsers": [
+                    {"userId": 42, "email": "admin@podforger.com", "count": 345},
+                    {"userId": 43, "email": "editor@podforger.com", "count": 234},
                 ],
-                "actions_per_day": [
+                "actionsPerDay": [
                     {"date": "2025-11-07", "count": 234},
                     {"date": "2025-11-06", "count": 198},
                 ],
             }
-        }
-    }
+        },
+    )
 
 
 class AuditLogExportRequest(BaseModel):
@@ -228,18 +240,21 @@ class AuditLogExportRequest(BaseModel):
             raise ValueError("Format must be 'csv' or 'json'")
         return v.lower()
 
-    model_config = {
-        "json_schema_extra": {
+    model_config = ConfigDict(
+        from_attributes=True,
+        populate_by_name=True,
+        alias_generator=to_camel,
+        json_schema_extra={
             "example": {
                 "format": "csv",
-                "user_id": 42,
-                "action_type": "update",
-                "resource_type": "podcast",
-                "date_from": "2025-11-01T00:00:00Z",
-                "date_to": "2025-11-07T23:59:59Z",
+                "userId": 42,
+                "actionType": "update",
+                "resourceType": "podcast",
+                "dateFrom": "2025-11-01T00:00:00Z",
+                "dateTo": "2025-11-07T23:59:59Z",
             }
-        }
-    }
+        },
+    )
 
 
 # ============================================================================
@@ -262,22 +277,24 @@ class SecurityEventResponse(BaseModel):
     resolved_at: datetime | None = Field(None, description="When resolved")
     created_at: datetime = Field(..., description="When event occurred")
 
-    model_config = {
-        "from_attributes": True,
-        "json_schema_extra": {
+    model_config = ConfigDict(
+        from_attributes=True,
+        populate_by_name=True,
+        alias_generator=to_camel,
+        json_schema_extra={
             "example": {
                 "id": 789,
-                "event_type": "failed_login",
+                "eventType": "failed_login",
                 "severity": "medium",
                 "user": {"id": 42, "email": "admin@podforger.com"},
-                "ip_address": "192.168.1.100",
-                "user_agent": "Mozilla/5.0...",
+                "ipAddress": "192.168.1.100",
+                "userAgent": "Mozilla/5.0...",
                 "details": {"attempts": 5, "reason": "invalid_password"},
                 "resolved": False,
-                "created_at": "2025-11-07T10:30:00Z",
+                "createdAt": "2025-11-07T10:30:00Z",
             }
         },
-    }
+    )
 
 
 class SecurityEventListResponse(BaseModel):
@@ -289,25 +306,28 @@ class SecurityEventListResponse(BaseModel):
     page_size: int = Field(..., description="Entries per page")
     total_pages: int = Field(..., description="Total pages")
 
-    model_config = {
-        "json_schema_extra": {
+    model_config = ConfigDict(
+        from_attributes=True,
+        populate_by_name=True,
+        alias_generator=to_camel,
+        json_schema_extra={
             "example": {
                 "data": [
                     {
                         "id": 789,
-                        "event_type": "failed_login",
+                        "eventType": "failed_login",
                         "severity": "medium",
                         "resolved": False,
-                        "created_at": "2025-11-07T10:30:00Z",
+                        "createdAt": "2025-11-07T10:30:00Z",
                     }
                 ],
                 "total": 45,
                 "page": 1,
-                "page_size": 25,
-                "total_pages": 2,
+                "pageSize": 25,
+                "totalPages": 2,
             }
-        }
-    }
+        },
+    )
 
 
 class SecurityEventResolveRequest(BaseModel):
@@ -315,11 +335,14 @@ class SecurityEventResolveRequest(BaseModel):
 
     notes: str | None = Field(None, description="Resolution notes")
 
-    model_config = {
-        "json_schema_extra": {
+    model_config = ConfigDict(
+        from_attributes=True,
+        populate_by_name=True,
+        alias_generator=to_camel,
+        json_schema_extra={
             "example": {"notes": "Legitimate admin forgot password, reset completed"}
-        }
-    }
+        },
+    )
 
 
 # ============================================================================
@@ -337,18 +360,21 @@ class UserActivityResponse(BaseModel):
     description: str = Field(..., description="Human-readable description")
     details: dict[str, Any] = Field(default_factory=dict, description="Additional details")
 
-    model_config = {
-        "json_schema_extra": {
+    model_config = ConfigDict(
+        from_attributes=True,
+        populate_by_name=True,
+        alias_generator=to_camel,
+        json_schema_extra={
             "example": {
                 "timestamp": "2025-11-07T10:30:00Z",
-                "action_type": "update",
-                "resource_type": "podcast",
-                "resource_id": 123,
+                "actionType": "update",
+                "resourceType": "podcast",
+                "resourceId": 123,
                 "description": "Updated podcast 'Tech News Daily'",
                 "details": {"changes": ["title", "description"]},
             }
-        }
-    }
+        },
+    )
 
 
 class UserActivityListResponse(BaseModel):
@@ -360,21 +386,24 @@ class UserActivityListResponse(BaseModel):
     page_size: int = Field(..., description="Entries per page")
     total_pages: int = Field(..., description="Total pages")
 
-    model_config = {
-        "json_schema_extra": {
+    model_config = ConfigDict(
+        from_attributes=True,
+        populate_by_name=True,
+        alias_generator=to_camel,
+        json_schema_extra={
             "example": {
                 "data": [
                     {
                         "timestamp": "2025-11-07T10:30:00Z",
-                        "action_type": "update",
-                        "resource_type": "podcast",
+                        "actionType": "update",
+                        "resourceType": "podcast",
                         "description": "Updated podcast",
                     }
                 ],
                 "total": 234,
                 "page": 1,
-                "page_size": 25,
-                "total_pages": 10,
+                "pageSize": 25,
+                "totalPages": 10,
             }
-        }
-    }
+        },
+    )
