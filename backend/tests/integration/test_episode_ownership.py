@@ -13,108 +13,82 @@ from app.models.podcast import Podcast
 from app.models.user import User
 from app.models.associations import UserPodcast
 from app.services.episode_service import EpisodeService
+from tests.utils.factories import TestDataFactory
 
 
 @pytest.fixture
 async def test_user(db_session: AsyncSession) -> User:
     """Create test user."""
-    user = User(
+    return await TestDataFactory.create_user(
+        db_session,
         email="test@example.com",
-        hashed_password="hashed_password",
         first_name="Test",
-        last_name="User",
-        is_active=True,
-        is_verified=True,
+        last_name="User"
     )
-    db_session.add(user)
-    await db_session.commit()
-    await db_session.refresh(user)
-    return user
 
 
 @pytest.fixture
 async def other_user(db_session: AsyncSession) -> User:
     """Create another test user."""
-    user = User(
+    return await TestDataFactory.create_user(
+        db_session,
         email="other@example.com",
-        hashed_password="hashed_password",
         first_name="Other",
-        last_name="User",
-        is_active=True,
-        is_verified=True,
+        last_name="User"
     )
-    db_session.add(user)
-    await db_session.commit()
-    await db_session.refresh(user)
-    return user
 
 
 @pytest.fixture
 async def owner_podcast(db_session: AsyncSession, test_user: User) -> Podcast:
     """Create podcast owned by test_user."""
-    podcast = Podcast(
-        user_id=test_user.user_id,
+    podcast = await TestDataFactory.create_podcast(
+        db_session,
+        user=test_user,
         title="Owner Podcast",
-        description="Podcast owned by test user",
-        language_code="en",
-        target_duration_minutes=15,
-        is_active=True,
+        description="Podcast owned by test user"
     )
-    db_session.add(podcast)
-    await db_session.flush()
 
     # Create ownership relationship
     user_podcast = UserPodcast(user_id=test_user.user_id, podcast_id=podcast.podcast_id, role="owner")
     db_session.add(user_podcast)
-
     await db_session.commit()
-    await db_session.refresh(podcast)
+
     return podcast
 
 
 @pytest.fixture
 async def editor_podcast(db_session: AsyncSession, test_user: User) -> Podcast:
     """Create podcast where test_user is editor."""
-    podcast = Podcast(
-        user_id=test_user.user_id,
+    podcast = await TestDataFactory.create_podcast(
+        db_session,
+        user=test_user,
         title="Editor Podcast",
-        description="Podcast where test user is editor",
-        language_code="en",
-        target_duration_minutes=15,
-        is_active=True,
+        description="Podcast where test user is editor"
     )
-    db_session.add(podcast)
-    await db_session.flush()
 
     # Create editor relationship
     user_podcast = UserPodcast(user_id=test_user.user_id, podcast_id=podcast.podcast_id, role="editor")
     db_session.add(user_podcast)
-
     await db_session.commit()
-    await db_session.refresh(podcast)
+
     return podcast
 
 
 @pytest.fixture
 async def viewer_podcast(db_session: AsyncSession, test_user: User) -> Podcast:
     """Create podcast where test_user is viewer."""
-    podcast = Podcast(
-        user_id=test_user.user_id,
+    podcast = await TestDataFactory.create_podcast(
+        db_session,
+        user=test_user,
         title="Viewer Podcast",
-        description="Podcast where test user is viewer",
-        language_code="en",
-        target_duration_minutes=15,
-        is_active=True,
+        description="Podcast where test user is viewer"
     )
-    db_session.add(podcast)
-    await db_session.flush()
 
     # Create viewer relationship
     user_podcast = UserPodcast(user_id=test_user.user_id, podcast_id=podcast.podcast_id, role="viewer")
     db_session.add(user_podcast)
-
     await db_session.commit()
-    await db_session.refresh(podcast)
+
     return podcast
 
 
