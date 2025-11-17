@@ -7,24 +7,26 @@ Tests RSS sources, articles, fetch jobs, and classification.
 import pytest
 from sqlalchemy.exc import IntegrityError
 from datetime import datetime, timezone
+from tests.utils.factories import TestDataFactory
 
 
 @pytest.mark.asyncio
 class TestRSSSourceModel:
     """Test RSSSource model functionality."""
 
-    async def test_rss_source_creation(self, session):
-        """Test creating RSS source."""
-        from app.models.rss import RSSSource
+    @pytest.fixture
+    async def factory(self):
+        """Create TestDataFactory instance"""
+        return TestDataFactory()
 
-        source = RSSSource(
+    async def test_rss_source_creation(self, session, factory):
+        """Test creating RSS source."""
+        source = await factory.create_rss_source(
+            session,
             rss_name="TechCrunch",
             feed_url="https://techcrunch.com/feed/",
             rss_areas=["technology", "startups"]
         )
-        session.add(source)
-        await session.commit()
-        await session.refresh(source)
 
         assert source.rss_id is not None
         assert source.rss_name == "TechCrunch"
@@ -33,18 +35,14 @@ class TestRSSSourceModel:
         assert source.is_active is True
         assert source.fetch_interval_minutes == 60  # Default
 
-    async def test_rss_source_custom_interval(self, session):
+    async def test_rss_source_custom_interval(self, session, factory):
         """Test RSS source with custom fetch interval."""
-        from app.models.rss import RSSSource
-
-        source = RSSSource(
+        source = await factory.create_rss_source(
+            session,
             rss_name="Fast News",
             feed_url="https://fastnews.com/feed/",
             fetch_interval_minutes=15
         )
-        session.add(source)
-        await session.commit()
-        await session.refresh(source)
 
         assert source.fetch_interval_minutes == 15
 
@@ -53,55 +51,57 @@ class TestRSSSourceModel:
 class TestRSSArticleModel:
     """Test RSSArticle model functionality."""
 
-    async def test_rss_article_creation(self, session):
-        """Test creating RSS article."""
-        from app.models.rss import RSSSource, RSSArticle
+    @pytest.fixture
+    async def factory(self):
+        """Create TestDataFactory instance"""
+        return TestDataFactory()
 
-        source = RSSSource(
+    async def test_rss_article_creation(self, session, factory):
+        """Test creating RSS article."""
+        from app.models.rss import RSSArticle
+
+        # Create source using factory
+        source = await factory.create_rss_source(
+            session,
             rss_name="Test Source",
             feed_url="https://test.com/feed/"
         )
-        session.add(source)
-        await session.commit()
-        await session.refresh(source)
 
-        article = RSSArticle(
-            source_id=source.rss_id,
+        # Create article using factory
+        article = await factory.create_rss_article(
+            session,
+            source=source,
             title="Test Article",
             url="https://test.com/article-1",
             published_date=datetime.now(timezone.utc)
         )
-        session.add(article)
-        await session.commit()
-        await session.refresh(article)
 
         assert article.article_id is not None
         assert article.title == "Test Article"
         assert article.url == "https://test.com/article-1"
         assert article.source_id == source.rss_id
 
-    async def test_rss_article_url_unique_per_source(self, session):
+    async def test_rss_article_url_unique_per_source(self, session, factory):
         """Test article URL is unique per source."""
-        from app.models.rss import RSSSource, RSSArticle
+        from app.models.rss import RSSArticle
 
-        source = RSSSource(
+        # Create source using factory
+        source = await factory.create_rss_source(
+            session,
             rss_name="Test Source",
             feed_url="https://test.com/feed/"
         )
-        session.add(source)
-        await session.commit()
-        await session.refresh(source)
 
-        article1 = RSSArticle(
-            source_id=source.rss_id,
+        # Create first article using factory
+        article1 = await factory.create_rss_article(
+            session,
+            source=source,
             title="Article 1",
             url="https://test.com/article",
             published_date=datetime.now(timezone.utc)
         )
-        session.add(article1)
-        await session.commit()
 
-        # Try duplicate URL
+        # Try duplicate URL (manually to test constraint)
         article2 = RSSArticle(
             source_id=source.rss_id,
             title="Article 2",
@@ -113,20 +113,19 @@ class TestRSSArticleModel:
         with pytest.raises(IntegrityError):
             await session.commit()
 
-    async def test_rss_article_with_content(self, session):
+    async def test_rss_article_with_content(self, session, factory):
         """Test article with full content."""
-        from app.models.rss import RSSSource, RSSArticle
-
-        source = RSSSource(
+        # Create source using factory
+        source = await factory.create_rss_source(
+            session,
             rss_name="Test",
             feed_url="https://test.com/feed/"
         )
-        session.add(source)
-        await session.commit()
-        await session.refresh(source)
 
-        article = RSSArticle(
-            source_id=source.rss_id,
+        # Create article with custom fields using factory
+        article = await factory.create_rss_article(
+            session,
+            source=source,
             title="Full Article",
             url="https://test.com/full",
             published_date=datetime.now(timezone.utc),
@@ -134,9 +133,6 @@ class TestRSSArticleModel:
             content="Full article content with 1500+ words...",
             author="John Doe"
         )
-        session.add(article)
-        await session.commit()
-        await session.refresh(article)
 
         assert article.summary == "Short summary"
         assert article.content is not None
@@ -147,18 +143,23 @@ class TestRSSArticleModel:
 class TestRSSFetchJobModel:
     """Test RSSFetchJob model functionality."""
 
-    async def test_fetch_job_creation(self, session):
-        """Test creating fetch job."""
-        from app.models.rss import RSSSource, RSSFetchJob
+    @pytest.fixture
+    async def factory(self):
+        """Create TestDataFactory instance"""
+        return TestDataFactory()
 
-        source = RSSSource(
+    async def test_fetch_job_creation(self, session, factory):
+        """Test creating fetch job."""
+        from app.models.rss import RSSFetchJob
+
+        # Create source using factory
+        source = await factory.create_rss_source(
+            session,
             rss_name="Test",
             feed_url="https://test.com/feed/"
         )
-        session.add(source)
-        await session.commit()
-        await session.refresh(source)
 
+        # Create fetch job manually (factory doesn't have this yet)
         job = RSSFetchJob(
             source_id=source.rss_id,
             status="pending",
@@ -173,18 +174,18 @@ class TestRSSFetchJobModel:
         assert job.status == "pending"
         assert job.articles_fetched == 0  # Default
 
-    async def test_fetch_job_with_results(self, session):
+    async def test_fetch_job_with_results(self, session, factory):
         """Test fetch job with result counts."""
-        from app.models.rss import RSSSource, RSSFetchJob
+        from app.models.rss import RSSFetchJob
 
-        source = RSSSource(
+        # Create source using factory
+        source = await factory.create_rss_source(
+            session,
             rss_name="Test",
             feed_url="https://test.com/feed/"
         )
-        session.add(source)
-        await session.commit()
-        await session.refresh(source)
 
+        # Create fetch job with results
         job = RSSFetchJob(
             source_id=source.rss_id,
             status="completed",

@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.podcast import Podcast
 from app.models.user import User
+from tests.utils.factories import TestDataFactory
 
 
 class TestPodcastModelUpdates:
@@ -16,18 +17,13 @@ class TestPodcastModelUpdates:
 
     @pytest.fixture
     async def test_user(self, db_session: AsyncSession):
-        """Create a test user"""
-        user = User(
+        """Create a test user using factory"""
+        return await TestDataFactory.create_user(
+            db_session,
             email="test@example.com",
-            hashed_password="hashed_password",
             first_name="Test",
-            last_name="User",
-            is_active=True
+            last_name="User"
         )
-        db_session.add(user)
-        await db_session.commit()
-        await db_session.refresh(user)
-        return user
 
     @pytest.mark.asyncio
     async def test_user_id_required(self, db_session: AsyncSession):
