@@ -15,6 +15,7 @@ from app.models.caster import Caster, CasterRole
 from app.models.topic import Topic
 from app.models.podcast import Podcast
 from app.models.classification import RSSArticleClassification
+from tests.utils.factories import TestDataFactory
 
 
 class TestScriptGenerationService:
@@ -320,10 +321,12 @@ class TestScriptGenerationService:
         - Humorous caster includes light humor
         """
         service = ScriptGenerationService(db_session)
+        factory = TestDataFactory()
 
         # Create casters with distinct personalities
-        enthusiastic_caster = Caster(
-            podcast_id=sample_podcast.podcast_id,
+        enthusiastic_caster = await factory.create_caster(
+            db_session,
+            podcast=sample_podcast,
             caster_name="Alex",
             caster_bio="Enthusiastic tech host",
             role=CasterRole.HOST.value,
@@ -331,8 +334,9 @@ class TestScriptGenerationService:
             voice_provider="VibeVoice",
             voice_filename="voice_alex.wav",
         )
-        technical_caster = Caster(
-            podcast_id=sample_podcast.podcast_id,
+        technical_caster = await factory.create_caster(
+            db_session,
+            podcast=sample_podcast,
             caster_name="Sam",
             caster_bio="Technical analyst",
             role=CasterRole.GUEST.value,
@@ -340,9 +344,6 @@ class TestScriptGenerationService:
             voice_provider="VibeVoice",
             voice_filename="voice_sam.wav",
         )
-
-        db_session.add_all([enthusiastic_caster, technical_caster])
-        await db_session.commit()
 
         casters = [enthusiastic_caster, technical_caster]
 
@@ -495,10 +496,12 @@ class TestScriptGenerationService:
         - CASTER_1 is the only speaker
         """
         service = ScriptGenerationService(db_session)
+        factory = TestDataFactory()
 
         # Create single caster
-        solo_caster = Caster(
-            podcast_id=sample_podcast.podcast_id,
+        solo_caster = await factory.create_caster(
+            db_session,
+            podcast=sample_podcast,
             caster_name="Solo",
             caster_bio="Solo narrator for single-caster podcasts",
             role=CasterRole.HOST.value,
@@ -506,8 +509,6 @@ class TestScriptGenerationService:
             voice_provider="VibeVoice",
             voice_filename="voice_solo.wav",
         )
-        db_session.add(solo_caster)
-        await db_session.commit()
 
         segment = await service.generate_intro_segment(
             episode_id=sample_episode.episode_id, casters=[solo_caster]

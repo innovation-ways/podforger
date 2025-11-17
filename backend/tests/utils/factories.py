@@ -34,7 +34,7 @@ from app.models.episode import Episode, EpisodeSegment
 from app.models.caster import Caster
 from app.models.rss import RSSSource, RSSArticle
 from app.models.topic import Topic
-from app.models.classification import RSSArticleClassification
+from app.models.classification import RSSArticleClassification, ClassificationJob
 from app.models.tts_job import TTSJob
 from app.auth.password import hash_password
 
@@ -496,6 +496,49 @@ class TestDataFactory:
         await session.commit()
         await session.refresh(classification)
         return classification
+
+    async def create_classification_job(
+        self,
+        session: AsyncSession,
+        podcast: Optional[Podcast] = None,
+        **kwargs
+    ) -> ClassificationJob:
+        """
+        Create a classification job, auto-creating podcast+user if not provided.
+
+        Args:
+            session: Database session
+            podcast: Podcast (auto-created if None)
+            **kwargs: Additional classification job fields
+
+        Returns:
+            Created ClassificationJob instance
+
+        Example:
+            job = await factory.create_classification_job(session)
+            job = await factory.create_classification_job(session, status="running")
+        """
+        # Auto-create podcast if not provided
+        if podcast is None:
+            podcast = await self.create_podcast(session)
+
+        defaults = {
+            "podcast_id": podcast.podcast_id,
+            "job_type": "manual",
+            "status": "pending",
+            "total_articles": 0,
+            "articles_processed": 0,
+            "articles_classified_relevant": 0,
+            "articles_failed": 0,
+        }
+        defaults.update(kwargs)
+
+        job = ClassificationJob(**defaults)
+        session.add(job)
+        await session.flush()
+        await session.commit()
+        await session.refresh(job)
+        return job
 
     # ========================================================================
     # TTS Jobs

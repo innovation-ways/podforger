@@ -13,19 +13,45 @@ import pytest_asyncio
 from sqlalchemy.ext.asyncio import AsyncSession
 from datetime import datetime, timezone
 
+from tests.utils.factories import TestDataFactory
+
 
 class TestPublicPodcastDiscovery:
     """Test public podcast discovery and listing functionality."""
 
+    @pytest_asyncio.fixture
+    async def public_podcasts(self, session: AsyncSession):
+        """Create test public and private podcasts."""
+        factory = TestDataFactory()
+
+        # Create 3 public podcasts
+        public = []
+        for i in range(3):
+            podcast = await factory.create_podcast(
+                session,
+                title=f"Public Podcast {i+1}",
+                is_public=True
+            )
+            public.append(podcast)
+
+        # Create 2 private podcasts
+        private = []
+        for i in range(2):
+            podcast = await factory.create_podcast(
+                session,
+                title=f"Private Podcast {i+1}",
+                is_public=False
+            )
+            private.append(podcast)
+
+        return {"public": public, "private": private}
+
     @pytest.mark.asyncio
-    async def test_get_all_public_podcasts(self, session: AsyncSession):
+    async def test_get_all_public_podcasts(self, session: AsyncSession, public_podcasts):
         """Test fetching all public podcasts with basic pagination."""
         from app.services.public_podcast_service import PublicPodcastService
 
         service = PublicPodcastService(session)
-
-        # Create test data: 3 public podcasts, 2 private podcasts
-        # (This will be done via fixtures later)
 
         result = await service.get_public_podcasts(limit=10, offset=0)
 
@@ -44,13 +70,19 @@ class TestPublicPodcastDiscovery:
         """Test fetching a single public podcast by ID."""
         from app.services.public_podcast_service import PublicPodcastService
 
+        factory = TestDataFactory()
+        public_podcast = await factory.create_podcast(
+            session,
+            title="Test Public Podcast",
+            is_public=True
+        )
+
         service = PublicPodcastService(session)
 
-        # Assume podcast_id 1 exists and is public
-        podcast = await service.get_public_podcast_by_id(podcast_id=1)
+        podcast = await service.get_public_podcast_by_id(podcast_id=public_podcast.podcast_id)
 
         assert podcast is not None
-        assert podcast["podcast_id"] == 1
+        assert podcast["podcast_id"] == public_podcast.podcast_id
         assert podcast["is_public"] is True
         assert "title" in podcast
         assert "description" in podcast
@@ -73,10 +105,16 @@ class TestPublicPodcastDiscovery:
         """Test fetching a private podcast by ID returns None (not exposed publicly)."""
         from app.services.public_podcast_service import PublicPodcastService
 
+        factory = TestDataFactory()
+        private_podcast = await factory.create_podcast(
+            session,
+            title="Private Podcast",
+            is_public=False
+        )
+
         service = PublicPodcastService(session)
 
-        # Assume podcast_id 10 exists but is_public = False
-        podcast = await service.get_public_podcast_by_id(podcast_id=10)
+        podcast = await service.get_public_podcast_by_id(podcast_id=private_podcast.podcast_id)
 
         assert podcast is None  # Private podcasts should not be accessible
 

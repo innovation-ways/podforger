@@ -14,6 +14,7 @@ from app.models import (
     RSSArticleClassification,
     RSSSource
 )
+from tests.utils.factories import TestDataFactory
 
 
 class TestArticleSelectionService:
@@ -27,33 +28,13 @@ class TestArticleSelectionService:
     @pytest.fixture
     async def podcast(self, db_session):
         """Create test podcast"""
-        # Create user first
-        from app.models.user import User
-        from app.auth.password import hash_password
-
-        user = User(
-            email="testuser@example.com",
-            hashed_password=hash_password("TestPass123!"),
-            first_name="Test",
-            last_name="User",
-            is_active=True,
-            is_verified=True
-        )
-        db_session.add(user)
-        await db_session.flush()
-
-        podcast = Podcast(
-            user_id=user.user_id,
+        return await TestDataFactory.create_podcast(
+            db_session,
             title="Tech News Daily",
             description="Daily technology news podcast",
             topic_focus="technology,AI,software",
-            target_duration_minutes=30,
-            language_code="en"
+            target_duration_minutes=30
         )
-        db_session.add(podcast)
-        await db_session.commit()
-        await db_session.refresh(podcast)
-        return podcast
 
     @pytest.fixture
     async def classified_articles(self, db_session, podcast):
@@ -62,14 +43,11 @@ class TestArticleSelectionService:
         base_date = datetime.now(timezone.utc)
 
         # Create RSS source first
-        source = RSSSource(
+        source = await TestDataFactory.create_rss_source(
+            db_session,
             rss_name="Tech Feed",
-            feed_url="https://example.com/feed",
-            rss_areas=["technology"],
-            is_active=True
+            feed_url="https://example.com/feed"
         )
-        db_session.add(source)
-        await db_session.flush()
 
         # High relevance, recent articles with diverse topics (should be selected)
         reasoning_snippets = [
@@ -81,70 +59,64 @@ class TestArticleSelectionService:
         ]
 
         for i in range(5):
-            article = RSSArticle(
+            article = await TestDataFactory.create_rss_article(
+                db_session,
                 source_id=source.rss_id,
                 title=f"Recent AI Article {i}",
                 url=f"https://example.com/recent{i}",
                 published_date=base_date - timedelta(hours=i),
                 content="Article content about AI and technology. " * 100
             )
-            db_session.add(article)
-            await db_session.flush()
 
-            classification = RSSArticleClassification(
-                article_id=article.article_id,
-                podcast_id=podcast.podcast_id,
+            classification = await TestDataFactory.create_classification(
+                db_session,
+                article=article,
+                podcast=podcast,
                 is_relevant=True,
                 confidence_score=90 + i,
-                reasoning_snippet=reasoning_snippets[i],
-                status="completed"
+                reasoning_snippet=reasoning_snippets[i]
             )
-            db_session.add(classification)
             articles.append((article, classification))
 
         # Low relevance articles (should be filtered out)
         for i in range(3):
-            article = RSSArticle(
+            article = await TestDataFactory.create_rss_article(
+                db_session,
                 source_id=source.rss_id,
                 title=f"Low Relevance {i}",
                 url=f"https://example.com/low{i}",
                 published_date=base_date - timedelta(hours=i),
                 content="Article content. " * 100
             )
-            db_session.add(article)
-            await db_session.flush()
 
-            classification = RSSArticleClassification(
-                article_id=article.article_id,
-                podcast_id=podcast.podcast_id,
+            await TestDataFactory.create_classification(
+                db_session,
+                article=article,
+                podcast=podcast,
                 is_relevant=True,
                 confidence_score=50 + i,  # Below 75 threshold
-                reasoning_snippet="Article discusses other topics",
-                status="completed"
+                reasoning_snippet="Article discusses other topics"
             )
-            db_session.add(classification)
 
         # Old articles (should be deprioritized)
         for i in range(3):
-            article = RSSArticle(
+            article = await TestDataFactory.create_rss_article(
+                db_session,
                 source_id=source.rss_id,
                 title=f"Old Article {i}",
                 url=f"https://example.com/old{i}",
                 published_date=base_date - timedelta(days=3 + i),
                 content="Article content about security. " * 100
             )
-            db_session.add(article)
-            await db_session.flush()
 
-            classification = RSSArticleClassification(
-                article_id=article.article_id,
-                podcast_id=podcast.podcast_id,
+            await TestDataFactory.create_classification(
+                db_session,
+                article=article,
+                podcast=podcast,
                 is_relevant=True,
                 confidence_score=85,
-                reasoning_snippet="Article discusses Security topics",
-                status="completed"
+                reasoning_snippet="Article discusses Security topics"
             )
-            db_session.add(classification)
 
         await db_session.commit()
         return articles
@@ -332,30 +304,12 @@ class TestArticleSelectionService:
         db_session
     ):
         """Test selection when no articles are available"""
-        # Create user
-        from app.models.user import User
-        from app.auth.password import hash_password
-
-        user = User(
-            email="empty@example.com",
-            hashed_password=hash_password("TestPass123!"),
-            first_name="Empty",
-            last_name="User",
-            is_active=True,
-            is_verified=True
-        )
-        db_session.add(user)
-        await db_session.flush()
-
         # Create a new podcast with no classified articles
-        new_podcast = Podcast(
-            user_id=user.user_id,
+        new_podcast = await TestDataFactory.create_podcast(
+            db_session,
             title="Empty Podcast",
-            description="No articles",
-            language_code="en"
+            description="No articles"
         )
-        db_session.add(new_podcast)
-        await db_session.commit()
 
         selected = await selection_service.select_articles_for_episode(
             podcast_id=new_podcast.podcast_id,
