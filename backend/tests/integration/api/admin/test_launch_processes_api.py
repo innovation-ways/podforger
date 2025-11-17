@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from datetime import date
 from app.models.rss import RSSSource
 from app.models.podcast import Podcast
+from tests.utils.factories import TestDataFactory
 
 
 @pytest.mark.asyncio
@@ -60,13 +61,13 @@ class TestListEndpoints:
     async def test_list_active_rss_sources(self, client_admin: AsyncClient, session: AsyncSession):
         """Should list active RSS sources."""
         # Create test source
-        source = RSSSource(
+        factory = TestDataFactory()
+        await factory.create_rss_source(
+            session,
             rss_name="Tech News",
             feed_url="https://example.com/feed",
             is_active=True
         )
-        session.add(source)
-        await session.commit()
 
         response = await client_admin.get("/api/v1/admin/launch-processes/rss-sources")
 
@@ -78,14 +79,14 @@ class TestListEndpoints:
     async def test_list_active_podcasts(self, client_admin: AsyncClient, session: AsyncSession, regular_user):
         """Should list active podcasts."""
         # Create test podcast
-        podcast = Podcast(
-            user_id=regular_user.user_id,
+        factory = TestDataFactory()
+        await factory.create_podcast(
+            session,
+            user=regular_user,
             title="Test Podcast",
             description="Test",
             is_active=True
         )
-        session.add(podcast)
-        await session.commit()
 
         response = await client_admin.get("/api/v1/admin/launch-processes/podcasts")
 
@@ -102,13 +103,13 @@ class TestRSSFetchEndpoint:
     async def test_launch_rss_fetch_all_sources(self, client_admin: AsyncClient, session: AsyncSession):
         """Should launch RSS fetch for all active sources."""
         # Create active source
-        source = RSSSource(
+        factory = TestDataFactory()
+        await factory.create_rss_source(
+            session,
             rss_name="News Feed",
             feed_url="https://example.com/feed",
             is_active=True
         )
-        session.add(source)
-        await session.commit()
 
         response = await client_admin.post(
             "/api/v1/admin/launch-processes/rss-fetch",
@@ -124,16 +125,16 @@ class TestRSSFetchEndpoint:
     async def test_launch_rss_fetch_specific_sources(self, client_admin: AsyncClient, session: AsyncSession):
         """Should launch RSS fetch for specific sources."""
         # Create sources
+        factory = TestDataFactory()
         sources = []
         for i in range(2):
-            source = RSSSource(
+            source = await factory.create_rss_source(
+                session,
                 rss_name=f"Feed {i}",
                 feed_url=f"https://example.com/feed{i}",
                 is_active=True
             )
-            session.add(source)
             sources.append(source)
-        await session.commit()
 
         source_ids = [s.rss_id for s in sources]
         response = await client_admin.post(

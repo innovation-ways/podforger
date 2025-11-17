@@ -14,6 +14,7 @@ import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.rss import RSSSource
+from tests.utils.factories import TestDataFactory
 
 
 @pytest.mark.asyncio
@@ -94,14 +95,14 @@ class TestRSSSourcesListEndpoint:
     async def test_list_rss_sources_success(self, client_admin: AsyncClient, session: AsyncSession):
         """Should list RSS sources with pagination."""
         # Create test sources
+        factory = TestDataFactory()
         for i in range(3):
-            source = RSSSource(
+            await factory.create_rss_source(
+                session,
                 rss_name=f"Feed {i}",
                 feed_url=f"https://example.com/feed{i}",
                 is_active=True
             )
-            session.add(source)
-        await session.commit()
 
         response = await client_admin.get("/api/v1/admin/rss-sources")
 
@@ -121,14 +122,14 @@ class TestRSSSourcesListEndpoint:
     async def test_list_rss_sources_filter_by_active(self, client_admin: AsyncClient, session: AsyncSession):
         """Should filter RSS sources by is_active."""
         # Create active and inactive sources
+        factory = TestDataFactory()
         for i in range(2):
-            source = RSSSource(
+            await factory.create_rss_source(
+                session,
                 rss_name=f"Feed {i}",
                 feed_url=f"https://example.com/feed{i}",
                 is_active=i == 0  # Only first is active
             )
-            session.add(source)
-        await session.commit()
 
         response = await client_admin.get(
             "/api/v1/admin/rss-sources",
@@ -144,14 +145,13 @@ class TestRSSSourcesGetEndpoint:
 
     async def test_get_rss_source_success(self, client_admin: AsyncClient, session: AsyncSession):
         """Should get RSS source by ID."""
-        source = RSSSource(
+        factory = TestDataFactory()
+        source = await factory.create_rss_source(
+            session,
             rss_name="Tech News",
             feed_url="https://technews.com/feed",
             is_active=True
         )
-        session.add(source)
-        await session.commit()
-        await session.refresh(source)
 
         response = await client_admin.get(f"/api/v1/admin/rss-sources/{source.rss_id}")
 
@@ -217,14 +217,13 @@ class TestRSSSourcesUpdateEndpoint:
 
     async def test_update_rss_source_success(self, client_admin: AsyncClient, session: AsyncSession):
         """Should update RSS source."""
-        source = RSSSource(
+        factory = TestDataFactory()
+        source = await factory.create_rss_source(
+            session,
             rss_name="Original Name",
             feed_url="https://original.com/feed",
             is_active=True
         )
-        session.add(source)
-        await session.commit()
-        await session.refresh(source)
 
         response = await client_admin.put(
             f"/api/v1/admin/rss-sources/{source.rss_id}",
@@ -255,14 +254,13 @@ class TestRSSSourcesDeleteEndpoint:
 
     async def test_delete_rss_source_success(self, client_admin: AsyncClient, session: AsyncSession):
         """Should delete RSS source."""
-        source = RSSSource(
+        factory = TestDataFactory()
+        source = await factory.create_rss_source(
+            session,
             rss_name="To Delete",
             feed_url="https://delete.com/feed",
             is_active=True
         )
-        session.add(source)
-        await session.commit()
-        await session.refresh(source)
 
         response = await client_admin.delete(f"/api/v1/admin/rss-sources/{source.rss_id}")
 
@@ -275,14 +273,13 @@ class TestRSSSourcesDeleteEndpoint:
 
     async def test_delete_rss_source_cascade(self, client_admin: AsyncClient, session: AsyncSession):
         """Should handle cascade deletes correctly."""
-        source = RSSSource(
+        factory = TestDataFactory()
+        source = await factory.create_rss_source(
+            session,
             rss_name="Cascade Test",
             feed_url="https://cascade.com/feed",
             is_active=True
         )
-        session.add(source)
-        await session.commit()
-        await session.refresh(source)
 
         # Delete should succeed even if articles exist (cascade or restrict)
         response = await client_admin.delete(f"/api/v1/admin/rss-sources/{source.rss_id}")
