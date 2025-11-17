@@ -23,8 +23,7 @@ class TestClassificationJobService:
 
     @pytest.mark.asyncio
     async def test_create_and_run_job_success(
-        self, async_session: AsyncSession, test_user
-    ) -> None:
+        self, async_session: AsyncSession, test_user, rss_source) -> None:
         """Test batch classification job processes all articles."""
         # Arrange - Create podcast and 5 articles
         podcast = Podcast(
@@ -41,7 +40,7 @@ class TestClassificationJobService:
         articles = [
             RSSArticle(
                 article_id=i,
-                source_id=1,
+                source_id=rss_source.rss_id,
                 url=f"https://example.com/article-{i}",
                 title=f"Article {i}",
                 content=f"Content {i}",
@@ -122,8 +121,7 @@ class TestClassificationJobService:
 
     @pytest.mark.asyncio
     async def test_job_handles_partial_failures(
-        self, async_session: AsyncSession, test_user
-    ) -> None:
+        self, async_session: AsyncSession, test_user, rss_source) -> None:
         """Test job handles some article classification failures gracefully."""
         # Arrange
         podcast = Podcast(
@@ -139,7 +137,7 @@ class TestClassificationJobService:
         articles = [
             RSSArticle(
                 article_id=i,
-                source_id=1,
+                source_id=rss_source.rss_id,
                 title=f"Article {i}",
                 url=f"https://example.com/article-{i}",
                 published_date=datetime.now(),
@@ -197,8 +195,7 @@ class TestClassificationJobService:
 
     @pytest.mark.asyncio
     async def test_get_unclassified_articles(
-        self, async_session: AsyncSession, test_user
-    ) -> None:
+        self, async_session: AsyncSession, test_user, rss_source) -> None:
         """Test retrieval of unclassified articles for podcast."""
         # Arrange - Create 10 articles, classify 6
         podcast = Podcast(
@@ -214,7 +211,7 @@ class TestClassificationJobService:
         articles = [
             RSSArticle(
                 article_id=i,
-                source_id=1,
+                source_id=rss_source.rss_id,
                 title=f"Article {i}",
                 url=f"https://example.com/article-{i}",
                 published_date=datetime.now(),
@@ -259,7 +256,7 @@ class TestClassificationJobService:
         assert all(article_id in [7, 8, 9, 10] for article_id in unclassified)
 
     @pytest.mark.asyncio
-    async def test_job_cost_tracking(self, async_session: AsyncSession, test_user) -> None:
+    async def test_job_cost_tracking(self, async_session: AsyncSession, test_user, rss_source) -> None:
         """Test that job tracks total cost accurately."""
         # Arrange
         podcast = Podcast(
@@ -275,7 +272,7 @@ class TestClassificationJobService:
         articles = [
             RSSArticle(
                 article_id=i,
-                source_id=1,
+                source_id=rss_source.rss_id,
                 title=f"Article {i}",
                 url=f"https://example.com/article-{i}",
                 published_date=datetime.now(),
@@ -331,7 +328,7 @@ class TestClassificationJobService:
         assert job.total_cost_eur == pytest.approx(expected_total_cost, rel=0.001)
 
     @pytest.mark.asyncio
-    async def test_job_timing_tracking(self, async_session: AsyncSession, test_user) -> None:
+    async def test_job_timing_tracking(self, async_session: AsyncSession, test_user, rss_source) -> None:
         """Test that job tracks start and completion times."""
         # Arrange
         podcast = Podcast(
@@ -346,7 +343,7 @@ class TestClassificationJobService:
         )
         article = RSSArticle(
             article_id=1,
-            source_id=1,
+            source_id=rss_source.rss_id,
             title="Test Article",
             url="https://example.com/test-article",
             published_date=datetime.now(),

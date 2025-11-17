@@ -43,29 +43,26 @@ class TestTopicAPI:
     @pytest_asyncio.fixture
     async def other_user_podcast(self, session, other_user):
         """Create podcast owned by different user."""
-        from app.models.user import User
         from app.models.podcast import Podcast
-        from app.auth.password import hash_password
-
-        other = User(
-            email="other@example.com",
-            hashed_password=hash_password("Other123!"),
-            first_name="Other",
-            last_name="User",
-            is_active=True,
-            is_verified=True,
-        )
-        session.add(other)
-        await session.flush()
+        from app.models.associations import UserPodcast
 
         podcast = Podcast(
-            user_id=other.user_id,
+            user_id=other_user.user_id,
             title="Other's Podcast",
             description="Owned by other user",
             language_code="en",
             is_active=True,
         )
         session.add(podcast)
+        await session.flush()
+
+        # Add other_user as owner collaborator
+        user_podcast = UserPodcast(
+            user_id=other_user.user_id,
+            podcast_id=podcast.podcast_id,
+            role="owner"
+        )
+        session.add(user_podcast)
         await session.commit()
         await session.refresh(podcast)
         return podcast
@@ -84,13 +81,13 @@ class TestTopicAPI:
 
         assert response.status_code == 201
         data = response.json()
-        # API returns fields using database column names (aliases)
+        # API returns mixed format: some camelCase, title/description as snake_case
         assert data["topic_title"] == "AI in Healthcare"
-        assert data["podcast_id"] == sample_podcast.podcast_id
-        assert data["topic_source"] == "manual"
+        assert data["podcastId"] == sample_podcast.podcast_id
+        assert data["topicSource"] == "manual"
         assert data["status"] == "active"
-        assert data["is_used"] is False
-        assert data["relevance_score"] == 100
+        assert data["isUsed"] is False
+        assert data["relevanceScore"] == 100
 
     async def test_create_topic_requires_auth(
         self, client: AsyncClient, sample_podcast
@@ -155,7 +152,7 @@ class TestTopicAPI:
         assert len(data["topics"]) == 10
         assert data["total"] == 25
         assert data["page"] == 1
-        assert data["page_size"] == 10
+        assert data["pageSize"] == 10
 
     async def test_list_topics_filter_by_status(
         self, client_user: AsyncClient, sample_podcast, session
@@ -237,7 +234,7 @@ class TestTopicAPI:
         assert response.status_code == 200
         data = response.json()
         assert len(data["topics"]) == 1
-        assert data["topics"][0]["topic_source"] == "manual"
+        assert data["topics"][0]["topicSource"] == "manual"
 
     async def test_get_topic_details(
         self, client_user: AsyncClient, sample_podcast, session
@@ -264,9 +261,9 @@ class TestTopicAPI:
 
         assert response.status_code == 200
         data = response.json()
-        assert data["topic_id"] == topic.topic_id
+        assert data["topicId"] == topic.topic_id
         assert data["topic_title"] == "Test Topic"
-        assert data["topic_source"] == "manual"
+        assert data["topicSource"] == "manual"
 
     async def test_get_topic_not_found(
         self, client_user: AsyncClient, sample_podcast
@@ -393,6 +390,8 @@ class TestTopicAPI:
 
         # Verify topic still exists but is archived
         from sqlalchemy import select
+        # Expire all cached objects to force fresh load from DB
+        session.expire_all()
         result = await session.execute(
             select(Topic).where(Topic.topic_id == topic_id)
         )

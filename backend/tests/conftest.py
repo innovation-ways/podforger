@@ -698,6 +698,23 @@ async def sample_casters(session: AsyncSession, sample_podcast):
 
 
 @pytest_asyncio.fixture
+async def rss_source(session: AsyncSession):
+    """Create a basic RSS source for tests."""
+    from app.models.rss import RSSSource
+
+    source = RSSSource(
+        rss_name="Test RSS Source",
+        feed_url="https://example.com/feed",
+        rss_areas=["technology"],
+        is_active=True,
+    )
+    session.add(source)
+    await session.flush()  # Use flush instead of commit to keep in transaction
+    await session.refresh(source)  # Get the auto-generated ID
+    return source
+
+
+@pytest_asyncio.fixture
 async def sample_classified_articles(session: AsyncSession, sample_podcast):
     """Create sample classified articles for DD-07 tests."""
     from datetime import datetime, timedelta, timezone
