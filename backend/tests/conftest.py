@@ -968,6 +968,144 @@ async def view_only_podcast(session: AsyncSession, viewer_user):
 
 
 # ============================================================================
+# Additional Test Fixtures for Auth/RBAC Tests
+# ============================================================================
+
+@pytest_asyncio.fixture
+async def existing_user(session: AsyncSession):
+    """Create existing user for duplicate email tests."""
+    from app.models.user import User
+    from app.auth.password import hash_password
+    import uuid
+
+    unique_email = f"existing_{uuid.uuid4().hex[:8]}@example.com"
+
+    user = User(
+        email=unique_email,
+        hashed_password=hash_password("ExistingPass123!"),
+        first_name="Existing",
+        last_name="User",
+        is_active=True,
+        is_verified=True
+    )
+    session.add(user)
+    await session.commit()
+    await session.refresh(user)
+    return user
+
+
+@pytest_asyncio.fixture
+async def any_podcast(session: AsyncSession):
+    """Create podcast for admin testing (not owned by admin)."""
+    from app.models.user import User
+    from app.models.podcast import Podcast
+    from app.auth.password import hash_password
+    import uuid
+
+    unique_email = f"podcast_owner_{uuid.uuid4().hex[:8]}@example.com"
+
+    owner = User(
+        email=unique_email,
+        hashed_password=hash_password("OwnerPass123!"),
+        first_name="Podcast",
+        last_name="Owner",
+        is_active=True,
+        is_verified=True
+    )
+    session.add(owner)
+    await session.commit()
+    await session.refresh(owner)
+
+    podcast = Podcast(
+        user_id=owner.id,
+        podcast_name=f"Any Podcast {uuid.uuid4().hex[:8]}",
+        description="Test podcast for admin",
+        is_active=True
+    )
+    session.add(podcast)
+    await session.commit()
+    await session.refresh(podcast)
+    return podcast
+
+
+@pytest_asyncio.fixture
+async def new_podcast(session: AsyncSession, regular_user):
+    """Create new podcast for role assignment tests."""
+    from app.models.podcast import Podcast
+    import uuid
+
+    podcast = Podcast(
+        user_id=regular_user.id,
+        podcast_name=f"New Podcast {uuid.uuid4().hex[:8]}",
+        description="Test podcast for roles",
+        is_active=True
+    )
+    session.add(podcast)
+    await session.commit()
+    await session.refresh(podcast)
+    return podcast
+
+
+@pytest_asyncio.fixture
+async def editor_user(session: AsyncSession):
+    """Create editor user for RBAC tests."""
+    from app.models.user import User
+    from app.auth.password import hash_password
+    import uuid
+
+    unique_email = f"editor_{uuid.uuid4().hex[:8]}@example.com"
+
+    user = User(
+        email=unique_email,
+        hashed_password=hash_password("EditorPass123!"),
+        first_name="Editor",
+        last_name="User",
+        is_active=True,
+        is_verified=True
+    )
+    session.add(user)
+    await session.commit()
+    await session.refresh(user)
+    return user
+
+
+@pytest_asyncio.fixture
+async def editor_podcast(session: AsyncSession, editor_user):
+    """Create podcast for editor testing."""
+    from app.models.podcast import Podcast
+    import uuid
+
+    podcast = Podcast(
+        user_id=editor_user.id,
+        podcast_name=f"Editor Podcast {uuid.uuid4().hex[:8]}",
+        description="Test podcast owned by editor",
+        is_active=True
+    )
+    session.add(podcast)
+    await session.commit()
+    await session.refresh(podcast)
+    return podcast
+
+
+@pytest_asyncio.fixture
+async def view_only_podcast(session: AsyncSession, viewer_user):
+    """Create podcast for viewer testing."""
+    from app.models.podcast import Podcast
+    import uuid
+
+    podcast = Podcast(
+        user_id=viewer_user.id,
+        podcast_name=f"Viewer Podcast {uuid.uuid4().hex[:8]}",
+        description="Test podcast for viewer",
+        is_active=True
+    )
+    session.add(podcast)
+    await session.commit()
+    await session.refresh(podcast)
+    return podcast
+
+
+# ============================================================================
 # Pytest Configuration
 # ============================================================================
 
