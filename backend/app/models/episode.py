@@ -115,7 +115,6 @@ class Episode(Base):
         "EpisodeSegment",
         back_populates="episode",
         cascade="all, delete-orphan",
-        passive_deletes=True,
     )
 
     topics = relationship(
