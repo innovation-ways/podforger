@@ -1,11 +1,18 @@
 """Password hashing and verification.
 
 Uses bcrypt for secure password hashing with salt.
+Supports Argon2 for backward compatibility with existing users.
 """
 from passlib.context import CryptContext
 
-# Bcrypt context with cost factor 12 (OWASP recommended minimum)
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto", bcrypt__rounds=12)
+# Password context with bcrypt as primary and argon2 for legacy support
+# New passwords use bcrypt with cost factor 12 (OWASP recommended minimum)
+# Existing argon2 hashes are supported but deprecated (will auto-rehash on login)
+pwd_context = CryptContext(
+    schemes=["bcrypt", "argon2"],
+    deprecated="auto",
+    bcrypt__rounds=12
+)
 
 
 def hash_password(password: str) -> str:

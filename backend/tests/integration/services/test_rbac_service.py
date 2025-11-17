@@ -25,24 +25,6 @@ from app.models.podcast import Podcast
 class TestRoleEnum:
     """Test Role enumeration."""
 
-
-    @pytest.fixture
-    async def test_user(self, session):
-        """Create a test user for podcast ownership."""
-        from app.models.user import User
-
-        user = User(
-            email="test@example.com",
-            hashed_password="hashed",
-            first_name="Test",
-            last_name="User",
-            is_active=True
-        )
-        session.add(user)
-        await session.commit()
-        await session.refresh(user)
-        return user
-
     def test_role_enum_exists(self):
         """Test Role enum is defined."""
         assert Role is not None

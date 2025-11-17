@@ -21,24 +21,6 @@ from app.services.classification_job_service import ClassificationJobService
 class TestClassificationJobService:
     """Test suite for ClassificationJobService."""
 
-
-    @pytest.fixture
-    async def test_user(self, session):
-        """Create a test user for podcast ownership."""
-        from app.models.user import User
-
-        user = User(
-            email="test@example.com",
-            hashed_password="hashed",
-            first_name="Test",
-            last_name="User",
-            is_active=True
-        )
-        session.add(user)
-        await session.commit()
-        await session.refresh(user)
-        return user
-
     @pytest.mark.asyncio
     async def test_create_and_run_job_success(
         self, async_session: AsyncSession, test_user

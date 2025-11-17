@@ -20,7 +20,7 @@ class TaskQueue(Base):
 
     # Task Configuration
     task_type = Column(String(100), nullable=False)
-    task_payload = Column(JSON, nullable=True)
+    task_payload = Column(JSON, nullable=False)
     status = Column(String(20), nullable=False, server_default="pending")
     priority = Column(Integer, nullable=False, server_default="0")
 

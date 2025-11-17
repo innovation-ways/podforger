@@ -22,7 +22,7 @@ class TestRegistrationAPI:
         assert response.status_code == 201
         data = response.json()
         assert data["email"] == "newuser@example.com"
-        assert "user_id" in data
+        assert "id" in data  # API returns 'id' not 'user_id' due to field alias
         assert "hashed_password" not in data  # Should not expose password
 
     async def test_register_duplicate_email_fails(self, client: AsyncClient, existing_user):
@@ -36,7 +36,7 @@ class TestRegistrationAPI:
 
         assert response.status_code == 400
         data = response.json()
-        assert "already exists" in data["detail"].lower()
+        assert "already_exists" in data["detail"].lower()  # FastAPI-Users uses REGISTER_USER_ALREADY_EXISTS
 
     async def test_register_weak_password_fails(self, client: AsyncClient):
         """Should reject registration with weak password."""
@@ -60,7 +60,7 @@ class TestLoginAPI:
         """Should successfully login with valid credentials."""
         response = await client.post("/auth/jwt/login", data={
             "username": verified_user.email,
-            "password": "TestPassword123!"
+            "password": "UserPass123!"  # Must match password in regular_user fixture
         })
 
         assert response.status_code == 200
@@ -92,7 +92,7 @@ class TestLoginAPI:
         """Should reject login for inactive user."""
         response = await client.post("/auth/jwt/login", data={
             "username": inactive_user.email,
-            "password": "TestPassword123!"
+            "password": "InactivePass123!"  # Must match password in inactive_user fixture
         })
 
         assert response.status_code == 400
@@ -138,7 +138,7 @@ class TestLogoutAPI:
         # Login first
         login_response = await client.post("/auth/jwt/login", data={
             "username": verified_user.email,
-            "password": "TestPassword123!"
+            "password": "UserPass123!"  # Must match password in regular_user fixture
         })
         assert login_response.status_code == 200
         token = login_response.json()["access_token"]
@@ -153,7 +153,7 @@ class TestLogoutAPI:
         # With JWT (stateless), token still works until expiration
         # This documents expected behavior - clients should discard token
         me_response = await client.get(
-            "/users/me",
+            "/api/v1/users/me",
             headers={"Authorization": f"Bearer {token}"}
         )
         assert me_response.status_code == 200  # JWT still valid
@@ -166,7 +166,7 @@ class TestProtectedEndpoints:
     async def test_access_protected_endpoint_with_valid_token(self, client: AsyncClient, user_token):
         """Should access protected endpoint with valid token."""
         response = await client.get(
-            "/users/me",
+            "/api/v1/users/me",
             headers={"Authorization": f"Bearer {user_token}"}
         )
 
@@ -176,14 +176,14 @@ class TestProtectedEndpoints:
 
     async def test_access_protected_endpoint_without_token(self, client: AsyncClient):
         """Should reject access without token."""
-        response = await client.get("/users/me")
+        response = await client.get("/api/v1/users/me")
 
         assert response.status_code == 401
 
     async def test_access_protected_endpoint_with_invalid_token(self, client: AsyncClient):
         """Should reject access with invalid token."""
         response = await client.get(
-            "/users/me",
+            "/api/v1/users/me",
             headers={"Authorization": "Bearer invalid.token.here"}
         )
 
