@@ -20,23 +20,18 @@ from app.models.episode import Episode, EpisodeSegment
 from app.models.podcast import Podcast
 from app.models.user import User
 from app.models.associations import UserPodcast
+from tests.utils.factories import TestDataFactory
 
 
 @pytest.fixture
 async def authenticated_user(db_session: AsyncSession) -> User:
     """Create authenticated test user."""
-    user = User(
+    return await TestDataFactory.create_user(
+        db_session,
         email="api-test@example.com",
-        hashed_password="hashed_password",
         first_name="API Test",
-        last_name="User",
-        is_active=True,
-        is_verified=True,
+        last_name="User"
     )
-    db_session.add(user)
-    await db_session.commit()
-    await db_session.refresh(user)
-    return user
 
 
 @pytest.fixture
@@ -50,25 +45,20 @@ async def auth_headers(authenticated_user: User) -> dict:
 @pytest.fixture
 async def user_podcast(db_session: AsyncSession, authenticated_user: User) -> Podcast:
     """Create podcast owned by authenticated user."""
-    podcast = Podcast(
-        user_id=authenticated_user.user_id,
+    podcast = await TestDataFactory.create_podcast(
+        db_session,
+        user=authenticated_user,
         title="API Test Podcast",
-        description="Podcast for API testing",
-        language_code="en",
-        target_duration_minutes=15,
-        is_active=True,
+        description="Podcast for API testing"
     )
-    db_session.add(podcast)
-    await db_session.flush()
 
     # Create ownership
     user_podcast = UserPodcast(
         user_id=authenticated_user.user_id, podcast_id=podcast.podcast_id, role="owner"
     )
     db_session.add(user_podcast)
-
     await db_session.commit()
-    await db_session.refresh(podcast)
+
     return podcast
 
 
@@ -298,17 +288,19 @@ async def test_cross_podcast_access_denied(
     client: AsyncClient, auth_headers: dict, db_session: AsyncSession
 ) -> None:
     """Should deny access to episodes from unowned podcasts."""
-    # Create podcast owned by different user (not auth user)
-    other_podcast = Podcast(
-        user_id=999,  # Different user ID
-        title="Other Podcast",
-        description="Not owned by auth user",
-        language_code="en",
-        target_duration_minutes=15,
-        is_active=True,
+    # Create another user and their podcast
+    other_user = await TestDataFactory.create_user(
+        db_session,
+        email="other@example.com",
+        first_name="Other",
+        last_name="User"
     )
-    db_session.add(other_podcast)
-    await db_session.flush()
+    other_podcast = await TestDataFactory.create_podcast(
+        db_session,
+        user=other_user,
+        title="Other Podcast",
+        description="Not owned by auth user"
+    )
 
     # Create episode in other podcast
     episode = Episode(
