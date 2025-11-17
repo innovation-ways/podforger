@@ -33,6 +33,146 @@ Comprehensive testing approach for TDD-driven development with automated quality
    └──────────────────────┘
 ```
 
+## 🏗️ Test Infrastructure
+
+PodForger uses a **centralized test infrastructure** that provides automated validation, database management, and comprehensive reporting.
+
+### Key Features
+
+1. **Pre-Test Validation** - Tests are blocked if infrastructure isn't ready
+2. **Database Lifecycle Management** - Automated migrations, rebuilds, health checks
+3. **Transaction Isolation** - Each test runs in a rolled-back transaction
+4. **Multi-Format Reporting** - Human-readable logs + machine-readable summaries
+5. **Single Interface** - All operations through `make` commands
+
+### Quick Start
+
+```bash
+# 1. Setup (first time only)
+make install
+
+# 2. Check database health
+make test-db-status
+
+# 3. Run tests
+make test-integration
+
+# 4. View results
+make test-report
+```
+
+### Database Management
+
+**Check database status:**
+```bash
+make test-db-status
+```
+
+Output:
+```
+✓ Database connection successful
+✓ Migrations up to date (rev: abc123)
+✓ All 18 tables exist
+```
+
+**Apply migrations:**
+```bash
+make test-db-migrate
+```
+
+**Rebuild database** (when migrations conflict):
+```bash
+make test-db-rebuild
+```
+
+### Transaction Isolation
+
+Each test automatically gets:
+- Fresh database transaction
+- Automatic rollback after test
+- Perfect isolation (no cleanup needed)
+- Supports parallel test execution
+
+Example:
+```python
+async def test_create_podcast(session):
+    # Create test data
+    podcast = Podcast(title="Test")
+    session.add(podcast)
+    await session.commit()
+
+    # Test runs, data exists
+    assert podcast.id is not None
+
+    # After test: automatically rolled back
+    # No cleanup code needed!
+```
+
+### Pre-Test Validation
+
+Before running tests, the infrastructure validates:
+
+1. **Database Connection** - PostgreSQL accessible
+2. **Migration Status** - All migrations applied
+3. **Schema Integrity** - Expected tables exist
+
+If validation fails, tests are **blocked** with clear instructions:
+
+```
+❌ TEST INFRASTRUCTURE NOT READY
+
+✗ Migrations out of date!
+  Current: abc123
+  Latest:  def456
+  Run: make test-db-migrate
+```
+
+### Reporting
+
+Every test run generates:
+
+**Human-readable log** (`tests/output/logs/`):
+```
+[14:30:22] 🔍 Validating Test Infrastructure
+[14:30:22] ✓ Database connection successful
+[14:30:23] 🧪 Running Integration Tests
+...
+```
+
+**Machine-readable summary** (`tests/output/summaries/`):
+```ini
+[results]
+total=1415
+passed=1203
+success_rate=85.02
+```
+
+View with:
+```bash
+make test-report
+```
+
+### Common Commands
+
+```bash
+make test-db-status        # Check database health
+make test-db-migrate       # Apply migrations
+make test-db-rebuild       # Rebuild from scratch
+make test-validate         # Validate infrastructure
+make test-integration      # Run integration tests
+make test-report           # View latest results
+make clean                 # Clean test artifacts
+```
+
+**See all commands:**
+```bash
+make help
+```
+
+**Full documentation:**
+- Quick Start: `TESTING.md`
+- Complete Guide: `tests/README.md`
+
 ## 🔬 Test Types
 
 ### 1. Unit Tests 
