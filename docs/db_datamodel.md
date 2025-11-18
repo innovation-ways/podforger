@@ -2,13 +2,13 @@
 
 **Purpose**: Central source of truth for all database objects in the PodForger system.
 
-**Last Updated**: 2025-11-12
-**Status**: ✅ Aligned with Alembic migrations (revision: 2025_11_12_0000_f058_add_episode_soft_delete - F058 Episode Soft Delete)
+**Last Updated**: 2025-11-18
+**Status**: ✅ Aligned with Alembic migrations (revision: 021emailverif - F021 Email Verification Enforcement Part 1)
 
-**Table Count**: 43 tables (excluding alembic_version) across 7 categories:
+**Table Count**: 45 tables (excluding alembic_version) across 7 categories:
 - Core Platform: 8 tables (podcasts, casters, casters_ref, content_areas, podcast_content_areas, content_area_rss_sources, scheduled_episodes, scheduled_tasks)
 - Configuration: 1 table (podforger_config)
-- Authentication & User Management: 5 tables (users, user_preferences, user_sessions, user_api_keys, user_roles)
+- Authentication & User Management: 7 tables (users, user_preferences, user_sessions, user_api_keys, user_roles, email_verification_events, email_change_requests)
 - Task Processing & Queue: 2 tables
 - Audit & Security: 3 tables
 - RSS & Content: 5 tables
@@ -1005,7 +1005,7 @@ idle/processing/error → offline (on shutdown or heartbeat timeout)
 **Constraints**:
 - CHECK: `ck_podforger_config_value_type` - value_type IN ('string', 'integer', 'float', 'boolean', 'json')
 
-**Seed Data** (7 entries):
+**Seed Data** (15 entries):
 | Module  | Key                              | Value | Type    | Description                                           |
 |---------|----------------------------------|-------|---------|-------------------------------------------------------|
 | global  | episode_launch_minutes_before    | 30    | integer | Minutes to launch episode generation before scheduled |
@@ -1015,6 +1015,14 @@ idle/processing/error → offline (on shutdown or heartbeat timeout)
 | global  | supported_image_types            | JSON  | json    | Supported cover image MIME types                      |
 | global  | supported_audio_types            | JSON  | json    | Supported voice sample MIME types                     |
 | wizard  | default_segment_overhead_minutes | 3     | integer | Default fixed overhead for transitions                |
+| email_verification | email_verification_rate_limit_per_day | 5 | integer | Maximum verification emails per user per day (F021) |
+| email_verification | email_verification_rate_limit_window_hours | 24 | integer | Time window for rate limiting in hours (F021) |
+| email_verification | email_change_rate_limit_per_week | 3 | integer | Maximum email change requests per user per week (F021) |
+| email_verification | email_verification_token_expiry_hours | 24 | integer | Verification token expiration in hours (F021) |
+| email_verification | email_change_request_expiry_hours | 48 | integer | Email change request expiration in hours (F021) |
+| email_verification | email_verification_events_retention_days | 90 | integer | Days to retain verification events for audit (F021) |
+| email_verification | email_change_requests_retention_days | 180 | integer | Days to retain completed/cancelled requests (F021) |
+| email_verification | email_verification_max_failures_before_lockout | 5 | integer | Max failed verifications before account review (F021) |
 
 **Notes**:
 - ⚠️ **DD-F004 Feature**: Configuration storage for podcast wizard
@@ -1286,6 +1294,90 @@ idle/processing/error → offline (on shutdown or heartbeat timeout)
 **Foreign Keys**:
 - user_id → users(user_id) ON DELETE SET NULL
 - resolved_by → users(user_id) ON DELETE SET NULL
+
+---
+
+#### Table: `email_verification_events`
+- **Type**: Table
+- **Description**: Audit trail for email verification attempts and deliveries (F021)
+
+**Fields**:
+| Field | Type | Nullable | Default | Description |
+|-------|------|----------|---------|-------------|
+| event_id | INTEGER (PK) | NO | auto | Primary key |
+| user_id | INTEGER (FK) | NO | - | User who triggered event |
+| email_address | VARCHAR(255) | NO | - | Target email address |
+| event_type | VARCHAR(50) | NO | - | Type of verification event |
+| event_status | VARCHAR(20) | NO | - | Status: success/failure/rate_limited/bounced/delivered/opened |
+| source_ip | VARCHAR(45) | YES | NULL | Request IP address |
+| user_agent | TEXT | YES | NULL | User agent string |
+| error_message | TEXT | YES | NULL | Error details if failed |
+| brevo_message_id | VARCHAR(255) | YES | NULL | Brevo API message ID |
+| brevo_event_data | JSONB | YES | NULL | Raw Brevo webhook data |
+| created_at | TIMESTAMP WITH TIME ZONE | NO | now() | Event timestamp |
+
+**Event Types** (event_type values):
+- `verification_email_sent` - Initial verification email sent
+- `verification_email_resent` - User clicked "Resend verification email"
+- `verification_completed` - User clicked verification link successfully
+- `verification_failed` - Verification link expired or invalid
+- `email_change_verification_sent` - Verification email sent to new email address
+- `email_change_notification_sent` - Notification sent to old email address
+- `email_change_completed` - Email change verified successfully
+- `email_change_cancelled` - User cancelled email change from old email link
+
+**Indexes**:
+- PRIMARY KEY: `pk_email_verification_events` on (event_id)
+- INDEX: `ix_email_verification_events_user_id` on (user_id)
+- INDEX: `ix_email_verification_events_user_created` on (user_id, created_at DESC)
+- INDEX: `ix_email_verification_events_email_address` on (email_address)
+- INDEX: `ix_email_verification_events_created_at` on (created_at)
+
+**Constraints**:
+- CHECK: `ck_email_verification_events_event_type` - event_type IN ('verification_email_sent', 'verification_email_resent', 'verification_completed', 'verification_failed', 'email_change_verification_sent', 'email_change_notification_sent', 'email_change_completed', 'email_change_cancelled')
+- CHECK: `ck_email_verification_events_event_status` - event_status IN ('success', 'failure', 'rate_limited', 'bounced', 'delivered', 'opened')
+
+**Foreign Keys**:
+- user_id → users(user_id) ON DELETE CASCADE
+
+---
+
+#### Table: `email_change_requests`
+- **Type**: Table
+- **Description**: Pending email change requests (before verification) (F021)
+
+**Fields**:
+| Field | Type | Nullable | Default | Description |
+|-------|------|----------|---------|-------------|
+| request_id | INTEGER (PK) | NO | auto | Primary key |
+| user_id | INTEGER (FK) | NO | - | User requesting change |
+| old_email | VARCHAR(255) | NO | - | Current email |
+| new_email | VARCHAR(255) | NO | - | Requested new email |
+| verification_token | VARCHAR(255) | NO | - | UUID for verifying new email |
+| cancellation_token | VARCHAR(255) | NO | - | UUID for cancelling from old email |
+| status | VARCHAR(20) | NO | 'pending' | pending/verified/cancelled/expired |
+| requested_at | TIMESTAMP WITH TIME ZONE | NO | now() | Request timestamp |
+| verified_at | TIMESTAMP WITH TIME ZONE | YES | NULL | Verification timestamp |
+| cancelled_at | TIMESTAMP WITH TIME ZONE | YES | NULL | Cancellation timestamp |
+| expires_at | TIMESTAMP WITH TIME ZONE | NO | - | Expiration timestamp (24h) |
+| source_ip | VARCHAR(45) | YES | NULL | Request IP address |
+| completed_at | TIMESTAMP WITH TIME ZONE | YES | NULL | Completion timestamp |
+
+**Indexes**:
+- PRIMARY KEY: `pk_email_change_requests` on (request_id)
+- INDEX: `ix_email_change_requests_user_id` on (user_id)
+- INDEX: `ix_email_change_requests_verification_token` on (verification_token)
+- INDEX: `ix_email_change_requests_cancellation_token` on (cancellation_token)
+- INDEX: `ix_email_change_requests_expires` on (expires_at) WHERE status='pending'
+- UNIQUE INDEX: `ix_email_change_requests_active` on (user_id) WHERE status='pending'
+
+**Constraints**:
+- CHECK: `ck_email_change_requests_status` - status IN ('pending', 'verified', 'cancelled', 'expired')
+- CHECK: `ck_email_change_requests_emails_different` - old_email <> new_email
+- UNIQUE: Only one pending request per user (enforced by partial unique index)
+
+**Foreign Keys**:
+- user_id → users(user_id) ON DELETE CASCADE
 
 ---
 
