@@ -173,7 +173,7 @@ Legend: ═══► Blocking dependency    ───► Recommended sequence
 **Why Mandatory**: Prevents fake accounts eating TTS/LLM costs (major expense)
 
 **Next Action**:
-1. Configure SMTP settings (SendGrid free tier recommended)
+1. Configure SMTP settings (Brevo free tier recommended)
 2. Customize email templates
 3. Add frontend blocking logic for unverified users
 4. Test email delivery and verification flow
