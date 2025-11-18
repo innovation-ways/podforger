@@ -40,7 +40,9 @@ async def test_podcast(db_session: AsyncSession, test_user: User):
         language_code="en",
         target_duration_minutes=30,
         episode_frequency="weekly",
-        is_public=True
+        is_public=True,
+        cover_image=b"fake-image-data",  # Mock cover image data
+        cover_image_content_type="image/png"
     )
     db_session.add(podcast)
     await db_session.commit()
