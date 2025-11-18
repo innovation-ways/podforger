@@ -41,6 +41,7 @@ export interface User {
   last_name: string | null;
   is_active: boolean;
   is_superuser: boolean;
+  is_verified: boolean; // Email verification status
 
   // User details
   timezone: string;
@@ -102,4 +103,19 @@ export interface AvatarInfoResponse {
   has_avatar: boolean;
   avatar_url: string | null;
   avatar_updated_date: string | null;
+}
+
+// Email Verification & Change
+export interface EmailChangeRequest {
+  new_email: string;
+}
+
+export interface EmailChangeResponse {
+  message: string;
+  new_email: string;
+}
+
+export interface EmailVerificationResponse {
+  email: string;
+  is_verified: boolean;
 }

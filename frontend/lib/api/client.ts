@@ -65,6 +65,24 @@ export async function apiClient<T>(
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}));
 
+      // Handle email verification required error (403 with email_not_verified)
+      if (
+        response.status === 403 &&
+        typeof errorData.detail === 'object' &&
+        errorData.detail?.error === 'email_not_verified'
+      ) {
+        // Dispatch custom event to show verification modal
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(
+            new CustomEvent('show-verification-modal', {
+              detail: {
+                userEmail: errorData.detail.user_email,
+              },
+            })
+          );
+        }
+      }
+
       // Handle FastAPI validation errors (detail is an array)
       let errorMessage = errorData.message || response.statusText;
       if (Array.isArray(errorData.detail)) {
@@ -74,6 +92,8 @@ export async function apiClient<T>(
           .join(', ');
       } else if (typeof errorData.detail === 'string') {
         errorMessage = errorData.detail;
+      } else if (typeof errorData.detail === 'object' && errorData.detail?.message) {
+        errorMessage = errorData.detail.message;
       }
 
       throw new ApiError(
