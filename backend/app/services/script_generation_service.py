@@ -379,7 +379,7 @@ class ScriptGenerationService:
                 traits_str = caster.personality_traits[:100]
             else:
                 traits_str = "friendly"
-            lines.append(f"CASTER_{i}: {caster.role}, {traits_str}")
+            lines.append(f"CASTER_{i} ({caster.caster_name}): {caster.role}, {traits_str}")
         return "\n".join(lines)
 
     async def _call_llm_for_script(

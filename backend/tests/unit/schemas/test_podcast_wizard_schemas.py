@@ -474,7 +474,7 @@ class TestContentAreaResponse:
         )
 
         assert area.slug == "technology"
-        assert area.isActive is True
+        assert area.is_active is True
 
     def test_content_area_response_camelcase(self):
         """Should serialize to camelCase"""
