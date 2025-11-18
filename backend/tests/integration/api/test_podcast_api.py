@@ -8,6 +8,7 @@ validation, and database operations.
 import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
+from tests.utils.factories import TestDataFactory
 
 
 class TestPodcastCRUDWorkflow:
@@ -272,20 +273,15 @@ class TestPodcastCollaboration:
         podcast_id = create_response.json()["podcast_id"]
 
         # Create second user
-        from app.models.user import User
-        from app.auth.password import hash_password
-
-        editor_user = User(
+        factory = TestDataFactory()
+        editor_user = await factory.create_user(
+            session,
             email="editor@example.com",
-            hashed_password=hash_password("EditorPass123!"),
             first_name="Editor",
             last_name="User",
             is_active=True,
             is_verified=True
         )
-        session.add(editor_user)
-        await session.commit()
-        await session.refresh(editor_user)
 
         # Add editor
         add_response = await client.post(
@@ -324,20 +320,15 @@ class TestPodcastCollaboration:
         podcast_id = create_response.json()["podcast_id"]
 
         # Create and add editor
-        from app.models.user import User
-        from app.auth.password import hash_password
-
-        editor_user = User(
+        factory = TestDataFactory()
+        editor_user = await factory.create_user(
+            session,
             email="editor@example.com",
-            hashed_password=hash_password("EditorPass123!"),
             first_name="Editor",
             last_name="User",
             is_active=True,
             is_verified=True
         )
-        session.add(editor_user)
-        await session.commit()
-        await session.refresh(editor_user)
 
         await client.post(
             f"/api/v1/podcasts/{podcast_id}/users",
@@ -385,23 +376,21 @@ class TestPodcastStatistics:
         podcast_id = create_response.json()["podcast_id"]
 
         # Create episodes
-        from app.models.episode import Episode
         from app.models.podcast import Podcast
-        from datetime import date
         from sqlalchemy import select
 
         result = await session.execute(select(Podcast).where(Podcast.podcast_id == podcast_id))
         podcast = result.scalar_one()
 
+        factory = TestDataFactory()
         for i in range(3):
-            episode = Episode(
-                podcast_id=podcast_id,
+            await factory.create_episode(
+                session,
+                podcast=podcast,
                 title=f"Episode {i}",
                 status="completed",
                 actual_duration_seconds=1800
             )
-            session.add(episode)
-        await session.commit()
 
         # Get statistics
         stats_response = await client.get(

@@ -14,6 +14,8 @@ from datetime import datetime
 from unittest.mock import AsyncMock, MagicMock, patch
 from sqlalchemy import select
 
+from tests.utils.factories import TestDataFactory
+
 
 class TestFetchJobService:
     """Test suite for FetchJobService."""
@@ -21,17 +23,13 @@ class TestFetchJobService:
     @pytest.fixture
     async def rss_source(self, session):
         """Create test RSS source."""
-        from app.models.rss import RSSSource
-
-        source = RSSSource(
+        source = await TestDataFactory.create_rss_source(
+            session,
             rss_name="TechCrunch",
             feed_url="https://techcrunch.com/feed/",
             fetch_interval_minutes=60,
             is_active=True
         )
-        session.add(source)
-        await session.commit()
-        await session.refresh(source)
         return source
 
     @pytest.mark.asyncio

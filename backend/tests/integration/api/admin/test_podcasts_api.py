@@ -14,6 +14,7 @@ from app.models.user import User
 from app.models.podcast import Podcast
 from app.models.scheduled_task import ScheduledTask
 from app.models.content_area import ContentArea
+from tests.utils.factories import TestDataFactory
 
 
 # ============================================================================
@@ -24,6 +25,8 @@ from app.models.content_area import ContentArea
 @pytest.fixture
 async def test_content_area(session: AsyncSession):
     """Create test content area."""
+    # Note: ContentArea has no factory method yet, so using direct creation
+    # TODO: Add create_content_area() to TestDataFactory if needed frequently
     content_area = ContentArea(
         name="Technology",
         slug="technology",
@@ -39,22 +42,20 @@ async def test_content_area(session: AsyncSession):
 @pytest.fixture
 async def test_podcasts(session: AsyncSession, regular_user: User):
     """Create test podcasts."""
+    factory = TestDataFactory()
     podcasts = []
 
     for i in range(5):
-        podcast = Podcast(
+        podcast = await factory.create_podcast(
+            session,
+            user=regular_user,
             title=f"Test Podcast {i}",
-            user_id=regular_user.user_id,
             description=f"Test description {i}",
             is_active=i < 3,  # First 3 active
             archived_at=None if i < 4 else datetime.utcnow(),  # Last one archived
         )
-        session.add(podcast)
         podcasts.append(podcast)
 
-    await session.commit()
-    for podcast in podcasts:
-        await session.refresh(podcast)
     return podcasts
 
 
@@ -209,15 +210,14 @@ async def test_update_podcast_not_found(client_admin: AsyncClient):
 @pytest.mark.asyncio
 async def test_delete_podcast_archives(client_admin: AsyncClient, session: AsyncSession, regular_user: User):
     """Test deleting podcast archives it (soft delete)."""
-    podcast = Podcast(
+    factory = TestDataFactory()
+    podcast = await factory.create_podcast(
+        session,
+        user=regular_user,
         title="To Delete",
-        user_id=regular_user.user_id,
         description="Test",
         is_active=True,
     )
-    session.add(podcast)
-    await session.commit()
-    await session.refresh(podcast)
 
     response = await client_admin.delete(f"/api/v1/admin/podcasts/{podcast.podcast_id}")
     assert response.status_code == 200  # Returns BulkOperationResponse, not 204

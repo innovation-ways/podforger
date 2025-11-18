@@ -5,6 +5,7 @@ Handles database lifecycle, validation, and operations for integration tests.
 Ensures database is ready before tests run and provides transaction isolation.
 """
 import asyncio
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -77,13 +78,18 @@ class TestDatabaseManager:
             (success: bool, message: str)
         """
         try:
+            # Set DATABASE_URL environment variable to ensure alembic uses test database
+            env = os.environ.copy()
+            env['DATABASE_URL'] = self.database_url
+
             # Check current alembic version
             result = subprocess.run(
                 ["alembic", "current"],
                 cwd=str(self.backend_path),
                 capture_output=True,
                 text=True,
-                timeout=10
+                timeout=10,
+                env=env
             )
 
             if result.returncode != 0:
@@ -102,7 +108,8 @@ class TestDatabaseManager:
                 cwd=str(self.backend_path),
                 capture_output=True,
                 text=True,
-                timeout=10
+                timeout=10,
+                env=env
             )
 
             if result.returncode != 0:
@@ -228,12 +235,18 @@ class TestDatabaseManager:
 
             # Run all migrations from scratch
             print("  Running migrations...")
+
+            # Set DATABASE_URL environment variable to ensure alembic uses test database
+            env = os.environ.copy()
+            env['DATABASE_URL'] = self.database_url
+
             result = subprocess.run(
                 ["alembic", "upgrade", "head"],
                 cwd=str(self.backend_path),
                 capture_output=True,
                 text=True,
-                timeout=120
+                timeout=120,
+                env=env
             )
 
             if result.returncode != 0:
@@ -277,12 +290,18 @@ class TestDatabaseManager:
         """
         try:
             print("Applying migrations...")
+
+            # Set DATABASE_URL environment variable to ensure alembic uses test database
+            env = os.environ.copy()
+            env['DATABASE_URL'] = self.database_url
+
             result = subprocess.run(
                 ["alembic", "upgrade", "head"],
                 cwd=str(self.backend_path),
                 capture_output=True,
                 text=True,
-                timeout=120
+                timeout=120,
+                env=env
             )
 
             if result.returncode != 0:

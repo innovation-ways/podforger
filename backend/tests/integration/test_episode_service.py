@@ -15,6 +15,7 @@ from app.models.episode import Episode, EpisodeSegment
 from app.models import Podcast
 from app.services.episode_service import EpisodeService
 from sqlalchemy.ext.asyncio import AsyncSession
+from tests.utils.factories import TestDataFactory
 
 
 @pytest.fixture
@@ -26,37 +27,26 @@ async def episode_service(db_session: AsyncSession) -> EpisodeService:
 @pytest.fixture
 async def test_user(db_session: AsyncSession):
     """Create a test user for podcast ownership."""
-    from app.models.user import User
-
-    user = User(
+    return await TestDataFactory.create_user(
+        db_session,
         email="test@example.com",
-        hashed_password="hashed",
         first_name="Test",
-        last_name="User",
-        is_active=True
+        last_name="User"
     )
-    db_session.add(user)
-    await db_session.commit()
-    await db_session.refresh(user)
-    return user
 
 
 @pytest.fixture
 async def test_podcast(db_session: AsyncSession, test_user) -> Podcast:
     """Create test podcast."""
-    podcast = Podcast(
-        user_id=test_user.user_id,
+    return await TestDataFactory.create_podcast(
+        db_session,
+        user=test_user,
         title="Test Podcast",
         description="Test podcast description",
         language_code="en",
         target_duration_minutes=15,
-        topic_focus="Technology",
-        is_active=True,
+        topic_focus="Technology"
     )
-    db_session.add(podcast)
-    await db_session.commit()
-    await db_session.refresh(podcast)
-    return podcast
 
 
 # Test 1: List episodes with default pagination

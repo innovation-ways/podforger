@@ -6,6 +6,7 @@ Tests user authentication, roles, and validation.
 
 import pytest
 from sqlalchemy.exc import IntegrityError
+from tests.utils.factories import TestDataFactory
 
 
 @pytest.mark.asyncio

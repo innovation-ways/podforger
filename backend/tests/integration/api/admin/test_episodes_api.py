@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.user import User
 from app.models.podcast import Podcast
 from app.models.episode import Episode
+from tests.utils.factories import TestDataFactory
 
 
 # ============================================================================
@@ -23,38 +24,35 @@ from app.models.episode import Episode
 @pytest.fixture
 async def test_podcast_for_episodes(session: AsyncSession, regular_user: User):
     """Create podcast for episode tests."""
-    podcast = Podcast(
+    factory = TestDataFactory()
+    podcast = await factory.create_podcast(
+        session,
+        user=regular_user,
         title="Test Podcast",
-        user_id=regular_user.user_id,
         description="Test",
         is_active=True,
     )
-    session.add(podcast)
-    await session.commit()
-    await session.refresh(podcast)
     return podcast
 
 
 @pytest.fixture
 async def test_episodes(session: AsyncSession, test_podcast_for_episodes: Podcast):
     """Create test episodes with different statuses."""
+    factory = TestDataFactory()
     episodes = []
     statuses = ["pending", "generating_content", "completed", "failed"]
 
     for i, status in enumerate(statuses):
-        episode = Episode(
-            podcast_id=test_podcast_for_episodes.podcast_id,
+        episode = await factory.create_episode(
+            session,
+            podcast=test_podcast_for_episodes,
             episode_number=i + 1,
             title=f"Episode {i+1}",
             description=f"Test episode {i+1}",
             status=status,
         )
-        session.add(episode)
         episodes.append(episode)
 
-    await session.commit()
-    for ep in episodes:
-        await session.refresh(ep)
     return episodes
 
 
@@ -296,16 +294,15 @@ async def test_retry_episode_not_failed(client_admin: AsyncClient, test_episodes
 @pytest.mark.asyncio
 async def test_delete_episode_success(client_admin: AsyncClient, session: AsyncSession, test_podcast_for_episodes: Podcast):
     """Test deleting episode."""
-    episode = Episode(
-        podcast_id=test_podcast_for_episodes.podcast_id,
+    factory = TestDataFactory()
+    episode = await factory.create_episode(
+        session,
+        podcast=test_podcast_for_episodes,
         episode_number=999,
         title="To Delete",
         description="Test",
         status="pending",
     )
-    session.add(episode)
-    await session.commit()
-    await session.refresh(episode)
 
     response = await client_admin.delete(f"/api/v1/admin/episodes/{episode.episode_id}")
     assert response.status_code == 204

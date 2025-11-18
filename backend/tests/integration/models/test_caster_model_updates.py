@@ -12,38 +12,36 @@ from app.models.caster_ref import CasterRef
 from app.models.podcast import Podcast
 from app.models.user import User
 from app.models.content_area import ContentArea
+from tests.utils.factories import TestDataFactory
 
 
 class TestCasterModelUpdates:
     """Test suite for Caster model DD-F004 updates"""
 
     @pytest.fixture
-    async def test_user(self, db_session: AsyncSession):
-        """Create a test user"""
-        user = User(
-            email="caster_test@example.com",
-            hashed_password="hashed",
-            first_name="Test",
-            last_name="User",
-            is_active=True
-        )
-        db_session.add(user)
-        await db_session.commit()
-        await db_session.refresh(user)
-        return user
+    async def factory(self):
+        """Create TestDataFactory instance"""
+        return TestDataFactory()
 
     @pytest.fixture
-    async def test_podcast(self, db_session: AsyncSession, test_user: User):
-        """Create a test podcast"""
-        podcast = Podcast(
-            user_id=test_user.user_id,
+    async def test_user(self, db_session: AsyncSession):
+        """Create a test user using factory"""
+        return await TestDataFactory.create_user(
+            db_session,
+            email="caster_test@example.com",
+            first_name="Test",
+            last_name="User"
+        )
+
+    @pytest.fixture
+    async def test_podcast(self, db_session: AsyncSession, test_user: User, factory: TestDataFactory):
+        """Create a test podcast using factory"""
+        return await factory.create_podcast(
+            db_session,
+            user=test_user,
             title="Test Podcast",
             language_code="en"
         )
-        db_session.add(podcast)
-        await db_session.commit()
-        await db_session.refresh(podcast)
-        return podcast
 
     @pytest.fixture
     async def test_content_area(self, db_session: AsyncSession):

@@ -7,6 +7,7 @@ Tests cover user podcast management operations for authenticated users.
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
+from tests.utils.factories import TestDataFactory
 
 
 class TestUserPodcastListing:
@@ -18,16 +19,16 @@ class TestUserPodcastListing:
         from app.services.user_podcast_service import UserPodcastService
         from app.models.podcast import Podcast
 
-        # Create 3 podcasts for the user
+        # Create 3 podcasts for the user using TestDataFactory
+        factory = TestDataFactory()
         for i in range(3):
-            podcast = Podcast(
-                user_id=test_user.user_id,
+            await factory.create_podcast(
+                session,
+                user=test_user,
                 title=f"Test Podcast {i+1}",
                 description=f"Description {i+1}",
                 is_active=True
             )
-            session.add(podcast)
-        await session.commit()
 
         service = UserPodcastService(session)
 

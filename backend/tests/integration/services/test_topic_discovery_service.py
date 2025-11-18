@@ -15,6 +15,7 @@ from app.models.episode import Episode
 from app.models.podcast import Podcast
 from app.models.classification import RSSArticleClassification
 from app.models.llm import LLMConfiguration
+from tests.utils.factories import TestDataFactory
 
 
 class TestTopicDiscoveryService:
@@ -59,17 +60,17 @@ class TestTopicDiscoveryService:
         - Prevents topic duplication across episodes
         """
         service = TopicDiscoveryService(db_session)
+        factory = TestDataFactory()
 
         # Create existing topic
-        existing = Topic(
-            podcast_id=sample_podcast.podcast_id,
+        existing = await factory.create_topic(
+            db_session,
+            podcast=sample_podcast,
             topic_title="Advances in AI Language Models",
             topic_description="Recent breakthroughs in LLM technology",
             topic_source="llm",
             status="active",
         )
-        db_session.add(existing)
-        await db_session.commit()
 
         # Test similar topic detection
         is_duplicate = await service.is_duplicate_topic(
@@ -88,17 +89,17 @@ class TestTopicDiscoveryService:
         🔴 RED: Test that dissimilar topics are NOT flagged as duplicates
         """
         service = TopicDiscoveryService(db_session)
+        factory = TestDataFactory()
 
         # Create existing topic
-        existing = Topic(
-            podcast_id=sample_podcast.podcast_id,
+        existing = await factory.create_topic(
+            db_session,
+            podcast=sample_podcast,
             topic_title="Advances in AI Language Models",
             topic_description="Recent breakthroughs in LLM technology",
             topic_source="llm",
             status="active",
         )
-        db_session.add(existing)
-        await db_session.commit()
 
         # Test dissimilar topic
         is_duplicate = await service.is_duplicate_topic(
@@ -122,29 +123,28 @@ class TestTopicDiscoveryService:
         - Manual topics automatically marked as higher priority
         """
         service = TopicDiscoveryService(db_session)
+        factory = TestDataFactory()
 
         # Create manual topic
-        manual_topic = Topic(
-            podcast_id=sample_podcast.podcast_id,
+        manual_topic = await factory.create_topic(
+            db_session,
+            podcast=sample_podcast,
             topic_title="Manual Topic",
             topic_description="User-provided topic",
             topic_source="manual",
             status="active",
         )
-        db_session.add(manual_topic)
 
         # Create LLM topics
         for i in range(3):
-            llm_topic = Topic(
-                podcast_id=sample_podcast.podcast_id,
+            await factory.create_topic(
+                db_session,
+                podcast=sample_podcast,
                 topic_title=f"LLM Topic {i}",
                 topic_description=f"LLM-generated topic {i}",
                 topic_source="llm",
                 status="active",
             )
-            db_session.add(llm_topic)
-
-        await db_session.commit()
 
         # Select topics for episode
         selected = await service.select_topics_for_episode(
@@ -192,10 +192,12 @@ class TestTopicDiscoveryService:
         - Only active, unused topics are selected
         """
         service = TopicDiscoveryService(db_session)
+        factory = TestDataFactory()
 
         # Create used topic
-        used_topic = Topic(
-            podcast_id=sample_podcast.podcast_id,
+        used_topic = await factory.create_topic(
+            db_session,
+            podcast=sample_podcast,
             topic_title="Used Topic",
             topic_description="Already used in previous episode",
             topic_source="llm",
@@ -203,30 +205,26 @@ class TestTopicDiscoveryService:
             used_in_episode_id=sample_episode.episode_id,
             status="used",
         )
-        db_session.add(used_topic)
 
         # Create new unused topic
-        unused_topic = Topic(
-            podcast_id=sample_podcast.podcast_id,
+        unused_topic = await factory.create_topic(
+            db_session,
+            podcast=sample_podcast,
             topic_title="Unused Topic",
             topic_description="Available for selection",
             topic_source="llm",
             is_used=False,
             status="active",
         )
-        db_session.add(unused_topic)
-
-        await db_session.commit()
 
         # Select topics for new episode
-        new_episode = Episode(
-            podcast_id=sample_podcast.podcast_id,
+        new_episode = await factory.create_episode(
+            db_session,
+            podcast=sample_podcast,
             episode_number=2,
             title="New Episode",
             status="pending",
         )
-        db_session.add(new_episode)
-        await db_session.commit()
 
         selected = await service.select_topics_for_episode(
             podcast_id=sample_podcast.podcast_id,
@@ -319,19 +317,18 @@ class TestTopicDiscoveryService:
         🔴 RED: Test that topic selection respects target_count parameter
         """
         service = TopicDiscoveryService(db_session)
+        factory = TestDataFactory()
 
         # Create 10 topics
         for i in range(10):
-            topic = Topic(
-                podcast_id=sample_podcast.podcast_id,
+            await factory.create_topic(
+                db_session,
+                podcast=sample_podcast,
                 topic_title=f"Topic {i}",
                 topic_description=f"Description {i}",
                 topic_source="llm",
                 status="active",
             )
-            db_session.add(topic)
-
-        await db_session.commit()
 
         # Request 3 topics
         selected = await service.select_topics_for_episode(
@@ -354,78 +351,58 @@ class TestTopicDiscoveryService:
         - Duplicate detection is podcast-scoped
         - Topic selection only returns podcast's topics
         """
-        from app.models.user import User
-        from app.auth.password import hash_password
+        factory = TestDataFactory()
 
-        # Create user
-        user = User(
-            email="test@example.com",
-            hashed_password=hash_password("Test123!"),
-            first_name="Test",
-            last_name="User",
-            is_active=True,
-            is_verified=True
-        )
-        db_session.add(user)
-        await db_session.flush()
+        # Create user and two podcasts
+        user = await factory.create_user(db_session, email="test@example.com")
 
-        # Create two podcasts
-        podcast1 = Podcast(
-            user_id=user.user_id,
+        podcast1 = await factory.create_podcast(
+            db_session,
+            user=user,
             title="Tech Podcast",
             description="Technology news",
-            language_code="en",
-            is_active=True,
         )
-        podcast2 = Podcast(
-            user_id=user.user_id,
+        podcast2 = await factory.create_podcast(
+            db_session,
+            user=user,
             title="Science Podcast",
             description="Science news",
-            language_code="en",
-            is_active=True,
         )
-        db_session.add_all([podcast1, podcast2])
-        await db_session.commit()
-        await db_session.refresh(podcast1)
-        await db_session.refresh(podcast2)
 
         service = TopicDiscoveryService(db_session)
 
         # Create topics for podcast1
         for i in range(3):
-            topic = Topic(
-                podcast_id=podcast1.podcast_id,
+            await factory.create_topic(
+                db_session,
+                podcast=podcast1,
                 topic_title=f"Podcast 1 Topic {i}",
                 topic_description=f"Description {i}",
                 topic_source="llm",
                 status="active",
                 is_used=False,
             )
-            db_session.add(topic)
 
         # Create topics for podcast2 with same titles
         for i in range(3):
-            topic = Topic(
-                podcast_id=podcast2.podcast_id,
+            await factory.create_topic(
+                db_session,
+                podcast=podcast2,
                 topic_title=f"Podcast 1 Topic {i}",  # Same title as podcast1
                 topic_description=f"Description {i}",
                 topic_source="llm",
                 status="active",
                 is_used=False,
             )
-            db_session.add(topic)
-
-        await db_session.commit()
 
         # Test: Select topics for podcast1
-        episode1 = Episode(
-            podcast_id=podcast1.podcast_id,
+        episode1 = await factory.create_episode(
+            db_session,
+            podcast=podcast1,
             episode_number=1,
             title="Episode 1",
             status="pending",
         )
-        db_session.add(episode1)
-        await db_session.commit()
 
         selected_p1 = await service.select_topics_for_episode(
             podcast_id=podcast1.podcast_id,
@@ -439,16 +416,15 @@ class TestTopicDiscoveryService:
             assert topic.podcast_id == podcast1.podcast_id
 
         # Add unique topic to podcast1
-        unique_topic = Topic(
-            podcast_id=podcast1.podcast_id,
+        unique_topic = await factory.create_topic(
+            db_session,
+            podcast=podcast1,
             topic_title="Unique to Podcast 1",
             topic_description="Only in podcast 1",
             topic_source="llm",
             status="active",
             is_used=False,
         )
-        db_session.add(unique_topic)
-        await db_session.commit()
 
         # This should be duplicate in podcast1
         is_dup_unique_p1 = await service.is_duplicate_topic(
@@ -474,6 +450,7 @@ class TestTopicDiscoveryService:
         Test that topics are selected in priority order: manual > llm > search.
         """
         service = TopicDiscoveryService(db_session)
+        factory = TestDataFactory()
 
         # Create topics with different sources
         topics_data = [
@@ -486,17 +463,15 @@ class TestTopicDiscoveryService:
         ]
 
         for title, source in topics_data:
-            topic = Topic(
-                podcast_id=sample_podcast.podcast_id,
+            await factory.create_topic(
+                db_session,
+                podcast=sample_podcast,
                 topic_title=title,
                 topic_description=f"{title} description",
                 topic_source=source,
                 status="active",
                 is_used=False,
             )
-            db_session.add(topic)
-
-        await db_session.commit()
 
         # Select 5 topics
         selected = await service.select_topics_for_episode(
@@ -519,31 +494,30 @@ class TestTopicDiscoveryService:
     ):
         """Test that archived topics are excluded from selection."""
         service = TopicDiscoveryService(db_session)
+        factory = TestDataFactory()
 
         # Create active topics
         for i in range(2):
-            topic = Topic(
-                podcast_id=sample_podcast.podcast_id,
+            await factory.create_topic(
+                db_session,
+                podcast=sample_podcast,
                 topic_title=f"Active Topic {i}",
                 topic_description=f"Description {i}",
                 topic_source="llm",
                 status="active",
                 is_used=False,
             )
-            db_session.add(topic)
 
         # Create archived topic
-        archived = Topic(
-            podcast_id=sample_podcast.podcast_id,
+        archived = await factory.create_topic(
+            db_session,
+            podcast=sample_podcast,
             topic_title="Archived Topic",
             topic_description="Old topic",
             topic_source="llm",
             status="archived",
             is_used=False,
         )
-        db_session.add(archived)
-
-        await db_session.commit()
 
         # Select topics
         selected = await service.select_topics_for_episode(
@@ -564,25 +538,22 @@ class TestTopicDiscoveryService:
     ):
         """Test fallback to cluster-derived topics when no LLM config available."""
         service = TopicDiscoveryService(db_session)
+        factory = TestDataFactory()
 
-        # Create articles without LLM config
-        from app.models.rss import RSSArticle
-
-        article = RSSArticle(
-            article_id=1,
-            source_id=1,
+        # Create article and classification
+        article = await factory.create_rss_article(
+            db_session,
             title="AI Technology Breakthrough",
             content="Detailed content about AI" * 50,
         )
-        classification = RSSArticleClassification(
-            article_id=1,
-            podcast_id=sample_podcast.podcast_id,
+        classification = await factory.create_classification(
+            db_session,
+            article=article,
+            podcast=sample_podcast,
             is_relevant=True,
             confidence_score=90,
             status="completed",
         )
-        db_session.add_all([article, classification])
-        await db_session.commit()
 
         # Mock LLM selector to return None
         with patch.object(service.llm_selector, "select_config", return_value=None):
@@ -601,24 +572,26 @@ class TestTopicDiscoveryService:
         self, db_session: AsyncSession, sample_podcast: Podcast
     ):
         """Test fallback when LLM call fails."""
-        from app.models.rss import RSSArticle
         from app.models.llm import LLMConfiguration
 
         service = TopicDiscoveryService(db_session)
+        factory = TestDataFactory()
 
-        article = RSSArticle(
-            article_id=1,
-            source_id=1,
+        article = await factory.create_rss_article(
+            db_session,
             title="Technology News",
             content="Content about technology",
         )
-        classification = RSSArticleClassification(
-            article_id=1,
-            podcast_id=sample_podcast.podcast_id,
+        classification = await factory.create_classification(
+            db_session,
+            article=article,
+            podcast=sample_podcast,
             is_relevant=True,
             confidence_score=85,
             status="completed",
         )
+
+        # Keep LLMConfiguration as manual creation (no factory method)
         llm_config = LLMConfiguration(
             llm_config_id=1,
             config_name="Test Config",
@@ -626,7 +599,8 @@ class TestTopicDiscoveryService:
             model_name="llama3.2",
             usage_context="topic_generation",
         )
-        db_session.add_all([article, classification, llm_config])
+        db_session.add(llm_config)
+        await db_session.flush()
         await db_session.commit()
 
         # Mock LLM client to raise exception
@@ -649,24 +623,26 @@ class TestTopicDiscoveryService:
         self, db_session: AsyncSession, sample_podcast: Podcast
     ):
         """Test Ollama client creation for topic generation."""
-        from app.models.rss import RSSArticle
         from app.models.llm import LLMConfiguration
 
         service = TopicDiscoveryService(db_session)
+        factory = TestDataFactory()
 
-        article = RSSArticle(
-            article_id=1,
-            source_id=1,
+        article = await factory.create_rss_article(
+            db_session,
             title="AI News",
             content="Content about AI",
         )
-        classification = RSSArticleClassification(
-            article_id=1,
-            podcast_id=sample_podcast.podcast_id,
+        classification = await factory.create_classification(
+            db_session,
+            article=article,
+            podcast=sample_podcast,
             is_relevant=True,
             confidence_score=90,
             status="completed",
         )
+
+        # Keep LLMConfiguration as manual creation (no factory method)
         llm_config = LLMConfiguration(
             llm_config_id=1,
             config_name="Ollama Config",
@@ -674,7 +650,8 @@ class TestTopicDiscoveryService:
             model_name="llama3.2",
             usage_context="topic_generation",
         )
-        db_session.add_all([article, classification, llm_config])
+        db_session.add(llm_config)
+        await db_session.flush()
         await db_session.commit()
 
         mock_llm_response = {
@@ -702,24 +679,26 @@ class TestTopicDiscoveryService:
         self, db_session: AsyncSession, sample_podcast: Podcast
     ):
         """Test OpenAI client creation for topic generation."""
-        from app.models.rss import RSSArticle
         from app.models.llm import LLMConfiguration
 
         service = TopicDiscoveryService(db_session)
+        factory = TestDataFactory()
 
-        article = RSSArticle(
-            article_id=1,
-            source_id=1,
+        article = await factory.create_rss_article(
+            db_session,
             title="Tech News",
             content="Content",
         )
-        classification = RSSArticleClassification(
-            article_id=1,
-            podcast_id=sample_podcast.podcast_id,
+        classification = await factory.create_classification(
+            db_session,
+            article=article,
+            podcast=sample_podcast,
             is_relevant=True,
             confidence_score=90,
             status="completed",
         )
+
+        # Keep LLMConfiguration as manual creation (no factory method)
         llm_config = LLMConfiguration(
             llm_config_id=1,
             config_name="OpenAI Config",
@@ -727,7 +706,8 @@ class TestTopicDiscoveryService:
             model_name="gpt-4o-mini",
             usage_context="topic_generation",
         )
-        db_session.add_all([article, classification, llm_config])
+        db_session.add(llm_config)
+        await db_session.flush()
         await db_session.commit()
 
         mock_llm_response = {
@@ -755,24 +735,26 @@ class TestTopicDiscoveryService:
         self, db_session: AsyncSession, sample_podcast: Podcast
     ):
         """Test Anthropic client creation for topic generation."""
-        from app.models.rss import RSSArticle
         from app.models.llm import LLMConfiguration
 
         service = TopicDiscoveryService(db_session)
+        factory = TestDataFactory()
 
-        article = RSSArticle(
-            article_id=1,
-            source_id=1,
+        article = await factory.create_rss_article(
+            db_session,
             title="Science Update",
             content="Scientific content",
         )
-        classification = RSSArticleClassification(
-            article_id=1,
-            podcast_id=sample_podcast.podcast_id,
+        classification = await factory.create_classification(
+            db_session,
+            article=article,
+            podcast=sample_podcast,
             is_relevant=True,
             confidence_score=95,
             status="completed",
         )
+
+        # Keep LLMConfiguration as manual creation (no factory method)
         llm_config = LLMConfiguration(
             llm_config_id=1,
             config_name="Anthropic Config",
@@ -780,7 +762,8 @@ class TestTopicDiscoveryService:
             model_name="claude-3-haiku",
             usage_context="topic_generation",
         )
-        db_session.add_all([article, classification, llm_config])
+        db_session.add(llm_config)
+        await db_session.flush()
         await db_session.commit()
 
         mock_llm_response = {
@@ -808,24 +791,26 @@ class TestTopicDiscoveryService:
         self, db_session: AsyncSession, sample_podcast: Podcast
     ):
         """Test error handling for unsupported LLM provider."""
-        from app.models.rss import RSSArticle
         from app.models.llm import LLMConfiguration
 
         service = TopicDiscoveryService(db_session)
+        factory = TestDataFactory()
 
-        article = RSSArticle(
-            article_id=1,
-            source_id=1,
+        article = await factory.create_rss_article(
+            db_session,
             title="News Article",
             content="Content",
         )
-        classification = RSSArticleClassification(
-            article_id=1,
-            podcast_id=sample_podcast.podcast_id,
+        classification = await factory.create_classification(
+            db_session,
+            article=article,
+            podcast=sample_podcast,
             is_relevant=True,
             confidence_score=85,
             status="completed",
         )
+
+        # Keep LLMConfiguration as manual creation (no factory method)
         llm_config = LLMConfiguration(
             llm_config_id=1,
             config_name="Unknown Config",
@@ -833,7 +818,8 @@ class TestTopicDiscoveryService:
             model_name="unknown-model",
             usage_context="topic_generation",
         )
-        db_session.add_all([article, classification, llm_config])
+        db_session.add(llm_config)
+        await db_session.flush()
         await db_session.commit()
 
         # Should handle error and fallback
@@ -851,24 +837,26 @@ class TestTopicDiscoveryService:
         self, db_session: AsyncSession, sample_podcast: Podcast
     ):
         """Test handling of invalid JSON response from LLM."""
-        from app.models.rss import RSSArticle
         from app.models.llm import LLMConfiguration
 
         service = TopicDiscoveryService(db_session)
+        factory = TestDataFactory()
 
-        article = RSSArticle(
-            article_id=1,
-            source_id=1,
+        article = await factory.create_rss_article(
+            db_session,
             title="Article Title",
             content="Article content",
         )
-        classification = RSSArticleClassification(
-            article_id=1,
-            podcast_id=sample_podcast.podcast_id,
+        classification = await factory.create_classification(
+            db_session,
+            article=article,
+            podcast=sample_podcast,
             is_relevant=True,
             confidence_score=90,
             status="completed",
         )
+
+        # Keep LLMConfiguration as manual creation (no factory method)
         llm_config = LLMConfiguration(
             llm_config_id=1,
             config_name="Test Config",
@@ -876,7 +864,8 @@ class TestTopicDiscoveryService:
             model_name="llama3.2",
             usage_context="topic_generation",
         )
-        db_session.add_all([article, classification, llm_config])
+        db_session.add(llm_config)
+        await db_session.flush()
         await db_session.commit()
 
         # Mock LLM to return invalid JSON
@@ -904,17 +893,17 @@ class TestTopicDiscoveryService:
     ):
         """Test case-insensitive duplicate detection."""
         service = TopicDiscoveryService(db_session)
+        factory = TestDataFactory()
 
         # Create existing topic
-        existing = Topic(
-            podcast_id=sample_podcast.podcast_id,
+        existing = await factory.create_topic(
+            db_session,
+            podcast=sample_podcast,
             topic_title="AI Machine Learning",
             topic_description="About AI and ML",
             topic_source="llm",
             status="active",
         )
-        db_session.add(existing)
-        await db_session.commit()
 
         # Test with different case
         is_duplicate = await service.is_duplicate_topic(
@@ -931,17 +920,17 @@ class TestTopicDiscoveryService:
     ):
         """Test duplicate detection removes punctuation."""
         service = TopicDiscoveryService(db_session)
+        factory = TestDataFactory()
 
         # Create existing topic
-        existing = Topic(
-            podcast_id=sample_podcast.podcast_id,
+        existing = await factory.create_topic(
+            db_session,
+            podcast=sample_podcast,
             topic_title="AI & Machine Learning",
             topic_description="About AI and ML",
             topic_source="llm",
             status="active",
         )
-        db_session.add(existing)
-        await db_session.commit()
 
         # Test with different punctuation
         is_duplicate = await service.is_duplicate_topic(
@@ -958,17 +947,17 @@ class TestTopicDiscoveryService:
     ):
         """Test duplicate detection handles singular/plural forms."""
         service = TopicDiscoveryService(db_session)
+        factory = TestDataFactory()
 
         # Create existing topic
-        existing = Topic(
-            podcast_id=sample_podcast.podcast_id,
+        existing = await factory.create_topic(
+            db_session,
+            podcast=sample_podcast,
             topic_title="Technology Trends",
             topic_description="Tech trends",
             topic_source="llm",
             status="active",
         )
-        db_session.add(existing)
-        await db_session.commit()
 
         # Test with singular form
         is_duplicate = await service.is_duplicate_topic(
@@ -984,30 +973,26 @@ class TestTopicDiscoveryService:
         self, db_session: AsyncSession, sample_podcast: Podcast
     ):
         """Test discovery doesn't exceed target count even with many articles."""
-        from app.models.rss import RSSArticle
-
         service = TopicDiscoveryService(db_session)
+        factory = TestDataFactory()
 
         # Create 10 articles
         articles = []
         for i in range(10):
-            article = RSSArticle(
-                article_id=i+1,
-                source_id=1,
+            article = await factory.create_rss_article(
+                db_session,
                 title=f"Article {i}",
                 content=f"Content about topic {i}",
             )
-            classification = RSSArticleClassification(
-                article_id=i+1,
-                podcast_id=sample_podcast.podcast_id,
+            classification = await factory.create_classification(
+                db_session,
+                article=article,
+                podcast=sample_podcast,
                 is_relevant=True,
                 confidence_score=85,
                 status="completed",
             )
-            db_session.add_all([article, classification])
             articles.append((article, classification))
-
-        await db_session.commit()
 
         # Request only 3 topics
         topics = await service.discover_topics(
@@ -1024,25 +1009,22 @@ class TestTopicDiscoveryService:
         self, db_session: AsyncSession, sample_podcast: Podcast
     ):
         """Test that source_article_count is correctly tracked."""
-        from app.models.rss import RSSArticle
-
         service = TopicDiscoveryService(db_session)
+        factory = TestDataFactory()
 
-        article = RSSArticle(
-            article_id=1,
-            source_id=1,
+        article = await factory.create_rss_article(
+            db_session,
             title="Multi-article Topic",
             content="Content",
         )
-        classification = RSSArticleClassification(
-            article_id=1,
-            podcast_id=sample_podcast.podcast_id,
+        classification = await factory.create_classification(
+            db_session,
+            article=article,
+            podcast=sample_podcast,
             is_relevant=True,
             confidence_score=90,
             status="completed",
         )
-        db_session.add_all([article, classification])
-        await db_session.commit()
 
         topics = await service.discover_topics(
             podcast_id=sample_podcast.podcast_id,
@@ -1058,25 +1040,22 @@ class TestTopicDiscoveryService:
         self, db_session: AsyncSession, sample_podcast: Podcast
     ):
         """Test that topics get default relevance score."""
-        from app.models.rss import RSSArticle
-
         service = TopicDiscoveryService(db_session)
+        factory = TestDataFactory()
 
-        article = RSSArticle(
-            article_id=1,
-            source_id=1,
+        article = await factory.create_rss_article(
+            db_session,
             title="Article",
             content="Content",
         )
-        classification = RSSArticleClassification(
-            article_id=1,
-            podcast_id=sample_podcast.podcast_id,
+        classification = await factory.create_classification(
+            db_session,
+            article=article,
+            podcast=sample_podcast,
             is_relevant=True,
             confidence_score=85,
             status="completed",
         )
-        db_session.add_all([article, classification])
-        await db_session.commit()
 
         topics = await service.discover_topics(
             podcast_id=sample_podcast.podcast_id,
@@ -1092,9 +1071,8 @@ class TestTopicDiscoveryService:
         self, db_session: AsyncSession
     ):
         """Test clustering groups similar articles together."""
-        from app.models.rss import RSSArticle
-
         service = TopicDiscoveryService(db_session)
+        factory = TestDataFactory()
 
         # Create articles with similar themes
         articles_data = [
@@ -1104,17 +1082,20 @@ class TestTopicDiscoveryService:
             ("Global Warming Update", "Climate content 2"),
         ]
 
+        # Create a podcast for classifications
+        podcast = await factory.create_podcast(db_session)
+
         articles = []
-        for i, (title, content) in enumerate(articles_data):
-            article = RSSArticle(
-                article_id=i+1,
-                source_id=1,
+        for title, content in articles_data:
+            article = await factory.create_rss_article(
+                db_session,
                 title=title,
                 content=content,
             )
-            classification = RSSArticleClassification(
-                article_id=i+1,
-                podcast_id=1,
+            classification = await factory.create_classification(
+                db_session,
+                article=article,
+                podcast=podcast,
                 is_relevant=True,
                 confidence_score=90,
                 status="completed",
@@ -1133,20 +1114,19 @@ class TestTopicDiscoveryService:
     ):
         """Test topic selection when fewer topics available than requested."""
         service = TopicDiscoveryService(db_session)
+        factory = TestDataFactory()
 
         # Create only 2 topics
         for i in range(2):
-            topic = Topic(
-                podcast_id=sample_podcast.podcast_id,
+            await factory.create_topic(
+                db_session,
+                podcast=sample_podcast,
                 topic_title=f"Topic {i}",
                 topic_description=f"Description {i}",
                 topic_source="llm",
                 status="active",
                 is_used=False,
             )
-            db_session.add(topic)
-
-        await db_session.commit()
 
         # Request 5 topics
         selected = await service.select_topics_for_episode(
@@ -1163,25 +1143,22 @@ class TestTopicDiscoveryService:
         self, db_session: AsyncSession, sample_podcast: Podcast
     ):
         """Test that Langfuse trace is created for topic discovery."""
-        from app.models.rss import RSSArticle
-
         service = TopicDiscoveryService(db_session)
+        factory = TestDataFactory()
 
-        article = RSSArticle(
-            article_id=1,
-            source_id=1,
+        article = await factory.create_rss_article(
+            db_session,
             title="Article",
             content="Content",
         )
-        classification = RSSArticleClassification(
-            article_id=1,
-            podcast_id=sample_podcast.podcast_id,
+        classification = await factory.create_classification(
+            db_session,
+            article=article,
+            podcast=sample_podcast,
             is_relevant=True,
             confidence_score=90,
             status="completed",
         )
-        db_session.add_all([article, classification])
-        await db_session.commit()
 
         # Mock langfuse_client
         with patch("app.services.topic_discovery_service.langfuse_client") as mock_langfuse:
@@ -1204,24 +1181,26 @@ class TestTopicDiscoveryService:
         self, db_session: AsyncSession, sample_podcast: Podcast
     ):
         """Test that topic title and description come from LLM when available."""
-        from app.models.rss import RSSArticle
         from app.models.llm import LLMConfiguration
 
         service = TopicDiscoveryService(db_session)
+        factory = TestDataFactory()
 
-        article = RSSArticle(
-            article_id=1,
-            source_id=1,
+        article = await factory.create_rss_article(
+            db_session,
             title="Tech Article",
             content="Technology content",
         )
-        classification = RSSArticleClassification(
-            article_id=1,
-            podcast_id=sample_podcast.podcast_id,
+        classification = await factory.create_classification(
+            db_session,
+            article=article,
+            podcast=sample_podcast,
             is_relevant=True,
             confidence_score=90,
             status="completed",
         )
+
+        # Keep LLMConfiguration as manual creation (no factory method)
         llm_config = LLMConfiguration(
             llm_config_id=1,
             config_name="Test Config",
@@ -1229,7 +1208,8 @@ class TestTopicDiscoveryService:
             model_name="llama3.2",
             usage_context="topic_generation",
         )
-        db_session.add_all([article, classification, llm_config])
+        db_session.add(llm_config)
+        await db_session.flush()
         await db_session.commit()
 
         custom_title = "AI Revolution in Technology"

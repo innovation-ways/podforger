@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
 from app.models.user import User
+from tests.utils.factories import TestDataFactory
 
 
 # ============================================================================
@@ -91,17 +92,16 @@ async def test_list_users_success(
 async def test_list_users_pagination(client_admin: AsyncClient, session: AsyncSession):
     """Test pagination with limit and page parameters."""
     # Create multiple users
+    factory = TestDataFactory()
     for i in range(5):
-        user = User(
+        await factory.create_user(
+            session,
             email=f"user{i}@example.com",
-            hashed_password="hashed",
             first_name=f"User{i}",
             last_name="Test",
             is_active=True,
             is_verified=True,
         )
-        session.add(user)
-    await session.commit()
 
     # Test page 1 with limit 3
     response = await client_admin.get("/api/v1/admin/users?page=1&limit=3")
@@ -141,16 +141,15 @@ async def test_list_users_sorting(client_admin: AsyncClient):
 async def test_list_users_search(client_admin: AsyncClient, session: AsyncSession):
     """Test search query filters users."""
     # Create user with unique email
-    unique_user = User(
+    factory = TestDataFactory()
+    unique_user = await factory.create_user(
+        session,
         email="uniquesearch@example.com",
-        hashed_password="hashed",
         first_name="Unique",
         last_name="Search",
         is_active=True,
         is_verified=True,
     )
-    session.add(unique_user)
-    await session.commit()
 
     # Search for unique email
     response = await client_admin.get("/api/v1/admin/users?q=uniquesearch")
@@ -166,16 +165,15 @@ async def test_list_users_search(client_admin: AsyncClient, session: AsyncSessio
 async def test_list_users_filter_by_status(client_admin: AsyncClient, session: AsyncSession):
     """Test filtering by active status."""
     # Create inactive user
-    inactive = User(
+    factory = TestDataFactory()
+    inactive = await factory.create_user(
+        session,
         email="inactive@example.com",
-        hashed_password="hashed",
         first_name="Inactive",
         last_name="User",
         is_active=False,
         is_verified=True,
     )
-    session.add(inactive)
-    await session.commit()
 
     # Filter for active users
     response = await client_admin.get("/api/v1/admin/users?status=true")
@@ -309,17 +307,15 @@ async def test_update_user_not_found(client_admin: AsyncClient):
 async def test_delete_user_success(client_admin: AsyncClient, session: AsyncSession):
     """Test deleting user returns 204."""
     # Create user to delete
-    user = User(
+    factory = TestDataFactory()
+    user = await factory.create_user(
+        session,
         email="todelete@example.com",
-        hashed_password="hashed",
         first_name="Delete",
         last_name="Me",
         is_active=True,
         is_verified=True,
     )
-    session.add(user)
-    await session.commit()
-    await session.refresh(user)
 
     user_id = user.user_id
 
@@ -356,22 +352,18 @@ async def test_delete_user_cannot_delete_self(client_admin: AsyncClient, admin_u
 async def test_bulk_delete_users(client_admin: AsyncClient, session: AsyncSession):
     """Test bulk delete removes multiple users."""
     # Create users to delete
+    factory = TestDataFactory()
     users = []
     for i in range(3):
-        user = User(
+        user = await factory.create_user(
+            session,
             email=f"bulkdelete{i}@example.com",
-            hashed_password="hashed",
             first_name=f"Bulk{i}",
             last_name="Delete",
             is_active=True,
             is_verified=True,
         )
-        session.add(user)
         users.append(user)
-    await session.commit()
-
-    for user in users:
-        await session.refresh(user)
 
     user_ids = [user.user_id for user in users]
 
@@ -385,17 +377,15 @@ async def test_bulk_delete_users(client_admin: AsyncClient, session: AsyncSessio
 async def test_bulk_delete_excludes_self(client_admin: AsyncClient, session: AsyncSession, admin_user: User):
     """Test bulk delete excludes admin's own ID."""
     # Create user to delete
-    user = User(
+    factory = TestDataFactory()
+    user = await factory.create_user(
+        session,
         email="bulktest@example.com",
-        hashed_password="hashed",
         first_name="Bulk",
         last_name="Test",
         is_active=True,
         is_verified=True,
     )
-    session.add(user)
-    await session.commit()
-    await session.refresh(user)
 
     # Try to delete both admin and another user
     response = await client_admin.delete(f"/api/v1/admin/users?ids={admin_user.user_id}&ids={user.user_id}")
@@ -409,22 +399,18 @@ async def test_bulk_delete_excludes_self(client_admin: AsyncClient, session: Asy
 async def test_bulk_update_users(client_admin: AsyncClient, session: AsyncSession):
     """Test bulk update modifies multiple users."""
     # Create users to update
+    factory = TestDataFactory()
     users = []
     for i in range(3):
-        user = User(
+        user = await factory.create_user(
+            session,
             email=f"bulkupdate{i}@example.com",
-            hashed_password="hashed",
             first_name=f"Bulk{i}",
             last_name="Update",
             is_active=True,
             is_verified=True,
         )
-        session.add(user)
         users.append(user)
-    await session.commit()
-
-    for user in users:
-        await session.refresh(user)
 
     user_ids = [user.user_id for user in users]
 

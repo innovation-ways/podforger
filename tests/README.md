@@ -249,10 +249,30 @@ But for most cases, **just use `make` commands** - they're simpler!
 
 ## 📚 Additional Resources
 
+- **Test Configuration**: `tests/TEST_CONFIGURATION.md` - How test config is isolated from dev
 - **Testing Strategy**: `docs/TESTING_STRATEGY.md`
 - **Testing Guide**: `docs/testing-guide.md`
 - **Database Model**: `docs/db_datamodel.md`
 - **All Commands**: Run `make help`
+
+### Configuration Isolation
+
+PodForger uses **completely separate configurations** for development and testing:
+
+- **Test DB**: `localhost:5433` (port 5433) - `podforger_test` database
+- **Dev DB**: `localhost:5432` (port 5432) - `podforger` database
+
+**Test configuration** is centralized in:
+- `tests/config/settings.py` - Test settings
+- `.env.test` - Test environment variables (optional)
+
+**Development configuration** remains in:
+- `backend/app/core/config.py` - App settings
+- `.env.dev` - Development environment variables
+
+This ensures **zero risk** of tests modifying development data.
+
+**For details**, see [`tests/TEST_CONFIGURATION.md`](TEST_CONFIGURATION.md)
 
 ---
 

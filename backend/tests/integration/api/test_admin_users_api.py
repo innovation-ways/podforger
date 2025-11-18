@@ -20,6 +20,7 @@ from app.models.user import User
 from app.models.podcast import Podcast
 from app.models.associations import UserPodcast
 from datetime import datetime, timedelta
+from tests.utils.factories import TestDataFactory
 
 
 class TestAdminUsersListEndpoint:
