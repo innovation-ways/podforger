@@ -7,6 +7,7 @@ export const AUTH_ENDPOINTS = {
   FORGOT_PASSWORD: '/auth/forgot-password',
   REQUEST_VERIFY: '/auth/request-verify-token',
   VERIFY: '/auth/verify',
+  RESEND_VERIFICATION: '/auth/resend-verification', // Resend verification email
 } as const;
 
 export const USER_ENDPOINTS = {
@@ -18,6 +19,9 @@ export const USER_ENDPOINTS = {
   PREFERENCES: '/users/me/preferences', // Get/Update user preferences (GET/PATCH/PUT)
   AVATAR: '/users/me/avatar', // Upload/Get/Delete avatar (POST/GET/DELETE)
   AVATAR_INFO: '/users/me/avatar/info', // Get avatar metadata
+  CHANGE_EMAIL: '/users/me/change-email', // Request email change
+  VERIFY_EMAIL_CHANGE: (token: string) => `/users/email-change/verify/${token}`, // Verify new email
+  CANCEL_EMAIL_CHANGE: (token: string) => `/users/email-change/cancel/${token}`, // Cancel email change
 } as const;
 
 export const PODCAST_ENDPOINTS = {

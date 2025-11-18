@@ -3,18 +3,19 @@ Admin API endpoints for User management.
 React-Admin CRUD interface for user accounts.
 """
 
-from typing import Optional, List
+from datetime import UTC, datetime
+
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func, or_
-from sqlalchemy.orm import selectinload
 
-from app.core.database import get_db
-from app.models.user import User
-from app.models.podcast import Podcast
 from app.auth.permissions import require_admin
-from app.schemas.admin_user import AdminUserSummary, AdminUserCreate, AdminUserUpdate
+from app.core.database import get_db
+from app.models.email_verification_event import EmailVerificationEvent
+from app.models.podcast import Podcast
+from app.models.user import User
+from app.schemas.admin_user import AdminUserSummary
 
 logger = structlog.get_logger()
 
@@ -32,9 +33,9 @@ async def list_users(
     limit: int = Query(10, ge=1, le=100),
     sort_field: str = Query("created_date", alias="sortField"),
     sort_order: str = Query("DESC", alias="sortOrder"),
-    q: Optional[str] = Query(None, description="Search query"),
-    role: Optional[str] = Query(None),
-    is_active: Optional[bool] = Query(None, alias="status"),
+    q: str | None = Query(None, description="Search query"),
+    role: str | None = Query(None),
+    is_active: bool | None = Query(None, alias="status"),
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
 ):
@@ -294,7 +295,7 @@ async def delete_user(
 
 @router.delete("", response_model=dict)
 async def delete_many_users(
-    ids: List[int] = Query(..., description="User IDs to delete"),
+    ids: list[int] = Query(..., description="User IDs to delete"),
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
 ):
@@ -330,12 +331,15 @@ async def delete_many_users(
 
 @router.put("", response_model=dict)
 async def update_many_users(
-    ids: List[int] = Query(..., description="User IDs to update"),
-    data: dict = {},
+    ids: list[int] = Query(..., description="User IDs to update"),
+    data: dict | None = None,
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
 ):
     """Update multiple users (bulk update)."""
+    if data is None:
+        data = {}
+
     # Get users to update
     result = await session.execute(
         select(User).where(User.id.in_(ids))
@@ -365,3 +369,73 @@ async def update_many_users(
     )
 
     return {"updated_count": updated_count}
+
+
+@router.post("/{user_id}/verify")
+async def verify_user(
+    user_id: int,
+    session: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """
+    Manually verify a user's email address (admin only).
+
+    Args:
+        user_id: ID of user to verify
+        session: Database session
+        admin: Current admin user
+
+    Returns:
+        Success message
+
+    Raises:
+        HTTPException: If user not found
+    """
+    # Find the user (note: use User.id instead of User.user_id for consistency)
+    result = await session.execute(
+        select(User).where(User.id == user_id)
+    )
+    user = result.scalar_one_or_none()
+
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"User {user_id} not found"
+        )
+
+    # Check if already verified
+    if user.is_verified:
+        return {
+            "message": "User is already verified",
+            "email": user.email,
+        }
+
+    # Set user as verified
+    user.is_verified = True
+    user.updated_date = datetime.now(UTC)
+
+    # Log email verification event
+    verification_event = EmailVerificationEvent(
+        user_id=user.id,
+        email_address=user.email,
+        event_type="admin_manual_verification",
+        event_status="success",
+        source_ip=None,  # Admin action, no IP needed
+        user_agent=f"Admin: {admin.email}",  # Track which admin performed the action
+    )
+    session.add(verification_event)
+
+    await session.commit()
+
+    logger.info(
+        "admin_user_manually_verified",
+        user_id=user.id,
+        user_email=user.email,
+        admin_id=admin.id,
+        admin_email=admin.email,
+    )
+
+    return {
+        "message": "User verified successfully",
+        "email": user.email,
+    }

@@ -29,6 +29,34 @@ async def get_current_user(user: User = Depends(current_active_user)) -> User:
     return user
 
 
+async def require_verified_email(
+    user: User = Depends(get_current_user)
+) -> User:
+    """
+    Require verified email to access endpoint.
+
+    Args:
+        user: Current authenticated user
+
+    Returns:
+        User object if email is verified
+
+    Raises:
+        HTTPException: If user's email is not verified
+    """
+    if not user.is_verified:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "error": "email_not_verified",
+                "message": "Please verify your email address before creating content",
+                "action": "resend_verification",
+                "user_email": user.email,
+            }
+        )
+    return user
+
+
 def require_role(allowed_roles: list[str]) -> Callable:
     """
     Dependency factory for role-based access control.

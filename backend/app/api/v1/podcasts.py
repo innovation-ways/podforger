@@ -9,7 +9,7 @@ import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.dependencies import get_current_user
+from app.api.dependencies import get_current_user, require_verified_email
 from app.core.database import get_db
 from app.models.user import User
 from app.schemas.podcast import (
@@ -115,7 +115,7 @@ async def get_podcast_with_access_check(
 async def create_podcast(
     podcast_data: PodcastCreate,
     session: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_verified_email),
 ) -> PodcastResponse:
     """Create podcast with current user as owner."""
     logger.info("api_create_podcast", user_id=current_user.user_id, title=podcast_data.title)

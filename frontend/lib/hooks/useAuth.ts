@@ -171,3 +171,14 @@ export function useUpdateUser() {
     },
   });
 }
+
+// Resend verification email mutation
+export function useResendVerificationEmail() {
+  return useMutation({
+    mutationFn: async () => {
+      return apiClient<{ message: string }>(AUTH_ENDPOINTS.RESEND_VERIFICATION, {
+        method: 'POST',
+      });
+    },
+  });
+}
