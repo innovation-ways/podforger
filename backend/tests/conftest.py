@@ -5,17 +5,25 @@ Provides database setup/teardown and common test fixtures.
 """
 
 import os
+import sys
 import asyncio
 from collections.abc import AsyncGenerator
+from pathlib import Path
 import pytest
 import pytest_asyncio
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 from sqlalchemy.pool import NullPool
 
-# Test database URL
-# Uses the postgres-test Docker container on port 5433
-# Password is 'test' as defined in docker-compose.dev.yml
-TEST_DATABASE_URL = "postgresql+asyncpg://podforger:test@localhost:5433/podforger_test"
+# Add tests directory to Python path for test configuration
+tests_dir = Path(__file__).parent.parent.parent / "tests"
+if str(tests_dir) not in sys.path:
+    sys.path.insert(0, str(tests_dir))
+
+# Import centralized test configuration
+from config.settings import get_database_url
+
+# Get test database URL from centralized config
+TEST_DATABASE_URL = get_database_url()
 
 # CRITICAL: Set test database URL BEFORE importing any app code
 # This prevents Settings from loading the main database URL from .env
