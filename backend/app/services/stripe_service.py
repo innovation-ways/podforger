@@ -1,0 +1,468 @@
+"""
+Stripe API service wrapper.
+
+Handles all direct interactions with the Stripe API including:
+- Customer management
+- Subscription creation/cancellation
+- Payment method attachment
+- Invoice creation and payment
+- Webhook signature verification
+- Customer Portal session creation
+"""
+
+from typing import Optional
+from uuid import UUID
+import logging
+
+import stripe
+from stripe import Customer, Subscription, PaymentMethod, Invoice, Event
+from stripe.billing_portal import Session as PortalSession
+
+from app.core.config import settings
+
+logger = logging.getLogger(__name__)
+
+
+class StripeService:
+    """
+    Service for Stripe API operations.
+
+    Wrapper around stripe-python SDK with error handling and logging.
+    Initializes Stripe API key on instantiation.
+    """
+
+    def __init__(self, api_key: Optional[str] = None):
+        """
+        Initialize Stripe service with API key.
+
+        Args:
+            api_key: Stripe secret key (defaults to settings.STRIPE_SECRET_KEY)
+        """
+        self.api_key = api_key or settings.STRIPE_SECRET_KEY
+        if self.api_key:
+            stripe.api_key = self.api_key
+        else:
+            logger.warning("Stripe API key not configured")
+
+    async def get_or_create_customer(
+        self,
+        email: str,
+        name: str,
+        user_id: UUID,
+        stripe_customer_id: Optional[str] = None,
+    ) -> Customer:
+        """
+        Get existing Stripe customer or create new one.
+
+        Args:
+            email: User email address
+            name: User full name
+            user_id: Internal user ID (stored in metadata)
+            stripe_customer_id: Existing Stripe customer ID (if known)
+
+        Returns:
+            Stripe Customer object
+
+        Raises:
+            stripe.error.StripeError: On Stripe API errors
+        """
+        try:
+            if stripe_customer_id:
+                # Retrieve existing customer
+                logger.info(f"Retrieving Stripe customer: {stripe_customer_id}")
+                return Customer.retrieve(stripe_customer_id)
+
+            # Create new customer
+            logger.info(f"Creating Stripe customer for user {user_id}")
+            customer = Customer.create(
+                email=email,
+                name=name,
+                metadata={"user_id": str(user_id)},
+            )
+            logger.info(f"Created Stripe customer: {customer.id}")
+            return customer
+
+        except stripe.error.StripeError as e:
+            logger.error(f"Stripe customer error: {e}")
+            raise
+
+    async def create_subscription(
+        self,
+        customer_id: str,
+        price_id: str,
+        payment_method_id: str,
+    ) -> Subscription:
+        """
+        Create Stripe subscription with immediate payment.
+
+        Args:
+            customer_id: Stripe customer ID
+            price_id: Stripe price ID for subscription
+            payment_method_id: Stripe payment method ID
+
+        Returns:
+            Stripe Subscription object
+
+        Raises:
+            stripe.error.CardError: On payment failures
+            stripe.error.StripeError: On other Stripe errors
+        """
+        try:
+            logger.info(f"Creating subscription for customer {customer_id}")
+
+            # Attach payment method to customer
+            PaymentMethod.attach(
+                payment_method_id,
+                customer=customer_id,
+            )
+
+            # Set as default payment method
+            Customer.modify(
+                customer_id,
+                invoice_settings={"default_payment_method": payment_method_id},
+            )
+
+            # Create subscription
+            subscription = Subscription.create(
+                customer=customer_id,
+                items=[{"price": price_id}],
+                default_payment_method=payment_method_id,
+                expand=["latest_invoice.payment_intent"],
+            )
+
+            logger.info(f"Created subscription: {subscription.id}")
+            return subscription
+
+        except stripe.error.CardError as e:
+            logger.error(f"Card payment error: {e.user_message}")
+            raise
+        except stripe.error.StripeError as e:
+            logger.error(f"Stripe subscription error: {e}")
+            raise
+
+    async def cancel_subscription(
+        self,
+        subscription_id: str,
+        at_period_end: bool = True,
+    ) -> Subscription:
+        """
+        Cancel Stripe subscription.
+
+        Args:
+            subscription_id: Stripe subscription ID
+            at_period_end: If True, cancel at period end; if False, cancel immediately
+
+        Returns:
+            Updated Stripe Subscription object
+
+        Raises:
+            stripe.error.StripeError: On Stripe API errors
+        """
+        try:
+            logger.info(f"Canceling subscription {subscription_id} (at_period_end={at_period_end})")
+
+            if at_period_end:
+                subscription = Subscription.modify(
+                    subscription_id,
+                    cancel_at_period_end=True,
+                )
+            else:
+                subscription = Subscription.delete(subscription_id)
+
+            logger.info(f"Canceled subscription: {subscription_id}")
+            return subscription
+
+        except stripe.error.StripeError as e:
+            logger.error(f"Stripe cancel subscription error: {e}")
+            raise
+
+    async def reactivate_subscription(
+        self,
+        subscription_id: str,
+    ) -> Subscription:
+        """
+        Reactivate canceled subscription (undo cancel_at_period_end).
+
+        Args:
+            subscription_id: Stripe subscription ID
+
+        Returns:
+            Updated Stripe Subscription object
+
+        Raises:
+            stripe.error.StripeError: On Stripe API errors
+        """
+        try:
+            logger.info(f"Reactivating subscription {subscription_id}")
+
+            subscription = Subscription.modify(
+                subscription_id,
+                cancel_at_period_end=False,
+            )
+
+            logger.info(f"Reactivated subscription: {subscription_id}")
+            return subscription
+
+        except stripe.error.StripeError as e:
+            logger.error(f"Stripe reactivate subscription error: {e}")
+            raise
+
+    async def attach_payment_method(
+        self,
+        payment_method_id: str,
+        customer_id: str,
+    ) -> PaymentMethod:
+        """
+        Attach payment method to customer.
+
+        Args:
+            payment_method_id: Stripe payment method ID
+            customer_id: Stripe customer ID
+
+        Returns:
+            Stripe PaymentMethod object
+
+        Raises:
+            stripe.error.StripeError: On Stripe API errors
+        """
+        try:
+            logger.info(f"Attaching payment method {payment_method_id} to customer {customer_id}")
+
+            payment_method = PaymentMethod.attach(
+                payment_method_id,
+                customer=customer_id,
+            )
+
+            logger.info(f"Attached payment method: {payment_method_id}")
+            return payment_method
+
+        except stripe.error.StripeError as e:
+            logger.error(f"Stripe attach payment method error: {e}")
+            raise
+
+    async def detach_payment_method(
+        self,
+        payment_method_id: str,
+    ) -> PaymentMethod:
+        """
+        Detach payment method from customer.
+
+        Args:
+            payment_method_id: Stripe payment method ID
+
+        Returns:
+            Stripe PaymentMethod object
+
+        Raises:
+            stripe.error.StripeError: On Stripe API errors
+        """
+        try:
+            logger.info(f"Detaching payment method {payment_method_id}")
+
+            payment_method = PaymentMethod.detach(payment_method_id)
+
+            logger.info(f"Detached payment method: {payment_method_id}")
+            return payment_method
+
+        except stripe.error.StripeError as e:
+            logger.error(f"Stripe detach payment method error: {e}")
+            raise
+
+    async def set_default_payment_method(
+        self,
+        customer_id: str,
+        payment_method_id: str,
+    ) -> Customer:
+        """
+        Set default payment method for customer.
+
+        Args:
+            customer_id: Stripe customer ID
+            payment_method_id: Stripe payment method ID
+
+        Returns:
+            Updated Stripe Customer object
+
+        Raises:
+            stripe.error.StripeError: On Stripe API errors
+        """
+        try:
+            logger.info(f"Setting default payment method {payment_method_id} for customer {customer_id}")
+
+            customer = Customer.modify(
+                customer_id,
+                invoice_settings={"default_payment_method": payment_method_id},
+            )
+
+            logger.info(f"Set default payment method: {payment_method_id}")
+            return customer
+
+        except stripe.error.StripeError as e:
+            logger.error(f"Stripe set default payment method error: {e}")
+            raise
+
+    async def create_invoice_item_and_pay(
+        self,
+        customer_id: str,
+        description: str,
+        amount_cents: int,
+        payment_method_id: str,
+    ) -> Invoice:
+        """
+        Create invoice item, finalize invoice, and charge payment method.
+
+        Used for a la carte minute purchases.
+
+        Args:
+            customer_id: Stripe customer ID
+            description: Item description
+            amount_cents: Amount in cents
+            payment_method_id: Stripe payment method ID
+
+        Returns:
+            Paid Stripe Invoice object
+
+        Raises:
+            stripe.error.CardError: On payment failures
+            stripe.error.StripeError: On other Stripe errors
+        """
+        try:
+            logger.info(f"Creating invoice for customer {customer_id}: {description} (${amount_cents/100:.2f})")
+
+            # Create invoice item
+            stripe.InvoiceItem.create(
+                customer=customer_id,
+                amount=amount_cents,
+                currency="usd",
+                description=description,
+            )
+
+            # Create and finalize invoice
+            invoice = Invoice.create(
+                customer=customer_id,
+                auto_advance=True,  # Automatically finalize
+            )
+
+            # Pay invoice immediately
+            invoice = Invoice.pay(
+                invoice.id,
+                payment_method=payment_method_id,
+            )
+
+            logger.info(f"Paid invoice: {invoice.id}")
+            return invoice
+
+        except stripe.error.CardError as e:
+            logger.error(f"Card payment error: {e.user_message}")
+            raise
+        except stripe.error.StripeError as e:
+            logger.error(f"Stripe invoice error: {e}")
+            raise
+
+    async def create_portal_session(
+        self,
+        customer_id: str,
+        return_url: str,
+    ) -> PortalSession:
+        """
+        Create Stripe Customer Portal session.
+
+        Allows customer to manage billing, payment methods, and subscriptions.
+
+        Args:
+            customer_id: Stripe customer ID
+            return_url: URL to redirect after portal session
+
+        Returns:
+            Stripe PortalSession object
+
+        Raises:
+            stripe.error.StripeError: On Stripe API errors
+        """
+        try:
+            logger.info(f"Creating portal session for customer {customer_id}")
+
+            session = PortalSession.create(
+                customer=customer_id,
+                return_url=return_url,
+            )
+
+            logger.info(f"Created portal session: {session.id}")
+            return session
+
+        except stripe.error.StripeError as e:
+            logger.error(f"Stripe portal session error: {e}")
+            raise
+
+    def verify_webhook_signature(
+        self,
+        payload: bytes,
+        signature: str,
+        secret: str,
+    ) -> Event:
+        """
+        Verify Stripe webhook signature and construct event.
+
+        CRITICAL: Always verify signatures to prevent spoofed webhooks.
+
+        Args:
+            payload: Raw request body
+            signature: Stripe-Signature header value
+            secret: Webhook signing secret
+
+        Returns:
+            Verified Stripe Event object
+
+        Raises:
+            ValueError: On invalid payload
+            stripe.error.SignatureVerificationError: On signature verification failure
+        """
+        try:
+            event = stripe.Webhook.construct_event(
+                payload, signature, secret
+            )
+            logger.info(f"Verified webhook event: {event.type} ({event.id})")
+            return event
+
+        except ValueError as e:
+            logger.error(f"Invalid webhook payload: {e}")
+            raise
+        except stripe.error.SignatureVerificationError as e:
+            logger.error(f"Invalid webhook signature: {e}")
+            raise
+
+    async def create_refund(
+        self,
+        charge_id: str,
+        amount_cents: int,
+        reason: str = "requested_by_customer",
+    ) -> stripe.Refund:
+        """
+        Create refund for charge.
+
+        Args:
+            charge_id: Stripe charge ID
+            amount_cents: Refund amount in cents
+            reason: Refund reason
+
+        Returns:
+            Stripe Refund object
+
+        Raises:
+            stripe.error.StripeError: On Stripe API errors
+        """
+        try:
+            logger.info(f"Creating refund for charge {charge_id}: ${amount_cents/100:.2f}")
+
+            refund = stripe.Refund.create(
+                charge=charge_id,
+                amount=amount_cents,
+                reason=reason,
+            )
+
+            logger.info(f"Created refund: {refund.id}")
+            return refund
+
+        except stripe.error.StripeError as e:
+            logger.error(f"Stripe refund error: {e}")
+            raise
