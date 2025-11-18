@@ -189,11 +189,24 @@ async def check_episode_quota(
         Quota check result dict
 
     Raises:
-        HTTPException: If quota exceeded
+        HTTPException: If quota exceeded or single episode limit violated
     """
     tier_service = TierService(db)
     quota_service = QuotaService(db, tier_service)
 
+    # Check single episode limit FIRST (prevents concurrent generation bypass)
+    single_episode_check = await quota_service.check_single_episode_limit(user_id)
+    if not single_episode_check["allowed"]:
+        raise HTTPException(
+            status_code=429,  # 429 Too Many Requests for rate limiting
+            detail={
+                "error": "SINGLE_EPISODE_LIMIT",
+                "message": single_episode_check["reason"],
+                "processing_count": single_episode_check["processing_count"],
+            }
+        )
+
+    # Check quota
     quota_check = await quota_service.can_generate_episode(
         user_id=user_id,
         requested_duration_minutes=requested_duration_minutes
@@ -201,7 +214,7 @@ async def check_episode_quota(
 
     if not quota_check["allowed"]:
         raise HTTPException(
-            status_code=403,
+            status_code=402,  # 402 Payment Required for quota issues
             detail={
                 "error": "QUOTA_EXCEEDED",
                 "message": quota_check["reason"],

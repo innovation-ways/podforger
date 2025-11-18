@@ -264,16 +264,25 @@ class WebhookService:
             paid_at=datetime.fromtimestamp(stripe_invoice.status_transitions.paid_at) if hasattr(stripe_invoice.status_transitions, 'paid_at') else datetime.utcnow(),
         )
 
-        # Grant monthly quota if Pro subscription
-        if subscription.tier == "pro":
-            plan = subscription.plan
-            if plan:
-                await self.subscription_service.grant_monthly_quota(
-                    db=db,
+        # F049: Grant monthly quota using UsageService
+        if subscription.tier in ["pro", "creator"]:
+            # Use UsageService for F049 quota tracking
+            from app.services.tier_service import TierService
+            from app.services.usage_service import UsageService
+
+            tier_service = TierService(db)
+            usage_service = UsageService(db, tier_service)
+
+            try:
+                await usage_service.grant_monthly_quota(
                     user_id=subscription.user_id,
-                    minutes=plan.monthly_minutes,
-                    description=f"Pro tier monthly quota ({plan.monthly_minutes} minutes)",
+                    tier_name=subscription.tier,
+                    description=f"{subscription.tier.capitalize()} tier monthly quota grant"
                 )
+                logger.info(f"F049: Granted monthly quota for user {subscription.user_id}, tier {subscription.tier}")
+            except Exception as e:
+                logger.error(f"F049: Error granting monthly quota: {e}", exc_info=True)
+                # Don't fail the webhook if quota grant fails
 
         await db.commit()
         logger.info(f"Processed payment succeeded: {stripe_invoice.id}")

@@ -6,6 +6,9 @@ import { VerificationBanner } from '@/components/auth/VerificationBanner';
 import { VerificationRequiredModal } from '@/components/auth/VerificationRequiredModal';
 import { UpgradeBanner } from '@/components/tier/UpgradeBanner';
 import { UpgradeModal } from '@/components/tier/UpgradeModal';
+import { QuotaWarningBanner } from '@/components/quota/QuotaWarningBanner';
+import { QuotaExhaustedModal } from '@/components/quota/QuotaExhaustedModal';
+import { PurchaseMinutesModal } from '@/components/quota/PurchaseMinutesModal';
 
 export default function DashboardLayout({
   children,
@@ -36,6 +39,7 @@ export default function DashboardLayout({
           <div className="container mx-auto p-4">
             <VerificationBanner />
             <UpgradeBanner />
+            <QuotaWarningBanner />
             {children}
           </div>
         </main>
@@ -47,6 +51,8 @@ export default function DashboardLayout({
         userEmail={userEmail}
       />
       <UpgradeModal />
+      <QuotaExhaustedModal />
+      <PurchaseMinutesModal />
     </ProtectedRoute>
   );
 }
