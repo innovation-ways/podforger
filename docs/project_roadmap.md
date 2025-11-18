@@ -2,10 +2,49 @@
 
 **Purpose**: Master planning document tracking all features, milestones, and implementation progress
 
-**Last Updated**: 2025-11-16
+**Last Updated**: 2025-11-18
 **Status**: Active Implementation Phase - Near MVP
 **Current Phase**: Phase 2 - Frontend & Admin UI (95% Complete - API Integration Done)
 **Recent Milestone**: Phase 1: 95% Complete (39/40 tasks) + Phase 2: 95% Complete (28/30 tasks) - **TTS fully functional, generating complete MP3 episodes**
+
+---
+
+## 🚀 Critical Launch Planning
+
+**NEW**: Launch planning documents created to organize path to revenue-generating launch.
+
+### Launch Documents
+
+| Document | Purpose | Status |
+|----------|---------|--------|
+| **[LAUNCH_CRITICAL_PATH.md](LAUNCH_CRITICAL_PATH.md)** | **10 must-have features** for paid launch with dependency visualization | ✅ Active |
+| **[FEATURES_ROADMAP.md](FEATURES_ROADMAP.md)** | **All 32 features** organized by priority (Pre-Launch, Week 1, Month 1, Month 2+) | ✅ Active |
+| **[project_roadmap.md](project_roadmap.md)** | This document - Overall project status and historical task tracking | ✅ Active |
+
+### Quick Navigation
+
+**Focus Areas**:
+- 🎯 **Launching Soon?** → See [LAUNCH_CRITICAL_PATH.md](LAUNCH_CRITICAL_PATH.md) for the 10 critical tasks
+- 📋 **Planning Features?** → See [FEATURES_ROADMAP.md](FEATURES_ROADMAP.md) for all 32 features with priorities
+- 📊 **Overall Progress?** → Continue reading this document for historical context
+
+**Current Critical Path** (10 features, 3-4 weeks to launch):
+1. ✅ F020: API Integration (🚧 IN PROGRESS - 85% done)
+2. ⏸️ F021: Email Verification (1-2 days)
+3. ⏸️ F022: Rate Limiting (2-3 days)
+4. ⏸️ F024: Mobile Responsive (3-4 days)
+5. ⏸️ F047: Stripe Integration (4-5 days)
+6. ⏸️ F048: Tier Implementation (3-4 days)
+7. ⏸️ F049: Usage Tracking (2-3 days)
+8. ⏸️ F025: Publishing Control (2-3 days)
+9. ⏸️ F026: Public Library (3-4 days)
+10. ⏸️ F036: RSS Feeds (2-3 days)
+
+**Launch Value Proposition**:
+- Users can create AI podcasts (Free: 30min/mo, Pro: $29-39/mo for 500min/mo)
+- Pro users can publish publicly and build audience
+- RSS feeds work in ALL podcast apps (Apple Podcasts, Spotify, etc.)
+- Mobile-friendly, payment-enabled, abuse-protected
 
 ---
 
