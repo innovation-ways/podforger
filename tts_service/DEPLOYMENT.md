@@ -207,7 +207,7 @@ INSERT INTO episode_segments (
 ) VALUES (
     1, 1, 'intro', 1,
     'Speaker 0: Welcome to our podcast!',
-    '{"CASTER_1": 1}'::jsonb,
+    '{"Speaker 1": 1}'::jsonb,
     'pending',
     NOW()
 );

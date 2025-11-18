@@ -75,9 +75,11 @@ class TestTopicScriptWorkflowIntegration:
         assert len(episode_topics) <= 3
 
         # Assert - All segment types generated
-        segments_query = select(EpisodeSegment).where(
-            EpisodeSegment.episode_id == sample_episode.episode_id
-        ).order_by(EpisodeSegment.segment_order)
+        segments_query = (
+            select(EpisodeSegment)
+            .where(EpisodeSegment.episode_id == sample_episode.episode_id)
+            .order_by(EpisodeSegment.segment_order)
+        )
         segments_result = await session.execute(segments_query)
         segments = segments_result.scalars().all()
 
@@ -194,8 +196,8 @@ class TestTopicScriptWorkflowIntegration:
         assert len(segment.participating_casters) == 2
 
         # Assert - Dialogue format includes both casters
-        assert "CASTER_1:" in segment.script_text
-        assert "CASTER_2:" in segment.script_text
+        assert "Speaker 1:" in segment.script_text
+        assert "Speaker 2:" in segment.script_text
 
         # Assert - Cost tracked
         assert segment.llm_cost is not None
@@ -338,16 +340,16 @@ class TestTopicScriptWorkflowIntegration:
         )
 
         # Assert - No TTS-forbidden characters
-        forbidden_chars = ['[', ']', '{', '}', '<', '>', '|', '~', '^']
+        forbidden_chars = ["[", "]", "{", "}", "<", ">", "|", "~", "^"]
         for char in forbidden_chars:
             assert char not in segment.script_text, f"Found forbidden character: {char}"
 
         # Assert - Not too many exclamations
-        assert segment.script_text.count('!') <= 10
+        assert segment.script_text.count("!") <= 10
 
         # Assert - Not too many parentheses
-        assert segment.script_text.count('(') <= 3
-        assert segment.script_text.count(')') <= 3
+        assert segment.script_text.count("(") <= 3
+        assert segment.script_text.count(")") <= 3
 
     async def test_caster_personality_influences_selection(
         self,

@@ -126,17 +126,19 @@ class AudioGenerationService:
 
             # CHECK: If final file already exists (from previous retry), use it
             from pathlib import Path
+
             if Path(final_path).exists():
                 logger.info(
                     "segment_audio_file_already_exists",
                     segment_id=segment_id,
                     audio_file_path=final_path,
-                    message="Skipping TTS job submission - file already exists from previous attempt"
+                    message="Skipping TTS job submission - file already exists from previous attempt",
                 )
 
                 # Extract duration
                 import wave
-                with wave.open(final_path, 'rb') as wav:
+
+                with wave.open(final_path, "rb") as wav:
                     frames = wav.getnframes()
                     rate = wav.getframerate()
                     duration_seconds = frames / float(rate)
@@ -174,7 +176,9 @@ class AudioGenerationService:
                 # Wait for job completion (polls every 5 seconds)
                 audio_file_path = await self.tts_client.wait_for_tts_job_completion(
                     job_id=job_id,
-                    progress_callback=lambda p: progress_callback(segment_id, p) if progress_callback else None,
+                    progress_callback=lambda p: progress_callback(segment_id, p)
+                    if progress_callback
+                    else None,
                 )
 
             # Add small delay to allow filesystem sync after job completion
@@ -191,7 +195,7 @@ class AudioGenerationService:
 
             # For async pattern, audio is already in shared storage
             # We need to move/copy it to the correct location
-            if hasattr(self.storage, 'upload_from_path'):
+            if hasattr(self.storage, "upload_from_path"):
                 # Copy from shared storage to S3 with new path
                 object_key = final_path[8:] if final_path.startswith("/output/") else final_path
                 s3_uri = await self.storage.upload_from_path(audio_file_path, object_key)
@@ -210,7 +214,7 @@ class AudioGenerationService:
                         "final_file_already_exists_skipping_move",
                         segment_id=segment_id,
                         final_path=final_path,
-                        source_path=source_path
+                        source_path=source_path,
                     )
                     final_uri = final_path
                 elif Path(source_path).exists():
@@ -222,7 +226,7 @@ class AudioGenerationService:
                             "file_moved_successfully",
                             segment_id=segment_id,
                             from_path=source_path,
-                            to_path=final_path
+                            to_path=final_path,
                         )
                     except Exception as move_error:
                         # Check one more time if final file exists (race condition)
@@ -231,7 +235,7 @@ class AudioGenerationService:
                                 "move_failed_but_final_exists",
                                 segment_id=segment_id,
                                 error=str(move_error),
-                                final_path=final_path
+                                final_path=final_path,
                             )
                             final_uri = final_path
                         else:
@@ -250,13 +254,16 @@ class AudioGenerationService:
                 # Fallback: read duration from file metadata
                 # Use final_uri (NEW location) instead of audio_file_path (OLD location)
                 import wave
+
                 # If final_uri is relative (starts with /output/), prepend base path
                 file_path_for_read = final_uri
-                if final_uri.startswith('/output/') and hasattr(self.storage, 'base_path'):
+                if final_uri.startswith("/output/") and hasattr(self.storage, "base_path"):
                     # Convert /output/file.wav to /mnt/.../tts_service/output/file.wav
-                    file_path_for_read = str(self.storage.base_path / final_uri[8:])  # Remove '/output/' prefix
+                    file_path_for_read = str(
+                        self.storage.base_path / final_uri[8:]
+                    )  # Remove '/output/' prefix
 
-                with wave.open(file_path_for_read, 'rb') as wav:
+                with wave.open(file_path_for_read, "rb") as wav:
                     frames = wav.getnframes()
                     rate = wav.getframerate()
                     duration_seconds = frames / float(rate)
@@ -349,7 +356,9 @@ class AudioGenerationService:
                     text=segment.script_text,  # Complete multi-speaker script
                     voice_files=voice_files,  # Ordered list of voice files
                     language=language,
-                    progress_callback=lambda p: progress_callback(segment_id, p) if progress_callback else None,
+                    progress_callback=lambda p: progress_callback(segment_id, p)
+                    if progress_callback
+                    else None,
                 )
 
             # Upload to S3
@@ -464,8 +473,8 @@ class AudioGenerationService:
         Parse multi-speaker script into caster-specific text
 
         Expected format:
-        CASTER_1: Hello everyone!
-        CASTER_2: Hi there!
+        Speaker 1: Hello everyone!
+        Speaker 2: Hi there!
 
         Args:
             script_text: Full script with speaker attributions
@@ -483,7 +492,7 @@ class AudioGenerationService:
                 continue
 
             # Check for caster attribution pattern
-            match = re.match(r"CASTER_(\d+):\s*(.+)", line)
+            match = re.match(r"Speaker(\d+):\s*(.+)", line)
             if match:
                 caster_index = int(match.group(1)) - 1  # Convert to 0-indexed
                 text = match.group(2)
@@ -497,11 +506,7 @@ class AudioGenerationService:
                     caster_scripts[participating_casters[0]].append(line)
 
         # Join text for each caster
-        return {
-            caster_id: " ".join(texts)
-            for caster_id, texts in caster_scripts.items()
-            if texts
-        }
+        return {caster_id: " ".join(texts) for caster_id, texts in caster_scripts.items() if texts}
 
     async def _merge_audio_parts(
         self,
@@ -544,8 +549,10 @@ class AudioGenerationService:
             cmd = [
                 "ffmpeg",
                 *[arg for f in temp_files for arg in ["-i", str(f)]],
-                "-filter_complex", f"amerge=inputs={len(temp_files)}",
-                "-ac", "2",  # Stereo output
+                "-filter_complex",
+                f"amerge=inputs={len(temp_files)}",
+                "-ac",
+                "2",  # Stereo output
                 "-y",  # Overwrite output file
                 str(output_path),
             ]
@@ -582,5 +589,6 @@ class AudioGenerationService:
         finally:
             # Cleanup all temp files
             import shutil
+
             if temp_dir.exists():
                 shutil.rmtree(temp_dir)

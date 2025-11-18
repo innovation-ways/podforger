@@ -145,7 +145,7 @@ Speaker 2: [Response or additional insight]
 Speaker 3: [Next story]
 
 IMPORTANT:
-- Use "CASTER_1:", "CASTER_2:", "CASTER_3:" format
+- Use "Speaker 1:", "Speaker 2:", "Speaker 3:" format
 - No stage directions, no sound effects
 - Pure dialogue only
 - Keep factual to the articles. Natural conversation style.""",
