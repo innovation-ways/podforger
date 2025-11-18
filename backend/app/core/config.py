@@ -6,6 +6,7 @@ Uses Pydantic Settings for type-safe environment variable handling.
 
 from typing import Optional
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -101,6 +102,20 @@ class Settings(BaseSettings):
 
     # Frontend URL for verification links
     FRONTEND_URL: str = "http://localhost:3000"
+
+    @field_validator('BREVO_API_KEY')
+    @classmethod
+    def validate_brevo_key(cls, v: Optional[str], info) -> Optional[str]:
+        """Ensure BREVO_API_KEY is set in production environment."""
+        # Access environment from info.data
+        environment = info.data.get('ENVIRONMENT', 'development')
+
+        if environment == 'production' and not v:
+            raise ValueError(
+                'BREVO_API_KEY is required in production environment. '
+                'Set via environment variable or .env file.'
+            )
+        return v
 
 
 # Global settings instance
