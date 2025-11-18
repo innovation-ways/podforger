@@ -23,14 +23,14 @@ BLUE='\033[0;34m'
 NC='\033[0m' # No Color
 
 # Default options
-PYTEST_ARGS="-v --json-report --json-report-file=test-results.json"
+PYTEST_ARGS="-v"
 COVERAGE_ENABLED=true
 
-# Change to backend directory where tests are
-cd "$(dirname "$0")/backend"
+# Change to project root directory for consistent paths
+cd "$(dirname "$0")"
 
 # Use virtual environment if it exists
-VENV_DIR=".venv"
+VENV_DIR="backend/.venv"
 if [ -d "$VENV_DIR" ]; then
     PYTEST="$VENV_DIR/bin/pytest"
     PYTEST_WATCH="$VENV_DIR/bin/pytest-watch"
@@ -49,43 +49,43 @@ echo ""
 case "$1" in
     unit)
         echo -e "${YELLOW}Running UNIT tests only...${NC}"
-        PYTEST_ARGS="$PYTEST_ARGS tests/unit/"
+        PYTEST_ARGS="$PYTEST_ARGS backend/tests/unit/"
         ;;
     integration)
         echo -e "${YELLOW}Running INTEGRATION tests only...${NC}"
-        PYTEST_ARGS="$PYTEST_ARGS tests/integration/"
+        PYTEST_ARGS="$PYTEST_ARGS backend/tests/integration/"
         ;;
     security)
         echo -e "${YELLOW}Running SECURITY tests only...${NC}"
-        PYTEST_ARGS="$PYTEST_ARGS tests/security/"
+        PYTEST_ARGS="$PYTEST_ARGS backend/tests/security/"
         ;;
     performance)
         echo -e "${YELLOW}Running PERFORMANCE tests only...${NC}"
-        PYTEST_ARGS="$PYTEST_ARGS tests/performance/"
+        PYTEST_ARGS="$PYTEST_ARGS backend/tests/performance/"
         ;;
     coverage)
         echo -e "${YELLOW}Running ALL tests with detailed coverage...${NC}"
-        PYTEST_ARGS="$PYTEST_ARGS --cov=app --cov-report=term-missing --cov-report=html:htmlcov --cov-report=json:coverage.json tests/"
+        PYTEST_ARGS="$PYTEST_ARGS --cov=backend/app --cov-report=term-missing --cov-report=html:tests/output/coverage/htmlcov --cov-report=json:tests/output/coverage/coverage.json backend/tests/"
         ;;
     quick)
         echo -e "${YELLOW}Running tests WITHOUT coverage (fast mode)...${NC}"
-        PYTEST_ARGS="$PYTEST_ARGS --no-cov tests/"
+        PYTEST_ARGS="$PYTEST_ARGS --no-cov backend/tests/"
         COVERAGE_ENABLED=false
         ;;
     watch)
         echo -e "${YELLOW}Starting WATCH mode for TDD...${NC}"
         echo -e "${BLUE}Press Ctrl+C to exit${NC}"
-        $PYTEST_WATCH -- $PYTEST_ARGS tests/
+        $PYTEST_WATCH -- $PYTEST_ARGS backend/tests/
         exit 0
         ;;
     failed)
         echo -e "${YELLOW}Re-running FAILED tests only...${NC}"
-        PYTEST_ARGS="$PYTEST_ARGS --lf --no-cov tests/"
+        PYTEST_ARGS="$PYTEST_ARGS --lf --no-cov backend/tests/"
         COVERAGE_ENABLED=false
         ;;
     verbose)
         echo -e "${YELLOW}Running tests in VERBOSE mode...${NC}"
-        PYTEST_ARGS="-vv --tb=long --show-capture=all $PYTEST_ARGS tests/"
+        PYTEST_ARGS="-vv --tb=long --show-capture=all $PYTEST_ARGS backend/tests/"
         ;;
     help|--help|-h)
         echo "Usage: ./test-runner.sh [option]"
@@ -114,7 +114,7 @@ case "$1" in
             PYTEST_ARGS="$PYTEST_ARGS $1"
         else
             echo -e "${YELLOW}Running ALL tests...${NC}"
-            PYTEST_ARGS="$PYTEST_ARGS tests/"
+            PYTEST_ARGS="$PYTEST_ARGS backend/tests/"
         fi
         ;;
 esac
@@ -145,7 +145,7 @@ if $PYTEST $PYTEST_ARGS; then
 
     if [ "$COVERAGE_ENABLED" = true ]; then
         echo ""
-        echo -e "${BLUE}📊 Coverage report: file://$(pwd)/htmlcov/index.html${NC}"
+        echo -e "${BLUE}📊 Coverage report: file://$(pwd)/tests/output/coverage/htmlcov/index.html${NC}"
     fi
 
     exit 0

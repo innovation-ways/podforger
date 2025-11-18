@@ -70,6 +70,7 @@ Thumbs.db
 
 # Project specific
 output/
+tests/output/
 *.log
 poc_podforger_audio-api/*
 
