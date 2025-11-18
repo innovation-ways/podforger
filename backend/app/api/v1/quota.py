@@ -17,6 +17,9 @@ from app.schemas.quota import (
     BillingPeriodInfo,
     ConsumptionHistoryResponse,
     ConsumptionHistoryRecord,
+    QuotaBalanceResponse,
+    ExpiringMinutesResponse,
+    ExpiringMinute,
 )
 from app.services.usage_service import UsageService
 from app.services.quota_service import QuotaService
@@ -193,4 +196,90 @@ async def get_consumption_history(
         total_count=total_count,
         offset=offset,
         limit=limit
+    )
+
+
+@router.get("/users/me/quota/balance", response_model=QuotaBalanceResponse)
+async def get_quota_balance(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    Get current user's quota balance details.
+
+    Returns:
+        {
+            "monthly_quota": 240,
+            "monthly_used": 120,
+            "monthly_remaining": 120,
+            "alacarte_balance": 60,
+            "total_available": 180,
+            "billing_period_start": "2025-11-01T00:00:00Z",
+            "billing_period_end": "2025-12-01T00:00:00Z"
+        }
+
+    Error Codes:
+        - 200: Balance returned
+        - 401: Unauthorized
+    """
+    tier_service = TierService(db)
+    usage_service = UsageService(db, tier_service)
+
+    balance = await usage_service.get_quota_balance(current_user.id)
+
+    return QuotaBalanceResponse(
+        monthly_quota=balance["monthly_quota"],
+        monthly_used=balance["monthly_used"],
+        monthly_remaining=balance["monthly_remaining"],
+        alacarte_balance=balance["alacarte_balance"],
+        total_available=balance["total_available"],
+        billing_period_start=balance["billing_period_start"],
+        billing_period_end=balance["billing_period_end"]
+    )
+
+
+@router.get("/users/me/quota/expiring", response_model=ExpiringMinutesResponse)
+async def get_expiring_minutes(
+    days: int = Query(30, ge=1, le=90, description="Number of days to look ahead"),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    Get a la carte minutes expiring within specified days.
+
+    Query Parameters:
+        days: Number of days to look ahead (1-90, default 30)
+
+    Returns:
+        {
+            "expiring_soon": [
+                {
+                    "usage_record_id": 123,
+                    "minutes": 60,
+                    "expires_at": "2025-12-01T00:00:00Z",
+                    "days_until_expiry": 5,
+                    "description": "Purchased 60 minutes"
+                }
+            ],
+            "total_expiring_minutes": 60
+        }
+
+    Error Codes:
+        - 200: Expiring minutes returned
+        - 401: Unauthorized
+    """
+    tier_service = TierService(db)
+    usage_service = UsageService(db, tier_service)
+
+    expiring_data = await usage_service.get_expiring_minutes(current_user.id, days)
+
+    # Convert to Pydantic models
+    expiring_minutes = [
+        ExpiringMinute(**record)
+        for record in expiring_data["expiring_soon"]
+    ]
+
+    return ExpiringMinutesResponse(
+        expiring_soon=expiring_minutes,
+        total_expiring_minutes=expiring_data["total_expiring_minutes"]
     )

@@ -164,3 +164,61 @@ class ConsumptionHistoryResponse(BaseModel):
     total_count: int = Field(..., description="Total records available")
     offset: int = Field(..., description="Current offset")
     limit: int = Field(..., description="Current limit")
+
+
+class QuotaBalanceResponse(BaseModel):
+    """Response for quota balance endpoint."""
+
+    monthly_quota: int = Field(..., description="Total monthly minutes quota")
+    monthly_used: int = Field(..., description="Minutes used this billing period")
+    monthly_remaining: int = Field(..., description="Minutes remaining this period")
+    alacarte_balance: int = Field(..., description="A la carte minutes balance")
+    total_available: int = Field(..., description="Total available minutes (monthly + a la carte)")
+    billing_period_start: datetime = Field(..., description="Current billing period start")
+    billing_period_end: datetime = Field(..., description="Current billing period end")
+
+    class Config:
+        json_schema_extra = {
+            "example": {
+                "monthly_quota": 240,
+                "monthly_used": 120,
+                "monthly_remaining": 120,
+                "alacarte_balance": 60,
+                "total_available": 180,
+                "billing_period_start": "2025-11-01T00:00:00Z",
+                "billing_period_end": "2025-12-01T00:00:00Z"
+            }
+        }
+
+
+class ExpiringMinute(BaseModel):
+    """Single expiring minute record."""
+
+    usage_record_id: int = Field(..., description="Usage record ID")
+    minutes: int = Field(..., description="Minutes that will expire")
+    expires_at: datetime = Field(..., description="Expiration date")
+    days_until_expiry: int = Field(..., description="Days until expiration")
+    description: str = Field(..., description="Description of the grant/purchase")
+
+
+class ExpiringMinutesResponse(BaseModel):
+    """Response for expiring minutes endpoint."""
+
+    expiring_soon: list[ExpiringMinute] = Field(..., description="Minutes expiring within 30 days")
+    total_expiring_minutes: int = Field(..., description="Total minutes expiring soon")
+
+    class Config:
+        json_schema_extra = {
+            "example": {
+                "expiring_soon": [
+                    {
+                        "usage_record_id": 123,
+                        "minutes": 60,
+                        "expires_at": "2025-12-01T00:00:00Z",
+                        "days_until_expiry": 5,
+                        "description": "Purchased 60 minutes"
+                    }
+                ],
+                "total_expiring_minutes": 60
+            }
+        }

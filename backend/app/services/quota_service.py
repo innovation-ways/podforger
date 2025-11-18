@@ -179,18 +179,18 @@ class QuotaService:
         Returns 0 if no active balance found.
 
         Current Implementation:
-        - Sums all 'purchase' type records that haven't expired
+        - Sums all 'purchase' and 'manual_grant' type records that haven't expired
         - Does NOT account for consumption (requires quantity_remaining field)
         - TODO: Implement consumption tracking in F047 for accurate balance
         """
         from app.models.billing import UsageRecord
 
-        # Sum all non-expired a la carte purchases
+        # Sum all non-expired a la carte purchases and manual grants
         stmt = (
             select(func.coalesce(func.sum(UsageRecord.minutes), 0))
             .where(
                 UsageRecord.user_id == user_id,
-                UsageRecord.record_type == "purchase",
+                UsageRecord.record_type.in_(["purchase", "manual_grant"]),
                 UsageRecord.expires_at > datetime.utcnow()
             )
         )
