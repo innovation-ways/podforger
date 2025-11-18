@@ -7,15 +7,7 @@ import { Calendar, ShoppingCart, TrendingUp } from "lucide-react";
 import { useQuotaData } from "@/lib/hooks/useQuotaData";
 import { usePurchaseMinutesModal } from "@/lib/stores/purchaseMinutesStore";
 import { useRouter } from "next/navigation";
-
-// Helper function to format date
-function formatDate(dateString: string): string {
-  return new Date(dateString).toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
-}
+import { formatDate } from "@/lib/utils/date";
 
 export function QuotaBalance() {
   const router = useRouter();
