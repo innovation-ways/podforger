@@ -11,8 +11,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.middleware.request_tracing import RequestTracingMiddleware
 from app.api.routes import auth, users
-from app.api.v1 import audio, rss_sources, casters, llm_configs, podcasts, articles, episodes, topics, podcast_schedules, admin_schedules, public_podcasts, user_podcasts, caster_references, user_profile, content_areas, podcasts_f004, podcast_wizard, podcasts_f058, webhooks, billing
-from app.api.v1.admin import rss_sources as admin_rss, casters as admin_casters, llm_configs as admin_llm, users as admin_users, podcasts as admin_podcasts, episodes as admin_episodes, launch_processes, analytics as admin_analytics, dashboard as admin_dashboard, task_queue, audit_security
+from app.api.v1 import audio, rss_sources, casters, llm_configs, podcasts, articles, episodes, topics, podcast_schedules, admin_schedules, public_podcasts, user_podcasts, caster_references, user_profile, content_areas, podcasts_f004, podcast_wizard, podcasts_f058, webhooks, billing, tiers
+from app.api.v1.admin import rss_sources as admin_rss, casters as admin_casters, llm_configs as admin_llm, users as admin_users, podcasts as admin_podcasts, episodes as admin_episodes, launch_processes, analytics as admin_analytics, dashboard as admin_dashboard, task_queue, audit_security, tiers as admin_tiers
 
 
 @asynccontextmanager
@@ -99,6 +99,7 @@ app.include_router(podcasts_f004.router, prefix="/api/v1/f004")
 app.include_router(podcasts_f058.router)  # F058: Enhanced Podcast View API (routes include prefix)
 app.include_router(webhooks.router)  # Webhook endpoints for external integrations
 app.include_router(billing.router, prefix="/api/v1")  # F047: Billing and subscription endpoints
+app.include_router(tiers.router, prefix="/api/v1")  # F048: Tier comparison and user tier info
 
 # Admin interface routers (React-Admin)
 app.include_router(admin_dashboard.router, prefix="/api/v1")  # DD-F005 Admin Dashboard
@@ -112,6 +113,7 @@ app.include_router(launch_processes.router)
 app.include_router(admin_analytics.router, prefix="/api/v1")
 app.include_router(task_queue.router)
 app.include_router(audit_security.router)
+app.include_router(admin_tiers.router)  # F048: Admin tier management (routes include prefix)
 
 
 @app.get("/")
