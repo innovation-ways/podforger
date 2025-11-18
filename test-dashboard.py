@@ -46,7 +46,7 @@ def generate_test_command(nodeid):
     return f"pytest {nodeid} -v"
 
 
-def generate_dashboard(json_path: str = "backend/test-results.json"):
+def generate_dashboard(json_path: str = "tests/output/reports/test-results.json"):
     """Generate HTML dashboard from pytest JSON results"""
 
     if not Path(json_path).exists():
@@ -69,7 +69,7 @@ def generate_dashboard(json_path: str = "backend/test-results.json"):
 
     # Load coverage if available
     coverage_data = None
-    coverage_path = "backend/coverage.json"
+    coverage_path = "tests/output/coverage/coverage.json"
     if Path(coverage_path).exists():
         with open(coverage_path) as f:
             coverage_data = json.load(f)
@@ -646,7 +646,7 @@ def generate_dashboard(json_path: str = "backend/test-results.json"):
         <div class="footer">
             <p>🚀 PodForger - AI-Powered Podcast Generation Platform</p>
             <p style="margin-top: 10px;">
-                <a href="htmlcov/index.html">📊 View Detailed Coverage Report</a>
+                <a href="../coverage/htmlcov/index.html">📊 View Detailed Coverage Report</a>
             </p>
         </div>
     </div>
@@ -670,7 +670,7 @@ def generate_dashboard(json_path: str = "backend/test-results.json"):
 """
 
     # Write dashboard
-    output_path = "backend/test-dashboard.html"
+    output_path = "tests/output/dashboards/test-dashboard.html"
     with open(output_path, 'w') as f:
         f.write(html_content)
 
@@ -679,5 +679,5 @@ def generate_dashboard(json_path: str = "backend/test-results.json"):
 
 
 if __name__ == "__main__":
-    json_path = sys.argv[1] if len(sys.argv) > 1 else "backend/test-results.json"
+    json_path = sys.argv[1] if len(sys.argv) > 1 else "tests/output/reports/test-results.json"
     generate_dashboard(json_path)

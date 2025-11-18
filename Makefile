@@ -94,8 +94,8 @@ test-coverage: ## Run all tests with detailed coverage report + dashboard
 	@$(PYTHON) test-dashboard.py
 	@echo ""
 	@echo "$(GREEN)✓ Coverage reports generated:$(NC)"
-	@echo "  📊 Dashboard: file://$(PWD)/backend/test-dashboard.html"
-	@echo "  📈 Coverage:  file://$(PWD)/backend/htmlcov/index.html"
+	@echo "  📊 Dashboard: file://$(PWD)/tests/output/dashboards/test-dashboard.html"
+	@echo "  📈 Coverage:  file://$(PWD)/tests/output/coverage/htmlcov/index.html"
 
 test-quick: ## Run tests without coverage (fastest)
 	@./test-runner.sh quick
@@ -111,7 +111,7 @@ test-verbose: ## Run tests with verbose output
 
 dashboard: ## Generate test dashboard from last run
 	@$(PYTHON) test-dashboard.py
-	@echo "$(GREEN)✓ Dashboard: file://$(PWD)/backend/test-dashboard.html$(NC)"
+	@echo "$(GREEN)✓ Dashboard: file://$(PWD)/tests/output/dashboards/test-dashboard.html$(NC)"
 
 clean: ## Clean test artifacts and coverage data
 	@./podtest clean
@@ -153,7 +153,7 @@ ci: clean ## Run full CI pipeline locally
 	@echo "$(GREEN)╔════════════════════════════════════════════════════════════╗$(NC)"
 	@echo "$(GREEN)║              ✓ CI Pipeline Complete                        ║$(NC)"
 	@echo "$(GREEN)╚════════════════════════════════════════════════════════════╝$(NC)"
-	@echo "$(BLUE)View results: file://$(PWD)/backend/test-dashboard.html$(NC)"
+	@echo "$(BLUE)View results: file://$(PWD)/tests/output/dashboards/test-dashboard.html$(NC)"
 
 # Database management for tests (using podtest CLI)
 test-db-status: ## Show test database status
