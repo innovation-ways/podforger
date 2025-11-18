@@ -188,7 +188,9 @@ class WebhookService:
         from app.services.downgrade_service import DowngradeService
 
         tier_service = TierService(db)
-        # Note: notification_service is None here - we'll send email separately
+        # Note: notification_service is None - notifications deferred to separate implementation
+        # DowngradeService gracefully handles None (checks if notification_service exists)
+        # TODO F048: Implement NotificationService with send_downgrade_notification() method
         downgrade_service = DowngradeService(db, tier_service, None)
 
         try:

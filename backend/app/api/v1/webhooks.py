@@ -16,6 +16,8 @@ import stripe
 from app.core.database import get_db
 from app.core.config import settings
 from app.models.billing import StripeWebhookEvent
+from app.models.user import User
+from app.auth.permissions import require_admin
 from app.services.brevo_email_service import BrevoEmailService
 from app.services.stripe_service import StripeService
 from app.services.webhook_service import WebhookService
@@ -187,15 +189,24 @@ async def stripe_webhook(
     return {"received": True}
 
 
-@router.get("/stripe/events", dependencies=[])
+@router.get("/stripe/events")
 async def list_webhook_events(
     limit: int = 20,
+    current_user: User = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ):
     """
-    List recent webhook events (for debugging).
+    List recent webhook events (for debugging and monitoring).
 
-    TODO: Add admin authentication dependency.
+    Requires admin authentication for security.
+
+    Args:
+        limit: Maximum number of events to return (default: 20)
+        current_user: Current authenticated admin user
+        db: Database session
+
+    Returns:
+        List of recent webhook events with processing status
     """
     stmt = (
         select(StripeWebhookEvent)
