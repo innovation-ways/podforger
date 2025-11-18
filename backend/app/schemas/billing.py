@@ -35,6 +35,102 @@ class SubscriptionPlanListResponse(BaseModel):
 
 
 # ===================================================================
+# Tier Configuration Schemas (F048)
+# ===================================================================
+
+class TierConfigurationBase(BaseModel):
+    """Base tier configuration schema with shared fields."""
+    tier_name: str = Field(..., min_length=1, max_length=50, description="Tier identifier (e.g., 'free', 'pro')")
+    display_name: str = Field(..., min_length=1, max_length=100, description="Human-readable tier name")
+    description: Optional[str] = Field(None, description="Tier description for marketing")
+    monthly_minutes_quota: int = Field(..., ge=0, description="Monthly audio generation minutes")
+    max_podcasts: Optional[int] = Field(None, ge=1, description="Max podcasts (NULL = unlimited)")
+    max_episode_duration_minutes: int = Field(..., ge=1, description="Max single episode duration")
+    retention_days: int = Field(..., ge=1, description="Episode retention period")
+    can_publish_publicly: bool = Field(default=False, description="Feature gate: Public publishing")
+    has_analytics: bool = Field(default=False, description="Feature gate: Analytics")
+    has_youtube_integration: bool = Field(default=False, description="Feature gate: YouTube")
+    has_rss_feeds: bool = Field(default=False, description="Feature gate: RSS feeds")
+    is_active: bool = Field(default=True, description="Tier is active")
+    sort_order: int = Field(default=0, ge=0, description="Display order")
+
+    @field_validator("tier_name")
+    @classmethod
+    def tier_name_lowercase(cls, v: str) -> str:
+        """Ensure tier name is lowercase."""
+        return v.lower()
+
+
+class TierConfigurationCreate(TierConfigurationBase):
+    """Schema for creating tier configuration (admin only)."""
+    pass
+
+
+class TierConfigurationUpdate(BaseModel):
+    """Schema for updating tier configuration (admin only)."""
+    tier_name: Optional[str] = Field(None, min_length=1, max_length=50)
+    display_name: Optional[str] = Field(None, min_length=1, max_length=100)
+    description: Optional[str] = None
+    monthly_minutes_quota: Optional[int] = Field(None, ge=0)
+    max_podcasts: Optional[int] = Field(None, ge=1)
+    max_episode_duration_minutes: Optional[int] = Field(None, ge=1)
+    retention_days: Optional[int] = Field(None, ge=1)
+    can_publish_publicly: Optional[bool] = None
+    has_analytics: Optional[bool] = None
+    has_youtube_integration: Optional[bool] = None
+    has_rss_feeds: Optional[bool] = None
+    is_active: Optional[bool] = None
+    sort_order: Optional[int] = Field(None, ge=0)
+
+    @field_validator("tier_name")
+    @classmethod
+    def tier_name_lowercase(cls, v: Optional[str]) -> Optional[str]:
+        """Ensure tier name is lowercase."""
+        return v.lower() if v else None
+
+
+class TierConfigurationResponse(TierConfigurationBase):
+    """Schema for tier configuration response."""
+    id: int
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class TierConfigurationListResponse(BaseModel):
+    """List of tier configurations."""
+    tiers: list[TierConfigurationResponse]
+
+
+class UserTierResponse(BaseModel):
+    """User's current tier with feature access details."""
+    tier_name: str
+    display_name: str
+    monthly_minutes_quota: int
+    max_podcasts: Optional[int]
+    max_episode_duration_minutes: int
+    retention_days: int
+    can_publish_publicly: bool
+    has_analytics: bool
+    has_youtube_integration: bool
+    has_rss_feeds: bool
+
+
+class UserTierFeaturesResponse(BaseModel):
+    """User's available features based on current tier."""
+    tier: str
+    features: dict[str, bool] = Field(
+        ...,
+        description="Feature access map (e.g., {'can_publish_publicly': true, 'has_analytics': true})"
+    )
+    quotas: dict[str, Optional[int]] = Field(
+        ...,
+        description="Quota limits (e.g., {'monthly_minutes': 240, 'max_podcasts': null})"
+    )
+
+
+# ===================================================================
 # Subscription Schemas
 # ===================================================================
 
