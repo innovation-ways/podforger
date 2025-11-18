@@ -1356,8 +1356,8 @@ idle/processing/error → offline (on shutdown or heartbeat timeout)
 | user_id | INTEGER (FK) | NO | - | User requesting change |
 | old_email | VARCHAR(255) | NO | - | Current email |
 | new_email | VARCHAR(255) | NO | - | Requested new email |
-| verification_token | VARCHAR(255) | NO | - | UUID for verifying new email |
-| cancellation_token | VARCHAR(255) | NO | - | UUID for cancelling from old email |
+| verification_token | VARCHAR(255) | NO | - | INTEGER for verifying new email |
+| cancellation_token | VARCHAR(255) | NO | - | INTEGER for cancelling from old email |
 | status | VARCHAR(20) | NO | 'pending' | pending/verified/cancelled/expired |
 | requested_at | TIMESTAMP WITH TIME ZONE | NO | now() | Request timestamp |
 | verified_at | TIMESTAMP WITH TIME ZONE | YES | NULL | Verification timestamp |
@@ -1393,7 +1393,7 @@ idle/processing/error → offline (on shutdown or heartbeat timeout)
 **Fields**:
 | Field | Type | Nullable | Default | Description |
 |-------|------|----------|---------|-------------|
-| plan_id | UUID (PK) | NO | gen_random_uuid() | Primary key |
+| plan_id | INTEGER (PK) | NO | gen_random_uuid() | Primary key |
 | name | VARCHAR(50) | NO | - | Plan identifier: 'free', 'pro' (unique) |
 | display_name | VARCHAR(100) | NO | - | User-facing name: 'Free Tier', 'Pro Tier' |
 | description | TEXT | YES | NULL | Plan description for marketing |
@@ -1489,9 +1489,9 @@ idle/processing/error → offline (on shutdown or heartbeat timeout)
 **Fields**:
 | Field | Type | Nullable | Default | Description |
 |-------|------|----------|---------|-------------|
-| subscription_id | UUID (PK) | NO | gen_random_uuid() | Primary key |
-| user_id | UUID (FK) | NO | - | User reference (unique: one subscription per user) |
-| plan_id | UUID (FK) | NO | - | Current plan reference |
+| subscription_id | INTEGER (PK) | NO | gen_random_uuid() | Primary key |
+| user_id | INTEGER (FK) | NO | - | User reference (unique: one subscription per user) |
+| plan_id | INTEGER (FK) | NO | - | Current plan reference |
 | stripe_subscription_id | VARCHAR(255) | YES | NULL | Stripe Subscription ID ('sub_xxxxx') (unique) |
 | stripe_customer_id | VARCHAR(255) | NO | - | Stripe Customer ID ('cus_xxxxx') |
 | status | VARCHAR(50) | NO | 'active' | Subscription status |
@@ -1544,8 +1544,8 @@ idle/processing/error → offline (on shutdown or heartbeat timeout)
 **Fields**:
 | Field | Type | Nullable | Default | Description |
 |-------|------|----------|---------|-------------|
-| payment_method_id | UUID (PK) | NO | gen_random_uuid() | Primary key |
-| user_id | UUID (FK) | NO | - | User reference |
+| payment_method_id | INTEGER (PK) | NO | gen_random_uuid() | Primary key |
+| user_id | INTEGER (FK) | NO | - | User reference |
 | stripe_payment_method_id | VARCHAR(255) | NO | - | Stripe PaymentMethod ID ('pm_xxxxx') (unique) |
 | card_brand | VARCHAR(20) | YES | NULL | Card brand: 'visa', 'mastercard', 'amex' (display only) |
 | card_last4 | VARCHAR(4) | YES | NULL | Last 4 digits for display ('4242') |
@@ -1585,9 +1585,9 @@ idle/processing/error → offline (on shutdown or heartbeat timeout)
 **Fields**:
 | Field | Type | Nullable | Default | Description |
 |-------|------|----------|---------|-------------|
-| invoice_id | UUID (PK) | NO | gen_random_uuid() | Primary key |
-| user_id | UUID (FK) | NO | - | User reference |
-| subscription_id | UUID (FK) | YES | NULL | Subscription reference (null for a la carte) |
+| invoice_id | INTEGER (PK) | NO | gen_random_uuid() | Primary key |
+| user_id | INTEGER (FK) | NO | - | User reference |
+| subscription_id | INTEGER (FK) | YES | NULL | Subscription reference (null for a la carte) |
 | stripe_invoice_id | VARCHAR(255) | NO | - | Stripe Invoice ID ('in_xxxxx') (unique) |
 | invoice_type | VARCHAR(20) | NO | 'subscription' | Invoice type: 'subscription', 'a_la_carte' |
 | amount_total_cents | INTEGER | NO | - | Total amount after tax (in cents) |
@@ -1641,13 +1641,13 @@ idle/processing/error → offline (on shutdown or heartbeat timeout)
 **Fields**:
 | Field | Type | Nullable | Default | Description |
 |-------|------|----------|---------|-------------|
-| usage_record_id | UUID (PK) | NO | gen_random_uuid() | Primary key |
-| user_id | UUID (FK) | NO | - | User reference |
+| usage_record_id | INTEGER (PK) | NO | gen_random_uuid() | Primary key |
+| user_id | INTEGER (FK) | NO | - | User reference |
 | invoice_id | UUID (FK) | YES | NULL | Invoice reference (null for monthly quota) |
 | record_type | VARCHAR(20) | NO | - | Record type: 'purchase', 'consumption', 'monthly_quota', 'expired' |
 | minutes | INTEGER | NO | - | Minutes (positive for purchase/quota, negative for consumption) |
 | expires_at | TIMESTAMP WITH TIME ZONE | YES | NULL | Expiration timestamp (null for monthly quota, NOW() + 12 months for purchases) |
-| episode_id | UUID (FK) | YES | NULL | Episode reference (for consumption records) |
+| episode_id | INTEGER (FK) | YES | NULL | Episode reference (for consumption records) |
 | description | TEXT | YES | NULL | Human-readable description |
 | created_at | TIMESTAMP WITH TIME ZONE | NO | now() | Creation timestamp |
 
@@ -1696,7 +1696,7 @@ WHERE user_id = $1
 **Fields**:
 | Field | Type | Nullable | Default | Description |
 |-------|------|----------|---------|-------------|
-| event_id | UUID (PK) | NO | gen_random_uuid() | Primary key |
+| event_id | INTEGER (PK) | NO | gen_random_uuid() | Primary key |
 | stripe_event_id | VARCHAR(255) | NO | - | Stripe Event ID ('evt_xxxxx') (unique for idempotency) |
 | event_type | VARCHAR(100) | NO | - | Event type: 'invoice.payment_succeeded', 'customer.subscription.updated', etc. |
 | api_version | VARCHAR(20) | YES | NULL | Stripe API version ('2023-10-16') |
