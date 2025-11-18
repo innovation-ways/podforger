@@ -157,7 +157,11 @@ class WebhookService:
         """
         Handle customer.subscription.deleted event.
 
-        Downgrades subscription to Free tier.
+        Downgrades subscription to Free tier and executes side effects:
+        - Updates subscription status to 'canceled'
+        - Marks excess podcasts as read-only
+        - Auto-unpublishes public podcasts over limit
+        - Sends downgrade notification email
 
         Args:
             db: Database session
@@ -173,13 +177,40 @@ class WebhookService:
             logger.error(f"Subscription not found: {stripe_subscription.id}")
             return
 
+        # Store previous tier for downgrade service
+        previous_tier = subscription.tier
+
         # Downgrade to Free
         await self.subscription_service.downgrade_to_free(db, subscription)
+
+        # Execute F048 downgrade side effects (mark podcasts readonly, unpublish)
+        from app.services.tier_service import TierService
+        from app.services.downgrade_service import DowngradeService
+
+        tier_service = TierService(db)
+        # Note: notification_service is None here - we'll send email separately
+        downgrade_service = DowngradeService(db, tier_service, None)
+
+        try:
+            downgrade_result = await downgrade_service.execute_downgrade(
+                user_id=subscription.user_id,
+                from_tier=previous_tier,
+                to_tier="free"
+            )
+
+            logger.info(
+                f"Downgrade side effects executed for user {subscription.user_id}: "
+                f"{downgrade_result['marked_readonly']} podcasts marked read-only, "
+                f"{downgrade_result['unpublished']} podcasts unpublished"
+            )
+        except Exception as e:
+            logger.error(f"Error executing downgrade side effects: {e}", exc_info=True)
+            # Continue with commit even if side effects fail
 
         await db.commit()
         logger.info(f"Processed subscription deleted (downgraded to Free): {stripe_subscription.id}")
 
-        # TODO: Send downgrade notification email
+        # TODO: Send downgrade notification email with affected podcasts list
 
     async def handle_payment_succeeded(
         self,

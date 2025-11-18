@@ -1127,6 +1127,72 @@ async def view_only_podcast(session: AsyncSession, viewer_user):
 
 
 # ============================================================================
+# F048 Tier Testing Fixtures
+# ============================================================================
+
+@pytest_asyncio.fixture
+async def free_tier_config(session: AsyncSession):
+    """Create Free tier configuration for testing."""
+    from app.models.billing import TierConfiguration
+
+    tier = TierConfiguration(
+        tier_name="free",
+        display_name="Free Tier",
+        description="Perfect for trying out PodForger",
+        monthly_minutes_quota=30,
+        max_podcasts=3,
+        max_episode_duration_minutes=15,
+        retention_days=60,
+        can_publish_publicly=False,
+        has_analytics=False,
+        has_youtube_integration=False,
+        has_rss_feeds=False,
+        is_active=True,
+        sort_order=1
+    )
+    session.add(tier)
+    await session.commit()
+    await session.refresh(tier)
+    return tier
+
+
+@pytest_asyncio.fixture
+async def pro_tier_config(session: AsyncSession):
+    """Create Pro tier configuration for testing."""
+    from app.models.billing import TierConfiguration
+
+    tier = TierConfiguration(
+        tier_name="pro",
+        display_name="Pro Tier",
+        description="Full access with all premium features",
+        monthly_minutes_quota=240,
+        max_podcasts=None,  # Unlimited
+        max_episode_duration_minutes=60,
+        retention_days=365,
+        can_publish_publicly=True,
+        has_analytics=True,
+        has_youtube_integration=True,
+        has_rss_feeds=True,
+        is_active=True,
+        sort_order=2
+    )
+    session.add(tier)
+    await session.commit()
+    await session.refresh(tier)
+    return tier
+
+
+@pytest.fixture
+def mock_notification_service(mocker):
+    """Mock notification service for downgrade tests."""
+    from unittest.mock import AsyncMock
+
+    mock_service = mocker.MagicMock()
+    mock_service.send_downgrade_notification = AsyncMock(return_value=None)
+    return mock_service
+
+
+# ============================================================================
 # Pytest Configuration
 # ============================================================================
 

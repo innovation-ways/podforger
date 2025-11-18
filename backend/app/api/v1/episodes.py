@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.dependencies import get_current_user, require_verified_email
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.feature_gates import check_episode_quota
 from app.models.user import User
 from app.schemas.episode import (
     EpisodeDetailResponse,
@@ -181,6 +182,8 @@ async def trigger_episode_generation(
 
     Requires user to have at least editor role on the podcast.
     Returns immediately with 202 Accepted and episode details.
+
+    F048: Enforces episode duration and monthly quota limits.
     """
     logger.info("trigger_episode_generation_request", podcast_id=request.podcast_id)
 
@@ -204,6 +207,53 @@ async def trigger_episode_generation(
             status_code=http_status.HTTP_403_FORBIDDEN,
             detail="You do not have editor access to this podcast",
         )
+
+    # F048: Check quota before generation
+    # Get podcast to determine requested duration
+    from app.models.podcast import Podcast
+    from sqlalchemy import select
+
+    stmt = select(Podcast).where(Podcast.podcast_id == request.podcast_id)
+    result_podcast = await db.execute(stmt)
+    podcast = result_podcast.scalar_one_or_none()
+
+    if not podcast:
+        raise HTTPException(
+            status_code=http_status.HTTP_404_NOT_FOUND,
+            detail=f"Podcast {request.podcast_id} not found"
+        )
+
+    # Check if podcast is read-only (F048: downgraded user)
+    if podcast.read_only:
+        logger.warning(
+            "episode_generation_blocked_readonly",
+            podcast_id=request.podcast_id,
+            user_id=current_user.user_id
+        )
+        raise HTTPException(
+            status_code=http_status.HTTP_403_FORBIDDEN,
+            detail={
+                "error": "PODCAST_READONLY",
+                "message": "This podcast is read-only. Upgrade to Pro to generate episodes.",
+                "podcast_id": request.podcast_id,
+                "upgrade_required": True
+            }
+        )
+
+    # Check episode generation quota
+    requested_duration = podcast.target_duration_minutes
+    await check_episode_quota(
+        user_id=current_user.user_id,
+        requested_duration_minutes=requested_duration,
+        db=db
+    )
+
+    logger.info(
+        "episode_quota_check_passed",
+        user_id=current_user.user_id,
+        podcast_id=request.podcast_id,
+        requested_duration=requested_duration
+    )
 
     # Trigger generation
     result = await service.trigger_episode_generation(request.podcast_id)
