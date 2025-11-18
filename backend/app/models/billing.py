@@ -1,0 +1,278 @@
+"""
+Billing and subscription models for Stripe integration.
+
+This module contains SQLAlchemy models for:
+- SubscriptionPlan: Pricing configuration (Free, Pro tiers)
+- Subscription: User subscription records
+- PaymentMethod: Payment method metadata
+- Invoice: Invoice metadata
+- UsageRecord: A la carte purchases and consumption
+- StripeWebhookEvent: Webhook event audit log
+"""
+
+from datetime import datetime
+from typing import Optional
+from uuid import UUID, uuid4
+
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    Column,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    Index,
+)
+from sqlalchemy.dialects.postgresql import UUID as PGUUID, JSONB
+from sqlalchemy.orm import relationship
+from sqlalchemy.sql import func
+
+from app.core.database import Base
+
+
+class SubscriptionPlan(Base):
+    """
+    Subscription plan configuration (Free, Pro tiers).
+
+    Defines pricing, features, and Stripe product mapping for each tier.
+    Expected volume: 2-10 rows (low cardinality, cached in application).
+    """
+    __tablename__ = "subscription_plans"
+
+    plan_id = Column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
+    name = Column(String(50), nullable=False, unique=True, index=True)
+    display_name = Column(String(100), nullable=False)
+    description = Column(Text, nullable=True)
+    price_cents = Column(Integer, nullable=False, server_default="0")
+    currency = Column(String(3), nullable=False, server_default="USD")
+    billing_interval = Column(String(20), nullable=False, server_default="month")
+    monthly_minutes = Column(Integer, nullable=False, server_default="0")
+    stripe_price_id = Column(String(255), nullable=True)
+    stripe_product_id = Column(String(255), nullable=True)
+    is_active = Column(Boolean, nullable=False, server_default="true", index=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+
+    # Relationships
+    subscriptions = relationship("Subscription", back_populates="plan")
+
+    # Check constraints
+    __table_args__ = (
+        CheckConstraint("price_cents >= 0", name="price_non_negative"),
+        CheckConstraint("monthly_minutes >= 0", name="minutes_non_negative"),
+        CheckConstraint("currency ~ '^[A-Z]{3}$'", name="valid_currency"),
+        CheckConstraint("billing_interval IN ('month', 'year')", name="valid_interval"),
+        Index("idx_subscription_plans_name", "name"),
+        Index("idx_subscription_plans_active", "is_active"),
+    )
+
+    def __repr__(self) -> str:
+        return f"<SubscriptionPlan(name='{self.name}', price=${self.price_cents/100:.2f})>"
+
+
+class Subscription(Base):
+    """
+    User subscription record with Stripe synchronization.
+
+    Tracks user's current subscription tier, billing period, and Stripe IDs.
+    One subscription per user (enforced by unique constraint on user_id).
+    Expected volume: ~10K rows (1 per user).
+    """
+    __tablename__ = "subscriptions"
+
+    subscription_id = Column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
+    user_id = Column(PGUUID(as_uuid=True), ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, unique=True, index=True)
+    plan_id = Column(PGUUID(as_uuid=True), ForeignKey("subscription_plans.plan_id", ondelete="RESTRICT"), nullable=False, index=True)
+    stripe_subscription_id = Column(String(255), nullable=True, unique=True, index=True)
+    stripe_customer_id = Column(String(255), nullable=False, index=True)
+    status = Column(String(50), nullable=False, server_default="active")
+    tier = Column(String(20), nullable=False, server_default="free", index=True)
+    current_period_start = Column(DateTime(timezone=True), nullable=False)
+    current_period_end = Column(DateTime(timezone=True), nullable=False)
+    cancel_at_period_end = Column(Boolean, nullable=False, server_default="false")
+    canceled_at = Column(DateTime(timezone=True), nullable=True)
+    locked_price_cents = Column(Integer, nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+
+    # Relationships
+    user = relationship("User", back_populates="subscription")
+    plan = relationship("SubscriptionPlan", back_populates="subscriptions")
+    invoices = relationship("Invoice", back_populates="subscription")
+    payment_methods = relationship("PaymentMethod", back_populates="subscription")
+
+    # Check constraints
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('active', 'past_due', 'canceled', 'incomplete', 'trialing', 'unpaid')",
+            name="valid_status"
+        ),
+        CheckConstraint("tier IN ('free', 'pro')", name="valid_tier"),
+        CheckConstraint("current_period_end > current_period_start", name="period_dates_valid"),
+        Index("idx_subscriptions_user", "user_id"),
+        Index("idx_subscriptions_plan", "plan_id"),
+        Index("idx_subscriptions_stripe_sub", "stripe_subscription_id"),
+        Index("idx_subscriptions_stripe_cust", "stripe_customer_id"),
+        Index("idx_subscriptions_tier", "tier"),
+    )
+
+    def __repr__(self) -> str:
+        return f"<Subscription(user_id={self.user_id}, tier='{self.tier}', status='{self.status}')>"
+
+
+class PaymentMethod(Base):
+    """
+    Payment method metadata (Stripe PaymentMethod reference).
+
+    Stores card brand, last 4 digits, expiration for display purposes.
+    NO full card numbers or CVV (PCI DSS compliant).
+    Expected volume: ~20K rows (2-3 per user with Pro subscription).
+    """
+    __tablename__ = "payment_methods"
+
+    payment_method_id = Column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
+    user_id = Column(PGUUID(as_uuid=True), ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, index=True)
+    subscription_id = Column(PGUUID(as_uuid=True), ForeignKey("subscriptions.subscription_id", ondelete="CASCADE"), nullable=True, index=True)
+    stripe_payment_method_id = Column(String(255), nullable=False, unique=True, index=True)
+    payment_type = Column(String(50), nullable=False, server_default="card")
+    card_brand = Column(String(50), nullable=True)
+    card_last4 = Column(String(4), nullable=True)
+    card_exp_month = Column(Integer, nullable=True)
+    card_exp_year = Column(Integer, nullable=True)
+    is_default = Column(Boolean, nullable=False, server_default="false")
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+
+    # Relationships
+    user = relationship("User", back_populates="payment_methods")
+    subscription = relationship("Subscription", back_populates="payment_methods")
+
+    # Check constraints
+    __table_args__ = (
+        CheckConstraint("payment_type IN ('card', 'bank_account', 'paypal')", name="valid_payment_type"),
+        CheckConstraint("card_last4 ~ '^[0-9]{4}$' OR card_last4 IS NULL", name="valid_last4"),
+        CheckConstraint("card_exp_month >= 1 AND card_exp_month <= 12 OR card_exp_month IS NULL", name="valid_exp_month"),
+        Index("idx_payment_methods_user", "user_id"),
+        Index("idx_payment_methods_subscription", "subscription_id"),
+        Index("idx_payment_methods_stripe_pm", "stripe_payment_method_id"),
+    )
+
+    def __repr__(self) -> str:
+        return f"<PaymentMethod({self.card_brand} ****{self.card_last4})>"
+
+
+class Invoice(Base):
+    """
+    Invoice metadata (Stripe Invoice reference).
+
+    Records subscription payments and a la carte purchases.
+    Links to Stripe invoice for full details.
+    Expected volume: ~120K rows/year (1 per user per month + a la carte).
+    """
+    __tablename__ = "invoices"
+
+    invoice_id = Column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
+    user_id = Column(PGUUID(as_uuid=True), ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, index=True)
+    subscription_id = Column(PGUUID(as_uuid=True), ForeignKey("subscriptions.subscription_id", ondelete="SET NULL"), nullable=True, index=True)
+    stripe_invoice_id = Column(String(255), nullable=False, unique=True, index=True)
+    invoice_type = Column(String(50), nullable=False, server_default="subscription")
+    amount_total_cents = Column(Integer, nullable=False)
+    amount_subtotal_cents = Column(Integer, nullable=False)
+    amount_tax_cents = Column(Integer, nullable=False, server_default="0")
+    currency = Column(String(3), nullable=False, server_default="USD")
+    status = Column(String(50), nullable=False, server_default="open")
+    period_start = Column(DateTime(timezone=True), nullable=True)
+    period_end = Column(DateTime(timezone=True), nullable=True)
+    paid_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+    # Relationships
+    user = relationship("User", back_populates="invoices")
+    subscription = relationship("Subscription", back_populates="invoices")
+
+    # Check constraints
+    __table_args__ = (
+        CheckConstraint("invoice_type IN ('subscription', 'a_la_carte', 'refund')", name="valid_invoice_type"),
+        CheckConstraint("status IN ('draft', 'open', 'paid', 'void', 'uncollectible')", name="valid_invoice_status"),
+        CheckConstraint("amount_total_cents >= 0", name="amount_non_negative"),
+        CheckConstraint("currency ~ '^[A-Z]{3}$'", name="valid_currency_format"),
+        Index("idx_invoices_user", "user_id"),
+        Index("idx_invoices_subscription", "subscription_id"),
+        Index("idx_invoices_stripe", "stripe_invoice_id"),
+        Index("idx_invoices_status", "status"),
+        Index("idx_invoices_created", "created_at"),
+    )
+
+    def __repr__(self) -> str:
+        return f"<Invoice({self.invoice_type}, ${self.amount_total_cents/100:.2f}, {self.status})>"
+
+
+class UsageRecord(Base):
+    """
+    Usage tracking for monthly quota and a la carte minutes.
+
+    Tracks three types of records:
+    - 'monthly_quota': Granted minutes at period start (positive)
+    - 'purchase': A la carte minutes purchased (positive)
+    - 'consumption': Minutes used for episode generation (negative)
+
+    Expected volume: ~500K rows/year (quota + purchases + consumption).
+    """
+    __tablename__ = "usage_records"
+
+    usage_record_id = Column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
+    user_id = Column(PGUUID(as_uuid=True), ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, index=True)
+    record_type = Column(String(50), nullable=False)
+    minutes = Column(Integer, nullable=False)
+    description = Column(Text, nullable=True)
+    expires_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+    # Relationships
+    user = relationship("User", back_populates="usage_records")
+
+    # Check constraints
+    __table_args__ = (
+        CheckConstraint("record_type IN ('monthly_quota', 'purchase', 'consumption')", name="valid_record_type"),
+        Index("idx_usage_records_user", "user_id"),
+        Index("idx_usage_records_type", "record_type"),
+        Index("idx_usage_records_created", "created_at"),
+        Index("idx_usage_records_expires", "expires_at"),
+    )
+
+    def __repr__(self) -> str:
+        return f"<UsageRecord({self.record_type}, {self.minutes} min)>"
+
+
+class StripeWebhookEvent(Base):
+    """
+    Audit log for Stripe webhook events.
+
+    Stores all webhook events for debugging and idempotency checks.
+    Prevents duplicate processing via unique constraint on stripe_event_id.
+    Expected volume: ~50K rows/year (subscription updates, payments, etc.).
+    """
+    __tablename__ = "stripe_webhook_events"
+
+    webhook_event_id = Column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
+    stripe_event_id = Column(String(255), nullable=False, unique=True, index=True)
+    event_type = Column(String(100), nullable=False, index=True)
+    api_version = Column(String(50), nullable=True)
+    payload = Column(JSONB, nullable=False)
+    processed = Column(Boolean, nullable=False, server_default="false", index=True)
+    processing_error = Column(Text, nullable=True)
+    processed_at = Column(DateTime(timezone=True), nullable=True)
+    received_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), index=True)
+
+    # Check constraints
+    __table_args__ = (
+        Index("idx_webhook_events_stripe_id", "stripe_event_id"),
+        Index("idx_webhook_events_type", "event_type"),
+        Index("idx_webhook_events_processed", "processed"),
+        Index("idx_webhook_events_received", "received_at"),
+    )
+
+    def __repr__(self) -> str:
+        return f"<StripeWebhookEvent({self.event_type}, processed={self.processed})>"

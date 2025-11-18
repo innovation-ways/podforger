@@ -1,0 +1,396 @@
+"""
+Stripe webhook event processing service.
+
+Handles all Stripe webhook events including:
+- Subscription lifecycle events
+- Payment success/failure
+- Payment method changes
+"""
+
+from datetime import datetime
+import logging
+
+from sqlalchemy.ext.asyncio import AsyncSession
+import stripe
+
+from app.models.billing import StripeWebhookEvent
+from app.services.subscription_service import SubscriptionService
+from app.services.billing_service import BillingService
+
+logger = logging.getLogger(__name__)
+
+
+class WebhookService:
+    """
+    Service for processing Stripe webhook events.
+
+    Routes events to specific handlers and updates database state.
+    """
+
+    def __init__(self):
+        self.subscription_service = SubscriptionService()
+        self.billing_service = BillingService()
+
+    async def handle_event(
+        self,
+        db: AsyncSession,
+        event: stripe.Event,
+    ) -> None:
+        """
+        Route webhook event to specific handler.
+
+        Args:
+            db: Database session
+            event: Verified Stripe Event object
+        """
+        handlers = {
+            "customer.subscription.created": self.handle_subscription_created,
+            "customer.subscription.updated": self.handle_subscription_updated,
+            "customer.subscription.deleted": self.handle_subscription_deleted,
+            "invoice.payment_succeeded": self.handle_payment_succeeded,
+            "invoice.payment_failed": self.handle_payment_failed,
+            "customer.subscription.trial_will_end": self.handle_trial_ending,
+            "payment_method.attached": self.handle_payment_method_attached,
+            "payment_method.detached": self.handle_payment_method_detached,
+        }
+
+        handler = handlers.get(event.type)
+        if handler:
+            logger.info(f"Processing webhook event: {event.type} ({event.id})")
+            await handler(db, event)
+        else:
+            logger.info(f"Unhandled event type: {event.type}")
+
+    async def handle_subscription_created(
+        self,
+        db: AsyncSession,
+        event: stripe.Event,
+    ) -> None:
+        """
+        Handle customer.subscription.created event.
+
+        Creates or updates subscription record in database.
+
+        Args:
+            db: Database session
+            event: Stripe Event object
+        """
+        stripe_subscription = event.data.object
+
+        # Check if subscription already exists
+        subscription = await self.subscription_service.get_subscription_by_stripe_id(
+            db, stripe_subscription.id
+        )
+
+        if subscription:
+            # Update existing record
+            await self.subscription_service.update_subscription_from_stripe(
+                db=db,
+                subscription=subscription,
+                status=stripe_subscription.status,
+                current_period_start=datetime.fromtimestamp(stripe_subscription.current_period_start),
+                current_period_end=datetime.fromtimestamp(stripe_subscription.current_period_end),
+                cancel_at_period_end=stripe_subscription.cancel_at_period_end or False,
+            )
+        else:
+            logger.warning(
+                f"Subscription {stripe_subscription.id} not found in database during creation webhook. "
+                "It should have been created by the API endpoint."
+            )
+
+        await db.commit()
+        logger.info(f"Processed subscription created: {stripe_subscription.id}")
+
+    async def handle_subscription_updated(
+        self,
+        db: AsyncSession,
+        event: stripe.Event,
+    ) -> None:
+        """
+        Handle customer.subscription.updated event.
+
+        Updates subscription status, period, and tier.
+
+        Args:
+            db: Database session
+            event: Stripe Event object
+        """
+        stripe_subscription = event.data.object
+
+        subscription = await self.subscription_service.get_subscription_by_stripe_id(
+            db, stripe_subscription.id
+        )
+
+        if not subscription:
+            logger.error(f"Subscription not found: {stripe_subscription.id}")
+            return
+
+        # Update subscription
+        await self.subscription_service.update_subscription_from_stripe(
+            db=db,
+            subscription=subscription,
+            status=stripe_subscription.status,
+            current_period_start=datetime.fromtimestamp(stripe_subscription.current_period_start),
+            current_period_end=datetime.fromtimestamp(stripe_subscription.current_period_end),
+            cancel_at_period_end=stripe_subscription.cancel_at_period_end or False,
+        )
+
+        # Update tier if price changed
+        if stripe_subscription.status == "active" and hasattr(stripe_subscription, "items"):
+            try:
+                price_id = stripe_subscription.items.data[0].price.id
+                plan = await self.subscription_service.get_plan_by_stripe_price_id(db, price_id)
+                if plan:
+                    subscription.tier = plan.name
+                    subscription.plan_id = plan.plan_id
+            except (IndexError, AttributeError) as e:
+                logger.warning(f"Could not extract price ID from subscription: {e}")
+
+        await db.commit()
+        logger.info(f"Processed subscription updated: {stripe_subscription.id}")
+
+    async def handle_subscription_deleted(
+        self,
+        db: AsyncSession,
+        event: stripe.Event,
+    ) -> None:
+        """
+        Handle customer.subscription.deleted event.
+
+        Downgrades subscription to Free tier.
+
+        Args:
+            db: Database session
+            event: Stripe Event object
+        """
+        stripe_subscription = event.data.object
+
+        subscription = await self.subscription_service.get_subscription_by_stripe_id(
+            db, stripe_subscription.id
+        )
+
+        if not subscription:
+            logger.error(f"Subscription not found: {stripe_subscription.id}")
+            return
+
+        # Downgrade to Free
+        await self.subscription_service.downgrade_to_free(db, subscription)
+
+        await db.commit()
+        logger.info(f"Processed subscription deleted (downgraded to Free): {stripe_subscription.id}")
+
+        # TODO: Send downgrade notification email
+
+    async def handle_payment_succeeded(
+        self,
+        db: AsyncSession,
+        event: stripe.Event,
+    ) -> None:
+        """
+        Handle invoice.payment_succeeded event.
+
+        Creates invoice record and grants monthly quota.
+
+        Args:
+            db: Database session
+            event: Stripe Event object
+        """
+        stripe_invoice = event.data.object
+
+        # Check if invoice already exists
+        existing = await self.billing_service.get_invoice_by_stripe_id(db, stripe_invoice.id)
+        if existing:
+            logger.info(f"Invoice {stripe_invoice.id} already processed")
+            return
+
+        # Find subscription
+        subscription = None
+        if stripe_invoice.subscription:
+            subscription = await self.subscription_service.get_subscription_by_stripe_id(
+                db, stripe_invoice.subscription
+            )
+
+        if not subscription:
+            logger.error(f"Subscription not found for invoice {stripe_invoice.id}")
+            return
+
+        # Create invoice record
+        invoice = await self.billing_service.create_invoice_record(
+            db=db,
+            user_id=subscription.user_id,
+            subscription_id=subscription.subscription_id,
+            stripe_invoice_id=stripe_invoice.id,
+            invoice_type="subscription",
+            amount_total_cents=stripe_invoice.amount_paid,
+            amount_subtotal_cents=stripe_invoice.subtotal or 0,
+            amount_tax_cents=stripe_invoice.tax or 0,
+            currency=(stripe_invoice.currency or "usd").upper(),
+            status="paid",
+            period_start=datetime.fromtimestamp(stripe_invoice.period_start) if stripe_invoice.period_start else None,
+            period_end=datetime.fromtimestamp(stripe_invoice.period_end) if stripe_invoice.period_end else None,
+            paid_at=datetime.fromtimestamp(stripe_invoice.status_transitions.paid_at) if hasattr(stripe_invoice.status_transitions, 'paid_at') else datetime.utcnow(),
+        )
+
+        # Grant monthly quota if Pro subscription
+        if subscription.tier == "pro":
+            plan = subscription.plan
+            if plan:
+                await self.subscription_service.grant_monthly_quota(
+                    db=db,
+                    user_id=subscription.user_id,
+                    minutes=plan.monthly_minutes,
+                    description=f"Pro tier monthly quota ({plan.monthly_minutes} minutes)",
+                )
+
+        await db.commit()
+        logger.info(f"Processed payment succeeded: {stripe_invoice.id}")
+
+        # TODO: Send payment confirmation email
+
+    async def handle_payment_failed(
+        self,
+        db: AsyncSession,
+        event: stripe.Event,
+    ) -> None:
+        """
+        Handle invoice.payment_failed event.
+
+        Updates subscription status to past_due.
+
+        Args:
+            db: Database session
+            event: Stripe Event object
+        """
+        stripe_invoice = event.data.object
+
+        if not stripe_invoice.subscription:
+            logger.warning(f"Payment failed for non-subscription invoice: {stripe_invoice.id}")
+            return
+
+        subscription = await self.subscription_service.get_subscription_by_stripe_id(
+            db, stripe_invoice.subscription
+        )
+
+        if not subscription:
+            logger.error(f"Subscription not found for failed payment: {stripe_invoice.id}")
+            return
+
+        # Update subscription status to past_due
+        subscription.status = "past_due"
+
+        await db.commit()
+        logger.info(f"Processed payment failed: {stripe_invoice.id}")
+
+        # TODO: Send payment failed notification email
+
+    async def handle_trial_ending(
+        self,
+        db: AsyncSession,
+        event: stripe.Event,
+    ) -> None:
+        """
+        Handle customer.subscription.trial_will_end event.
+
+        Sends notification email 3 days before trial ends.
+
+        Args:
+            db: Database session
+            event: Stripe Event object
+        """
+        stripe_subscription = event.data.object
+
+        subscription = await self.subscription_service.get_subscription_by_stripe_id(
+            db, stripe_subscription.id
+        )
+
+        if not subscription:
+            logger.error(f"Subscription not found: {stripe_subscription.id}")
+            return
+
+        logger.info(f"Trial ending soon for subscription: {stripe_subscription.id}")
+
+        # TODO: Send trial ending notification email
+
+    async def handle_payment_method_attached(
+        self,
+        db: AsyncSession,
+        event: stripe.Event,
+    ) -> None:
+        """
+        Handle payment_method.attached event.
+
+        Creates payment method record if it doesn't exist.
+
+        Args:
+            db: Database session
+            event: Stripe Event object
+        """
+        stripe_pm = event.data.object
+
+        # Check if already exists
+        existing = await self.billing_service.get_payment_method_by_stripe_id(
+            db, stripe_pm.id
+        )
+        if existing:
+            logger.info(f"Payment method {stripe_pm.id} already exists")
+            return
+
+        # Extract user_id from customer metadata
+        if not stripe_pm.customer:
+            logger.warning(f"Payment method {stripe_pm.id} not attached to customer yet")
+            return
+
+        # Find subscription by customer ID
+        from sqlalchemy import select
+        from app.models.billing import Subscription
+        stmt = select(Subscription).where(Subscription.stripe_customer_id == stripe_pm.customer)
+        result = await db.execute(stmt)
+        subscription = result.scalar_one_or_none()
+
+        if not subscription:
+            logger.warning(f"Subscription not found for customer {stripe_pm.customer}")
+            return
+
+        # Create payment method record
+        card_data = stripe_pm.card if hasattr(stripe_pm, 'card') else None
+        await self.billing_service.create_payment_method_record(
+            db=db,
+            user_id=subscription.user_id,
+            subscription_id=subscription.subscription_id,
+            stripe_payment_method_id=stripe_pm.id,
+            payment_type=stripe_pm.type,
+            card_brand=card_data.brand if card_data else None,
+            card_last4=card_data.last4 if card_data else None,
+            card_exp_month=card_data.exp_month if card_data else None,
+            card_exp_year=card_data.exp_year if card_data else None,
+        )
+
+        await db.commit()
+        logger.info(f"Processed payment method attached: {stripe_pm.id}")
+
+    async def handle_payment_method_detached(
+        self,
+        db: AsyncSession,
+        event: stripe.Event,
+    ) -> None:
+        """
+        Handle payment_method.detached event.
+
+        Deletes payment method record.
+
+        Args:
+            db: Database session
+            event: Stripe Event object
+        """
+        stripe_pm = event.data.object
+
+        payment_method = await self.billing_service.get_payment_method_by_stripe_id(
+            db, stripe_pm.id
+        )
+
+        if payment_method:
+            await db.delete(payment_method)
+            await db.commit()
+            logger.info(f"Processed payment method detached: {stripe_pm.id}")
+        else:
+            logger.warning(f"Payment method not found for detachment: {stripe_pm.id}")

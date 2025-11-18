@@ -16,6 +16,9 @@ fastapi-users[sqlalchemy]==13.0.0
 passlib[bcrypt]==1.7.4
 python-jose[cryptography]==3.3.0
 
+# Payment Processing (F047)
+stripe==11.1.1
+
 # Task Queue & Scheduling
 celery[redis]==5.3.0
 redis==5.0.0
