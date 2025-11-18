@@ -217,8 +217,14 @@
 
 ### Phase 4: Payments & Monetization ⏸️ NOT STARTED (0/16) - F047 Documented ✅
 
-**F047 Documentation Status**: Complete (Parts 1-2 fully documented, Parts 3-4 summary)
-**Reference**: `docs/F047-IMPLEMENTATION-SUMMARY.md`
+**F047 Documentation Status**: Complete (Full design documents + agent prompts)
+**Reference Documents**:
+- **Overview**: `docs/design/DD-F047-Overview.md` (High-level architecture, business requirements)
+- **Database**: `docs/design/DD-F047-Database.md` (6 tables, migrations, schema)
+- **Backend**: `docs/design/DD-F047-Backend.md` (15+ API endpoints, 8+ webhook handlers)
+- **Frontend**: `docs/design/DD-F047-Frontend.md` (4 pages, 10+ components, Stripe Elements)
+- **Agent Prompts**: `docs/design/F047-Agent-Prompts.md` (3 focused prompts for implementation)
+**Total Specification**: ~6,000 lines of detailed design documentation
 
 | Task ID | Task Name                        | Complexity | Status | Notes |
 |---------|----------------------------------|------------|--------|-------|
