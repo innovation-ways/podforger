@@ -1,14 +1,16 @@
 """
-Test Suite: Task Executor
+Integration Test Suite: Task Executor
 
-TDD Phase: 🔴 RED - These tests will FAIL initially
-
-Tests cover:
+Tests cover database-dependent task execution:
 - Task execution with registered executors
 - Retry logic with exponential backoff
 - Concurrency control
 - Error handling and reporting
 - Graceful shutdown
+
+Note: These tests require a real database connection (port 5433).
+Originally in unit/tasks but moved to integration/tasks as they
+require database transactions and cannot use mocks.
 """
 
 import pytest
@@ -18,7 +20,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from unittest.mock import AsyncMock, Mock, patch
 
 
-@pytest.mark.unit
+@pytest.mark.integration
+@pytest.mark.requires_db
 @pytest.mark.asyncio
 async def test_execute_task_success(db_session: AsyncSession) -> None:
     """
@@ -54,7 +57,8 @@ async def test_execute_task_success(db_session: AsyncSession) -> None:
     assert status == TaskStatus.COMPLETED.value
 
 
-@pytest.mark.unit
+@pytest.mark.integration
+@pytest.mark.requires_db
 @pytest.mark.asyncio
 async def test_execute_task_not_found(db_session: AsyncSession) -> None:
     """
@@ -87,7 +91,8 @@ async def test_execute_task_not_found(db_session: AsyncSession) -> None:
     assert "No executor registered" in task.error_message
 
 
-@pytest.mark.unit
+@pytest.mark.integration
+@pytest.mark.requires_db
 @pytest.mark.asyncio
 async def test_execute_task_with_exception(db_session: AsyncSession) -> None:
     """
@@ -127,7 +132,8 @@ async def test_execute_task_with_exception(db_session: AsyncSession) -> None:
     assert "Test exception" in task.error_message
 
 
-@pytest.mark.unit
+@pytest.mark.integration
+@pytest.mark.requires_db
 @pytest.mark.asyncio
 async def test_execute_task_with_timeout(db_session: AsyncSession) -> None:
     """
@@ -167,7 +173,8 @@ async def test_execute_task_with_timeout(db_session: AsyncSession) -> None:
     assert "timed out" in task.error_message.lower() or "timeout" in task.error_message.lower()
 
 
-@pytest.mark.unit
+@pytest.mark.integration
+@pytest.mark.requires_db
 @pytest.mark.asyncio
 async def test_concurrency_control(db_session: AsyncSession) -> None:
     """
@@ -221,7 +228,8 @@ async def test_concurrency_control(db_session: AsyncSession) -> None:
     assert max_concurrent <= 2
 
 
-@pytest.mark.unit
+@pytest.mark.integration
+@pytest.mark.requires_db
 @pytest.mark.asyncio
 async def test_worker_start_stop(db_session: AsyncSession) -> None:
     """
@@ -262,7 +270,8 @@ async def test_worker_start_stop(db_session: AsyncSession) -> None:
     assert executor.is_running is False
 
 
-@pytest.mark.unit
+@pytest.mark.integration
+@pytest.mark.requires_db
 @pytest.mark.asyncio
 async def test_worker_poll_interval(db_session: AsyncSession) -> None:
     """
@@ -293,7 +302,8 @@ async def test_worker_poll_interval(db_session: AsyncSession) -> None:
     assert elapsed >= 6
 
 
-@pytest.mark.unit
+@pytest.mark.integration
+@pytest.mark.requires_db
 @pytest.mark.asyncio
 async def test_task_execution_metrics(db_session: AsyncSession) -> None:
     """
@@ -330,7 +340,8 @@ async def test_task_execution_metrics(db_session: AsyncSession) -> None:
     assert 0.5 <= execution_time <= 1.0  # Should be around 0.5 seconds
 
 
-@pytest.mark.unit
+@pytest.mark.integration
+@pytest.mark.requires_db
 @pytest.mark.asyncio
 async def test_retry_exponential_backoff(db_session: AsyncSession) -> None:
     """
@@ -369,7 +380,8 @@ async def test_retry_exponential_backoff(db_session: AsyncSession) -> None:
         assert abs(actual_delay - expected_delay) < 2, f"Retry {retry_num}: expected ~{expected_delay}s, got {actual_delay:.1f}s"
 
 
-@pytest.mark.unit
+@pytest.mark.integration
+@pytest.mark.requires_db
 @pytest.mark.asyncio
 async def test_worker_health_check(db_session: AsyncSession) -> None:
     """
@@ -401,7 +413,8 @@ async def test_worker_health_check(db_session: AsyncSession) -> None:
     await worker_task
 
 
-@pytest.mark.unit
+@pytest.mark.integration
+@pytest.mark.requires_db
 @pytest.mark.asyncio
 async def test_task_payload_serialization(db_session: AsyncSession) -> None:
     """
@@ -446,7 +459,8 @@ async def test_task_payload_serialization(db_session: AsyncSession) -> None:
     assert received_payload == complex_data
 
 
-@pytest.mark.unit
+@pytest.mark.integration
+@pytest.mark.requires_db
 @pytest.mark.asyncio
 async def test_executor_error_recovery(db_session: AsyncSession) -> None:
     """

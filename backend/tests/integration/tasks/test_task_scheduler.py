@@ -1,13 +1,15 @@
 """
-Test Suite: Task Scheduler
+Integration Test Suite: Task Scheduler
 
-TDD Phase: 🔴 RED - These tests will FAIL initially
-
-Tests cover:
+Tests cover database-dependent scheduler operations:
 - Scheduled task creation with cron expressions
 - Cron trigger execution
 - Task cancellation
 - Scheduler lifecycle (start/stop)
+
+Note: These tests require a real database connection (port 5433).
+Originally in unit/tasks but moved to integration/tasks as they
+require database transactions and cannot use mocks.
 """
 
 import pytest
@@ -19,7 +21,8 @@ from app.models.scheduled_task import ScheduledTask
 from app.models.task_queue import TaskQueue
 
 
-@pytest.mark.unit
+@pytest.mark.integration
+@pytest.mark.requires_db
 @pytest.mark.asyncio
 async def test_create_scheduled_task(db_session: AsyncSession) -> None:
     """
@@ -59,7 +62,8 @@ async def test_create_scheduled_task(db_session: AsyncSession) -> None:
     assert task.description == "Fetch RSS every 6 hours"
 
 
-@pytest.mark.unit
+@pytest.mark.integration
+@pytest.mark.requires_db
 @pytest.mark.asyncio
 async def test_invalid_cron_expression(db_session: AsyncSession) -> None:
     """
@@ -81,7 +85,8 @@ async def test_invalid_cron_expression(db_session: AsyncSession) -> None:
         )
 
 
-@pytest.mark.unit
+@pytest.mark.integration
+@pytest.mark.requires_db
 @pytest.mark.asyncio
 async def test_scheduler_start_loads_tasks(db_session: AsyncSession) -> None:
     """
@@ -123,7 +128,8 @@ async def test_scheduler_start_loads_tasks(db_session: AsyncSession) -> None:
     await scheduler2.stop()
 
 
-@pytest.mark.unit
+@pytest.mark.integration
+@pytest.mark.requires_db
 @pytest.mark.asyncio
 async def test_scheduled_task_enqueus_task(db_session: AsyncSession) -> None:
     """
@@ -167,7 +173,8 @@ async def test_scheduled_task_enqueus_task(db_session: AsyncSession) -> None:
     assert scheduled.last_run is not None
 
 
-@pytest.mark.unit
+@pytest.mark.integration
+@pytest.mark.requires_db
 @pytest.mark.asyncio
 async def test_deactivate_scheduled_task(db_session: AsyncSession) -> None:
     """
@@ -203,7 +210,8 @@ async def test_deactivate_scheduled_task(db_session: AsyncSession) -> None:
     await scheduler.stop()
 
 
-@pytest.mark.unit
+@pytest.mark.integration
+@pytest.mark.requires_db
 @pytest.mark.asyncio
 async def test_activate_scheduled_task(db_session: AsyncSession) -> None:
     """
@@ -236,7 +244,8 @@ async def test_activate_scheduled_task(db_session: AsyncSession) -> None:
     await scheduler.stop()
 
 
-@pytest.mark.unit
+@pytest.mark.integration
+@pytest.mark.requires_db
 @pytest.mark.asyncio
 async def test_update_scheduled_task_cron(db_session: AsyncSession) -> None:
     """
@@ -276,7 +285,8 @@ async def test_update_scheduled_task_cron(db_session: AsyncSession) -> None:
     await scheduler.stop()
 
 
-@pytest.mark.unit
+@pytest.mark.integration
+@pytest.mark.requires_db
 @pytest.mark.asyncio
 async def test_delete_scheduled_task(db_session: AsyncSession) -> None:
     """
@@ -315,7 +325,8 @@ async def test_delete_scheduled_task(db_session: AsyncSession) -> None:
     await scheduler.stop()
 
 
-@pytest.mark.unit
+@pytest.mark.integration
+@pytest.mark.requires_db
 @pytest.mark.asyncio
 async def test_scheduler_graceful_shutdown(db_session: AsyncSession) -> None:
     """
@@ -338,7 +349,8 @@ async def test_scheduler_graceful_shutdown(db_session: AsyncSession) -> None:
     assert scheduler.is_running is False
 
 
-@pytest.mark.unit
+@pytest.mark.integration
+@pytest.mark.requires_db
 @pytest.mark.asyncio
 async def test_cron_next_run_calculation(db_session: AsyncSession) -> None:
     """
@@ -373,7 +385,8 @@ async def test_cron_next_run_calculation(db_session: AsyncSession) -> None:
     assert task.next_run.minute == 0
 
 
-@pytest.mark.unit
+@pytest.mark.integration
+@pytest.mark.requires_db
 @pytest.mark.asyncio
 async def test_list_scheduled_tasks(db_session: AsyncSession) -> None:
     """
@@ -411,7 +424,8 @@ async def test_list_scheduled_tasks(db_session: AsyncSession) -> None:
     assert inactive_count == 1
 
 
-@pytest.mark.unit
+@pytest.mark.integration
+@pytest.mark.requires_db
 @pytest.mark.asyncio
 async def test_scheduled_task_with_dynamic_payload(db_session: AsyncSession) -> None:
     """
@@ -453,7 +467,8 @@ async def test_scheduled_task_with_dynamic_payload(db_session: AsyncSession) -> 
     assert task.payload["report_type"] == "daily"
 
 
-@pytest.mark.unit
+@pytest.mark.integration
+@pytest.mark.requires_db
 @pytest.mark.asyncio
 async def test_scheduler_handles_execution_error(db_session: AsyncSession) -> None:
     """
@@ -494,7 +509,8 @@ async def test_scheduler_handles_execution_error(db_session: AsyncSession) -> No
 # DD-15: Tests for process_due_schedules() method used by scheduler daemon
 
 
-@pytest.mark.unit
+@pytest.mark.integration
+@pytest.mark.requires_db
 @pytest.mark.asyncio
 async def test_process_due_schedules_with_no_due_tasks(db_session: AsyncSession) -> None:
     """
@@ -523,7 +539,8 @@ async def test_process_due_schedules_with_no_due_tasks(db_session: AsyncSession)
     assert count == 0
 
 
-@pytest.mark.unit
+@pytest.mark.integration
+@pytest.mark.requires_db
 @pytest.mark.asyncio
 async def test_process_due_schedules_with_single_due_task(db_session: AsyncSession) -> None:
     """
@@ -582,7 +599,8 @@ async def test_process_due_schedules_with_single_due_task(db_session: AsyncSessi
     assert scheduled.next_run > current_time  # Recalculated to future
 
 
-@pytest.mark.unit
+@pytest.mark.integration
+@pytest.mark.requires_db
 @pytest.mark.asyncio
 async def test_process_due_schedules_with_multiple_due_tasks(db_session: AsyncSession) -> None:
     """
@@ -635,7 +653,8 @@ async def test_process_due_schedules_with_multiple_due_tasks(db_session: AsyncSe
         assert scheduled.last_run == current_time
 
 
-@pytest.mark.unit
+@pytest.mark.integration
+@pytest.mark.requires_db
 @pytest.mark.asyncio
 async def test_process_due_schedules_skips_inactive_tasks(db_session: AsyncSession) -> None:
     """
@@ -698,7 +717,8 @@ async def test_process_due_schedules_skips_inactive_tasks(db_session: AsyncSessi
     assert inactive_task.run_count == 0  # Not executed
 
 
-@pytest.mark.unit
+@pytest.mark.integration
+@pytest.mark.requires_db
 @pytest.mark.asyncio
 async def test_process_due_schedules_handles_execution_errors_gracefully(db_session: AsyncSession) -> None:
     """
@@ -763,7 +783,8 @@ async def test_process_due_schedules_handles_execution_errors_gracefully(db_sess
             assert scheduled.run_count == 1  # Successful tasks
 
 
-@pytest.mark.unit
+@pytest.mark.integration
+@pytest.mark.requires_db
 @pytest.mark.asyncio
 async def test_process_due_schedules_expands_payload_placeholders(db_session: AsyncSession) -> None:
     """
@@ -819,7 +840,8 @@ async def test_process_due_schedules_expands_payload_placeholders(db_session: As
     assert queued_task.payload["date"].count("-") == 2
 
 
-@pytest.mark.unit
+@pytest.mark.integration
+@pytest.mark.requires_db
 @pytest.mark.asyncio
 async def test_process_due_schedules_recalculates_next_run_correctly(db_session: AsyncSession) -> None:
     """
@@ -867,7 +889,8 @@ async def test_process_due_schedules_recalculates_next_run_correctly(db_session:
     assert scheduled.next_run < current_time + timedelta(hours=2)
 
 
-@pytest.mark.unit
+@pytest.mark.integration
+@pytest.mark.requires_db
 @pytest.mark.asyncio
 async def test_process_due_schedules_default_current_time(db_session: AsyncSession) -> None:
     """
