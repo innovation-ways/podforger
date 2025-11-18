@@ -3,13 +3,13 @@
 **Purpose**: Central source of truth for all database objects in the PodForger system.
 
 **Last Updated**: 2025-11-18
-**Status**: ✅ Aligned with Alembic migrations (revision: f047_stripe - F047 Stripe Integration Part 1)
+**Status**: ✅ Aligned with Alembic migrations (revision: f048_tier_config - F048 Tier Configuration)
 
-**Table Count**: 51 tables (excluding alembic_version) across 8 categories:
+**Table Count**: 52 tables (excluding alembic_version) across 8 categories:
 - Core Platform: 8 tables (podcasts, casters, casters_ref, content_areas, podcast_content_areas, content_area_rss_sources, scheduled_episodes, scheduled_tasks)
 - Configuration: 1 table (podforger_config)
 - Authentication & User Management: 7 tables (users, user_preferences, user_sessions, user_api_keys, user_roles, email_verification_events, email_change_requests)
-- Payment & Subscription: 6 tables (subscription_plans, subscriptions, payment_methods, invoices, usage_records, stripe_webhook_events)
+- Payment & Subscription: 7 tables (subscription_plans, tier_configurations, subscriptions, payment_methods, invoices, usage_records, stripe_webhook_events)
 - Task Processing & Queue: 2 tables
 - Audit & Security: 3 tables
 - RSS & Content: 5 tables
@@ -62,11 +62,13 @@
 | is_active               | BOOLEAN                  | NO       | true              | Active status                               |
 | created_date            | TIMESTAMP WITH TIME ZONE | NO       | now()             | Creation timestamp                          |
 | archived_at             | TIMESTAMP WITH TIME ZONE | YES      | NULL              | Archive timestamp (DD-F004)                 |
+| read_only               | BOOLEAN                  | NO       | false             | **[F048]** Read-only flag for tier downgrade |
 
 **Indexes**:
 - PRIMARY KEY: `pk_podcasts` on (podcast_id)
 - INDEX: `idx_podcasts_is_public` on (is_public)
 - INDEX: `idx_podcasts_user_id` on (user_id)
+- INDEX: `idx_podcasts_read_only` on (read_only) WHERE read_only = TRUE **[F048]**
 
 **Constraints**:
 - CHECK: `ck_podcasts_episode_frequency` - episode_frequency IN ('daily', 'weekly', 'weekly_custom', 'monthly', 'manual')
@@ -1427,6 +1429,56 @@ idle/processing/error → offline (on shutdown or heartbeat timeout)
 **Notes**:
 - Grandfathering: Create NEW plan row for price changes, keep old plan for existing users
 - Stripe IDs populated when plans created in Stripe dashboard
+
+---
+
+#### Table: `tier_configurations`
+- **Type**: Table
+- **Description**: **[F048]** Feature limits and capabilities for each subscription tier. Separates feature gates from pricing.
+- **Added**: F048 (2025-11-18)
+
+**Fields**:
+| Field | Type | Nullable | Default | Description |
+|-------|------|----------|---------|-------------|
+| id | INTEGER (PK) | NO | auto | Primary key |
+| tier_name | VARCHAR(50) | NO | - | Tier identifier: 'free', 'pro', 'creator' (unique) |
+| display_name | VARCHAR(100) | NO | - | User-facing name: 'Free Tier', 'Pro Tier' |
+| description | TEXT | YES | NULL | Tier description for marketing |
+| monthly_minutes_quota | INTEGER | NO | - | Monthly audio generation allowance (minutes) |
+| max_podcasts | INTEGER | YES | NULL | Maximum podcasts (NULL = unlimited) |
+| max_episode_duration_minutes | INTEGER | NO | - | Maximum single episode length (minutes) |
+| retention_days | INTEGER | NO | - | Episode retention period (days) |
+| can_publish_publicly | BOOLEAN | NO | false | Feature gate: Public library access |
+| has_analytics | BOOLEAN | NO | false | Feature gate: Analytics dashboard |
+| has_youtube_integration | BOOLEAN | NO | false | Feature gate: YouTube auto-upload |
+| has_rss_feeds | BOOLEAN | NO | false | Feature gate: RSS feed generation |
+| is_active | BOOLEAN | NO | true | Tier is active (soft delete) |
+| sort_order | INTEGER | NO | 0 | Display order on pricing page |
+| created_at | TIMESTAMP WITH TIME ZONE | NO | now() | Creation timestamp |
+| updated_at | TIMESTAMP WITH TIME ZONE | NO | now() | Last update timestamp |
+
+**Seed Data**:
+- Free Tier: 30 min/month, 3 podcasts max, 15 min/episode, 60 days retention, no Pro features
+- Pro Tier: 240 min/month, unlimited podcasts, 60 min/episode, 365 days retention, all Pro features
+- Creator Tier: 1000 min/month, unlimited podcasts, 120 min/episode, 730 days retention, inactive (placeholder)
+
+**Indexes**:
+- PRIMARY KEY: (id)
+- UNIQUE INDEX: `tier_configurations_tier_name_unique` on (tier_name)
+- INDEX: `idx_tier_configurations_tier_name` on (tier_name)
+- INDEX: `idx_tier_configurations_is_active` on (is_active) WHERE is_active = TRUE
+- INDEX: `idx_tier_configurations_sort_order` on (sort_order)
+
+**Constraints**:
+- UNIQUE: tier_name (enforces unique tier identifiers)
+
+**Referenced By**:
+- subscriptions(tier) via tier_name (no FK, derived relationship)
+
+**Notes**:
+- No FK from users or subscriptions - tier derived from active subscription status
+- Feature gates enforced in backend API (frontend for UX only)
+- Tier determination: Active subscription → tier from subscription.tier, else 'free'
 
 ---
 
