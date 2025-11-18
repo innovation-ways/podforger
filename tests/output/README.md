@@ -2,6 +2,25 @@
 
 This directory contains all test execution outputs organized by type.
 
+## Prerequisites
+
+Before running tests, ensure all dependencies are installed:
+
+```bash
+# Install all test dependencies (creates virtual environment)
+make install
+
+# Verify installation
+make test-validate
+```
+
+**Important**: The test infrastructure requires:
+- Python 3.11+
+- Virtual environment at `backend/.venv/`
+- All packages from `backend/requirements.txt`, `backend/requirements-test.txt`, and `tests/requirements.txt`
+
+If you skip `make install`, tests will fail with import errors or missing output files.
+
 ## Directory Structure
 
 ```
@@ -92,9 +111,63 @@ make clean
 make clean-all
 ```
 
+## Troubleshooting
+
+### "Test results not found" error
+
+If you see this error when running `make dashboard`:
+```
+❌ Test results not found: tests/output/reports/test-results.json
+💡 Run tests with: ./test-runner.sh unit
+```
+
+**Cause**: Tests haven't been run yet, or dependencies are missing.
+
+**Solution**:
+1. Install dependencies first: `make install`
+2. Run tests: `make test-unit`
+3. Generate dashboard: `make dashboard`
+
+### Missing pytest-json-report plugin
+
+**Error**: `pytest: error: unrecognized arguments: --json-report`
+
+**Solution**:
+```bash
+# Reinstall dependencies
+make install
+
+# Or manually install the missing plugin
+pip install pytest-json-report>=1.5.0
+```
+
+### Import errors during test execution
+
+**Error**: `ModuleNotFoundError: No module named 'pytest_asyncio'` (or similar)
+
+**Solution**:
+```bash
+# Clean and reinstall everything
+make clean-all
+make install
+
+# Verify the virtual environment exists
+ls backend/.venv/bin/python
+```
+
+### Empty or incomplete test results
+
+**Symptoms**: Dashboard shows 0 tests, or only partial results
+
+**Solution**:
+1. Check that tests completed successfully (look for "pytest" in the output)
+2. Re-run tests with verbose output: `make test-verbose`
+3. Check for pytest errors in the terminal output
+
 ## Notes
 
 - All test outputs are organized in this single location for consistency
 - Reports are overwritten on each test run
 - The directory structure is created automatically if it doesn't exist
 - Files in this directory should never be committed to git
+- Always run `make install` before your first test run
