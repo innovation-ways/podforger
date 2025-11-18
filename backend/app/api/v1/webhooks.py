@@ -48,7 +48,7 @@ async def handle_brevo_webhook(
         )
 
         # Process webhook using Brevo service
-        email_service = BrevoEmailService(db)
+        email_service = BrevoEmailService()
         await email_service.handle_webhook(webhook_data, db)
 
         return Response(status_code=200)

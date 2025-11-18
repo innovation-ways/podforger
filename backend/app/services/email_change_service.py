@@ -7,14 +7,14 @@ including rate limiting, token generation, and email notifications.
 
 import re
 import uuid
-from datetime import datetime, timedelta, timezone
-from typing import Optional
+from datetime import UTC, datetime, timedelta
 
 import structlog
 from fastapi import HTTPException, status
 from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.models.email_change_request import EmailChangeRequest
 from app.models.email_verification_event import EmailVerificationEvent
 from app.models.security_incident import SecurityIncident
@@ -37,7 +37,7 @@ class EmailChangeService:
         """
         self.db = db
         self.rate_limiter = EmailVerificationRateLimiter(db)
-        self.email_service = BrevoEmailService(db)
+        self.email_service = BrevoEmailService()
 
     def _validate_email_format(self, email: str) -> bool:
         """
@@ -128,7 +128,6 @@ class EmailChangeService:
         existing_requests = result.scalars().all()
         for request in existing_requests:
             request.status = "expired"
-            request.updated_at = datetime.now(timezone.utc)
 
         # Generate tokens
         verification_token = str(uuid.uuid4())
@@ -141,14 +140,14 @@ class EmailChangeService:
             new_email=new_email,
             verification_token=verification_token,
             cancellation_token=cancellation_token,
-            expires_at=datetime.now(timezone.utc) + timedelta(hours=24),
+            expires_at=datetime.now(UTC) + timedelta(hours=24),
             status="pending",
         )
         self.db.add(email_request)
 
         # Set user as unverified
         user.is_verified = False
-        user.updated_at = datetime.now(timezone.utc)
+        user.updated_date = datetime.now(UTC)
 
         # Commit changes
         await self.db.commit()
@@ -156,10 +155,12 @@ class EmailChangeService:
 
         # Send verification email to new address
         try:
+            verification_url = f"{settings.FRONTEND_URL}/verify-email-change?token={verification_token}"
             await self.email_service.send_email_change_verification(
                 user_id=user.user_id,
                 new_email=new_email,
-                verification_token=verification_token,
+                verification_url=verification_url,
+                db=self.db,
             )
         except Exception as e:
             logger.error(
@@ -171,11 +172,13 @@ class EmailChangeService:
 
         # Send notification email to old address
         try:
+            cancellation_url = f"{settings.FRONTEND_URL}/cancel-email-change?token={cancellation_token}"
             await self.email_service.send_email_change_notification(
                 user_id=user.user_id,
                 old_email=user.email,
                 new_email=new_email,
-                cancellation_token=cancellation_token,
+                cancellation_url=cancellation_url,
+                db=self.db,
             )
         except Exception as e:
             logger.error(
@@ -229,9 +232,8 @@ class EmailChangeService:
             )
 
         # Check if request is expired
-        if email_request.expires_at < datetime.now(timezone.utc):
+        if email_request.expires_at < datetime.now(UTC):
             email_request.status = "expired"
-            email_request.updated_at = datetime.now(timezone.utc)
             await self.db.commit()
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -252,24 +254,20 @@ class EmailChangeService:
         # Update user email and verification status
         user.email = email_request.new_email
         user.is_verified = True
-        user.updated_at = datetime.now(timezone.utc)
+        user.updated_date = datetime.now(UTC)
 
         # Update request status
         email_request.status = "verified"
-        email_request.verified_at = datetime.now(timezone.utc)
-        email_request.updated_at = datetime.now(timezone.utc)
+        email_request.verified_at = datetime.now(UTC)
 
         # Log email verification event
         verification_event = EmailVerificationEvent(
             user_id=user.user_id,
-            email=email_request.new_email,
+            email_address=email_request.new_email,
             event_type="email_change_verified",
-            ip_address=None,  # Would be set by API endpoint
+            event_status="success",
+            source_ip=None,  # Would be set by API endpoint
             user_agent=None,  # Would be set by API endpoint
-            metadata={
-                "old_email": email_request.old_email,
-                "request_id": email_request.request_id,
-            },
         )
         self.db.add(verification_event)
 
@@ -333,11 +331,10 @@ class EmailChangeService:
 
         # Update request status
         email_request.status = "cancelled"
-        email_request.updated_at = datetime.now(timezone.utc)
 
         # Restore user verification status
         user.is_verified = True
-        user.updated_at = datetime.now(timezone.utc)
+        user.updated_date = datetime.now(UTC)
 
         # Log security incident
         incident = SecurityIncident(

@@ -5,15 +5,16 @@ Handles transactional email sending via Brevo API for email verification.
 Supports webhook tracking for delivery, bounce, and open events.
 """
 
+import html
+from typing import Any
+
 import httpx
 import structlog
-from typing import Optional, Dict, Any
-from datetime import datetime, timedelta
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.models.email_verification_event import EmailVerificationEvent
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
 
 logger = structlog.get_logger(__name__)
 
@@ -29,7 +30,7 @@ class BrevoEmailService:
     - Log all events to email_verification_events table
     """
 
-    def __init__(self, api_key: Optional[str] = None):
+    def __init__(self, api_key: str | None = None):
         """
         Initialize Brevo Email Service.
 
@@ -53,8 +54,8 @@ class BrevoEmailService:
         email: str,
         verification_url: str,
         db: AsyncSession,
-        source_ip: Optional[str] = None,
-        user_agent: Optional[str] = None,
+        source_ip: str | None = None,
+        user_agent: str | None = None,
     ) -> bool:
         """
         Send email verification email to user.
@@ -90,7 +91,7 @@ class BrevoEmailService:
         email: str,
         verification_url: str,
         db: AsyncSession,
-        source_ip: Optional[str] = None,
+        source_ip: str | None = None,
     ) -> bool:
         """
         Send verification email resend (user clicked 'Resend').
@@ -116,7 +117,7 @@ class BrevoEmailService:
         new_email: str,
         verification_url: str,
         db: AsyncSession,
-        source_ip: Optional[str] = None,
+        source_ip: str | None = None,
     ) -> bool:
         """
         Send verification email to NEW email address during email change.
@@ -151,7 +152,7 @@ class BrevoEmailService:
         new_email: str,
         cancellation_url: str,
         db: AsyncSession,
-        source_ip: Optional[str] = None,
+        source_ip: str | None = None,
     ) -> bool:
         """
         Send notification to OLD email address about email change request.
@@ -190,8 +191,8 @@ class BrevoEmailService:
         html_content: str,
         event_type: str,
         db: AsyncSession,
-        source_ip: Optional[str] = None,
-        user_agent: Optional[str] = None,
+        source_ip: str | None = None,
+        user_agent: str | None = None,
     ) -> bool:
         """
         Internal method to send email via Brevo API and track event.
@@ -322,7 +323,7 @@ class BrevoEmailService:
 
     async def handle_webhook(
         self,
-        webhook_data: Dict[str, Any],
+        webhook_data: dict[str, Any],
         db: AsyncSession,
     ) -> None:
         """
@@ -412,6 +413,9 @@ class BrevoEmailService:
         Returns:
             HTML email content
         """
+        # Escape user inputs to prevent XSS
+        safe_url = html.escape(verification_url)
+
         return f"""
 <!DOCTYPE html>
 <html lang="en">
@@ -435,7 +439,7 @@ class BrevoEmailService:
         </p>
 
         <div style="text-align: center; margin: 30px 0;">
-            <a href="{verification_url}"
+            <a href="{safe_url}"
                style="display: inline-block; background: #667eea; color: white; padding: 14px 30px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 16px;">
                 Verify Email Address
             </a>
@@ -445,7 +449,7 @@ class BrevoEmailService:
             If the button doesn't work, copy and paste this link into your browser:
         </p>
         <p style="font-size: 14px; color: #667eea; word-break: break-all;">
-            {verification_url}
+            {safe_url}
         </p>
 
         <hr style="border: none; border-top: 1px solid #ddd; margin: 30px 0;">
@@ -472,6 +476,9 @@ class BrevoEmailService:
 
     def _get_email_change_verification_template(self, verification_url: str) -> str:
         """HTML template for email change verification (sent to NEW email)."""
+        # Escape user inputs to prevent XSS
+        safe_url = html.escape(verification_url)
+
         return f"""
 <!DOCTYPE html>
 <html lang="en">
@@ -495,7 +502,7 @@ class BrevoEmailService:
         </p>
 
         <div style="text-align: center; margin: 30px 0;">
-            <a href="{verification_url}"
+            <a href="{safe_url}"
                style="display: inline-block; background: #667eea; color: white; padding: 14px 30px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 16px;">
                 Verify New Email
             </a>
@@ -505,7 +512,7 @@ class BrevoEmailService:
             If the button doesn't work, copy and paste this link:
         </p>
         <p style="font-size: 14px; color: #667eea; word-break: break-all;">
-            {verification_url}
+            {safe_url}
         </p>
 
         <hr style="border: none; border-top: 1px solid #ddd; margin: 30px 0;">
@@ -532,6 +539,11 @@ class BrevoEmailService:
         self, old_email: str, new_email: str, cancellation_url: str
     ) -> str:
         """HTML template for email change notification (sent to OLD email)."""
+        # Escape all user inputs to prevent XSS
+        safe_old_email = html.escape(old_email)
+        safe_new_email = html.escape(new_email)
+        safe_cancel_url = html.escape(cancellation_url)
+
         return f"""
 <!DOCTYPE html>
 <html lang="en">
@@ -552,16 +564,16 @@ class BrevoEmailService:
 
         <div style="background: white; border: 1px solid #ddd; padding: 20px; border-radius: 6px; margin: 20px 0;">
             <p style="margin: 0 0 10px 0; font-size: 14px; color: #666;">
-                <strong>Current email:</strong> {old_email}
+                <strong>Current email:</strong> {safe_old_email}
             </p>
             <p style="margin: 0; font-size: 14px; color: #666;">
-                <strong>New email:</strong> {new_email}
+                <strong>New email:</strong> {safe_new_email}
             </p>
         </div>
 
         <div style="background: #f8d7da; border-left: 4px solid #dc3545; padding: 15px; margin: 20px 0;">
             <p style="margin: 0; font-size: 14px; color: #721c24;">
-                <strong>If you made this request:</strong> A verification email has been sent to the new email address. Your current email ({old_email}) will remain active until the new email is verified.
+                <strong>If you made this request:</strong> A verification email has been sent to the new email address. Your current email ({safe_old_email}) will remain active until the new email is verified.
             </p>
         </div>
 
@@ -571,7 +583,7 @@ class BrevoEmailService:
             </p>
 
             <div style="text-align: center; margin-top: 15px;">
-                <a href="{cancellation_url}"
+                <a href="{safe_cancel_url}"
                    style="display: inline-block; background: #dc3545; color: white; padding: 12px 25px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 14px;">
                     Cancel Email Change
                 </a>
