@@ -304,3 +304,68 @@ class UsageService:
         await self.db.refresh(usage_record)
 
         return usage_record
+
+    async def get_expiring_minutes(self, user_id: int, days: int = 30) -> Dict[str, Any]:
+        """
+        Get user's a la carte minutes expiring within specified days.
+
+        Args:
+            user_id: User ID
+            days: Number of days to look ahead (default 30)
+
+        Returns:
+            {
+                "expiring_soon": [
+                    {
+                        "usage_record_id": 123,
+                        "minutes": 60,
+                        "expires_at": datetime,
+                        "days_until_expiry": 5,
+                        "description": "Purchased 60 minutes"
+                    }
+                ],
+                "total_expiring_minutes": 60
+            }
+
+        Performance:
+            - Query time: ~10ms (indexed on user_id, expires_at)
+        """
+        # Calculate cutoff date (now + days)
+        now = datetime.utcnow()
+        cutoff_date = now + timedelta(days=days)
+
+        # Get expiring records
+        stmt = (
+            select(UsageRecord)
+            .where(
+                UsageRecord.user_id == user_id,
+                UsageRecord.record_type.in_(["purchase", "manual_grant"]),
+                UsageRecord.expires_at.isnot(None),
+                UsageRecord.expires_at > now,  # Not yet expired
+                UsageRecord.expires_at <= cutoff_date,  # Expires within days
+                UsageRecord.minutes > 0  # Only positive balances
+            )
+            .order_by(UsageRecord.expires_at.asc())
+        )
+        result = await self.db.execute(stmt)
+        expiring_records = result.scalars().all()
+
+        # Format response
+        expiring_soon = []
+        total_expiring = 0
+
+        for record in expiring_records:
+            days_until = (record.expires_at - now).days
+            expiring_soon.append({
+                "usage_record_id": record.usage_record_id,
+                "minutes": record.minutes,
+                "expires_at": record.expires_at,
+                "days_until_expiry": max(0, days_until),  # Don't show negative
+                "description": record.description or ""
+            })
+            total_expiring += record.minutes
+
+        return {
+            "expiring_soon": expiring_soon,
+            "total_expiring_minutes": total_expiring
+        }

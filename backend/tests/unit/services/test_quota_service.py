@@ -179,3 +179,155 @@ async def test_get_quota_summary(db_session, test_user, free_tier_config, mocker
     assert summary["monthly_minutes"]["quota"] == 30
     assert summary["monthly_minutes"]["remaining"] == 20
     assert summary["alacarte_minutes"] == 0
+
+
+@pytest.mark.asyncio
+async def test_check_single_episode_limit_no_processing(db_session, test_user, free_tier_config):
+    """Test single episode limit check when no episodes are processing."""
+    # Create a podcast
+    podcast = Podcast(podcast_id=1, user_id=test_user.id, title="Test Podcast")
+    db_session.add(podcast)
+    await db_session.commit()
+
+    tier_service = TierService(db_session)
+    quota_service = QuotaService(db_session, tier_service)
+
+    result = await quota_service.check_single_episode_limit(test_user.id)
+
+    assert result["allowed"] is True
+    assert result["processing_count"] == 0
+
+
+@pytest.mark.asyncio
+async def test_check_single_episode_limit_one_processing(db_session, test_user, free_tier_config):
+    """Test single episode limit check when one episode is already processing."""
+    # Create a podcast
+    podcast = Podcast(podcast_id=1, user_id=test_user.id, title="Test Podcast")
+    db_session.add(podcast)
+    await db_session.flush()
+
+    # Create a processing episode
+    episode = Episode(
+        episode_id=1,
+        podcast_id=podcast.podcast_id,
+        title="Processing Episode",
+        status="processing"
+    )
+    db_session.add(episode)
+    await db_session.commit()
+
+    tier_service = TierService(db_session)
+    quota_service = QuotaService(db_session, tier_service)
+
+    result = await quota_service.check_single_episode_limit(test_user.id)
+
+    assert result["allowed"] is False
+    assert "only generate one episode at a time" in result["reason"]
+    assert result["processing_count"] == 1
+
+
+@pytest.mark.asyncio
+async def test_check_single_episode_limit_completed_episodes(db_session, test_user, free_tier_config):
+    """Test single episode limit check ignores completed episodes."""
+    # Create a podcast
+    podcast = Podcast(podcast_id=1, user_id=test_user.id, title="Test Podcast")
+    db_session.add(podcast)
+    await db_session.flush()
+
+    # Create completed episodes
+    episode1 = Episode(
+        episode_id=1,
+        podcast_id=podcast.podcast_id,
+        title="Completed Episode 1",
+        status="completed"
+    )
+    episode2 = Episode(
+        episode_id=2,
+        podcast_id=podcast.podcast_id,
+        title="Completed Episode 2",
+        status="completed"
+    )
+    db_session.add_all([episode1, episode2])
+    await db_session.commit()
+
+    tier_service = TierService(db_session)
+    quota_service = QuotaService(db_session, tier_service)
+
+    result = await quota_service.check_single_episode_limit(test_user.id)
+
+    assert result["allowed"] is True
+    assert result["processing_count"] == 0
+
+
+@pytest.mark.asyncio
+async def test_alacarte_balance_includes_manual_grants(db_session, test_user, free_tier_config):
+    """Test that a la carte balance includes both purchases and manual grants."""
+    from app.models.billing import UsageRecord
+
+    # Create purchase record (60 minutes)
+    purchase = UsageRecord(
+        user_id=test_user.id,
+        record_type="purchase",
+        minutes=60,
+        description="Purchased 60 minutes",
+        expires_at=datetime.utcnow() + timedelta(days=365),
+        created_at=datetime.utcnow()
+    )
+
+    # Create manual grant record (30 minutes)
+    manual_grant = UsageRecord(
+        user_id=test_user.id,
+        record_type="manual_grant",
+        minutes=30,
+        description="Admin granted 30 minutes",
+        expires_at=datetime.utcnow() + timedelta(days=365),
+        created_at=datetime.utcnow()
+    )
+
+    db_session.add_all([purchase, manual_grant])
+    await db_session.commit()
+
+    tier_service = TierService(db_session)
+    quota_service = QuotaService(db_session, tier_service)
+
+    # Get balance - should include both purchase (60) + manual_grant (30) = 90
+    balance = await quota_service._get_alacarte_balance(test_user.id)
+
+    assert balance == 90
+
+
+@pytest.mark.asyncio
+async def test_alacarte_balance_excludes_expired(db_session, test_user, free_tier_config):
+    """Test that a la carte balance excludes expired records."""
+    from app.models.billing import UsageRecord
+
+    # Create non-expired purchase (60 minutes)
+    valid_purchase = UsageRecord(
+        user_id=test_user.id,
+        record_type="purchase",
+        minutes=60,
+        description="Valid purchase",
+        expires_at=datetime.utcnow() + timedelta(days=365),
+        created_at=datetime.utcnow()
+    )
+
+    # Create expired purchase (30 minutes) - should be excluded
+    expired_purchase = UsageRecord(
+        user_id=test_user.id,
+        record_type="purchase",
+        minutes=30,
+        description="Expired purchase",
+        expires_at=datetime.utcnow() - timedelta(days=1),  # Expired yesterday
+        created_at=datetime.utcnow() - timedelta(days=100)
+    )
+
+    db_session.add_all([valid_purchase, expired_purchase])
+    await db_session.commit()
+
+    tier_service = TierService(db_session)
+    quota_service = QuotaService(db_session, tier_service)
+
+    # Get balance - should only include valid purchase (60)
+    balance = await quota_service._get_alacarte_balance(test_user.id)
+
+    assert balance == 60
