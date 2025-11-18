@@ -103,6 +103,13 @@ class Settings(BaseSettings):
     # Frontend URL for verification links
     FRONTEND_URL: str = "http://localhost:3000"
 
+    # Stripe Payment Integration (F047)
+    STRIPE_SECRET_KEY: Optional[str] = None
+    STRIPE_PUBLISHABLE_KEY: Optional[str] = None
+    STRIPE_WEBHOOK_SECRET: Optional[str] = None
+    STRIPE_PRO_PRICE_ID: Optional[str] = None
+    STRIPE_INTEGRATION_ENABLED: bool = False
+
     @field_validator('BREVO_API_KEY')
     @classmethod
     def validate_brevo_key(cls, v: Optional[str], info) -> Optional[str]:
@@ -113,6 +120,19 @@ class Settings(BaseSettings):
         if environment == 'production' and not v:
             raise ValueError(
                 'BREVO_API_KEY is required in production environment. '
+                'Set via environment variable or .env file.'
+            )
+        return v
+
+    @field_validator('STRIPE_SECRET_KEY')
+    @classmethod
+    def validate_stripe_key(cls, v: Optional[str], info) -> Optional[str]:
+        """Ensure Stripe keys are set if integration is enabled."""
+        stripe_enabled = info.data.get('STRIPE_INTEGRATION_ENABLED', False)
+
+        if stripe_enabled and not v:
+            raise ValueError(
+                'STRIPE_SECRET_KEY is required when STRIPE_INTEGRATION_ENABLED=true. '
                 'Set via environment variable or .env file.'
             )
         return v

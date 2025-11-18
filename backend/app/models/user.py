@@ -78,6 +78,12 @@ class User(SQLAlchemyBaseUserTable[int], Base):
     # Relationships
     preferences = relationship("UserPreference", back_populates="user", uselist=False, cascade="all, delete-orphan")
 
+    # Billing relationships (F047)
+    subscription = relationship("Subscription", back_populates="user", uselist=False, cascade="all, delete-orphan")
+    payment_methods = relationship("PaymentMethod", back_populates="user", cascade="all, delete-orphan")
+    invoices = relationship("Invoice", back_populates="user", cascade="all, delete-orphan")
+    usage_records = relationship("UsageRecord", back_populates="user", cascade="all, delete-orphan")
+
     # Constraints
     __table_args__ = (
         CheckConstraint("role IN ('user', 'admin')", name="ck_user_role"),

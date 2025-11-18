@@ -1,19 +1,33 @@
 """
 Webhook endpoints for external service integrations.
 
-This module handles incoming webhooks from external services like Brevo.
+This module handles incoming webhooks from external services like Brevo and Stripe.
 """
 
+from datetime import datetime
+import logging
+
 import structlog
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Request, Response, HTTPException, status
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+import stripe
 
 from app.core.database import get_db
+from app.core.config import settings
+from app.models.billing import StripeWebhookEvent
 from app.services.brevo_email_service import BrevoEmailService
+from app.services.stripe_service import StripeService
+from app.services.webhook_service import WebhookService
 
-logger = structlog.get_logger()
+logger_struct = structlog.get_logger()
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1/webhooks", tags=["webhooks"])
+
+# Initialize Stripe services
+stripe_service = StripeService()
+webhook_service = WebhookService()
 
 
 @router.post("/brevo")
@@ -55,9 +69,153 @@ async def handle_brevo_webhook(
 
     except Exception as e:
         # Log error but return 200 to prevent webhook retries
-        logger.error(
+        logger_struct.error(
             "brevo_webhook_error",
             error=str(e),
             webhook_data=webhook_data if "webhook_data" in locals() else None,
         )
         return Response(status_code=200)
+
+
+@router.post("/stripe")
+async def stripe_webhook(
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Handle Stripe webhook events.
+
+    CRITICAL SECURITY:
+    - Verifies webhook signature to prevent spoofing
+    - Checks idempotency to prevent duplicate processing
+    - Logs all events for debugging and audit trail
+
+    Supported events:
+    - customer.subscription.created
+    - customer.subscription.updated
+    - customer.subscription.deleted
+    - invoice.payment_succeeded
+    - invoice.payment_failed
+    - customer.subscription.trial_will_end
+    - payment_method.attached
+    - payment_method.detached
+
+    Returns 200 OK to Stripe to acknowledge receipt.
+    """
+    # Get raw payload and signature
+    payload = await request.body()
+    sig_header = request.headers.get("Stripe-Signature")
+
+    if not sig_header:
+        logger.error("Missing Stripe-Signature header")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Missing signature header",
+        )
+
+    if not settings.STRIPE_WEBHOOK_SECRET:
+        logger.error("STRIPE_WEBHOOK_SECRET not configured")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Webhook secret not configured",
+        )
+
+    # 1. Verify signature
+    try:
+        event = stripe_service.verify_webhook_signature(
+            payload=payload,
+            signature=sig_header,
+            secret=settings.STRIPE_WEBHOOK_SECRET,
+        )
+    except ValueError as e:
+        logger.error(f"Invalid webhook payload: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid payload",
+        )
+    except stripe.error.SignatureVerificationError as e:
+        logger.error(f"Invalid webhook signature: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid signature",
+        )
+
+    # 2. Check idempotency (prevent duplicate processing)
+    existing = await db.execute(
+        select(StripeWebhookEvent).where(
+            StripeWebhookEvent.stripe_event_id == event.id
+        )
+    )
+    if existing.scalar_one_or_none():
+        logger.info(f"Event {event.id} already processed")
+        return {"received": True}
+
+    # 3. Log event to database
+    webhook_event = StripeWebhookEvent(
+        stripe_event_id=event.id,
+        event_type=event.type,
+        api_version=event.api_version,
+        payload=event.to_dict(),
+        processed=False,
+    )
+    db.add(webhook_event)
+    await db.commit()
+
+    # 4. Process event
+    try:
+        await webhook_service.handle_event(db=db, event=event)
+
+        webhook_event.processed = True
+        webhook_event.processed_at = datetime.utcnow()
+
+        logger.info(f"Successfully processed webhook event: {event.type} ({event.id})")
+
+    except Exception as e:
+        logger.error(f"Error processing webhook event {event.id}: {e}", exc_info=True)
+
+        webhook_event.processing_error = str(e)
+
+        # Re-raise to return 500 to Stripe (triggers retry)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Error processing webhook",
+        )
+
+    finally:
+        await db.commit()
+
+    return {"received": True}
+
+
+@router.get("/stripe/events", dependencies=[])
+async def list_webhook_events(
+    limit: int = 20,
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    List recent webhook events (for debugging).
+
+    TODO: Add admin authentication dependency.
+    """
+    stmt = (
+        select(StripeWebhookEvent)
+        .order_by(StripeWebhookEvent.received_at.desc())
+        .limit(limit)
+    )
+    result = await db.execute(stmt)
+    events = result.scalars().all()
+
+    return {
+        "events": [
+            {
+                "webhook_event_id": str(event.webhook_event_id),
+                "stripe_event_id": event.stripe_event_id,
+                "event_type": event.event_type,
+                "processed": event.processed,
+                "processing_error": event.processing_error,
+                "received_at": event.received_at.isoformat(),
+                "processed_at": event.processed_at.isoformat() if event.processed_at else None,
+            }
+            for event in events
+        ]
+    }
