@@ -61,6 +61,10 @@ from app.models.scheduled_task import ScheduledTask
 # Audit & monitoring models
 from app.models.audit import AuditLog, SecurityIncident, Metric
 
+# Email verification models
+from app.models.email_verification_event import EmailVerificationEvent
+from app.models.email_change_request import EmailChangeRequest
+
 # Audio models
 from app.models.audio import AudioGenerationJob, AudioFile, EpisodePublishingJob
 
@@ -127,6 +131,9 @@ __all__ = [
     "AuditLog",
     "SecurityIncident",
     "Metric",
+    # Email Verification
+    "EmailVerificationEvent",
+    "EmailChangeRequest",
     # Audio
     "AudioGenerationJob",
     "AudioFile",

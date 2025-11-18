@@ -13,8 +13,10 @@ from sqlalchemy.orm import selectinload
 from app.core.database import get_db
 from app.models.user import User
 from app.models.podcast import Podcast
+from app.models.email_verification_event import EmailVerificationEvent
 from app.auth.permissions import require_admin
 from app.schemas.admin_user import AdminUserSummary, AdminUserCreate, AdminUserUpdate
+from datetime import datetime, timezone
 
 logger = structlog.get_logger()
 
@@ -365,3 +367,76 @@ async def update_many_users(
     )
 
     return {"updated_count": updated_count}
+
+
+@router.post("/{user_id}/verify")
+async def verify_user(
+    user_id: int,
+    session: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """
+    Manually verify a user's email address (admin only).
+
+    Args:
+        user_id: ID of user to verify
+        session: Database session
+        admin: Current admin user
+
+    Returns:
+        Success message
+
+    Raises:
+        HTTPException: If user not found
+    """
+    # Find the user (note: use User.id instead of User.user_id for consistency)
+    result = await session.execute(
+        select(User).where(User.id == user_id)
+    )
+    user = result.scalar_one_or_none()
+
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"User {user_id} not found"
+        )
+
+    # Check if already verified
+    if user.is_verified:
+        return {
+            "message": "User is already verified",
+            "email": user.email,
+        }
+
+    # Set user as verified
+    user.is_verified = True
+    user.updated_at = datetime.now(timezone.utc)
+
+    # Log email verification event
+    verification_event = EmailVerificationEvent(
+        user_id=user.id,
+        email=user.email,
+        event_type="admin_manual_verification",
+        ip_address=None,  # Admin action, no IP needed
+        user_agent=None,  # Admin action, no user agent needed
+        metadata={
+            "admin_id": admin.id,
+            "admin_email": admin.email,
+        },
+    )
+    session.add(verification_event)
+
+    await session.commit()
+
+    logger.info(
+        "admin_user_manually_verified",
+        user_id=user.id,
+        user_email=user.email,
+        admin_id=admin.id,
+        admin_email=admin.email,
+    )
+
+    return {
+        "message": "User verified successfully",
+        "email": user.email,
+    }
