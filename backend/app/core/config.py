@@ -94,6 +94,14 @@ class Settings(BaseSettings):
     # File Upload Configuration
     UPLOAD_DIR: str = "./uploads"  # Base directory for all uploads (relative to project root)
 
+    # Brevo Email Service (F021)
+    BREVO_API_KEY: Optional[str] = None
+    BREVO_FROM_EMAIL: str = "noreply@podforger.com"
+    BREVO_FROM_NAME: str = "PodForger"
+
+    # Frontend URL for verification links
+    FRONTEND_URL: str = "http://localhost:3000"
+
 
 # Global settings instance
 settings = Settings()

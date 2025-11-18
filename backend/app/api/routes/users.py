@@ -1,5 +1,5 @@
 """User management API routes."""
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, status
 from fastapi.responses import Response
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
@@ -13,7 +13,8 @@ from app.schemas.user import UserRead, UserUpdate, UserPreferencesRead, AvatarUp
 from app.models.user import User
 from app.models.user_preference import UserPreference
 from app.core.database import get_db
-from pydantic import BaseModel
+from app.services.email_change_service import EmailChangeService
+from pydantic import BaseModel, EmailStr
 
 router = APIRouter(prefix="/users", tags=["Users"])
 
@@ -306,6 +307,133 @@ async def delete_avatar(
         "success": True,
         "message": "Avatar deleted successfully"
     }
+
+
+# ============================================================================
+# Email Change Endpoints
+# ============================================================================
+
+class EmailChangeRequest(BaseModel):
+    """Schema for requesting email change."""
+    new_email: EmailStr
+
+
+@router.post("/me/change-email")
+async def request_email_change(
+    request: EmailChangeRequest,
+    user: User = Depends(current_active_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Request an email change for the current user.
+
+    Args:
+        request: New email address
+        user: Current authenticated user
+        db: Database session
+
+    Returns:
+        Success message with new email address
+
+    Raises:
+        HTTPException: If validation fails or rate limit exceeded
+    """
+    email_service = EmailChangeService(db)
+
+    try:
+        email_request = await email_service.request_email_change(
+            user=user,
+            new_email=request.new_email,
+        )
+
+        return {
+            "message": "Verification emails sent",
+            "new_email": request.new_email,
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to process email change request: {str(e)}",
+        )
+
+
+@router.get("/email-change/verify/{token}")
+async def verify_email_change(
+    token: str,
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Verify an email change using the verification token.
+
+    Args:
+        token: Verification token from email
+        db: Database session
+
+    Returns:
+        Success message with new email address
+
+    Raises:
+        HTTPException: If token is invalid or expired
+    """
+    email_service = EmailChangeService(db)
+
+    try:
+        updated_user = await email_service.verify_email_change(token)
+
+        return {
+            "message": "Email changed successfully",
+            "email": updated_user.email,
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to verify email change: {str(e)}",
+        )
+
+
+@router.get("/email-change/cancel/{token}")
+async def cancel_email_change(
+    token: str,
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Cancel an email change using the cancellation token.
+
+    Args:
+        token: Cancellation token from notification email
+        db: Database session
+
+    Returns:
+        Success message
+
+    Raises:
+        HTTPException: If token is invalid
+    """
+    email_service = EmailChangeService(db)
+
+    try:
+        success = await email_service.cancel_email_change(token)
+
+        if success:
+            return {
+                "message": "Email change cancelled successfully",
+            }
+        else:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Failed to cancel email change",
+            )
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to cancel email change: {str(e)}",
+        )
 
 
 # ============================================================================
