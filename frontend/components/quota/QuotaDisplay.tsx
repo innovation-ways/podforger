@@ -39,7 +39,7 @@ export function QuotaDisplay() {
             variant="ghost"
             size="sm"
             className="gap-2"
-            onClick={() => router.push("/usage")}
+            onClick={() => router.push("/settings/usage")}
           >
             <Timer className={`h-4 w-4 ${getStatusColor()}`} />
             <span className={`font-medium ${getStatusColor()}`}>
