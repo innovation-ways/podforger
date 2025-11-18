@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Clock, FileAudio } from "lucide-react";
 import Link from "next/link";
+import { formatDate, formatTime } from "@/lib/utils/date";
 
 interface ConsumptionRecord {
   usage_record_id: string;
@@ -21,23 +22,6 @@ interface ConsumptionRecord {
 interface ConsumptionHistoryResponse {
   records: ConsumptionRecord[];
   total_count: number;
-}
-
-// Helper functions to format date and time
-function formatDate(dateString: string): string {
-  return new Date(dateString).toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
-}
-
-function formatTime(dateString: string): string {
-  return new Date(dateString).toLocaleTimeString("en-US", {
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-  });
 }
 
 export function ConsumptionHistory() {

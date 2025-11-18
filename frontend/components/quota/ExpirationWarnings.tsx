@@ -6,6 +6,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { AlertTriangle, ShoppingCart } from "lucide-react";
 import { usePurchaseMinutesModal } from "@/lib/stores/purchaseMinutesStore";
+import { formatDate } from "@/lib/utils/date";
 
 interface ExpiringMinutes {
   minutes: number;
@@ -16,15 +17,6 @@ interface ExpiringMinutes {
 interface ExpirationWarningsResponse {
   expiring_minutes: ExpiringMinutes[];
   total_expiring: number;
-}
-
-// Helper function to format date
-function formatDate(dateString: string): string {
-  return new Date(dateString).toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
 }
 
 export function ExpirationWarnings() {

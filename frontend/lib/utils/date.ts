@@ -32,3 +32,29 @@ export function formatScheduledTime(isoDatetime: string): string {
   });
   return `${dateStr} at ${timeStr}`;
 }
+
+/**
+ * Format date string to human-readable format
+ * @param dateString ISO 8601 date string
+ * @returns Formatted date like "Jan 15, 2025"
+ */
+export function formatDate(dateString: string): string {
+  return new Date(dateString).toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+}
+
+/**
+ * Format time string to human-readable format
+ * @param dateString ISO 8601 datetime string
+ * @returns Formatted time like "3:00 PM"
+ */
+export function formatTime(dateString: string): string {
+  return new Date(dateString).toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
+}
