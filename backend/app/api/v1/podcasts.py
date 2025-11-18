@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_current_user, require_verified_email
 from app.core.database import get_db
+from app.core.feature_gates import check_quota
 from app.models.user import User
 from app.schemas.podcast import (
     PodcastCreate,
@@ -112,15 +113,16 @@ async def get_podcast_with_access_check(
     summary="Create podcast",
     description="Create new podcast with user as owner. Creates UserPodcast ownership entry.",
 )
+@check_quota("podcast_creation")
 async def create_podcast(
     podcast_data: PodcastCreate,
-    session: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_verified_email),
 ) -> PodcastResponse:
-    """Create podcast with current user as owner."""
+    """Create podcast with current user as owner. Enforces tier podcast quota."""
     logger.info("api_create_podcast", user_id=current_user.user_id, title=podcast_data.title)
 
-    service = PodcastService(session)
+    service = PodcastService(db)
 
     try:
         podcast = await service.create_podcast(
@@ -230,18 +232,36 @@ async def list_podcasts(
 async def update_podcast(
     podcast_id: int,
     podcast_data: PodcastUpdate,
-    session: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> PodcastResponse:
-    """Update podcast with access check."""
+    """Update podcast with access check. F048: Blocks updates to read-only podcasts."""
     logger.info("api_update_podcast", podcast_id=podcast_id, user_id=current_user.user_id)
 
     # Check access (editor or owner)
     await get_podcast_with_access_check(
-        podcast_id=podcast_id, user=current_user, session=session, required_role="editor"
+        podcast_id=podcast_id, user=current_user, session=db, required_role="editor"
     )
 
-    service = PodcastService(session)
+    service = PodcastService(db)
+
+    # F048: Check if podcast is read-only (due to tier downgrade)
+    podcast = await service.get_podcast(podcast_id)
+    if podcast and podcast.read_only:
+        logger.warning(
+            "podcast_readonly_update_blocked",
+            podcast_id=podcast_id,
+            user_id=current_user.user_id
+        )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "error": "PODCAST_READONLY",
+                "message": "This podcast is read-only. Upgrade to Pro to unlock editing.",
+                "podcast_id": podcast_id,
+                "upgrade_required": True
+            }
+        )
 
     try:
         podcast = await service.update_podcast(
