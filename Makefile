@@ -6,11 +6,11 @@ GREEN := \033[0;32m
 YELLOW := \033[1;33m
 NC := \033[0m # No Color
 
-# Virtual environment
+# Virtual environment (with fallback to system Python)
 VENV := backend/.venv
-PYTHON := $(VENV)/bin/python
-PIP := $(VENV)/bin/pip
-PYTEST := $(VENV)/bin/pytest
+PYTHON := $(shell if [ -d "$(VENV)" ]; then echo "$(VENV)/bin/python"; else echo "python"; fi)
+PIP := $(shell if [ -d "$(VENV)" ]; then echo "$(VENV)/bin/pip"; else echo "pip"; fi)
+PYTEST := $(shell if [ -d "$(VENV)" ]; then echo "$(VENV)/bin/pytest"; else echo "python -m pytest"; fi)
 
 help: ## Show this help message
 	@echo "$(BLUE)╔════════════════════════════════════════════════════════════╗$(NC)"

@@ -29,15 +29,24 @@ COVERAGE_ENABLED=true
 # Change to project root directory for consistent paths
 cd "$(dirname "$0")"
 
-# Use virtual environment if it exists
+# Use virtual environment if it exists, otherwise fall back to system Python
 VENV_DIR="backend/.venv"
 if [ -d "$VENV_DIR" ]; then
     PYTEST="$VENV_DIR/bin/pytest"
     PYTEST_WATCH="$VENV_DIR/bin/pytest-watch"
+    echo -e "${BLUE}Using virtual environment: $VENV_DIR${NC}"
 else
-    echo -e "${RED}⚠ Error: Virtual environment not found at $VENV_DIR${NC}"
-    echo -e "${YELLOW}Run: make install${NC}"
-    exit 1
+    # Use python -m pytest to ensure we use the correct Python environment
+    if python -m pytest --version &> /dev/null; then
+        PYTEST="python -m pytest"
+        PYTEST_WATCH="python -m pytest_watch"
+        echo -e "${YELLOW}⚠ Virtual environment not found at $VENV_DIR${NC}"
+        echo -e "${YELLOW}Using system Python pytest module${NC}"
+    else
+        echo -e "${RED}⚠ Error: pytest not found in system or virtual environment${NC}"
+        echo -e "${YELLOW}Run: make install${NC}"
+        exit 1
+    fi
 fi
 
 echo -e "${BLUE}╔════════════════════════════════════════╗${NC}"
