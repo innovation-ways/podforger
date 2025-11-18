@@ -3,12 +3,13 @@
 **Purpose**: Central source of truth for all database objects in the PodForger system.
 
 **Last Updated**: 2025-11-18
-**Status**: ✅ Aligned with Alembic migrations (revision: 021emailverif - F021 Email Verification Enforcement Part 1)
+**Status**: ✅ Aligned with Alembic migrations (revision: f047_stripe - F047 Stripe Integration Part 1)
 
-**Table Count**: 45 tables (excluding alembic_version) across 7 categories:
+**Table Count**: 51 tables (excluding alembic_version) across 8 categories:
 - Core Platform: 8 tables (podcasts, casters, casters_ref, content_areas, podcast_content_areas, content_area_rss_sources, scheduled_episodes, scheduled_tasks)
 - Configuration: 1 table (podforger_config)
 - Authentication & User Management: 7 tables (users, user_preferences, user_sessions, user_api_keys, user_roles, email_verification_events, email_change_requests)
+- Payment & Subscription: 6 tables (subscription_plans, subscriptions, payment_methods, invoices, usage_records, stripe_webhook_events)
 - Task Processing & Queue: 2 tables
 - Audit & Security: 3 tables
 - RSS & Content: 5 tables
@@ -1378,6 +1379,306 @@ idle/processing/error → offline (on shutdown or heartbeat timeout)
 
 **Foreign Keys**:
 - user_id → users(user_id) ON DELETE CASCADE
+
+---
+
+### Payment & Subscription Tables (F047 Stripe Integration)
+
+#### Table: `subscription_plans`
+- **Type**: Table
+- **Description**: Pricing configuration for subscription tiers (Free, Pro, future Enterprise)
+
+**Fields**:
+| Field | Type | Nullable | Default | Description |
+|-------|------|----------|---------|-------------|
+| plan_id | UUID (PK) | NO | gen_random_uuid() | Primary key |
+| name | VARCHAR(50) | NO | - | Plan identifier: 'free', 'pro' (unique) |
+| display_name | VARCHAR(100) | NO | - | User-facing name: 'Free Tier', 'Pro Tier' |
+| description | TEXT | YES | NULL | Plan description for marketing |
+| price_cents | INTEGER | NO | 0 | Price in cents (2000 = $20.00) |
+| currency | VARCHAR(3) | NO | 'USD' | ISO 4217 currency code |
+| billing_interval | VARCHAR(20) | NO | 'month' | Billing frequency: 'month', 'year' |
+| monthly_minutes | INTEGER | NO | 0 | TTS minutes quota per month |
+| stripe_price_id | VARCHAR(255) | YES | NULL | Stripe Price API ID ('price_xxxxx') |
+| stripe_product_id | VARCHAR(255) | YES | NULL | Stripe Product API ID ('prod_xxxxx') |
+| is_active | BOOLEAN | NO | true | Soft delete flag (allows historical references) |
+| created_at | TIMESTAMP WITH TIME ZONE | NO | now() | Creation timestamp |
+| updated_at | TIMESTAMP WITH TIME ZONE | NO | now() | Last update timestamp |
+
+**Seed Data**:
+- Free Tier: $0/month, 10 minutes
+- Pro Tier: $20/month, 60 minutes
+
+**Indexes**:
+- PRIMARY KEY: (plan_id)
+- INDEX: `idx_subscription_plans_name` on (name)
+- INDEX: `idx_subscription_plans_active` on (is_active)
+
+**Constraints**:
+- CHECK: `price_non_negative` - price_cents >= 0
+- CHECK: `minutes_non_negative` - monthly_minutes >= 0
+- CHECK: `valid_currency` - currency ~ '^[A-Z]{3}$'
+- CHECK: `valid_interval` - billing_interval IN ('month', 'year')
+- UNIQUE: name (enforces unique plan names)
+
+**Referenced By**:
+- subscriptions(plan_id)
+
+**Notes**:
+- Grandfathering: Create NEW plan row for price changes, keep old plan for existing users
+- Stripe IDs populated when plans created in Stripe dashboard
+
+---
+
+#### Table: `subscriptions`
+- **Type**: Table
+- **Description**: User subscription records with anniversary billing and Stripe references
+
+**Fields**:
+| Field | Type | Nullable | Default | Description |
+|-------|------|----------|---------|-------------|
+| subscription_id | UUID (PK) | NO | gen_random_uuid() | Primary key |
+| user_id | UUID (FK) | NO | - | User reference (unique: one subscription per user) |
+| plan_id | UUID (FK) | NO | - | Current plan reference |
+| stripe_subscription_id | VARCHAR(255) | YES | NULL | Stripe Subscription ID ('sub_xxxxx') (unique) |
+| stripe_customer_id | VARCHAR(255) | NO | - | Stripe Customer ID ('cus_xxxxx') |
+| status | VARCHAR(50) | NO | 'active' | Subscription status |
+| tier | VARCHAR(20) | NO | 'free' | Denormalized tier for fast access: 'free', 'pro' |
+| current_period_start | TIMESTAMP WITH TIME ZONE | NO | - | Current billing period start |
+| current_period_end | TIMESTAMP WITH TIME ZONE | NO | - | Current billing period end (anniversary billing) |
+| cancel_at_period_end | BOOLEAN | NO | false | True when user downgrades (retains access until period ends) |
+| canceled_at | TIMESTAMP WITH TIME ZONE | YES | NULL | Cancellation timestamp |
+| locked_price_cents | INTEGER | YES | NULL | Grandfathered price override (null = use plan price) |
+| created_at | TIMESTAMP WITH TIME ZONE | NO | now() | Creation timestamp |
+| updated_at | TIMESTAMP WITH TIME ZONE | NO | now() | Last update timestamp |
+
+**Status Values**:
+- `active` - Subscription active, payment succeeded
+- `past_due` - Payment failed, in grace period
+- `canceled` - Subscription ended
+- `incomplete` - Subscription created but first payment pending
+- `trialing` - Free trial (future use)
+- `unpaid` - Payment failed after grace period
+
+**Indexes**:
+- PRIMARY KEY: (subscription_id)
+- UNIQUE INDEX: `idx_subscriptions_user` on (user_id) - **Enforces one subscription per user**
+- INDEX: `idx_subscriptions_stripe_customer` on (stripe_customer_id)
+- INDEX: `idx_subscriptions_status` on (status)
+- INDEX: `idx_subscriptions_period_end` on (current_period_end) - For renewal queries
+
+**Constraints**:
+- CHECK: `valid_status` - status IN ('active', 'past_due', 'canceled', 'incomplete', 'trialing', 'unpaid')
+- CHECK: `valid_tier` - tier IN ('free', 'pro')
+- CHECK: `period_dates_valid` - current_period_end > current_period_start
+
+**Foreign Keys**:
+- user_id → users(user_id) ON DELETE CASCADE
+- plan_id → subscription_plans(plan_id) ON DELETE RESTRICT
+
+**Referenced By**:
+- invoices(subscription_id)
+
+**Notes**:
+- Anniversary Billing: Each user has unique billing cycle based on signup date
+- Locked Price: Allows grandfathering users at old price when plan price increases
+
+---
+
+#### Table: `payment_methods`
+- **Type**: Table
+- **Description**: Payment method metadata (NOT full card details - Stripe tokenizes sensitive data)
+
+**Fields**:
+| Field | Type | Nullable | Default | Description |
+|-------|------|----------|---------|-------------|
+| payment_method_id | UUID (PK) | NO | gen_random_uuid() | Primary key |
+| user_id | UUID (FK) | NO | - | User reference |
+| stripe_payment_method_id | VARCHAR(255) | NO | - | Stripe PaymentMethod ID ('pm_xxxxx') (unique) |
+| card_brand | VARCHAR(20) | YES | NULL | Card brand: 'visa', 'mastercard', 'amex' (display only) |
+| card_last4 | VARCHAR(4) | YES | NULL | Last 4 digits for display ('4242') |
+| card_exp_month | INTEGER | YES | NULL | Expiration month (1-12) |
+| card_exp_year | INTEGER | YES | NULL | Expiration year (2025+) |
+| is_default | BOOLEAN | NO | false | Default payment method for user |
+| is_active | BOOLEAN | NO | true | Soft delete flag |
+| created_at | TIMESTAMP WITH TIME ZONE | NO | now() | Creation timestamp |
+| updated_at | TIMESTAMP WITH TIME ZONE | NO | now() | Last update timestamp |
+
+**Indexes**:
+- PRIMARY KEY: (payment_method_id)
+- INDEX: `idx_payment_methods_user` on (user_id)
+- INDEX: `idx_payment_methods_default` on (user_id, is_default) WHERE is_default = true
+- INDEX: `idx_payment_methods_expiring` on (card_exp_year, card_exp_month) WHERE is_active = true - For expiration warnings
+
+**Constraints**:
+- CHECK: `card_last4_format` - card_last4 ~ '^\d{4}$' (exactly 4 digits)
+- CHECK: `exp_month_valid` - card_exp_month BETWEEN 1 AND 12
+- CHECK: `exp_year_valid` - card_exp_year >= 2025
+- UNIQUE: stripe_payment_method_id
+
+**Foreign Keys**:
+- user_id → users(user_id) ON DELETE CASCADE
+
+**PCI Compliance Notes**:
+- ❌ NEVER store full card numbers, CVV, or raw card data
+- ✅ Only store metadata returned by Stripe API for display purposes
+- ✅ All sensitive data tokenized and stored by Stripe
+
+---
+
+#### Table: `invoices`
+- **Type**: Table
+- **Description**: Invoice metadata (Stripe reference for full details and PDF)
+
+**Fields**:
+| Field | Type | Nullable | Default | Description |
+|-------|------|----------|---------|-------------|
+| invoice_id | UUID (PK) | NO | gen_random_uuid() | Primary key |
+| user_id | UUID (FK) | NO | - | User reference |
+| subscription_id | UUID (FK) | YES | NULL | Subscription reference (null for a la carte) |
+| stripe_invoice_id | VARCHAR(255) | NO | - | Stripe Invoice ID ('in_xxxxx') (unique) |
+| invoice_type | VARCHAR(20) | NO | 'subscription' | Invoice type: 'subscription', 'a_la_carte' |
+| amount_total_cents | INTEGER | NO | - | Total amount after tax (in cents) |
+| amount_subtotal_cents | INTEGER | NO | - | Subtotal before tax (in cents) |
+| amount_tax_cents | INTEGER | NO | 0 | Tax amount (in cents) |
+| currency | VARCHAR(3) | NO | 'USD' | ISO 4217 currency code |
+| status | VARCHAR(50) | NO | 'draft' | Invoice status |
+| period_start | TIMESTAMP WITH TIME ZONE | YES | NULL | Billing period start (for subscription invoices) |
+| period_end | TIMESTAMP WITH TIME ZONE | YES | NULL | Billing period end (for subscription invoices) |
+| created_at | TIMESTAMP WITH TIME ZONE | NO | now() | Invoice creation timestamp |
+| paid_at | TIMESTAMP WITH TIME ZONE | YES | NULL | Payment timestamp |
+
+**Status Values**:
+- `draft` - Invoice created but not finalized
+- `open` - Invoice finalized and sent to customer
+- `paid` - Payment succeeded
+- `void` - Invoice voided
+- `uncollectible` - Payment failed after all retry attempts
+
+**Indexes**:
+- PRIMARY KEY: (invoice_id)
+- INDEX: `idx_invoices_user` on (user_id)
+- INDEX: `idx_invoices_subscription` on (subscription_id)
+- INDEX: `idx_invoices_status` on (status)
+- INDEX: `idx_invoices_created` on (created_at DESC) - For "recent invoices" queries
+- INDEX: `idx_invoices_paid` on (paid_at DESC) WHERE paid_at IS NOT NULL
+
+**Constraints**:
+- CHECK: `valid_invoice_type` - invoice_type IN ('subscription', 'a_la_carte')
+- CHECK: `valid_status` - status IN ('draft', 'open', 'paid', 'void', 'uncollectible')
+- CHECK: `amount_non_negative` - amount_total_cents >= 0
+- UNIQUE: stripe_invoice_id
+
+**Foreign Keys**:
+- user_id → users(user_id) ON DELETE CASCADE
+- subscription_id → subscriptions(subscription_id) ON DELETE SET NULL
+
+**Referenced By**:
+- usage_records(invoice_id)
+
+**Notes**:
+- PDF URLs NOT stored (expire after 30 days) - fetch on-demand from Stripe API
+- Line items NOT stored - fetch from Stripe API when needed
+
+---
+
+#### Table: `usage_records`
+- **Type**: Table
+- **Description**: Track a la carte minute purchases, monthly quota grants, and consumption
+
+**Fields**:
+| Field | Type | Nullable | Default | Description |
+|-------|------|----------|---------|-------------|
+| usage_record_id | UUID (PK) | NO | gen_random_uuid() | Primary key |
+| user_id | UUID (FK) | NO | - | User reference |
+| invoice_id | UUID (FK) | YES | NULL | Invoice reference (null for monthly quota) |
+| record_type | VARCHAR(20) | NO | - | Record type: 'purchase', 'consumption', 'monthly_quota', 'expired' |
+| minutes | INTEGER | NO | - | Minutes (positive for purchase/quota, negative for consumption) |
+| expires_at | TIMESTAMP WITH TIME ZONE | YES | NULL | Expiration timestamp (null for monthly quota, NOW() + 12 months for purchases) |
+| episode_id | UUID (FK) | YES | NULL | Episode reference (for consumption records) |
+| description | TEXT | YES | NULL | Human-readable description |
+| created_at | TIMESTAMP WITH TIME ZONE | NO | now() | Creation timestamp |
+
+**Record Types**:
+- `purchase` - A la carte minute purchase (expires after 12 months)
+- `consumption` - Minutes consumed by episode generation (negative value)
+- `monthly_quota` - Monthly subscription quota grant (never expires)
+- `expired` - Purchased minutes that expired (marked by daily cron)
+
+**Consumption Order** (F049 logic):
+1. Monthly quota first
+2. Oldest a la carte purchases (FIFO)
+
+**Indexes**:
+- PRIMARY KEY: (usage_record_id)
+- INDEX: `idx_usage_records_user` on (user_id)
+- INDEX: `idx_usage_records_type` on (record_type)
+- INDEX: `idx_usage_records_expires` on (expires_at) WHERE expires_at IS NOT NULL - For expiration cron
+- INDEX: `idx_usage_records_created` on (created_at DESC)
+
+**Constraints**:
+- CHECK: `valid_record_type` - record_type IN ('purchase', 'consumption', 'monthly_quota', 'expired')
+- CHECK: `consumption_negative` - (record_type = 'consumption' AND minutes < 0) OR (record_type != 'consumption' AND minutes > 0)
+
+**Foreign Keys**:
+- user_id → users(user_id) ON DELETE CASCADE
+- invoice_id → invoices(invoice_id) ON DELETE SET NULL
+- episode_id → episodes(episode_id) ON DELETE SET NULL
+
+**Usage Calculation Example**:
+```sql
+-- Total available minutes for user
+SELECT SUM(minutes) AS total_minutes
+FROM usage_records
+WHERE user_id = $1
+  AND record_type IN ('purchase', 'monthly_quota', 'consumption')
+  AND (expires_at IS NULL OR expires_at > NOW());
+```
+
+---
+
+#### Table: `stripe_webhook_events`
+- **Type**: Table
+- **Description**: Audit log for all Stripe webhook events (idempotency + debugging)
+
+**Fields**:
+| Field | Type | Nullable | Default | Description |
+|-------|------|----------|---------|-------------|
+| event_id | UUID (PK) | NO | gen_random_uuid() | Primary key |
+| stripe_event_id | VARCHAR(255) | NO | - | Stripe Event ID ('evt_xxxxx') (unique for idempotency) |
+| event_type | VARCHAR(100) | NO | - | Event type: 'invoice.payment_succeeded', 'customer.subscription.updated', etc. |
+| api_version | VARCHAR(20) | YES | NULL | Stripe API version ('2023-10-16') |
+| payload | JSONB | NO | - | Full event JSON from Stripe |
+| processed | BOOLEAN | NO | false | Processing status |
+| processed_at | TIMESTAMP WITH TIME ZONE | YES | NULL | Processing completion timestamp |
+| processing_error | TEXT | YES | NULL | Error message if processing failed |
+| received_at | TIMESTAMP WITH TIME ZONE | NO | now() | Event receipt timestamp |
+
+**Common Event Types**:
+- `invoice.payment_succeeded` - Subscription payment succeeded
+- `invoice.payment_failed` - Subscription payment failed
+- `customer.subscription.created` - New subscription created
+- `customer.subscription.updated` - Subscription changed (upgrade/downgrade)
+- `customer.subscription.deleted` - Subscription cancelled
+- `payment_method.attached` - Payment method added
+- `payment_method.detached` - Payment method removed
+
+**Indexes**:
+- PRIMARY KEY: (event_id)
+- UNIQUE INDEX: `idx_webhook_events_stripe_id` on (stripe_event_id) - **Idempotency enforcement**
+- INDEX: `idx_webhook_events_type` on (event_type)
+- INDEX: `idx_webhook_events_processed` on (processed, received_at)
+- INDEX: `idx_webhook_events_received` on (received_at DESC) - For recent events query
+- INDEX: `idx_webhook_events_error` on (processing_error) WHERE processing_error IS NOT NULL - Failed events
+
+**Constraints**:
+- CHECK: `processing_logic` - (processed = true AND processed_at IS NOT NULL) OR (processed = false AND processed_at IS NULL)
+- UNIQUE: stripe_event_id (prevents duplicate processing)
+
+**Notes**:
+- Idempotency: Unique constraint on stripe_event_id prevents duplicate webhook processing
+- Retry Logic: processed=false allows failed events to be retried
+- Retention: Consider archiving events older than 90 days (cron job)
 
 ---
 
