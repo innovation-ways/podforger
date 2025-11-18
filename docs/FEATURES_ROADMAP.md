@@ -36,7 +36,6 @@
 |----|---------|----------|--------|--------|--------------|
 | F020 | API Integration | CRITICAL | 5-8d | 🚧 IN PROGRESS | None |
 | F021 | Email Verification | HIGH | 1-2d | ⏸️ | F020 |
-| F022 | Rate Limiting | HIGH | 2-3d | ⏸️ | F020 |
 | F024 | Mobile Responsive | CRITICAL | 3-4d | ⏸️ | F020 |
 | F047 | Stripe Integration | CRITICAL | 4-5d | ⏸️ | F020 |
 | F048 | Tier Implementation | CRITICAL | 3-4d | ⏸️ | F047 |
@@ -49,7 +48,7 @@
 
 ---
 
-## ⚡ Post-Launch Priority 1 - Week 1-2 (3 Features)
+## �?Post-Launch Priority 1 - Week 1-2 (3 Features)
 
 **Goal**: Fill critical UX gaps and reduce spam
 **Timeline**: 1-2 weeks after launch
@@ -70,7 +69,7 @@ Add CAPTCHA verification to registration form to prevent automated bot signups.
 - Graceful fallback if CAPTCHA unavailable
 - Accessibility (audio CAPTCHA alternative)
 
-**Why Week 1**: Email verification (F021) + rate limiting (F022) provide basic protection. CAPTCHA adds extra layer once you see actual signup patterns.
+**Why Week 1**: Email verification (F021) provide basic protection. CAPTCHA adds extra layer once you see actual signup patterns.
 
 **Success Criteria**:
 - [ ] CAPTCHA displayed on registration form
@@ -379,7 +378,7 @@ Distribution via Spotify for Podcasters. **Note**: Complex, RSS feed (F036) enab
 |--------|------|---------|
 | **Not Started** | ⏸️ | Feature not begun |
 | **In Progress** | 🚧 | Active development |
-| **Completed** | ✅ | Feature shipped to production |
+| **Completed** | �?| Feature shipped to production |
 | **Blocked** | 🚫 | Waiting on dependency or decision |
 | **Deferred** | ⏭️ | Postponed to later phase |
 
@@ -406,7 +405,6 @@ Distribution via Spotify for Podcasters. **Note**: Complex, RSS feed (F036) enab
 |----|---------|----------|--------|-------|--------------|
 | F020 | API Integration | CRITICAL | L (5-8d) | Pre-Launch | None |
 | F021 | Email Verification | HIGH | S (1-2d) | Pre-Launch | F020 |
-| F022 | Rate Limiting | HIGH | M (2-3d) | Pre-Launch | F020 |
 | F024 | Mobile Responsive | CRITICAL | M (3-4d) | Pre-Launch | F020 |
 | F025 | Publishing Control | CRITICAL | M (2-3d) | Pre-Launch | F020, F048 |
 | F026 | Public Library | CRITICAL | M (3-4d) | Pre-Launch | F025 |
@@ -464,7 +462,7 @@ Distribution via Spotify for Podcasters. **Note**: Complex, RSS feed (F036) enab
 | **Month 2+** | 11 | 20-29 days | 4-6 weeks |
 | **TOTAL** | **32** | **71-98 days** | **10-15 weeks** |
 
-**Note**: Effort ≠ Calendar time due to:
+**Note**: Effort �?Calendar time due to:
 - Parallel development (multiple features simultaneously)
 - Testing and QA overhead
 - Bug fixes and iterations
@@ -564,7 +562,7 @@ Distribution via Spotify for Podcasters. **Note**: Complex, RSS feed (F036) enab
 - [ ] 200+ signups
 - [ ] 50+ public podcasts
 - [ ] 20+ RSS feed subscribers
-- [ ] Free → Pro conversion rate > 5%
+- [ ] Free �?Pro conversion rate > 5%
 - [ ] Search usage > 30% of sessions
 
 ### Month 2+ Success
@@ -585,7 +583,7 @@ Distribution via Spotify for Podcasters. **Note**: Complex, RSS feed (F036) enab
 - [ ] Database backups (automated daily)
 - [ ] Error monitoring (Sentry)
 - [ ] Performance monitoring (APM)
-- [ ] Log aggregation (Dozzle → Loki + Grafana)
+- [ ] Log aggregation (Dozzle �?Loki + Grafana)
 - [ ] Security updates (dependencies, CVEs)
 
 ### Legal & Compliance
@@ -640,9 +638,8 @@ Distribution via Spotify for Podcasters. **Note**: Complex, RSS feed (F036) enab
 **You are here**: Pre-Launch phase, F020 in progress
 
 **Current Focus**:
-1. ✅ Complete F020 (API Integration) - 85% done, 2-3 days remaining
+1. �?Complete F020 (API Integration) - 85% done, 2-3 days remaining
 2. ⏸️ Start F021 (Email Verification) - 1-2 days
-3. ⏸️ Start F022 (Rate Limiting) - 2-3 days
 4. ⏸️ Start F024 (Mobile Validation) - 3-4 days
 
 **See `LAUNCH_CRITICAL_PATH.md` for detailed week-by-week plan**

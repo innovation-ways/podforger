@@ -47,14 +47,14 @@ Legend: ═══► Blocking dependency    ───► Recommended sequence
                     │  Contract API design already done   │
                     └──────────────┬──────────────────────┘
                                    │
-                    ═══════════════╪═══════════════════════
-                    │              │                      │
-                    ▼              ▼                      ▼
-        ┌───────────────────┐  ┌──────────────────┐  ┌─────────────────┐
-        │ F021: Email       │  │ F022: Rate       │  │ F024: Mobile    │
-        │ Verification [2d] │  │ Limiting [3d]    │  │ Responsive [4d] │
-        │ ⏸️ NOT STARTED    │  │ ⏸️ NOT STARTED   │  │ ⏸️ NOT STARTED  │
-        └───────────────────┘  └──────────────────┘  └─────────────────┘
+                    ═════════════════════╪══
+                    │                    │                      
+                    ▼                    ▼                      
+        ┌───────────────────┐   ┌─────────────────┐
+        │ F021: Email       │    │ F024: Mobile    │
+        │ Verification [2d] │    │ Responsive [4d] │
+        │ ⏸️ NOT STARTED    │    │ ⏸️ NOT STARTED  │
+        └───────────────────┘    └─────────────────┘
                     │
                     │ (Recommended: Do these in parallel)
                     │
@@ -104,7 +104,7 @@ Legend: ═══► Blocking dependency    ───► Recommended sequence
 ```
 
 **Critical Path Timeline**:
-- **Track 1** (API + Security): F020 → F021, F022, F024 (5-8d + 2-4d parallel = 7-12d)
+- **Track 1** (API + Security): F020 → F021, F024 (5-8d + 2-4d parallel = 7-12d)
 - **Track 2** (Monetization): F047 → F048 → F049 (5d + 4d + 3d = 12d sequential)
 - **Track 3** (Public Library): F025, F026 → F036 (3-4d parallel + 3d = 6-7d)
 
@@ -177,49 +177,6 @@ Legend: ═══► Blocking dependency    ───► Recommended sequence
 2. Customize email templates
 3. Add frontend blocking logic for unverified users
 4. Test email delivery and verification flow
-
----
-
-### ⏸️ F022: Rate Limiting Implementation
-**Priority**: HIGH 🔴
-**Status**: ⏸️ NOT STARTED
-**Effort**: 2-3 days
-**Dependencies**: F020 (API Integration)
-**Blocks**: None (but critical for cost control)
-
-**Scope**:
-- Per-IP rate limits for unauthenticated endpoints (login, register)
-- Per-user rate limits for authenticated endpoints
-- Different limits for different endpoint types (reads vs. writes)
-- Clear 429 error responses with retry-after headers
-- Admin bypass for testing
-
-**Rate Limit Strategy**:
-- **Login attempts**: 5/minute, 20/hour per IP
-- **Registration**: 3/hour per IP
-- **Podcast creation**: 10/day per user
-- **Episode generation**: 50/day per user
-- **API reads**: 300/minute per user
-
-**Completion Criteria**:
-- [ ] Rate limits enforced on all public endpoints
-- [ ] Users receive clear 429 responses with retry info
-- [ ] Legitimate use cases not impacted
-- [ ] Rate limit status visible in admin dashboard
-- [ ] Limits configurable without code deployment
-
-**Why Mandatory**: Prevents API abuse bankrupting the platform (LLM/TTS costs)
-
-**Technical Notes**:
-- Use `slowapi` or similar FastAPI rate limiting library
-- Redis-backed for distributed rate limiting (multiple workers)
-- Include rate limit headers in responses (X-RateLimit-Limit, X-RateLimit-Remaining)
-
-**Next Action**:
-1. Set up Redis for rate limit storage (Docker Compose)
-2. Implement rate limiting middleware
-3. Add rate limit decorators to critical endpoints
-4. Test with realistic traffic patterns
 
 ---
 
@@ -700,8 +657,6 @@ CREATE INDEX idx_episodes_is_public ON episodes(is_public) WHERE is_public = TRU
 
 **Security & Abuse Prevention**:
 - [ ] F021: Email verification required before podcast creation
-- [ ] F022: Rate limits prevent API abuse
-- [ ] F022: Login rate limiting prevents brute force
 - [ ] F049: Quota enforcement prevents cost overruns
 
 **Testing**:
@@ -733,7 +688,6 @@ CREATE INDEX idx_episodes_is_public ON episodes(is_public) WHERE is_public = TRU
 
 - **Days 1-3**: F020 - Finish episode detail page, final API connections
 - **Days 4-5**: F021 - Email verification setup and testing
-- **Days 6-7**: F022 - Rate limiting implementation
 
 **Milestone**: All pages connected, email verification works, rate limits active
 
@@ -788,7 +742,6 @@ CREATE INDEX idx_episodes_is_public ON episodes(is_public) WHERE is_public = TRU
 ### Contingency Plans
 
 **If Week 1 slips**:
-- Defer F022 (Rate Limiting) to post-launch Week 1
 - Risk: Potential API abuse, but email verification (F021) provides basic protection
 
 **If Week 2 slips**:
@@ -874,7 +827,6 @@ CREATE INDEX idx_episodes_is_public ON episodes(is_public) WHERE is_public = TRU
 
 2. **Once F020 complete, start parallel track**:
    - [ ] F021: Email verification (1-2 days)
-   - [ ] F022: Rate limiting (2-3 days)
    - [ ] F024: Mobile validation (3-4 days)
 
 3. **Then sequential monetization track**:
