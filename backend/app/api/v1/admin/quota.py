@@ -13,7 +13,7 @@ from app.api.dependencies import get_current_user
 from app.auth.permissions import require_admin
 from app.core.database import get_db
 from app.models.user import User
-from app.models.billing import UsageRecord
+from app.models.billing import UsageRecord, Subscription, TierConfiguration
 from app.schemas.quota import (
     ManualGrantRequest,
     ManualGrantResponse,
@@ -175,8 +175,37 @@ async def get_usage_analytics(
     alacarte_minutes = int(alacarte_row.total_minutes) if alacarte_row and alacarte_row.total_minutes else 0
     alacarte_revenue_cents = int(alacarte_minutes * 50)  # $0.50/min = 50 cents/min
 
-    # Quota exhaustion rate (simplified - can be enhanced later)
-    exhaustion_rate = 15.5  # Placeholder - implement full query later
+    # Calculate quota exhaustion rate
+    # Get all active users
+    total_users_stmt = select(func.count(User.id)).where(User.is_active == True)
+    total_users_result = await db.execute(total_users_stmt)
+    total_users = total_users_result.scalar_one() or 0
+
+    if total_users == 0:
+        exhaustion_rate = 0.0
+    else:
+        # Count users who have consumed >= 100% of their monthly quota
+        # This requires checking consumption vs tier quota for each user
+        tier_service = TierService(db)
+        usage_service = UsageService(db, tier_service)
+
+        exhausted_users = 0
+        users_stmt = select(User.id).where(User.is_active == True)
+        users_result = await db.execute(users_stmt)
+        all_user_ids = [row[0] for row in users_result]
+
+        for user_id in all_user_ids:
+            try:
+                tier_config = await tier_service.get_user_tier_config(user_id)
+                monthly_used = await usage_service.get_monthly_usage(user_id)
+
+                if monthly_used >= tier_config.monthly_minutes_quota:
+                    exhausted_users += 1
+            except Exception as e:
+                logger.warning(f"Error calculating exhaustion for user {user_id}: {e}")
+                continue
+
+        exhaustion_rate = round((exhausted_users / total_users) * 100, 1)
 
     return UsageAnalyticsResponse(
         top_consumers=top_consumers,
