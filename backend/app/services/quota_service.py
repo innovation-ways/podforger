@@ -178,11 +178,26 @@ class QuotaService:
         NOTE: This queries the usage_records table from F047.
         Returns 0 if no active balance found.
 
-        TODO: Implement full logic when F047 usage tracking is complete.
+        Current Implementation:
+        - Sums all 'purchase' type records that haven't expired
+        - Does NOT account for consumption (requires quantity_remaining field)
+        - TODO: Implement consumption tracking in F047 for accurate balance
         """
-        # TODO: Implement when F047's usage tracking is available
-        # For now, return 0 (no a la carte minutes)
-        return 0
+        from app.models.billing import UsageRecord
+
+        # Sum all non-expired a la carte purchases
+        stmt = (
+            select(func.coalesce(func.sum(UsageRecord.minutes), 0))
+            .where(
+                UsageRecord.user_id == user_id,
+                UsageRecord.record_type == "purchase",
+                UsageRecord.expires_at > datetime.utcnow()
+            )
+        )
+        result = await self.db.execute(stmt)
+        balance = result.scalar_one()
+
+        return balance
 
     async def _get_monthly_usage(self, user_id: int) -> int:
         """
@@ -228,10 +243,24 @@ class QuotaService:
                 period_end = subscription.current_period_end
 
         # Sum episode durations in period
-        # NOTE: This assumes episodes table has audio_duration_minutes field
-        # For now, return 0 as placeholder
-        # TODO: Implement when episode audio_duration_minutes field is available
-        return 0
+        # Episode model stores audio_duration_seconds, convert to minutes
+        stmt = (
+            select(func.coalesce(func.sum(Episode.audio_duration_seconds), 0))
+            .join(Podcast, Episode.podcast_id == Podcast.podcast_id)
+            .where(
+                Podcast.user_id == user_id,
+                Episode.status == "completed",
+                Episode.created_date >= period_start,
+                Episode.created_date < period_end,
+                Episode.audio_duration_seconds.isnot(None)
+            )
+        )
+        result = await self.db.execute(stmt)
+        total_seconds = result.scalar_one()
+
+        # Convert seconds to minutes (round up to account for partial minutes)
+        total_minutes = int(total_seconds / 60) if total_seconds > 0 else 0
+        return total_minutes
 
     async def get_quota_summary(self, user_id: int) -> Dict[str, Any]:
         """

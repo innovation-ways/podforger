@@ -208,6 +208,8 @@ async def get_downgrade_preview(
     ```
     """
     tier_service = TierService(db)
+    # Note: notification_service is None - notifications deferred to separate implementation
+    # TODO F048: Implement NotificationService with send_downgrade_notification() method
     downgrade_service = DowngradeService(db, tier_service, None)
 
     # Validate target tier exists
