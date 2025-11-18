@@ -341,8 +341,21 @@ class TestPodcastRetrieval:
         ]
         podcasts_result.scalars.return_value.all.return_value = mock_podcasts
 
-        # Execute returns count first, then podcasts
-        mock_db_session.execute.side_effect = [count_result, podcasts_result]
+        # Mock episode stats queries (completed count + last date for each podcast)
+        stats_results = []
+        for _ in range(3):
+            # Completed episodes count
+            completed_result = MagicMock()
+            completed_result.scalar.return_value = 0
+            stats_results.append(completed_result)
+
+            # Last episode date
+            last_date_result = MagicMock()
+            last_date_result.scalar.return_value = None
+            stats_results.append(last_date_result)
+
+        # Execute returns count, podcasts, then stats for each podcast
+        mock_db_session.execute.side_effect = [count_result, podcasts_result] + stats_results
 
         # Act
         result = await service.list_podcasts()
@@ -371,7 +384,20 @@ class TestPodcastRetrieval:
         ]
         podcasts_result.scalars.return_value.all.return_value = mock_podcasts
 
-        mock_db_session.execute.side_effect = [count_result, podcasts_result]
+        # Mock episode stats queries (completed count + last date for each podcast)
+        stats_results = []
+        for _ in range(2):
+            # Completed episodes count
+            completed_result = MagicMock()
+            completed_result.scalar.return_value = 0
+            stats_results.append(completed_result)
+
+            # Last episode date
+            last_date_result = MagicMock()
+            last_date_result.scalar.return_value = None
+            stats_results.append(last_date_result)
+
+        mock_db_session.execute.side_effect = [count_result, podcasts_result] + stats_results
 
         # Act
         result = await service.list_podcasts(user_id=1)
@@ -398,7 +424,20 @@ class TestPodcastRetrieval:
         ]
         podcasts_result.scalars.return_value.all.return_value = mock_podcasts
 
-        mock_db_session.execute.side_effect = [count_result, podcasts_result]
+        # Mock episode stats queries (completed count + last date for each podcast)
+        stats_results = []
+        for _ in range(10):
+            # Completed episodes count
+            completed_result = MagicMock()
+            completed_result.scalar.return_value = 0
+            stats_results.append(completed_result)
+
+            # Last episode date
+            last_date_result = MagicMock()
+            last_date_result.scalar.return_value = None
+            stats_results.append(last_date_result)
+
+        mock_db_session.execute.side_effect = [count_result, podcasts_result] + stats_results
 
         # Act
         result = await service.list_podcasts(page=2, page_size=10)
@@ -427,7 +466,20 @@ class TestPodcastRetrieval:
         ]
         podcasts_result.scalars.return_value.all.return_value = mock_podcasts
 
-        mock_db_session.execute.side_effect = [count_result, podcasts_result]
+        # Mock episode stats queries (completed count + last date for each podcast)
+        stats_results = []
+        for _ in range(3):
+            # Completed episodes count
+            completed_result = MagicMock()
+            completed_result.scalar.return_value = 0
+            stats_results.append(completed_result)
+
+            # Last episode date
+            last_date_result = MagicMock()
+            last_date_result.scalar.return_value = None
+            stats_results.append(last_date_result)
+
+        mock_db_session.execute.side_effect = [count_result, podcasts_result] + stats_results
 
         # Act
         result = await service.list_podcasts(is_active=True)

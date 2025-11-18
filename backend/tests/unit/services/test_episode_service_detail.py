@@ -22,7 +22,7 @@ async def test_user(db_session: AsyncSession):
         email="test@example.com",
         first_name="Test",
         last_name="User",
-        password_hash="hashed_password"
+        hashed_password="hashed_password"
     )
     db_session.add(user)
     await db_session.commit()
