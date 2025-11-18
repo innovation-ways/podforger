@@ -18,8 +18,12 @@ make test-validate
 - Python 3.11+
 - Virtual environment at `backend/.venv/`
 - All packages from `backend/requirements.txt`, `backend/requirements-test.txt`, and `tests/requirements.txt`
+- **Test database** running on port 5433 (separate from main database on port 5432)
+- Database migrations applied to the test database
 
-If you skip `make install`, tests will fail with import errors or missing output files.
+If you skip these steps, tests will fail with import errors or missing output files.
+
+**First time setup?** See [tests/SETUP_GUIDE.md](../SETUP_GUIDE.md) for complete step-by-step instructions.
 
 ## Directory Structure
 
@@ -121,12 +125,17 @@ If you see this error when running `make dashboard`:
 💡 Run tests with: ./test-runner.sh unit
 ```
 
-**Cause**: Tests haven't been run yet, or dependencies are missing.
+**Cause**: Tests haven't been run yet, dependencies are missing, or database is not set up.
 
 **Solution**:
-1. Install dependencies first: `make install`
-2. Run tests: `make test-unit`
-3. Generate dashboard: `make dashboard`
+1. Install dependencies: `make install`
+2. Start test database on port 5433 (see [Setup Guide](../SETUP_GUIDE.md))
+3. Apply migrations to test database
+4. Verify setup: `make test-validate`
+5. Run tests: `make test-unit`
+6. Generate dashboard: `make dashboard`
+
+**For complete setup instructions**, see [tests/SETUP_GUIDE.md](../SETUP_GUIDE.md).
 
 ### Missing pytest-json-report plugin
 
@@ -163,6 +172,18 @@ ls backend/.venv/bin/python
 1. Check that tests completed successfully (look for "pytest" in the output)
 2. Re-run tests with verbose output: `make test-verbose`
 3. Check for pytest errors in the terminal output
+
+### "Connection refused" database errors
+
+**Symptoms**: Tests fail with `Connection refused` to port 5433
+
+**Solution**:
+1. Start the test database: `docker compose up -d postgres`
+2. Verify it's running: `pg_isready -h localhost -p 5433`
+3. Apply migrations: See [Setup Guide](../SETUP_GUIDE.md) Step 3
+4. Run `make test-validate` to confirm setup
+
+**Note**: Tests use port **5433** for the test database, not port 5432.
 
 ## Notes
 
