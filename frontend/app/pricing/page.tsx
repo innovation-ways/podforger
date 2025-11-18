@@ -1,25 +1,21 @@
-import { Metadata } from "next";
+"use client";
+
 import { Suspense } from "react";
 import { PricingTable } from "@/components/pricing/PricingTable";
 import { PricingFAQ } from "@/components/pricing/PricingFAQ";
 import { PricingHero } from "@/components/pricing/PricingHero";
-
-export const metadata: Metadata = {
-  title: "Pricing - PodForger",
-  description:
-    "Choose the perfect plan for your podcast generation needs. Free to start, upgrade anytime.",
-};
+import { useAuth } from "@/lib/hooks/useAuth";
 
 /**
  * Pricing page
  *
  * Public-facing tier comparison page with upgrade CTAs
  * Shows Free and Pro tiers with feature comparison
+ *
+ * Client component to detect authentication state
  */
 export default function PricingPage() {
-  // Check if user is authenticated by checking for token in localStorage (client-side)
-  // PricingTable will handle auth state internally
-  const isAuthenticated = false; // Will be determined client-side
+  const { isAuthenticated } = useAuth();
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-background to-muted/20">

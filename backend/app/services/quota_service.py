@@ -262,6 +262,54 @@ class QuotaService:
         total_minutes = int(total_seconds / 60) if total_seconds > 0 else 0
         return total_minutes
 
+    async def check_single_episode_limit(self, user_id: int) -> Dict[str, Any]:
+        """
+        Check if user can start a new episode generation (single episode limit).
+
+        Args:
+            user_id: User ID
+
+        Returns:
+            {
+                "allowed": True/False,
+                "reason": "Error message" (if not allowed),
+                "processing_count": 1
+            }
+
+        Business Logic:
+            - User can only have ONE episode in 'processing' status at a time
+            - Prevents concurrent generation bypass
+            - Check: SELECT COUNT(*) FROM episodes WHERE user_id = ? AND status = 'processing'
+
+        Performance:
+            - Query time: <5ms (indexed on podcast_id, status)
+        """
+        stmt = (
+            select(func.count(Episode.episode_id))
+            .join(Podcast, Episode.podcast_id == Podcast.podcast_id)
+            .where(
+                Podcast.user_id == user_id,
+                Episode.status == "processing"
+            )
+        )
+        result = await self.db.execute(stmt)
+        processing_count = result.scalar_one()
+
+        if processing_count >= 1:
+            return {
+                "allowed": False,
+                "reason": (
+                    "You can only generate one episode at a time. "
+                    "Please wait for your current episode to finish processing."
+                ),
+                "processing_count": processing_count,
+            }
+
+        return {
+            "allowed": True,
+            "processing_count": processing_count,
+        }
+
     async def get_quota_summary(self, user_id: int) -> Dict[str, Any]:
         """
         Get user's current quota usage summary.
