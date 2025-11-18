@@ -55,7 +55,7 @@ export function QuotaWarningBanner() {
             <Button
               size="sm"
               variant="outline"
-              onClick={() => router.push("/usage")}
+              onClick={() => router.push("/settings/usage")}
             >
               View Usage Details
             </Button>
