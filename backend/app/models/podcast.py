@@ -44,6 +44,17 @@ class Podcast(Base):
     is_public = Column(Boolean, nullable=False, server_default="false")
     archived_at = Column(TIMESTAMP(timezone=True), nullable=True)
 
+    # F048: Tier enforcement - Read-only flag for downgraded users
+    read_only = Column(Boolean, nullable=False, server_default="false")
+    """
+    Read-only flag set when user downgrades and exceeds tier limits.
+    When True:
+    - User can view podcast and episodes
+    - User CANNOT edit podcast or generate new episodes
+    - Public podcasts are auto-unpublished
+    Set by DowngradeService when user's podcast count exceeds Free tier limit.
+    """
+
     # Segment Configuration (DD-F004 Wizard)
     segment_mix = Column(JSONB, nullable=True)
 

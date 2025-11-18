@@ -72,9 +72,10 @@ from app.models.audio import AudioGenerationJob, AudioFile, EpisodePublishingJob
 from app.models.tts_job import TTSJob
 from app.models.tts_worker import TTSWorker
 
-# Billing models (F047)
+# Billing models (F047, F048)
 from app.models.billing import (
     SubscriptionPlan,
+    TierConfiguration,
     Subscription,
     PaymentMethod,
     Invoice,
@@ -151,8 +152,9 @@ __all__ = [
     # TTS
     "TTSJob",
     "TTSWorker",
-    # Billing (F047)
+    # Billing (F047, F048)
     "SubscriptionPlan",
+    "TierConfiguration",
     "Subscription",
     "PaymentMethod",
     "Invoice",

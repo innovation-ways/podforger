@@ -3,6 +3,7 @@ Billing and subscription models for Stripe integration.
 
 This module contains SQLAlchemy models for:
 - SubscriptionPlan: Pricing configuration (Free, Pro tiers)
+- TierConfiguration: Feature limits and capabilities per tier (F048)
 - Subscription: User subscription records
 - PaymentMethod: Payment method metadata
 - Invoice: Invoice metadata
@@ -70,6 +71,50 @@ class SubscriptionPlan(Base):
 
     def __repr__(self) -> str:
         return f"<SubscriptionPlan(name='{self.name}', price=${self.price_cents/100:.2f})>"
+
+
+class TierConfiguration(Base):
+    """
+    Tier-based feature limits and capabilities configuration (F048).
+
+    Stores quota limits and feature gates for each subscription tier.
+    Separates feature limits from pricing (SubscriptionPlan handles pricing).
+    Expected volume: 3-5 rows (free, pro, creator, etc.).
+    """
+    __tablename__ = "tier_configurations"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    tier_name = Column(String(50), nullable=False, unique=True, index=True)
+    display_name = Column(String(100), nullable=False)
+    description = Column(Text, nullable=True)
+
+    # Quota Limits
+    monthly_minutes_quota = Column(Integer, nullable=False)
+    max_podcasts = Column(Integer, nullable=True)  # NULL = unlimited
+    max_episode_duration_minutes = Column(Integer, nullable=False)
+    retention_days = Column(Integer, nullable=False)
+
+    # Feature Gates (Pro-only features)
+    can_publish_publicly = Column(Boolean, nullable=False, server_default="false")
+    has_analytics = Column(Boolean, nullable=False, server_default="false")
+    has_youtube_integration = Column(Boolean, nullable=False, server_default="false")
+    has_rss_feeds = Column(Boolean, nullable=False, server_default="false")
+
+    # Metadata
+    is_active = Column(Boolean, nullable=False, server_default="true", index=True)
+    sort_order = Column(Integer, nullable=False, server_default="0")
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+
+    # Check constraints and indexes
+    __table_args__ = (
+        Index("idx_tier_configurations_tier_name", "tier_name"),
+        Index("idx_tier_configurations_is_active", "is_active"),
+        Index("idx_tier_configurations_sort_order", "sort_order"),
+    )
+
+    def __repr__(self) -> str:
+        return f"<TierConfiguration(tier_name='{self.tier_name}', monthly_minutes={self.monthly_minutes_quota})>"
 
 
 class Subscription(Base):
