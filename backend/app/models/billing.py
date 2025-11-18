@@ -15,6 +15,7 @@ from datetime import datetime
 from typing import Optional
 from uuid import UUID, uuid4
 
+import sqlalchemy as sa
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
@@ -258,33 +259,50 @@ class UsageRecord(Base):
     """
     Usage tracking for monthly quota and a la carte minutes.
 
-    Tracks three types of records:
+    Tracks five types of records (F049):
     - 'monthly_quota': Granted minutes at period start (positive)
     - 'purchase': A la carte minutes purchased (positive)
     - 'consumption': Minutes used for episode generation (negative)
+    - 'expired': Expired a la carte minutes (negative)
+    - 'manual_grant': Admin-granted minutes (positive)
 
     Expected volume: ~500K rows/year (quota + purchases + consumption).
     """
     __tablename__ = "usage_records"
 
-    usage_record_id = Column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
-    user_id = Column(PGUUID(as_uuid=True), ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, index=True)
-    record_type = Column(String(50), nullable=False)
+    usage_record_id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False)
+    invoice_id = Column(Integer, ForeignKey("invoices.invoice_id", ondelete="SET NULL"), nullable=True)
+    record_type = Column(String(20), nullable=False)
     minutes = Column(Integer, nullable=False)
-    description = Column(Text, nullable=True)
     expires_at = Column(DateTime(timezone=True), nullable=True)
+    episode_id = Column(Integer, ForeignKey("episodes.episode_id", ondelete="SET NULL"), nullable=True)
+    description = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
     # Relationships
     user = relationship("User", back_populates="usage_records")
+    invoice = relationship("Invoice", foreign_keys=[invoice_id])
+    episode = relationship("Episode", foreign_keys=[episode_id])
 
-    # Check constraints
+    # Check constraints and indexes (F049 optimized)
     __table_args__ = (
-        CheckConstraint("record_type IN ('monthly_quota', 'purchase', 'consumption')", name="valid_record_type"),
-        Index("idx_usage_records_user", "user_id"),
-        Index("idx_usage_records_type", "record_type"),
+        CheckConstraint(
+            "record_type IN ('monthly_quota', 'purchase', 'consumption', 'expired', 'manual_grant')",
+            name="valid_record_type"
+        ),
+        CheckConstraint(
+            "(record_type = 'consumption' AND minutes < 0) OR (record_type != 'consumption' AND minutes > 0)",
+            name="consumption_negative"
+        ),
+        # Composite index for quota queries (F049)
+        Index("idx_usage_records_user_type", "user_id", "record_type"),
+        # Partial index for expiration queries
+        Index("idx_usage_records_expires_at", "expires_at", postgresql_where=sa.text("expires_at IS NOT NULL")),
+        # Partial index for idempotency checks
+        Index("idx_usage_records_episode_id", "episode_id", postgresql_where=sa.text("episode_id IS NOT NULL")),
+        # Created timestamp index for history queries
         Index("idx_usage_records_created", "created_at"),
-        Index("idx_usage_records_expires", "expires_at"),
     )
 
     def __repr__(self) -> str:
