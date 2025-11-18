@@ -4,6 +4,8 @@ import { useState, useEffect } from 'react';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { VerificationBanner } from '@/components/auth/VerificationBanner';
 import { VerificationRequiredModal } from '@/components/auth/VerificationRequiredModal';
+import { UpgradeBanner } from '@/components/tier/UpgradeBanner';
+import { UpgradeModal } from '@/components/tier/UpgradeModal';
 
 export default function DashboardLayout({
   children,
@@ -33,6 +35,7 @@ export default function DashboardLayout({
         <main id="main-content" role="main" tabIndex={-1} className="flex-1 w-full">
           <div className="container mx-auto p-4">
             <VerificationBanner />
+            <UpgradeBanner />
             {children}
           </div>
         </main>
@@ -43,6 +46,7 @@ export default function DashboardLayout({
         onClose={() => setShowModal(false)}
         userEmail={userEmail}
       />
+      <UpgradeModal />
     </ProtectedRoute>
   );
 }
