@@ -391,23 +391,14 @@ async def add_payment_method(
 
 @router.delete("/payment-methods/{payment_method_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def remove_payment_method(
-    payment_method_id: str,
+    payment_method_id: int,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     """
     Remove payment method from user's account.
     """
-    from uuid import UUID
-    try:
-        pm_uuid = UUID(payment_method_id)
-    except ValueError:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid payment method ID format",
-        )
-
-    payment_method = await billing_service.get_payment_method_by_id(db, pm_uuid)
+    payment_method = await billing_service.get_payment_method_by_id(db, payment_method_id)
     if not payment_method or payment_method.user_id != current_user.user_id:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -419,7 +410,7 @@ async def remove_payment_method(
         await stripe_service.detach_payment_method(payment_method.stripe_payment_method_id)
 
         # Delete from database
-        await billing_service.delete_payment_method(db, pm_uuid, current_user.user_id)
+        await billing_service.delete_payment_method(db, payment_method_id, current_user.user_id)
 
         await db.commit()
 
@@ -433,23 +424,14 @@ async def remove_payment_method(
 
 @router.post("/payment-methods/{payment_method_id}/default", response_model=PaymentMethodSetDefaultResponse)
 async def set_default_payment_method(
-    payment_method_id: str,
+    payment_method_id: int,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> PaymentMethodSetDefaultResponse:
     """
     Set payment method as default.
     """
-    from uuid import UUID
-    try:
-        pm_uuid = UUID(payment_method_id)
-    except ValueError:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid payment method ID format",
-        )
-
-    payment_method = await billing_service.get_payment_method_by_id(db, pm_uuid)
+    payment_method = await billing_service.get_payment_method_by_id(db, payment_method_id)
     if not payment_method or payment_method.user_id != current_user.user_id:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -474,7 +456,7 @@ async def set_default_payment_method(
         payment_method = await billing_service.set_default_payment_method(
             db=db,
             user_id=current_user.user_id,
-            payment_method_id=pm_uuid,
+            payment_method_id=payment_method_id,
         )
 
         await db.commit()
@@ -527,23 +509,14 @@ async def list_invoices(
 
 @router.get("/invoices/{invoice_id}", response_model=InvoiceResponse)
 async def get_invoice(
-    invoice_id: str,
+    invoice_id: int,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> InvoiceResponse:
     """
     Get invoice details.
     """
-    from uuid import UUID
-    try:
-        inv_uuid = UUID(invoice_id)
-    except ValueError:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid invoice ID format",
-        )
-
-    invoice = await billing_service.get_invoice_by_id(db, inv_uuid)
+    invoice = await billing_service.get_invoice_by_id(db, invoice_id)
     if not invoice or invoice.user_id != current_user.user_id:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

@@ -11,7 +11,6 @@ Handles subscription management including:
 
 from datetime import datetime, timedelta
 from typing import Optional
-from uuid import UUID
 import logging
 
 from sqlalchemy import select, func
@@ -34,7 +33,7 @@ class SubscriptionService:
     async def get_user_subscription(
         self,
         db: AsyncSession,
-        user_id: UUID,
+        user_id: int,
     ) -> Optional[Subscription]:
         """
         Get user's current subscription with plan details.
@@ -80,7 +79,7 @@ class SubscriptionService:
     async def get_plan_by_id(
         self,
         db: AsyncSession,
-        plan_id: UUID,
+        plan_id: int,
     ) -> Optional[SubscriptionPlan]:
         """
         Get subscription plan by ID.
@@ -154,8 +153,8 @@ class SubscriptionService:
     async def create_subscription(
         self,
         db: AsyncSession,
-        user_id: UUID,
-        plan_id: UUID,
+        user_id: int,
+        plan_id: int,
         stripe_subscription_id: str,
         stripe_customer_id: str,
         status: str,
@@ -324,7 +323,7 @@ class SubscriptionService:
     async def get_user_available_minutes(
         self,
         db: AsyncSession,
-        user_id: UUID,
+        user_id: int,
     ) -> int:
         """
         Calculate user's available minutes (quota + purchased - consumed).
@@ -367,7 +366,7 @@ class SubscriptionService:
     async def grant_monthly_quota(
         self,
         db: AsyncSession,
-        user_id: UUID,
+        user_id: int,
         minutes: int,
         description: str,
     ) -> UsageRecord:
@@ -402,7 +401,7 @@ class SubscriptionService:
     async def record_consumption(
         self,
         db: AsyncSession,
-        user_id: UUID,
+        user_id: int,
         minutes: int,
         description: str,
     ) -> UsageRecord:

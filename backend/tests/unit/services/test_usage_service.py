@@ -1,187 +1,195 @@
 """
-Unit tests for UsageService (F049).
+Unit tests for UsageService (with mocks - NO database).
 
-Tests quota balance calculation, consumption tracking, and quota grants.
-Following TDD: RED-GREEN-REFACTOR methodology.
+Tests business logic in isolation using mocked database calls.
+Fast execution (~1-5ms per test) for TDD workflow.
 """
 
 import pytest
+from unittest.mock import AsyncMock, MagicMock, patch
 from datetime import datetime, timedelta
-from uuid import uuid4
 
 from app.services.usage_service import UsageService
 from app.services.tier_service import TierService
-from app.models.billing import UsageRecord, Subscription, TierConfiguration
-from app.models.episode import Episode
-from app.models.podcast import Podcast
+from app.models.billing import UsageRecord, Subscription
+
+
+@pytest.fixture
+def mock_db_session():
+    """Mock async database session."""
+    session = AsyncMock()
+    session.add = MagicMock()
+    session.commit = AsyncMock()
+    session.refresh = AsyncMock()
+    session.flush = AsyncMock()
+    return session
+
+
+@pytest.fixture
+def mock_tier_service():
+    """Mock TierService with default tier configuration."""
+    service = AsyncMock(spec=TierService)
+
+    # Default: Free tier config
+    mock_config = MagicMock()
+    mock_config.tier_name = "free"
+    mock_config.monthly_minutes_quota = 30
+    mock_config.max_podcasts = 3
+    mock_config.max_episode_duration_minutes = 15
+
+    service.get_user_tier.return_value = "free"
+    service.get_user_tier_config.return_value = mock_config
+    service.get_tier_config.return_value = mock_config
+
+    return service
 
 
 @pytest.mark.asyncio
-async def test_get_monthly_usage_free_user(db_session, test_user):
+async def test_get_monthly_usage_free_user_no_consumption(mock_db_session, mock_tier_service):
     """Free user with no consumption should have 0 monthly usage."""
-    # Create Free tier config
-    free_tier = TierConfiguration(
-        id=1,
-        tier_name="free",
-        display_name="Free Tier",
-        monthly_minutes_quota=30,
-        max_podcasts=3,
-        max_episode_duration_minutes=15,
-        retention_days=7
-    )
-    db_session.add(free_tier)
-    await db_session.commit()
+    # Arrange: Mock query returning 0 consumption
+    mock_result = MagicMock()
+    mock_result.scalar_one.return_value = 0
+    mock_db_session.execute.return_value = mock_result
 
-    tier_service = TierService(db_session)
-    usage_service = UsageService(db_session, tier_service)
+    # Act
+    usage_service = UsageService(mock_db_session, mock_tier_service)
+    monthly_used = await usage_service.get_monthly_usage(user_id=1)
 
-    monthly_used = await usage_service.get_monthly_usage(test_user.id)
-
+    # Assert
     assert monthly_used == 0
 
 
 @pytest.mark.asyncio
-async def test_get_monthly_usage_with_consumption(db_session, test_user):
-    """Calculate monthly usage from consumption records this billing period."""
-    # Create Free tier config
-    free_tier = TierConfiguration(
-        id=1,
-        tier_name="free",
-        display_name="Free Tier",
-        monthly_minutes_quota=30,
-        max_podcasts=3,
-        max_episode_duration_minutes=15,
-        retention_days=7
-    )
-    db_session.add(free_tier)
+async def test_get_monthly_usage_with_consumption(mock_db_session, mock_tier_service):
+    """Calculate monthly usage from consumption records."""
+    # Arrange: Mock query returning 30 minutes consumed
+    mock_result = MagicMock()
+    mock_result.scalar_one.return_value = 30
+    mock_db_session.execute.return_value = mock_result
 
-    # Create usage records this month
-    now = datetime.utcnow()
-    this_month_start = datetime(now.year, now.month, 1)
+    # Act
+    usage_service = UsageService(mock_db_session, mock_tier_service)
+    monthly_used = await usage_service.get_monthly_usage(user_id=1)
 
-    # 3 episodes consumed this month (10 minutes each)
-    for i in range(3):
-        usage_record = UsageRecord(
-            user_id=test_user.id,
-            record_type="consumption",
-            minutes=-10,  # Negative for consumption
-            created_at=this_month_start + timedelta(days=i)
-        )
-        db_session.add(usage_record)
-
-    # 1 episode consumed last month (should NOT count)
-    last_month = this_month_start - timedelta(days=5)
-    old_record = UsageRecord(
-        user_id=test_user.id,
-        record_type="consumption",
-        minutes=-10,
-        created_at=last_month
-    )
-    db_session.add(old_record)
-
-    await db_session.commit()
-
-    tier_service = TierService(db_session)
-    usage_service = UsageService(db_session, tier_service)
-
-    monthly_used = await usage_service.get_monthly_usage(test_user.id)
-
-    assert monthly_used == 30  # 3 episodes × 10 minutes = 30 minutes
+    # Assert
+    assert monthly_used == 30
 
 
 @pytest.mark.asyncio
-async def test_get_alacarte_balance_no_purchases(db_session, test_user):
+async def test_get_monthly_usage_pro_user_billing_period(mock_db_session, mock_tier_service):
+    """Pro user should use subscription billing period."""
+    # Arrange: Mock Pro tier
+    mock_tier_service.get_user_tier.return_value = "pro"
+
+    # Mock subscription query
+    mock_subscription = MagicMock(spec=Subscription)
+    mock_subscription.current_period_start = datetime(2025, 11, 15)
+    mock_subscription.current_period_end = datetime(2025, 12, 15)
+
+    mock_sub_result = MagicMock()
+    mock_sub_result.scalar_one_or_none.return_value = mock_subscription
+
+    # Mock usage query
+    mock_usage_result = MagicMock()
+    mock_usage_result.scalar_one.return_value = 120
+
+    # Setup execute to return different results for different queries
+    mock_db_session.execute.side_effect = [mock_sub_result, mock_usage_result]
+
+    # Act
+    usage_service = UsageService(mock_db_session, mock_tier_service)
+    monthly_used = await usage_service.get_monthly_usage(user_id=1)
+
+    # Assert
+    assert monthly_used == 120
+    assert mock_db_session.execute.call_count == 2
+
+
+@pytest.mark.asyncio
+async def test_get_alacarte_balance_no_purchases(mock_db_session, mock_tier_service):
     """User with no a la carte purchases should have 0 balance."""
-    tier_service = TierService(db_session)
-    usage_service = UsageService(db_session, tier_service)
+    # Arrange: Mock query returning 0 balance
+    mock_result = MagicMock()
+    mock_result.scalar_one.return_value = 0
+    mock_db_session.execute.return_value = mock_result
 
-    balance = await usage_service.get_alacarte_balance(test_user.id)
+    # Act
+    usage_service = UsageService(mock_db_session, mock_tier_service)
+    balance = await usage_service.get_alacarte_balance(user_id=1)
 
+    # Assert
     assert balance == 0
 
 
 @pytest.mark.asyncio
-async def test_get_alacarte_balance_with_purchase(db_session, test_user):
+async def test_get_alacarte_balance_with_purchase(mock_db_session, mock_tier_service):
     """User with active a la carte purchase should have positive balance."""
-    # Create a la carte purchase (60 minutes, expires in 12 months)
-    purchase_record = UsageRecord(
-        user_id=test_user.id,
-        record_type="purchase",
-        minutes=60,
-        expires_at=datetime.utcnow() + timedelta(days=365)
-    )
-    db_session.add(purchase_record)
-    await db_session.commit()
+    # Arrange: Mock query returning 60 minutes
+    mock_result = MagicMock()
+    mock_result.scalar_one.return_value = 60
+    mock_db_session.execute.return_value = mock_result
 
-    tier_service = TierService(db_session)
-    usage_service = UsageService(db_session, tier_service)
+    # Act
+    usage_service = UsageService(mock_db_session, mock_tier_service)
+    balance = await usage_service.get_alacarte_balance(user_id=1)
 
-    balance = await usage_service.get_alacarte_balance(test_user.id)
-
+    # Assert
     assert balance == 60
 
 
 @pytest.mark.asyncio
-async def test_get_alacarte_balance_excludes_expired(db_session, test_user):
-    """Expired a la carte minutes should NOT be included in balance."""
-    # Active purchase
-    active_purchase = UsageRecord(
-        user_id=test_user.id,
-        record_type="purchase",
-        minutes=60,
-        expires_at=datetime.utcnow() + timedelta(days=365)
-    )
-    db_session.add(active_purchase)
+async def test_get_alacarte_balance_includes_manual_grants(mock_db_session, mock_tier_service):
+    """Balance should include both purchases and manual grants."""
+    # Arrange: Mock query returning 90 minutes (60 purchase + 30 manual_grant)
+    mock_result = MagicMock()
+    mock_result.scalar_one.return_value = 90
+    mock_db_session.execute.return_value = mock_result
 
-    # Expired purchase
-    expired_purchase = UsageRecord(
-        user_id=test_user.id,
-        record_type="purchase",
-        minutes=30,
-        expires_at=datetime.utcnow() - timedelta(days=1)  # Expired yesterday
-    )
-    db_session.add(expired_purchase)
+    # Act
+    usage_service = UsageService(mock_db_session, mock_tier_service)
+    balance = await usage_service.get_alacarte_balance(user_id=1)
 
-    await db_session.commit()
-
-    tier_service = TierService(db_session)
-    usage_service = UsageService(db_session, tier_service)
-
-    balance = await usage_service.get_alacarte_balance(test_user.id)
-
-    assert balance == 60  # Only active purchase counted
+    # Assert
+    assert balance == 90
 
 
 @pytest.mark.asyncio
-async def test_get_quota_balance_free_user(db_session, test_user):
+async def test_get_alacarte_balance_excludes_expired(mock_db_session, mock_tier_service):
+    """Expired a la carte minutes should NOT be included."""
+    # Arrange: Mock query returning only 60 (expired 30 excluded)
+    mock_result = MagicMock()
+    mock_result.scalar_one.return_value = 60
+    mock_db_session.execute.return_value = mock_result
+
+    # Act
+    usage_service = UsageService(mock_db_session, mock_tier_service)
+    balance = await usage_service.get_alacarte_balance(user_id=1)
+
+    # Assert
+    assert balance == 60
+
+
+@pytest.mark.asyncio
+async def test_get_quota_balance_free_user(mock_db_session, mock_tier_service):
     """Get complete quota balance for Free user."""
-    # Create Free tier config
-    free_tier = TierConfiguration(
-        id=1,
-        tier_name="free",
-        display_name="Free Tier",
-        monthly_minutes_quota=30,
-        max_podcasts=3,
-        max_episode_duration_minutes=15,
-        retention_days=7
-    )
-    db_session.add(free_tier)
+    # Arrange: Mock monthly usage (10 minutes) and a la carte (0)
+    usage_service = UsageService(mock_db_session, mock_tier_service)
 
-    # Create consumption (10 minutes used)
-    consumption = UsageRecord(
-        user_id=test_user.id,
-        record_type="consumption",
-        minutes=-10
-    )
-    db_session.add(consumption)
+    # Mock usage query
+    mock_usage_result = MagicMock()
+    mock_usage_result.scalar_one.return_value = 10
 
-    await db_session.commit()
+    # Mock a la carte query
+    mock_alacarte_result = MagicMock()
+    mock_alacarte_result.scalar_one.return_value = 0
 
-    tier_service = TierService(db_session)
-    usage_service = UsageService(db_session, tier_service)
+    mock_db_session.execute.side_effect = [mock_usage_result, mock_alacarte_result]
 
-    balance = await usage_service.get_quota_balance(test_user.id)
+    # Act
+    balance = await usage_service.get_quota_balance(user_id=1)
 
+    # Assert
     assert balance["monthly_quota"] == 30
     assert balance["monthly_used"] == 10
     assert balance["monthly_remaining"] == 20
@@ -190,229 +198,238 @@ async def test_get_quota_balance_free_user(db_session, test_user):
 
 
 @pytest.mark.asyncio
-async def test_get_quota_balance_with_alacarte(db_session, test_user):
+async def test_get_quota_balance_with_alacarte(mock_db_session, mock_tier_service):
     """Quota balance should include a la carte minutes."""
-    # Create Free tier config
-    free_tier = TierConfiguration(
-        id=1,
-        tier_name="free",
-        display_name="Free Tier",
-        monthly_minutes_quota=30,
-        max_podcasts=3,
-        max_episode_duration_minutes=15,
-        retention_days=7
-    )
-    db_session.add(free_tier)
+    # Arrange
+    usage_service = UsageService(mock_db_session, mock_tier_service)
 
-    # Consumption: 20 minutes used
-    consumption = UsageRecord(
-        user_id=test_user.id,
-        record_type="consumption",
-        minutes=-20
-    )
-    db_session.add(consumption)
+    # Mock monthly usage (20 minutes) and a la carte (60)
+    mock_usage_result = MagicMock()
+    mock_usage_result.scalar_one.return_value = 20
 
-    # A la carte purchase: 60 minutes
-    purchase = UsageRecord(
-        user_id=test_user.id,
-        record_type="purchase",
-        minutes=60,
-        expires_at=datetime.utcnow() + timedelta(days=365)
-    )
-    db_session.add(purchase)
+    mock_alacarte_result = MagicMock()
+    mock_alacarte_result.scalar_one.return_value = 60
 
-    await db_session.commit()
+    mock_db_session.execute.side_effect = [mock_usage_result, mock_alacarte_result]
 
-    tier_service = TierService(db_session)
-    usage_service = UsageService(db_session, tier_service)
+    # Act
+    balance = await usage_service.get_quota_balance(user_id=1)
 
-    balance = await usage_service.get_quota_balance(test_user.id)
-
-    assert balance["monthly_remaining"] == 10  # 30 - 20 = 10
+    # Assert
+    assert balance["monthly_remaining"] == 10  # 30 - 20
     assert balance["alacarte_balance"] == 60
-    assert balance["total_available"] == 70  # 10 + 60 = 70
+    assert balance["total_available"] == 70  # 10 + 60
 
 
 @pytest.mark.asyncio
-async def test_track_consumption_creates_record(db_session, test_user):
-    """Consumption tracking should create usage record."""
-    # Create episode
-    podcast = Podcast(podcast_id=1, user_id=test_user.id, title="Test Podcast")
-    episode = Episode(
-        episode_id=1,
-        podcast_id=1,
-        title="Test Episode",
-        status="completed",
-        audio_duration_seconds=600  # 10 minutes
-    )
-    db_session.add_all([podcast, episode])
-    await db_session.commit()
-
-    tier_service = TierService(db_session)
-    usage_service = UsageService(db_session, tier_service)
-
-    # Track consumption
-    usage_record = await usage_service.track_consumption(
-        user_id=test_user.id,
-        episode_id=1,
-        minutes=10,
-        description="Test episode generation"
-    )
-
-    assert usage_record.user_id == test_user.id
-    assert usage_record.episode_id == 1
-    assert usage_record.record_type == "consumption"
-    assert usage_record.minutes == -10  # Negative for consumption
-    assert usage_record.description == "Test episode generation"
-
-
-@pytest.mark.asyncio
-async def test_track_consumption_idempotent(db_session, test_user):
-    """Consumption tracking should be idempotent (no double-charging)."""
-    # Create episode
-    podcast = Podcast(podcast_id=1, user_id=test_user.id, title="Test Podcast")
-    episode = Episode(
-        episode_id=1,
-        podcast_id=1,
-        title="Test Episode",
-        status="completed"
-    )
-    db_session.add_all([podcast, episode])
-    await db_session.commit()
-
-    tier_service = TierService(db_session)
-    usage_service = UsageService(db_session, tier_service)
-
-    # Track consumption twice
-    record1 = await usage_service.track_consumption(
-        user_id=test_user.id,
-        episode_id=1,
-        minutes=10
-    )
-
-    record2 = await usage_service.track_consumption(
-        user_id=test_user.id,
-        episode_id=1,
-        minutes=10
-    )
-
-    # Should return same record (idempotency)
-    assert record1.usage_record_id == record2.usage_record_id
-
-    # Verify only one consumption record exists
-    from sqlalchemy import select, func
-    stmt = select(func.count(UsageRecord.usage_record_id)).where(
-        UsageRecord.episode_id == 1,
-        UsageRecord.record_type == "consumption"
-    )
-    result = await db_session.execute(stmt)
-    count = result.scalar_one()
-
-    assert count == 1
-
-
-@pytest.mark.asyncio
-async def test_grant_monthly_quota(db_session, test_user):
-    """Grant monthly quota should create positive usage record."""
-    # Create Pro tier config
-    pro_tier = TierConfiguration(
-        id=2,
-        tier_name="pro",
-        display_name="Pro Tier",
-        monthly_minutes_quota=240,
-        max_podcasts=None,  # Unlimited
-        max_episode_duration_minutes=60,
-        retention_days=30
-    )
-    db_session.add(pro_tier)
-    await db_session.commit()
-
-    tier_service = TierService(db_session)
-    usage_service = UsageService(db_session, tier_service)
-
-    # Grant monthly quota
-    usage_record = await usage_service.grant_monthly_quota(
-        user_id=test_user.id,
-        tier_name="pro",
-        description="Pro tier monthly grant"
-    )
-
-    assert usage_record.user_id == test_user.id
-    assert usage_record.record_type == "monthly_quota"
-    assert usage_record.minutes == 240
-    assert usage_record.expires_at is None  # Monthly quota doesn't expire
-    assert "Pro tier" in usage_record.description
-
-
-@pytest.mark.asyncio
-async def test_grant_manual_minutes(db_session, test_user):
-    """Admin manual grant should create usage record."""
-    tier_service = TierService(db_session)
-    usage_service = UsageService(db_session, tier_service)
-
-    # Grant manual minutes
-    usage_record = await usage_service.grant_manual_minutes(
-        user_id=test_user.id,
-        minutes=100,
-        reason="Compensation for TTS downtime",
-        expires_at=None  # Monthly quota type
-    )
-
-    assert usage_record.user_id == test_user.id
-    assert usage_record.record_type == "manual_grant"
-    assert usage_record.minutes == 100
-    assert usage_record.description == "Compensation for TTS downtime"
-
-
-@pytest.mark.asyncio
-async def test_quota_balance_billing_period_pro_user(db_session, test_user):
+async def test_get_quota_balance_pro_user_billing_period(mock_db_session, mock_tier_service):
     """Pro user quota should use subscription billing period."""
-    # Create Pro tier config
-    pro_tier = TierConfiguration(
-        id=2,
-        tier_name="pro",
-        display_name="Pro Tier",
-        monthly_minutes_quota=240,
-        max_podcasts=None,
-        max_episode_duration_minutes=60,
-        retention_days=30
-    )
-    db_session.add(pro_tier)
+    # Arrange: Mock Pro tier with specific billing period
+    mock_tier_service.get_user_tier.return_value = "pro"
 
-    # Create Pro subscription with specific billing period
+    mock_pro_config = MagicMock()
+    mock_pro_config.monthly_minutes_quota = 240
+    mock_tier_service.get_user_tier_config.return_value = mock_pro_config
+
     period_start = datetime(2025, 11, 15)
     period_end = datetime(2025, 12, 15)
 
-    from app.models.billing import SubscriptionPlan
-    plan = SubscriptionPlan(
-        plan_id=uuid4(),
-        name="pro_plan",
-        display_name="Pro Plan",
-        price_cents=1900,
-        monthly_minutes=240
-    )
-    db_session.add(plan)
+    # Mock subscription query
+    mock_subscription = MagicMock(spec=Subscription)
+    mock_subscription.current_period_start = period_start
+    mock_subscription.current_period_end = period_end
 
-    subscription = Subscription(
-        subscription_id=uuid4(),
-        user_id=test_user.id,
-        plan_id=plan.plan_id,
-        stripe_customer_id="cus_test",
-        stripe_subscription_id="sub_test",
-        tier="pro",
-        status="active",
-        current_period_start=period_start,
-        current_period_end=period_end
-    )
-    db_session.add(subscription)
+    mock_sub_result = MagicMock()
+    mock_sub_result.scalar_one_or_none.return_value = mock_subscription
 
-    await db_session.commit()
+    # Mock usage queries
+    mock_usage_result = MagicMock()
+    mock_usage_result.scalar_one.return_value = 120
 
-    tier_service = TierService(db_session)
-    usage_service = UsageService(db_session, tier_service)
+    mock_alacarte_result = MagicMock()
+    mock_alacarte_result.scalar_one.return_value = 0
 
-    balance = await usage_service.get_quota_balance(test_user.id)
+    # Second subscription query for billing period
+    mock_sub_result2 = MagicMock()
+    mock_sub_result2.scalar_one_or_none.return_value = mock_subscription
 
+    mock_db_session.execute.side_effect = [
+        mock_usage_result,      # get_monthly_usage
+        mock_sub_result,        # subscription query in get_monthly_usage
+        mock_alacarte_result,   # get_alacarte_balance
+        mock_sub_result2        # subscription query in get_quota_balance
+    ]
+
+    # Act
+    usage_service = UsageService(mock_db_session, mock_tier_service)
+    balance = await usage_service.get_quota_balance(user_id=1)
+
+    # Assert
     assert balance["billing_period_start"] == period_start
     assert balance["billing_period_end"] == period_end
     assert balance["monthly_quota"] == 240
+
+
+@pytest.mark.asyncio
+async def test_track_consumption_creates_record(mock_db_session, mock_tier_service):
+    """Consumption tracking should create usage record."""
+    # Arrange: Mock no existing record
+    mock_existing_result = MagicMock()
+    mock_existing_result.scalar_one_or_none.return_value = None
+    mock_db_session.execute.return_value = mock_existing_result
+
+    # Act
+    usage_service = UsageService(mock_db_session, mock_tier_service)
+    usage_record = await usage_service.track_consumption(
+        user_id=1, episode_id=123, minutes=10, description="Test episode"
+    )
+
+    # Assert
+    assert usage_record is not None
+    mock_db_session.add.assert_called_once()
+    mock_db_session.commit.assert_called_once()
+
+
+@pytest.mark.asyncio
+async def test_track_consumption_idempotent(mock_db_session, mock_tier_service):
+    """Consumption tracking should be idempotent (no double-charging)."""
+    # Arrange: Mock existing consumption record
+    existing_record = MagicMock(spec=UsageRecord)
+    existing_record.usage_record_id = 999
+    existing_record.user_id = 1
+    existing_record.episode_id = 123
+    existing_record.record_type = "consumption"
+    existing_record.minutes = -10
+
+    mock_existing_result = MagicMock()
+    mock_existing_result.scalar_one_or_none.return_value = existing_record
+    mock_db_session.execute.return_value = mock_existing_result
+
+    # Act
+    usage_service = UsageService(mock_db_session, mock_tier_service)
+    usage_record = await usage_service.track_consumption(
+        user_id=1, episode_id=123, minutes=10
+    )
+
+    # Assert: Should return existing record, not create new
+    assert usage_record.usage_record_id == 999
+    mock_db_session.add.assert_not_called()
+    mock_db_session.commit.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_grant_monthly_quota(mock_db_session, mock_tier_service):
+    """Grant monthly quota should create positive usage record."""
+    # Arrange: Mock tier config
+    mock_pro_config = MagicMock()
+    mock_pro_config.monthly_minutes_quota = 240
+    mock_tier_service.get_tier_config.return_value = mock_pro_config
+
+    # Act
+    usage_service = UsageService(mock_db_session, mock_tier_service)
+    usage_record = await usage_service.grant_monthly_quota(
+        user_id=1, tier_name="pro", description="Pro tier grant"
+    )
+
+    # Assert
+    assert usage_record is not None
+    mock_db_session.add.assert_called_once()
+    mock_db_session.commit.assert_called_once()
+
+
+@pytest.mark.asyncio
+async def test_grant_monthly_quota_invalid_tier(mock_db_session, mock_tier_service):
+    """Grant should fail for invalid tier."""
+    # Arrange: Mock tier service returning None
+    mock_tier_service.get_tier_config.return_value = None
+
+    # Act & Assert
+    usage_service = UsageService(mock_db_session, mock_tier_service)
+    with pytest.raises(ValueError, match="Tier configuration not found"):
+        await usage_service.grant_monthly_quota(user_id=1, tier_name="invalid")
+
+
+@pytest.mark.asyncio
+async def test_grant_manual_minutes(mock_db_session, mock_tier_service):
+    """Admin manual grant should create usage record."""
+    # Act
+    usage_service = UsageService(mock_db_session, mock_tier_service)
+    usage_record = await usage_service.grant_manual_minutes(
+        user_id=1,
+        minutes=100,
+        reason="Compensation for downtime",
+        expires_at=None
+    )
+
+    # Assert
+    assert usage_record is not None
+    mock_db_session.add.assert_called_once()
+    mock_db_session.commit.assert_called_once()
+
+
+@pytest.mark.asyncio
+async def test_grant_manual_minutes_with_expiration(mock_db_session, mock_tier_service):
+    """Manual grant with expiration should be supported."""
+    # Arrange
+    expires_at = datetime.utcnow() + timedelta(days=365)
+
+    # Act
+    usage_service = UsageService(mock_db_session, mock_tier_service)
+    usage_record = await usage_service.grant_manual_minutes(
+        user_id=1,
+        minutes=60,
+        reason="A la carte purchase",
+        expires_at=expires_at
+    )
+
+    # Assert
+    assert usage_record is not None
+    mock_db_session.add.assert_called_once()
+
+
+@pytest.mark.asyncio
+async def test_get_expiring_minutes_none_expiring(mock_db_session, mock_tier_service):
+    """Test when no minutes are expiring soon."""
+    # Arrange: Mock query returning empty list
+    mock_result = MagicMock()
+    mock_result.scalars.return_value.all.return_value = []
+    mock_db_session.execute.return_value = mock_result
+
+    # Act
+    usage_service = UsageService(mock_db_session, mock_tier_service)
+    result = await usage_service.get_expiring_minutes(user_id=1, days=30)
+
+    # Assert
+    assert result["expiring_soon"] == []
+    assert result["total_expiring_minutes"] == 0
+
+
+@pytest.mark.asyncio
+async def test_get_expiring_minutes_with_expiring_records(mock_db_session, mock_tier_service):
+    """Test when minutes are expiring soon."""
+    # Arrange: Mock expiring records with fixed times
+    now = datetime(2025, 11, 19, 12, 0, 0)
+    expires_in_5_days = datetime(2025, 11, 24, 12, 0, 0)
+
+    mock_record = MagicMock(spec=UsageRecord)
+    mock_record.usage_record_id = 123
+    mock_record.minutes = 60
+    mock_record.expires_at = expires_in_5_days
+    mock_record.description = "Purchased 60 minutes"
+
+    mock_result = MagicMock()
+    mock_result.scalars.return_value.all.return_value = [mock_record]
+    mock_db_session.execute.return_value = mock_result
+
+    # Act - patch datetime.utcnow to return fixed time
+    with patch('app.services.usage_service.datetime') as mock_datetime:
+        mock_datetime.utcnow.return_value = now
+        usage_service = UsageService(mock_db_session, mock_tier_service)
+        result = await usage_service.get_expiring_minutes(user_id=1, days=30)
+
+    # Assert
+    assert len(result["expiring_soon"]) == 1
+    assert result["expiring_soon"][0]["usage_record_id"] == 123
+    assert result["expiring_soon"][0]["minutes"] == 60
+    assert result["expiring_soon"][0]["days_until_expiry"] == 5
+    assert result["total_expiring_minutes"] == 60

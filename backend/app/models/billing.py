@@ -13,7 +13,6 @@ This module contains SQLAlchemy models for:
 
 from datetime import datetime
 from typing import Optional
-from uuid import UUID, uuid4
 
 import sqlalchemy as sa
 from sqlalchemy import (
@@ -27,7 +26,7 @@ from sqlalchemy import (
     Text,
     Index,
 )
-from sqlalchemy.dialects.postgresql import UUID as PGUUID, JSONB
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
@@ -43,7 +42,7 @@ class SubscriptionPlan(Base):
     """
     __tablename__ = "subscription_plans"
 
-    plan_id = Column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
+    plan_id = Column(Integer, primary_key=True, autoincrement=True)
     name = Column(String(50), nullable=False, unique=True, index=True)
     display_name = Column(String(100), nullable=False)
     description = Column(Text, nullable=True)
@@ -128,9 +127,9 @@ class Subscription(Base):
     """
     __tablename__ = "subscriptions"
 
-    subscription_id = Column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
-    user_id = Column(PGUUID(as_uuid=True), ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, unique=True, index=True)
-    plan_id = Column(PGUUID(as_uuid=True), ForeignKey("subscription_plans.plan_id", ondelete="RESTRICT"), nullable=False, index=True)
+    subscription_id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, unique=True, index=True)
+    plan_id = Column(Integer, ForeignKey("subscription_plans.plan_id", ondelete="RESTRICT"), nullable=False, index=True)
     stripe_subscription_id = Column(String(255), nullable=True, unique=True, index=True)
     stripe_customer_id = Column(String(255), nullable=False, index=True)
     status = Column(String(50), nullable=False, server_default="active")
@@ -178,9 +177,9 @@ class PaymentMethod(Base):
     """
     __tablename__ = "payment_methods"
 
-    payment_method_id = Column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
-    user_id = Column(PGUUID(as_uuid=True), ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, index=True)
-    subscription_id = Column(PGUUID(as_uuid=True), ForeignKey("subscriptions.subscription_id", ondelete="CASCADE"), nullable=True, index=True)
+    payment_method_id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, index=True)
+    subscription_id = Column(Integer, ForeignKey("subscriptions.subscription_id", ondelete="CASCADE"), nullable=True, index=True)
     stripe_payment_method_id = Column(String(255), nullable=False, unique=True, index=True)
     payment_type = Column(String(50), nullable=False, server_default="card")
     card_brand = Column(String(50), nullable=True)
@@ -219,9 +218,9 @@ class Invoice(Base):
     """
     __tablename__ = "invoices"
 
-    invoice_id = Column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
-    user_id = Column(PGUUID(as_uuid=True), ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, index=True)
-    subscription_id = Column(PGUUID(as_uuid=True), ForeignKey("subscriptions.subscription_id", ondelete="SET NULL"), nullable=True, index=True)
+    invoice_id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, index=True)
+    subscription_id = Column(Integer, ForeignKey("subscriptions.subscription_id", ondelete="SET NULL"), nullable=True, index=True)
     stripe_invoice_id = Column(String(255), nullable=False, unique=True, index=True)
     invoice_type = Column(String(50), nullable=False, server_default="subscription")
     amount_total_cents = Column(Integer, nullable=False)
@@ -319,7 +318,7 @@ class StripeWebhookEvent(Base):
     """
     __tablename__ = "stripe_webhook_events"
 
-    webhook_event_id = Column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
+    webhook_event_id = Column(Integer, primary_key=True, autoincrement=True)
     stripe_event_id = Column(String(255), nullable=False, unique=True, index=True)
     event_type = Column(String(100), nullable=False, index=True)
     api_version = Column(String(50), nullable=True)

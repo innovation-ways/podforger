@@ -7,7 +7,7 @@ Admin-only endpoints:
 """
 
 from datetime import datetime, timedelta
-from uuid import uuid4
+# UUID import removed - using integer IDs now
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
@@ -59,8 +59,8 @@ async def grant_pro_access(
     Example Response:
     ```json
     {
-        "subscription_id": "uuid",
-        "user_id": "uuid",
+        "subscription_id": 123,
+        "user_id": 456,
         "tier": "pro",
         "granted_until": "2026-02-18T00:00:00Z",
         "reason": "Beta tester reward"
@@ -110,7 +110,6 @@ async def grant_pro_access(
     else:
         # Create new subscription (free Pro access, no Stripe ID)
         new_subscription = Subscription(
-            subscription_id=uuid4(),
             user_id=target_user.id,
             plan_id=pro_plan.plan_id,
             stripe_subscription_id=None,  # No Stripe - free access
@@ -122,6 +121,7 @@ async def grant_pro_access(
             cancel_at_period_end=False
         )
         db.add(new_subscription)
+        await db.flush()  # Flush to get the auto-generated subscription_id
         subscription_id = new_subscription.subscription_id
 
     await db.commit()
@@ -173,7 +173,7 @@ async def extend_subscription(
     Example Response:
     ```json
     {
-        "subscription_id": "uuid",
+        "subscription_id": 123,
         "new_period_end": "2026-01-18T00:00:00Z",
         "extended_months": 1
     }

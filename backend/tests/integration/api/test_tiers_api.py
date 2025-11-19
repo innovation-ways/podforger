@@ -6,9 +6,8 @@ Tests tier comparison, user tier info, and downgrade preview endpoints.
 
 import pytest
 from datetime import datetime, timedelta
-from uuid import uuid4
 
-from app.models.billing import Subscription
+from app.models.billing import Subscription, SubscriptionPlan
 from app.models.podcast import Podcast
 
 
@@ -59,11 +58,20 @@ async def test_get_my_tier_free_user(client, user_token, free_tier_config):
 @pytest.mark.asyncio
 async def test_get_my_tier_pro_user(client, db_session, regular_user, user_token, pro_tier_config):
     """Test GET /api/v1/users/me/tier for Pro user."""
+    # Create Pro subscription plan first
+    plan = SubscriptionPlan(
+        name="pro_plan",
+        display_name="Pro Plan",
+        price_cents=1900,
+        monthly_minutes=240
+    )
+    db_session.add(plan)
+    await db_session.flush()  # Get auto-generated plan_id
+
     # Create active Pro subscription for test user
     subscription = Subscription(
-        subscription_id=uuid4(),
         user_id=regular_user.id,
-        plan_id=uuid4(),
+        plan_id=plan.plan_id,
         stripe_customer_id="cus_test_pro",
         tier="pro",
         status="active",
@@ -91,11 +99,20 @@ async def test_get_my_tier_pro_user(client, db_session, regular_user, user_token
 @pytest.mark.asyncio
 async def test_get_downgrade_preview(client, db_session, regular_user, user_token, free_tier_config, pro_tier_config):
     """Test GET /api/v1/users/me/downgrade-preview."""
+    # Create Pro subscription plan first
+    plan = SubscriptionPlan(
+        name="pro_plan",
+        display_name="Pro Plan",
+        price_cents=1900,
+        monthly_minutes=240
+    )
+    db_session.add(plan)
+    await db_session.flush()  # Get auto-generated plan_id
+
     # Create active Pro subscription
     subscription = Subscription(
-        subscription_id=uuid4(),
         user_id=regular_user.id,
-        plan_id=uuid4(),
+        plan_id=plan.plan_id,
         stripe_customer_id="cus_test_downgrade",
         tier="pro",
         status="active",

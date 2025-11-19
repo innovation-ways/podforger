@@ -112,13 +112,13 @@ def seed_prompt_templates_for_unit_tests(setup_test_db):
 
     This ensures prompt templates are available for all unit tests that need them.
 
-    Uses asyncio.run() to execute async seeding in a sync fixture,
-    avoiding scope mismatch with function-scoped event_loop.
+    Uses asyncio.new_event_loop() to avoid scope mismatch with function-scoped event loops.
     """
-    async def _do_seed():
-        from app.seeds.prompt_templates_seed import seed_prompts
-        from sqlalchemy.orm import sessionmaker
+    import asyncio
+    from app.seeds.prompt_templates_seed import seed_prompts
+    from sqlalchemy.orm import sessionmaker
 
+    async def _do_seed():
         async_engine = create_async_engine(TEST_DATABASE_URL, echo=False, poolclass=NullPool)
         async_session_maker = sessionmaker(
             async_engine, class_=AsyncSession, expire_on_commit=False
@@ -135,8 +135,14 @@ def seed_prompt_templates_for_unit_tests(setup_test_db):
 
         await async_engine.dispose()
 
-    # Run async function in sync fixture
-    asyncio.run(_do_seed())
+    # Create new event loop for session-scoped fixture to avoid scope mismatch
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+    try:
+        loop.run_until_complete(_do_seed())
+    finally:
+        loop.close()
+
     return True
 
 
@@ -415,7 +421,7 @@ async def user_podcast(session: AsyncSession, regular_user):
 
     podcast = Podcast(
         title="User's Podcast",
-        user_id=regular_user.user_id,
+        user_id=regular_user.id,
         description="Test podcast",
         is_active=True
     )
@@ -433,7 +439,7 @@ async def test_podcast(session: AsyncSession, regular_user):
 
     podcast = Podcast(
         title="Test Podcast for DD-F004",
-        user_id=regular_user.user_id,
+        user_id=regular_user.id,
         description="Test podcast",
         status="active",
         target_duration_minutes=20,
@@ -487,7 +493,7 @@ async def other_user_podcast(session: AsyncSession):
 
     podcast = Podcast(
         title="Other's Podcast",
-        user_id=other_user.user_id,
+        user_id=other_user.id,
         description="Other user's podcast",
         is_active=True
     )
@@ -537,7 +543,7 @@ async def classified_articles(session: AsyncSession):
 
     # Create podcast
     podcast = Podcast(
-        user_id=user.user_id,
+        user_id=user.id,
         title="Test Podcast",
         description="Test podcast for article selection",
         target_duration_minutes=30,
@@ -596,7 +602,7 @@ async def sample_podcast(session: AsyncSession, regular_user):
     from app.models.podcast import Podcast
 
     podcast = Podcast(
-        user_id=regular_user.user_id,
+        user_id=regular_user.id,
         title="Tech News Daily",
         description="Daily technology news podcast",
         language_code="en",
@@ -902,7 +908,7 @@ async def any_podcast(session: AsyncSession):
 
     # Create podcast
     podcast = Podcast(
-        user_id=owner.user_id,
+        user_id=owner.id,
         title="Any Podcast",
         description="Test podcast for admin management",
         language_code="en",
@@ -920,7 +926,7 @@ async def new_podcast(session: AsyncSession, regular_user):
     from app.models.podcast import Podcast
 
     podcast = Podcast(
-        user_id=regular_user.user_id,
+        user_id=regular_user.id,
         title="New Podcast",
         description="Test podcast for role assignment",
         language_code="en",
@@ -962,7 +968,7 @@ async def editor_podcast(session: AsyncSession, editor_user):
     from app.models.podcast import Podcast
 
     podcast = Podcast(
-        user_id=editor_user.user_id,
+        user_id=editor_user.id,
         title="Editor Podcast",
         description="Test podcast for editor permissions",
         language_code="en",
@@ -980,7 +986,7 @@ async def view_only_podcast(session: AsyncSession, viewer_user):
     from app.models.podcast import Podcast
 
     podcast = Podcast(
-        user_id=viewer_user.user_id,
+        user_id=viewer_user.id,
         title="View Only Podcast",
         description="Test podcast for viewer permissions",
         language_code="en",
@@ -992,138 +998,8 @@ async def view_only_podcast(session: AsyncSession, viewer_user):
     return podcast
 
 
-# ============================================================================
-# Additional Test Fixtures for Auth/RBAC Tests
-# ============================================================================
-
-@pytest_asyncio.fixture
-async def existing_user(session: AsyncSession):
-    """Create existing user for duplicate email tests."""
-    from app.models.user import User
-    from app.auth.password import hash_password
-    import uuid
-
-    unique_email = f"existing_{uuid.uuid4().hex[:8]}@example.com"
-
-    user = User(
-        email=unique_email,
-        hashed_password=hash_password("ExistingPass123!"),
-        first_name="Existing",
-        last_name="User",
-        is_active=True,
-        is_verified=True
-    )
-    session.add(user)
-    await session.commit()
-    await session.refresh(user)
-    return user
-
-
-@pytest_asyncio.fixture
-async def any_podcast(session: AsyncSession):
-    """Create podcast for admin testing (not owned by admin)."""
-    from app.models.user import User
-    from app.models.podcast import Podcast
-    from app.auth.password import hash_password
-    import uuid
-
-    unique_email = f"podcast_owner_{uuid.uuid4().hex[:8]}@example.com"
-
-    owner = User(
-        email=unique_email,
-        hashed_password=hash_password("OwnerPass123!"),
-        first_name="Podcast",
-        last_name="Owner",
-        is_active=True,
-        is_verified=True
-    )
-    session.add(owner)
-    await session.commit()
-    await session.refresh(owner)
-
-    podcast = Podcast(
-        user_id=owner.id,
-        title=f"Any Podcast {uuid.uuid4().hex[:8]}",
-        description="Test podcast for admin"
-    )
-    session.add(podcast)
-    await session.commit()
-    await session.refresh(podcast)
-    return podcast
-
-
-@pytest_asyncio.fixture
-async def new_podcast(session: AsyncSession, regular_user):
-    """Create new podcast for role assignment tests."""
-    from app.models.podcast import Podcast
-    import uuid
-
-    podcast = Podcast(
-        user_id=regular_user.id,
-        title=f"New Podcast {uuid.uuid4().hex[:8]}",
-        description="Test podcast for roles"
-    )
-    session.add(podcast)
-    await session.commit()
-    await session.refresh(podcast)
-    return podcast
-
-
-@pytest_asyncio.fixture
-async def editor_user(session: AsyncSession):
-    """Create editor user for RBAC tests."""
-    from app.models.user import User
-    from app.auth.password import hash_password
-    import uuid
-
-    unique_email = f"editor_{uuid.uuid4().hex[:8]}@example.com"
-
-    user = User(
-        email=unique_email,
-        hashed_password=hash_password("EditorPass123!"),
-        first_name="Editor",
-        last_name="User",
-        is_active=True,
-        is_verified=True
-    )
-    session.add(user)
-    await session.commit()
-    await session.refresh(user)
-    return user
-
-
-@pytest_asyncio.fixture
-async def editor_podcast(session: AsyncSession, editor_user):
-    """Create podcast for editor testing."""
-    from app.models.podcast import Podcast
-    import uuid
-
-    podcast = Podcast(
-        user_id=editor_user.id,
-        title=f"Editor Podcast {uuid.uuid4().hex[:8]}",
-        description="Test podcast owned by editor"
-    )
-    session.add(podcast)
-    await session.commit()
-    await session.refresh(podcast)
-    return podcast
-
-
-@pytest_asyncio.fixture
-async def view_only_podcast(session: AsyncSession, viewer_user):
-    """Create podcast for viewer testing."""
-    from app.models.podcast import Podcast
-    import uuid
-
-    podcast = Podcast(
-        user_id=viewer_user.id,
-        title=f"Viewer Podcast {uuid.uuid4().hex[:8]}",
-        description="Test podcast for viewer"
-    )
-    session.add(podcast)
-    await session.commit()
-    await session.refresh(podcast)
-    return podcast
+# Note: Duplicate fixture definitions removed (lines 999-1127)
+# These were duplicates of fixtures already defined above at lines 857-993
 
 
 # ============================================================================

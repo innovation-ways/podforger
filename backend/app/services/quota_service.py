@@ -226,12 +226,23 @@ class QuotaService:
         Performance:
             - Query time: <5ms (indexed on podcast_id, status)
         """
+        # Check for any "in-progress" episode statuses
+        processing_statuses = [
+            "script_generation",
+            "audio_generation",
+            "generating_content",
+            "generating_topics",
+            "writing_script",
+            "generating_audio",
+            "processing_audio",
+            "concatenating_audio",
+        ]
         stmt = (
             select(func.count(Episode.episode_id))
             .join(Podcast, Episode.podcast_id == Podcast.podcast_id)
             .where(
                 Podcast.user_id == user_id,
-                Episode.status == "processing"
+                Episode.status.in_(processing_statuses)
             )
         )
         result = await self.db.execute(stmt)

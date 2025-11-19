@@ -6,7 +6,6 @@ Request and response models for F047 Stripe integration.
 
 from datetime import datetime
 from typing import Optional
-from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator, ConfigDict
 
@@ -17,7 +16,7 @@ from pydantic import BaseModel, Field, field_validator, ConfigDict
 
 class SubscriptionPlanResponse(BaseModel):
     """Subscription plan details (public endpoint)."""
-    plan_id: UUID
+    plan_id: int
     name: str
     display_name: str
     description: Optional[str] = None
@@ -136,8 +135,8 @@ class UserTierFeaturesResponse(BaseModel):
 
 class SubscriptionResponse(BaseModel):
     """User subscription details with plan information."""
-    subscription_id: UUID
-    user_id: UUID
+    subscription_id: int
+    user_id: int
     plan: SubscriptionPlanResponse
     status: str
     tier: str
@@ -154,7 +153,7 @@ class SubscriptionResponse(BaseModel):
 
 class SubscriptionCreateRequest(BaseModel):
     """Request to create new subscription."""
-    plan_id: UUID
+    plan_id: int
     payment_method_id: str = Field(..., description="Stripe payment method ID (pm_xxxxx)")
 
     @field_validator('payment_method_id')
@@ -167,7 +166,7 @@ class SubscriptionCreateRequest(BaseModel):
 
 class SubscriptionCreateResponse(BaseModel):
     """Response after creating subscription."""
-    subscription_id: UUID
+    subscription_id: int
     status: str
     tier: str
     current_period_start: datetime
@@ -184,7 +183,7 @@ class SubscriptionCancelRequest(BaseModel):
 
 class SubscriptionCancelResponse(BaseModel):
     """Response after canceling subscription."""
-    subscription_id: UUID
+    subscription_id: int
     status: str
     cancel_at_period_end: bool
     canceled_at: datetime
@@ -193,7 +192,7 @@ class SubscriptionCancelResponse(BaseModel):
 
 class SubscriptionReactivateResponse(BaseModel):
     """Response after reactivating canceled subscription."""
-    subscription_id: UUID
+    subscription_id: int
     status: str
     cancel_at_period_end: bool
     current_period_end: datetime
@@ -205,7 +204,7 @@ class SubscriptionReactivateResponse(BaseModel):
 
 class PaymentMethodResponse(BaseModel):
     """Payment method details (safe for display)."""
-    payment_method_id: UUID
+    payment_method_id: int
     payment_type: str
     card_brand: Optional[str] = None
     card_last4: Optional[str] = None
@@ -236,7 +235,7 @@ class PaymentMethodAddRequest(BaseModel):
 
 class PaymentMethodAddResponse(BaseModel):
     """Response after adding payment method."""
-    payment_method_id: UUID
+    payment_method_id: int
     stripe_payment_method_id: str
     card_brand: Optional[str]
     card_last4: Optional[str]
@@ -244,7 +243,7 @@ class PaymentMethodAddResponse(BaseModel):
 
 class PaymentMethodSetDefaultResponse(BaseModel):
     """Response after setting default payment method."""
-    payment_method_id: UUID
+    payment_method_id: int
     is_default: bool
 
 
@@ -254,7 +253,7 @@ class PaymentMethodSetDefaultResponse(BaseModel):
 
 class InvoiceResponse(BaseModel):
     """Invoice details."""
-    invoice_id: UUID
+    invoice_id: int
     stripe_invoice_id: str
     invoice_type: str
     amount_total_cents: int
@@ -297,11 +296,11 @@ class MinutePurchaseRequest(BaseModel):
 
 class MinutePurchaseResponse(BaseModel):
     """Response after purchasing minutes."""
-    usage_record_id: UUID
+    usage_record_id: int
     minutes: int
     amount_cents: int
     expires_at: datetime
-    invoice_id: UUID
+    invoice_id: int
     stripe_invoice_id: str
 
     model_config = ConfigDict(from_attributes=True)
@@ -313,7 +312,7 @@ class MinutePurchaseResponse(BaseModel):
 
 class UsageRecordResponse(BaseModel):
     """Usage record details."""
-    usage_record_id: UUID
+    usage_record_id: int
     record_type: str
     minutes: int
     description: Optional[str] = None
@@ -353,7 +352,7 @@ class PortalSessionResponse(BaseModel):
 
 class StripeWebhookEventResponse(BaseModel):
     """Webhook event details (for admin/debugging)."""
-    webhook_event_id: UUID
+    webhook_event_id: int
     stripe_event_id: str
     event_type: str
     api_version: Optional[str]
@@ -371,8 +370,8 @@ class StripeWebhookEventResponse(BaseModel):
 
 class RefundRequest(BaseModel):
     """Admin request to process refund."""
-    user_id: UUID
-    invoice_id: UUID
+    user_id: int
+    invoice_id: int
     reason: str = Field(..., description="Refund reason")
 
 
@@ -385,15 +384,15 @@ class RefundResponse(BaseModel):
 
 class SubscriptionAdjustmentRequest(BaseModel):
     """Admin request to manually adjust subscription."""
-    user_id: UUID
+    user_id: int
     action: str = Field(..., description="Action: 'upgrade', 'downgrade', 'cancel', 'extend'")
-    plan_id: Optional[UUID] = None
+    plan_id: Optional[int] = None
     reason: str = Field(..., description="Reason for adjustment")
 
 
 class SubscriptionAdjustmentResponse(BaseModel):
     """Response after subscription adjustment."""
-    subscription_id: UUID
+    subscription_id: int
     status: str
     tier: str
     message: str

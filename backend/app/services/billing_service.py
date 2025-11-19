@@ -6,7 +6,6 @@ Handles invoice management, a la carte minute purchases, and refund calculations
 
 from datetime import datetime, timedelta
 from typing import Optional
-from uuid import UUID
 import logging
 
 from sqlalchemy import select, func
@@ -30,8 +29,8 @@ class BillingService:
     async def create_invoice_record(
         self,
         db: AsyncSession,
-        user_id: UUID,
-        subscription_id: Optional[UUID],
+        user_id: int,
+        subscription_id: Optional[int],
         stripe_invoice_id: str,
         invoice_type: str,
         amount_total_cents: int,
@@ -89,7 +88,7 @@ class BillingService:
     async def get_invoice_by_id(
         self,
         db: AsyncSession,
-        invoice_id: UUID,
+        invoice_id: int,
     ) -> Optional[Invoice]:
         """
         Get invoice by ID.
@@ -125,7 +124,7 @@ class BillingService:
     async def list_user_invoices(
         self,
         db: AsyncSession,
-        user_id: UUID,
+        user_id: int,
         status: Optional[str] = None,
         limit: int = 20,
         offset: int = 0,
@@ -164,7 +163,7 @@ class BillingService:
     async def purchase_minutes(
         self,
         db: AsyncSession,
-        user_id: UUID,
+        user_id: int,
         minutes: int,
         amount_cents: int,
         stripe_invoice_id: str,
@@ -214,7 +213,7 @@ class BillingService:
     async def calculate_refund_amount(
         self,
         db: AsyncSession,
-        user_id: UUID,
+        user_id: int,
         subscription: Subscription,
     ) -> int:
         """
@@ -262,8 +261,8 @@ class BillingService:
     async def create_payment_method_record(
         self,
         db: AsyncSession,
-        user_id: UUID,
-        subscription_id: Optional[UUID],
+        user_id: int,
+        subscription_id: Optional[int],
         stripe_payment_method_id: str,
         payment_type: str,
         card_brand: Optional[str] = None,
@@ -312,7 +311,7 @@ class BillingService:
     async def get_payment_method_by_id(
         self,
         db: AsyncSession,
-        payment_method_id: UUID,
+        payment_method_id: int,
     ) -> Optional[PaymentMethod]:
         """
         Get payment method by ID.
@@ -350,7 +349,7 @@ class BillingService:
     async def list_user_payment_methods(
         self,
         db: AsyncSession,
-        user_id: UUID,
+        user_id: int,
     ) -> list[PaymentMethod]:
         """
         List user's payment methods.
@@ -373,8 +372,8 @@ class BillingService:
     async def set_default_payment_method(
         self,
         db: AsyncSession,
-        user_id: UUID,
-        payment_method_id: UUID,
+        user_id: int,
+        payment_method_id: int,
     ) -> PaymentMethod:
         """
         Set payment method as default (and unset others).
@@ -414,8 +413,8 @@ class BillingService:
     async def delete_payment_method(
         self,
         db: AsyncSession,
-        payment_method_id: UUID,
-        user_id: UUID,
+        payment_method_id: int,
+        user_id: int,
     ) -> None:
         """
         Delete payment method record.

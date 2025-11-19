@@ -12,7 +12,7 @@ Handles:
 from datetime import datetime, timedelta
 from typing import Dict, Any, Optional
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func
+from sqlalchemy import select, func, or_
 
 from app.models.billing import UsageRecord, Subscription
 from app.services.tier_service import TierService
@@ -106,8 +106,8 @@ class UsageService:
         stmt = select(func.coalesce(func.sum(UsageRecord.minutes), 0)).where(
             UsageRecord.user_id == user_id,
             UsageRecord.record_type.in_(["purchase", "manual_grant"]),
-            func.or_(
-                UsageRecord.expires_at == None,
+            or_(
+                UsageRecord.expires_at.is_(None),
                 UsageRecord.expires_at > datetime.utcnow()
             ),
             UsageRecord.minutes > 0

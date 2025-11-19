@@ -65,13 +65,24 @@ async def test_full_workflow(complete_setup):
 """
 
 import os
+import sys
 import pytest
-import asyncio
 import pytest_asyncio
+from pathlib import Path
+
+# Add tests directory to Python path for test configuration
+tests_dir = Path(__file__).parent.parent.parent / "tests"
+if str(tests_dir) not in sys.path:
+    sys.path.insert(0, str(tests_dir))
+
+# Import centralized test configuration
+from config.settings import get_database_url
+
+# Get test database URL from centralized config
+TEST_DATABASE_URL = get_database_url()
 
 # CRITICAL: Set test database URL BEFORE importing any app code
 # This prevents Settings from loading the main database URL from .env
-TEST_DATABASE_URL = "postgresql+asyncpg://podforger:test@localhost:5433/podforger_test"
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
 
 # Now safe to import app code
@@ -136,12 +147,12 @@ def seed_prompt_templates_once():
     autouse=True for integration tests since they all need prompts.
     Session-scoped so it only runs once, and cleanup skips this table.
 
-    Uses asyncio.run() to execute async seeding in a sync fixture,
-    avoiding scope mismatch with function-scoped event_loop.
+    Uses asyncio.new_event_loop() to avoid scope mismatch with function-scoped event loops.
     """
-    async def _do_seed():
-        from app.seeds.prompt_templates_seed import seed_prompts
+    import asyncio
+    from app.seeds.prompt_templates_seed import seed_prompts
 
+    async def _do_seed():
         async_engine = create_async_engine(TEST_DATABASE_URL, echo=False, poolclass=NullPool)
         async_session_maker = sessionmaker(
             async_engine, class_=AsyncSession, expire_on_commit=False
@@ -159,8 +170,13 @@ def seed_prompt_templates_once():
 
         await async_engine.dispose()
 
-    # Run async function in sync fixture
-    asyncio.run(_do_seed())
+    # Create new event loop for session-scoped fixture to avoid scope mismatch
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+    try:
+        loop.run_until_complete(_do_seed())
+    finally:
+        loop.close()
 
     return True
 
@@ -226,25 +242,8 @@ def cleanup_integration_test_data():
 # ============================================================================
 # Session Fixture
 # ============================================================================
-
-@pytest_asyncio.fixture(scope="function")
-async def session():
-    """
-    Create async database session for integration tests.
-
-    Uses the test database and creates a fresh session for each test.
-    Session is scoped to function so each test gets a clean session.
-    """
-    async_engine = create_async_engine(TEST_DATABASE_URL, echo=False, poolclass=NullPool)
-    async_session_maker = sessionmaker(
-        async_engine, class_=AsyncSession, expire_on_commit=False
-    )
-
-    async with async_session_maker() as sess:
-        yield sess
-
-    await async_engine.dispose()
-
+# NOTE: Session fixture is inherited from main conftest.py
+# DO NOT redefine it here to avoid conflicts
 
 @pytest_asyncio.fixture
 async def db_session(session):

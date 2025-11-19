@@ -11,7 +11,6 @@ Handles all direct interactions with the Stripe API including:
 """
 
 from typing import Optional
-from uuid import UUID
 import logging
 
 import stripe
@@ -48,7 +47,7 @@ class StripeService:
         self,
         email: str,
         name: str,
-        user_id: UUID,
+        user_id: int,
         stripe_customer_id: Optional[str] = None,
     ) -> Customer:
         """

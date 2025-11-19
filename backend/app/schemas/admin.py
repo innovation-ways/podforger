@@ -4,7 +4,6 @@ Pydantic schemas for admin tier management endpoints.
 
 from pydantic import BaseModel, Field
 from datetime import datetime
-from uuid import UUID
 
 
 class GrantProRequest(BaseModel):
@@ -15,8 +14,8 @@ class GrantProRequest(BaseModel):
 
 class GrantProResponse(BaseModel):
     """Response after granting Pro access."""
-    subscription_id: UUID
-    user_id: UUID
+    subscription_id: int
+    user_id: int
     tier: str
     granted_until: datetime
     reason: str
@@ -32,7 +31,7 @@ class ExtendSubscriptionRequest(BaseModel):
 
 class ExtendSubscriptionResponse(BaseModel):
     """Response after extending subscription."""
-    subscription_id: UUID
+    subscription_id: int
     new_period_end: datetime
     extended_months: int
 

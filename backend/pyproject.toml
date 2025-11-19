@@ -86,14 +86,18 @@ python_classes = ["Test*"]
 python_functions = ["test_*"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
-addopts = """
-    -v
-    --strict-markers
-    --cov=app
-    --cov-report=term-missing
-    --cov-report=html
-    --cov-fail-under=80
-"""
+addopts = [
+    "-v",
+    "--strict-markers",
+    "--cov=app",
+    "--cov-report=term-missing",
+    "--cov-report=html:../tests/output/coverage/htmlcov",
+    "--cov-report=xml:../tests/output/coverage/coverage.xml",
+    "--cov-report=json:/mnt/c/dev/podforger/tests/output/coverage/coverage.json",
+    "--json-report",
+    "--json-report-file=/mnt/c/dev/podforger/tests/output/reports/test-results.json",
+    "--cov-fail-under=80",
+]
 markers = [
     "unit: Unit tests (fast, no DB)",
     "integration: Integration tests (requires DB)",

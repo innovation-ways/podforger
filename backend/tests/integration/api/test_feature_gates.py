@@ -6,9 +6,8 @@ Tests quota enforcement and feature access control on real endpoints.
 
 import pytest
 from datetime import datetime, timedelta
-from uuid import uuid4
 
-from app.models.billing import Subscription
+from app.models.billing import Subscription, SubscriptionPlan
 from app.models.podcast import Podcast
 
 
@@ -50,11 +49,20 @@ async def test_podcast_creation_quota_free_tier(client, db_session, regular_user
 @pytest.mark.asyncio
 async def test_podcast_creation_quota_pro_tier(client, db_session, regular_user, user_token, pro_tier_config):
     """Test podcast creation quota for Pro tier (unlimited)."""
+    # Create Pro subscription plan first
+    plan = SubscriptionPlan(
+        name="pro_plan",
+        display_name="Pro Plan",
+        price_cents=1900,
+        monthly_minutes=240
+    )
+    db_session.add(plan)
+    await db_session.flush()  # Get auto-generated plan_id
+
     # Create Pro subscription
     subscription = Subscription(
-        subscription_id=uuid4(),
         user_id=regular_user.id,
-        plan_id=uuid4(),
+        plan_id=plan.plan_id,
         stripe_customer_id="cus_test_unlimited",
         tier="pro",
         status="active",

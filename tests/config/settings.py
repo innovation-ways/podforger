@@ -7,6 +7,7 @@ Central configuration for test infrastructure.
 import os
 from pathlib import Path
 from pydantic_settings import BaseSettings
+from pydantic import ConfigDict
 from typing import Optional
 
 
@@ -47,10 +48,12 @@ class TestSettings(BaseSettings):
     COVERAGE_THRESHOLD: int = 80  # Minimum coverage percentage
     COVERAGE_FAIL_UNDER: bool = True  # Fail if coverage below threshold
 
-    class Config:
-        env_file = ".env.test"
-        env_prefix = "TEST_"
-        case_sensitive = True
+    model_config = ConfigDict(
+        env_file=".env.test",
+        env_prefix="TEST_",
+        case_sensitive=True,
+        extra="ignore"  # Ignore extra fields (e.g., application settings in .env.test)
+    )
 
 
 # Global settings instance

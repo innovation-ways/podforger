@@ -155,7 +155,8 @@ class TestSettingsEnvironmentVariables:
         """Test ENVIRONMENT override."""
         with patch.dict(os.environ, {
             "DATABASE_URL": "postgresql://test:test@localhost/test",
-            "ENVIRONMENT": "production"
+            "ENVIRONMENT": "production",
+            "BREVO_API_KEY": "test-brevo-key"  # Required in production
         }, clear=True):
             settings = Settings()
 
@@ -462,6 +463,7 @@ class TestSettingsIntegrationScenarios:
             "DEBUG": "false",
             "ENVIRONMENT": "production",
             "SECRET_KEY": "production-secret-key-256-bits-minimum",
+            "BREVO_API_KEY": "prod-brevo-api-key",  # Required in production
             "OLLAMA_URL": "http://llm-server.internal:11434",
             "AUDIO_API_URL": "http://tts-server.internal:5055",
             "STORAGE_MODE": "s3",

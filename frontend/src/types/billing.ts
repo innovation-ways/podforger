@@ -18,7 +18,7 @@ export type InvoiceType = 'subscription' | 'alacarte';
 
 // Subscription Plan (from subscription_plans table)
 export interface SubscriptionPlan {
-  plan_id: string;
+  plan_id: number;
   name: SubscriptionTier;
   display_name: string;
   monthly_minutes: number;
@@ -31,8 +31,8 @@ export interface SubscriptionPlan {
 
 // User Subscription (from user_subscriptions table)
 export interface Subscription {
-  subscription_id: string;
-  user_id: string;
+  subscription_id: number;
+  user_id: number;
   tier: SubscriptionTier;
   status: SubscriptionStatus;
   stripe_subscription_id: string | null;
@@ -47,8 +47,8 @@ export interface Subscription {
 
 // Invoice (from invoices table)
 export interface Invoice {
-  invoice_id: string;
-  user_id: string;
+  invoice_id: number;
+  user_id: number;
   stripe_invoice_id: string;
   invoice_number: string;
   invoice_type: InvoiceType;
@@ -57,7 +57,7 @@ export interface Invoice {
   amount_total_cents: number;
   currency: string;
   status: InvoiceStatus;
-  subscription_id: string | null;
+  subscription_id: number | null;
   minutes: number | null;
   description: string | null;
   pdf_url: string | null;
@@ -86,7 +86,7 @@ export interface PaymentMethod {
 // API Request/Response Types
 
 export interface CreateSubscriptionRequest {
-  plan_id: string;
+  plan_id: number;
   payment_method_id: string;
 }
 
@@ -110,7 +110,7 @@ export interface PurchaseMinutesRequest {
 }
 
 export interface PurchaseMinutesResponse {
-  usage_record_id: string;
+  usage_record_id: number;
   minutes: number;
   expires_at: string;
   amount_paid_cents: number;
@@ -141,19 +141,19 @@ export interface GetPlansResponse {
 
 // Usage Record (from usage_records table)
 export interface UsageRecord {
-  usage_id: string;
-  user_id: string;
-  subscription_id: string | null;
+  usage_id: number;
+  user_id: number;
+  subscription_id: number | null;
   minutes_consumed: number;
   source: 'subscription' | 'alacarte';
-  episode_id: string | null;
+  episode_id: number | null;
   expires_at: string | null;
   created_at: string;
 }
 
 // Usage Summary for Dashboard
 export interface UsageSummary {
-  user_id: string;
+  user_id: number;
   current_period_start: string;
   current_period_end: string;
   subscription_minutes_used: number;
