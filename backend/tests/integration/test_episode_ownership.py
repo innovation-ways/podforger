@@ -19,7 +19,7 @@ from tests.utils.factories import TestDataFactory
 @pytest.fixture
 async def test_user(db_session: AsyncSession) -> User:
     """Create test user."""
-    return await TestDataFactory.create_user(
+    return await factory.create_user(
         db_session,
         email="test@example.com",
         first_name="Test",
@@ -30,7 +30,7 @@ async def test_user(db_session: AsyncSession) -> User:
 @pytest.fixture
 async def other_user(db_session: AsyncSession) -> User:
     """Create another test user."""
-    return await TestDataFactory.create_user(
+    return await factory.create_user(
         db_session,
         email="other@example.com",
         first_name="Other",
@@ -41,7 +41,7 @@ async def other_user(db_session: AsyncSession) -> User:
 @pytest.fixture
 async def owner_podcast(db_session: AsyncSession, test_user: User) -> Podcast:
     """Create podcast owned by test_user."""
-    podcast = await TestDataFactory.create_podcast(
+    podcast = await factory.create_podcast(
         db_session,
         user=test_user,
         title="Owner Podcast",
@@ -59,7 +59,7 @@ async def owner_podcast(db_session: AsyncSession, test_user: User) -> Podcast:
 @pytest.fixture
 async def editor_podcast(db_session: AsyncSession, test_user: User) -> Podcast:
     """Create podcast where test_user is editor."""
-    podcast = await TestDataFactory.create_podcast(
+    podcast = await factory.create_podcast(
         db_session,
         user=test_user,
         title="Editor Podcast",
@@ -77,7 +77,7 @@ async def editor_podcast(db_session: AsyncSession, test_user: User) -> Podcast:
 @pytest.fixture
 async def viewer_podcast(db_session: AsyncSession, test_user: User) -> Podcast:
     """Create podcast where test_user is viewer."""
-    podcast = await TestDataFactory.create_podcast(
+    podcast = await factory.create_podcast(
         db_session,
         user=test_user,
         title="Viewer Podcast",

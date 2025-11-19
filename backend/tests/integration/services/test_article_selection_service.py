@@ -28,7 +28,7 @@ class TestArticleSelectionService:
     @pytest.fixture
     async def podcast(self, db_session):
         """Create test podcast"""
-        return await TestDataFactory.create_podcast(
+        return await factory.create_podcast(
             db_session,
             title="Tech News Daily",
             description="Daily technology news podcast",
@@ -43,7 +43,7 @@ class TestArticleSelectionService:
         base_date = datetime.now(timezone.utc)
 
         # Create RSS source first
-        source = await TestDataFactory.create_rss_source(
+        source = await factory.create_rss_source(
             db_session,
             rss_name="Tech Feed",
             feed_url="https://example.com/feed"
@@ -59,7 +59,7 @@ class TestArticleSelectionService:
         ]
 
         for i in range(5):
-            article = await TestDataFactory.create_rss_article(
+            article = await factory.create_rss_article(
                 db_session,
                 source_id=source.rss_id,
                 title=f"Recent AI Article {i}",
@@ -68,7 +68,7 @@ class TestArticleSelectionService:
                 content="Article content about AI and technology. " * 100
             )
 
-            classification = await TestDataFactory.create_classification(
+            classification = await factory.create_classification(
                 db_session,
                 article=article,
                 podcast=podcast,
@@ -80,7 +80,7 @@ class TestArticleSelectionService:
 
         # Low relevance articles (should be filtered out)
         for i in range(3):
-            article = await TestDataFactory.create_rss_article(
+            article = await factory.create_rss_article(
                 db_session,
                 source_id=source.rss_id,
                 title=f"Low Relevance {i}",
@@ -89,7 +89,7 @@ class TestArticleSelectionService:
                 content="Article content. " * 100
             )
 
-            await TestDataFactory.create_classification(
+            await factory.create_classification(
                 db_session,
                 article=article,
                 podcast=podcast,
@@ -100,7 +100,7 @@ class TestArticleSelectionService:
 
         # Old articles (should be deprioritized)
         for i in range(3):
-            article = await TestDataFactory.create_rss_article(
+            article = await factory.create_rss_article(
                 db_session,
                 source_id=source.rss_id,
                 title=f"Old Article {i}",
@@ -109,7 +109,7 @@ class TestArticleSelectionService:
                 content="Article content about security. " * 100
             )
 
-            await TestDataFactory.create_classification(
+            await factory.create_classification(
                 db_session,
                 article=article,
                 podcast=podcast,
@@ -305,7 +305,7 @@ class TestArticleSelectionService:
     ):
         """Test selection when no articles are available"""
         # Create a new podcast with no classified articles
-        new_podcast = await TestDataFactory.create_podcast(
+        new_podcast = await factory.create_podcast(
             db_session,
             title="Empty Podcast",
             description="No articles"

@@ -52,7 +52,7 @@ class TestCasterReferenceListing:
 
         assert response.status_code == 200
         data = response.json()
-        assert data["caster_ref_id"] == 1
+        assert data["casterRefId"] == 1
         assert "caster_name" in data
 
     @pytest.mark.asyncio
@@ -96,7 +96,7 @@ class TestCasterReferenceFiltering:
 
         assert response.status_code == 200
         data = response.json()
-        assert all(c["voice_provider"] == "edge-tts" for c in data["items"])
+        assert all(c["voiceProvider"] == "edge-tts" for c in data["items"])
 
     @pytest.mark.asyncio
     async def test_filter_active_only(
@@ -111,7 +111,7 @@ class TestCasterReferenceFiltering:
 
         assert response.status_code == 200
         data = response.json()
-        assert all(c["is_active"] for c in data["items"])
+        assert all(c["isActive"] for c in data["items"])
 
     @pytest.mark.asyncio
     async def test_filter_by_gender(

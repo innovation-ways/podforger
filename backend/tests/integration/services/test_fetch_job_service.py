@@ -23,7 +23,7 @@ class TestFetchJobService:
     @pytest.fixture
     async def rss_source(self, session):
         """Create test RSS source."""
-        source = await TestDataFactory.create_rss_source(
+        source = await factory.create_rss_source(
             session,
             rss_name="TechCrunch",
             feed_url="https://techcrunch.com/feed/",

@@ -92,7 +92,7 @@ class TestAdminCastersListEndpoint:
         assert response.status_code == 200
         data = response.json()
         assert data["total"] == 2
-        assert all(item["is_active"] is True for item in data["items"])
+        assert all(item["isActive"] is True for item in data["items"])
 
     @pytest.mark.asyncio
     async def test_list_casters_requires_admin(
@@ -146,9 +146,9 @@ class TestAdminCastersGetEndpoint:
 
         assert response.status_code == 200
         data = response.json()
-        assert data["caster_id"] == caster.caster_id
-        assert data["caster_name"] == "Test Caster"
-        assert data["is_active"] is True
+        assert data["casterId"] == caster.caster_id
+        assert data["casterName"] == "Test Caster"
+        assert data["isActive"] is True
 
     @pytest.mark.asyncio
     async def test_get_caster_not_found(
@@ -200,10 +200,10 @@ class TestAdminCastersCreateEndpoint:
 
         assert response.status_code == 201
         data = response.json()
-        assert data["caster_name"] == "New Caster"
-        assert data["voice_speed"] == 110
-        assert data["voice_pitch"] == 95
-        assert data["is_active"] is True
+        assert data["casterName"] == "New Caster"
+        assert data["voiceSpeed"] == 110
+        assert data["voicePitch"] == 95
+        assert data["isActive"] is True
 
 
 class TestAdminCastersUpdateEndpoint:
@@ -247,7 +247,7 @@ class TestAdminCastersUpdateEndpoint:
 
         assert response.status_code == 200
         data = response.json()
-        assert data["is_active"] is False  # Response should show updated value
+        assert data["isActive"] is False  # Response should show updated value
 
         # Verify in database
         await session.refresh(caster)
@@ -291,7 +291,7 @@ class TestAdminCastersUpdateEndpoint:
 
         assert response.status_code == 200
         data = response.json()
-        assert data["voice_pitch"] == 85  # Response should show updated value
+        assert data["voicePitch"] == 85  # Response should show updated value
 
         # Verify in database
         await session.refresh(caster)
@@ -352,16 +352,16 @@ class TestAdminCastersUpdateEndpoint:
         data = response.json()
 
         # Verify all fields in response
-        assert data["caster_name"] == "Updated Name"
-        assert data["caster_bio"] == "Updated bio"
+        assert data["casterName"] == "Updated Name"
+        assert data["casterBio"] == "Updated bio"
         assert data["role"] == "guest"
-        assert data["voice_provider"] == "ElevenLabs"
-        assert data["voice_filename"] == "updated.wav"
-        assert data["voice_speed"] == 110
-        assert data["voice_pitch"] == 90
-        assert data["language_code"] == "es"
-        assert data["is_active"] is False
-        assert data["expertise_areas"] == ["AI", "ML"]
+        assert data["voiceProvider"] == "ElevenLabs"
+        assert data["voiceFilename"] == "updated.wav"
+        assert data["voiceSpeed"] == 110
+        assert data["voicePitch"] == 90
+        assert data["languageCode"] == "es"
+        assert data["isActive"] is False
+        assert data["expertiseAreas"] == ["AI", "ML"]
 
         # Verify in database
         await session.refresh(caster)

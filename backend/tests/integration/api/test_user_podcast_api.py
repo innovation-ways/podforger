@@ -44,7 +44,7 @@ class TestUserPodcastListing:
         response = await client_user.get("/api/v1/users/me/podcasts/1")
         assert response.status_code == 200
         data = response.json()
-        assert data["podcast_id"] == 1
+        assert data["podcastId"] == 1
         assert "user_role" in data
 
 
@@ -64,7 +64,7 @@ class TestPodcastPrivacyAPI:
 
         assert response.status_code == 200
         data = response.json()
-        assert data["is_public"] is True
+        assert data["isPublic"] is True
 
     @pytest.mark.asyncio
     async def test_set_privacy_non_owner_forbidden(
@@ -97,7 +97,7 @@ class TestCollaboratorManagementAPI:
 
         assert response.status_code == 201
         data = response.json()
-        assert data["user_id"] == 2
+        assert data["userId"] == 2
         assert data["role"] == "editor"
 
     @pytest.mark.asyncio

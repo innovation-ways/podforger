@@ -64,12 +64,12 @@ class TestDashboardStatsEndpoint:
 
         assert response.status_code == 200
         data = response.json()
-        assert "active_podcasts" in data
-        assert "total_users" in data
-        assert "active_users" in data
-        assert "task_queue_stats" in data
-        assert "episode_stats" in data
-        assert "recent_activity_count" in data
+        assert "activePodcasts" in data
+        assert "totalUsers" in data
+        assert "activeUsers" in data
+        assert "taskQueueStats" in data
+        assert "episodeStats" in data
+        assert "recentActivityCount" in data
 
 
 @pytest.mark.asyncio
@@ -111,7 +111,7 @@ class TestQuickActionsEndpoints:
         assert response.status_code == 200
         data = response.json()
         assert "success" in data
-        assert "task_id" in data
+        assert "taskId" in data
         assert "message" in data
 
     async def test_launch_rss_fetch_prevents_duplicate(self, client_admin: AsyncClient, session: AsyncSession):
@@ -140,7 +140,7 @@ class TestQuickActionsEndpoints:
         assert response.status_code == 200
         data = response.json()
         assert "success" in data
-        assert "task_id" in data
+        assert "taskId" in data
 
 
 @pytest.mark.asyncio

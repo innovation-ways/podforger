@@ -179,8 +179,8 @@ class TestCastersGetEndpoint:
 
         assert response.status_code == 200
         data = response.json()
-        assert data["caster_id"] == caster.caster_id
-        assert data["caster_name"] == "Test Caster"
+        assert data["casterId"] == caster.caster_id
+        assert data["casterName"] == "Test Caster"
 
     async def test_get_caster_not_found(self, client_admin: AsyncClient):
         """Should return 404 for non-existent caster."""
@@ -210,8 +210,8 @@ class TestCastersCreateEndpoint:
 
         assert response.status_code == 201
         data = response.json()
-        assert data["caster_name"] == "New Caster"
-        assert "caster_id" in data
+        assert data["casterName"] == "New Caster"
+        assert "casterId" in data
 
     async def test_create_caster_validation_error(self, client_admin: AsyncClient):
         """Should return 422 for invalid data."""
@@ -255,7 +255,7 @@ class TestCastersUpdateEndpoint:
 
         assert response.status_code == 200
         data = response.json()
-        assert data["caster_name"] == "Updated Name"
+        assert data["casterName"] == "Updated Name"
 
     async def test_update_caster_not_found(self, client_admin: AsyncClient):
         """Should return 404 for non-existent caster."""

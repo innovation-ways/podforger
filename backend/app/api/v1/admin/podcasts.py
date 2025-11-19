@@ -140,7 +140,7 @@ async def get_podcast(
             status_code=status.HTTP_404_NOT_FOUND, detail=f"Podcast {podcast_id} not found"
         )
 
-    return PodcastResponse.model_validate(podcast).model_dump()
+    return PodcastResponse.model_validate(podcast).model_dump(by_alias=True)
 
 
 # ============================================================================
@@ -263,7 +263,7 @@ async def create_podcast(
             title=podcast.title,
         )
 
-        return PodcastAdminResponse.model_validate(podcast).model_dump()
+        return PodcastAdminResponse.model_validate(podcast).model_dump(by_alias=True)
 
     except Exception as e:
         await session.rollback()
@@ -406,7 +406,7 @@ async def update_podcast(
 
         logger.info("admin_update_podcast_success", admin_id=admin.id, podcast_id=podcast_id)
 
-        return PodcastAdminResponse.model_validate(podcast).model_dump()
+        return PodcastAdminResponse.model_validate(podcast).model_dump(by_alias=True)
 
     except Exception as e:
         await session.rollback()
@@ -607,7 +607,7 @@ async def duplicate_podcast(
             duplicate_id=duplicate.podcast_id,
         )
 
-        return PodcastAdminResponse.model_validate(duplicate).model_dump()
+        return PodcastAdminResponse.model_validate(duplicate).model_dump(by_alias=True)
 
     except Exception as e:
         await session.rollback()

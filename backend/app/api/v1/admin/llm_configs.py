@@ -69,7 +69,7 @@ async def list_llm_configs(
     configs = result.scalars().all()
 
     return {
-        "items": [LLMConfigResponse.model_validate(config).model_dump() for config in configs],
+        "items": [LLMConfigResponse.model_validate(config).model_dump(by_alias=True) for config in configs],
         "total": total,
     }
 
@@ -92,7 +92,7 @@ async def get_llm_config(
             detail=f"LLM Configuration {config_id} not found"
         )
 
-    return LLMConfigResponse.model_validate(config).model_dump()
+    return LLMConfigResponse.model_validate(config).model_dump(by_alias=True)
 
 
 @router.post("", status_code=status.HTTP_201_CREATED, response_model=dict)
@@ -117,7 +117,7 @@ async def create_llm_config(
         model=config.model_name
     )
 
-    return LLMConfigResponse.model_validate(config).model_dump()
+    return LLMConfigResponse.model_validate(config).model_dump(by_alias=True)
 
 
 @router.put("/{config_id}", response_model=dict)
@@ -153,7 +153,7 @@ async def update_llm_config(
         admin_id=admin.id
     )
 
-    return LLMConfigResponse.model_validate(config).model_dump()
+    return LLMConfigResponse.model_validate(config).model_dump(by_alias=True)
 
 
 @router.delete("/{config_id}", status_code=status.HTTP_204_NO_CONTENT)

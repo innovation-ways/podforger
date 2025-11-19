@@ -203,7 +203,7 @@ class TestTaskQueueCancelEndpoint:
         assert response.status_code == 200
         data = response.json()
         assert data["success"] is True
-        assert data["previous_status"] == "pending"
+        assert data["previousStatus"] == "pending"
 
     async def test_cancel_completed_task_fails(self, client_admin: AsyncClient, session: AsyncSession):
         """Should not allow cancelling completed task."""
@@ -290,7 +290,7 @@ class TestScheduledTasksCreateEndpoint:
         assert response.status_code == 201
         data = response.json()
         assert "id" in data
-        assert data["task_type"] == "rss_fetch"
+        assert data["taskType"] == "rss_fetch"
 
     async def test_create_scheduled_task_invalid_cron(self, client_admin: AsyncClient):
         """Should reject invalid cron expression."""
@@ -382,7 +382,7 @@ class TestScheduledTasksCRUDEndpoints:
 
         assert response.status_code == 200
         data = response.json()
-        assert data["cron_expression"] == "0 */12 * * *"
+        assert data["cronExpression"] == "0 */12 * * *"
 
     async def test_delete_scheduled_task(self, client_admin: AsyncClient, session: AsyncSession):
         """Should delete scheduled task."""

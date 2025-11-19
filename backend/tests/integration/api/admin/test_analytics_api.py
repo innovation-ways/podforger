@@ -110,11 +110,11 @@ class TestLLMCostsEndpoint:
 
         assert response.status_code == 200
         data = response.json()
-        assert "costs_by_provider" in data
-        assert "total_cost" in data
-        assert "total_requests" in data
-        assert "total_tokens" in data
-        assert data["date_range"] == "30days"
+        assert "costsByProvider" in data
+        assert "totalCost" in data
+        assert "totalRequests" in data
+        assert "totalTokens" in data
+        assert data["dateRange"] == "30days"
 
     async def test_llm_costs_custom_date_range(self, client_admin: AsyncClient):
         """Should return LLM costs for custom date range."""
@@ -132,9 +132,9 @@ class TestLLMCostsEndpoint:
 
         assert response.status_code == 200
         data = response.json()
-        assert data["date_range"] == "custom"
-        assert data["period_start"] == start_date
-        assert data["period_end"] == end_date
+        assert data["dateRange"] == "custom"
+        assert data["periodStart"] == start_date
+        assert data["periodEnd"] == end_date
 
     async def test_llm_costs_csv_export(self, client_admin: AsyncClient, session: AsyncSession):
         """Should export LLM costs as CSV."""
@@ -193,11 +193,11 @@ class TestEpisodeStatsEndpoint:
 
         assert response.status_code == 200
         data = response.json()
-        assert "total_episodes" in data
-        assert "status_breakdown" in data
-        assert "success_rate" in data
-        assert "average_generation_time_minutes" in data
-        assert data["total_episodes"] >= 4
+        assert "totalEpisodes" in data
+        assert "statusBreakdown" in data
+        assert "successRate" in data
+        assert "averageGenerationTimeMinutes" in data
+        assert data["totalEpisodes"] >= 4
 
     async def test_episode_stats_csv_export(self, client_admin: AsyncClient):
         """Should export episode stats as CSV."""
@@ -241,11 +241,11 @@ class TestRSSHealthEndpoint:
 
         assert response.status_code == 200
         data = response.json()
-        assert "total_sources" in data
-        assert "active_sources" in data
-        assert "stale_sources" in data
-        assert "overall_fetch_success_rate" in data
-        assert "source_stats" in data
+        assert "totalSources" in data
+        assert "activeSources" in data
+        assert "staleSources" in data
+        assert "overallFetchSuccessRate" in data
+        assert "sourceStats" in data
 
     async def test_rss_health_csv_export(self, client_admin: AsyncClient):
         """Should export RSS health as CSV."""
@@ -268,14 +268,14 @@ class TestUserActivityEndpoint:
 
         assert response.status_code == 200
         data = response.json()
-        assert "total_users" in data
-        assert "active_users_today" in data
-        assert "active_users_7days" in data
-        assert "active_users_30days" in data
-        assert "new_users_today" in data
-        assert "new_users_7days" in data
-        assert "new_users_30days" in data
-        assert "user_growth_data" in data
+        assert "totalUsers" in data
+        assert "activeUsersToday" in data
+        assert "activeUsers7Days" in data
+        assert "activeUsers30Days" in data
+        assert "newUsersToday" in data
+        assert "newUsers7Days" in data
+        assert "newUsers30Days" in data
+        assert "userGrowthData" in data
 
     async def test_user_activity_csv_export(self, client_admin: AsyncClient):
         """Should export user activity as CSV."""

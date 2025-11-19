@@ -236,7 +236,7 @@ async def test_create_user_success(client_admin: AsyncClient, session: AsyncSess
     assert data["name"] == "New User"
     assert data["role"] == "user"
     assert data["status"] == "active"
-    assert data["is_verified"] is True  # Admin-created users are pre-verified
+    assert data["isVerified"] is True  # Admin-created users are pre-verified
 
     # Verify user exists in database
     result = await session.execute(select(User).where(User.email == "newuser@example.com"))
@@ -370,7 +370,7 @@ async def test_bulk_delete_users(client_admin: AsyncClient, session: AsyncSessio
     response = await client_admin.delete(f"/api/v1/admin/users?ids={user_ids[0]}&ids={user_ids[1]}&ids={user_ids[2]}")
     assert response.status_code == 200
     data = response.json()
-    assert data["deleted_count"] == 3
+    assert data["deletedCount"] == 3
 
 
 @pytest.mark.asyncio
@@ -392,7 +392,7 @@ async def test_bulk_delete_excludes_self(client_admin: AsyncClient, session: Asy
     assert response.status_code == 200
     data = response.json()
     # Should only delete the other user, not admin
-    assert data["deleted_count"] == 1
+    assert data["deletedCount"] == 1
 
 
 @pytest.mark.asyncio
@@ -421,7 +421,7 @@ async def test_bulk_update_users(client_admin: AsyncClient, session: AsyncSessio
     )
     assert response.status_code == 200
     data = response.json()
-    assert data["updated_count"] == 3
+    assert data["updatedCount"] == 3
 
     # Verify updates
     for user in users:

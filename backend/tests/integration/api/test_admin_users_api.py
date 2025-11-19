@@ -107,7 +107,7 @@ class TestAdminUsersListEndpoint:
         test_user = next((u for u in data["items"] if u["email"] == "podcaster@example.com"), None)
         assert test_user is not None
         assert "podcast_count" in test_user
-        assert test_user["podcast_count"] == 3
+        assert test_user["podcastCount"] == 3
 
     @pytest.mark.asyncio
     async def test_list_users_filter_by_role(
@@ -261,8 +261,8 @@ class TestAdminUsersGetEndpoint:
         assert data["name"] == "Get Test User"
         assert data["role"] == "user"
         assert data["status"] == "active"
-        assert data["is_verified"] is True
-        assert data["last_login_at"] is not None
+        assert data["isVerified"] is True
+        assert data["lastLoginAt"] is not None
 
     @pytest.mark.asyncio
     async def test_get_user_not_found(
@@ -310,7 +310,7 @@ class TestAdminUsersCreateEndpoint:
         assert data["name"] == "New User"
         assert data["role"] == "user"
         assert data["status"] == "active"
-        assert data["is_verified"] is True  # Admin-created users are pre-verified
+        assert data["isVerified"] is True  # Admin-created users are pre-verified
 
     @pytest.mark.asyncio
     async def test_create_user_duplicate_email(
@@ -592,7 +592,7 @@ class TestAdminUsersBulkDeleteEndpoint:
         assert response.status_code == 200
         data = response.json()
         assert "deleted_count" in data
-        assert data["deleted_count"] == 3
+        assert data["deletedCount"] == 3
 
         # Verify users are deleted
         for user_id in user_ids:
@@ -634,7 +634,7 @@ class TestAdminUsersBulkDeleteEndpoint:
         assert response.status_code == 200
         data = response.json()
         # Should only delete 1 user (the other user), not the admin
-        assert data["deleted_count"] == 1
+        assert data["deletedCount"] == 1
 
         # Verify admin still exists
         result = await session.execute(
@@ -682,7 +682,7 @@ class TestAdminUsersBulkUpdateEndpoint:
         assert response.status_code == 200
         data = response.json()
         assert "updated_count" in data
-        assert data["updated_count"] == 3
+        assert data["updatedCount"] == 3
 
         # Verify users are activated
         for user_id in user_ids:
@@ -726,7 +726,7 @@ class TestAdminUsersBulkUpdateEndpoint:
 
         assert response.status_code == 200
         data = response.json()
-        assert data["updated_count"] == 3
+        assert data["updatedCount"] == 3
 
         # Verify users are deactivated
         for user_id in user_ids:
@@ -770,7 +770,7 @@ class TestAdminUsersBulkUpdateEndpoint:
 
         assert response.status_code == 200
         data = response.json()
-        assert data["updated_count"] == 2
+        assert data["updatedCount"] == 2
 
         # Verify users have admin role
         for user_id in user_ids:

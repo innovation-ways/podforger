@@ -184,7 +184,7 @@ class TestAuditLogsListEndpoint:
         assert response.status_code == 200
         data = response.json()
         assert data["page"] == 1
-        assert data["page_size"] == 10
+        assert data["pageSize"] == 10
 
     async def test_list_audit_logs_filter_by_action_type(self, client_admin: AsyncClient, session: AsyncSession, admin_user):
         """Should filter audit logs by action type."""
@@ -207,7 +207,7 @@ class TestAuditLogsListEndpoint:
 
         assert response.status_code == 200
         data = response.json()
-        assert all(log["action_type"] == "update" for log in data["data"])
+        assert all(log["actionType"] == "update" for log in data["data"])
 
 
 @pytest.mark.asyncio
@@ -235,9 +235,9 @@ class TestAuditLogShowEndpoint:
         assert response.status_code == 200
         data = response.json()
         assert data["id"] == log.log_id
-        assert data["action_type"] == "update"
-        assert data["resource_type"] == "podcast"
-        assert data["resource_id"] == 123
+        assert data["actionType"] == "update"
+        assert data["resourceType"] == "podcast"
+        assert data["resourceId"] == 123
 
     async def test_show_audit_log_not_found(self, client_admin: AsyncClient):
         """Should return 404 for non-existent audit log."""
@@ -358,7 +358,7 @@ class TestSecurityIncidentResolveEndpoint:
         assert response.status_code == 200
         data = response.json()
         assert data["resolved"] is True
-        assert data["resolved_by"] is not None
+        assert data["resolvedBy"] is not None
 
     async def test_resolve_incident_not_found(self, client_admin: AsyncClient):
         """Should return 404 for non-existent incident."""

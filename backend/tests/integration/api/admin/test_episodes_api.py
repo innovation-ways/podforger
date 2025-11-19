@@ -125,7 +125,7 @@ async def test_list_episodes_filter_by_podcast(
 
     data = response.json()
     for episode in data["data"]:
-        assert episode["podcast_id"] == test_podcast_for_episodes.podcast_id
+        assert episode["podcastId"] == test_podcast_for_episodes.podcast_id
 
 
 @pytest.mark.asyncio
@@ -160,7 +160,7 @@ async def test_get_episode_success(client_admin: AsyncClient, test_episodes: lis
     assert response.status_code == 200
 
     data = response.json()
-    assert data["id"] == episode.episode_id or data["episode_id"] == episode.episode_id
+    assert data["id"] == episode.episode_id or data["episodeId"] == episode.episode_id
 
 
 @pytest.mark.asyncio

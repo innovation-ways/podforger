@@ -37,9 +37,9 @@ class TestPodcastCRUDWorkflow:
         )
         assert create_response.status_code == 201
         data = create_response.json()
-        podcast_id = data["podcast_id"]
+        podcast_id = data["podcastId"]
         assert data["title"] == "Test Podcast"
-        assert data["is_active"] is True
+        assert data["isActive"] is True
 
         # 2. READ
         get_response = await client.get(
@@ -48,7 +48,7 @@ class TestPodcastCRUDWorkflow:
         )
         assert get_response.status_code == 200
         get_data = get_response.json()
-        assert get_data["podcast_id"] == podcast_id
+        assert get_data["podcastId"] == podcast_id
         assert get_data["title"] == "Test Podcast"
 
         # 3. UPDATE
@@ -60,7 +60,7 @@ class TestPodcastCRUDWorkflow:
         assert update_response.status_code == 200
         update_data = update_response.json()
         assert update_data["title"] == "Updated Podcast"
-        assert update_data["target_duration_minutes"] == 30
+        assert update_data["targetDurationMinutes"] == 30
 
         # 4. DELETE
         delete_response = await client.delete(
@@ -76,7 +76,7 @@ class TestPodcastCRUDWorkflow:
         )
         assert verify_response.status_code == 200
         verify_data = verify_response.json()
-        assert verify_data["is_active"] is False
+        assert verify_data["isActive"] is False
 
     @pytest.mark.asyncio
     async def test_list_user_podcasts(
@@ -103,7 +103,7 @@ class TestPodcastCRUDWorkflow:
         assert list_response.status_code == 200
         list_data = list_response.json()
         assert len(list_data["items"]) == 5
-        assert list_data["total_count"] == 5
+        assert list_data["totalCount"] == 5
 
 
 class TestPodcastAuthorization:
@@ -270,7 +270,7 @@ class TestPodcastCollaboration:
             json={"title": "Collaborative Podcast"},
             headers={"Authorization": f"Bearer {user_token}"}
         )
-        podcast_id = create_response.json()["podcast_id"]
+        podcast_id = create_response.json()["podcastId"]
 
         # Create second user
         factory = TestDataFactory()
@@ -317,7 +317,7 @@ class TestPodcastCollaboration:
             json={"title": "Podcast"},
             headers={"Authorization": f"Bearer {user_token}"}
         )
-        podcast_id = create_response.json()["podcast_id"]
+        podcast_id = create_response.json()["podcastId"]
 
         # Create and add editor
         factory = TestDataFactory()
@@ -373,7 +373,7 @@ class TestPodcastStatistics:
             json={"title": "Stats Podcast"},
             headers={"Authorization": f"Bearer {user_token}"}
         )
-        podcast_id = create_response.json()["podcast_id"]
+        podcast_id = create_response.json()["podcastId"]
 
         # Create episodes
         from app.models.podcast import Podcast
@@ -399,6 +399,6 @@ class TestPodcastStatistics:
         )
         assert stats_response.status_code == 200
         stats_data = stats_response.json()
-        assert stats_data["episode_count"] == 3
-        assert stats_data["total_duration_minutes"] == 90
-        assert stats_data["last_episode_date"] is not None
+        assert stats_data["episodeCount"] == 3
+        assert stats_data["totalDurationMinutes"] == 90
+        assert stats_data["lastEpisodeDate"] is not None

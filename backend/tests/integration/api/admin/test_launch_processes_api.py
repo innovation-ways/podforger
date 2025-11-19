@@ -144,7 +144,7 @@ class TestRSSFetchEndpoint:
 
         assert response.status_code == 202
         data = response.json()
-        assert data["source_count"] == 2
+        assert data["sourceCount"] == 2
 
     async def test_launch_rss_fetch_no_sources(self, client_admin: AsyncClient, session: AsyncSession):
         """Should return 404 when no active sources found."""
@@ -171,7 +171,7 @@ class TestClassificationEndpoint:
         data = response.json()
         assert "message" in data
         assert "task_id" in data
-        assert data["podcast_id"] == sample_podcast.podcast_id
+        assert data["podcastId"] == sample_podcast.podcast_id
 
     async def test_launch_classification_podcast_not_found(self, client_admin: AsyncClient):
         """Should return 404 for non-existent podcast."""
@@ -200,7 +200,7 @@ class TestEpisodeGenerationEndpoint:
         data = response.json()
         assert "message" in data
         assert "task_id" in data
-        assert data["podcast_id"] == sample_podcast.podcast_id
+        assert data["podcastId"] == sample_podcast.podcast_id
         assert data["date"] == today
 
     async def test_launch_episode_generation_podcast_not_found(self, client_admin: AsyncClient):

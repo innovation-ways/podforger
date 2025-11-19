@@ -23,18 +23,18 @@ async def test_get_tier_comparison(client, free_tier_config, pro_tier_config):
     assert len(data["tiers"]) >= 2
 
     # Verify Free tier
-    free_tier = next((t for t in data["tiers"] if t["tier_name"] == "free"), None)
+    free_tier = next((t for t in data["tiers"] if t["tierName"] == "free"), None)
     assert free_tier is not None
-    assert free_tier["monthly_minutes_quota"] == 30
-    assert free_tier["max_podcasts"] == 3
-    assert free_tier["features"]["can_publish_publicly"] is False
+    assert free_tier["monthlyMinutesQuota"] == 30
+    assert free_tier["maxPodcasts"] == 3
+    assert free_tier["features"]["canPublishPublicly"] is False
 
     # Verify Pro tier
-    pro_tier = next((t for t in data["tiers"] if t["tier_name"] == "pro"), None)
+    pro_tier = next((t for t in data["tiers"] if t["tierName"] == "pro"), None)
     assert pro_tier is not None
-    assert pro_tier["monthly_minutes_quota"] == 240
-    assert pro_tier["max_podcasts"] is None  # Unlimited
-    assert pro_tier["features"]["can_publish_publicly"] is True
+    assert pro_tier["monthlyMinutesQuota"] == 240
+    assert pro_tier["maxPodcasts"] is None  # Unlimited
+    assert pro_tier["features"]["canPublishPublicly"] is True
 
 
 @pytest.mark.asyncio
@@ -49,10 +49,10 @@ async def test_get_my_tier_free_user(client, user_token, free_tier_config):
     data = response.json()
 
     assert data["tier"] == "free"
-    assert data["tier_display_name"] == "Free Tier"
+    assert data["tierDisplayName"] == "Free Tier"
     assert data["podcasts"]["max"] == 3
-    assert data["monthly_minutes"]["quota"] == 30
-    assert data["features"]["can_publish_publicly"] is False
+    assert data["monthlyMinutes"]["quota"] == 30
+    assert data["features"]["canPublishPublicly"] is False
 
 
 @pytest.mark.asyncio
@@ -90,10 +90,10 @@ async def test_get_my_tier_pro_user(client, db_session, regular_user, user_token
     data = response.json()
 
     assert data["tier"] == "pro"
-    assert data["tier_display_name"] == "Pro Tier"
+    assert data["tierDisplayName"] == "Pro Tier"
     assert data["podcasts"]["max"] is None  # Unlimited
-    assert data["monthly_minutes"]["quota"] == 240
-    assert data["features"]["can_publish_publicly"] is True
+    assert data["monthlyMinutes"]["quota"] == 240
+    assert data["features"]["canPublishPublicly"] is True
 
 
 @pytest.mark.asyncio
@@ -142,16 +142,16 @@ async def test_get_downgrade_preview(client, db_session, regular_user, user_toke
     assert response.status_code == 200
     data = response.json()
 
-    assert data["current_tier"] == "pro"
-    assert data["target_tier"] == "free"
-    assert data["total_affected"] == 2  # 5 - 3 = 2
-    assert len(data["affected_podcasts"]) == 2
+    assert data["currentTier"] == "pro"
+    assert data["targetTier"] == "free"
+    assert data["totalAffected"] == 2  # 5 - 3 = 2
+    assert len(data["affectedPodcasts"]) == 2
 
     # Verify affected podcasts
-    affected = data["affected_podcasts"]
-    assert all(p["will_be_readonly"] is True for p in affected)
+    affected = data["affectedPodcasts"]
+    assert all(p["willBeReadonly"] is True for p in affected)
     # First 2 are public, so they'll be unpublished
-    assert sum(1 for p in affected if p["will_be_unpublished"]) == 2
+    assert sum(1 for p in affected if p["willBeUnpublished"]) == 2
 
 
 @pytest.mark.asyncio

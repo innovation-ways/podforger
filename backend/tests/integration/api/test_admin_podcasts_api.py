@@ -195,8 +195,8 @@ class TestAdminPodcastsListEndpoint:
         assert len(page2_data["items"]) >= 5  # At least 5 more podcasts
 
         # Pages should have different items
-        page1_ids = {item["podcast_id"] for item in page1_data["items"]}
-        page2_ids = {item["podcast_id"] for item in page2_data["items"]}
+        page1_ids = {item["podcastId"] for item in page1_data["items"]}
+        page2_ids = {item["podcastId"] for item in page2_data["items"]}
         assert page1_ids.isdisjoint(page2_ids)
 
     @pytest.mark.asyncio
@@ -325,13 +325,13 @@ class TestAdminPodcastsDataIntegrity:
         data = response.json()
 
         # Verify all fields are present
-        assert data["podcast_id"] == podcast.podcast_id
+        assert data["podcastId"] == podcast.podcast_id
         assert data["title"] == "Single Podcast"
         assert data["description"] == "Podcast description"
-        assert data["language_code"] == "en"
-        assert data["target_duration_minutes"] == 25
-        assert data["topic_focus"] == "science"
-        assert data["is_active"] is True
+        assert data["languageCode"] == "en"
+        assert data["targetDurationMinutes"] == 25
+        assert data["topicFocus"] == "science"
+        assert data["isActive"] is True
         assert "created_date" in data
 
     @pytest.mark.asyncio

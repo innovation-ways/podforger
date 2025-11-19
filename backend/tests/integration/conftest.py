@@ -49,7 +49,7 @@ async def test_something(podcast):
 
 # Using factory (custom data)
 async def test_custom(session):
-    podcast = await TestDataFactory.create_podcast(
+    podcast = await factory.create_podcast(
         session,
         title="My Custom Podcast",
         description="Custom description"
@@ -258,55 +258,55 @@ async def db_session(session):
 @pytest_asyncio.fixture
 async def user(session):
     """Create a test user using factory."""
-    return await TestDataFactory.create_user(session)
+    return await factory.create_user(session)
 
 
 @pytest_asyncio.fixture
 async def podcast(session):
     """Create a test podcast with user using factory."""
-    return await TestDataFactory.create_podcast(session)
+    return await factory.create_podcast(session)
 
 
 @pytest_asyncio.fixture
 async def episode(session):
     """Create a test episode with podcast+user using factory."""
-    return await TestDataFactory.create_episode(session)
+    return await factory.create_episode(session)
 
 
 @pytest_asyncio.fixture
 async def caster(session):
     """Create a test caster with podcast+user using factory."""
-    return await TestDataFactory.create_caster(session)
+    return await factory.create_caster(session)
 
 
 @pytest_asyncio.fixture
 async def segment(session):
     """Create a test segment with full chain using factory."""
-    return await TestDataFactory.create_segment(session)
+    return await factory.create_segment(session)
 
 
 @pytest_asyncio.fixture
 async def rss_source(session):
     """Create a test RSS source using factory."""
-    return await TestDataFactory.create_rss_source(session)
+    return await factory.create_rss_source(session)
 
 
 @pytest_asyncio.fixture
 async def rss_article(session):
     """Create a test RSS article with source using factory."""
-    return await TestDataFactory.create_rss_article(session)
+    return await factory.create_rss_article(session)
 
 
 @pytest_asyncio.fixture
 async def topic(session):
     """Create a test topic with podcast+user using factory."""
-    return await TestDataFactory.create_topic(session)
+    return await factory.create_topic(session)
 
 
 @pytest_asyncio.fixture
 async def complete_setup(session):
     """Create complete podcast setup: user + podcast + episodes + casters."""
-    return await TestDataFactory.create_complete_podcast_setup(session)
+    return await factory.create_complete_podcast_setup(session)
 
 
 # ============================================================================

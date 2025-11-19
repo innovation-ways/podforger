@@ -27,7 +27,7 @@ async def episode_service(db_session: AsyncSession) -> EpisodeService:
 @pytest.fixture
 async def test_user(db_session: AsyncSession):
     """Create a test user for podcast ownership."""
-    return await TestDataFactory.create_user(
+    return await factory.create_user(
         db_session,
         email="test@example.com",
         first_name="Test",
@@ -38,7 +38,7 @@ async def test_user(db_session: AsyncSession):
 @pytest.fixture
 async def test_podcast(db_session: AsyncSession, test_user) -> Podcast:
     """Create test podcast."""
-    return await TestDataFactory.create_podcast(
+    return await factory.create_podcast(
         db_session,
         user=test_user,
         title="Test Podcast",

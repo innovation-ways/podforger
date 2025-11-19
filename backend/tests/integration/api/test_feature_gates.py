@@ -43,7 +43,7 @@ async def test_podcast_creation_quota_free_tier(client, db_session, regular_user
     detail = data["detail"]
     assert detail["error"] == "QUOTA_EXCEEDED"
     assert "maximum of 3 podcasts" in detail["message"]
-    assert detail["upgrade_required"] is True
+    assert detail["upgradeRequired"] is True
 
 
 @pytest.mark.asyncio
@@ -127,7 +127,7 @@ async def test_readonly_podcast_update_blocked(client, db_session, regular_user,
     detail = data["detail"]
     assert detail["error"] == "PODCAST_READONLY"
     assert "read-only" in detail["message"].lower()
-    assert detail["upgrade_required"] is True
+    assert detail["upgradeRequired"] is True
 
 
 @pytest.mark.asyncio

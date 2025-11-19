@@ -26,7 +26,7 @@ class TestCasterModelUpdates:
     @pytest.fixture
     async def test_user(self, db_session: AsyncSession):
         """Create a test user using factory"""
-        return await TestDataFactory.create_user(
+        return await factory.create_user(
             db_session,
             email="caster_test@example.com",
             first_name="Test",

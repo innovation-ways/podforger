@@ -63,8 +63,8 @@ class TestPublicPodcastDiscovery:
         data2 = response2.json()
 
         # Verify no overlap between pages
-        page1_ids = {p["podcast_id"] for p in data["items"]}
-        page2_ids = {p["podcast_id"] for p in data2["items"]}
+        page1_ids = {p["podcastId"] for p in data["items"]}
+        page2_ids = {p["podcastId"] for p in data2["items"]}
         assert page1_ids.isdisjoint(page2_ids)
 
     @pytest.mark.asyncio
@@ -81,15 +81,15 @@ class TestPublicPodcastDiscovery:
         podcasts = list_response.json()["items"]
         assert len(podcasts) > 0
 
-        podcast_id = podcasts[0]["podcast_id"]
+        podcast_id = podcasts[0]["podcastId"]
 
         # Get single podcast
         response = await client.get(f"/api/v1/public/podcasts/{podcast_id}")
 
         assert response.status_code == 200
         data = response.json()
-        assert data["podcast_id"] == podcast_id
-        assert data["is_public"] is True
+        assert data["podcastId"] == podcast_id
+        assert data["isPublic"] is True
         assert "title" in data
         assert "description" in data
         assert "owner_username" in data
@@ -125,7 +125,7 @@ class TestPublicPodcastDiscovery:
 
         # Verify all returned podcasts are public
         for podcast in data["items"]:
-            assert podcast["is_public"] is True
+            assert podcast["isPublic"] is True
 
     @pytest.mark.asyncio
     async def test_get_private_podcast_by_id_returns_404(
@@ -187,7 +187,7 @@ class TestPublicPodcastSearch:
 
         # Verify all results have correct language
         for podcast in data["items"]:
-            assert podcast["language_code"] == "en"
+            assert podcast["languageCode"] == "en"
 
     @pytest.mark.asyncio
     async def test_filter_podcasts_by_topic(
@@ -207,7 +207,7 @@ class TestPublicPodcastSearch:
 
         # Verify all results contain topic in keywords
         for podcast in data["items"]:
-            topic_keywords_lower = [kw.lower() for kw in podcast["topic_keywords"]]
+            topic_keywords_lower = [kw.lower() for kw in podcast["topicKeywords"]]
             assert "technology" in topic_keywords_lower
 
     @pytest.mark.asyncio
@@ -233,10 +233,10 @@ class TestPublicPodcastSearch:
         # Verify results match all criteria
         for podcast in data["items"]:
             # Language filter
-            assert podcast["language_code"] == "en"
+            assert podcast["languageCode"] == "en"
 
             # Topic filter
-            topic_keywords_lower = [kw.lower() for kw in podcast["topic_keywords"]]
+            topic_keywords_lower = [kw.lower() for kw in podcast["topicKeywords"]]
             assert "technology" in topic_keywords_lower
 
             # Search term
@@ -267,8 +267,8 @@ class TestPublicPodcastOrdering:
 
         # Verify descending order
         for i in range(len(podcasts) - 1):
-            current_date = datetime.fromisoformat(podcasts[i]["created_at"].replace("Z", "+00:00"))
-            next_date = datetime.fromisoformat(podcasts[i + 1]["created_at"].replace("Z", "+00:00"))
+            current_date = datetime.fromisoformat(podcasts[i]["createdAt"].replace("Z", "+00:00"))
+            next_date = datetime.fromisoformat(podcasts[i + 1]["createdAt"].replace("Z", "+00:00"))
             assert current_date >= next_date
 
     @pytest.mark.asyncio

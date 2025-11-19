@@ -26,7 +26,7 @@ from tests.utils.factories import TestDataFactory
 @pytest.fixture
 async def authenticated_user(db_session: AsyncSession) -> User:
     """Create authenticated test user."""
-    return await TestDataFactory.create_user(
+    return await factory.create_user(
         db_session,
         email="api-test@example.com",
         first_name="API Test",
@@ -45,7 +45,7 @@ async def auth_headers(authenticated_user: User) -> dict:
 @pytest.fixture
 async def user_podcast(db_session: AsyncSession, authenticated_user: User) -> Podcast:
     """Create podcast owned by authenticated user."""
-    podcast = await TestDataFactory.create_podcast(
+    podcast = await factory.create_podcast(
         db_session,
         user=authenticated_user,
         title="API Test Podcast",
@@ -289,13 +289,13 @@ async def test_cross_podcast_access_denied(
 ) -> None:
     """Should deny access to episodes from unowned podcasts."""
     # Create another user and their podcast
-    other_user = await TestDataFactory.create_user(
+    other_user = await factory.create_user(
         db_session,
         email="other@example.com",
         first_name="Other",
         last_name="User"
     )
-    other_podcast = await TestDataFactory.create_podcast(
+    other_podcast = await factory.create_podcast(
         db_session,
         user=other_user,
         title="Other Podcast",

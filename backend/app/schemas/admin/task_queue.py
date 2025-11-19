@@ -11,6 +11,7 @@ from typing import Any
 
 from croniter import croniter
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic.alias_generators import to_camel
 
 # ============================================================================
 # Task Queue Schemas
@@ -75,6 +76,12 @@ class TaskQueueCancelResponse(BaseModel):
     previous_status: str
     message: str
 
+    model_config = ConfigDict(
+        from_attributes=True,
+        populate_by_name=True,
+        alias_generator=to_camel
+    )
+
 
 class TaskQueueRetryRequest(BaseModel):
     """Request schema for retrying a failed task"""
@@ -89,6 +96,12 @@ class TaskQueueRetryResponse(BaseModel):
     original_task_id: int
     new_task_id: int
     message: str
+
+    model_config = ConfigDict(
+        from_attributes=True,
+        populate_by_name=True,
+        alias_generator=to_camel
+    )
 
 
 # ============================================================================
@@ -170,3 +183,9 @@ class ScheduledTaskTestExecuteResponse(BaseModel):
     message: str
     task_type: str
     payload: dict[str, Any]
+
+    model_config = ConfigDict(
+        from_attributes=True,
+        populate_by_name=True,
+        alias_generator=to_camel
+    )

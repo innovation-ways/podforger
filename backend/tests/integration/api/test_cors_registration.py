@@ -113,8 +113,8 @@ class TestUserRegistrationFlow:
         assert response.status_code == 201
         data = response.json()
         assert data["email"] == "testuser@podforger.dev"
-        assert data["first_name"] == "John"
-        assert data["last_name"] == "Doe"
+        assert data["firstName"] == "John"
+        assert data["lastName"] == "Doe"
         assert "id" in data
         assert "password" not in data  # Password should never be in response
 

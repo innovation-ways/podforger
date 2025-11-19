@@ -22,7 +22,7 @@ class TestLLMConfigurationModel:
     @pytest.fixture
     async def test_user(self, session):
         """Create a test user using factory"""
-        return await TestDataFactory.create_user(
+        return await factory.create_user(
             session,
             email="test@example.com",
             first_name="Test",
@@ -124,7 +124,7 @@ class TestClassificationJobModel:
     @pytest.fixture
     async def test_user(self, session):
         """Create a test user using factory"""
-        return await TestDataFactory.create_user(
+        return await factory.create_user(
             session,
             email="classification_test@example.com",
             first_name="Test",
@@ -225,7 +225,7 @@ class TestRSSArticleClassificationModel:
     @pytest.fixture
     async def test_user(self, session):
         """Create a test user using factory"""
-        return await TestDataFactory.create_user(
+        return await factory.create_user(
             session,
             email="rss_classification_test@example.com",
             first_name="Test",

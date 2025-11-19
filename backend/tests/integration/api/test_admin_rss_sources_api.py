@@ -65,8 +65,8 @@ class TestAdminRSSSourcesList:
         assert item["name"] == "TechCrunch"
         assert item["category"] == "Technology"
         assert item["description"] == "Technology news"
-        assert item["is_active"] is True
-        assert item["fetch_interval_minutes"] == 60
+        assert item["isActive"] is True
+        assert item["fetchIntervalMinutes"] == 60
 
     @pytest.mark.asyncio
     async def test_list_filters_by_is_active(
@@ -98,7 +98,7 @@ class TestAdminRSSSourcesList:
         assert response.status_code == 200
         data = response.json()
         assert len(data["items"]) >= 1
-        assert all(item["is_active"] is True for item in data["items"])
+        assert all(item["isActive"] is True for item in data["items"])
 
     @pytest.mark.asyncio
     async def test_list_filters_by_category(
@@ -167,11 +167,11 @@ class TestAdminRSSSourcesGet:
         # Verify all fields present and correct
         assert data["id"] == source.rss_id
         assert data["name"] == "Complete Source"
-        assert data["feed_url"] == "https://complete.com/feed/"
+        assert data["feedUrl"] == "https://complete.com/feed/"
         assert data["description"] == "Complete description"
         assert data["category"] == "Technology"
-        assert data["fetch_interval_minutes"] == 120
-        assert data["is_active"] is True
+        assert data["fetchIntervalMinutes"] == 120
+        assert data["isActive"] is True
         assert "last_fetched_at" in data
         assert "created_at" in data
         assert "updated_at" in data
@@ -219,11 +219,11 @@ class TestAdminRSSSourcesCreate:
 
         # Verify response contains all fields
         assert data["name"] == "New Source"
-        assert data["feed_url"] == "https://newsource.com/feed/"
+        assert data["feedUrl"] == "https://newsource.com/feed/"
         assert data["description"] == "A new RSS source"
         assert data["category"] == "Technology"
-        assert data["is_active"] is True
-        assert data["fetch_interval_minutes"] == 60
+        assert data["isActive"] is True
+        assert data["fetchIntervalMinutes"] == 60
         assert "id" in data
         assert "created_at" in data
         assert "updated_at" in data
@@ -334,8 +334,8 @@ class TestAdminRSSSourcesUpdate:
         assert data["name"] == "Updated Name"
         assert data["description"] == "Updated description"
         assert data["category"] == "Business"
-        assert data["fetch_interval_minutes"] == 120
-        assert data["is_active"] is False
+        assert data["fetchIntervalMinutes"] == 120
+        assert data["isActive"] is False
 
         # Verify database
         await session.refresh(source)
@@ -378,7 +378,7 @@ class TestAdminRSSSourcesUpdate:
         # Name updated, other fields unchanged
         assert data["name"] == "Updated Name"
         assert data["category"] == "Technology"
-        assert data["fetch_interval_minutes"] == 60
+        assert data["fetchIntervalMinutes"] == 60
 
 
 class TestAdminRSSSourcesDelete:

@@ -41,7 +41,7 @@ class TestPodcastModel:
         from app.models.podcast import Podcast
 
         # Create user first
-        user = await TestDataFactory.create_user(session, email="titletest@example.com")
+        user = await factory.create_user(session, email="titletest@example.com")
 
         # Try to create podcast without title (should fail)
         podcast = Podcast(user_id=user.id, description="Test")

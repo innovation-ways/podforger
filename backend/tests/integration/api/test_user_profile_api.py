@@ -219,10 +219,10 @@ class TestUserActivityStats:
         assert "last_active_date" in data
 
         # New user should have zero activity
-        assert data["podcasts_created"] >= 0
-        assert data["podcasts_collaborating"] >= 0
-        assert data["total_episodes"] >= 0
-        assert data["total_listening_time_minutes"] >= 0
+        assert data["podcastsCreated"] >= 0
+        assert data["podcastsCollaborating"] >= 0
+        assert data["totalEpisodes"] >= 0
+        assert data["totalListeningTimeMinutes"] >= 0
 
     @pytest.mark.asyncio
     @pytest.mark.skip(reason="GET /me/activity endpoint not implemented")
@@ -298,11 +298,11 @@ class TestUserPreferences:
         assert response.status_code == 200
         data = response.json()
         assert data["theme"] == "light"
-        assert data["email_on_episode_complete"] is True
-        assert data["email_on_episode_error"] is True
-        assert data["email_on_podcast_invite"] is False
-        assert data["email_weekly_digest"] is True
-        assert data["email_marketing"] is False
+        assert data["emailOnEpisodeComplete"] is True
+        assert data["emailOnEpisodeError"] is True
+        assert data["emailOnPodcastInvite"] is False
+        assert data["emailWeeklyDigest"] is True
+        assert data["emailMarketing"] is False
 
     @pytest.mark.asyncio
     @pytest.mark.skip(reason="Theme validation not implemented in Pydantic schema - allows invalid values")
@@ -348,7 +348,7 @@ class TestAvatarOperations:
         assert response.status_code == 200
         data = response.json()
         assert data["success"] is True
-        assert data["has_avatar"] is True
+        assert data["hasAvatar"] is True
         assert "avatar_updated_date" in data
 
     @pytest.mark.asyncio
@@ -432,8 +432,8 @@ class TestAvatarOperations:
 
         assert response.status_code == 200
         data = response.json()
-        assert data["has_avatar"] is True
-        assert data["avatar_url"] == "/api/v1/users/me/avatar"
+        assert data["hasAvatar"] is True
+        assert data["avatarUrl"] == "/api/v1/users/me/avatar"
         assert "avatar_updated_date" in data
 
     @pytest.mark.asyncio
@@ -448,8 +448,8 @@ class TestAvatarOperations:
 
         assert response.status_code == 200
         data = response.json()
-        assert data["has_avatar"] is False
-        assert data["avatar_url"] is None
+        assert data["hasAvatar"] is False
+        assert data["avatarUrl"] is None
 
     @pytest.mark.asyncio
     async def test_delete_avatar_success(
@@ -549,7 +549,7 @@ class TestAvatarOperations:
             files={"file": ("avatar1.jpg", img1_bytes, "image/jpeg")}
         )
         assert response1.status_code == 200
-        first_upload_date = response1.json()["avatar_updated_date"]
+        first_upload_date = response1.json()["avatarUpdatedDate"]
 
         # Upload second avatar
         img2 = Image.new("RGB", (100, 100), color="blue")
@@ -563,7 +563,7 @@ class TestAvatarOperations:
             files={"file": ("avatar2.jpg", img2_bytes, "image/jpeg")}
         )
         assert response2.status_code == 200
-        second_upload_date = response2.json()["avatar_updated_date"]
+        second_upload_date = response2.json()["avatarUpdatedDate"]
 
         # Verify the avatar was replaced (updated date should be different)
         assert second_upload_date != first_upload_date
