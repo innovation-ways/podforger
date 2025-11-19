@@ -15,9 +15,9 @@ from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.models.audit import SecurityIncident
 from app.models.email_change_request import EmailChangeRequest
 from app.models.email_verification_event import EmailVerificationEvent
-from app.models.security_incident import SecurityIncident
 from app.models.user import User
 from app.services.brevo_email_service import BrevoEmailService
 from app.services.email_verification_rate_limiter import EmailVerificationRateLimiter

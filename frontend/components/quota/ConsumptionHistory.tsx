@@ -28,10 +28,8 @@ export function ConsumptionHistory() {
   const { data, isLoading, error } = useQuery<ConsumptionHistoryResponse>({
     queryKey: ["consumption-history"],
     queryFn: async () => {
-      const response = await apiClient.get("/api/v1/users/me/quota/history", {
-        params: { limit: 20 },
-      });
-      return response.data;
+      const response = await apiClient<ConsumptionHistoryResponse>("/users/me/quota/history?limit=20");
+      return response;
     },
   });
 

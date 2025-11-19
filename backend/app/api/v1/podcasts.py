@@ -11,8 +11,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_current_user, require_verified_email
 from app.core.database import get_db
-from app.core.feature_gates import check_quota
 from app.models.user import User
+from app.services.tier_service import TierService
+from app.services.quota_service import QuotaService
 from app.schemas.podcast import (
     PodcastCreate,
     PodcastList,
@@ -113,7 +114,6 @@ async def get_podcast_with_access_check(
     summary="Create podcast",
     description="Create new podcast with user as owner. Creates UserPodcast ownership entry.",
 )
-@check_quota("podcast_creation")
 async def create_podcast(
     podcast_data: PodcastCreate,
     db: AsyncSession = Depends(get_db),
@@ -121,6 +121,24 @@ async def create_podcast(
 ) -> PodcastResponse:
     """Create podcast with current user as owner. Enforces tier podcast quota."""
     logger.info("api_create_podcast", user_id=current_user.user_id, title=podcast_data.title)
+
+    # Check quota before creating podcast
+    tier_service = TierService(db)
+    quota_service = QuotaService(db, tier_service)
+    quota_check = await quota_service.can_create_podcast(current_user.user_id)
+
+    if not quota_check["allowed"]:
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "error": "QUOTA_EXCEEDED",
+                "message": quota_check["reason"],
+                "quota_type": "podcasts",
+                "current": quota_check["current_count"],
+                "max": quota_check["max_allowed"],
+                "upgrade_required": True
+            }
+        )
 
     service = PodcastService(db)
 

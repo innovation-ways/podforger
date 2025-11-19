@@ -10,7 +10,7 @@ interface PurchaseMinutesState {
 export const usePurchaseMinutesStore = create<PurchaseMinutesState>((set) => ({
   isOpen: false,
   suggestedMinutes: null,
-  open: (suggestedMinutes = null) => {
+  open: (suggestedMinutes = undefined) => {
     // Round up to nearest purchase option (10, 20, 30, 60)
     const rounded = suggestedMinutes
       ? suggestedMinutes <= 10

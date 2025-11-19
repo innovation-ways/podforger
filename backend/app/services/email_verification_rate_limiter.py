@@ -12,9 +12,9 @@ import structlog
 from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.audit import SecurityIncident
 from app.models.email_change_request import EmailChangeRequest
 from app.models.email_verification_event import EmailVerificationEvent
-from app.models.security_incident import SecurityIncident
 from app.services.config_service import ConfigService
 
 logger = structlog.get_logger()

@@ -25,8 +25,8 @@ export function ExpirationWarnings() {
   const { data } = useQuery<ExpirationWarningsResponse>({
     queryKey: ["expiration-warnings"],
     queryFn: async () => {
-      const response = await apiClient.get("/api/v1/users/me/quota/expiring");
-      return response.data;
+      const response = await apiClient<ExpirationWarningsResponse>("/users/me/quota/expiring");
+      return response;
     },
     // Only fetch if user might have a la carte minutes
     staleTime: 1000 * 60 * 60, // 1 hour

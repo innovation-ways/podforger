@@ -38,10 +38,11 @@ export function PurchaseMinutesModal() {
   // Create Stripe Checkout Session
   const createCheckoutMutation = useMutation({
     mutationFn: async (minutes: number) => {
-      const response = await apiClient.post("/api/v1/billing/purchase-minutes", {
-        minutes,
+      const response = await apiClient<{ checkout_url: string }>("/billing/purchase-minutes", {
+        method: 'POST',
+        body: JSON.stringify({ minutes }),
       });
-      return response.data; // { checkout_url: string }
+      return response;
     },
     onSuccess: (data) => {
       // Redirect to Stripe Checkout

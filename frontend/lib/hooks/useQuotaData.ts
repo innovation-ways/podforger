@@ -17,8 +17,8 @@ export function useQuotaData() {
   const query = useQuery<QuotaDataResponse>({
     queryKey: ["quota-data"],
     queryFn: async () => {
-      const response = await apiClient.get("/api/v1/users/me/quota/balance");
-      return response.data;
+      const response = await apiClient<QuotaDataResponse>("/users/me/quota/balance");
+      return response;
     },
     staleTime: 1000 * 60 * 2, // 2 minutes
     refetchOnWindowFocus: true,

@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Loader2, Play } from "lucide-react";
 import { useQuotaData } from "@/lib/hooks/useQuotaData";
 import { useQuotaExhaustedModal } from "@/lib/stores/quotaExhaustedStore";
-import { useToast } from "@/hooks/use-toast";
+import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 
 interface EpisodeGenerateButtonProps {
@@ -28,19 +28,19 @@ export function EpisodeGenerateButton({
   className,
 }: EpisodeGenerateButtonProps) {
   const router = useRouter();
-  const { toast } = useToast();
   const { quotaData, refetch: refetchQuota } = useQuotaData();
   const { openQuotaExhaustedModal } = useQuotaExhaustedModal();
   const [isGenerating, setIsGenerating] = useState(false);
 
   const generateMutation = useMutation({
     mutationFn: async () => {
-      const response = await apiClient.post(`/api/v1/podcasts/${podcastId}/episodes/generate`);
-      return response.data;
+      const response = await apiClient<{ episode_id: string }>(`/podcasts/${podcastId}/episodes/generate`, {
+        method: 'POST',
+      });
+      return response;
     },
     onSuccess: (data) => {
-      toast({
-        title: "Episode generation started",
+      toast.success("Episode generation started", {
         description: "Your episode is being generated. This may take a few minutes.",
       });
 
@@ -56,24 +56,20 @@ export function EpisodeGenerateButton({
       refetchQuota();
     },
     onError: (error: any) => {
-      const status = error.response?.status;
-      const message = error.response?.data?.detail || "Failed to generate episode";
+      const status = error.status || error.response?.status;
+      const message = error.message || error.response?.data?.detail || "Failed to generate episode";
 
       if (status === 402) {
         // Payment Required - Quota exhausted
         openQuotaExhaustedModal({ estimated_duration: estimatedDuration });
       } else if (status === 429) {
         // Too Many Requests - Single episode generation limit
-        toast({
-          title: "Episode generation in progress",
+        toast.error("Episode generation in progress", {
           description: "You already have an episode being generated. Please wait for it to complete.",
-          variant: "destructive",
         });
       } else {
-        toast({
-          title: "Generation failed",
+        toast.error("Generation failed", {
           description: message,
-          variant: "destructive",
         });
       }
       setIsGenerating(false);
@@ -83,10 +79,8 @@ export function EpisodeGenerateButton({
   const handleGenerate = () => {
     // Pre-check quota balance
     if (!quotaData) {
-      toast({
-        title: "Unable to verify quota",
+      toast.error("Unable to verify quota", {
         description: "Please try again in a moment.",
-        variant: "destructive",
       });
       return;
     }
