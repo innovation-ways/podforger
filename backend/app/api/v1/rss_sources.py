@@ -105,28 +105,32 @@ class RSSSourceResponse(BaseModel):
     Uses field aliases to map database columns to frontend-expected field names:
     - rss_id → id
     - rss_name → name
-    - created_date → created_at
-    - last_fetched_date → last_fetched_at
+    - feed_url → feedUrl
+    - fetch_interval_minutes → fetchIntervalMinutes
+    - is_active → isActive
+    - created_date → createdAt
+    - last_fetched_date → lastFetchedAt
+    - updated_at → updatedAt
     """
 
     rss_id: int = Field(..., alias="id", serialization_alias="id")
     rss_name: str = Field(..., alias="name", serialization_alias="name")
-    feed_url: str
+    feed_url: str = Field(..., serialization_alias="feedUrl")
     description: Optional[str] = None
     category: Optional[str] = None
-    fetch_interval_minutes: int
-    is_active: bool
+    fetch_interval_minutes: int = Field(..., serialization_alias="fetchIntervalMinutes")
+    is_active: bool = Field(..., serialization_alias="isActive")
     last_fetched_date: Optional[datetime] = Field(
         None,
         alias="last_fetched_at",
-        serialization_alias="last_fetched_at",
+        serialization_alias="lastFetchedAt",
     )
     created_date: datetime = Field(
         ...,
         alias="created_at",
-        serialization_alias="created_at",
+        serialization_alias="createdAt",
     )
-    updated_at: datetime
+    updated_at: datetime = Field(..., serialization_alias="updatedAt")
 
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
@@ -135,15 +139,15 @@ class RSSSourceList(BaseModel):
     """Response schema for paginated RSS source list."""
 
     items: list[RSSSourceResponse]
-    total_count: int
+    total_count: int = Field(..., serialization_alias="totalCount")
     page: int
-    page_size: int
+    page_size: int = Field(..., serialization_alias="pageSize")
 
 
 class ManualFetchResponse(BaseModel):
     """Response schema for manual fetch trigger."""
 
-    task_id: int
+    task_id: int = Field(..., serialization_alias="taskId")
     message: str
 
 

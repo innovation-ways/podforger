@@ -40,8 +40,8 @@ class RSSFetchRequest(BaseModel):
 class RSSFetchResponse(BaseModel):
     """Response schema for RSS feed retrieval."""
     message: str
-    task_ids: List[int]
-    source_count: int
+    task_ids: List[int] = Field(..., serialization_alias="taskIds")
+    source_count: int = Field(..., serialization_alias="sourceCount")
 
 
 class ClassificationRequest(BaseModel):
@@ -53,8 +53,8 @@ class ClassificationRequest(BaseModel):
 class ClassificationResponse(BaseModel):
     """Response schema for article classification."""
     message: str
-    task_id: int
-    podcast_id: int
+    task_id: int = Field(..., serialization_alias="taskId")
+    podcast_id: int = Field(..., serialization_alias="podcastId")
 
 
 class EpisodeGenerationRequest(BaseModel):
@@ -66,24 +66,24 @@ class EpisodeGenerationRequest(BaseModel):
 class EpisodeGenerationResponse(BaseModel):
     """Response schema for episode generation."""
     message: str
-    task_id: int
-    podcast_id: int
+    task_id: int = Field(..., serialization_alias="taskId")
+    podcast_id: int = Field(..., serialization_alias="podcastId")
     date: str
 
 
 class RSSSourceInfo(BaseModel):
     """RSS source information for listing."""
-    rss_id: int
-    rss_name: str
-    feed_url: str
-    is_active: bool
+    rss_id: int = Field(..., serialization_alias="rssId")
+    rss_name: str = Field(..., serialization_alias="rssName")
+    feed_url: str = Field(..., serialization_alias="feedUrl")
+    is_active: bool = Field(..., serialization_alias="isActive")
 
 
 class PodcastInfo(BaseModel):
     """Podcast information for listing."""
-    podcast_id: int
+    podcast_id: int = Field(..., serialization_alias="podcastId")
     title: str
-    is_active: bool
+    is_active: bool = Field(..., serialization_alias="isActive")
 
 
 @router.get("/rss-sources", response_model=List[RSSSourceInfo])

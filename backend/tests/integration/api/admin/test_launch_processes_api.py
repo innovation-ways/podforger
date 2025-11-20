@@ -119,8 +119,8 @@ class TestRSSFetchEndpoint:
         assert response.status_code == 202
         data = response.json()
         assert "message" in data
-        assert "task_ids" in data
-        assert "source_count" in data
+        assert "taskIds" in data
+        assert "sourceCount" in data
 
     async def test_launch_rss_fetch_specific_sources(self, client_admin: AsyncClient, session: AsyncSession):
         """Should launch RSS fetch for specific sources."""
@@ -170,7 +170,7 @@ class TestClassificationEndpoint:
         assert response.status_code == 202
         data = response.json()
         assert "message" in data
-        assert "task_id" in data
+        assert "taskId" in data
         assert data["podcastId"] == sample_podcast.podcast_id
 
     async def test_launch_classification_podcast_not_found(self, client_admin: AsyncClient):
@@ -199,7 +199,7 @@ class TestEpisodeGenerationEndpoint:
         assert response.status_code == 202
         data = response.json()
         assert "message" in data
-        assert "task_id" in data
+        assert "taskId" in data
         assert data["podcastId"] == sample_podcast.podcast_id
         assert data["date"] == today
 
