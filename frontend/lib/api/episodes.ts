@@ -14,6 +14,7 @@ import type {
   EpisodeStatisticsResponse,
   RecentEpisodesResponse,
   EpisodeFilteredListResponse,
+  EpisodePublishResponse,
 } from '@/lib/types/episode';
 
 /**
@@ -159,4 +160,24 @@ export async function getEpisodeAudioDownloadUrl(episodeId: number): Promise<{
     downloadUrl: string;
     expiresInHours: number;
   }>(`/episodes/${episodeId}/download`);
+}
+
+/**
+ * F025: Publish an episode publicly
+ * Requires Pro tier subscription
+ */
+export async function publishEpisode(episodeId: number): Promise<EpisodePublishResponse> {
+  return apiClient<EpisodePublishResponse>(`/episodes/${episodeId}/publish`, {
+    method: 'POST',
+  });
+}
+
+/**
+ * F025: Unpublish a public episode
+ * Makes episode private again
+ */
+export async function unpublishEpisode(episodeId: number): Promise<EpisodePublishResponse> {
+  return apiClient<EpisodePublishResponse>(`/episodes/${episodeId}/unpublish`, {
+    method: 'POST',
+  });
 }
