@@ -258,3 +258,69 @@ class EpisodePublishResponse(BaseModel):
     message: str
 
     model_config = ConfigDict(from_attributes=True)
+
+
+# F026: Public Library Browsing Page Schemas
+
+class ContentAreaItem(BaseModel):
+    """Content area information."""
+    content_area_id: int = Field(..., serialization_alias="contentAreaId")
+    name: str
+    slug: str
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class PodcastInfo(BaseModel):
+    """Nested podcast information for public episode."""
+    podcast_id: int = Field(..., serialization_alias="podcastId")
+    title: str
+    cover_image_url: Optional[str] = Field(None, serialization_alias="coverImageUrl")
+    content_areas: List[ContentAreaItem] = Field(default_factory=list, serialization_alias="contentAreas")
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class CreatorInfo(BaseModel):
+    """Creator (user) information for public episode."""
+    user_id: int = Field(..., serialization_alias="userId")
+    first_name: str = Field(..., serialization_alias="firstName")
+    last_name: str = Field(..., serialization_alias="lastName")
+    full_name: str = Field(..., serialization_alias="fullName")
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class PublicEpisodeItem(BaseModel):
+    """Single public episode with nested podcast and creator data."""
+
+    # Episode fields
+    episode_id: int = Field(..., serialization_alias="episodeId")
+    podcast_id: int = Field(..., serialization_alias="podcastId")
+    episode_number: int = Field(..., serialization_alias="episodeNumber")
+    title: Optional[str] = None
+    description: Optional[str] = None
+    status: str
+    audio_file_path: Optional[str] = Field(None, serialization_alias="audioFilePath")
+    audio_duration_seconds: Optional[int] = Field(None, serialization_alias="audioDurationSeconds")
+    published_date: Optional[datetime] = Field(None, serialization_alias="publishedDate")
+
+    # Nested data
+    podcast: PodcastInfo
+    creator: CreatorInfo
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class PublicEpisodeListResponse(BaseModel):
+    """Paginated response for public episodes list."""
+
+    items: List[PublicEpisodeItem]
+    total: int = Field(..., description="Total number of episodes matching filter")
+    page: int = Field(..., description="Current page number (1-based)")
+    per_page: int = Field(..., serialization_alias="perPage", description="Episodes per page")
+    pages: int = Field(..., description="Total number of pages")
+    has_next: bool = Field(..., serialization_alias="hasNext", description="Whether there is a next page")
+    has_prev: bool = Field(..., serialization_alias="hasPrev", description="Whether there is a previous page")
+
+    model_config = ConfigDict(from_attributes=True)
