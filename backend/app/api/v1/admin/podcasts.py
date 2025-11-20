@@ -104,7 +104,7 @@ async def list_podcasts(
     podcasts = result.scalars().all()
 
     return {
-        "items": [PodcastResponse.model_validate(podcast) for podcast in podcasts],
+        "items": [PodcastResponse.model_validate(podcast).model_dump(by_alias=True) for podcast in podcasts],
         "total": total,
     }
 

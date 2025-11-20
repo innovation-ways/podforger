@@ -174,7 +174,7 @@ def export_to_csv(data: list[dict], filename: str) -> StreamingResponse:
 # ============================================================================
 
 
-@router.get("/llm-costs", response_model=LLMCostsResponse)
+@router.get("/llm-costs", response_model=dict)
 async def get_llm_costs(
     date_range: str = Query(DateRangeFilter.THIRTY_DAYS, description="Date range filter"),
     start_date: date | None = Query(None, description="Custom start date"),
@@ -305,7 +305,7 @@ async def get_llm_costs(
         analytics_operations.labels(endpoint="llm_costs", status="success").inc()
         analytics_response_time.labels(endpoint="llm_costs").observe(time.time() - start_time)
 
-        return response
+        return response.model_dump(by_alias=True, mode='json')
 
     except HTTPException:
         # Re-raise HTTP exceptions (validation errors)
@@ -321,7 +321,7 @@ async def get_llm_costs(
         raise
 
 
-@router.get("/episode-stats", response_model=EpisodeStatisticsResponse)
+@router.get("/episode-stats", response_model=dict)
 async def get_episode_stats(
     date_range: str = Query(DateRangeFilter.THIRTY_DAYS, description="Date range filter"),
     start_date: date | None = Query(None, description="Custom start date"),
@@ -459,7 +459,7 @@ async def get_episode_stats(
         analytics_operations.labels(endpoint="episode_stats", status="success").inc()
         analytics_response_time.labels(endpoint="episode_stats").observe(time.time() - start_time)
 
-        return response
+        return response.model_dump(by_alias=True, mode='json')
 
     except HTTPException:
         analytics_operations.labels(endpoint="episode_stats", status="error").inc()
@@ -473,7 +473,7 @@ async def get_episode_stats(
         raise
 
 
-@router.get("/rss-health", response_model=RSSHealthResponse)
+@router.get("/rss-health", response_model=dict)
 async def get_rss_health(
     date_range: str = Query(DateRangeFilter.THIRTY_DAYS, description="Date range filter"),
     start_date: date | None = Query(None, description="Custom start date"),
@@ -632,7 +632,7 @@ async def get_rss_health(
         analytics_operations.labels(endpoint="rss_health", status="success").inc()
         analytics_response_time.labels(endpoint="rss_health").observe(time.time() - start_time)
 
-        return response
+        return response.model_dump(by_alias=True, mode='json')
 
     except HTTPException:
         analytics_operations.labels(endpoint="rss_health", status="error").inc()
@@ -646,7 +646,7 @@ async def get_rss_health(
         raise
 
 
-@router.get("/user-activity", response_model=UserActivityResponse)
+@router.get("/user-activity", response_model=dict)
 async def get_user_activity(
     date_range: str = Query(DateRangeFilter.THIRTY_DAYS, description="Date range filter"),
     start_date: date | None = Query(None, description="Custom start date"),
@@ -828,7 +828,7 @@ async def get_user_activity(
         analytics_operations.labels(endpoint="user_activity", status="success").inc()
         analytics_response_time.labels(endpoint="user_activity").observe(time.time() - start_time)
 
-        return response
+        return response.model_dump(by_alias=True, mode='json')
 
     except HTTPException:
         analytics_operations.labels(endpoint="user_activity", status="error").inc()

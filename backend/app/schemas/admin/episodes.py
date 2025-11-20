@@ -212,20 +212,21 @@ class BulkDeleteRequest(BaseModel):
 class EpisodeResponse(BaseModel):
     """Response schema for episode data"""
 
-    id: int = Field(..., description="Episode ID")
+    id: int = Field(..., validation_alias="episode_id", description="Episode ID")
     podcast_id: int = Field(..., serialization_alias="podcastId", description="Parent podcast ID")
     episode_number: int = Field(..., serialization_alias="episodeNumber", description="Episode number")
     title: Optional[str] = Field(None, description="Episode title")
     description: Optional[str] = Field(None, description="Episode description")
     status: str = Field(..., description="Current episode status")
     audio_file_path: Optional[str] = Field(None, serialization_alias="audioFilePath", description="Path to final audio file")
-    duration_seconds: Optional[int] = Field(None, serialization_alias="durationSeconds", description="Audio duration in seconds")
-    file_size_bytes: Optional[int] = Field(None, serialization_alias="fileSizeBytes", description="Audio file size in bytes")
-    created_at: datetime = Field(..., serialization_alias="createdAt", description="Creation timestamp")
+    duration_seconds: Optional[int] = Field(None, validation_alias="audio_duration_seconds", serialization_alias="durationSeconds", description="Audio duration in seconds")
+    file_size_bytes: Optional[int] = Field(None, validation_alias="audio_file_size_bytes", serialization_alias="fileSizeBytes", description="Audio file size in bytes")
+    created_at: datetime = Field(..., validation_alias="created_date", serialization_alias="createdAt", description="Creation timestamp")
     updated_at: datetime = Field(..., serialization_alias="updatedAt", description="Last update timestamp")
 
     model_config = ConfigDict(
         from_attributes=True,
+        populate_by_name=True,
         json_schema_extra={
             "example": {
                 "id": 456,

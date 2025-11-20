@@ -133,16 +133,18 @@ async def get_user(
             detail=f"User {user_id} not found"
         )
 
-    return {
-        "id": user.user_id,
-        "email": user.email,
-        "name": user.full_name or "",
-        "role": user.role,
-        "status": "active" if user.is_active else "inactive",
-        "is_verified": user.is_verified,
-        "last_login_at": user.last_login.isoformat() if user.last_login else None,
-        "created_at": user.created_date.isoformat() if user.created_date else None,
-    }
+    user_summary = AdminUserSummary(
+        id=user.user_id,
+        email=user.email,
+        name=user.full_name or "",
+        role=user.role,
+        status="active" if user.is_active else "inactive",
+        is_verified=user.is_verified,
+        podcast_count=0,  # Single user view doesn't need count
+        last_login_at=user.last_login.isoformat() if user.last_login else None,
+        created_at=user.created_date.isoformat() if user.created_date else None,
+    )
+    return user_summary.model_dump(by_alias=True)
 
 
 @router.post("", status_code=status.HTTP_201_CREATED, response_model=dict)
@@ -197,14 +199,18 @@ async def create_user(
         email=user.email
     )
 
-    return {
-        "id": user.user_id,
-        "email": user.email,
-        "name": user.full_name or "",
-        "role": user.role,
-        "status": "active" if user.is_active else "inactive",
-        "is_verified": user.is_verified,
-    }
+    user_summary = AdminUserSummary(
+        id=user.user_id,
+        email=user.email,
+        name=user.full_name or "",
+        role=user.role,
+        status="active" if user.is_active else "inactive",
+        is_verified=user.is_verified,
+        podcast_count=0,
+        last_login_at=None,
+        created_at=user.created_date.isoformat() if user.created_date else None,
+    )
+    return user_summary.model_dump(by_alias=True)
 
 
 @router.put("/{user_id}", response_model=dict)
@@ -248,14 +254,18 @@ async def update_user(
         admin_id=admin.id
     )
 
-    return {
-        "id": user.user_id,
-        "email": user.email,
-        "name": user.full_name or "",
-        "role": user.role,
-        "status": "active" if user.is_active else "inactive",
-        "is_verified": user.is_verified,
-    }
+    user_summary = AdminUserSummary(
+        id=user.user_id,
+        email=user.email,
+        name=user.full_name or "",
+        role=user.role,
+        status="active" if user.is_active else "inactive",
+        is_verified=user.is_verified,
+        podcast_count=0,
+        last_login_at=user.last_login.isoformat() if user.last_login else None,
+        created_at=user.created_date.isoformat() if user.created_date else None,
+    )
+    return user_summary.model_dump(by_alias=True)
 
 
 @router.delete("/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -304,7 +314,7 @@ async def delete_many_users(
     user_ids_to_delete = [user_id for user_id in ids if user_id != admin.id]
 
     if not user_ids_to_delete:
-        return {"deleted_count": 0}
+        return {"deletedCount": 0}
 
     # Get users to delete
     result = await session.execute(
@@ -326,7 +336,7 @@ async def delete_many_users(
         admin_id=admin.id
     )
 
-    return {"deleted_count": deleted_count}
+    return {"deletedCount": deleted_count}
 
 
 @router.put("", response_model=dict)
@@ -347,7 +357,7 @@ async def update_many_users(
     users_to_update = result.scalars().all()
 
     if not users_to_update:
-        return {"updated_count": 0}
+        return {"updatedCount": 0}
 
     # Update each user
     for user in users_to_update:
@@ -368,7 +378,7 @@ async def update_many_users(
         admin_id=admin.id
     )
 
-    return {"updated_count": updated_count}
+    return {"updatedCount": updated_count}
 
 
 @router.post("/{user_id}/verify")

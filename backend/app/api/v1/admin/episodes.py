@@ -54,19 +54,7 @@ router = APIRouter(
 
 def _episode_to_response(episode: Episode) -> EpisodeResponse:
     """Convert Episode model to EpisodeResponse schema"""
-    return EpisodeResponse(
-        id=episode.episode_id,
-        podcast_id=episode.podcast_id,
-        episode_number=episode.episode_number,
-        title=episode.title,
-        description=episode.description,
-        status=episode.status,
-        audio_file_path=episode.audio_file_path,
-        duration_seconds=episode.audio_duration_seconds,
-        file_size_bytes=episode.audio_file_size_bytes,
-        created_at=episode.created_date,
-        updated_at=episode.updated_at,
-    )
+    return EpisodeResponse.model_validate(episode, from_attributes=True)
 
 
 # ========================================================================
@@ -288,24 +276,8 @@ async def list_episodes(
         # Track metrics
         episode_list_operations_total.labels(has_filters="true" if has_filters else "false").inc()
 
-        # Format response for React-Admin (matching users endpoint format)
-        items = []
-        for ep in episodes:
-            item = {
-                "id": ep.episode_id,
-                "episode_id": ep.episode_id,
-                "podcast_id": ep.podcast_id,
-                "episode_number": ep.episode_number,
-                "title": ep.title,
-                "description": ep.description,
-                "status": ep.status,
-                "audio_file_path": ep.audio_file_path,
-                "duration_seconds": ep.audio_duration_seconds,
-                "file_size_bytes": ep.audio_file_size_bytes,
-                "created_at": ep.created_date.isoformat() if ep.created_date else None,
-                "updated_at": ep.updated_at.isoformat() if ep.updated_at else None,
-            }
-            items.append(item)
+        # Format response for React-Admin using schema
+        items = [_episode_to_response(ep).model_dump(by_alias=True, mode='json') for ep in episodes]
 
         return {
             "data": items,
@@ -355,25 +327,14 @@ async def get_episode(
         )
 
         success = True
-        # Format response for React-Admin
-        return {
-            "id": episode.episode_id,
-            "episode_id": episode.episode_id,
-            "podcast_id": episode.podcast_id,
-            "episode_number": episode.episode_number,
-            "title": episode.title,
-            "description": episode.description,
-            "status": episode.status,
-            "script_content": episode.script_content,
-            "audio_file_path": episode.audio_file_path,
-            "duration_seconds": episode.audio_duration_seconds,
-            "file_size_bytes": episode.audio_file_size_bytes,
-            "total_cost_usd": float(episode.total_cost_usd) if episode.total_cost_usd else 0.0,
-            "created_at": episode.created_date.isoformat() if episode.created_date else None,
-            "updated_at": episode.updated_at.isoformat() if episode.updated_at else None,
-            "completed_at": episode.completed_date.isoformat() if episode.completed_date else None,
-            "published_at": episode.published_date.isoformat() if episode.published_date else None,
-        }
+        # Format response using schema (note: schema may not include all fields like script_content)
+        response_dict = _episode_to_response(episode).model_dump(by_alias=True, mode='json')
+        # Add extra fields not in basic EpisodeResponse schema
+        response_dict["script_content"] = episode.script_content
+        response_dict["total_cost_usd"] = float(episode.total_cost_usd) if episode.total_cost_usd else 0.0
+        response_dict["completed_at"] = episode.completed_date.isoformat() if episode.completed_date else None
+        response_dict["published_at"] = episode.published_date.isoformat() if episode.published_date else None
+        return response_dict
     finally:
         # Record operation duration
         duration = time.time() - start_time

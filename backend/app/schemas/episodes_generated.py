@@ -9,19 +9,26 @@ from decimal import Decimal
 from enum import Enum
 from typing import Optional
 
-from pydantic import AnyUrl, AwareDatetime, BaseModel, Field
+from pydantic import AnyUrl, AwareDatetime, BaseModel, ConfigDict, Field
+from pydantic.alias_generators import to_camel
 
 
 class ErrorResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     detail: str = Field(..., description='Error message')
     code: Optional[str] = Field(None, description='Error code')
 
 
 class EpisodeGenerationRequest(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     podcastId: int = Field(..., description='Podcast ID to generate episode for', examples=[123])
 
 
 class EpisodeGenerationResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     episodeId: Optional[int] = Field(None, description='Created episode ID')
     podcastId: Optional[int] = Field(None, description='Podcast ID')
     episodeNumber: Optional[int] = Field(None, description='Episode number')
@@ -29,6 +36,8 @@ class EpisodeGenerationResponse(BaseModel):
 
 
 class EpisodeListItem(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     episodeId: Optional[int] = None
     podcastId: Optional[int] = None
     episodeNumber: Optional[int] = None
@@ -43,6 +52,8 @@ class EpisodeListItem(BaseModel):
 
 
 class EpisodeListResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     total: Optional[int] = Field(None, description='Total count of episodes')
     page: Optional[int] = Field(None, description='Current page number')
     perPage: Optional[int] = Field(None, description='Results per page')
@@ -59,6 +70,8 @@ class SegmentType(Enum):
 
 
 class EpisodeSegmentResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     segmentId: Optional[int] = None
     episodeId: Optional[int] = None
     topicId: Optional[int] = None
@@ -81,6 +94,8 @@ class EpisodeSegmentResponse(BaseModel):
 
 
 class RssSource(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     sourceId: Optional[int] = Field(None, description='RSS source ID', examples=[42])
     sourceName: Optional[str] = Field(None, description='RSS source name', examples=['TechCrunch'])
 
@@ -95,6 +110,8 @@ class UsedInSegment(Enum):
 
 
 class EpisodeArticleResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     articleId: int = Field(..., description='Unique article identifier', examples=[789])
     title: str = Field(
         ..., description='Article title', examples=['New AI Breakthrough in Medical Diagnosis']
@@ -134,6 +151,8 @@ class Status(Enum):
 
 
 class ResearchSource(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     sourceId: int = Field(..., description='Research source identifier', examples=[101])
     url: AnyUrl = Field(
         ..., description='Research source URL', examples=['https://arxiv.org/abs/2023.12345']
@@ -156,6 +175,8 @@ class ResearchSource(BaseModel):
 
 
 class EpisodeTopicResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     topicId: int = Field(..., description='Unique topic identifier', examples=[456])
     podcastId: int = Field(..., description='Parent podcast ID', examples=[123])
     title: str = Field(..., description='Topic title', examples=['AI in Healthcare'])
@@ -195,6 +216,8 @@ class EpisodeTopicResponse(BaseModel):
 
 
 class EpisodeDetailResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     episodeId: Optional[int] = None
     podcastId: Optional[int] = None
     podcastTitle: Optional[str] = None
@@ -224,6 +247,8 @@ class EpisodeDetailResponse(BaseModel):
 
 
 class EpisodeStatusResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     episodeId: Optional[int] = None
     status: Optional[str] = None
     totalSegments: Optional[int] = None
@@ -232,17 +257,23 @@ class EpisodeStatusResponse(BaseModel):
 
 
 class EpisodeRetryResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     episodeId: Optional[int] = None
     status: Optional[str] = None
 
 
 class EpisodeStatisticsResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     totalSegments: Optional[int] = None
     totalDurationSeconds: Optional[int] = None
     totalCostUsd: Optional[float] = None
 
 
 class RecentEpisodeItem(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     episodeId: Optional[int] = None
     podcastId: Optional[int] = None
     podcastTitle: Optional[str] = None
@@ -263,11 +294,15 @@ class RecentEpisodeItem(BaseModel):
 
 
 class RecentEpisodesResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     total: Optional[int] = None
     items: Optional[list[RecentEpisodeItem]] = None
 
 
 class EpisodeFilteredListResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     total: Optional[int] = None
     page: Optional[int] = None
     perPage: Optional[int] = None
@@ -280,6 +315,8 @@ class Status1(Enum):
 
 
 class AdminEpisodeCreateRequest(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     podcastId: int = Field(
         ..., description='Podcast ID to create episode for', examples=[123], ge=1
     )
@@ -293,6 +330,8 @@ class AdminEpisodeCreateRequest(BaseModel):
 
 
 class AdminEpisodeUpdateRequest(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     title: Optional[str] = Field(None, description='Episode title', max_length=200)
     description: Optional[str] = Field(None, description='Episode description')
     status: Optional[str] = Field(
@@ -315,6 +354,8 @@ class NewState(Enum):
 
 
 class StateTransitionRequest(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     newState: NewState = Field(..., description='Target state to transition to')
     reason: Optional[str] = Field(
         None,
@@ -332,6 +373,8 @@ class NewState1(Enum):
 
 
 class BulkStateUpdateRequest(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     episodeIds: list[int] = Field(
         ...,
         description='List of episode IDs to update',
@@ -349,6 +392,8 @@ class BulkStateUpdateRequest(BaseModel):
 
 
 class BulkDeleteRequest(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     episodeIds: list[int] = Field(
         ...,
         description='List of episode IDs to delete',
@@ -359,6 +404,8 @@ class BulkDeleteRequest(BaseModel):
 
 
 class AdminEpisodeResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: Optional[int] = Field(None, description='Episode ID')
     podcastId: Optional[int] = Field(None, description='Parent podcast ID')
     episodeNumber: Optional[int] = Field(None, description='Episode number')
@@ -373,6 +420,8 @@ class AdminEpisodeResponse(BaseModel):
 
 
 class AdminEpisodeListItem(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: Optional[int] = None
     episodeId: Optional[int] = None
     podcastId: Optional[int] = None
@@ -388,6 +437,8 @@ class AdminEpisodeListItem(BaseModel):
 
 
 class AdminEpisodeDetailResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: Optional[int] = None
     episodeId: Optional[int] = None
     podcastId: Optional[int] = None
@@ -407,22 +458,30 @@ class AdminEpisodeDetailResponse(BaseModel):
 
 
 class StateTransitionResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     episode: Optional[AdminEpisodeResponse] = None
     previousState: Optional[str] = Field(None, description='State before transition')
     transitionReason: Optional[str] = Field(None, description='Reason for transition')
 
 
 class BulkOperationResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     success: Optional[bool] = Field(None, description='Operation success status')
     affectedCount: Optional[int] = Field(None, description='Number of episodes affected')
     episodeIds: Optional[list[int]] = Field(None, description='IDs of affected episodes')
 
 
 class LegacyEpisodeGenerateRequest(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     podcastId: int
 
 
 class LegacyEpisodeResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     episodeId: Optional[int] = None
     podcastId: Optional[int] = None
     title: Optional[str] = None
@@ -439,6 +498,8 @@ class LegacyEpisodeResponse(BaseModel):
 
 
 class EpisodeRegenerateRequest(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     regenerateTopics: Optional[bool] = Field(False, description='Regenerate topics')
     regenerateScripts: Optional[bool] = Field(True, description='Regenerate scripts')
     regenerateAudio: Optional[bool] = Field(False, description='Regenerate audio')

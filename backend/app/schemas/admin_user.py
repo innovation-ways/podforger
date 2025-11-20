@@ -1,5 +1,6 @@
 """Admin user management schemas."""
 from pydantic import BaseModel, EmailStr, Field, ConfigDict
+from pydantic.alias_generators import to_camel
 
 
 class AdminUserSummary(BaseModel):
@@ -10,12 +11,15 @@ class AdminUserSummary(BaseModel):
     name: str
     role: str
     status: str
-    is_verified: bool = Field(..., alias="isVerified")
-    podcast_count: int = Field(0, alias="podcastCount")
-    last_login_at: str | None = Field(None, alias="lastLoginAt")
-    created_at: str | None = Field(None, alias="createdAt")
+    is_verified: bool
+    podcast_count: int = 0
+    last_login_at: str | None = None
+    created_at: str | None = None
 
-    model_config = ConfigDict(populate_by_name=True)
+    model_config = ConfigDict(
+        populate_by_name=True,
+        alias_generator=to_camel
+    )
 
 
 class AdminUserCreate(BaseModel):

@@ -30,10 +30,10 @@ class TaskQueueBase(BaseModel):
 class TaskQueueResponse(BaseModel):
     """Response schema for task queue item"""
 
-    id: int = Field(..., alias="task_id")
+    id: int = Field(..., validation_alias="task_id")
     task_type: str
     status: str
-    progress_percent: int = Field(default=0, alias="progress_percentage")
+    progress_percent: int = Field(default=0, validation_alias="progress_percentage")
     task_payload: dict[str, Any] | None = None
     result: dict[str, Any] | None = None
     error_message: str | None = None
@@ -47,9 +47,7 @@ class TaskQueueResponse(BaseModel):
 
     model_config = ConfigDict(
         from_attributes=True,
-        populate_by_name=True,
-        # Serialize using field names (id, progress_percent) instead of aliases (task_id, progress_percentage)
-        ser_json_by_alias=False
+        populate_by_name=True
     )
 
 
@@ -114,7 +112,7 @@ class ScheduledTaskBase(BaseModel):
 
     task_type: str = Field(..., description="Type of task to enqueue")
     cron_expression: str = Field(..., description="Cron expression (e.g., '0 */6 * * *')")
-    payload: dict[str, Any] = Field(default_factory=dict, alias="payload_template")
+    payload: dict[str, Any] = Field(default_factory=dict, validation_alias="payload_template")
     is_active: bool = Field(default=True, description="Whether schedule is active")
     description: str | None = Field(None, description="Human-readable description")
 
@@ -144,25 +142,22 @@ class ScheduledTaskUpdateRequest(ScheduledTaskBase):
 class ScheduledTaskResponse(BaseModel):
     """Response schema for scheduled task"""
 
-    id: int = Field(..., alias="schedule_id")
-    task_type: str
-    cron_expression: str
-    payload: dict[str, Any] = Field(alias="payload_template")
-    is_active: bool
+    id: int = Field(..., validation_alias="schedule_id")
+    task_type: str = Field(serialization_alias="taskType")
+    cron_expression: str = Field(serialization_alias="cronExpression")
+    payload: dict[str, Any] = Field(validation_alias="payload_template")
+    is_active: bool = Field(serialization_alias="isActive")
     description: str | None = None
-    next_run_at: datetime | None = Field(None, alias="next_run")
-    last_run_at: datetime | None = Field(None, alias="last_run")
-    run_count: int = 0
-    last_task_id: int | None = None
-    created_date: datetime
-    updated_date: datetime
+    next_run_at: datetime | None = Field(None, validation_alias="next_run", serialization_alias="nextRunAt")
+    last_run_at: datetime | None = Field(None, validation_alias="last_run", serialization_alias="lastRunAt")
+    run_count: int = Field(default=0, serialization_alias="runCount")
+    last_task_id: int | None = Field(None, serialization_alias="lastTaskId")
+    created_date: datetime = Field(serialization_alias="createdDate")
+    updated_date: datetime = Field(serialization_alias="updatedDate")
 
     model_config = ConfigDict(
         from_attributes=True,
-        populate_by_name=True,
-        # Serialize using field names (id, payload, next_run_at, last_run_at)
-        # instead of aliases (schedule_id, payload_template, next_run, last_run)
-        ser_json_by_alias=False
+        populate_by_name=True
     )
 
 
