@@ -10,6 +10,8 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useMockRetryEpisode } from '@/lib/mock-data/episodes';
 import { ShareButton } from '@/components/shared/ShareButton';
+import { PublishButton } from '@/components/episodes/PublishButton';
+import { PublicPrivateIndicator } from '@/components/episodes/PublicPrivateIndicator';
 import type { EpisodeDetail } from '@/lib/types/episode';
 import {
   formatEpisodeStatus,
@@ -46,7 +48,7 @@ export function EpisodeDetailHeader({ episode }: EpisodeDetailHeaderProps) {
   return (
     <div data-testid="episode-detail-header" className="mb-8">
       {/* Episode Number and Status */}
-      <div className="flex items-center gap-3 mb-2">
+      <div className="flex items-center gap-3 mb-2 flex-wrap">
         <span className="text-sm text-muted-foreground">
           Episode {episode.episodeNumber}
         </span>
@@ -61,6 +63,11 @@ export function EpisodeDetailHeader({ episode }: EpisodeDetailHeaderProps) {
         >
           {statusLabel}
         </Badge>
+        {/* F025: Public/Private Indicator */}
+        <PublicPrivateIndicator
+          isPublic={(episode as any).isPublic || false}
+          variant="compact"
+        />
       </div>
 
       {/* Episode Title */}
@@ -85,6 +92,13 @@ export function EpisodeDetailHeader({ episode }: EpisodeDetailHeaderProps) {
 
       {/* Action Buttons */}
       <div className="flex flex-wrap gap-3">
+        {/* F025: Publish/Unpublish Button */}
+        <PublishButton
+          episodeId={episode.episodeId!}
+          isPublic={(episode as any).isPublic || false}
+          episodeStatus={(episode as any).status || 'pending'}
+        />
+
         {/* Download Button */}
         {(episode as any).audio_url && (
           <Button

@@ -21,7 +21,13 @@ export type EpisodeRegenerateRequest = components['schemas']['EpisodeRegenerateR
 
 export type EpisodeListItem = components['schemas']['EpisodeListItem'];
 export type EpisodeListResponse = components['schemas']['EpisodeListResponse'];
-export type EpisodeDetailResponse = components['schemas']['EpisodeDetailResponse'];
+
+// F025: Extend EpisodeDetailResponse with publishing fields
+export interface EpisodeDetailResponse extends Omit<components['schemas']['EpisodeDetailResponse'], 'isPublic' | 'publishedAt'> {
+  isPublic: boolean;
+  publishedAt: string | null;
+}
+
 export type EpisodeSegmentResponse = components['schemas']['EpisodeSegmentResponse'];
 export type EpisodeArticleResponse = components['schemas']['EpisodeArticleResponse'];
 export type EpisodeStatusResponse = components['schemas']['EpisodeStatusResponse'];
@@ -31,6 +37,14 @@ export type EpisodeStatisticsResponse = components['schemas']['EpisodeStatistics
 export type RecentEpisodeItem = components['schemas']['RecentEpisodeItem'];
 export type RecentEpisodesResponse = components['schemas']['RecentEpisodesResponse'];
 export type EpisodeFilteredListResponse = components['schemas']['EpisodeFilteredListResponse'];
+
+// F025: Public/Private Episode Publishing Types
+export interface EpisodePublishResponse {
+  episodeId: number;
+  isPublic: boolean;
+  publishedAt: string | null;
+  message: string;
+}
 
 // Admin API Types
 export type AdminEpisodeCreateRequest = components['schemas']['AdminEpisodeCreateRequest'];
