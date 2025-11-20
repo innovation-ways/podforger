@@ -85,6 +85,9 @@ class EpisodeListItem(BaseModel):
     total_cost_usd: float = Field(..., serialization_alias="totalCostUsd")
     created_date: Optional[str] = Field(None, serialization_alias="createdDate")
     completed_date: Optional[str] = Field(None, serialization_alias="completedDate")
+    # F025: Public/Private Episode Publishing
+    is_public: bool = Field(False, serialization_alias="isPublic")
+    published_at: Optional[datetime] = Field(None, serialization_alias="publishedAt")
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -127,6 +130,9 @@ class EpisodeDetailResponse(BaseModel):
     created_date: Optional[str] = Field(None, serialization_alias="createdDate")
     completed_date: Optional[str] = Field(None, serialization_alias="completedDate")
     published_date: Optional[str] = Field(None, serialization_alias="publishedDate")
+    # F025: Public/Private Episode Publishing
+    is_public: bool = Field(False, serialization_alias="isPublic")
+    published_at: Optional[datetime] = Field(None, serialization_alias="publishedAt")
     segments: List[EpisodeSegmentResponse]
     articles: List[EpisodeArticleResponse]
 
@@ -205,6 +211,9 @@ class RecentEpisodeItem(BaseModel):
     created_date: str = Field(..., serialization_alias="createdDate")
     completed_date: Optional[str] = Field(None, serialization_alias="completedDate")
     published_date: Optional[str] = Field(None, serialization_alias="publishedDate")
+    # F025: Public/Private Episode Publishing
+    is_public: bool = Field(False, serialization_alias="isPublic")
+    published_at: Optional[datetime] = Field(None, serialization_alias="publishedAt")
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -234,5 +243,18 @@ class PodcastCountResponse(BaseModel):
 
     count: int
     has_podcasts: bool = Field(..., serialization_alias="hasPodcasts")
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+# F025: Episode Publishing Schemas
+
+class EpisodePublishResponse(BaseModel):
+    """Schema for publish/unpublish responses."""
+
+    episode_id: int = Field(..., serialization_alias="episodeId")
+    is_public: bool = Field(..., serialization_alias="isPublic")
+    published_at: Optional[datetime] = Field(None, serialization_alias="publishedAt")
+    message: str
 
     model_config = ConfigDict(from_attributes=True)
