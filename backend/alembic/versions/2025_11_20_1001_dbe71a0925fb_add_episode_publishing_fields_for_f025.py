@@ -37,7 +37,7 @@ def upgrade() -> None:
         'episodes',
         sa.Column(
             'published_at',
-            sa.TIMESTAMP(),
+            sa.TIMESTAMP(timezone=True),
             nullable=True,
             server_default=None
         )
