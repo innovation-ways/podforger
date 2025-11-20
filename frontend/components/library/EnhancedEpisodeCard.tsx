@@ -57,7 +57,7 @@ export function EnhancedEpisodeCard({
       </div>
 
       {/* Content Container */}
-      <div className={`relative z-10 p-${featured ? '8' : '6'} flex ${featured ? 'flex-col md:flex-row' : 'flex-col'} gap-6`}>
+      <div className={`relative z-10 ${featured ? 'p-8' : 'p-6'} flex ${featured ? 'flex-col md:flex-row' : 'flex-col'} gap-6`}>
         {/* Cover Art */}
         <div className={`shrink-0 ${featured ? 'md:w-1/3' : 'w-full'}`}>
           <div
