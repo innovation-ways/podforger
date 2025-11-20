@@ -796,11 +796,11 @@ class EpisodeService:
 
     async def check_episode_access(self, user_id: int, episode_id: int) -> bool:
         """
-        Check if user can access episode based on podcast.is_public flag.
+        Check if user can access episode based on episode.is_public flag (F025).
 
-        Rules:
-        - If podcast.is_public == True: Any authenticated user can access
-        - If podcast.is_public == False: Only podcast owner can access
+        Rules (F025 Public/Private Episode Publishing Control):
+        - If episode.is_public == True: Any authenticated user can access
+        - If episode.is_public == False: Only podcast owner can access
 
         Args:
             user_id: User ID from JWT token
@@ -811,9 +811,9 @@ class EpisodeService:
         """
         from app.models.podcast import Podcast
 
-        # Get episode and podcast
+        # F025: Get episode and podcast, including episode.is_public
         result = await self.session.execute(
-            select(Episode, Podcast.is_public, Podcast.user_id)
+            select(Episode, Podcast.user_id)
             .join(Podcast, Episode.podcast_id == Podcast.podcast_id)
             .where(Episode.episode_id == episode_id)
         )
@@ -824,23 +824,25 @@ class EpisodeService:
             logger.debug("episode_not_found_access_check", episode_id=episode_id)
             return False  # Episode not found
 
-        episode, is_public, podcast_owner_id = row
+        episode, podcast_owner_id = row
 
-        # Public podcast: Allow any authenticated user
-        if is_public:
+        # F025: Public episode - Allow any authenticated user
+        if episode.is_public:
             logger.debug(
                 "episode_access_granted_public",
                 episode_id=episode_id,
-                user_id=user_id
+                user_id=user_id,
+                is_public=True
             )
             return True
 
-        # Private podcast: Only allow owner
+        # F025: Private episode - Only allow owner
         if podcast_owner_id == user_id:
             logger.debug(
                 "episode_access_granted_owner",
                 episode_id=episode_id,
-                user_id=user_id
+                user_id=user_id,
+                is_public=False
             )
             return True
 
@@ -848,7 +850,7 @@ class EpisodeService:
             "episode_access_denied",
             episode_id=episode_id,
             user_id=user_id,
-            is_public=is_public,
+            is_public=episode.is_public,
             podcast_owner_id=podcast_owner_id
         )
         return False
