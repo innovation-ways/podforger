@@ -152,7 +152,7 @@ class TestScriptGenerationService:
         # Mock the LLM call
         with patch.object(service, '_build_intro_prompt', return_value="Test prompt"), \
              patch.object(service, '_call_llm_for_script', return_value={
-                 "script": "CASTER_1: Welcome to Tech News Daily!\nCASTER_2: Great to be here!",
+                 "script": "Speaker 1: Welcome to Tech News Daily!\nSpeaker 2: Great to be here!",
                  "casters_used": 2,
                  "llm_config_id": 1,
                  "cost": 0.015
@@ -195,7 +195,7 @@ class TestScriptGenerationService:
 
         with patch.object(service, '_build_intro_prompt', return_value="Test prompt"), \
              patch.object(service, '_call_llm_for_script', return_value={
-                 "script": "CASTER_1: Welcome everyone!",
+                 "script": "Speaker 1: Welcome everyone!",
                  "casters_used": 1,
                  "llm_config_id": 1,
                  "cost": 0.01
@@ -225,7 +225,7 @@ class TestScriptGenerationService:
 
         with patch.object(service, '_build_news_prompt', return_value="News prompt"), \
              patch.object(service, '_call_llm_for_script', return_value={
-                 "script": "CASTER_1: Today's top story...\nCASTER_2: Fascinating developments!",
+                 "script": "Speaker 1: Today's top story...\nSpeaker 2: Fascinating developments!",
                  "casters_used": 2,
                  "llm_config_id": 1,
                  "cost": 0.02
@@ -260,7 +260,7 @@ class TestScriptGenerationService:
 
         with patch.object(service, '_build_news_prompt', return_value="Generic news prompt"), \
              patch.object(service, '_call_llm_for_script', return_value={
-                 "script": "CASTER_1: We have an exciting show today!",
+                 "script": "Speaker 1: We have an exciting show today!",
                  "casters_used": 1,
                  "llm_config_id": 1,
                  "cost": 0.01
@@ -294,7 +294,7 @@ class TestScriptGenerationService:
 
         with patch.object(service, '_build_topic_prompt', return_value="Topic prompt"), \
              patch.object(service, '_call_llm_for_script', return_value={
-                 "script": "CASTER_1: Let's dive into AI in medical diagnostics...",
+                 "script": "Speaker 1: Let's dive into AI in medical diagnostics...",
                  "casters_used": 2,
                  "llm_config_id": 1,
                  "cost": 0.03
@@ -333,7 +333,7 @@ class TestScriptGenerationService:
 
         with patch.object(service, '_build_transition_prompt', return_value="Transition prompt"), \
              patch.object(service, '_call_llm_for_script', return_value={
-                 "script": "CASTER_1: Let's transition to our next topic...",
+                 "script": "Speaker 1: Let's transition to our next topic...",
                  "casters_used": 1,
                  "llm_config_id": 1,
                  "cost": 0.005
@@ -367,7 +367,7 @@ class TestScriptGenerationService:
 
         with patch.object(service, '_build_transition_prompt', return_value="Quick transition"), \
              patch.object(service, '_call_llm_for_script', return_value={
-                 "script": "CASTER_1: Moving on...",
+                 "script": "Speaker 1: Moving on...",
                  "casters_used": 1,
                  "llm_config_id": 1,
                  "cost": 0.003
@@ -402,7 +402,7 @@ class TestScriptGenerationService:
 
         with patch.object(service, '_build_outro_prompt', return_value="Outro prompt"), \
              patch.object(service, '_call_llm_for_script', return_value={
-                 "script": "CASTER_1: Thanks for listening!\nCASTER_2: See you next time!",
+                 "script": "Speaker 1: Thanks for listening!\nSpeaker 2: See you next time!",
                  "casters_used": 2,
                  "llm_config_id": 1,
                  "cost": 0.01
@@ -604,15 +604,15 @@ class TestScriptGenerationService:
 
         Expected behavior:
         - Uses traits from personality_traits_dict
-        - Format: CASTER_N (name): role, traits
+        - Format: "Name identified as Speaker N has the role of X, their traits are Y"
         - Each caster on separate line
         """
         service = ScriptGenerationService(mock_db_session)
 
         result = service._format_casters_for_prompt(mock_casters)
 
-        assert "CASTER_1 (Alex): host, enthusiastic, energetic" in result
-        assert "CASTER_2 (Sam): guest, technical, analytical" in result
+        assert "Alex identified as Speaker 1 has the role of host, their traits are enthusiastic, energetic" in result
+        assert "Sam identified as Speaker 2 has the role of guest, their traits are technical, analytical" in result
 
     def test_format_casters_for_prompt_with_plain_text_traits(self, mock_db_session):
         """
@@ -632,8 +632,10 @@ class TestScriptGenerationService:
         service = ScriptGenerationService(mock_db_session)
         result = service._format_casters_for_prompt([caster])
 
-        assert "CASTER_1 (Jordan): host," in result
-        assert len(result.split(": ")[1]) <= 110  # Role + truncated traits
+        assert "Jordan identified as Speaker 1 has the role of host, their traits are" in result
+        # Check that traits are truncated to 100 chars
+        traits_part = result.split("their traits are ")[1]
+        assert len(traits_part) <= 100
 
     def test_format_casters_for_prompt_no_traits(self, mock_db_session):
         """
@@ -652,7 +654,7 @@ class TestScriptGenerationService:
         service = ScriptGenerationService(mock_db_session)
         result = service._format_casters_for_prompt([caster])
 
-        assert "CASTER_1 (Casey): guest, friendly" in result
+        assert "Casey identified as Speaker 1 has the role of guest, their traits are friendly" in result
 
     @pytest.mark.asyncio
     async def test_call_llm_for_script_success_ollama(
@@ -671,7 +673,7 @@ class TestScriptGenerationService:
 
         mock_client = AsyncMock()
         mock_client.chat_completion.return_value = {
-            "content": "CASTER_1: Hello!\nCASTER_2: Hi there!\nCASTER_1: Welcome!",
+            "content": "Speaker 1: Hello!\nSpeaker 2: Hi there!\nSpeaker 1: Welcome!",
             "tokens_input": 500,
             "tokens_output": 200
         }
@@ -681,7 +683,7 @@ class TestScriptGenerationService:
 
             result = await service._call_llm_for_script("Test prompt", mock_casters)
 
-            assert result['script'] == "CASTER_1: Hello!\nCASTER_2: Hi there!\nCASTER_1: Welcome!"
+            assert result['script'] == "Speaker 1: Hello!\nSpeaker 2: Hi there!\nSpeaker 1: Welcome!"
             assert result['casters_used'] == 2  # Max caster number
             assert result['llm_config_id'] == 1
             assert result['cost'] == 0.0  # Ollama is free
@@ -739,7 +741,7 @@ class TestScriptGenerationService:
 
         mock_client = AsyncMock()
         mock_client.chat_completion.return_value = {
-            "content": "CASTER_1: Test script",
+            "content": "Speaker 1: Test script",
             "tokens_input": 1000,
             "tokens_output": 500
         }
@@ -885,9 +887,9 @@ class TestScriptGenerationService:
         service = ScriptGenerationService(mock_db_session)
 
         mock_client = AsyncMock()
-        # Script mentions CASTER_5 which doesn't exist
+        # Script mentions Speaker 5 which doesn't exist (only 2 casters available)
         mock_client.chat_completion.return_value = {
-            "content": "CASTER_5: This shouldn't happen but LLM made a mistake",
+            "content": "Speaker 5: This shouldn't happen but LLM made a mistake",
             "tokens_input": 100,
             "tokens_output": 50
         }
