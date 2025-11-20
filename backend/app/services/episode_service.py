@@ -318,6 +318,7 @@ class EpisodeService:
         page: int = 1,
         per_page: int = 20,
         status_filter: Optional[str] = None,
+        is_public_filter: Optional[bool] = None,
         created_after: Optional[datetime] = None,
         created_before: Optional[datetime] = None,
     ) -> Dict:
@@ -329,6 +330,7 @@ class EpisodeService:
             page: Page number (1-indexed).
             per_page: Results per page (max 100).
             status_filter: Filter by episode status (optional).
+            is_public_filter: Filter by public/private status (optional).
             created_after: Filter episodes created after date (optional).
             created_before: Filter episodes created before date (optional).
 
@@ -341,6 +343,7 @@ class EpisodeService:
             page=page,
             per_page=per_page,
             status_filter=status_filter,
+            is_public_filter=is_public_filter,
         )
 
         # Build query
@@ -349,6 +352,9 @@ class EpisodeService:
         # Apply filters
         if status_filter:
             query = query.where(Episode.status == status_filter)
+
+        if is_public_filter is not None:
+            query = query.where(Episode.is_public == is_public_filter)
 
         if created_after:
             query = query.where(Episode.created_date >= created_after)

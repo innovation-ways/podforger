@@ -39,6 +39,7 @@ from app.schemas.episode import (
 from app.services.audio_file_service import AudioFileService
 from app.services.episode_service import EpisodeService
 from app.services.tier_service import TierService
+from app.services.episode_publishing_rate_limiter import EpisodePublishingRateLimiter
 from app.dependencies.audit import get_audit_logger, AuditLogger
 from app.models.episode import EpisodeStatus
 # NOTE: Metrics temporarily commented out due to duplicate registration issue
@@ -71,6 +72,7 @@ async def list_episodes(
     page: int = Query(1, ge=1, description="Page number"),
     per_page: int = Query(20, ge=1, le=100, description="Results per page"),
     status: Optional[EpisodeStatus] = Query(None, description="Filter by status"),
+    is_public: Optional[bool] = Query(None, description="Filter by public/private status"),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
     audit: AuditLogger = Depends(get_audit_logger),
@@ -116,6 +118,7 @@ async def list_episodes(
             page=page,
             per_page=per_page,
             status_filter=status_value,
+            is_public_filter=is_public,
         )
 
     # Audit successful list operation
@@ -124,7 +127,7 @@ async def list_episodes(
         action_type="episode_list",
         resource_type="podcast",
         resource_id=podcast_id,
-        action_details={"page": page, "per_page": per_page, "status_filter": status, "result_count": len(result["items"])},
+        action_details={"page": page, "per_page": per_page, "status_filter": status, "is_public_filter": is_public, "result_count": len(result["items"])},
     )
 
     return EpisodeListResponse(**result)
@@ -831,6 +834,21 @@ async def publish_episode(
     """
     logger.info("publish_episode_request", episode_id=episode_id, user_id=current_user.user_id)
 
+    # Check rate limit (10 requests per minute)
+    rate_limiter = EpisodePublishingRateLimiter(db)
+    ip_address = request.client.host if request.client else None
+    user_agent = request.headers.get("user-agent")
+
+    if not await rate_limiter.check_publishing_rate_limit(
+        user_id=current_user.user_id,
+        ip_address=ip_address,
+        user_agent=user_agent
+    ):
+        raise HTTPException(
+            status_code=http_status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Publishing rate limit exceeded. Maximum 10 requests per minute."
+        )
+
     # Step 1: Fetch episode with podcast relationship
     stmt = (
         select(Episode)
@@ -983,6 +1001,21 @@ async def unpublish_episode(
         HTTPException 404: Episode not found
     """
     logger.info("unpublish_episode_request", episode_id=episode_id, user_id=current_user.user_id)
+
+    # Check rate limit (10 requests per minute)
+    rate_limiter = EpisodePublishingRateLimiter(db)
+    ip_address = request.client.host if request.client else None
+    user_agent = request.headers.get("user-agent")
+
+    if not await rate_limiter.check_publishing_rate_limit(
+        user_id=current_user.user_id,
+        ip_address=ip_address,
+        user_agent=user_agent
+    ):
+        raise HTTPException(
+            status_code=http_status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Publishing rate limit exceeded. Maximum 10 requests per minute."
+        )
 
     # Step 1: Fetch episode with podcast relationship
     stmt = (
