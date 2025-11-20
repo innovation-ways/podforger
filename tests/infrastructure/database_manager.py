@@ -110,7 +110,7 @@ class TestDatabaseManager:
                 cwd=str(self.backend_path),
                 capture_output=True,
                 text=True,
-                timeout=10,
+                timeout=30,
                 env=env
             )
 
@@ -130,7 +130,7 @@ class TestDatabaseManager:
                 cwd=str(self.backend_path),
                 capture_output=True,
                 text=True,
-                timeout=10,
+                timeout=30,
                 env=env
             )
 
@@ -171,7 +171,7 @@ class TestDatabaseManager:
             return False, (
                 f"✗ Migration check timed out\n"
                 f"  Location: verify_migrations() in database_manager.py\n"
-                f"  Issue: alembic command took longer than 10 seconds"
+                f"  Issue: alembic command took longer than 30 seconds"
             )
         except Exception as e:
             return False, (

@@ -499,24 +499,24 @@ class EpisodeService:
             "published_date": episode.published_date.isoformat() if episode.published_date else None,
             "segments": [
                 {
-                    "segment_id": seg.segment_id,
-                    "episode_id": seg.episode_id,
-                    "topic_id": seg.topic_id,
-                    "segment_type": seg.segment_type,
-                    "segment_order": seg.segment_order,
-                    "script_text": seg.script_text,
-                    "participating_casters": seg.participating_casters,
-                    "audio_file_path": seg.audio_file_path,
-                    "audio_stream_url": (
+                    "segmentId": seg.segment_id,
+                    "episodeId": seg.episode_id,
+                    "topicId": seg.topic_id,
+                    "segmentType": seg.segment_type,
+                    "segmentOrder": seg.segment_order,
+                    "scriptText": seg.script_text,
+                    "participatingCasters": seg.participating_casters,
+                    "audioFilePath": seg.audio_file_path,
+                    "audioStreamUrl": (
                         f"/api/v1/episodes/{episode.episode_id}/segments/{seg.segment_id}/audio"
                         if seg.audio_file_path else None
                     ),
-                    "duration_seconds": seg.audio_duration_seconds,
+                    "durationSeconds": seg.audio_duration_seconds,
                     "status": seg.status,
-                    "llm_config_id": seg.llm_config_id,
-                    "llm_cost": seg.llm_cost,
-                    "created_at": seg.created_at,
-                    "updated_at": seg.updated_at,
+                    "llmConfigId": seg.llm_config_id,
+                    "llmCost": seg.llm_cost,
+                    "createdAt": seg.created_date.isoformat() if seg.created_date else None,
+                    "updatedAt": None,  # Field doesn't exist in database yet
                 }
                 for seg in segments
             ],

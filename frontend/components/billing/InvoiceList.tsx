@@ -16,7 +16,7 @@ import type { Invoice } from '@/src/types/billing';
 
 interface InvoiceListProps {
   invoices?: Invoice[];
-  onDownloadPDF?: (invoiceId: string) => void;
+  onDownloadPDF?: (invoiceId: number) => void;
   limit?: number;
 }
 
@@ -61,7 +61,7 @@ export function InvoiceList({ invoices = [], onDownloadPDF, limit }: InvoiceList
 
 interface InvoiceRowProps {
   invoice: Invoice;
-  onDownloadPDF?: (invoiceId: string) => void;
+  onDownloadPDF?: (invoiceId: number) => void;
 }
 
 function InvoiceRow({ invoice, onDownloadPDF }: InvoiceRowProps) {

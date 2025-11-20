@@ -22,12 +22,17 @@ def upgrade() -> None:
     # This column was missing from the original F047 migration
     op.add_column(
         "payment_methods",
-        sa.Column(
-            "subscription_id",
-            sa.Integer(),
-            sa.ForeignKey("subscriptions.subscription_id", ondelete="CASCADE"),
-            nullable=True,
-        ),
+        sa.Column("subscription_id", sa.Integer(), nullable=True),
+    )
+
+    # Add foreign key constraint
+    op.create_foreign_key(
+        "fk_payment_methods_subscription_id",
+        "payment_methods",
+        "subscriptions",
+        ["subscription_id"],
+        ["subscription_id"],
+        ondelete="CASCADE",
     )
 
     # Add index on subscription_id for performance
@@ -46,6 +51,9 @@ def downgrade() -> None:
 
     # Drop the index
     op.drop_index("idx_payment_methods_subscription", "payment_methods")
+
+    # Drop the foreign key constraint
+    op.drop_constraint("fk_payment_methods_subscription_id", "payment_methods", type_="foreignkey")
 
     # Drop the subscription_id column
     op.drop_column("payment_methods", "subscription_id")

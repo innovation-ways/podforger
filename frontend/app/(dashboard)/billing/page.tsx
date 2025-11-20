@@ -75,7 +75,7 @@ export default function BillingPage() {
     }
   };
 
-  const handleDownloadPDF = (invoiceId: string) => {
+  const handleDownloadPDF = (invoiceId: number) => {
     const invoice = invoicesData?.invoices.find((inv) => inv.invoice_id === invoiceId);
     if (invoice?.pdf_url) {
       window.open(invoice.pdf_url, '_blank');

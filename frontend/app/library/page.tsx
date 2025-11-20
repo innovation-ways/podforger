@@ -6,7 +6,7 @@
 
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, Suspense } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
@@ -18,7 +18,7 @@ import { Waveform } from '@/components/library/Waveform';
 import { fetchPublicEpisodes } from '@/lib/api/episodes';
 import type { PublicEpisodeListResponse } from '@/lib/types/episode';
 
-export default function LibraryPage() {
+function LibraryContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
 
@@ -281,5 +281,17 @@ export default function LibraryPage() {
         </div>
       </main>
     </div>
+  );
+}
+
+export default function LibraryPage() {
+  return (
+    <Suspense fallback={
+      <div className="flex items-center justify-center min-h-screen">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      </div>
+    }>
+      <LibraryContent />
+    </Suspense>
   );
 }
