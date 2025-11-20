@@ -6,8 +6,8 @@
 
 'use client';
 
-import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useState, useMemo } from 'react';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Loader2 } from 'lucide-react';
@@ -22,25 +22,42 @@ export default function LibraryPage() {
   const searchParams = useSearchParams();
   const router = useRouter();
 
-  const [page, setPage] = useState(1);
   const [selectedContentArea, setSelectedContentArea] = useState<string | null>(
     searchParams.get('content_area')
   );
   const [activeEpisodeId, setActiveEpisodeId] = useState<number | null>(null);
 
-  // Fetch public episodes
-  const { data, isLoading, error } = useQuery<PublicEpisodeListResponse>({
-    queryKey: ['public-episodes', selectedContentArea, page],
-    queryFn: () => fetchPublicEpisodes({
+  // Fetch public episodes with infinite query
+  const {
+    data,
+    isLoading,
+    error,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage
+  } = useInfiniteQuery<PublicEpisodeListResponse>({
+    queryKey: ['public-episodes', selectedContentArea],
+    queryFn: ({ pageParam = 1 }) => fetchPublicEpisodes({
       content_area: selectedContentArea || undefined,
-      page,
+      page: pageParam as number,
       per_page: 20
-    })
+    }),
+    getNextPageParam: (lastPage) =>
+      lastPage.has_next ? lastPage.page + 1 : undefined,
+    initialPageParam: 1,
   });
+
+  // Flatten pages into single array of episodes
+  const episodes = useMemo(() => {
+    return data?.pages.flatMap(page => page.items) ?? [];
+  }, [data]);
+
+  // Get total count and stats from first page
+  const totalCount = data?.pages[0]?.total ?? 0;
+  const currentCount = episodes.length;
 
   const handleContentAreaChange = (slug: string | null) => {
     setSelectedContentArea(slug);
-    setPage(1); // Reset to first page
 
     // Update URL
     const params = new URLSearchParams(searchParams);
@@ -57,19 +74,38 @@ export default function LibraryPage() {
   };
 
   const handleLoadMore = () => {
-    setPage(prev => prev + 1);
+    if (hasNextPage && !isFetchingNextPage) {
+      fetchNextPage();
+    }
   };
 
-  const activeEpisode = data?.items.find(ep => ep.episode_id === activeEpisodeId);
+  const activeEpisode = episodes.find(ep => ep.episode_id === activeEpisodeId);
 
-  // Mock content areas (will be replaced with real data from API later)
-  const mockContentAreas = [
-    { slug: 'technology', name: 'Technology', count: 45 },
-    { slug: 'business', name: 'Business', count: 32 },
-    { slug: 'health', name: 'Health & Wellness', count: 28 },
-    { slug: 'science', name: 'Science', count: 21 },
-    { slug: 'arts', name: 'Arts & Culture', count: 16 },
-  ];
+  // Extract unique content areas from episodes data
+  const contentAreas = useMemo(() => {
+    if (!episodes.length) return [];
+
+    // Build a map of content area slug -> { name, count }
+    const areaMap = new Map<string, { slug: string; name: string; count: number }>();
+
+    episodes.forEach(episode => {
+      episode.podcast.content_areas.forEach(area => {
+        if (areaMap.has(area.slug)) {
+          const existing = areaMap.get(area.slug)!;
+          existing.count += 1;
+        } else {
+          areaMap.set(area.slug, {
+            slug: area.slug,
+            name: area.name,
+            count: 1
+          });
+        }
+      });
+    });
+
+    // Convert map to array and sort by count (descending)
+    return Array.from(areaMap.values()).sort((a, b) => b.count - a.count);
+  }, [episodes]);
 
   return (
     <div className="library-page min-h-screen bg-[var(--color-bg-primary)]">
@@ -102,7 +138,7 @@ export default function LibraryPage() {
             <div className="flex gap-8 mt-8">
               <div>
                 <div className="heading-card text-[var(--color-accent-primary)]">
-                  {data?.total || 0}
+                  {totalCount}
                 </div>
                 <p className="body-small text-[var(--color-text-tertiary)]">
                   Episodes
@@ -111,7 +147,7 @@ export default function LibraryPage() {
               <div>
                 <div className="heading-card text-[var(--color-accent-secondary)]">
                   {/* Calculate unique podcasts */}
-                  {data ? new Set(data.items.map(ep => ep.podcast_id)).size : 0}
+                  {episodes.length > 0 ? new Set(episodes.map(ep => ep.podcast_id)).size : 0}
                 </div>
                 <p className="body-small text-[var(--color-text-tertiary)]">
                   Podcasts
@@ -120,7 +156,7 @@ export default function LibraryPage() {
               <div>
                 <div className="heading-card text-[var(--color-accent-tertiary)]">
                   {/* Calculate unique creators */}
-                  {data ? new Set(data.items.map(ep => ep.creator.user_id)).size : 0}
+                  {episodes.length > 0 ? new Set(episodes.map(ep => ep.creator.user_id)).size : 0}
                 </div>
                 <p className="body-small text-[var(--color-text-tertiary)]">
                   Creators
@@ -152,7 +188,7 @@ export default function LibraryPage() {
           {/* Filter Sidebar */}
           <div className="col-span-12 lg:col-span-3">
             <ContentAreaFilter
-              contentAreas={mockContentAreas}
+              contentAreas={contentAreas}
               selectedArea={selectedContentArea}
               onSelectArea={handleContentAreaChange}
             />
@@ -177,9 +213,9 @@ export default function LibraryPage() {
             )}
 
             {/* Episodes Grid - Asymmetric Layout */}
-            {data && data.items.length > 0 && (
+            {!isLoading && episodes.length > 0 && (
               <div className="library-grid grid grid-cols-12 gap-6">
-                {data.items.map((episode, index) => (
+                {episodes.map((episode, index) => (
                   <div
                     key={episode.episode_id}
                     className={`
@@ -198,7 +234,7 @@ export default function LibraryPage() {
             )}
 
             {/* Empty State */}
-            {data && data.items.length === 0 && (
+            {!isLoading && episodes.length === 0 && (
               <div className="text-center py-20">
                 <p className="heading-section text-[var(--color-text-secondary)] mb-4">
                   No episodes found
@@ -210,25 +246,34 @@ export default function LibraryPage() {
             )}
 
             {/* Load More Button */}
-            {data && data.has_next && (
+            {hasNextPage && (
               <div className="mt-12 text-center">
                 <Button
                   size="lg"
                   onClick={handleLoadMore}
+                  disabled={isFetchingNextPage}
                   className="
                     bg-[var(--color-accent-primary)]
                     hover:bg-[var(--color-accent-secondary)]
                     transition-all duration-300
                     hover:scale-105
                     px-12
+                    disabled:opacity-50 disabled:cursor-not-allowed
                   "
                 >
-                  Load More Episodes
+                  {isFetchingNextPage ? (
+                    <>
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      Loading...
+                    </>
+                  ) : (
+                    'Load More Episodes'
+                  )}
                 </Button>
 
                 {/* Progress Indicator */}
                 <p className="body-small text-[var(--color-text-tertiary)] mt-4">
-                  Showing {data.items.length} of {data.total} episodes
+                  Showing {currentCount} of {totalCount} episodes
                 </p>
               </div>
             )}
