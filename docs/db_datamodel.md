@@ -2,8 +2,8 @@
 
 **Purpose**: Central source of truth for all database objects in the PodForger system.
 
-**Last Updated**: 2025-11-18
-**Status**: ✅ Aligned with Alembic migrations (revision: f048_tier_config - F048 Tier Configuration)
+**Last Updated**: 2025-11-20
+**Status**: ✅ Aligned with Alembic migrations (revision: dbe71a0925fb - F025 Public/Private Episodes)
 
 **Table Count**: 52 tables (excluding alembic_version) across 8 categories:
 - Core Platform: 8 tables (podcasts, casters, casters_ref, content_areas, podcast_content_areas, content_area_rss_sources, scheduled_episodes, scheduled_tasks)
@@ -324,14 +324,19 @@
 | updated_at             | TIMESTAMP WITH TIME ZONE | NO       | now()             | Last update timestamp         |
 | is_active              | BOOLEAN                  | NO       | true              | Soft delete flag (F058)       |
 | archived_at            | TIMESTAMP WITH TIME ZONE | YES      | NULL              | Soft delete timestamp (F058)  |
+| is_public              | BOOLEAN                  | NO       | false             | **[F025]** Public visibility control. `true` = publicly accessible by all authenticated users, `false` = only owner can access |
+| published_at           | TIMESTAMP WITH TIME ZONE | YES      | NULL              | **[F025]** Timestamp when episode was first published publicly. Set when `is_public` changes from `false` to `true`, reset to `NULL` when unpublished |
 
 **Indexes**:
 - PRIMARY KEY: `pk_episodes` on (episode_id)
 - UNIQUE: `uq_podcast_episode_number` on (podcast_id, episode_number)
 - INDEX: `idx_episodes_is_active` on (is_active) -- F058: Efficient filtering of active episodes
+- INDEX: `idx_episodes_is_public_published_at` on (is_public, published_at DESC) WHERE is_public = true -- **[F025]** Partial index for efficient public episode queries
+- INDEX: `idx_episodes_podcast_public` on (podcast_id, is_public, published_at DESC) WHERE is_public = true -- **[F025]** Partial index for podcast's public episodes
 
 **Constraints**:
 - CHECK: `ck_episodes_ck_episode_status` - status IN ('pending', 'script_generation', 'audio_generation', 'completed', 'failed', 'generating_content', 'generating_topics', 'writing_script', 'generating_audio', 'processing_audio', 'concatenating_audio')
+- CHECK: `check_published_at_requires_public` - **[F025]** (is_public = false AND published_at IS NULL) OR (is_public = true). Ensures `published_at` can only be set when `is_public = true`
 
 **Foreign Keys**:
 - podcast_id → podcasts(podcast_id) ON DELETE CASCADE

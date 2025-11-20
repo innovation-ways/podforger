@@ -75,6 +75,10 @@ class Episode(Base):
     is_active = Column(Boolean, nullable=False, server_default="true")
     archived_at = Column(TIMESTAMP(timezone=True), nullable=True)
 
+    # Publishing Control (F025 - Public/Private Episodes)
+    is_public = Column(Boolean, nullable=False, server_default="false")
+    published_at = Column(TIMESTAMP(timezone=True), nullable=True)
+
     # Content
     script_content = Column(Text, nullable=True)
 
@@ -105,6 +109,10 @@ class Episode(Base):
         CheckConstraint(
             "status IN ('pending', 'script_generation', 'audio_generation', 'completed', 'failed', 'generating_content', 'generating_topics', 'writing_script', 'generating_audio', 'processing_audio', 'concatenating_audio')",
             name="ck_episode_status",
+        ),
+        CheckConstraint(
+            "(is_public = false AND published_at IS NULL) OR (is_public = true)",
+            name="check_published_at_requires_public",
         ),
     )
 

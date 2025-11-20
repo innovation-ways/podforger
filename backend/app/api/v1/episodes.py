@@ -6,18 +6,22 @@ detail retrieval, generation, status polling, retry, and deletion.
 """
 
 from typing import Optional
+from datetime import datetime
 
 import structlog
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi import status as http_status
 from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select, and_
 
-from app.api.dependencies import get_current_user, require_verified_email
+from app.api.dependencies import get_current_user, require_verified_email, get_tier_service
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.feature_gates import check_episode_quota
 from app.models.user import User
+from app.models.episode import Episode
+from app.models.podcast import Podcast
 from app.schemas.episode import (
     EpisodeDetailResponse,
     EpisodeGenerationRequest,
@@ -29,9 +33,13 @@ from app.schemas.episode import (
     # F056: Recent Episodes Module schemas
     RecentEpisodesResponse,
     EpisodeFilteredListResponse,
+    # F025: Public/Private Episode Publishing
+    EpisodePublishResponse,
 )
 from app.services.audio_file_service import AudioFileService
 from app.services.episode_service import EpisodeService
+from app.services.tier_service import TierService
+from app.services.episode_publishing_rate_limiter import EpisodePublishingRateLimiter
 from app.dependencies.audit import get_audit_logger, AuditLogger
 from app.models.episode import EpisodeStatus
 # NOTE: Metrics temporarily commented out due to duplicate registration issue
@@ -64,6 +72,7 @@ async def list_episodes(
     page: int = Query(1, ge=1, description="Page number"),
     per_page: int = Query(20, ge=1, le=100, description="Results per page"),
     status: Optional[EpisodeStatus] = Query(None, description="Filter by status"),
+    is_public: Optional[bool] = Query(None, description="Filter by public/private status"),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
     audit: AuditLogger = Depends(get_audit_logger),
@@ -109,6 +118,7 @@ async def list_episodes(
             page=page,
             per_page=per_page,
             status_filter=status_value,
+            is_public_filter=is_public,
         )
 
     # Audit successful list operation
@@ -117,7 +127,7 @@ async def list_episodes(
         action_type="episode_list",
         resource_type="podcast",
         resource_id=podcast_id,
-        action_details={"page": page, "per_page": per_page, "status_filter": status, "result_count": len(result["items"])},
+        action_details={"page": page, "per_page": per_page, "status_filter": status, "is_public_filter": is_public, "result_count": len(result["items"])},
     )
 
     return EpisodeListResponse(**result)
@@ -137,9 +147,11 @@ async def get_episode_detail(
     """
     Get detailed episode information including segments, topics, and articles.
 
-    Requires user to have access to the episode's podcast.
+    F025: Access control updated to allow:
+    - Owner (via podcast access check), OR
+    - Anyone if episode is public (is_public = true)
     """
-    logger.info("get_episode_detail_request", episode_id=episode_id)
+    logger.info("get_episode_detail_request", episode_id=episode_id, user_id=current_user.user_id)
 
     service = EpisodeService(db)
 
@@ -150,12 +162,20 @@ async def get_episode_detail(
         logger.warning("episode_not_found", episode_id=episode_id)
         raise HTTPException(status_code=http_status.HTTP_404_NOT_FOUND, detail=str(e))
 
-    # Check access
-    has_access = await service.check_podcast_access(
+    # F025: Check access (owner OR public)
+    is_public = episode_data.get("is_public", False)
+    has_podcast_access = await service.check_podcast_access(
         current_user.user_id, episode_data["podcast_id"], required_role="viewer"
     )
-    if not has_access:
-        logger.warning("access_denied", user_id=current_user.user_id, episode_id=episode_id)
+
+    if not (has_podcast_access or is_public):
+        logger.warning(
+            "episode_access_denied",
+            user_id=current_user.user_id,
+            episode_id=episode_id,
+            is_public=is_public,
+            has_podcast_access=has_podcast_access
+        )
         raise HTTPException(
             status_code=http_status.HTTP_403_FORBIDDEN,
             detail="You do not have access to this episode",
@@ -775,3 +795,308 @@ async def stream_segment_audio(
     audio_service = AudioStreamingService(base_path=settings.LOCAL_STORAGE_PATH if hasattr(settings, 'LOCAL_STORAGE_PATH') else "/output")
 
     return await audio_service.stream_audio_file(segment.audio_file_path)
+
+
+# F025: Public/Private Episode Publishing Control
+
+@router.post(
+    "/{episode_id}/publish",
+    response_model=EpisodePublishResponse,
+    status_code=http_status.HTTP_200_OK,
+    summary="Publish episode publicly",
+    description="Publish a completed episode to make it accessible to all users. Requires Pro tier.",
+)
+async def publish_episode(
+    episode_id: int,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    tier_service: TierService = Depends(get_tier_service),
+    audit: AuditLogger = Depends(get_audit_logger),
+) -> EpisodePublishResponse:
+    """
+    Publish a completed episode publicly.
+
+    Requirements:
+    - User must be authenticated
+    - User must own the podcast containing the episode
+    - User must have Pro tier with can_publish_publicly feature
+    - Episode status must be 'completed'
+
+    Returns:
+        EpisodePublishResponse with updated publishing status
+
+    Raises:
+        HTTPException 401: Not authenticated
+        HTTPException 403: Insufficient permissions or tier restriction
+        HTTPException 404: Episode not found
+        HTTPException 400: Invalid episode status or already published
+    """
+    logger.info("publish_episode_request", episode_id=episode_id, user_id=current_user.user_id)
+
+    # Check rate limit (10 requests per minute)
+    rate_limiter = EpisodePublishingRateLimiter(db)
+    ip_address = request.client.host if request.client else None
+    user_agent = request.headers.get("user-agent")
+
+    if not await rate_limiter.check_publishing_rate_limit(
+        user_id=current_user.user_id,
+        ip_address=ip_address,
+        user_agent=user_agent
+    ):
+        raise HTTPException(
+            status_code=http_status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Publishing rate limit exceeded. Maximum 10 requests per minute."
+        )
+
+    # Step 1: Fetch episode with podcast relationship
+    stmt = (
+        select(Episode)
+        .where(
+            and_(
+                Episode.episode_id == episode_id,
+                Episode.is_active == True
+            )
+        )
+        .join(Episode.podcast)
+    )
+    result = await db.execute(stmt)
+    episode = result.scalar_one_or_none()
+
+    if not episode:
+        logger.warning("episode_not_found", episode_id=episode_id)
+        raise HTTPException(
+            status_code=http_status.HTTP_404_NOT_FOUND,
+            detail="Episode not found"
+        )
+
+    # Step 2: Check ownership
+    if episode.podcast.user_id != current_user.user_id:
+        logger.warning(
+            "publish_access_denied_not_owner",
+            episode_id=episode_id,
+            user_id=current_user.user_id,
+            owner_id=episode.podcast.user_id
+        )
+        raise HTTPException(
+            status_code=http_status.HTTP_403_FORBIDDEN,
+            detail="You do not have permission to publish this episode"
+        )
+
+    # Step 3: Check tier access
+    has_access = await tier_service.check_feature_access(
+        user_id=current_user.user_id,
+        feature="can_publish_publicly"
+    )
+
+    if not has_access:
+        user_tier = await tier_service.get_user_tier(current_user.user_id)
+        logger.warning(
+            "publish_denied_tier_restriction",
+            episode_id=episode_id,
+            user_id=current_user.user_id,
+            tier=user_tier
+        )
+        raise HTTPException(
+            status_code=http_status.HTTP_403_FORBIDDEN,
+            detail={
+                "detail": "Publishing episodes requires a Pro subscription. Upgrade to Pro to publish.",
+                "error_code": "TIER_RESTRICTION",
+                "current_tier": user_tier,
+                "required_tier": "pro",
+                "upgrade_url": "/pricing"
+            }
+        )
+
+    # Step 4: Check episode status
+    if episode.status != "completed":
+        logger.warning(
+            "publish_invalid_status",
+            episode_id=episode_id,
+            status=episode.status
+        )
+        raise HTTPException(
+            status_code=http_status.HTTP_400_BAD_REQUEST,
+            detail={
+                "detail": f"Only completed episodes can be published. Current status: {episode.status}",
+                "error_code": "INVALID_STATUS",
+                "current_status": episode.status
+            }
+        )
+
+    # Step 5: Idempotency check
+    if episode.is_public:
+        logger.info("episode_already_published", episode_id=episode_id)
+        return EpisodePublishResponse(
+            episode_id=episode.episode_id,
+            is_public=True,
+            published_at=episode.published_at,
+            message="Episode is already published"
+        )
+
+    # Step 6: Update episode
+    episode.is_public = True
+    episode.published_at = datetime.utcnow()
+    await db.commit()
+    await db.refresh(episode)
+
+    logger.info(
+        "episode_published",
+        episode_id=episode_id,
+        user_id=current_user.user_id,
+        podcast_id=episode.podcast_id
+    )
+
+    # Step 7: Audit log
+    user_tier = await tier_service.get_user_tier(current_user.user_id)
+    await audit.log_success(
+        user_id=current_user.user_id,
+        action_type="episode_published",
+        resource_type="episode",
+        resource_id=episode_id,
+        action_details={
+            "podcast_id": episode.podcast_id,
+            "episode_title": episode.title,
+            "tier": user_tier,
+            "admin_action": False
+        }
+    )
+
+    # Step 8: Return response
+    return EpisodePublishResponse(
+        episode_id=episode.episode_id,
+        is_public=True,
+        published_at=episode.published_at,
+        message="Episode published successfully"
+    )
+
+
+@router.post(
+    "/{episode_id}/unpublish",
+    response_model=EpisodePublishResponse,
+    status_code=http_status.HTTP_200_OK,
+    summary="Unpublish episode",
+    description="Unpublish a public episode to make it private again. Owner or admin only.",
+)
+async def unpublish_episode(
+    episode_id: int,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    audit: AuditLogger = Depends(get_audit_logger),
+) -> EpisodePublishResponse:
+    """
+    Unpublish a public episode to make it private.
+
+    Requirements:
+    - User must be authenticated
+    - User must own the podcast OR be an admin
+
+    Returns:
+        EpisodePublishResponse with updated publishing status
+
+    Raises:
+        HTTPException 401: Not authenticated
+        HTTPException 403: Insufficient permissions
+        HTTPException 404: Episode not found
+    """
+    logger.info("unpublish_episode_request", episode_id=episode_id, user_id=current_user.user_id)
+
+    # Check rate limit (10 requests per minute)
+    rate_limiter = EpisodePublishingRateLimiter(db)
+    ip_address = request.client.host if request.client else None
+    user_agent = request.headers.get("user-agent")
+
+    if not await rate_limiter.check_publishing_rate_limit(
+        user_id=current_user.user_id,
+        ip_address=ip_address,
+        user_agent=user_agent
+    ):
+        raise HTTPException(
+            status_code=http_status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Publishing rate limit exceeded. Maximum 10 requests per minute."
+        )
+
+    # Step 1: Fetch episode with podcast relationship
+    stmt = (
+        select(Episode)
+        .where(
+            and_(
+                Episode.episode_id == episode_id,
+                Episode.is_active == True
+            )
+        )
+        .join(Episode.podcast)
+    )
+    result = await db.execute(stmt)
+    episode = result.scalar_one_or_none()
+
+    if not episode:
+        logger.warning("episode_not_found", episode_id=episode_id)
+        raise HTTPException(
+            status_code=http_status.HTTP_404_NOT_FOUND,
+            detail="Episode not found"
+        )
+
+    # Step 2: Check ownership or admin
+    is_owner = (episode.podcast.user_id == current_user.user_id)
+    is_admin = current_user.is_superuser
+
+    if not (is_owner or is_admin):
+        logger.warning(
+            "unpublish_access_denied",
+            episode_id=episode_id,
+            user_id=current_user.user_id,
+            owner_id=episode.podcast.user_id,
+            is_admin=is_admin
+        )
+        raise HTTPException(
+            status_code=http_status.HTTP_403_FORBIDDEN,
+            detail="You do not have permission to unpublish this episode"
+        )
+
+    # Step 3: Idempotency check
+    if not episode.is_public:
+        logger.info("episode_already_private", episode_id=episode_id)
+        return EpisodePublishResponse(
+            episode_id=episode.episode_id,
+            is_public=False,
+            published_at=None,
+            message="Episode is already private"
+        )
+
+    # Step 4: Update episode
+    episode.is_public = False
+    episode.published_at = None
+    await db.commit()
+    await db.refresh(episode)
+
+    logger.info(
+        "episode_unpublished",
+        episode_id=episode_id,
+        user_id=current_user.user_id,
+        podcast_id=episode.podcast_id,
+        admin_action=is_admin
+    )
+
+    # Step 5: Audit log
+    await audit.log_success(
+        user_id=current_user.user_id,
+        action_type="episode_unpublished",
+        resource_type="episode",
+        resource_id=episode_id,
+        action_details={
+            "podcast_id": episode.podcast_id,
+            "episode_title": episode.title,
+            "admin_action": is_admin,
+            "original_owner_id": episode.podcast.user_id
+        }
+    )
+
+    # Step 6: Return response
+    return EpisodePublishResponse(
+        episode_id=episode.episode_id,
+        is_public=False,
+        published_at=None,
+        message="Episode unpublished successfully"
+    )
