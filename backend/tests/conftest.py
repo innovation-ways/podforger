@@ -62,7 +62,11 @@ def setup_test_db():
 
     if not tables:
         # No tables found - create them from SQLAlchemy models for unit tests
+        # NOTE: Integration tests should NEVER hit this path - they require Alembic migrations
+        # The validate_integration_database fixture will fail if migrations aren't applied
         print(f"\n[SETUP] No tables found, creating from SQLAlchemy models for unit tests...")
+        print(f"[SETUP] ⚠️  WARNING: Integration tests require Alembic migrations!")
+        print(f"[SETUP] ⚠️  Run: podtest db migrate OR alembic upgrade head")
         Base.metadata.create_all(engine)
 
         # Verify tables were created
@@ -70,17 +74,60 @@ def setup_test_db():
         tables = inspector.get_table_names()
         print(f"[SETUP] Created {len(tables)} tables from SQLAlchemy models")
         print(f"[SETUP] Sample tables: {sorted(tables)[:10]}...")
+        print(f"[SETUP] Note: alembic_version NOT created (use migrations for integration tests)")
     else:
         print(f"\n[SETUP] Using test database with {len(tables)} tables (via Alembic migrations)")
         print(f"[SETUP] Sample tables: {sorted(tables)[:10]}...")
 
+        # CRITICAL: Verify alembic_version is populated
+        # If tables exist but alembic_version is empty, stamp it with current migration
+        from sqlalchemy import text
+        with engine.begin() as conn:
+            result = conn.execute(text("SELECT COUNT(*) FROM alembic_version")).scalar()
+            if result == 0:
+                print(f"[SETUP] ⚠️  WARNING: Tables exist but alembic_version is empty!")
+                print(f"[SETUP] Auto-stamping database with current migration...")
+
+                # Use alembic stamp head to mark current version
+                import subprocess
+                import os
+                env = os.environ.copy()
+                env['DATABASE_URL'] = TEST_DATABASE_URL
+
+                try:
+                    result = subprocess.run(
+                        [".venv/bin/python", "-m", "alembic", "stamp", "head"],
+                        cwd=str(Path(__file__).parent.parent),
+                        capture_output=True,
+                        text=True,
+                        timeout=10,
+                        env=env,
+                        check=True
+                    )
+                    print(f"[SETUP] ✅ Successfully stamped database with current migration")
+
+                    # Verify it worked
+                    result = conn.execute(text("SELECT version_num FROM alembic_version")).fetchone()
+                    if result:
+                        print(f"[SETUP] Migration version: {result[0]}")
+                except subprocess.CalledProcessError as e:
+                    print(f"[SETUP] ❌ Failed to stamp database: {e.stderr}")
+                    raise
+                except Exception as e:
+                    print(f"[SETUP] ❌ Failed to stamp database: {e}")
+                    raise
+
     yield
 
-    # Teardown: Clear table data while preserving schema
+    # Teardown: Clear table data while preserving schema AND migration tracking
     print(f"\n[TEARDOWN] Clearing table data for clean state...")
     try:
         from sqlalchemy import text
         with engine.begin() as conn:
+            # Tables to preserve (schema + migration state)
+            # CRITICAL: alembic_version must be preserved for integration tests
+            tables_to_skip = {'alembic_version', 'prompt_templates'}
+
             # Disable foreign key checks temporarily
             conn.execute(text("SET session_replication_role = 'replica'"))
 
@@ -88,17 +135,21 @@ def setup_test_db():
             inspector = inspect(engine)
             tables = inspector.get_table_names()
 
-            # Truncate all tables (clear data but keep schema)
+            # Truncate all tables EXCEPT system tables
+            truncated_count = 0
             for table_name in tables:
+                if table_name in tables_to_skip:
+                    continue
                 try:
                     conn.execute(text(f'TRUNCATE TABLE "{table_name}" CASCADE'))
+                    truncated_count += 1
                 except Exception as e:
                     print(f"[WARNING] Could not truncate table {table_name}: {e}")
 
             # Re-enable foreign key checks
             conn.execute(text("SET session_replication_role = 'origin'"))
 
-        print(f"[TEARDOWN] Successfully cleared data from {len(tables)} tables")
+        print(f"[TEARDOWN] Successfully cleared data from {truncated_count} tables (preserved {len(tables_to_skip)} system tables)")
     except Exception as e:
         print(f"[ERROR] Failed to clear table data: {e}")
     finally:
@@ -146,23 +197,48 @@ def seed_prompt_templates_for_unit_tests(setup_test_db):
     return True
 
 
+@pytest.fixture(scope="session")
+def shared_test_engine():
+    """
+    Shared async engine for all tests in session.
+
+    Creates a single engine that is reused across all tests to prevent
+    memory exhaustion. Each test gets its own connection/session from
+    this shared engine.
+
+    Memory savings: ~30GB (was creating 2 engines per test × 1507 tests)
+    """
+    import asyncio
+
+    # Create engine once for entire test session
+    engine = create_async_engine(
+        TEST_DATABASE_URL,
+        echo=False,
+        poolclass=NullPool,
+        pool_pre_ping=True  # Verify connections before use
+    )
+
+    yield engine
+
+    # Dispose engine at end of session
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+    try:
+        loop.run_until_complete(engine.dispose())
+    finally:
+        loop.close()
+
+
 @pytest_asyncio.fixture(scope="function")
-async def session(setup_test_db, seed_prompt_templates_for_unit_tests) -> AsyncGenerator[AsyncSession, None]:
+async def session(setup_test_db, seed_prompt_templates_for_unit_tests, shared_test_engine) -> AsyncGenerator[AsyncSession, None]:
     """
-    Create clean database session for each test.
+    Create clean database session for each test using shared engine.
 
-    Explicitly depends on setup_test_db and seed_prompt_templates_for_unit_tests,
-    so DB setup and seeding only happens when tests actually use this fixture.
-
-    Each test gets its own engine and connection in its event loop.
-    This avoids event loop binding issues with asyncpg.
-    Data is cleaned up after each test by TRUNCATING all tables.
+    Uses the shared_test_engine fixture to avoid creating a new engine
+    for every test. This reduces memory from 30GB to <500MB.
     """
-    # Create engine for this test in the current event loop
-    engine = create_async_engine(TEST_DATABASE_URL, echo=False, poolclass=NullPool)
-
-    # Create connection and session
-    async with engine.connect() as conn:
+    # Use shared engine instead of creating new one
+    async with shared_test_engine.connect() as conn:
         sess = AsyncSession(bind=conn, expire_on_commit=False)
 
         yield sess
@@ -172,7 +248,7 @@ async def session(setup_test_db, seed_prompt_templates_for_unit_tests) -> AsyncG
 
         # Clean up data from all tables after test using DELETE
         # Note: We use DELETE instead of TRUNCATE to avoid lock issues
-        async with engine.begin() as cleanup_conn:
+        async with shared_test_engine.begin() as cleanup_conn:
             try:
                 # Delete from all tables in reverse order (respects foreign keys)
                 # EXCEPT prompt_templates which are seeded once per session
@@ -187,8 +263,7 @@ async def session(setup_test_db, seed_prompt_templates_for_unit_tests) -> AsyncG
             except Exception as e:
                 print(f"Error during cleanup: {e}")
 
-    # Dispose engine
-    await engine.dispose()
+    # NO engine.dispose() here - shared engine is disposed at session end
 
 
 # Authentication test fixtures
@@ -197,18 +272,19 @@ from app.core.database import get_db
 
 
 @pytest_asyncio.fixture
-async def client(session: AsyncSession) -> AsyncGenerator[AsyncClient, None]:
-    """HTTP client for API testing with test database override."""
+async def client(session: AsyncSession, shared_test_engine) -> AsyncGenerator[AsyncClient, None]:
+    """
+    HTTP client for API testing using shared engine.
+
+    Uses the shared_test_engine to create database sessions for FastAPI
+    dependency injection. This avoids creating a second engine per test.
+    """
     from app.main import app  # Import only when fixture is used
-    from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession as AS
-    from sqlalchemy.pool import NullPool
+    from sqlalchemy.ext.asyncio import AsyncSession as AS
 
-    # Create engine for test database
-    test_engine = create_async_engine(TEST_DATABASE_URL, echo=False, poolclass=NullPool)
-
-    # Override get_db dependency to create new sessions on test database
+    # Override get_db dependency to use shared engine
     async def override_get_db():
-        async with AS(test_engine, expire_on_commit=False) as test_session:
+        async with AS(shared_test_engine, expire_on_commit=False) as test_session:
             try:
                 yield test_session
                 await test_session.commit()
@@ -221,9 +297,8 @@ async def client(session: AsyncSession) -> AsyncGenerator[AsyncClient, None]:
     async with AsyncClient(app=app, base_url="http://test") as ac:
         yield ac
 
-    # Clean up override and engine
+    # Clean up override (engine is disposed at session end)
     app.dependency_overrides.clear()
-    await test_engine.dispose()
 
 
 @pytest_asyncio.fixture

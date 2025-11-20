@@ -99,44 +99,77 @@ from tests.utils.factories import TestDataFactory
 # ============================================================================
 
 @pytest.fixture(scope="session", autouse=True)
-def setup_integration_test_db():
+def validate_integration_database(setup_test_db):
     """
-    Verify test database is ready with Alembic migrations.
+    CRITICAL: Validate test database is ready with Alembic migrations.
+
+    Integration tests MUST use Alembic migrations to match production schema.
+    This fixture enforces proper database setup and fails fast if not ready.
 
     autouse=True is ACCEPTABLE here because ALL tests in integration/
-    directory need database.
+    directory need validated database.
 
-    Does NOT seed data - that's done per-test-session to ensure visibility.
+    IMPORTANT: Depends on setup_test_db to ensure database is initialized
+    (and alembic_version is stamped if needed) BEFORE validation runs.
 
-    NOTE: The test database should already have migrations applied.
-    Run: DATABASE_URL=postgresql+asyncpg://podforger:test@localhost:5433/podforger_test alembic upgrade head
+    If this fails, run: podtest db rebuild --force
+    Or manually: DATABASE_URL=postgresql+asyncpg://podforger:test@localhost:5433/podforger_test alembic upgrade head
+
+    Industry Best Practice:
+    - Integration tests use Alembic migrations (matches production)
+    - Unit tests use SQLAlchemy create_all (fast, isolated)
+    - This ensures schema fidelity and catches migration errors early
     """
-    from sqlalchemy import inspect
+    import asyncio
+    from config.settings import get_backend_path
+    from infrastructure.database_manager import get_test_db_manager
 
-    sync_url = TEST_DATABASE_URL.replace("+asyncpg", "")
+    # Initialize database manager with test configuration
+    db_manager = get_test_db_manager(
+        database_url=TEST_DATABASE_URL,
+        backend_path=get_backend_path()
+    )
 
-    try:
-        engine = create_engine(sync_url, echo=False, poolclass=NullPool)
+    # Run comprehensive validation (connection, migrations, tables)
+    status = asyncio.run(db_manager.get_status())
 
-        # Verify that tables exist (from Alembic migrations)
-        inspector = inspect(engine)
-        tables = inspector.get_table_names()
+    # Check if database is healthy (all checks passed)
+    if not status["healthy"][0]:
+        error_messages = []
+        error_messages.append("\n" + "="*70)
+        error_messages.append("❌ INTEGRATION TEST DATABASE NOT READY")
+        error_messages.append("="*70)
+        error_messages.append("")
+        error_messages.append("Integration tests require Alembic migrations to match production.")
+        error_messages.append("")
 
-        if not tables:
-            pytest.skip(
-                f"Test database has no tables! Please run Alembic migrations first:\n"
-                f"  cd backend && source .venv/bin/activate\n"
-                f"  DATABASE_URL=postgresql+asyncpg://podforger:test@localhost:5433/podforger_test alembic upgrade head"
-            )
+        # Show which checks failed
+        for check_name, (success, message) in status.items():
+            if not success and check_name != "healthy":
+                error_messages.append(message)
+                error_messages.append("")
 
-        print(f"\n[INTEGRATION SETUP] Using test database with {len(tables)} tables (via Alembic migrations)")
+        error_messages.append("="*70)
+        error_messages.append("REQUIRED ACTION:")
+        error_messages.append("  1. Ensure PostgreSQL is running: docker-compose up -d postgres")
+        error_messages.append("  2. Rebuild test database: ./podtest db rebuild --force")
+        error_messages.append("  3. Or manually apply migrations: ./podtest db migrate")
+        error_messages.append("")
+        error_messages.append("For detailed status: ./podtest db status")
+        error_messages.append("="*70)
 
-        yield
+        # Fail tests immediately with clear error message
+        pytest.fail("\n".join(error_messages))
 
-        # No teardown needed - keep migrated schema for next test run
-        engine.dispose()
-    except Exception as e:
-        pytest.skip(f"Test database unavailable for integration tests: {e}")
+    # All checks passed - print confirmation
+    print(f"\n✅ Integration database validated - ready for testing!")
+    print(f"   {status['connection'][1]}")
+    print(f"   {status['migrations'][1]}")
+    print(f"   {status['tables'][1]}")
+
+    yield
+
+    # No teardown needed - database persists for next test run
 
 
 @pytest.fixture(scope="session", autouse=True)

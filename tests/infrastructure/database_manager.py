@@ -40,6 +40,28 @@ class TestDatabaseManager:
         self.engine: Optional[AsyncEngine] = None
         self.session_factory: Optional[sessionmaker] = None
 
+        # Auto-detect virtual environment Python
+        self.venv_python = self._get_venv_python()
+
+    def _get_venv_python(self) -> str:
+        """
+        Get path to virtual environment Python.
+
+        Automatically detects the backend venv to ensure alembic commands
+        use the correct Python with all dependencies installed.
+
+        Returns:
+            Path to venv Python, or system Python as fallback
+        """
+        venv_python = self.backend_path / ".venv" / "bin" / "python"
+        if venv_python.exists():
+            return str(venv_python)
+
+        # Fallback to system Python if venv not found (shouldn't happen)
+        print(f"⚠️  Warning: Backend venv not found at {venv_python}")
+        print(f"   Using system Python: {sys.executable}")
+        return sys.executable
+
     async def verify_connection(self) -> Tuple[bool, str]:
         """
         Verify database is accessible.
@@ -82,9 +104,9 @@ class TestDatabaseManager:
             env = os.environ.copy()
             env['DATABASE_URL'] = self.database_url
 
-            # Check current alembic version
+            # Check current alembic version (use venv Python to ensure dependencies)
             result = subprocess.run(
-                ["alembic", "current"],
+                [self.venv_python, "-m", "alembic", "current"],
                 cwd=str(self.backend_path),
                 capture_output=True,
                 text=True,
@@ -102,9 +124,9 @@ class TestDatabaseManager:
 
             current_output = result.stdout.strip()
 
-            # Check latest version
+            # Check latest version (use venv Python)
             result = subprocess.run(
-                ["alembic", "heads"],
+                [self.venv_python, "-m", "alembic", "heads"],
                 cwd=str(self.backend_path),
                 capture_output=True,
                 text=True,
@@ -241,7 +263,7 @@ class TestDatabaseManager:
             env['DATABASE_URL'] = self.database_url
 
             result = subprocess.run(
-                ["alembic", "upgrade", "head"],
+                [self.venv_python, "-m", "alembic", "upgrade", "head"],
                 cwd=str(self.backend_path),
                 capture_output=True,
                 text=True,
@@ -253,7 +275,7 @@ class TestDatabaseManager:
                 return False, (
                     f"✗ Migration failed: {result.stderr.strip()}\n"
                     f"  Location: rebuild_database() in database_manager.py\n"
-                    f"  Command: alembic upgrade head\n"
+                    f"  Command: {self.venv_python} -m alembic upgrade head\n"
                     f"  Working directory: {self.backend_path}"
                 )
 
@@ -296,7 +318,7 @@ class TestDatabaseManager:
             env['DATABASE_URL'] = self.database_url
 
             result = subprocess.run(
-                ["alembic", "upgrade", "head"],
+                [self.venv_python, "-m", "alembic", "upgrade", "head"],
                 cwd=str(self.backend_path),
                 capture_output=True,
                 text=True,
@@ -308,7 +330,7 @@ class TestDatabaseManager:
                 return False, (
                     f"✗ Migration failed: {result.stderr.strip()}\n"
                     f"  Location: run_migrations() in database_manager.py\n"
-                    f"  Command: alembic upgrade head\n"
+                    f"  Command: {self.venv_python} -m alembic upgrade head\n"
                     f"  Working directory: {self.backend_path}"
                 )
 
