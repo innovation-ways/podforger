@@ -366,7 +366,12 @@ class ScriptGenerationService:
         )
 
     def _format_casters_for_prompt(self, casters: list[Caster]) -> str:
-        """Format caster information for prompts."""
+        """
+        Format caster information for prompts in natural English.
+
+        Example output:
+        "John Smith identified as Speaker 1 has the role of host, his traits are enthusiastic, energetic"
+        """
         lines = []
         for i, caster in enumerate(casters, 1):
             # Try to get traits from dict format first
@@ -379,7 +384,12 @@ class ScriptGenerationService:
                 traits_str = caster.personality_traits[:100]
             else:
                 traits_str = "friendly"
-            lines.append(f"CASTER_{i} ({caster.caster_name}): {caster.role}, {traits_str}")
+
+            # Format in natural English without caster names in the script
+            lines.append(
+                f"{caster.caster_name} identified as Speaker {i} has the role of {caster.role}, "
+                f"their traits are {traits_str}"
+            )
         return "\n".join(lines)
 
     async def _call_llm_for_script(
@@ -437,17 +447,17 @@ class ScriptGenerationService:
 
             script = response["content"].strip()
 
-            # Count casters used in script (extract numbers from "CASTER_N:" or "Speaker N:" patterns)
+            # Count casters used in script (extract numbers from "Speaker N:" patterns only)
             import re
 
             caster_numbers = []
             for line in script.split("\n"):
-                # Match CASTER_N: or Speaker N: patterns
-                match = re.search(r"(CASTER_|Speaker\s+)(\d+)\s*:", line)
+                # Match ONLY "Speaker N:" pattern (not CASTER_N which is deprecated)
+                match = re.search(r"Speaker\s+(\d+)\s*:", line)
                 if match:
-                    caster_numbers.append(int(match.group(2)))
+                    caster_numbers.append(int(match.group(1)))
 
-            # For "CASTER_N" or "Speaker N" format, max number is the count (1-indexed)
+            # For "Speaker N" format, max number is the count (1-indexed)
             if caster_numbers:
                 casters_used = max(caster_numbers)
             else:

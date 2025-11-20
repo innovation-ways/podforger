@@ -101,7 +101,7 @@ Respond in JSON format:
             "system_prompt": None,
             "user_prompt_template": """Generate a podcast intro for "{episode_title}".
 
-Casters:
+Available speakers for this episode (for your reference only):
 {caster_info}
 
 Create a warm, welcoming intro (30-45 seconds) where the casters:
@@ -109,15 +109,17 @@ Create a warm, welcoming intro (30-45 seconds) where the casters:
 - Briefly preview today's topics
 - Set an engaging tone
 
-CRITICAL: Format as multi-speaker dialogue using EXACTLY this format:
+CRITICAL OUTPUT FORMAT - You MUST follow this EXACTLY:
 Speaker 1: [First caster's line]
 Speaker 2: [Second caster's response]
 
-IMPORTANT:
-- Use "Speaker 1:", "Speaker 2:", "Speaker 3:" format
+STRICT REQUIREMENTS:
+- Use ONLY "Speaker 1:", "Speaker 2:", "Speaker 3:" labels
+- NEVER include caster names in the output (e.g., "Alex:", "Sam:") unless the name is part of the spoken dialogue
 - No stage directions, no sound effects, no parentheticals
 - Pure dialogue only
-- Keep it natural and conversational""",
+- Keep it natural and conversational
+- Match the personality traits of each speaker""",
             "variables": {"episode_title": "string", "caster_info": "string"},
             "version": 1,
         },
@@ -129,7 +131,7 @@ IMPORTANT:
             "system_prompt": None,
             "user_prompt_template": """Generate a news summary segment ({target_duration} minutes, ~{target_words} words).
 
-Casters:
+Available speakers for this episode (for your reference only):
 {caster_info}
 
 News Articles:
@@ -140,16 +142,18 @@ Create engaging dialogue where casters:
 - Provide context and analysis
 - Have natural back-and-forth conversation
 
-CRITICAL: Format using EXACTLY this format:
+CRITICAL OUTPUT FORMAT - You MUST follow this EXACTLY:
 Speaker 1: [Discussion of first story]
 Speaker 2: [Response or additional insight]
 Speaker 1: [Next story]
 
-IMPORTANT:
-- Use "Speaker 1:", "Speaker 2:", "Speaker 3:" format
+STRICT REQUIREMENTS:
+- Use ONLY "Speaker 1:", "Speaker 2:", "Speaker 3:" labels
+- NEVER include caster names in the output (e.g., "Alex:", "Sam:") unless the name is part of the spoken dialogue
 - No stage directions, no sound effects
 - Pure dialogue only
-- Keep factual to the articles. Natural conversation style.""",
+- Keep factual to the articles. Natural conversation style
+- Match the personality traits of each speaker""",
             "variables": {
                 "target_duration": "int",
                 "target_words": "int",
@@ -168,7 +172,7 @@ IMPORTANT:
 
 Topic Description: {topic_description}
 
-Casters:
+Available speakers for this episode (for your reference only):
 {caster_info}
 
 Related Articles:
@@ -180,16 +184,18 @@ Create engaging dialogue (~{target_words} words) where casters:
 - Share insights and analysis
 - Reference article facts
 
-CRITICAL: Format using EXACTLY this format:
+CRITICAL OUTPUT FORMAT - You MUST follow this EXACTLY:
 Speaker 1: [Opens topic discussion]
 Speaker 2: [Adds perspective]
 Speaker 1: [Further analysis]
 
-IMPORTANT:
-- Use "Speaker 1:", "Speaker 2:", "Speaker 3:" format
+STRICT REQUIREMENTS:
+- Use ONLY "Speaker 1:", "Speaker 2:", "Speaker 3:" labels
+- NEVER include caster names in the output (e.g., "Alex:", "Sam:") unless the name is part of the spoken dialogue
 - No stage directions, no sound effects
 - Pure dialogue only
-- Make it informative but conversational.""",
+- Make it informative but conversational
+- Match the personality traits of each speaker""",
             "variables": {
                 "topic_title": "string",
                 "topic_description": "string",
@@ -207,7 +213,7 @@ IMPORTANT:
             "system_prompt": None,
             "user_prompt_template": """Generate a transition from {from_type} to {to_type} segment.
 
-Caster:
+Available speaker for this transition (for your reference only):
 {caster_info}
 
 Create a brief, smooth transition (10-15 seconds) that:
@@ -215,14 +221,16 @@ Create a brief, smooth transition (10-15 seconds) that:
 - Introduces what's coming next
 - Maintains energy and flow
 
-CRITICAL: Format using EXACTLY this format:
+CRITICAL OUTPUT FORMAT - You MUST follow this EXACTLY:
 Speaker 1: [Transition line]
 
-IMPORTANT:
-- Use "Speaker 1:" format
+STRICT REQUIREMENTS:
+- Use ONLY "Speaker 1:" label
+- NEVER include caster name in the output unless the name is part of the spoken dialogue
 - No stage directions, no sound effects
 - Pure dialogue only
-- Keep it brief and natural.""",
+- Keep it brief and natural
+- Match the personality traits of the speaker""",
             "variables": {
                 "from_type": "string",
                 "to_type": "string",
@@ -238,18 +246,20 @@ IMPORTANT:
             "system_prompt": None,
             "user_prompt_template": """Generate a quick transition between topics.
 
-Caster:
+Available speaker for this transition (for your reference only):
 {caster_info}
 
 Create a very brief segue (5-8 seconds).
 
-CRITICAL: Format using EXACTLY this format:
+CRITICAL OUTPUT FORMAT - You MUST follow this EXACTLY:
 Speaker 1: [Quick transition]
 
-IMPORTANT:
-- Use "Speaker 1:" format
+STRICT REQUIREMENTS:
+- Use ONLY "Speaker 1:" label
+- NEVER include caster name in the output unless the name is part of the spoken dialogue
 - No stage directions, no sound effects
 - Pure dialogue only
+- Match the personality traits of the speaker
 - Examples: "Next up...", "Moving on...", "Let's talk about..."
 """,
             "variables": {"caster_info": "string"},
@@ -263,7 +273,7 @@ IMPORTANT:
             "system_prompt": None,
             "user_prompt_template": """Generate a podcast outro for "{episode_title}".
 
-Casters:
+Available speakers for this episode (for your reference only):
 {caster_info}
 
 Create a warm closing (20-30 seconds) where casters:
@@ -271,16 +281,18 @@ Create a warm closing (20-30 seconds) where casters:
 - Thank listeners
 - Sign off with personality
 
-CRITICAL: Format using EXACTLY this format:
+CRITICAL OUTPUT FORMAT - You MUST follow this EXACTLY:
 Speaker 1: [Recap]
 Speaker 2: [Thanks/sign-off]
 Speaker 1: [Final farewell]
 
-IMPORTANT:
-- Use "Speaker 1:", "Speaker 2:", "Speaker 3:" format
+STRICT REQUIREMENTS:
+- Use ONLY "Speaker 1:", "Speaker 2:", "Speaker 3:" labels
+- NEVER include caster names in the output (e.g., "Alex:", "Sam:") unless the name is part of the spoken dialogue
 - No stage directions, no sound effects
 - Pure dialogue only
-- Natural and friendly tone.""",
+- Natural and friendly tone
+- Match the personality traits of each speaker""",
             "variables": {"episode_title": "string", "caster_info": "string"},
             "version": 1,
         },
