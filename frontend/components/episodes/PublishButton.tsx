@@ -50,16 +50,17 @@ export function PublishButton({
       });
       onPublishSuccess?.();
     },
-    onError: (error: any) => {
+    onError: (error: Error) => {
       // Check for tier restriction error
-      if (error.response?.data?.error_code === 'TIER_RESTRICTION' ||
-          error.response?.data?.detail?.error_code === 'TIER_RESTRICTION') {
+      const errorResponse = (error as any).response;
+      if (errorResponse?.data?.error_code === 'TIER_RESTRICTION' ||
+          errorResponse?.data?.detail?.error_code === 'TIER_RESTRICTION') {
         setShowUpgradePrompt(true);
         return;
       }
 
       toast.error('Publish Failed', {
-        description: error.response?.data?.detail || 'Failed to publish episode.',
+        description: errorResponse?.data?.detail || 'Failed to publish episode.',
       });
     },
   });
@@ -76,9 +77,10 @@ export function PublishButton({
       setShowUnpublishConfirm(false);
       onUnpublishSuccess?.();
     },
-    onError: (error: any) => {
+    onError: (error: Error) => {
+      const errorResponse = (error as any).response;
       toast.error('Unpublish Failed', {
-        description: error.response?.data?.detail || 'Failed to unpublish episode.',
+        description: errorResponse?.data?.detail || 'Failed to unpublish episode.',
       });
       setShowUnpublishConfirm(false);
     },
@@ -102,6 +104,12 @@ export function PublishButton({
 
   const isLoading = publishMutation.isPending || unpublishMutation.isPending;
   const isDisabled = disabled || episodeStatus !== 'completed' || isLoading;
+  const disabledReason =
+    episodeStatus !== 'completed'
+      ? 'Only available for completed episodes'
+      : disabled
+      ? 'Currently unavailable'
+      : undefined;
 
   return (
     <>
@@ -111,13 +119,14 @@ export function PublishButton({
         variant={isPublic ? 'outline' : 'default'}
         className={className}
         aria-label={isPublic ? 'Unpublish episode' : 'Publish episode'}
+        title={isDisabled ? disabledReason : undefined}
       >
         {isLoading ? (
-          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+          <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
         ) : isPublic ? (
-          <Lock className="mr-2 h-4 w-4" />
+          <Lock className="mr-2 h-4 w-4" aria-hidden="true" />
         ) : (
-          <Globe className="mr-2 h-4 w-4" />
+          <Globe className="mr-2 h-4 w-4" aria-hidden="true" />
         )}
         {isPublic ? 'Unpublish Episode' : 'Publish Episode'}
       </Button>

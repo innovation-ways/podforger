@@ -66,6 +66,7 @@ export function EpisodeDetailHeader({ episode }: EpisodeDetailHeaderProps) {
         {/* F025: Public/Private Indicator */}
         <PublicPrivateIndicator
           isPublic={(episode as any).isPublic || false}
+          publishedAt={(episode as any).publishedAt || null}
           variant="compact"
         />
       </div>
