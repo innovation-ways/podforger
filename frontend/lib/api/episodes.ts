@@ -181,3 +181,23 @@ export async function unpublishEpisode(episodeId: number): Promise<EpisodePublis
     method: 'POST',
   });
 }
+
+/**
+ * F026: Fetch public episodes for library browsing
+ * Returns paginated list of public episodes with filtering
+ */
+export async function fetchPublicEpisodes(params?: {
+  content_area?: string;
+  page?: number;
+  per_page?: number;
+}): Promise<import('@/lib/types/episode').PublicEpisodeListResponse> {
+  const queryParams = new URLSearchParams();
+  if (params?.content_area) queryParams.append('content_area', params.content_area);
+  if (params?.page) queryParams.append('page', params.page.toString());
+  if (params?.per_page) queryParams.append('per_page', params.per_page.toString());
+
+  const queryString = queryParams.toString();
+  const endpoint = `/episodes/public${queryString ? `?${queryString}` : ''}`;
+
+  return apiClient<import('@/lib/types/episode').PublicEpisodeListResponse>(endpoint);
+}
