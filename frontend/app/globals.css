@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=Sora:wght@300;400;500;600;700&display=swap');
 
 @custom-variant dark (&:is(.dark *));
 
@@ -115,6 +116,55 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
+
+  /* F026: Audio-First Editorial Design System */
+  /* Base Colors - Deep Charcoal Palette */
+  --color-bg-primary: #0a0a0f;
+  --color-bg-secondary: #141419;
+  --color-bg-tertiary: #1e1e28;
+  --color-bg-elevated: #28283a;
+
+  /* Text Colors - High Contrast */
+  --color-text-primary: #f8f8fc;
+  --color-text-secondary: #b8b8cc;
+  --color-text-tertiary: #888899;
+
+  /* Accent Colors - Audio Visualizer Inspired */
+  --color-accent-primary: #6366f1;
+  --color-accent-secondary: #8b5cf6;
+  --color-accent-tertiary: #ec4899;
+  --color-accent-success: #10b981;
+  --color-accent-warning: #f59e0b;
+
+  /* Waveform Colors - Gradient Overlays */
+  --color-wave-start: rgba(99, 102, 241, 0.6);
+  --color-wave-middle: rgba(139, 92, 246, 0.4);
+  --color-wave-end: rgba(236, 72, 153, 0.2);
+
+  /* Borders & Dividers */
+  --color-border-subtle: rgba(248, 248, 252, 0.08);
+  --color-border-medium: rgba(248, 248, 252, 0.12);
+  --color-border-strong: rgba(248, 248, 252, 0.16);
+
+  /* Typography */
+  --font-display: 'Cormorant Garamond', Georgia, serif;
+  --font-body: 'Sora', system-ui, sans-serif;
+
+  /* Font Sizes - Fluid Typography Scale */
+  --text-xs: clamp(0.75rem, 0.7rem + 0.25vw, 0.875rem);
+  --text-sm: clamp(0.875rem, 0.8rem + 0.375vw, 1rem);
+  --text-base: clamp(1rem, 0.925rem + 0.375vw, 1.125rem);
+  --text-lg: clamp(1.125rem, 1rem + 0.625vw, 1.375rem);
+  --text-xl: clamp(1.25rem, 1.1rem + 0.75vw, 1.625rem);
+  --text-2xl: clamp(1.5rem, 1.3rem + 1vw, 2rem);
+  --text-3xl: clamp(1.875rem, 1.6rem + 1.375vw, 2.5rem);
+  --text-4xl: clamp(2.25rem, 1.875rem + 1.875vw, 3.375rem);
+  --text-5xl: clamp(3rem, 2.5rem + 2.5vw, 4.5rem);
+
+  /* Transitions */
+  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-base: 250ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-slow: 350ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 @layer base {
@@ -172,5 +222,133 @@
       min-height: 44px;
       min-width: 44px;
     }
+  }
+
+  /* F026: Typography Classes - Audio-First Editorial */
+  .heading-display {
+    font-family: var(--font-display);
+    font-size: var(--text-5xl);
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.025em;
+    color: var(--color-text-primary);
+  }
+
+  .heading-hero {
+    font-family: var(--font-display);
+    font-size: var(--text-4xl);
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -0.025em;
+  }
+
+  .heading-section {
+    font-family: var(--font-display);
+    font-size: var(--text-3xl);
+    font-weight: 600;
+    line-height: 1.375;
+    letter-spacing: 0;
+  }
+
+  .heading-card {
+    font-family: var(--font-display);
+    font-size: var(--text-xl);
+    font-weight: 600;
+    line-height: 1.375;
+    letter-spacing: 0;
+  }
+
+  .body-large {
+    font-family: var(--font-body);
+    font-size: var(--text-lg);
+    font-weight: 400;
+    line-height: 1.625;
+  }
+
+  .body-base {
+    font-family: var(--font-body);
+    font-size: var(--text-base);
+    font-weight: 400;
+    line-height: 1.5;
+  }
+
+  .body-small {
+    font-family: var(--font-body);
+    font-size: var(--text-sm);
+    font-weight: 400;
+    line-height: 1.5;
+  }
+
+  .label {
+    font-family: var(--font-body);
+    font-size: var(--text-sm);
+    font-weight: 500;
+    line-height: 1.2;
+    letter-spacing: 0.025em;
+    text-transform: uppercase;
+  }
+
+  /* F026: Card Entrance Animations */
+  @keyframes cardEnter {
+    from {
+      opacity: 0;
+      transform: translateY(20px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .episode-card {
+    animation: cardEnter 0.5s ease-out;
+    animation-fill-mode: both;
+  }
+
+  /* Stagger animation delay for sequential cards */
+  .episode-card:nth-child(1) { animation-delay: 0ms; }
+  .episode-card:nth-child(2) { animation-delay: 100ms; }
+  .episode-card:nth-child(3) { animation-delay: 200ms; }
+  .episode-card:nth-child(4) { animation-delay: 300ms; }
+  .episode-card:nth-child(5) { animation-delay: 400ms; }
+  .episode-card:nth-child(6) { animation-delay: 500ms; }
+
+  /* Featured card gets extra attention */
+  .episode-card.featured {
+    animation-delay: 0ms !important;
+    animation-duration: 0.7s;
+  }
+
+  /* F026: Content Filter Styling */
+  .content-filter {
+    background: rgba(20, 20, 25, 0.7);
+    backdrop-filter: blur(20px);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: 1rem;
+    padding: 1.5rem;
+    box-shadow:
+      0 0 0 1px rgba(99, 102, 241, 0.05),
+      0 10px 15px -3px rgba(0, 0, 0, 0.5),
+      0 4px 6px -2px rgba(0, 0, 0, 0.4);
+  }
+
+  /* F026: Library Page Animations */
+  @keyframes fadeInUp {
+    from {
+      opacity: 0;
+      transform: translateY(30px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .library-header {
+    animation: fadeInUp 0.8s ease-out;
+  }
+
+  .library-grid {
+    animation: fadeInUp 0.8s ease-out 0.4s both;
   }
 }
