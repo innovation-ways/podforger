@@ -249,7 +249,7 @@ class TestTaskQueueRetryEndpoint:
         assert response.status_code == 200
         data = response.json()
         assert data["success"] is True
-        assert "new_task_id" in data
+        assert "newTaskId" in data
 
     async def test_retry_non_failed_task_fails(self, client_admin: AsyncClient, session: AsyncSession):
         """Should not allow retrying non-failed task."""
@@ -417,4 +417,4 @@ class TestScheduledTasksCRUDEndpoints:
         assert response.status_code == 200
         data = response.json()
         assert data["success"] is True
-        assert "queued_task_id" in data
+        assert "queuedTaskId" in data

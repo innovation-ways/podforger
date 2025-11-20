@@ -255,56 +255,62 @@ async def db_session(session):
 # Factory-Based Fixtures
 # ============================================================================
 
+@pytest.fixture(scope="session")
+def factory():
+    """Provide TestDataFactory instance for creating test data."""
+    return TestDataFactory()
+
+
 @pytest_asyncio.fixture
-async def user(session):
+async def user(session, factory):
     """Create a test user using factory."""
     return await factory.create_user(session)
 
 
 @pytest_asyncio.fixture
-async def podcast(session):
+async def podcast(session, factory):
     """Create a test podcast with user using factory."""
     return await factory.create_podcast(session)
 
 
 @pytest_asyncio.fixture
-async def episode(session):
+async def episode(session, factory):
     """Create a test episode with podcast+user using factory."""
     return await factory.create_episode(session)
 
 
 @pytest_asyncio.fixture
-async def caster(session):
+async def caster(session, factory):
     """Create a test caster with podcast+user using factory."""
     return await factory.create_caster(session)
 
 
 @pytest_asyncio.fixture
-async def segment(session):
+async def segment(session, factory):
     """Create a test segment with full chain using factory."""
     return await factory.create_segment(session)
 
 
 @pytest_asyncio.fixture
-async def rss_source(session):
+async def rss_source(session, factory):
     """Create a test RSS source using factory."""
     return await factory.create_rss_source(session)
 
 
 @pytest_asyncio.fixture
-async def rss_article(session):
+async def rss_article(session, factory):
     """Create a test RSS article with source using factory."""
     return await factory.create_rss_article(session)
 
 
 @pytest_asyncio.fixture
-async def topic(session):
+async def topic(session, factory):
     """Create a test topic with podcast+user using factory."""
     return await factory.create_topic(session)
 
 
 @pytest_asyncio.fixture
-async def complete_setup(session):
+async def complete_setup(session, factory):
     """Create complete podcast setup: user + podcast + episodes + casters."""
     return await factory.create_complete_podcast_setup(session)
 
