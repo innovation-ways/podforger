@@ -10,6 +10,15 @@ module.exports = {
   ],
   theme: {
     extend: {
+      fontFamily: {
+        display: ['var(--font-display)', 'Georgia', 'serif'],
+        body: ['var(--font-body)', 'system-ui', 'sans-serif'],
+      },
+      colors: {
+        'audio-primary': 'var(--color-accent-primary)',
+        'audio-secondary': 'var(--color-accent-secondary)',
+        'audio-tertiary': 'var(--color-accent-tertiary)',
+      },
       keyframes: {
         "accordion-down": {
           from: { height: "0" },

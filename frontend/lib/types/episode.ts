@@ -280,3 +280,66 @@ export function getSegmentTypeIcon(type: SegmentType): string {
 
   return iconMap[type] || '🎯';
 }
+
+// ========================================
+// F026: Public Library Types
+// ========================================
+
+/**
+ * Content area information
+ */
+export interface ContentAreaItem {
+  content_area_id: number;
+  name: string;
+  slug: string;
+}
+
+/**
+ * Podcast information for public library
+ */
+export interface PodcastInfo {
+  podcast_id: number;
+  title: string;
+  cover_image_url: string | null;
+  content_areas: ContentAreaItem[];
+}
+
+/**
+ * Creator (user) information
+ */
+export interface CreatorInfo {
+  user_id: number;
+  first_name: string;
+  last_name: string;
+  full_name: string;
+}
+
+/**
+ * Public episode item for library browsing
+ */
+export interface PublicEpisodeItem {
+  episode_id: number;
+  podcast_id: number;
+  episode_number: number;
+  title: string;
+  description: string | null;
+  status: string;
+  audio_file_path: string | null;
+  audio_duration_seconds: number | null;
+  published_date: string | null;
+  podcast: PodcastInfo;
+  creator: CreatorInfo;
+}
+
+/**
+ * Paginated response for public episodes list
+ */
+export interface PublicEpisodeListResponse {
+  items: PublicEpisodeItem[];
+  total: number;
+  page: number;
+  per_page: number;
+  pages: number;
+  has_next: boolean;
+  has_prev: boolean;
+}
