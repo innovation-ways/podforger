@@ -11,6 +11,7 @@ from app.auth import current_active_user
 from app.core.database import get_db
 from app.models.user import User
 from app.services.user_podcast_service import UserPodcastService
+from app.services.tier_service import TierService
 
 
 async def get_current_user(user: User = Depends(current_active_user)) -> User:
@@ -414,3 +415,26 @@ require_caster_viewer = require_caster_role("viewer")
 require_segment_owner = require_segment_role("owner")
 require_segment_editor = require_segment_role("editor")
 require_segment_viewer = require_segment_role("viewer")
+
+
+async def get_tier_service(db: AsyncSession = Depends(get_db)) -> TierService:
+    """
+    FastAPI dependency for TierService.
+
+    Provides TierService instance for tier determination and feature access checking.
+
+    Usage:
+        @router.post("/resource")
+        async def create_resource(
+            tier_service: TierService = Depends(get_tier_service),
+            user: User = Depends(get_current_user),
+        ):
+            has_access = await tier_service.check_feature_access(
+                user_id=user.user_id,
+                feature='can_publish_publicly'
+            )
+
+    Returns:
+        TierService: Configured tier service instance
+    """
+    return TierService(db)
