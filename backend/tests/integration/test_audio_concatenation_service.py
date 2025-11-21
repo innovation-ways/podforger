@@ -109,16 +109,33 @@ class TestAudioConcatenationService:
     @pytest.mark.asyncio
     async def test_concatenate_with_crossfades(self, service, mock_db, mock_storage, mock_segments):
         """Test concatenation with smooth crossfade transitions"""
+        # Setup mock Episode and Podcast
+        mock_episode = Mock(
+            episode_id=1,
+            podcast_id=1,
+            episode_number=1,
+            title="Test Episode",
+            status="pending",
+            audio_file_path=None,
+            audio_duration_seconds=None
+        )
+        mock_podcast = Mock(
+            podcast_id=1,
+            title="Test Podcast"
+        )
+
         # Setup mock database query
         mock_result = MagicMock()
         mock_result.scalars.return_value.all.return_value = mock_segments
         mock_db.execute = AsyncMock(return_value=mock_result)
-        mock_db.get = AsyncMock(return_value=Mock(
-            episode_id=1,
-            audio_file_path=None,
-            audio_duration_seconds=None,
-            public_url=None
-        ))
+
+        # Mock db.get to return different objects for Episode vs Podcast
+        def get_side_effect(model, id):
+            if model.__name__ == "Episode":
+                return mock_episode
+            elif model.__name__ == "Podcast":
+                return mock_podcast
+        mock_db.get = AsyncMock(side_effect=get_side_effect)
 
         with patch("subprocess.run") as mock_run:
             mock_run.return_value = Mock(returncode=0)
@@ -147,15 +164,32 @@ class TestAudioConcatenationService:
             )
         ]
 
+        # Setup mock Episode and Podcast
+        mock_episode = Mock(
+            episode_id=1,
+            podcast_id=1,
+            episode_number=1,
+            title="Test Episode",
+            status="pending",
+            audio_file_path=None,
+            audio_duration_seconds=None
+        )
+        mock_podcast = Mock(
+            podcast_id=1,
+            title="Test Podcast"
+        )
+
         mock_result = MagicMock()
         mock_result.scalars.return_value.all.return_value = single_segment
         mock_db.execute = AsyncMock(return_value=mock_result)
-        mock_db.get = AsyncMock(return_value=Mock(
-            episode_id=1,
-            audio_file_path=None,
-            audio_duration_seconds=None,
-            public_url=None
-        ))
+
+        # Mock db.get to return different objects for Episode vs Podcast
+        def get_side_effect(model, id):
+            if model.__name__ == "Episode":
+                return mock_episode
+            elif model.__name__ == "Podcast":
+                return mock_podcast
+        mock_db.get = AsyncMock(side_effect=get_side_effect)
 
         with patch("subprocess.run") as mock_run:
             mock_run.return_value = Mock(returncode=0)
@@ -235,27 +269,65 @@ class TestAudioConcatenationService:
     @pytest.mark.asyncio
     async def test_concatenation_missing_segments(self, service, mock_db, mock_storage):
         """Test error when no segments found"""
+        # Setup mock Episode and Podcast
+        mock_episode = Mock(
+            episode_id=1,
+            podcast_id=1,
+            episode_number=1,
+            title="Test Episode",
+            status="pending",
+            audio_file_path=None,
+            audio_duration_seconds=None
+        )
+        mock_podcast = Mock(
+            podcast_id=1,
+            title="Test Podcast"
+        )
+
         mock_result = MagicMock()
         mock_result.scalars.return_value.all.return_value = []
         mock_db.execute = AsyncMock(return_value=mock_result)
 
-        with pytest.raises(ConcatenationError, match="No segments found"):
+        # Mock db.get to return different objects for Episode vs Podcast
+        def get_side_effect(model, id):
+            if model.__name__ == "Episode":
+                return mock_episode
+            elif model.__name__ == "Podcast":
+                return mock_podcast
+        mock_db.get = AsyncMock(side_effect=get_side_effect)
+
+        with pytest.raises(ConcatenationError, match="No completed segments"):
             await service.concatenate_episode(episode_id=1)
 
     @pytest.mark.asyncio
     async def test_duration_calculation(self, service, mock_db, mock_storage, mock_segments):
         """Test total duration calculation is accurate"""
+        # Setup mock Episode and Podcast
+        mock_episode = Mock(
+            episode_id=1,
+            podcast_id=1,
+            episode_number=1,
+            title="Test Episode",
+            status="pending",
+            audio_file_path=None,
+            audio_duration_seconds=None
+        )
+        mock_podcast = Mock(
+            podcast_id=1,
+            title="Test Podcast"
+        )
+
         mock_result = MagicMock()
         mock_result.scalars.return_value.all.return_value = mock_segments
         mock_db.execute = AsyncMock(return_value=mock_result)
 
-        mock_episode = Mock(
-            episode_id=1,
-            audio_file_path=None,
-            audio_duration_seconds=None,
-            public_url=None
-        )
-        mock_db.get = AsyncMock(return_value=mock_episode)
+        # Mock db.get to return different objects for Episode vs Podcast
+        def get_side_effect(model, id):
+            if model.__name__ == "Episode":
+                return mock_episode
+            elif model.__name__ == "Podcast":
+                return mock_podcast
+        mock_db.get = AsyncMock(side_effect=get_side_effect)
 
         with patch("subprocess.run") as mock_run:
             mock_run.return_value = Mock(returncode=0)
@@ -283,15 +355,32 @@ class TestAudioConcatenationService:
                 storage_service=mock_storage
             )
 
+        # Setup mock Episode and Podcast
+        mock_episode = Mock(
+            episode_id=1,
+            podcast_id=1,
+            episode_number=1,
+            title="Test Episode",
+            status="pending",
+            audio_file_path=None,
+            audio_duration_seconds=None
+        )
+        mock_podcast = Mock(
+            podcast_id=1,
+            title="Test Podcast"
+        )
+
         mock_result = MagicMock()
         mock_result.scalars.return_value.all.return_value = mock_segments
         mock_db.execute = AsyncMock(return_value=mock_result)
-        mock_db.get = AsyncMock(return_value=Mock(
-            episode_id=1,
-            audio_file_path=None,
-            audio_duration_seconds=None,
-            public_url=None
-        ))
+
+        # Mock db.get to return different objects for Episode vs Podcast
+        def get_side_effect(model, id):
+            if model.__name__ == "Episode":
+                return mock_episode
+            elif model.__name__ == "Podcast":
+                return mock_podcast
+        mock_db.get = AsyncMock(side_effect=get_side_effect)
 
         with patch("subprocess.run") as mock_run:
             mock_run.return_value = Mock(returncode=0)
@@ -325,15 +414,32 @@ class TestAudioConcatenationService:
             )
         ]
 
+        # Setup mock Episode and Podcast
+        mock_episode = Mock(
+            episode_id=1,
+            podcast_id=1,
+            episode_number=1,
+            title="Test Episode",
+            status="pending",
+            audio_file_path=None,
+            audio_duration_seconds=None
+        )
+        mock_podcast = Mock(
+            podcast_id=1,
+            title="Test Podcast"
+        )
+
         mock_result = MagicMock()
         mock_result.scalars.return_value.all.return_value = segments_with_processed
         mock_db.execute = AsyncMock(return_value=mock_result)
-        mock_db.get = AsyncMock(return_value=Mock(
-            episode_id=1,
-            audio_file_path=None,
-            audio_duration_seconds=None,
-            public_url=None
-        ))
+
+        # Mock db.get to return different objects for Episode vs Podcast
+        def get_side_effect(model, id):
+            if model.__name__ == "Episode":
+                return mock_episode
+            elif model.__name__ == "Podcast":
+                return mock_podcast
+        mock_db.get = AsyncMock(side_effect=get_side_effect)
 
         with patch("subprocess.run") as mock_run:
             mock_run.return_value = Mock(returncode=0)
@@ -361,15 +467,32 @@ class TestAudioConcatenationService:
     @pytest.mark.asyncio
     async def test_ffmpeg_concatenation_failure(self, service, mock_db, mock_storage, mock_segments):
         """Test error handling when FFmpeg concatenation fails"""
+        # Setup mock Episode and Podcast
+        mock_episode = Mock(
+            episode_id=1,
+            podcast_id=1,
+            episode_number=1,
+            title="Test Episode",
+            status="pending",
+            audio_file_path=None,
+            audio_duration_seconds=None
+        )
+        mock_podcast = Mock(
+            podcast_id=1,
+            title="Test Podcast"
+        )
+
         mock_result = MagicMock()
         mock_result.scalars.return_value.all.return_value = mock_segments
         mock_db.execute = AsyncMock(return_value=mock_result)
-        mock_db.get = AsyncMock(return_value=Mock(
-            episode_id=1,
-            audio_file_path=None,
-            audio_duration_seconds=None,
-            public_url=None
-        ))
+
+        # Mock db.get to return different objects for Episode vs Podcast
+        def get_side_effect(model, id):
+            if model.__name__ == "Episode":
+                return mock_episode
+            elif model.__name__ == "Podcast":
+                return mock_podcast
+        mock_db.get = AsyncMock(side_effect=get_side_effect)
 
         with patch("subprocess.run") as mock_run:
             mock_run.side_effect = subprocess.CalledProcessError(
