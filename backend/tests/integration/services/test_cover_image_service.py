@@ -4,6 +4,7 @@ Unit tests for CoverImageService (DD-F004 Phase 2).
 Tests image validation, base64 encoding/decoding, and size limits.
 """
 import pytest
+import numpy as np
 from io import BytesIO
 from PIL import Image
 
@@ -45,8 +46,11 @@ class TestCoverImageService:
     @pytest.fixture
     def oversized_image_bytes(self):
         """Create image exceeding size limit"""
-        # Create 5MB+ image
-        img = Image.new('RGB', (5000, 5000), color='green')
+        # Create 5MB+ image with random noise (doesn't compress well)
+        # Random noise won't compress efficiently, guaranteeing >4MB size
+        random_data = np.random.randint(0, 256, (5000, 5000, 3), dtype=np.uint8)
+        img = Image.fromarray(random_data, 'RGB')
+
         buffer = BytesIO()
         img.save(buffer, format='JPEG', quality=95)
         return buffer.getvalue()
