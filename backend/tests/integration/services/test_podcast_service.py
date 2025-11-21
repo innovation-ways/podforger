@@ -883,7 +883,7 @@ class TestF058PublicationScheduleValidation:
         # Create 6 content areas
         areas = []
         for i in range(6):
-            area = ContentArea(area_name=f"Area {i}", area_description=f"Description {i}")
+            area = ContentArea(name=f"Area {i}", slug=f"area-{i}", description=f"Description {i}")
             session.add(area)
             areas.append(area)
         await session.commit()
@@ -893,5 +893,5 @@ class TestF058PublicationScheduleValidation:
         with pytest.raises(ValueError, match="Maximum.*content areas"):
             await service.update_podcast(
                 podcast_id=user_podcast.podcast_id,
-                content_area_ids=[area.area_id for area in areas]
+                content_area_ids=[area.content_area_id for area in areas]
             )
