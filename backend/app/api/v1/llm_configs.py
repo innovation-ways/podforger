@@ -27,6 +27,7 @@ router = APIRouter(prefix="/llm-configs", tags=["llm-configs"])
 @router.post(
     "",
     response_model=LLMConfigResponse,
+    response_model_by_alias=False,
     status_code=status.HTTP_201_CREATED,
     summary="Create LLM configuration",
     description="Create a new LLM configuration. Requires admin or podcast owner role.",
@@ -78,6 +79,7 @@ async def create_llm_config(
 @router.get(
     "/{llm_config_id}",
     response_model=LLMConfigResponse,
+    response_model_by_alias=False,
     summary="Get LLM configuration",
     description="Retrieve an LLM configuration by ID.",
 )
@@ -106,6 +108,7 @@ async def get_llm_config(
 @router.put(
     "/{llm_config_id}",
     response_model=LLMConfigResponse,
+    response_model_by_alias=False,
     summary="Update LLM configuration",
     description="Update an existing LLM configuration. Requires admin or podcast owner role.",
 )
@@ -182,6 +185,7 @@ async def delete_llm_config(
 @router.get(
     "",
     response_model=LLMConfigList,
+    response_model_by_alias=False,
     summary="List LLM configurations",
     description="List LLM configurations with pagination and filtering.",
 )
@@ -227,6 +231,7 @@ async def list_llm_configs(
 @router.get(
     "/by-context/{usage_context}",
     response_model=LLMConfigList,
+    response_model_by_alias=False,
     summary="Get configs by context",
     description="Get all LLM configurations for a usage context, ordered by priority.",
 )
@@ -258,6 +263,7 @@ async def get_configs_by_context(
 @router.get(
     "/default/{usage_context}",
     response_model=LLMConfigResponse,
+    response_model_by_alias=False,
     summary="Get default config for context",
     description="Get the default LLM configuration for a usage context.",
 )
