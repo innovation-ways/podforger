@@ -148,6 +148,36 @@ async def tier_configs(session: AsyncSession):
     await session.commit()
 
 
+@pytest.fixture
+async def pro_user_token(pro_user: User) -> str:
+    """Generate JWT token for pro user using FastAPI-Users JWT strategy."""
+    from app.auth.backend import get_jwt_strategy
+
+    jwt_strategy = get_jwt_strategy()
+    token = await jwt_strategy.write_token(pro_user)
+    return token
+
+
+@pytest.fixture
+async def free_user_token(free_user: User) -> str:
+    """Generate JWT token for free user using FastAPI-Users JWT strategy."""
+    from app.auth.backend import get_jwt_strategy
+
+    jwt_strategy = get_jwt_strategy()
+    token = await jwt_strategy.write_token(free_user)
+    return token
+
+
+@pytest.fixture
+async def admin_user_token(admin_user: User) -> str:
+    """Generate JWT token for admin user using FastAPI-Users JWT strategy."""
+    from app.auth.backend import get_jwt_strategy
+
+    jwt_strategy = get_jwt_strategy()
+    token = await jwt_strategy.write_token(admin_user)
+    return token
+
+
 class TestPublishEndpoint:
     """Test suite for POST /episodes/{id}/publish endpoint."""
 
@@ -193,6 +223,7 @@ class TestPublishEndpoint:
         client: AsyncClient,
         session: AsyncSession,
         free_user: User,
+        free_user_token: str,
         tier_configs
     ):
         """
@@ -220,13 +251,10 @@ class TestPublishEndpoint:
         session.add(episode)
         await session.commit()
 
-        # Get token for free_user (assuming fixture)
-        # For now, skip token and test logic
-
         # Act
         response = await client.post(
             f"/api/v1/episodes/{episode.episode_id}/publish",
-            headers={"Authorization": f"Bearer free_user_token"}  # Mock
+            headers={"Authorization": f"Bearer {free_user_token}"}
         )
 
         # Assert
