@@ -1,4 +1,4 @@
-.PHONY: help test test-unit test-integration test-integration-parallel test-parallel-clean test-report-parallel test-security test-coverage test-quick test-watch test-failed test-verbose clean clean-all dashboard install venv lint format type-check quality test-db-status test-db-verify test-db-migrate test-db-rebuild test-validate test-report
+.PHONY: help test test-unit test-integration test-integration-parallel test-parallel-clean test-report-parallel test-security test-coverage test-quick test-watch test-failed test-verbose test-integration-api test-integration-services test-integration-workers test-integration-tasks test-integration-auth test-integration-models test-integration-core test-integration-middleware test-integration-security test-integration-backend test-integration-web test-integration-data test-integration-api-quick test-integration-services-quick test-integration-workers-quick test-integration-auth-quick test-integration-quick test-unit-quick test-file test-file-quick test-integration-failed test-list test-reports-cleanup clean clean-all install venv lint format type-check quality test-db-status test-db-verify test-db-migrate test-db-rebuild test-validate test-report
 
 # Colors for output
 BLUE := \033[0;34m
@@ -7,7 +7,7 @@ YELLOW := \033[1;33m
 NC := \033[0m # No Color
 
 # Virtual environment (with fallback to system Python)
-VENV := backend/.venv
+VENV := .venv
 PYTHON := $(shell if [ -d "$(VENV)" ]; then echo "$(VENV)/bin/python"; else echo "python"; fi)
 PIP := $(shell if [ -d "$(VENV)" ]; then echo "$(VENV)/bin/pip"; else echo "pip"; fi)
 PYTEST := $(shell if [ -d "$(VENV)" ]; then echo "$(VENV)/bin/pytest"; else echo "python -m pytest"; fi)
@@ -33,10 +33,11 @@ help: ## Show this help message
 	@echo "  $(GREEN)make test-integration-parallel$(NC) Parallel tests (4 workers, ~2min) 🚀"
 	@echo "  $(GREEN)make test-quick$(NC)      Run without coverage (fastest)"
 	@echo ""
-	@echo "$(YELLOW)📊 Reports:$(NC)"
+	@echo "$(YELLOW)📊 Reports & Dashboards:$(NC)"
 	@echo "  $(GREEN)make test-report$(NC)     Show latest test results"
-	@echo "  $(GREEN)make test-report-parallel$(NC) Show parallel test results"
-	@echo "  $(GREEN)make dashboard$(NC)       Generate visual dashboard"
+	@echo "  $(GREEN)make test-list$(NC)       List all available test targets"
+	@echo "  $(GREEN)make test-reports-cleanup$(NC) Clean old reports (keep last 10)"
+	@echo "  $(GREEN)Note:$(NC) Dashboards auto-generated in tests/output/dashboards/"
 	@echo ""
 	@echo "$(YELLOW)🧹 Cleanup:$(NC)"
 	@echo "  $(GREEN)make clean$(NC)           Clean test artifacts"
@@ -94,11 +95,10 @@ test-performance: ## Run performance tests
 
 test-coverage: ## Run all tests with detailed coverage report + dashboard
 	@./test-runner.sh coverage
-	@$(PYTHON) test-dashboard.py
 	@echo ""
-	@echo "$(GREEN)✓ Coverage reports generated:$(NC)"
-	@echo "  📊 Dashboard: file://$(PWD)/tests/output/dashboards/test-dashboard.html"
-	@echo "  📈 Coverage:  file://$(PWD)/tests/output/coverage/htmlcov/index.html"
+	@echo "$(GREEN)✓ Coverage reports generated automatically:$(NC)"
+	@echo "  📊 Dashboard: Check tests/output/dashboards/ for timestamped HTML"
+	@echo "  📈 Coverage:  Check tests/output/coverage/ for timestamped reports"
 
 test-quick: ## Run tests without coverage (fastest)
 	@./test-runner.sh quick
@@ -111,6 +111,125 @@ test-failed: ## Re-run only previously failed tests
 
 test-verbose: ## Run tests with verbose output
 	@./test-runner.sh verbose
+
+# ========================================
+# MODULAR INTEGRATION TEST TARGETS
+# ========================================
+
+test-integration-api: ## Run API integration tests only (~2-3 min)
+	cd backend && $(PYTEST) tests/integration/api/ -v
+
+test-integration-services: ## Run service layer integration tests only (~3-4 min)
+	cd backend && $(PYTEST) tests/integration/services/ -v
+
+test-integration-workers: ## Run worker integration tests only (~1 min)
+	cd backend && $(PYTEST) tests/integration/workers/ -v
+
+test-integration-tasks: ## Run task integration tests only (~1 min)
+	cd backend && $(PYTEST) tests/integration/tasks/ -v
+
+test-integration-auth: ## Run auth integration tests only (~30 sec)
+	cd backend && $(PYTEST) tests/integration/auth/ -v
+
+test-integration-models: ## Run model integration tests only (~1-2 min)
+	cd backend && $(PYTEST) tests/integration/models/ -v
+
+test-integration-core: ## Run core integration tests only (~30 sec)
+	cd backend && $(PYTEST) tests/integration/core/ -v
+
+test-integration-middleware: ## Run middleware integration tests only (~10 sec)
+	cd backend && $(PYTEST) tests/integration/middleware/ -v
+
+test-integration-security: ## Run security integration tests only (~10 sec)
+	cd backend && $(PYTEST) tests/integration/security/ -v
+
+# Batch targets (multiple groups)
+test-integration-backend: ## Run backend logic tests (services+workers+tasks)
+	cd backend && $(PYTEST) tests/integration/services/ tests/integration/workers/ tests/integration/tasks/ -v
+
+test-integration-web: ## Run web layer tests (api+auth)
+	cd backend && $(PYTEST) tests/integration/api/ tests/integration/auth/ -v
+
+test-integration-data: ## Run data layer tests (models+core)
+	cd backend && $(PYTEST) tests/integration/models/ tests/integration/core/ -v
+
+# Quick variants (no coverage for fast iteration)
+test-integration-api-quick: ## Run API tests without coverage (~1-2 min)
+	cd backend && $(PYTEST) tests/integration/api/ -v --no-cov
+
+test-integration-services-quick: ## Run service tests without coverage (~2-3 min)
+	cd backend && $(PYTEST) tests/integration/services/ -v --no-cov
+
+test-integration-workers-quick: ## Run worker tests without coverage
+	cd backend && $(PYTEST) tests/integration/workers/ -v --no-cov
+
+test-integration-auth-quick: ## Run auth tests without coverage
+	cd backend && $(PYTEST) tests/integration/auth/ -v --no-cov
+
+test-integration-quick: ## Run all integration tests without coverage (~10 min)
+	cd backend && $(PYTEST) tests/integration/ -v --no-cov
+
+test-unit-quick: ## Run unit tests without coverage
+	cd backend && $(PYTEST) tests/unit/ -v --no-cov
+
+# Utility targets
+test-file: ## Run a single test file (usage: make test-file FILE=tests/path/to/test_file.py)
+	@if [ -z "$(FILE)" ]; then \
+		echo "$(YELLOW)Usage: make test-file FILE=tests/path/to/test_file.py$(NC)"; \
+		exit 1; \
+	fi
+	cd backend && $(PYTEST) $(FILE) -v
+
+test-file-quick: ## Run a single test file without coverage
+	@if [ -z "$(FILE)" ]; then \
+		echo "$(YELLOW)Usage: make test-file-quick FILE=tests/path/to/test_file.py$(NC)"; \
+		exit 1; \
+	fi
+	cd backend && $(PYTEST) $(FILE) -v --no-cov
+
+test-integration-failed: ## Re-run only failed integration tests
+	cd backend && $(PYTEST) tests/integration/ --lf -v
+
+test-list: ## List all available test targets
+	@echo "$(BLUE)╔════════════════════════════════════════════════════════════╗$(NC)"
+	@echo "$(BLUE)║              Available Test Targets                        ║$(NC)"
+	@echo "$(BLUE)╚════════════════════════════════════════════════════════════╝$(NC)"
+	@echo ""
+	@echo "$(YELLOW)Unit Tests:$(NC)"
+	@echo "  $(GREEN)make test-unit$(NC)                  All unit tests"
+	@echo "  $(GREEN)make test-unit-quick$(NC)            Without coverage"
+	@echo ""
+	@echo "$(YELLOW)Integration Tests - Individual:$(NC)"
+	@echo "  $(GREEN)make test-integration-api$(NC)       API tests (27 files, ~2-3 min)"
+	@echo "  $(GREEN)make test-integration-services$(NC)  Service tests (28 files, ~3-4 min)"
+	@echo "  $(GREEN)make test-integration-workers$(NC)   Worker tests (3 files, ~1 min)"
+	@echo "  $(GREEN)make test-integration-tasks$(NC)     Task tests (5 files, ~1 min)"
+	@echo "  $(GREEN)make test-integration-auth$(NC)      Auth tests (3 files, ~30 sec)"
+	@echo "  $(GREEN)make test-integration-models$(NC)    Model tests (9 files, ~1-2 min)"
+	@echo "  $(GREEN)make test-integration-core$(NC)      Core tests (3 files, ~30 sec)"
+	@echo ""
+	@echo "$(YELLOW)Integration Tests - Batch:$(NC)"
+	@echo "  $(GREEN)make test-integration-backend$(NC)   services+workers+tasks"
+	@echo "  $(GREEN)make test-integration-web$(NC)       api+auth"
+	@echo "  $(GREEN)make test-integration-data$(NC)      models+core"
+	@echo "  $(GREEN)make test-integration$(NC)           All integration tests (~14 min)"
+	@echo ""
+	@echo "$(YELLOW)Quick Variants (no coverage):$(NC)"
+	@echo "  $(GREEN)make test-integration-api-quick$(NC)"
+	@echo "  $(GREEN)make test-integration-services-quick$(NC)"
+	@echo "  $(GREEN)make test-integration-quick$(NC)"
+	@echo "  $(GREEN)make test-unit-quick$(NC)"
+	@echo ""
+	@echo "$(YELLOW)All Tests:$(NC)"
+	@echo "  $(GREEN)make test$(NC)                       unit + integration"
+	@echo "  $(GREEN)make test-quick$(NC)                 All without coverage"
+	@echo ""
+	@echo "$(YELLOW)Utilities:$(NC)"
+	@echo "  $(GREEN)make test-file FILE=path/to/test.py$(NC)"
+	@echo "  $(GREEN)make test-failed$(NC)                Re-run all failures"
+	@echo "  $(GREEN)make test-integration-failed$(NC)    Re-run integration failures"
+	@echo "  $(GREEN)make test-list$(NC)                  Show this menu"
+	@echo ""
 
 test-integration-parallel: ## Run integration tests in parallel (4 workers, ~5-10min)
 	@echo "$(BLUE)╔════════════════════════════════════════════════════════════╗$(NC)"
@@ -147,9 +266,8 @@ test-report-parallel: ## Show parallel test results
 		echo "$(YELLOW)No parallel test results found. Run 'make test-integration-parallel' first.$(NC)"; \
 	fi
 
-dashboard: ## Generate test dashboard from last run
-	@$(PYTHON) test-dashboard.py
-	@echo "$(GREEN)✓ Dashboard: file://$(PWD)/tests/output/dashboards/test-dashboard.html$(NC)"
+test-reports-cleanup: ## Clean old test reports (keep last 10 per scope)
+	@$(PYTHON) backend/scripts/cleanup_old_reports.py --keep 10
 
 clean: ## Clean test artifacts and coverage data
 	@./podtest clean
@@ -186,12 +304,11 @@ ci: clean ## Run full CI pipeline locally
 	@echo ""
 	@echo "$(YELLOW)4/4 Generating coverage report...$(NC)"
 	@./test-runner.sh coverage
-	@$(PYTHON) test-dashboard.py
 	@echo ""
 	@echo "$(GREEN)╔════════════════════════════════════════════════════════════╗$(NC)"
 	@echo "$(GREEN)║              ✓ CI Pipeline Complete                        ║$(NC)"
 	@echo "$(GREEN)╚════════════════════════════════════════════════════════════╝$(NC)"
-	@echo "$(BLUE)View results: file://$(PWD)/tests/output/dashboards/test-dashboard.html$(NC)"
+	@echo "$(BLUE)View results: tests/output/dashboards/ (timestamped HTML files)$(NC)"
 
 # Database management for tests (using podtest CLI)
 test-db-status: ## Show test database status

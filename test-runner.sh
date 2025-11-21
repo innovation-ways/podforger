@@ -30,7 +30,7 @@ COVERAGE_ENABLED=true
 cd "$(dirname "$0")"
 
 # Use virtual environment if it exists, otherwise fall back to system Python
-VENV_DIR="backend/.venv"
+VENV_DIR=".venv"
 if [ -d "$VENV_DIR" ]; then
     PYTEST="$VENV_DIR/bin/pytest"
     PYTEST_WATCH="$VENV_DIR/bin/pytest-watch"

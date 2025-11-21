@@ -70,6 +70,10 @@ import pytest
 import pytest_asyncio
 from pathlib import Path
 
+# CRITICAL: Add tests directory to path for infrastructure imports
+project_root = Path(__file__).parent.parent.parent.parent
+sys.path.insert(0, str(project_root / "tests"))
+
 # Get test database URL
 # Priority: DATABASE_URL env var > TEST_DATABASE_URL env var > default
 TEST_DATABASE_URL = os.getenv(

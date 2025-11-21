@@ -14,6 +14,9 @@ import pytest_asyncio
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 from sqlalchemy.pool import NullPool
 
+# Register universal reporting hooks plugin (timestamped reports + auto-dashboard generation)
+pytest_plugins = ["tests.conftest_reporting"]
+
 # Get test database URL
 # Priority: DATABASE_URL env var > TEST_DATABASE_URL env var > default
 TEST_DATABASE_URL = os.getenv(

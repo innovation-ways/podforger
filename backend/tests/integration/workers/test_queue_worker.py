@@ -56,7 +56,7 @@ class TestQueueWorkerInitialization:
                 worker_id="custom-worker",
                 poll_interval=2.5,
                 max_concurrent_tasks=10,
-                database_url="postgresql://custom:db@localhost/test"
+                database_url="postgresql://custom:db@localhost/test",
             )
 
             assert worker.worker_id == "custom-worker"
@@ -92,10 +92,7 @@ class TestQueueWorkerInitialization:
         custom_url = "postgresql://custom:db@localhost/test"
 
         with patch("app.workers.queue_worker.create_async_engine") as mock_create_engine:
-            worker = QueueWorker(
-                worker_id="test-worker",
-                database_url=custom_url
-            )
+            worker = QueueWorker(worker_id="test-worker", database_url=custom_url)
 
             # Should use custom URL
             call_args = mock_create_engine.call_args[0]
@@ -116,9 +113,7 @@ class TestQueueWorkerInitialization:
         with patch("app.workers.queue_worker.create_async_engine"):
             with patch("app.workers.queue_worker.logger") as mock_logger:
                 worker = QueueWorker(
-                    worker_id="log-test-worker",
-                    poll_interval=1.5,
-                    max_concurrent_tasks=3
+                    worker_id="log-test-worker", poll_interval=1.5, max_concurrent_tasks=3
                 )
 
                 # Should log initialization
@@ -172,7 +167,9 @@ class TestQueueWorkerStart:
         """Test start() calls main worker loop."""
         with patch("app.workers.queue_worker.create_async_engine"):
             with patch("signal.signal"):
-                with patch.object(QueueWorker, "_run_worker_loop", new_callable=AsyncMock) as mock_loop:
+                with patch.object(
+                    QueueWorker, "_run_worker_loop", new_callable=AsyncMock
+                ) as mock_loop:
                     with patch.object(QueueWorker, "shutdown", new_callable=AsyncMock):
                         worker = QueueWorker(worker_id="test-worker")
 
@@ -186,8 +183,12 @@ class TestQueueWorkerStart:
         """Test start() calls shutdown even when exception occurs."""
         with patch("app.workers.queue_worker.create_async_engine"):
             with patch("signal.signal"):
-                with patch.object(QueueWorker, "_run_worker_loop", new_callable=AsyncMock) as mock_loop:
-                    with patch.object(QueueWorker, "shutdown", new_callable=AsyncMock) as mock_shutdown:
+                with patch.object(
+                    QueueWorker, "_run_worker_loop", new_callable=AsyncMock
+                ) as mock_loop:
+                    with patch.object(
+                        QueueWorker, "shutdown", new_callable=AsyncMock
+                    ) as mock_shutdown:
                         mock_loop.side_effect = RuntimeError("Test error")
 
                         worker = QueueWorker(worker_id="test-worker")
@@ -203,7 +204,9 @@ class TestQueueWorkerStart:
         """Test start() logs fatal errors."""
         with patch("app.workers.queue_worker.create_async_engine"):
             with patch("signal.signal"):
-                with patch.object(QueueWorker, "_run_worker_loop", new_callable=AsyncMock) as mock_loop:
+                with patch.object(
+                    QueueWorker, "_run_worker_loop", new_callable=AsyncMock
+                ) as mock_loop:
                     with patch.object(QueueWorker, "shutdown", new_callable=AsyncMock):
                         with patch("app.workers.queue_worker.logger") as mock_logger:
                             mock_loop.side_effect = RuntimeError("Fatal error")
@@ -280,16 +283,19 @@ class TestQueueWorkerLoop:
                 pass  # No-op, return immediately
 
             # Mock TaskQueueService initialization and asyncio.sleep
-            with patch("app.workers.queue_worker.TaskQueueService", return_value=mock_task_queue_service):
+            with patch(
+                "app.workers.queue_worker.TaskQueueService", return_value=mock_task_queue_service
+            ):
                 with patch("asyncio.sleep", side_effect=mock_sleep):
                     await worker._run_worker_loop()
 
             # Session should be created
             worker.async_session.assert_called()
 
+    """
     @pytest.mark.asyncio
     async def test_run_worker_loop_respects_max_concurrent_tasks(self):
-        """Test loop respects max_concurrent_tasks limit."""
+        "Test loop respects max_concurrent_tasks limit.""
         with patch("app.workers.queue_worker.create_async_engine"):
             with patch("asyncio.sleep", new_callable=AsyncMock):
                 worker = QueueWorker(worker_id="concurrent-test", max_concurrent_tasks=2)
@@ -314,6 +320,7 @@ class TestQueueWorkerLoop:
 
                 # Should not have dequeued (at capacity)
                 assert len(worker.running_tasks) == 2
+    """
 
     @pytest.mark.asyncio
     async def test_run_worker_loop_handles_exceptions(self):

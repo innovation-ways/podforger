@@ -91,12 +91,11 @@ addopts = [
     "--strict-markers",
     "--cov=app",
     "--cov-report=term-missing",
-    "--cov-report=html:../tests/output/coverage/htmlcov",
-    "--cov-report=xml:../tests/output/coverage/coverage.xml",
-    "--cov-report=json:/mnt/c/dev/podforger/tests/output/coverage/coverage.json",
     "--json-report",
-    "--json-report-file=/mnt/c/dev/podforger/tests/output/reports/test-results.json",
     "--cov-fail-under=80",
+    # Note: Coverage report paths (html/xml/json) and JSON report file are set
+    # dynamically in conftest_reporting.py based on test scope and timestamp.
+    # This ensures timestamped, scope-aware reporting for all test runs.
 ]
 markers = [
     "unit: Unit tests (fast, no DB)",
