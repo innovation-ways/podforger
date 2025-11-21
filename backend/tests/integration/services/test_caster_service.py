@@ -11,46 +11,6 @@ from fastapi import UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
-@pytest.fixture
-async def db_session():
-    """Create mock database session."""
-    session = AsyncMock(spec=AsyncSession)
-    session.add = Mock()
-    session.commit = AsyncMock()
-    session.refresh = AsyncMock()
-    session.execute = AsyncMock()
-    return session
-
-
-@pytest.fixture
-def voice_service():
-    """Create mock voice file service."""
-    service = Mock()
-    service.upload_voice_file = AsyncMock(return_value="voices/test_caster_123.wav")
-    service.delete_voice_file = AsyncMock()
-    return service
-
-
-@pytest.fixture
-def caster_service(db_session, voice_service):
-    """Create CasterService instance."""
-    from app.services.caster_service import CasterService
-    return CasterService(db_session, voice_service)
-
-
-@pytest.fixture
-def valid_wav_file():
-    """Create valid WAV file upload."""
-    content = b"RIFF" + b"0" * 1000
-    file = UploadFile(
-        file=BytesIO(content),
-        filename="test.wav",
-    )
-    # Mock content_type property
-    type(file).content_type = property(lambda self: "audio/wav")
-    return file
-
-
 class TestCasterCreate:
     """Test caster creation."""
 
