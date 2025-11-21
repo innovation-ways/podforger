@@ -30,8 +30,8 @@ class TestPodcastCRUDWorkflow:
             json={
                 "title": "Test Podcast",
                 "description": "Test description",
-                "language_code": "en",
-                "target_duration_minutes": 20
+                "languageCode": "en",
+                "targetDurationMinutes": 20
             },
             headers={"Authorization": f"Bearer {user_token}"}
         )
@@ -54,7 +54,7 @@ class TestPodcastCRUDWorkflow:
         # 3. UPDATE
         update_response = await client.put(
             f"/api/v1/podcasts/{podcast_id}",
-            json={"title": "Updated Podcast", "target_duration_minutes": 30},
+            json={"title": "Updated Podcast", "targetDurationMinutes": 30},
             headers={"Authorization": f"Bearer {user_token}"}
         )
         assert update_response.status_code == 200
@@ -212,7 +212,7 @@ class TestPodcastValidation:
             "/api/v1/podcasts",
             json={
                 "title": "Podcast",
-                "language_code": "invalid"
+                "languageCode": "invalid"
             },
             headers={"Authorization": f"Bearer {user_token}"}
         )
@@ -230,7 +230,7 @@ class TestPodcastValidation:
             "/api/v1/podcasts",
             json={
                 "title": "Podcast",
-                "target_duration_minutes": 200
+                "targetDurationMinutes": 200
             },
             headers={"Authorization": f"Bearer {user_token}"}
         )
