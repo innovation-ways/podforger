@@ -5,9 +5,11 @@ Tests the LLM-based topic discovery, clustering, and deduplication logic.
 """
 
 import pytest
+import pytest_asyncio
 from datetime import datetime
 from unittest.mock import AsyncMock, Mock, patch
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
 
 from app.services.topic_discovery_service import TopicDiscoveryService
 from app.models.topic import Topic
@@ -15,7 +17,69 @@ from app.models.episode import Episode
 from app.models.podcast import Podcast
 from app.models.classification import RSSArticleClassification
 from app.models.llm import LLMConfiguration
+from app.models.llm_extended import PromptTemplate
 from tests.utils.factories import TestDataFactory
+
+
+# Module-level flag to track if template has been created
+_template_created = False
+
+
+# Fixture for ensuring prompt templates exist
+@pytest_asyncio.fixture(scope="function", autouse=True)
+async def ensure_prompt_templates(db_session: AsyncSession):
+    """
+    Ensure prompt templates are available for topic discovery tests.
+
+    This fixture checks if the 'topic_generation' template exists,
+    and creates it if missing. Required for all tests that use
+    TopicDiscoveryService which depends on prompt templates.
+
+    Uses function scope to match db_session scope, but only creates
+    template once via module-level flag.
+    """
+    global _template_created
+
+    if not _template_created:
+        # Check if topic_generation template exists
+        result = await db_session.execute(
+            select(PromptTemplate).where(PromptTemplate.template_name == "topic_generation")
+        )
+        existing_template = result.scalar_one_or_none()
+
+        if not existing_template:
+            # Create the topic_generation template
+            template = PromptTemplate(
+                template_name="topic_generation",
+                template_type="topic_generation",
+                description="Generate podcast topic from article cluster",
+                system_prompt=None,
+                user_prompt_template="""Based on the following news articles, generate a podcast topic.
+
+Articles:
+{articles_text}
+
+Generate a compelling topic with:
+1. A concise, engaging title (5-10 words)
+2. A brief description (1-2 sentences) explaining what this topic covers
+
+Respond in JSON format:
+{{
+    "title": "Topic Title Here",
+    "description": "Brief description here"
+}}""",
+                variables={"articles_text": "string"},
+                version=1,
+                is_active=1,
+            )
+            db_session.add(template)
+            await db_session.commit()
+            await db_session.refresh(template)
+            _template_created = True
+
+    yield
+
+    # No cleanup - templates should persist across tests
 
 
 class TestTopicDiscoveryService:
@@ -810,27 +874,27 @@ class TestTopicDiscoveryService:
             status="completed",
         )
 
-        # Keep LLMConfiguration as manual creation (no factory method)
-        llm_config = LLMConfiguration(
+        # Create a mock LLM config with unsupported provider
+        # We can't save this to DB due to check constraint, so we create it in memory
+        mock_llm_config = LLMConfiguration(
             llm_config_id=1,
             config_name="Unknown Config",
-            provider_name="unknown_provider",
+            provider_name="unknown_provider",  # This would fail DB constraint
             model_name="unknown-model",
             usage_context="topic_generation",
         )
-        db_session.add(llm_config)
-        await db_session.flush()
-        await db_session.commit()
 
-        # Should handle error and fallback
-        topics = await service.discover_topics(
-            podcast_id=sample_podcast.podcast_id,
-            articles=[(article, classification)],
-            target_count=1,
-        )
+        # Mock the llm_selector to return our unsupported config
+        with patch.object(service.llm_selector, "select_config", return_value=mock_llm_config):
+            # Should handle error when creating client and fallback to cluster-derived topics
+            topics = await service.discover_topics(
+                podcast_id=sample_podcast.podcast_id,
+                articles=[(article, classification)],
+                target_count=1,
+            )
 
-        # Should fallback to cluster-derived topics
-        assert len(topics) > 0
+            # Should fallback to cluster-derived topics
+            assert len(topics) > 0
 
     @pytest.mark.asyncio
     async def test_invalid_json_response_from_llm(
