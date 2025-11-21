@@ -285,14 +285,14 @@ class TestAdminPodcastsDataIntegrity:
         test_podcast = next((p for p in podcasts if p["title"] == "Complete Podcast"), None)
         assert test_podcast is not None
 
-        # Required fields (check for snake_case as per current schema)
-        assert "podcast_id" in test_podcast
+        # Required fields (check for camelCase as per API response format)
+        assert "podcastId" in test_podcast
         assert "title" in test_podcast
         assert "description" in test_podcast
-        assert "language_code" in test_podcast
-        assert "target_duration_minutes" in test_podcast
-        assert "is_active" in test_podcast
-        assert "created_date" in test_podcast
+        assert "languageCode" in test_podcast
+        assert "targetDurationMinutes" in test_podcast
+        assert "isActive" in test_podcast
+        assert "createdDate" in test_podcast
 
     @pytest.mark.asyncio
     async def test_get_podcast_by_id_returns_complete_data(
@@ -332,7 +332,7 @@ class TestAdminPodcastsDataIntegrity:
         assert data["targetDurationMinutes"] == 25
         assert data["topicFocus"] == "science"
         assert data["isActive"] is True
-        assert "created_date" in data
+        assert "createdDate" in data
 
     @pytest.mark.asyncio
     async def test_get_podcast_not_found(
