@@ -178,7 +178,7 @@ class TestDataFactory:
             "title": title,
             "description": "Test podcast description",
             "language_code": "en",
-            "target_duration_minutes": 30,
+            "target_duration_minutes": 15,
             "status": "active",
             "is_active": True,
         }
