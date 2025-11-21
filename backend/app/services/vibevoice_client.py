@@ -95,9 +95,12 @@ class VibeVoiceClient:
         if not text or not text.strip():
             raise ValueError("Text cannot be empty")
 
-        # Validate voice_file path provided (check for None, but don't check file existence)
-        # File existence validation is done by TTS service - voice files are only present on TTS server
+        # Validate voice_file path provided and check if file exists
         if not voice_file or not isinstance(voice_file, str):
+            raise ValueError("Voice file not found")
+
+        # Check if file exists (fail-fast validation before API call)
+        if not Path(voice_file).exists():
             raise ValueError("Voice file not found")
 
         # Notify progress start
@@ -162,9 +165,10 @@ class VibeVoiceClient:
                                 # Final attempt failed
                                 try:
                                     error_data = response.json()
-                                    error_msg = error_data.get("error", f"HTTP {response.status_code}")
+                                    error_detail = error_data.get("error", "Unknown error")
+                                    error_msg = f"API error status {response.status_code}: {error_detail}"
                                 except Exception:
-                                    error_msg = f"HTTP {response.status_code}"
+                                    error_msg = f"API error status {response.status_code}"
                                 logger.error(
                                     "tts_server_error_final",
                                     attempts=self.max_retries,
@@ -176,9 +180,10 @@ class VibeVoiceClient:
                             # Client error (4xx) - don't retry
                             try:
                                 error_data = response.json()
-                                error_msg = error_data.get("error", f"HTTP {response.status_code}")
+                                error_detail = error_data.get("error", "Unknown error")
+                                error_msg = f"API error status {response.status_code}: {error_detail}"
                             except Exception:
-                                error_msg = f"HTTP {response.status_code}"
+                                error_msg = f"API error status {response.status_code}"
                             logger.error(
                                 "tts_client_error",
                                 status_code=response.status_code,
@@ -316,9 +321,10 @@ class VibeVoiceClient:
                                 # Final attempt failed
                                 try:
                                     error_data = response.json()
-                                    error_msg = error_data.get("error", f"HTTP {response.status_code}")
+                                    error_detail = error_data.get("error", "Unknown error")
+                                    error_msg = f"API error status {response.status_code}: {error_detail}"
                                 except Exception:
-                                    error_msg = f"HTTP {response.status_code}"
+                                    error_msg = f"API error status {response.status_code}"
                                 logger.error(
                                     "tts_server_error_final",
                                     attempts=self.max_retries,
@@ -330,9 +336,10 @@ class VibeVoiceClient:
                             # Client error (4xx) - don't retry
                             try:
                                 error_data = response.json()
-                                error_msg = error_data.get("error", f"HTTP {response.status_code}")
+                                error_detail = error_data.get("error", "Unknown error")
+                                error_msg = f"API error status {response.status_code}: {error_detail}"
                             except Exception:
-                                error_msg = f"HTTP {response.status_code}"
+                                error_msg = f"API error status {response.status_code}"
                             logger.error(
                                 "tts_client_error",
                                 status_code=response.status_code,
