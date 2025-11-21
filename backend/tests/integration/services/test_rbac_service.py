@@ -285,10 +285,10 @@ class TestCanManagePodcast:
         mock_podcast.user_id = 1
 
         # Configure execute to return different results
-        mock_result1 = AsyncMock()
+        mock_result1 = Mock()  # scalar_one_or_none is NOT async
         mock_result1.scalar_one_or_none.return_value = mock_user
 
-        mock_result2 = AsyncMock()
+        mock_result2 = Mock()  # scalar_one_or_none is NOT async
         mock_result2.scalar_one_or_none.return_value = mock_podcast
 
         session.execute.side_effect = [mock_result1, mock_result2]
@@ -311,10 +311,10 @@ class TestCanManagePodcast:
         mock_user.is_superuser = False
 
         # Second call: check podcast ownership (no - podcast not found or different owner)
-        mock_result1 = AsyncMock()
+        mock_result1 = Mock()  # scalar_one_or_none is NOT async
         mock_result1.scalar_one_or_none.return_value = mock_user
 
-        mock_result2 = AsyncMock()
+        mock_result2 = Mock()  # scalar_one_or_none is NOT async
         mock_result2.scalar_one_or_none.return_value = None  # No podcast found for this user
 
         session.execute.side_effect = [mock_result1, mock_result2]
@@ -336,10 +336,10 @@ class TestCanManagePodcast:
         mock_user.role = "user"
         mock_user.is_superuser = False
 
-        mock_result1 = AsyncMock()
+        mock_result1 = Mock()  # scalar_one_or_none is NOT async
         mock_result1.scalar_one_or_none.return_value = mock_user
 
-        mock_result2 = AsyncMock()
+        mock_result2 = Mock()  # scalar_one_or_none is NOT async
         mock_result2.scalar_one_or_none.return_value = None
 
         session.execute.side_effect = [mock_result1, mock_result2]
@@ -458,10 +458,10 @@ class TestRBACServiceIntegration:
         regular_user.is_superuser = False
 
         # Configure execute to return different users
-        mock_result1 = AsyncMock()
+        mock_result1 = Mock()  # scalar_one_or_none is NOT async
         mock_result1.scalar_one_or_none.return_value = admin_user
 
-        mock_result2 = AsyncMock()
+        mock_result2 = Mock()  # scalar_one_or_none is NOT async
         mock_result2.scalar_one_or_none.return_value = regular_user
 
         session.execute.side_effect = [mock_result1, mock_result2]
