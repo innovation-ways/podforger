@@ -24,7 +24,7 @@ from tests.utils.factories import TestDataFactory
 
 
 @pytest_asyncio.fixture
-async def sample_user(session):
+async def sample_user(session, factory):
     """Sample user for testing."""
     user = await factory.create_user(
         session,
@@ -44,7 +44,7 @@ async def sample_user(session):
 
 
 @pytest_asyncio.fixture
-async def sample_user_with_avatar(session):
+async def sample_user_with_avatar(session, factory):
     """Sample user with avatar for testing."""
     user = await factory.create_user(
         session,
