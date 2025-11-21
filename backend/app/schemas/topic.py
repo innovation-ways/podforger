@@ -2,7 +2,7 @@
 Topic Pydantic schemas for API request/response validation.
 """
 
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, Field, ConfigDict, AliasChoices
 from typing import Optional
 from datetime import datetime, date
 
@@ -62,9 +62,19 @@ class TopicResponse(BaseModel):
     topic_id: int = Field(..., alias="topicId", description="Unique topic identifier")
     podcast_id: int = Field(..., alias="podcastId", description="Parent podcast ID")
 
-    # Basic Info - Keep existing aliases (they work with populate_by_name)
-    title: str = Field(..., description="Topic title", alias="topic_title")
-    description: Optional[str] = Field(None, alias="topic_description", description="Topic description")
+    # Basic Info - Separate validation (from ORM) and serialization (to API) aliases
+    title: str = Field(
+        ...,
+        validation_alias=AliasChoices("title", "topic_title"),
+        serialization_alias="topicTitle",
+        description="Topic title"
+    )
+    description: Optional[str] = Field(
+        None,
+        validation_alias=AliasChoices("description", "topic_description"),
+        serialization_alias="topicDescription",
+        description="Topic description"
+    )
 
     # Metadata - Add camelCase aliases
     topic_source: str = Field(
@@ -110,8 +120,8 @@ class TopicResponse(BaseModel):
             "example": {
                 "topicId": 456,              # ✅ camelCase in examples
                 "podcastId": 123,            # ✅ camelCase
-                "title": "AI in Healthcare",
-                "description": "Recent breakthroughs in medical AI",
+                "topicTitle": "AI in Healthcare",  # ✅ camelCase (fixed)
+                "topicDescription": "Recent breakthroughs in medical AI",  # ✅ camelCase (fixed)
                 "topicSource": "manual",     # ✅ camelCase
                 "isUsed": False,             # ✅ camelCase
                 "usedInEpisodeId": None,     # ✅ camelCase
