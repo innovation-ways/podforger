@@ -6,6 +6,7 @@ NO AUTHENTICATION REQUIRED - all endpoints are public.
 """
 
 import structlog
+from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -20,7 +21,7 @@ from app.services.public_podcast_service import PublicPodcastService
 
 logger = structlog.get_logger()
 
-router = APIRouter(prefix="/api/v1/public/podcasts", tags=["public"])
+router = APIRouter(prefix="/api/v1/podcasts/public", tags=["public"])
 
 
 @router.get(
@@ -51,8 +52,8 @@ async def list_public_podcasts(
     search: str | None = Query(None, max_length=200, description="Search term for title/description"),
     language: str | None = Query(None, pattern="^[a-z]{2}$", description="ISO 639-1 language code filter"),
     topic: str | None = Query(None, max_length=100, description="Topic keyword filter"),
-    order_by: str = Query("created_at", description="Sort field: created_at, title, episode_count"),
-    order_direction: str = Query("desc", description="Sort direction: asc or desc"),
+    order_by: Literal["created_at", "title", "episode_count"] = Query("created_at", description="Sort field: created_at, title, episode_count"),
+    order_direction: Literal["asc", "desc"] = Query("desc", description="Sort direction: asc or desc"),
     limit: int = Query(20, ge=1, le=100, description="Page size (1-100)"),
     offset: int = Query(0, ge=0, description="Pagination offset"),
     session: AsyncSession = Depends(get_db),

@@ -6,11 +6,14 @@ This is the main application file that initializes FastAPI and configures middle
 
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.exc import IntegrityError
 
 from app.core.config import settings
 from app.middleware.request_tracing import RequestTracingMiddleware
+from app.middleware.cors_middleware import CustomCORSMiddleware
 from app.api.routes import auth, users
+from app.api import admin
+from app.api.error_handlers import duplicate_email_handler
 from app.api.v1 import audio, rss_sources, casters, llm_configs, podcasts, articles, episodes, topics, podcast_schedules, admin_schedules, public_podcasts, user_podcasts, caster_references, user_profile, content_areas, podcasts_f004, podcast_wizard, podcasts_f058, webhooks, billing, tiers
 from app.api.v1.admin import rss_sources as admin_rss, casters as admin_casters, llm_configs as admin_llm, users as admin_users, podcasts as admin_podcasts, episodes as admin_episodes, launch_processes, analytics as admin_analytics, dashboard as admin_dashboard, task_queue, audit_security, tiers as admin_tiers
 
@@ -59,14 +62,19 @@ app = FastAPI(
 # Configure request tracing middleware (must be added before CORS)
 app.add_middleware(RequestTracingMiddleware)
 
-# Configure CORS
+# Configure CORS using custom middleware
+# This middleware returns 200 for all OPTIONS requests but only includes
+# allow-origin header for authorized origins (more permissive than standard)
 app.add_middleware(
-    CORSMiddleware,
+    CustomCORSMiddleware,
     allow_origins=settings.cors_origins_list,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Register exception handlers
+app.add_exception_handler(IntegrityError, duplicate_email_handler)
 
 # Include routers
 app.include_router(auth.router)  # Auth uses /auth prefix (no /api/v1)
@@ -80,6 +88,12 @@ app.include_router(llm_configs.router, prefix="/api/v1")
 # podcast_wizard has static routes (/content-areas, /casters/references)
 # podcasts has dynamic route (/{podcast_id}) which would match first if included before wizard
 app.include_router(podcast_wizard.router, prefix="/api/v1")  # Wizard routes (static paths)
+
+# IMPORTANT: public_podcasts must come BEFORE podcasts for same reason
+# public_podcasts has static route (/podcasts/public)
+# podcasts has dynamic route (/podcasts/{podcast_id}) which would catch "public" as podcast_id
+app.include_router(public_podcasts.router)  # Public podcast discovery (no auth required)
+
 app.include_router(podcasts.router)  # Legacy podcast routes (dynamic /{podcast_id})
 
 app.include_router(podcast_schedules.router)
@@ -87,7 +101,6 @@ app.include_router(admin_schedules.router)
 app.include_router(articles.router)
 app.include_router(episodes.router, prefix="/api/v1")
 app.include_router(topics.router)
-app.include_router(public_podcasts.router)
 app.include_router(user_podcasts.router)
 app.include_router(user_podcasts.dashboard_router)
 app.include_router(caster_references.router)
@@ -100,6 +113,9 @@ app.include_router(podcasts_f058.router)  # F058: Enhanced Podcast View API (rou
 app.include_router(webhooks.router)  # Webhook endpoints for external integrations
 app.include_router(billing.router, prefix="/api/v1")  # F047: Billing and subscription endpoints
 app.include_router(tiers.router, prefix="/api/v1")  # F048: Tier comparison and user tier info
+
+# Simple admin routers (for authorization testing)
+app.include_router(admin.router)  # Simple admin endpoints at /admin prefix
 
 # Admin interface routers (React-Admin)
 app.include_router(admin_dashboard.router, prefix="/api/v1")  # DD-F005 Admin Dashboard

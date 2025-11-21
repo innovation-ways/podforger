@@ -7,6 +7,7 @@ Authenticated user podcast operations including privacy, collaborators, and stat
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.exc import IntegrityError
 
 from app.api.dependencies import get_current_user
 from app.core.database import get_db
@@ -160,6 +161,12 @@ async def add_collaborator(
         collabs = await service.list_collaborators(current_user.user_id, podcast_id)
         collab_data = next(c for c in collabs if c["user_id"] == collab.user_id)
         return Collaborator.model_validate(collab_data)
+    except IntegrityError as e:
+        await session.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Collaborator already exists for this podcast"
+        )
     except ValueError as e:
         if "owner permission" in str(e):
             raise HTTPException(status_code=403, detail=str(e))

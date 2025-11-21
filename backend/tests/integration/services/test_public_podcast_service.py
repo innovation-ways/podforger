@@ -122,8 +122,35 @@ class TestPublicPodcastDiscovery:
 class TestPublicPodcastSearch:
     """Test public podcast search and filtering functionality."""
 
+    @pytest_asyncio.fixture
+    async def search_test_podcasts(self, session: AsyncSession):
+        """Create test podcasts for search functionality."""
+        factory = TestDataFactory()
+
+        # Create podcasts with "Tech News" in title/description
+        tech_podcasts = []
+        for i in range(2):
+            podcast = await factory.create_podcast(
+                session,
+                title=f"Tech News Daily {i+1}",
+                description="Daily technology news and updates",
+                is_public=True
+            )
+            tech_podcasts.append(podcast)
+
+        # Create a podcast with "Tech News" in description only
+        podcast = await factory.create_podcast(
+            session,
+            title="Innovation Weekly",
+            description="All about Tech News and innovation",
+            is_public=True
+        )
+        tech_podcasts.append(podcast)
+
+        return tech_podcasts
+
     @pytest.mark.asyncio
-    async def test_search_podcasts_by_title(self, session: AsyncSession):
+    async def test_search_podcasts_by_title(self, session: AsyncSession, search_test_podcasts):
         """Test searching public podcasts by title keyword."""
         from app.services.public_podcast_service import PublicPodcastService
 
@@ -190,8 +217,25 @@ class TestPublicPodcastSearch:
 class TestPublicPodcastPagination:
     """Test pagination and ordering of public podcast results."""
 
+    @pytest_asyncio.fixture
+    async def pagination_test_podcasts(self, session: AsyncSession):
+        """Create test podcasts for pagination testing."""
+        factory = TestDataFactory()
+
+        # Create 5 public podcasts for pagination testing
+        podcasts = []
+        for i in range(5):
+            podcast = await factory.create_podcast(
+                session,
+                title=f"Pagination Test Podcast {i+1}",
+                is_public=True
+            )
+            podcasts.append(podcast)
+
+        return podcasts
+
     @pytest.mark.asyncio
-    async def test_pagination_with_limit_and_offset(self, session: AsyncSession):
+    async def test_pagination_with_limit_and_offset(self, session: AsyncSession, pagination_test_podcasts):
         """Test pagination works correctly with limit and offset."""
         from app.services.public_podcast_service import PublicPodcastService
 

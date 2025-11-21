@@ -45,6 +45,17 @@ class TestUserPodcastListing:
         """Test pagination for user podcast listing."""
         from app.services.user_podcast_service import UserPodcastService
 
+        # Create 5 podcasts for pagination testing
+        factory = TestDataFactory()
+        for i in range(5):
+            await factory.create_podcast(
+                session,
+                user=test_user,
+                title=f"Pagination Podcast {i+1}",
+                description=f"Podcast {i+1} for pagination",
+                is_active=True
+            )
+
         service = UserPodcastService(session)
 
         # Get first page
@@ -65,15 +76,29 @@ class TestUserPodcastListing:
         """Test getting single podcast with ownership check."""
         from app.services.user_podcast_service import UserPodcastService
 
+        # Create a podcast for the test user
+        factory = TestDataFactory()
+        created_podcast = await factory.create_podcast(
+            session,
+            user=test_user,
+            title="Test Podcast",
+            description="Test podcast description",
+            is_active=True
+        )
+
         service = UserPodcastService(session)
 
-        # User owns podcast 1
-        podcast = await service.get_user_podcast(user_id=test_user.user_id, podcast_id=1)
+        # User owns the podcast
+        podcast = await service.get_user_podcast(
+            user_id=test_user.user_id,
+            podcast_id=created_podcast.podcast_id
+        )
 
         assert podcast is not None
-        assert podcast["podcast_id"] == 1
+        assert podcast["podcast_id"] == created_podcast.podcast_id
         assert "title" in podcast
         assert "user_role" in podcast
+        assert podcast["user_role"] == "owner"
 
     @pytest.mark.asyncio
     async def test_get_user_podcast_access_denied(self, session: AsyncSession, test_user):
@@ -96,11 +121,23 @@ class TestPodcastPrivacy:
         """Test setting podcast to public."""
         from app.services.user_podcast_service import UserPodcastService
 
+        # Create a podcast for the test user
+        factory = TestDataFactory()
+        created_podcast = await factory.create_podcast(
+            session,
+            user=test_user,
+            title="Privacy Test Podcast",
+            is_active=True,
+            is_public=False  # Start as private
+        )
+
         service = UserPodcastService(session)
 
         # Owner makes podcast public
         result = await service.set_podcast_privacy(
-            user_id=test_user.user_id, podcast_id=1, is_public=True
+            user_id=test_user.user_id,
+            podcast_id=created_podcast.podcast_id,
+            is_public=True
         )
 
         assert result["is_public"] is True
@@ -110,10 +147,22 @@ class TestPodcastPrivacy:
         """Test setting podcast to private."""
         from app.services.user_podcast_service import UserPodcastService
 
+        # Create a podcast for the test user
+        factory = TestDataFactory()
+        created_podcast = await factory.create_podcast(
+            session,
+            user=test_user,
+            title="Public Podcast",
+            is_active=True,
+            is_public=True  # Start as public
+        )
+
         service = UserPodcastService(session)
 
         result = await service.set_podcast_privacy(
-            user_id=test_user.user_id, podcast_id=1, is_public=False
+            user_id=test_user.user_id,
+            podcast_id=created_podcast.podcast_id,
+            is_public=False
         )
 
         assert result["is_public"] is False
@@ -140,18 +189,33 @@ class TestCollaboratorManagement:
         """Test adding collaborator to podcast."""
         from app.services.user_podcast_service import UserPodcastService
 
+        # Create a podcast owned by test_user
+        factory = TestDataFactory()
+        created_podcast = await factory.create_podcast(
+            session,
+            user=test_user,
+            title="Collaboration Test Podcast",
+            is_active=True
+        )
+
+        # Create another user to add as collaborator
+        collaborator = await factory.create_user(
+            session,
+            email="collaborator@example.com"
+        )
+
         service = UserPodcastService(session)
 
         # Owner adds editor
         result = await service.add_collaborator(
             owner_user_id=test_user.user_id,
-            podcast_id=1,
-            collaborator_user_id=2,
+            podcast_id=created_podcast.podcast_id,
+            collaborator_user_id=collaborator.user_id,
             role="editor"
         )
 
-        assert result["user_id"] == 2
-        assert result["podcast_id"] == 1
+        assert result["user_id"] == collaborator.user_id
+        assert result["podcast_id"] == created_podcast.podcast_id
         assert result["role"] == "editor"
 
     @pytest.mark.asyncio
@@ -174,13 +238,36 @@ class TestCollaboratorManagement:
         """Test removing collaborator from podcast."""
         from app.services.user_podcast_service import UserPodcastService
 
+        # Create a podcast owned by test_user
+        factory = TestDataFactory()
+        created_podcast = await factory.create_podcast(
+            session,
+            user=test_user,
+            title="Remove Collaborator Test",
+            is_active=True
+        )
+
+        # Create another user as collaborator
+        collaborator = await factory.create_user(
+            session,
+            email="to_remove@example.com"
+        )
+
         service = UserPodcastService(session)
+
+        # First add the collaborator
+        await service.add_collaborator(
+            owner_user_id=test_user.user_id,
+            podcast_id=created_podcast.podcast_id,
+            collaborator_user_id=collaborator.user_id,
+            role="editor"
+        )
 
         # Owner removes editor
         result = await service.remove_collaborator(
             owner_user_id=test_user.user_id,
-            podcast_id=1,
-            collaborator_user_id=2
+            podcast_id=created_podcast.podcast_id,
+            collaborator_user_id=collaborator.user_id
         )
 
         assert result is True
@@ -190,29 +277,87 @@ class TestCollaboratorManagement:
         """Test listing all collaborators for a podcast."""
         from app.services.user_podcast_service import UserPodcastService
 
+        # Create a podcast owned by test_user
+        factory = TestDataFactory()
+        created_podcast = await factory.create_podcast(
+            session,
+            user=test_user,
+            title="List Collaborators Test",
+            is_active=True
+        )
+
+        # Create additional users as collaborators
+        editor1 = await factory.create_user(session, email="editor1@example.com")
+        editor2 = await factory.create_user(session, email="editor2@example.com")
+        viewer = await factory.create_user(session, email="viewer@example.com")
+
         service = UserPodcastService(session)
+
+        # Add collaborators: 2 editors, 1 viewer (plus test_user as owner = 4 total)
+        await service.add_collaborator(
+            owner_user_id=test_user.user_id,
+            podcast_id=created_podcast.podcast_id,
+            collaborator_user_id=editor1.user_id,
+            role="editor"
+        )
+        await service.add_collaborator(
+            owner_user_id=test_user.user_id,
+            podcast_id=created_podcast.podcast_id,
+            collaborator_user_id=editor2.user_id,
+            role="editor"
+        )
+        await service.add_collaborator(
+            owner_user_id=test_user.user_id,
+            podcast_id=created_podcast.podcast_id,
+            collaborator_user_id=viewer.user_id,
+            role="viewer"
+        )
 
         # Podcast has 1 owner, 2 editors, 1 viewer
         collaborators = await service.list_collaborators(
-            user_id=test_user.user_id, podcast_id=1
+            user_id=test_user.user_id,
+            podcast_id=created_podcast.podcast_id
         )
 
         assert len(collaborators) == 4
         owner = next(c for c in collaborators if c["role"] == "owner")
-        assert owner["user_id"] == 1
+        assert owner["user_id"] == test_user.user_id
 
     @pytest.mark.asyncio
     async def test_update_collaborator_role(self, session: AsyncSession, test_user):
         """Test updating collaborator role."""
         from app.services.user_podcast_service import UserPodcastService
 
+        # Create a podcast owned by test_user
+        factory = TestDataFactory()
+        created_podcast = await factory.create_podcast(
+            session,
+            user=test_user,
+            title="Update Role Test",
+            is_active=True
+        )
+
+        # Create another user as collaborator
+        collaborator = await factory.create_user(
+            session,
+            email="role_update@example.com"
+        )
+
         service = UserPodcastService(session)
+
+        # First add the collaborator as editor
+        await service.add_collaborator(
+            owner_user_id=test_user.user_id,
+            podcast_id=created_podcast.podcast_id,
+            collaborator_user_id=collaborator.user_id,
+            role="editor"
+        )
 
         # Owner upgrades editor to owner
         result = await service.update_collaborator_role(
             owner_user_id=test_user.user_id,
-            podcast_id=1,
-            collaborator_user_id=2,
+            podcast_id=created_podcast.podcast_id,
+            collaborator_user_id=collaborator.user_id,
             new_role="owner"
         )
 
@@ -227,9 +372,21 @@ class TestPodcastStatistics:
         """Test getting podcast statistics."""
         from app.services.user_podcast_service import UserPodcastService
 
+        # Create a podcast owned by test_user
+        factory = TestDataFactory()
+        created_podcast = await factory.create_podcast(
+            session,
+            user=test_user,
+            title="Stats Test Podcast",
+            is_active=True
+        )
+
         service = UserPodcastService(session)
 
-        stats = await service.get_podcast_stats(user_id=test_user.user_id, podcast_id=1)
+        stats = await service.get_podcast_stats(
+            user_id=test_user.user_id,
+            podcast_id=created_podcast.podcast_id
+        )
 
         assert "episode_count" in stats
         assert "total_duration_minutes" in stats

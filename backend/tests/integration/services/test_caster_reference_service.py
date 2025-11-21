@@ -6,9 +6,107 @@ Tests cover caster reference browsing and management operations.
 """
 
 import pytest
+import pytest_asyncio
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
+@pytest_asyncio.fixture(scope="function")
+async def seed_caster_references(shared_test_engine):
+    """Seed casters_reference table with test data before each test."""
+    from app.models.caster_reference import CasterReference
+    from sqlalchemy.ext.asyncio import AsyncSession
+    from sqlalchemy import text
+
+    async with AsyncSession(shared_test_engine) as session:
+        # Reset sequence to ensure consistent IDs starting from 1
+        await session.execute(
+            text("ALTER SEQUENCE casters_reference_caster_ref_id_seq RESTART WITH 1")
+        )
+        await session.commit()
+
+        # Create sample caster references for testing with explicit IDs
+        casters = [
+            CasterReference(
+                caster_ref_id=1,
+                caster_name="Alex Sterling",
+                voice_provider="edge-tts",
+                voice_model="en-US-GuyNeural",
+                personality_traits="Professional, authoritative, trustworthy",
+                speaking_style="Clear articulation, measured pace",
+                bio="Veteran news anchor",
+                gender="male",
+                age_range="35-45",
+                accent="American",
+                language="en",
+                is_active=True,
+            ),
+            CasterReference(
+                caster_ref_id=2,
+                caster_name="Sarah Chen",
+                voice_provider="edge-tts",
+                voice_model="en-US-JennyNeural",
+                personality_traits="Warm, approachable, engaging",
+                speaking_style="Conversational yet professional",
+                bio="Award-winning journalist",
+                gender="female",
+                age_range="30-40",
+                accent="American",
+                language="en",
+                is_active=True,
+            ),
+            CasterReference(
+                caster_ref_id=3,
+                caster_name="Marcus Johnson",
+                voice_provider="edge-tts",
+                voice_model="en-US-DavisNeural",
+                personality_traits="Calm, reassuring",
+                speaking_style="Deep voice, slow delivery",
+                bio="Former NPR host",
+                gender="male",
+                age_range="45-55",
+                accent="American",
+                language="en",
+                is_active=True,
+            ),
+            CasterReference(
+                caster_ref_id=4,
+                caster_name="Emma Rodriguez",
+                voice_provider="VibeVoice",
+                voice_model="spanish-female-1",
+                personality_traits="Energetic, enthusiastic",
+                speaking_style="Dynamic delivery",
+                bio="Tech journalist",
+                gender="female",
+                age_range="25-35",
+                accent="Spanish",
+                language="es",
+                is_active=True,
+            ),
+            CasterReference(
+                caster_ref_id=5,
+                caster_name="John Smith",
+                voice_provider="edge-tts",
+                voice_model="en-US-EricNeural",
+                personality_traits="Neutral, professional",
+                speaking_style="Standard delivery",
+                bio="Generic host",
+                gender="male",
+                age_range="30-40",
+                accent="American",
+                language="en",
+                is_active=False,  # Inactive
+            ),
+        ]
+
+        session.add_all(casters)
+        await session.commit()
+
+    yield
+
+    # Cleanup is handled by cleanup_integration_test_data fixture
+
+
+@pytest.mark.usefixtures("seed_caster_references")
 class TestCasterReferenceListing:
     """Test caster reference listing and filtering."""
 
@@ -90,6 +188,7 @@ class TestCasterReferenceListing:
         assert caster is None
 
 
+@pytest.mark.usefixtures("seed_caster_references")
 class TestCasterReferenceSearch:
     """Test caster reference search functionality."""
 
@@ -123,6 +222,7 @@ class TestCasterReferenceSearch:
         assert len(result_lower) == len(result_upper)
 
 
+@pytest.mark.usefixtures("seed_caster_references")
 class TestCasterReferenceFiltering:
     """Test caster reference filtering by attributes."""
 
@@ -169,6 +269,7 @@ class TestCasterReferenceFiltering:
         )
 
 
+@pytest.mark.usefixtures("seed_caster_references")
 class TestCasterReferenceStatistics:
     """Test caster reference statistics."""
 

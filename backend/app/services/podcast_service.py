@@ -433,7 +433,7 @@ class PodcastService:
 
             if freq == "daily":
                 if "time_of_day" not in publication_schedule:
-                    raise ValueError("Daily schedule requires 'time_of_day' field (HH:MM format)")
+                    raise ValueError("time_of_day field is required for daily schedule (HH:MM format)")
             elif freq == "weekly":
                 if "day_of_week" not in publication_schedule or "time_of_day" not in publication_schedule:
                     raise ValueError("Weekly schedule requires both 'day_of_week' and 'time_of_day' fields")
@@ -494,6 +494,7 @@ class PodcastService:
             raise ValueError(f"Podcast {podcast_id} not found")
 
         podcast.is_active = False
+        await self.session.flush()  # Ensure changes are written before commit
         await self.session.commit()
 
         logger.info("podcast_deleted", podcast_id=podcast_id)

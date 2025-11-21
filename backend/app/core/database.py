@@ -80,15 +80,15 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
     Raises:
         Exception: Database errors are raised to caller
     """
-    async with async_session_maker() as session:
-        try:
-            yield session
-            await session.commit()
-        except Exception:
-            await session.rollback()
-            raise
-        finally:
-            await session.close()
+    session = async_session_maker()
+    try:
+        yield session
+        await session.commit()
+    except Exception:
+        await session.rollback()
+        raise
+    finally:
+        await session.close()
 
 
 # Alias for compatibility

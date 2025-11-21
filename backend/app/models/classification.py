@@ -105,6 +105,15 @@ class RSSArticleClassification(Base):
     llm_model = Column(String(100), nullable=True)
     llm_provider = Column(String(50), nullable=True)
     tokens_used = Column(Integer, nullable=True)
+    tokens_input = Column(Integer, nullable=True)
+    tokens_output = Column(Integer, nullable=True)
+    cost_eur = Column(Float, nullable=True)
+
+    # Langfuse Integration
+    langfuse_trace_id = Column(String(255), nullable=True)
+
+    # Extracted Data
+    extracted_topics = Column(PG_ARRAY(String), nullable=True)
 
     # Timestamps
     classified_date = Column(
@@ -117,7 +126,7 @@ class RSSArticleClassification(Base):
             "article_id", "podcast_id", name="uq_article_podcast_classification"
         ),
         CheckConstraint(
-            "status IN ('pending', 'completed', 'failed')",
+            "status IN ('pending', 'completed', 'failed', 'error')",
             name="ck_rss_article_classifications_ck_classification_status",
         ),
     )

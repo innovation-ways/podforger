@@ -126,15 +126,41 @@ class TestEngine:
         from app.core.config import settings
 
         # Engine URL should match settings (may have additional params)
-        engine_url_str = str(engine.url)
-        # Check that the base URL is present (without query params)
-        assert settings.DATABASE_URL.split("?")[0] in engine_url_str
+        # Note: SQLAlchemy masks passwords with *** for security
+        # Compare URL components instead of raw string
+        engine_url = engine.url
+        settings_url = settings.DATABASE_URL.replace("postgresql://", "postgresql+asyncpg://")
+
+        # Parse settings URL to extract components (without password)
+        import re
+        # Extract host, port, database from settings URL
+        settings_match = re.search(r'://[^:]+:[^@]+@([^/]+)/(.+?)(\?|$)', settings_url)
+        if settings_match:
+            settings_host = settings_match.group(1)
+            settings_db = settings_match.group(2)
+
+            # Check engine URL contains the same host and database
+            assert settings_host in str(engine_url)
+            assert settings_db in str(engine_url)
+        else:
+            # Fallback: check base components
+            assert engine_url.drivername == "postgresql+asyncpg"
+            assert engine_url.database is not None
 
     def test_engine_pool_configuration(self):
         """Test engine has correct pool settings."""
         # Check pool configuration
-        assert engine.pool.size() >= 0  # Pool has been created
-        # Note: pool_size and max_overflow are set at creation time
+        # Note: In test environments, SQLAlchemy may use NullPool
+        # which doesn't have a size() method
+        assert engine.pool is not None
+
+        # Check if pool has size method (not available in NullPool)
+        if hasattr(engine.pool, 'size'):
+            assert engine.pool.size() >= 0
+
+        # Pool should exist regardless of type
+        from sqlalchemy.pool import Pool
+        assert isinstance(engine.pool, Pool)
 
     def test_engine_is_async(self):
         """Test engine is async engine."""
@@ -160,12 +186,20 @@ class TestSessionMaker:
     def test_session_maker_configuration(self):
         """Test session maker has correct configuration."""
         # Check that expire_on_commit, autocommit, autoflush are configured
-        # These are set in the kw dict of the session maker
+        # These are set in the session factory's kw dict
         session = async_session_maker()
 
-        # These should be False based on configuration
+        # autoflush should be False based on configuration
         assert session.autoflush is False
-        assert session.expire_on_commit is False
+
+        # expire_on_commit is set during session creation but not accessible
+        # as a direct attribute on AsyncSession. Check via internal _expire_on_commit
+        # or verify through the session factory's configuration
+        if hasattr(session, 'expire_on_commit'):
+            assert session.expire_on_commit is False
+        else:
+            # Check the session factory's kw configuration
+            assert async_session_maker.kw.get('expire_on_commit') is False
 
 
 class TestGetDBFunction:

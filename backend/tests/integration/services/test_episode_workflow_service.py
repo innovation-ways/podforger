@@ -542,11 +542,11 @@ class TestGenerateScriptsForExistingEpisode:
         mock_session.get.return_value = mock_episode
 
         # Mock execute for fetching topics
-        mock_topic_result = AsyncMock()
+        mock_topic_result = Mock()  # scalar_one_or_none, scalar, scalars, all are NOT async
         mock_topic_result.scalars.return_value.all.return_value = mock_topics
 
         # Mock execute for fetching casters
-        mock_caster_result = AsyncMock()
+        mock_caster_result = Mock()  # scalar_one_or_none, scalar, scalars, all are NOT async
         mock_caster_result.scalars.return_value.all.return_value = mock_casters
 
         mock_session.execute.side_effect = [mock_topic_result, mock_caster_result]
@@ -635,11 +635,11 @@ class TestRegenerateEpisodeScripts:
         mock_session.commit = AsyncMock()
 
         # Mock execute for topics
-        mock_topic_result = AsyncMock()
+        mock_topic_result = Mock()  # scalar_one_or_none, scalar, scalars, all are NOT async
         mock_topic_result.scalars.return_value.all.return_value = mock_topics
 
         # Mock execute for casters
-        mock_caster_result = AsyncMock()
+        mock_caster_result = Mock()  # scalar_one_or_none, scalar, scalars, all are NOT async
         mock_caster_result.scalars.return_value.all.return_value = mock_casters
 
         # First execute for select, second for delete (ignored), third for fetch topics, fourth for casters

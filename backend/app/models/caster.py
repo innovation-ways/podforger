@@ -51,8 +51,8 @@ class Caster(Base):
     expertise_areas = Column(ARRAY(Text), nullable=True)
 
     # Voice Configuration
-    voice_provider = Column(String(50), nullable=False)  # TTS provider (VibeVoice, etc.)
-    voice_filename = Column(String(200), nullable=False)  # Voice reference file name
+    voice_provider = Column(String(50), nullable=True)  # TTS provider (VibeVoice, etc.)
+    voice_filename = Column(String(200), nullable=True)  # Voice reference file name
     voice_speed = Column(Integer, nullable=False, server_default="100")
     voice_pitch = Column(Integer, nullable=False, server_default="100")
 

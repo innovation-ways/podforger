@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.services.audio_generation_service import AudioGenerationService
 from app.models.episode import EpisodeSegment, Episode
 from app.models.caster import Caster
+from app.models.podcast import Podcast
 
 
 @pytest.fixture
@@ -99,9 +100,9 @@ class TestAudioGenerationService:
         mock_db_session.commit.assert_called()
 
     @pytest.mark.asyncio
-    async def test_generate_segment_audio_not_found(self, mock_db_session):
+    async def test_generate_segment_audio_not_found(self, mock_db_session, mock_storage_service):
         """Test error when segment not found"""
-        service = AudioGenerationService(mock_db_session)
+        service = AudioGenerationService(mock_db_session, storage_service=mock_storage_service)
         mock_db_session.get.return_value = None
 
         with pytest.raises(ValueError, match="Segment 999 not found"):
@@ -112,12 +113,13 @@ class TestAudioGenerationService:
         self,
         mock_db_session,
         sample_segment,
+        mock_storage_service,
     ):
         """Test error when segment has no script"""
         sample_segment.script_text = None
         mock_db_session.get.return_value = sample_segment
 
-        service = AudioGenerationService(mock_db_session)
+        service = AudioGenerationService(mock_db_session, storage_service=mock_storage_service)
 
         with pytest.raises(ValueError, match="has no script text"):
             await service.generate_segment_audio(segment_id=1)
@@ -127,6 +129,7 @@ class TestAudioGenerationService:
         self,
         mock_db_session,
         mock_tts_client,
+        mock_storage_service,
         sample_segment,
         sample_caster,
     ):
@@ -134,6 +137,7 @@ class TestAudioGenerationService:
         service = AudioGenerationService(
             mock_db_session,
             tts_client=mock_tts_client,
+            storage_service=mock_storage_service,
         )
 
         mock_db_session.get.side_effect = [sample_segment, sample_caster]
@@ -146,14 +150,14 @@ class TestAudioGenerationService:
         assert "TTS failed" in sample_segment.error_message
 
     @pytest.mark.asyncio
-    async def test_parse_multi_speaker_script(self, mock_db_session):
+    async def test_parse_multi_speaker_script(self, mock_db_session, mock_storage_service):
         """Test multi-speaker script parsing"""
-        service = AudioGenerationService(mock_db_session)
+        service = AudioGenerationService(mock_db_session, storage_service=mock_storage_service)
 
         script = """
-        CASTER_1: Hello and welcome!
-        CASTER_2: Thanks for having me.
-        CASTER_1: Let's get started.
+        Speaker1: Hello and welcome!
+        Speaker2: Thanks for having me.
+        Speaker1: Let's get started.
         """
 
         caster_scripts = await service._parse_multi_speaker_script(
@@ -168,9 +172,9 @@ class TestAudioGenerationService:
         assert "Thanks for having me." in caster_scripts[20]
 
     @pytest.mark.asyncio
-    async def test_parse_script_single_caster(self, mock_db_session):
+    async def test_parse_script_single_caster(self, mock_db_session, mock_storage_service):
         """Test script parsing with single caster"""
-        service = AudioGenerationService(mock_db_session)
+        service = AudioGenerationService(mock_db_session, storage_service=mock_storage_service)
 
         script = "Welcome to the podcast. Today we discuss important topics."
 
@@ -190,29 +194,78 @@ class TestAudioGenerationService:
         mock_storage_service,
     ):
         """Test generating audio for all episode segments"""
-        # Create mock segments
+        # Create mock segments with proper attribute configuration
         segment1 = Mock(spec=EpisodeSegment)
-        segment1.segment_id = 1
-        segment1.script_text = "CASTER_1: Hello"
-        segment1.participating_casters = [1]
-        segment1.status = "pending"
+        segment1.configure_mock(
+            segment_id=1,
+            episode_id=100,
+            script_text="Speaker1: Hello",
+            participating_casters=[1],
+            status="pending",
+            audio_file_path=None,
+            audio_duration_seconds=None,
+            error_message=None,
+        )
 
         segment2 = Mock(spec=EpisodeSegment)
-        segment2.segment_id = 2
-        segment2.script_text = "CASTER_1: Goodbye"
-        segment2.participating_casters = [1]
-        segment2.status = "pending"
+        segment2.configure_mock(
+            segment_id=2,
+            episode_id=100,
+            script_text="Speaker1: Goodbye",
+            participating_casters=[1],
+            status="pending",
+            audio_file_path=None,
+            audio_duration_seconds=None,
+            error_message=None,
+        )
 
         # Mock database response
         mock_result = Mock()
         mock_result.scalars.return_value.all.return_value = [segment1, segment2]
         mock_db_session.execute.return_value = mock_result
 
+        # Mock episode
+        episode = Mock(spec=Episode)
+        episode.configure_mock(
+            episode_id=100,
+            podcast_id=1,
+            episode_number=1,
+            created_date="2025-01-01",
+            status="generating_audio",
+        )
+
+        # Mock podcast
+        podcast = Mock(spec=Podcast)
+        podcast.configure_mock(podcast_id=1)
+
         # Mock caster
         caster = Mock(spec=Caster)
-        caster.voice_filename = "/voices/test.wav"
-        caster.language_code = "en"
-        mock_db_session.get.side_effect = [segment1, caster, segment2, caster]
+        caster.configure_mock(
+            caster_id=1,
+            voice_filename="/voices/test.wav",
+            language_code="en",
+        )
+
+        # Setup side_effect for db.get calls in order:
+        # 1. segment1 (in generate_segment_audio_async)
+        # 2. caster for segment1
+        # 3. episode for segment1
+        # 4. podcast for segment1
+        # 5. segment2 (in generate_segment_audio_async)
+        # 6. caster for segment2
+        # 7. episode for segment2
+        # 8. podcast for segment2
+        mock_db_session.get.side_effect = [
+            segment1, caster, episode, podcast,
+            segment2, caster, episode, podcast,
+            episode,  # Final episode status update
+        ]
+
+        # Mock TTS client to return a job ID and complete
+        mock_tts_client.submit_tts_job = AsyncMock(return_value="job-123")
+        mock_tts_client.wait_for_tts_job_completion = AsyncMock(
+            return_value="/output/test.wav"
+        )
 
         # Create service
         service = AudioGenerationService(
@@ -229,13 +282,13 @@ class TestAudioGenerationService:
         assert all(uri == "s3://bucket/test.wav" for uri in s3_uris)
 
     @pytest.mark.asyncio
-    async def test_generate_all_segments_no_segments(self, mock_db_session):
+    async def test_generate_all_segments_no_segments(self, mock_db_session, mock_storage_service):
         """Test episode with no segments"""
         mock_result = Mock()
         mock_result.scalars.return_value.all.return_value = []
         mock_db_session.execute.return_value = mock_result
 
-        service = AudioGenerationService(mock_db_session)
+        service = AudioGenerationService(mock_db_session, storage_service=mock_storage_service)
 
         s3_uris = await service.generate_all_segments(episode_id=100)
 

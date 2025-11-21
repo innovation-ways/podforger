@@ -265,7 +265,7 @@ async def trigger_episode_generation(
                 "error": "PODCAST_READONLY",
                 "message": "This podcast is read-only. Upgrade to Pro to generate episodes.",
                 "podcast_id": request.podcast_id,
-                "upgrade_required": True
+                "upgradeRequired": True
             }
         )
 

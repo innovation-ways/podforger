@@ -279,10 +279,9 @@ async def list_content_areas(
 @router.get("/casters/references", response_model=List[CasterReferenceResponse])
 async def list_caster_references(
     contentAreaSlugs: Optional[List[str]] = Query(None),
-    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
-    """List caster references, optionally filtered by content areas"""
+    """List caster references, optionally filtered by content areas (PUBLIC endpoint)"""
     if contentAreaSlugs:
         casters = await get_casters_by_content_areas(db, contentAreaSlugs)
     else:
@@ -295,10 +294,9 @@ async def list_caster_references(
 @router.get("/casters/references/{caster_ref_id}/avatar")
 async def get_caster_avatar(
     caster_ref_id: int,
-    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
-    """Stream caster avatar image"""
+    """Stream caster avatar image (PUBLIC endpoint)"""
     try:
         avatar_bytes, content_type = await get_caster_avatar_bytes(db, caster_ref_id)
     except ValueError as e:
@@ -314,10 +312,9 @@ async def get_caster_avatar(
 @router.get("/casters/references/{caster_ref_id}/voice-sample")
 async def get_caster_voice_sample(
     caster_ref_id: int,
-    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
-    """Stream caster voice sample audio"""
+    """Stream caster voice sample audio (PUBLIC endpoint)"""
     try:
         sample_bytes, content_type = await get_caster_voice_sample_bytes(db, caster_ref_id)
     except ValueError as e:

@@ -191,8 +191,7 @@ class AudioConcatenationService:
 
             # Update episode
             episode.audio_file_path = final_uri
-            episode.total_duration_seconds = final_duration
-            episode.final_audio_url = public_url
+            episode.audio_duration_seconds = final_duration
             await self.db.commit()
 
             logger.info(

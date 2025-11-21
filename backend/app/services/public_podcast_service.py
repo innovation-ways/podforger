@@ -146,7 +146,19 @@ class PublicPodcastService:
         if not podcast:
             return None
 
-        # Get episode count (NO user data - security requirement)
+        # Get owner username (email) via UserPodcast junction table
+        owner_query = (
+            select(User.email)
+            .select_from(UserPodcast)
+            .join(User, UserPodcast.user_id == User.id)
+            .where(UserPodcast.podcast_id == podcast.podcast_id)
+            .where(UserPodcast.role == "owner")
+            .limit(1)
+        )
+        owner_result = await self.session.execute(owner_query)
+        owner_username = owner_result.scalar_one_or_none()
+
+        # Get episode count
         episode_count_query = (
             select(func.count())
             .select_from(Episode)
@@ -180,6 +192,7 @@ class PublicPodcastService:
             "target_duration_minutes": podcast.target_duration_minutes,
             "topic_focus": podcast.topic_focus,
             "topic_keywords": topic_keywords,
+            "owner_username": owner_username,
             "episode_count": episode_count,
             "created_at": podcast.created_date,
             "last_episode_date": last_episode_date,

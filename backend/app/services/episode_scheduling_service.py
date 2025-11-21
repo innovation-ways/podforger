@@ -87,15 +87,38 @@ class EpisodeSchedulingService:
             logger.info("episode_scheduling_skipped_manual", podcast_id=podcast_id)
             return []
 
-        # Validate publication_schedule provided
-        if not publication_schedule:
+        # Validate publication_schedule provided (must not be None)
+        if publication_schedule is None:
             raise ValueError(
                 f"publication_schedule required for {episode_frequency} frequency"
             )
 
+        # Validate timeOfDay is provided
         time_of_day = publication_schedule.get('timeOfDay')
         if not time_of_day:
             raise ValueError("timeOfDay required in publication_schedule")
+
+        # Validate frequency-specific fields BEFORE calculating launch time
+        if episode_frequency == 'daily':
+            pass  # No additional validation needed
+
+        elif episode_frequency == 'weekly':
+            day_of_week = publication_schedule.get('dayOfWeek')
+            if day_of_week is None:
+                raise ValueError("dayOfWeek required for weekly frequency")
+
+        elif episode_frequency == 'weekly_custom':
+            days = publication_schedule.get('days')
+            if not days:
+                raise ValueError("days array required for weekly_custom frequency")
+
+        elif episode_frequency == 'monthly':
+            day_of_month = publication_schedule.get('dayOfMonth')
+            if day_of_month is None:
+                raise ValueError("dayOfMonth required for monthly frequency")
+
+        else:
+            raise ValueError(f"Invalid episode_frequency: {episode_frequency}")
 
         # Calculate actual launch time (subtract pre-launch offset)
         launch_hour, launch_minute = await self._calculate_launch_time(time_of_day)
@@ -111,9 +134,6 @@ class EpisodeSchedulingService:
 
         elif episode_frequency == 'weekly':
             day_of_week = publication_schedule.get('dayOfWeek')
-            if day_of_week is None:
-                raise ValueError("dayOfWeek required for weekly frequency")
-
             schedule_id = await self._create_weekly_schedule(
                 podcast_id, day_of_week, launch_hour, launch_minute, time_of_day
             )
@@ -121,9 +141,6 @@ class EpisodeSchedulingService:
 
         elif episode_frequency == 'weekly_custom':
             days = publication_schedule.get('days')
-            if not days:
-                raise ValueError("days array required for weekly_custom frequency")
-
             # Create one schedule per day
             for day in days:
                 schedule_id = await self._create_weekly_schedule(
@@ -133,16 +150,10 @@ class EpisodeSchedulingService:
 
         elif episode_frequency == 'monthly':
             day_of_month = publication_schedule.get('dayOfMonth')
-            if day_of_month is None:
-                raise ValueError("dayOfMonth required for monthly frequency")
-
             schedule_id = await self._create_monthly_schedule(
                 podcast_id, day_of_month, launch_hour, launch_minute, time_of_day
             )
             schedule_ids.append(schedule_id)
-
-        else:
-            raise ValueError(f"Invalid episode_frequency: {episode_frequency}")
 
         logger.info(
             "episode_schedules_created",
