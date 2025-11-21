@@ -35,7 +35,7 @@ async def list_users(
     sort_order: str = Query("DESC", alias="sortOrder"),
     q: str | None = Query(None, description="Search query"),
     role: str | None = Query(None),
-    is_active: bool | None = Query(None, alias="status"),
+    status: str | None = Query(None, description="Filter by status: 'active' or 'inactive'"),
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
 ):
@@ -58,8 +58,9 @@ async def list_users(
     if role:
         query = query.where(User.role == role)
 
-    # Apply active status filter (converting "status" to is_active boolean)
-    if is_active is not None:
+    # Apply active status filter (converting "status" string to is_active boolean)
+    if status is not None:
+        is_active = status.lower() == "active"
         query = query.where(User.is_active == is_active)
 
     # Get total count
