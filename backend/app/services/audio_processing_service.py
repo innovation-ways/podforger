@@ -180,7 +180,7 @@ class AudioProcessingService:
                 s3_uri=input_s3_uri,
                 error=e.stderr,
             )
-            raise RuntimeError(f"FFmpeg processing failed: {e.stderr}")
+            raise RuntimeError(f"Audio processing failed: {e.stderr}")
 
         except FileNotFoundError:
             logger.error("ffmpeg_not_found", s3_uri=input_s3_uri)
