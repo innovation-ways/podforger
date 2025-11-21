@@ -149,6 +149,8 @@ class TestDataFactory:
         """
         Create a podcast, auto-creating user if not provided.
 
+        Also creates UserPodcast entry with role="owner" to establish ownership.
+
         Args:
             session: Database session
             user: Podcast owner (auto-created if None)
@@ -185,6 +187,17 @@ class TestDataFactory:
         podcast = Podcast(**defaults)
         session.add(podcast)
         await session.flush()
+
+        # CRITICAL: Create UserPodcast entry to establish ownership
+        # UserPodcastService relies on user_podcasts table, not podcasts.user_id
+        from app.models.associations import UserPodcast
+        user_podcast = UserPodcast(
+            user_id=user.id,
+            podcast_id=podcast.podcast_id,
+            role="owner"
+        )
+        session.add(user_podcast)
+
         await session.commit()
         await session.refresh(podcast)
         return podcast
