@@ -531,6 +531,7 @@ async def viewer_token(viewer_user):
 async def user_podcast(session: AsyncSession, regular_user):
     """Create podcast owned by regular user."""
     from app.models.podcast import Podcast
+    from app.models.associations import UserPodcast
 
     podcast = Podcast(
         title="User's Podcast",
@@ -539,6 +540,16 @@ async def user_podcast(session: AsyncSession, regular_user):
         is_active=True
     )
     session.add(podcast)
+    await session.flush()  # Get podcast_id
+
+    # Create UserPodcast relationship
+    user_podcast_rel = UserPodcast(
+        user_id=regular_user.id,
+        podcast_id=podcast.podcast_id,
+        role="owner"
+    )
+    session.add(user_podcast_rel)
+
     await session.commit()
     await session.refresh(podcast)
     return podcast
@@ -549,6 +560,7 @@ async def test_podcast(session: AsyncSession, regular_user):
     """Create test podcast with content areas for DD-F004 tests."""
     from app.models.podcast import Podcast
     from app.models.content_area import PodcastContentArea
+    from app.models.associations import UserPodcast
 
     podcast = Podcast(
         title="Test Podcast for DD-F004",
@@ -561,6 +573,14 @@ async def test_podcast(session: AsyncSession, regular_user):
     )
     session.add(podcast)
     await session.flush()
+
+    # Create UserPodcast relationship
+    user_podcast_rel = UserPodcast(
+        user_id=regular_user.id,
+        podcast_id=podcast.podcast_id,
+        role="owner"
+    )
+    session.add(user_podcast_rel)
 
     # Add content areas
     for content_area_id in [1, 2]:
@@ -587,6 +607,7 @@ async def other_user_podcast(session: AsyncSession):
     """Create podcast owned by another user."""
     from app.models.user import User
     from app.models.podcast import Podcast
+    from app.models.associations import UserPodcast
     from app.auth.password import hash_password
     import uuid
 
@@ -611,6 +632,16 @@ async def other_user_podcast(session: AsyncSession):
         is_active=True
     )
     session.add(podcast)
+    await session.flush()  # Get podcast_id
+
+    # Create UserPodcast relationship
+    user_podcast_rel = UserPodcast(
+        user_id=other_user.id,
+        podcast_id=podcast.podcast_id,
+        role="owner"
+    )
+    session.add(user_podcast_rel)
+
     await session.commit()
     await session.refresh(podcast)
     return podcast
@@ -634,6 +665,7 @@ async def classified_articles(session: AsyncSession):
     """Create classified articles for testing article selection."""
     from datetime import datetime, timedelta, timezone
     from app.models import Podcast, RSSSource, RSSArticle, RSSArticleClassification
+    from app.models.associations import UserPodcast
     import uuid
 
     # Create user first (required for podcast)
@@ -664,6 +696,14 @@ async def classified_articles(session: AsyncSession):
     )
     session.add(podcast)
     await session.flush()
+
+    # Create UserPodcast relationship
+    user_podcast_rel = UserPodcast(
+        user_id=user.id,
+        podcast_id=podcast.podcast_id,
+        role="owner"
+    )
+    session.add(user_podcast_rel)
 
     # Create RSS source
     source = RSSSource(
@@ -713,6 +753,7 @@ async def classified_articles(session: AsyncSession):
 async def sample_podcast(session: AsyncSession, regular_user):
     """Create sample podcast for DD-07 tests."""
     from app.models.podcast import Podcast
+    from app.models.associations import UserPodcast
 
     podcast = Podcast(
         user_id=regular_user.id,
@@ -724,6 +765,16 @@ async def sample_podcast(session: AsyncSession, regular_user):
         is_active=True,
     )
     session.add(podcast)
+    await session.flush()
+
+    # Create UserPodcast relationship
+    user_podcast_rel = UserPodcast(
+        user_id=regular_user.id,
+        podcast_id=podcast.podcast_id,
+        role="owner"
+    )
+    session.add(user_podcast_rel)
+
     await session.commit()
     await session.refresh(podcast)
     return podcast
@@ -1000,6 +1051,7 @@ async def existing_user(session: AsyncSession):
 async def any_podcast(session: AsyncSession):
     """Create podcast for admin testing (not owned by admin)."""
     from app.models.podcast import Podcast
+    from app.models.associations import UserPodcast
     from app.models.user import User
     from app.auth.password import hash_password
     import uuid
@@ -1028,6 +1080,16 @@ async def any_podcast(session: AsyncSession):
         target_duration_minutes=30
     )
     session.add(podcast)
+    await session.flush()
+
+    # Create UserPodcast relationship
+    user_podcast_rel = UserPodcast(
+        user_id=owner.id,
+        podcast_id=podcast.podcast_id,
+        role="owner"
+    )
+    session.add(user_podcast_rel)
+
     await session.commit()
     await session.refresh(podcast)
     return podcast
@@ -1037,6 +1099,7 @@ async def any_podcast(session: AsyncSession):
 async def new_podcast(session: AsyncSession, regular_user):
     """Create new podcast for role assignment tests."""
     from app.models.podcast import Podcast
+    from app.models.associations import UserPodcast
 
     podcast = Podcast(
         user_id=regular_user.id,
@@ -1046,6 +1109,16 @@ async def new_podcast(session: AsyncSession, regular_user):
         target_duration_minutes=30
     )
     session.add(podcast)
+    await session.flush()
+
+    # Create UserPodcast relationship
+    user_podcast_rel = UserPodcast(
+        user_id=regular_user.id,
+        podcast_id=podcast.podcast_id,
+        role="owner"
+    )
+    session.add(user_podcast_rel)
+
     await session.commit()
     await session.refresh(podcast)
     return podcast
@@ -1079,6 +1152,7 @@ async def editor_user(session: AsyncSession):
 async def editor_podcast(session: AsyncSession, editor_user):
     """Create podcast for editor testing."""
     from app.models.podcast import Podcast
+    from app.models.associations import UserPodcast
 
     podcast = Podcast(
         user_id=editor_user.id,
@@ -1088,6 +1162,16 @@ async def editor_podcast(session: AsyncSession, editor_user):
         target_duration_minutes=30
     )
     session.add(podcast)
+    await session.flush()
+
+    # Create UserPodcast relationship
+    user_podcast_rel = UserPodcast(
+        user_id=editor_user.id,
+        podcast_id=podcast.podcast_id,
+        role="owner"
+    )
+    session.add(user_podcast_rel)
+
     await session.commit()
     await session.refresh(podcast)
     return podcast
@@ -1097,6 +1181,7 @@ async def editor_podcast(session: AsyncSession, editor_user):
 async def view_only_podcast(session: AsyncSession, viewer_user):
     """Create podcast for viewer testing."""
     from app.models.podcast import Podcast
+    from app.models.associations import UserPodcast
 
     podcast = Podcast(
         user_id=viewer_user.id,
@@ -1106,6 +1191,16 @@ async def view_only_podcast(session: AsyncSession, viewer_user):
         target_duration_minutes=30
     )
     session.add(podcast)
+    await session.flush()
+
+    # Create UserPodcast relationship
+    user_podcast_rel = UserPodcast(
+        user_id=viewer_user.id,
+        podcast_id=podcast.podcast_id,
+        role="owner"
+    )
+    session.add(user_podcast_rel)
+
     await session.commit()
     await session.refresh(podcast)
     return podcast
