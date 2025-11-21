@@ -89,7 +89,7 @@ class TestAdminUsersListEndpoint:
                 user_id=user.id,
                 title=f"Podcast {i}",
                 description="Test podcast",
-                language="en",
+                language_code="en",
             )
             session.add(podcast)
         await session.commit()
@@ -238,7 +238,7 @@ class TestAdminUsersGetEndpoint:
             email="gettest@example.com",
             hashed_password="hashed_password_here",
             first_name="Get",
-            last_name="TestUser",
+            last_name="Test User",
             role="user",
             is_active=True,
             is_verified=True,
@@ -591,7 +591,7 @@ class TestAdminUsersBulkDeleteEndpoint:
 
         assert response.status_code == 200
         data = response.json()
-        assert "deleted_count" in data
+        assert "deletedCount" in data
         assert data["deletedCount"] == 3
 
         # Verify users are deleted
@@ -681,7 +681,7 @@ class TestAdminUsersBulkUpdateEndpoint:
 
         assert response.status_code == 200
         data = response.json()
-        assert "updated_count" in data
+        assert "updatedCount" in data
         assert data["updatedCount"] == 3
 
         # Verify users are activated
