@@ -91,9 +91,9 @@ class DashboardRecentEpisode(BaseModel):
 class UserDashboard(BaseModel):
     """Schema for user dashboard summary."""
 
-    total_podcasts: int = Field(..., serialization_alias="totalPodcasts")
-    public_podcasts: int = Field(..., serialization_alias="publicPodcasts")
-    total_episodes: int = Field(..., serialization_alias="totalEpisodes")
-    recent_episodes: list[DashboardRecentEpisode] = Field(..., serialization_alias="recentEpisodes")
+    total_podcasts: int
+    public_podcasts: int
+    total_episodes: int
+    recent_episodes: list[DashboardRecentEpisode]
 
     model_config = ConfigDict(from_attributes=True)
