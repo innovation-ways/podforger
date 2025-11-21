@@ -140,7 +140,7 @@ class TTSWorker:
             try:
                 # Check if worker already exists
                 result = await session.execute(
-                    select(TTSWorker).where(TTSWorker.worker_id == self.worker_id)
+                    select(TTSWorkerModel).where(TTSWorkerModel.worker_id == self.worker_id)
                 )
                 worker = result.scalar_one_or_none()
 
@@ -153,7 +153,7 @@ class TTSWorker:
                     worker.updated_at = now
                 else:
                     # Create new worker
-                    worker = TTSWorker(
+                    worker = TTSWorkerModel(
                         worker_id=self.worker_id,
                         status="idle",
                         last_heartbeat=now,
@@ -205,8 +205,8 @@ class TTSWorker:
 
                     # Update worker heartbeat and metrics
                     stmt = (
-                        update(TTSWorker)
-                        .where(TTSWorker.worker_id == self.worker_id)
+                        update(TTSWorkerModel)
+                        .where(TTSWorkerModel.worker_id == self.worker_id)
                         .values(
                             last_heartbeat=datetime.utcnow(),
                             current_job_id=self.current_job_id,
@@ -503,19 +503,19 @@ class TTSWorker:
         """
         if completed:
             stmt = (
-                update(TTSWorker)
-                .where(TTSWorker.worker_id == self.worker_id)
+                update(TTSWorkerModel)
+                .where(TTSWorkerModel.worker_id == self.worker_id)
                 .values(
-                    jobs_completed=TTSWorker.jobs_completed + 1,
+                    jobs_completed=TTSWorkerModel.jobs_completed + 1,
                     updated_at=datetime.utcnow(),
                 )
             )
         else:
             stmt = (
-                update(TTSWorker)
-                .where(TTSWorker.worker_id == self.worker_id)
+                update(TTSWorkerModel)
+                .where(TTSWorkerModel.worker_id == self.worker_id)
                 .values(
-                    jobs_failed=TTSWorker.jobs_failed + 1,
+                    jobs_failed=TTSWorkerModel.jobs_failed + 1,
                     updated_at=datetime.utcnow(),
                 )
             )
@@ -615,8 +615,8 @@ class TTSWorker:
         try:
             async with self.async_session() as session:
                 stmt = (
-                    update(TTSWorker)
-                    .where(TTSWorker.worker_id == self.worker_id)
+                    update(TTSWorkerModel)
+                    .where(TTSWorkerModel.worker_id == self.worker_id)
                     .values(
                         status="shutdown",
                         current_job_id=None,
