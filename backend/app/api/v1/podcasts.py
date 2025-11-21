@@ -303,6 +303,68 @@ async def update_podcast(
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e)) from e
 
 
+@router.patch(
+    "/{podcast_id}/details",
+    response_model=PodcastResponse,
+    summary="Update podcast details",
+    description="Partially update podcast details. Requires editor or owner role.",
+)
+async def update_podcast_details(
+    podcast_id: int,
+    podcast_data: PodcastUpdate,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> PodcastResponse:
+    """Partially update podcast details with access check."""
+    logger.info("api_update_podcast_details", podcast_id=podcast_id, user_id=current_user.user_id)
+
+    # Check access (editor or owner)
+    await get_podcast_with_access_check(
+        podcast_id=podcast_id, user=current_user, session=db, required_role="editor"
+    )
+
+    service = PodcastService(db)
+
+    # Check if podcast is read-only (due to tier downgrade)
+    podcast = await service.get_podcast(podcast_id)
+    if podcast and podcast.read_only:
+        logger.warning(
+            "podcast_readonly_update_blocked",
+            podcast_id=podcast_id,
+            user_id=current_user.user_id
+        )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "error": "PODCAST_READONLY",
+                "message": "This podcast is read-only. Upgrade to Pro to unlock editing.",
+                "podcast_id": podcast_id,
+                "upgrade_required": True
+            }
+        )
+
+    try:
+        podcast = await service.update_podcast(
+            podcast_id=podcast_id,
+            title=podcast_data.title,
+            description=podcast_data.description,
+            language_code=podcast_data.language_code,
+            target_duration_minutes=podcast_data.target_duration_minutes,
+            topic_focus=podcast_data.topic_focus,
+            eligible_host_casters=podcast_data.eligible_host_casters,
+            eligible_guest_casters=podcast_data.eligible_guest_casters,
+            content_area_ids=podcast_data.content_area_ids,
+        )
+
+        logger.info("api_podcast_details_updated", podcast_id=podcast_id, user_id=current_user.user_id)
+
+        return PodcastResponse.model_validate(podcast)
+
+    except ValueError as e:
+        logger.warning("api_update_podcast_details_validation_error", error=str(e), podcast_id=podcast_id)
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e)) from e
+
+
 @router.delete(
     "/{podcast_id}",
     status_code=status.HTTP_204_NO_CONTENT,

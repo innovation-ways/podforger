@@ -80,6 +80,12 @@ app.include_router(llm_configs.router, prefix="/api/v1")
 # podcast_wizard has static routes (/content-areas, /casters/references)
 # podcasts has dynamic route (/{podcast_id}) which would match first if included before wizard
 app.include_router(podcast_wizard.router, prefix="/api/v1")  # Wizard routes (static paths)
+
+# IMPORTANT: public_podcasts must come BEFORE podcasts for same reason
+# public_podcasts has static route (/podcasts/public)
+# podcasts has dynamic route (/podcasts/{podcast_id}) which would catch "public" as podcast_id
+app.include_router(public_podcasts.router)  # Public podcast discovery (no auth required)
+
 app.include_router(podcasts.router)  # Legacy podcast routes (dynamic /{podcast_id})
 
 app.include_router(podcast_schedules.router)
@@ -87,7 +93,6 @@ app.include_router(admin_schedules.router)
 app.include_router(articles.router)
 app.include_router(episodes.router, prefix="/api/v1")
 app.include_router(topics.router)
-app.include_router(public_podcasts.router)
 app.include_router(user_podcasts.router)
 app.include_router(user_podcasts.dashboard_router)
 app.include_router(caster_references.router)
