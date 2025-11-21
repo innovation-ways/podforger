@@ -136,7 +136,7 @@ async def create_podcast(
                 "quota_type": "podcasts",
                 "current": quota_check["current_count"],
                 "max": quota_check["max_allowed"],
-                "upgrade_required": True
+                "upgradeRequired": True
             }
         )
 
@@ -241,8 +241,9 @@ async def list_podcasts(
     )
 
 
-@router.put(
+@router.api_route(
     "/{podcast_id}",
+    methods=["PUT", "PATCH"],
     response_model=PodcastResponse,
     summary="Update podcast",
     description="Update podcast. Requires editor or owner role.",
@@ -277,7 +278,7 @@ async def update_podcast(
                 "error": "PODCAST_READONLY",
                 "message": "This podcast is read-only. Upgrade to Pro to unlock editing.",
                 "podcast_id": podcast_id,
-                "upgrade_required": True
+                "upgradeRequired": True
             }
         )
 
