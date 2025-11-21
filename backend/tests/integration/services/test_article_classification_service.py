@@ -275,6 +275,9 @@ class TestArticleClassificationService:
             model_name="llama3.2",
             usage_context="classification",
         )
+        async_session.add(llm_config)
+        await async_session.flush()  # Ensure llm_config is inserted first
+
         existing_classification = RSSArticleClassification(
             article_id=article.article_id,
             podcast_id=podcast.podcast_id,
@@ -284,7 +287,6 @@ class TestArticleClassificationService:
             confidence_score=90,
         )
 
-        async_session.add(llm_config)
         async_session.add(existing_classification)
         await async_session.commit()
 
@@ -787,21 +789,24 @@ class TestArticleClassificationService:
             url="https://example.com/test-article",
             content="Content"
         )
+        # Use valid provider for DB constraint, but mock unsupported behavior
         llm_config = LLMConfiguration(
             llm_config_id=1,
-            config_name="Unknown Config",
-            provider_name="unknown_provider",
-            model_name="unknown-model",
+            config_name="Test Config",
+            provider_name="ollama",  # Valid provider
+            model_name="llama3.2",
             usage_context="classification",
         )
         async_session.add(llm_config)
         await async_session.commit()
 
-        # Act
+        # Act - Mock _create_llm_client to raise unsupported provider error
         service = ArticleClassificationService(async_session, langfuse_client=Mock())
-        result = await service.classify_article(
-            article_id=article.article_id, podcast_id=podcast.podcast_id, llm_config_id=1
-        )
+
+        with patch.object(service, '_create_llm_client', side_effect=ValueError("Unsupported provider: unknown_provider")):
+            result = await service.classify_article(
+                article_id=article.article_id, podcast_id=podcast.podcast_id, llm_config_id=1
+            )
 
         # Assert
         assert result["status"] == "failed"
