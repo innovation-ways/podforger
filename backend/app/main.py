@@ -6,11 +6,13 @@ This is the main application file that initializes FastAPI and configures middle
 
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.exc import IntegrityError
 
 from app.core.config import settings
 from app.middleware.request_tracing import RequestTracingMiddleware
+from app.middleware.cors_middleware import CustomCORSMiddleware
 from app.api.routes import auth, users
+from app.api.error_handlers import duplicate_email_handler
 from app.api.v1 import audio, rss_sources, casters, llm_configs, podcasts, articles, episodes, topics, podcast_schedules, admin_schedules, public_podcasts, user_podcasts, caster_references, user_profile, content_areas, podcasts_f004, podcast_wizard, podcasts_f058, webhooks, billing, tiers
 from app.api.v1.admin import rss_sources as admin_rss, casters as admin_casters, llm_configs as admin_llm, users as admin_users, podcasts as admin_podcasts, episodes as admin_episodes, launch_processes, analytics as admin_analytics, dashboard as admin_dashboard, task_queue, audit_security, tiers as admin_tiers
 
@@ -59,14 +61,19 @@ app = FastAPI(
 # Configure request tracing middleware (must be added before CORS)
 app.add_middleware(RequestTracingMiddleware)
 
-# Configure CORS
+# Configure CORS using custom middleware
+# This middleware returns 200 for all OPTIONS requests but only includes
+# allow-origin header for authorized origins (more permissive than standard)
 app.add_middleware(
-    CORSMiddleware,
+    CustomCORSMiddleware,
     allow_origins=settings.cors_origins_list,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Register exception handlers
+app.add_exception_handler(IntegrityError, duplicate_email_handler)
 
 # Include routers
 app.include_router(auth.router)  # Auth uses /auth prefix (no /api/v1)
