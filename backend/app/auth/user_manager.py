@@ -37,26 +37,36 @@ class UserManager(IntegerIDMixin, BaseUserManager[User, int]):
         Called after successful user registration.
 
         Creates default user preferences and logs the event.
+        Idempotent - checks if preferences already exist.
 
         Args:
             user: Newly registered user
             request: HTTP request (if available)
         """
-        # Create default user preferences
-        preferences = UserPreference(
-            user_id=user.id,
-            theme="system",
-            email_on_episode_complete=True,
-            email_on_episode_error=True,
-            email_on_podcast_invite=True,
-            email_weekly_digest=False,
-            email_marketing=False,
-        )
-        self.user_db.session.add(preferences)
-        await self.user_db.session.commit()
+        from sqlalchemy import select
+        from app.models.user_preference import UserPreference as UserPreferenceModel
 
-        # Refresh user to load the preferences relationship
-        await self.user_db.session.refresh(user, ["preferences"])
+        # Check if preferences already exist (idempotent)
+        stmt = select(UserPreferenceModel).where(UserPreferenceModel.user_id == user.id)
+        result = await self.user_db.session.execute(stmt)
+        existing_preferences = result.scalar_one_or_none()
+
+        if not existing_preferences:
+            # Create default user preferences only if they don't exist
+            preferences = UserPreference(
+                user_id=user.id,
+                theme="system",
+                email_on_episode_complete=True,
+                email_on_episode_error=True,
+                email_on_podcast_invite=True,
+                email_weekly_digest=False,
+                email_marketing=False,
+            )
+            self.user_db.session.add(preferences)
+            await self.user_db.session.commit()
+
+            # Refresh user to load the preferences relationship
+            await self.user_db.session.refresh(user, ["preferences"])
 
         logger.info(
             "user_registered",
@@ -142,6 +152,43 @@ class UserManager(IntegerIDMixin, BaseUserManager[User, int]):
             user_id=user.user_id,
             email=user.email
         )
+
+    async def forgot_password(
+        self, user: User, request: Optional[Request] = None
+    ) -> str:
+        """
+        Generate a password reset token for a user.
+
+        Overrides base class to return the token (base class returns None).
+        This allows tests and other code to access the generated token.
+
+        Args:
+            user: User requesting password reset
+            request: HTTP request (if available)
+
+        Returns:
+            str: JWT reset token
+        """
+        # Generate token using parent class token generation
+        from fastapi_users.jwt import generate_jwt
+        from datetime import timedelta
+
+        token_data = {
+            "sub": str(user.id),
+            "password_fgpt": self.password_helper.hash(user.hashed_password),
+            "aud": self.reset_password_token_audience,
+        }
+
+        token = generate_jwt(
+            token_data,
+            self.reset_password_token_secret,
+            self.reset_password_token_lifetime_seconds,
+        )
+
+        # Call the after hook
+        await self.on_after_forgot_password(user, token, request)
+
+        return token
 
     async def authenticate(self, credentials) -> Optional[User]:
         """

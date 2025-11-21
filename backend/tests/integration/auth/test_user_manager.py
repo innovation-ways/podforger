@@ -300,8 +300,11 @@ class TestPasswordManagement:
         user = await user_manager.create(user_create)
         new_password = "NewSecurePass456!"
 
+        # Generate reset token
+        token = await user_manager.forgot_password(user, request=None)
+
         # Act
-        await user_manager.reset_password(user, new_password, request=None)
+        await user_manager.reset_password(token, new_password, request=None)
 
         # Assert - old password should not work
         auth_old = await user_manager.authenticate(
@@ -397,8 +400,11 @@ class TestPasswordManagement:
         user = await user_manager.create(user_create)
         new_password = "NewSecurePass789!"
 
+        # Generate reset token
+        token = await user_manager.forgot_password(user, request=None)
+
         # Act
-        await user_manager.reset_password(user, new_password, request=None)
+        await user_manager.reset_password(token, new_password, request=None)
 
         # Refresh user from database
         await session.refresh(user)
