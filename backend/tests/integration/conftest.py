@@ -70,25 +70,58 @@ import pytest
 import pytest_asyncio
 from pathlib import Path
 
-# Add tests directory to Python path for test configuration
-tests_dir = Path(__file__).parent.parent.parent / "tests"
-if str(tests_dir) not in sys.path:
-    sys.path.insert(0, str(tests_dir))
-
-# Import centralized test configuration
-from config.settings import get_database_url
-
-# Get test database URL from centralized config
-TEST_DATABASE_URL = get_database_url()
+# Get test database URL
+# Priority: DATABASE_URL env var > TEST_DATABASE_URL env var > default
+TEST_DATABASE_URL = os.getenv(
+    "DATABASE_URL",
+    os.getenv(
+        "TEST_DATABASE_URL",
+        "postgresql+asyncpg://podforger:test@localhost:5433/podforger_test"
+    )
+)
 
 # CRITICAL: Set test database URL BEFORE importing any app code
 # This prevents Settings from loading the main database URL from .env
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
 
-# Now safe to import app code
-from sqlalchemy import create_engine
-from sqlalchemy.pool import NullPool
+# CRITICAL FIX 1: Force Settings to reload with test DATABASE_URL
+# Must happen BEFORE importing any app code that uses settings
+from app.core import config as config_module
+config_module.settings = config_module.Settings()
+
+# CRITICAL FIX 2: Reinitialize database engine with test database URL
+# Must happen BEFORE importing Base or any models
+from app.core import database as database_module
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
+from sqlalchemy.pool import NullPool
+
+test_db_url = TEST_DATABASE_URL
+if test_db_url.startswith("postgresql://"):
+    test_db_url = test_db_url.replace("postgresql://", "postgresql+asyncpg://", 1)
+
+database_module.engine = create_async_engine(
+    test_db_url,
+    echo=False,
+    pool_pre_ping=True,
+    poolclass=NullPool,
+)
+
+# Recreate session maker with new engine
+try:
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+except ImportError:
+    from sqlalchemy.orm import sessionmaker as async_sessionmaker
+
+database_module.async_session_maker = async_sessionmaker(
+    database_module.engine,
+    class_=AsyncSession,
+    expire_on_commit=False,
+    autocommit=False,
+    autoflush=False,
+)
+
+# Now safe to import Base, models, and other dependencies (after Settings and engine configured)
+from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from app.core.database import Base
 import app.models  # noqa: F401

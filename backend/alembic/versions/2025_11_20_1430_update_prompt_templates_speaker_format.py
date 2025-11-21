@@ -31,7 +31,7 @@ def upgrade() -> None:
             UPDATE prompt_templates
             SET user_prompt_template = :template,
                 version = version + 1,
-                updated_at = NOW()
+                updated_date = NOW()
             WHERE template_name = 'script_intro'
         """),
         {
@@ -65,7 +65,7 @@ STRICT REQUIREMENTS:
             UPDATE prompt_templates
             SET user_prompt_template = :template,
                 version = version + 1,
-                updated_at = NOW()
+                updated_date = NOW()
             WHERE template_name = 'script_news'
         """),
         {
@@ -103,7 +103,7 @@ STRICT REQUIREMENTS:
             UPDATE prompt_templates
             SET user_prompt_template = :template,
                 version = version + 1,
-                updated_at = NOW()
+                updated_date = NOW()
             WHERE template_name = 'script_topic'
         """),
         {
@@ -144,7 +144,7 @@ STRICT REQUIREMENTS:
             UPDATE prompt_templates
             SET user_prompt_template = :template,
                 version = version + 1,
-                updated_at = NOW()
+                updated_date = NOW()
             WHERE template_name = 'script_main_transition'
         """),
         {
@@ -177,7 +177,7 @@ STRICT REQUIREMENTS:
             UPDATE prompt_templates
             SET user_prompt_template = :template,
                 version = version + 1,
-                updated_at = NOW()
+                updated_date = NOW()
             WHERE template_name = 'script_quick_transition'
         """),
         {
@@ -208,7 +208,7 @@ STRICT REQUIREMENTS:
             UPDATE prompt_templates
             SET user_prompt_template = :template,
                 version = version + 1,
-                updated_at = NOW()
+                updated_date = NOW()
             WHERE template_name = 'script_outro'
         """),
         {
@@ -248,7 +248,7 @@ def downgrade() -> None:
             UPDATE prompt_templates
             SET user_prompt_template = :template,
                 version = version - 1,
-                updated_at = NOW()
+                updated_date = NOW()
             WHERE template_name = 'script_intro'
         """),
         {
@@ -280,7 +280,7 @@ IMPORTANT:
             UPDATE prompt_templates
             SET user_prompt_template = :template,
                 version = version - 1,
-                updated_at = NOW()
+                updated_date = NOW()
             WHERE template_name = 'script_news'
         """),
         {
@@ -316,7 +316,7 @@ IMPORTANT:
             UPDATE prompt_templates
             SET user_prompt_template = :template,
                 version = version - 1,
-                updated_at = NOW()
+                updated_date = NOW()
             WHERE template_name = 'script_topic'
         """),
         {
@@ -355,7 +355,7 @@ IMPORTANT:
             UPDATE prompt_templates
             SET user_prompt_template = :template,
                 version = version - 1,
-                updated_at = NOW()
+                updated_date = NOW()
             WHERE template_name = 'script_main_transition'
         """),
         {
@@ -386,7 +386,7 @@ IMPORTANT:
             UPDATE prompt_templates
             SET user_prompt_template = :template,
                 version = version - 1,
-                updated_at = NOW()
+                updated_date = NOW()
             WHERE template_name = 'script_quick_transition'
         """),
         {
@@ -415,7 +415,7 @@ IMPORTANT:
             UPDATE prompt_templates
             SET user_prompt_template = :template,
                 version = version - 1,
-                updated_at = NOW()
+                updated_date = NOW()
             WHERE template_name = 'script_outro'
         """),
         {

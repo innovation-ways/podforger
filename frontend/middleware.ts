@@ -21,7 +21,7 @@ export function middleware(request: NextRequest) {
 
     // Build redirect URL
     const redirectUrl = new URL(
-      `/dashboard/podcasts/${podcastId}/episodes/${episodeParam}`,
+      `/podcasts/${podcastId}/episodes/${episodeParam}`,
       request.url
     )
 

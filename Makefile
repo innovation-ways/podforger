@@ -1,4 +1,4 @@
-.PHONY: help test test-unit test-integration test-security test-coverage test-quick test-watch test-failed test-verbose clean clean-all dashboard install venv lint format type-check quality test-db-status test-db-verify test-db-migrate test-db-rebuild test-validate test-report
+.PHONY: help test test-unit test-integration test-integration-parallel test-parallel-clean test-report-parallel test-security test-coverage test-quick test-watch test-failed test-verbose clean clean-all dashboard install venv lint format type-check quality test-db-status test-db-verify test-db-migrate test-db-rebuild test-validate test-report
 
 # Colors for output
 BLUE := \033[0;34m
@@ -29,15 +29,18 @@ help: ## Show this help message
 	@echo "$(YELLOW)🧪 Running Tests:$(NC)"
 	@echo "  $(GREEN)make test$(NC)            Run all tests with coverage"
 	@echo "  $(GREEN)make test-unit$(NC)       Fast unit tests (~30s)"
-	@echo "  $(GREEN)make test-integration$(NC) Integration tests (~5min)"
+	@echo "  $(GREEN)make test-integration$(NC) Integration tests (~5min, single process)"
+	@echo "  $(GREEN)make test-integration-parallel$(NC) Parallel tests (4 workers, ~2min) 🚀"
 	@echo "  $(GREEN)make test-quick$(NC)      Run without coverage (fastest)"
 	@echo ""
 	@echo "$(YELLOW)📊 Reports:$(NC)"
 	@echo "  $(GREEN)make test-report$(NC)     Show latest test results"
+	@echo "  $(GREEN)make test-report-parallel$(NC) Show parallel test results"
 	@echo "  $(GREEN)make dashboard$(NC)       Generate visual dashboard"
 	@echo ""
 	@echo "$(YELLOW)🧹 Cleanup:$(NC)"
 	@echo "  $(GREEN)make clean$(NC)           Clean test artifacts"
+	@echo "  $(GREEN)make test-parallel-clean$(NC) Clean parallel test artifacts"
 	@echo "  $(GREEN)make clean-all$(NC)       Clean everything including venv"
 	@echo ""
 	@echo "$(YELLOW)💡 Quick Start:$(NC)"
@@ -108,6 +111,41 @@ test-failed: ## Re-run only previously failed tests
 
 test-verbose: ## Run tests with verbose output
 	@./test-runner.sh verbose
+
+test-integration-parallel: ## Run integration tests in parallel (4 workers, ~5-10min)
+	@echo "$(BLUE)╔════════════════════════════════════════════════════════════╗$(NC)"
+	@echo "$(BLUE)║          Running Parallel Integration Tests (4x)           ║$(NC)"
+	@echo "$(BLUE)╚════════════════════════════════════════════════════════════╝$(NC)"
+	@echo ""
+	@echo "$(YELLOW)Starting test database...$(NC)"
+	@cd backend && docker compose up -d postgres_test
+	@echo "$(GREEN)✓ Test database ready$(NC)"
+	@echo ""
+	@echo "$(YELLOW)Starting 4 test workers...$(NC)"
+	@cd backend && docker compose --profile test up --build --abort-on-container-exit test-worker-1 test-worker-2 test-worker-3 test-worker-4
+	@echo ""
+	@echo "$(YELLOW)Aggregating results...$(NC)"
+	@cd backend && $(PYTHON) tests/aggregate_results.py
+	@echo ""
+	@echo "$(GREEN)╔════════════════════════════════════════════════════════════╗$(NC)"
+	@echo "$(GREEN)║          ✓ Parallel Test Execution Complete                ║$(NC)"
+	@echo "$(GREEN)╚════════════════════════════════════════════════════════════╝$(NC)"
+
+test-parallel-clean: ## Clean parallel test results and containers
+	@echo "$(YELLOW)Cleaning parallel test artifacts...$(NC)"
+	@cd backend && docker compose --profile test down -v
+	@cd backend && rm -rf test-results/*.json
+	@echo "$(GREEN)✓ Parallel test artifacts cleaned$(NC)"
+
+test-report-parallel: ## Show parallel test results
+	@if [ -f "backend/test-results/combined_report.json" ]; then \
+		echo "$(BLUE)╔════════════════════════════════════════════════════════════╗$(NC)"; \
+		echo "$(BLUE)║              Parallel Test Results Summary                 ║$(NC)"; \
+		echo "$(BLUE)╚════════════════════════════════════════════════════════════╝$(NC)"; \
+		cd backend && $(PYTHON) -c "import json; r=json.load(open('test-results/combined_report.json')); print(f'\nWorkers: {r[\"workers\"]}'); print(f'Total Tests: {r[\"total\"]}'); print(f'Passed: {r[\"passed\"]} ({r[\"passed\"]/max(r[\"total\"],1)*100:.1f}%)'); print(f'Failed: {r[\"failed\"]}'); print(f'Duration: {r[\"duration\"]:.2f}s\n')"; \
+	else \
+		echo "$(YELLOW)No parallel test results found. Run 'make test-integration-parallel' first.$(NC)"; \
+	fi
 
 dashboard: ## Generate test dashboard from last run
 	@$(PYTHON) test-dashboard.py

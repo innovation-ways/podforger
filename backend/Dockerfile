@@ -31,9 +31,13 @@ RUN apt-get update && apt-get install -y \
 
 # Copy requirements
 COPY requirements.txt .
+COPY requirements-test.txt .
 
 # Install Python dependencies
 RUN pip install --no-cache-dir -r requirements.txt
+
+# Install test dependencies (needed for test workers)
+RUN pip install --no-cache-dir -r requirements-test.txt
 
 # Install Playwright browsers (chromium for content extraction)
 RUN playwright install chromium

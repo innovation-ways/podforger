@@ -15,6 +15,7 @@ pytest-sugar>=1.0.0          # Better test output
 # Test monitoring and watch mode
 # pytest-watch>=4.2.0  # build issues on Python 3.11+
 pytest-xdist>=3.5.0          # Parallel test execution
+pytest-split>=0.10.0         # Test splitting for parallel execution
 
 # HTTP testing
 httpx>=0.25.0

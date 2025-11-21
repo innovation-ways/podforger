@@ -17,7 +17,8 @@ class TestSettings(BaseSettings):
     # Paths
     PROJECT_ROOT: Path = Path(__file__).parent.parent.parent
     TESTS_ROOT: Path = PROJECT_ROOT / "tests"
-    BACKEND_ROOT: Path = PROJECT_ROOT / "backend"
+    # Backend root: Use environment variable if set (for Docker), otherwise default to PROJECT_ROOT/backend
+    BACKEND_ROOT: Path = Path(os.getenv("BACKEND_ROOT", str(PROJECT_ROOT / "backend")))
     OUTPUT_DIR: Path = TESTS_ROOT / "output"
 
     # Database
@@ -65,9 +66,14 @@ def get_database_url() -> str:
     Get test database URL.
 
     Priority:
-    1. TEST_DATABASE_URL environment variable
-    2. Default from settings
+    1. DATABASE_URL environment variable (for Docker workers)
+    2. TEST_DATABASE_URL environment variable (for local testing)
+    3. Default from settings
     """
+    # Check DATABASE_URL first (used by Docker workers)
+    if db_url := os.getenv("DATABASE_URL"):
+        return db_url
+    # Fallback to TEST_DATABASE_URL (for local testing)
     return os.getenv("TEST_DATABASE_URL", settings.TEST_DATABASE_URL)
 
 
