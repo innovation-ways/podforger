@@ -3,9 +3,12 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.exc import IntegrityError
 
 from app.api.dependencies import get_current_user
 from app.auth import auth_backend, fastapi_users
+from app.auth.dependencies import get_user_manager
+from app.auth.user_manager import UserManager
 from app.core.config import settings
 from app.core.database import get_db
 from app.models.email_verification_event import EmailVerificationEvent
@@ -22,10 +25,45 @@ router.include_router(
     prefix="/jwt"
 )
 
-# Include registration routes
-router.include_router(
-    fastapi_users.get_register_router(UserRead, UserCreate),
-)
+# Custom registration endpoint to handle duplicate email with 400 instead of 422
+@router.post("/register", response_model=UserRead, status_code=status.HTTP_201_CREATED)
+async def register(
+    user_create: UserCreate,
+    request: Request,
+    user_manager: UserManager = Depends(get_user_manager),
+):
+    """
+    Register a new user.
+
+    Returns 400 if email already exists (instead of FastAPI-Users' default 422).
+    """
+    try:
+        user = await user_manager.create(
+            user_create, safe=True, request=request
+        )
+        return UserRead.model_validate(user)
+    except IntegrityError as e:
+        # Database unique constraint violation (duplicate email)
+        if "unique constraint" in str(e).lower() or "duplicate key" in str(e).lower():
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="User with this email already exists"
+            )
+        # Other integrity errors
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="A database constraint was violated"
+        )
+    except Exception as e:
+        # Check if this is a FastAPI-Users "already exists" error
+        error_message = str(e).lower()
+        if "already exists" in error_message or "register_user_already_exists" in error_message:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="User with this email already exists"
+            )
+        # Re-raise other exceptions
+        raise
 
 # Include verification routes
 router.include_router(
