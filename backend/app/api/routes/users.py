@@ -168,6 +168,41 @@ async def update_user_preferences(
     return preferences
 
 
+@router.get("/me/activity")
+async def get_user_activity(
+    user: User = Depends(current_active_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    Get current user's activity statistics.
+
+    Returns basic activity metrics for the authenticated user.
+    """
+    from sqlalchemy import select, func
+    from app.models.podcast import Podcast
+    from app.models.episode import Episode
+
+    # Get podcast count
+    podcast_count_stmt = select(func.count(Podcast.podcast_id)).where(Podcast.user_id == user.id)
+    podcast_count = await db.scalar(podcast_count_stmt) or 0
+
+    # Get episode count across all user's podcasts
+    episode_count_stmt = (
+        select(func.count(Episode.episode_id))
+        .select_from(Episode)
+        .join(Podcast, Episode.podcast_id == Podcast.podcast_id)
+        .where(Podcast.user_id == user.id)
+    )
+    episode_count = await db.scalar(episode_count_stmt) or 0
+
+    return {
+        "user_id": str(user.id),
+        "podcast_count": podcast_count,
+        "episode_count": episode_count,
+        "account_created": user.created_at.isoformat() if hasattr(user, 'created_at') and user.created_at else None,
+    }
+
+
 # ============================================================================
 # Avatar Management Endpoints
 # ============================================================================

@@ -51,12 +51,13 @@ class TestAuthorizationRules:
 
     @pytest.mark.asyncio
     async def test_user_cannot_update_other_users_podcasts(
-        self, client: AsyncClient, session: AsyncSession
+        self, client: AsyncClient, session: AsyncSession, user_token: str, other_user_podcast
     ):
         """Test users cannot modify podcasts they don't have access to."""
-        # User A creates podcast, User B tries to update it
+        # User A authenticated, tries to update User B's podcast
+        client.headers["Authorization"] = f"Bearer {user_token}"
         response = await client.patch(
-            "/api/v1/podcasts/999/details",
+            f"/api/v1/podcasts/{other_user_podcast.podcast_id}/details",
             json={"title": "Hijacked Podcast"}
         )
 
@@ -64,12 +65,13 @@ class TestAuthorizationRules:
 
     @pytest.mark.asyncio
     async def test_viewer_cannot_update_podcast(
-        self, client: AsyncClient, session: AsyncSession
+        self, client: AsyncClient, session: AsyncSession, viewer_token: str, view_only_podcast
     ):
         """Test viewer role cannot update podcast details."""
-        # User with viewer role attempts update
+        # User with viewer role attempts update on their own podcast (but only has viewer permission)
+        client.headers["Authorization"] = f"Bearer {viewer_token}"
         response = await client.patch(
-            "/api/v1/podcasts/1/details",
+            f"/api/v1/podcasts/{view_only_podcast.podcast_id}/details",
             json={"title": "Modified Title"}
         )
 
@@ -77,11 +79,18 @@ class TestAuthorizationRules:
 
     @pytest.mark.asyncio
     async def test_only_owner_can_delete_podcast(
-        self, client: AsyncClient, session: AsyncSession
+        self, client: AsyncClient, session: AsyncSession, regular_user, editor_user, user_podcast
     ):
         """Test only owners can delete podcasts."""
-        # User with editor role attempts delete
-        response = await client.delete("/api/v1/podcasts/1")
+        from app.auth.backend import get_jwt_strategy
+
+        # Create editor token
+        jwt_strategy = get_jwt_strategy()
+        editor_token = await jwt_strategy.write_token(editor_user)
+
+        # Editor user attempts to delete someone else's podcast
+        client.headers["Authorization"] = f"Bearer {editor_token}"
+        response = await client.delete(f"/api/v1/podcasts/{user_podcast.podcast_id}")
 
         assert response.status_code == 403
 
@@ -129,8 +138,9 @@ class TestInputValidation:
         assert "items" in response.json()
 
     @pytest.mark.asyncio
-    async def test_invalid_email_format_rejected(self, client: AsyncClient):
+    async def test_invalid_email_format_rejected(self, client: AsyncClient, user_token: str):
         """Test invalid email format is rejected with 422."""
+        client.headers["Authorization"] = f"Bearer {user_token}"
         response = await client.patch(
             "/api/v1/users/me/profile",
             json={"email": "not-an-email"}

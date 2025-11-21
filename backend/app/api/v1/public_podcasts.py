@@ -21,7 +21,7 @@ from app.services.public_podcast_service import PublicPodcastService
 
 logger = structlog.get_logger()
 
-router = APIRouter(prefix="/api/v1/public/podcasts", tags=["public"])
+router = APIRouter(prefix="/api/v1/podcasts/public", tags=["public"])
 
 
 @router.get(
