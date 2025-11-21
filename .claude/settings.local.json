@@ -52,7 +52,9 @@
       "Bash(do basename \"$file\" .py)",
       "Bash(done)",
       "Bash(xargs:*)",
-      "Bash(openapi-spec-validator:*)"
+      "Bash(openapi-spec-validator:*)",
+      "Bash(.venv/bin/pytest:*)",
+      "Bash(make test-integration:*)"
     ],
     "deny": [],
     "ask": []

@@ -17,7 +17,7 @@ from app.models.caster import Caster, CasterRole
 from app.models.topic import Topic
 from app.models.podcast import Podcast
 from app.models.classification import RSSArticleClassification
-from app.models.prompt_template import PromptTemplate
+from app.models.llm_extended import PromptTemplate
 from tests.utils.factories import TestDataFactory
 
 
