@@ -158,6 +158,7 @@ class TestTopicScriptWorkflowIntegration:
         # Act - Select topics for episode (should include manual)
         selected_topics = await topic_service.select_topics_for_episode(
             podcast_id=sample_podcast.podcast_id,
+            episode_id=sample_episode.episode_id,
             target_count=3,
         )
 
@@ -293,7 +294,6 @@ class TestTopicScriptWorkflowIntegration:
         intro = await script_service.generate_intro_segment(
             episode_id=sample_episode.episode_id,
             casters=sample_casters,
-            topics=[sample_topic],
         )
 
         news = await script_service.generate_news_segment(
@@ -433,7 +433,7 @@ class TestTopicScriptWorkflowIntegration:
         # Act - Select articles
         selected_articles = await article_service.select_articles(
             podcast_id=sample_podcast.podcast_id,
-            target_date=sample_episode.date,
+            target_date=sample_episode.created_date.date(),
             min_articles=5,
             max_articles=20,
         )
