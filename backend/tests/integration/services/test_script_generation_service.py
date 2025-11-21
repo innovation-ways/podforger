@@ -5,9 +5,11 @@ Tests LLM-based script generation for all segment types with multi-caster dialog
 """
 
 import pytest
+import pytest_asyncio
 from datetime import datetime
 from unittest.mock import AsyncMock, Mock, patch
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
 
 from app.services.script_generation_service import ScriptGenerationService
 from app.models.episode import Episode, EpisodeSegment, SegmentType
@@ -15,7 +17,35 @@ from app.models.caster import Caster, CasterRole
 from app.models.topic import Topic
 from app.models.podcast import Podcast
 from app.models.classification import RSSArticleClassification
+from app.models.prompt_template import PromptTemplate
 from tests.utils.factories import TestDataFactory
+
+
+@pytest_asyncio.fixture(scope="module", autouse=True)
+async def ensure_script_templates(db_session: AsyncSession):
+    """
+    Ensure script prompt templates exist before running tests.
+
+    This is a safety check to ensure templates are seeded even if
+    the session-scoped fixture in conftest.py didn't run or failed.
+    """
+    from app.seeds.prompt_templates_seed import seed_prompts
+
+    # Check if templates exist
+    result = await db_session.execute(
+        select(PromptTemplate).where(PromptTemplate.template_name == "script_intro")
+    )
+    template = result.scalar_one_or_none()
+
+    # If templates don't exist, seed them
+    if not template:
+        try:
+            await seed_prompts(db_session)
+        except Exception:
+            # Templates may already exist from another source, continue
+            pass
+
+    yield
 
 
 class TestScriptGenerationService:
