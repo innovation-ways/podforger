@@ -183,7 +183,8 @@ class UsageService:
         user_id: int,
         episode_id: int,
         minutes: float,
-        description: Optional[str] = None
+        description: Optional[str] = None,
+        episode_number: Optional[int] = None
     ) -> UsageRecord:
         """
         Record episode generation consumption.
@@ -193,6 +194,7 @@ class UsageService:
             episode_id: Episode ID
             minutes: Actual audio duration in minutes
             description: Optional description
+            episode_number: Optional episode number (not used for idempotency)
 
         Returns:
             Created or existing UsageRecord
@@ -200,6 +202,7 @@ class UsageService:
         Idempotency:
             - Checks if episode_id already has consumption record
             - If exists, returns existing record (no double-charging)
+            - Note: Idempotency is based on episode_id only, not episode_number
 
         Performance:
             - Query time: ~15ms (insert with index check)
