@@ -167,6 +167,11 @@ class ArticleClassificationService:
                 llm_model=llm_config.model_name,
                 llm_provider=llm_config.provider_name,
                 tokens_used=tokens_input + tokens_output,
+                tokens_input=tokens_input,
+                tokens_output=tokens_output,
+                cost_eur=cost_eur,
+                langfuse_trace_id=trace.id if trace else None,
+                extracted_topics=result.get("extracted_topics", []),
             )
 
             self.session.add(classification)
@@ -190,6 +195,7 @@ class ArticleClassificationService:
                 "is_relevant": result["is_relevant"],
                 "confidence_score": result["confidence_score"],
                 "reasoning": result.get("reasoning"),
+                "extracted_topics": result.get("extracted_topics", []),
                 "tokens_used": tokens_input + tokens_output,
                 "cost_eur": cost_eur,
             }
@@ -201,7 +207,7 @@ class ArticleClassificationService:
             classification = RSSArticleClassification(
                 article_id=article_id,
                 podcast_id=podcast_id,
-                status="failed",
+                status="error",
                 llm_config_id=llm_config_id,
                 is_relevant=False,
                 confidence_score=0,
