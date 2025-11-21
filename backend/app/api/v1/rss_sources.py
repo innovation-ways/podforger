@@ -9,7 +9,7 @@ from typing import Optional
 
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, Field, ConfigDict, HttpUrl
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_current_user, require_role
@@ -41,7 +41,7 @@ class RSSSourceCreate(BaseModel):
         alias="name",
         validation_alias="name",
     )
-    feed_url: str = Field(..., description="RSS feed URL (http/https only)")
+    feed_url: HttpUrl = Field(..., description="RSS feed URL (http/https only)")
     description: Optional[str] = Field(None, description="RSS source description")
     category: Optional[str] = Field(None, max_length=100, description="Content category")
     fetch_interval_minutes: int = Field(
@@ -80,7 +80,7 @@ class RSSSourceUpdate(BaseModel):
         alias="name",
         validation_alias="name",
     )
-    feed_url: Optional[str] = Field(None, description="RSS feed URL (http/https only)")
+    feed_url: Optional[HttpUrl] = Field(None, description="RSS feed URL (http/https only)")
     description: Optional[str] = None
     category: Optional[str] = Field(None, max_length=100)
     fetch_interval_minutes: Optional[int] = Field(None, ge=15, le=1440)

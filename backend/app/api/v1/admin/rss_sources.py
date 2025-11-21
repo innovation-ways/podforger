@@ -26,6 +26,29 @@ router = APIRouter(
 )
 
 
+def serialize_rss_source_with_both_cases(source: RSSSource) -> dict:
+    """Serialize RSS source with both snake_case and camelCase field names.
+
+    The frontend expects both naming conventions for compatibility:
+    - camelCase for modern APIs (feedUrl, isActive, etc.)
+    - snake_case for timestamps and some fields (feed_url, created_at, etc.)
+    """
+    response = RSSSourceResponse.model_validate(source)
+
+    # Get camelCase version
+    data = response.model_dump(by_alias=True)
+
+    # Add snake_case versions for fields that need both
+    data['feed_url'] = str(source.feed_url)
+    data['is_active'] = source.is_active
+    data['fetch_interval_minutes'] = source.fetch_interval_minutes
+    data['last_fetched_at'] = source.last_fetched_date.isoformat() + 'Z' if source.last_fetched_date else None
+    data['created_at'] = source.created_date.isoformat() + 'Z' if source.created_date else None
+    data['updated_at'] = source.updated_at.isoformat() + 'Z' if source.updated_at else None
+
+    return data
+
+
 @router.get("", response_model=dict)
 @router.get("/", response_model=dict)
 async def list_rss_sources(
@@ -88,7 +111,7 @@ async def list_rss_sources(
     sources = result.scalars().all()
 
     return {
-        "items": [RSSSourceResponse.model_validate(source).model_dump(by_alias=True) for source in sources],
+        "items": [serialize_rss_source_with_both_cases(source) for source in sources],
         "total": total,
     }
 
@@ -111,7 +134,7 @@ async def get_rss_source(
             detail=f"RSS Source {rss_id} not found"
         )
 
-    return RSSSourceResponse.model_validate(source).model_dump(by_alias=True)
+    return serialize_rss_source_with_both_cases(source)
 
 
 @router.post("", status_code=status.HTTP_201_CREATED, response_model=dict)
@@ -156,7 +179,7 @@ async def create_rss_source(
         name=source.rss_name
     )
 
-    return RSSSourceResponse.model_validate(source).model_dump(by_alias=True)
+    return serialize_rss_source_with_both_cases(source)
 
 
 @router.put("/{rss_id}", response_model=dict)
@@ -197,7 +220,7 @@ async def update_rss_source(
         fields_updated=list(update_data.keys())
     )
 
-    return RSSSourceResponse.model_validate(source).model_dump(by_alias=True)
+    return serialize_rss_source_with_both_cases(source)
 
 
 @router.delete("/{rss_id}", status_code=status.HTTP_204_NO_CONTENT)
