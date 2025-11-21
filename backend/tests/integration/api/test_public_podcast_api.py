@@ -71,9 +71,13 @@ class TestPublicPodcastDiscovery:
     async def test_get_public_podcast_by_id(
         self,
         client: AsyncClient,
-        session: AsyncSession
+        session: AsyncSession,
+        factory
     ):
         """Test fetching a single public podcast by ID."""
+
+        # Create a public podcast for testing
+        await factory.create_podcast(session, is_public=True)
 
         # First, get list to find a valid podcast ID
         list_response = await client.get("/api/v1/public/podcasts")
