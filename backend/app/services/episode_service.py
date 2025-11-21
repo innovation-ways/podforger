@@ -699,6 +699,7 @@ class EpisodeService:
         episode.is_active = False
         episode.archived_at = datetime.now(timezone.utc)
 
+        await self.session.flush()  # Ensure changes are written before commit
         await self.session.commit()
 
         logger.info("episode_soft_deleted", episode_id=episode_id, archived_at=episode.archived_at)

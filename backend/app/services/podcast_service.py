@@ -494,6 +494,7 @@ class PodcastService:
             raise ValueError(f"Podcast {podcast_id} not found")
 
         podcast.is_active = False
+        await self.session.flush()  # Ensure changes are written before commit
         await self.session.commit()
 
         logger.info("podcast_deleted", podcast_id=podcast_id)
