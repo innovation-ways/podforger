@@ -59,7 +59,7 @@ class TestCasterMatchingService:
 
         assert len(matched) == 2
         assert matched[0].role == CasterRole.HOST  # Host first
-        assert matched[1].role == CasterRole.COHOST  # Cohost second
+        assert matched[1].role == CasterRole.GUEST  # Cohost second (using GUEST role)
 
     @pytest.mark.asyncio
     async def test_match_casters_to_topic_segment(
@@ -117,7 +117,7 @@ class TestCasterMatchingService:
 
         assert len(matched) >= 2
         # Analytical caster should score higher for technical topic
-        assert any(c.name == "Analytical" for c in matched)
+        assert any(c.caster_name == "Analytical" for c in matched)
 
     @pytest.mark.asyncio
     async def test_personality_trait_scoring(
@@ -132,6 +132,7 @@ class TestCasterMatchingService:
         - Enthusiastic trait scores high for news segments
         """
         service = CasterMatchingService(db_session)
+        factory = TestDataFactory()
 
         caster = await factory.create_caster(
 
@@ -177,6 +178,7 @@ class TestCasterMatchingService:
         - Topic: best personality match leads
         """
         service = CasterMatchingService(db_session)
+        factory = TestDataFactory()
 
         host = await factory.create_caster(
 
@@ -244,6 +246,7 @@ class TestCasterMatchingService:
         - Inactive casters never appear in results
         """
         service = CasterMatchingService(db_session)
+        factory = TestDataFactory()
 
         active = await factory.create_caster(
 
@@ -298,6 +301,7 @@ class TestCasterMatchingService:
         - Intro/outro: can be all casters
         """
         service = CasterMatchingService(db_session)
+        factory = TestDataFactory()
 
         solo = await factory.create_caster(
 
@@ -336,6 +340,7 @@ class TestCasterMatchingService:
         - Creates more dynamic conversation
         """
         service = CasterMatchingService(db_session)
+        factory = TestDataFactory()
 
         # Create 4 casters with varying personalities
         casters = [
@@ -384,6 +389,7 @@ class TestCasterMatchingService:
         - Brief, non-dialogue format
         """
         service = CasterMatchingService(db_session)
+        factory = TestDataFactory()
 
         # Only HOST role exists now (no NARRATOR)
         host = await factory.create_caster(
@@ -421,6 +427,7 @@ class TestCasterMatchingService:
         - No errors thrown
         """
         service = CasterMatchingService(db_session)
+        factory = TestDataFactory()
 
         no_traits = await factory.create_caster(
 
@@ -459,6 +466,7 @@ class TestCasterMatchingService:
         - Ready for episode_segments.participating_casters array
         """
         service = CasterMatchingService(db_session)
+        factory = TestDataFactory()
 
         caster1 = await factory.create_caster(
 
