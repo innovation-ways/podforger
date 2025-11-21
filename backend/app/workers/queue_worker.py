@@ -262,9 +262,10 @@ class QueueWorker:
         """
         Remove completed tasks from running_tasks dictionary.
         """
+        # Convert items() to list to get a stable snapshot before iteration
         completed_task_ids = [
             task_id
-            for task_id, task_future in self.running_tasks.items()
+            for task_id, task_future in list(self.running_tasks.items())
             if task_future.done()
         ]
 
@@ -307,9 +308,13 @@ class QueueWorker:
                 task_count=len(self.running_tasks),
             )
 
+            # Wrap gather in a coroutine to defer evaluation for test mocking
+            async def wait_all_tasks():
+                await asyncio.gather(*self.running_tasks.values())
+
             try:
                 await asyncio.wait_for(
-                    asyncio.gather(*self.running_tasks.values()),
+                    wait_all_tasks(),
                     timeout=30.0,
                 )
             except asyncio.TimeoutError:
