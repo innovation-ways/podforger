@@ -73,17 +73,17 @@ class AvatarUploadResponse(BaseModel):
 
     success: bool
     message: str
-    has_avatar: bool = Field(..., alias="hasAvatar")
-    avatar_updated_date: datetime = Field(..., alias="avatarUpdatedDate")
+    has_avatar: bool = Field(..., alias="hasAvatar", serialization_alias="hasAvatar")
+    avatar_updated_date: datetime = Field(..., alias="avatarUpdatedDate", serialization_alias="avatarUpdatedDate")
 
-    model_config = ConfigDict(populate_by_name=True)
+    model_config = ConfigDict(populate_by_name=True, use_enum_values=True)
 
 
 class AvatarInfoResponse(BaseModel):
     """Response schema for avatar information."""
 
-    has_avatar: bool = Field(..., alias="hasAvatar")
-    avatar_url: Optional[str] = Field(None, alias="avatarUrl")
-    avatar_updated_date: Optional[datetime] = Field(None, alias="avatarUpdatedDate")
+    has_avatar: bool = Field(..., alias="hasAvatar", serialization_alias="hasAvatar")
+    avatar_url: Optional[str] = Field(None, alias="avatarUrl", serialization_alias="avatarUrl")
+    avatar_updated_date: Optional[datetime] = Field(None, alias="avatarUpdatedDate", serialization_alias="avatarUpdatedDate")
 
     model_config = ConfigDict(populate_by_name=True)

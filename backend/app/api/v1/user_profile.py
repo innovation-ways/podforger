@@ -201,6 +201,7 @@ async def replace_user_preferences(
 @router.post(
     "/avatar",
     response_model=AvatarUploadResponse,
+    response_model_by_alias=True,
     summary="Upload avatar",
     description="Upload user avatar image (max 5MB, JPEG/PNG/WebP)",
 )
@@ -267,6 +268,7 @@ async def get_avatar(
 @router.get(
     "/avatar/info",
     response_model=AvatarInfoResponse,
+    response_model_by_alias=True,
     summary="Get avatar info",
     description="Get avatar metadata without downloading image",
 )
@@ -283,7 +285,7 @@ async def get_avatar_info(
 
     return AvatarInfoResponse(
         has_avatar=profile["has_avatar"],
-        avatar_url=f"/users/me/avatar" if profile["has_avatar"] else None,
+        avatar_url="/api/v1/users/me/avatar" if profile["has_avatar"] else None,
         avatar_updated_date=profile["avatar_updated_date"],
     )
 
