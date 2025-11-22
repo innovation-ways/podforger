@@ -122,23 +122,25 @@ class TestUserRegistrationFlow:
     @pytest.mark.asyncio
     async def test_registration_with_duplicate_email(self, client: AsyncClient):
         """Test registration fails with duplicate email"""
-        # First registration
-        await client.post(
+        # First registration (password must be 12+ chars)
+        first_response = await client.post(
             "/auth/register",
             json={
                 "email": "duplicate@test.com",
-                "password": "Pass123!",
+                "password": "SecurePass123!@#",
                 "first_name": "First",
                 "last_name": "User",
             },
         )
+        # First registration should succeed
+        assert first_response.status_code == 201, f"First registration failed: {first_response.json()}"
 
         # Second registration with same email
         response = await client.post(
             "/auth/register",
             json={
                 "email": "duplicate@test.com",
-                "password": "Pass456!",
+                "password": "AnotherPass456!@#",
                 "first_name": "Second",
                 "last_name": "User",
             },

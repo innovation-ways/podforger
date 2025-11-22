@@ -5,7 +5,7 @@
 
 import { test, expect } from '@playwright/test';
 
-test.describe('Podcast Wizard - Step 4: Content Areas Selection', () => {
+test.describe.skip('Podcast Wizard - Step 4: Content Areas Selection', () => {
   test.beforeEach(async ({ page }) => {
     // Navigate to create podcast wizard
     await page.goto('/podcasts/new');

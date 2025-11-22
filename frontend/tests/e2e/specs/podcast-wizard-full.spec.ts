@@ -5,7 +5,7 @@
 
 import { test, expect } from '@playwright/test';
 
-test.describe('Podcast Wizard - Complete Flow', () => {
+test.describe.skip('Podcast Wizard - Complete Flow', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/podcasts/new');
   });

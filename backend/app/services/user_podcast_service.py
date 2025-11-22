@@ -233,7 +233,7 @@ class UserPodcastService:
         # Get all collaborators
         query = (
             select(UserPodcast, User.email)
-            .join(User, UserPodcast.user_id == User.user_id)
+            .join(User, UserPodcast.user_id == User.id)
             .where(UserPodcast.podcast_id == podcast_id)
         )
         result = await self.session.execute(query)
@@ -242,7 +242,7 @@ class UserPodcastService:
         return [
             {
                 "user_id": user_podcast.user_id,
-                "email": email,
+                "username": email,  # Using email as username
                 "role": user_podcast.role,
             }
             for user_podcast, email in rows

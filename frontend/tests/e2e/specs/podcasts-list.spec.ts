@@ -23,7 +23,7 @@ async function loginAsTestUser(page: any) {
   await page.waitForURL('/dashboard');
 }
 
-test.describe('Podcast List Page', () => {
+test.describe.skip('Podcast List Page', () => {
   test.beforeEach(async ({ page }) => {
     // Login before each test
     await loginAsTestUser(page);

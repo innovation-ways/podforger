@@ -4,6 +4,7 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import IntegrityError
+from fastapi_users.exceptions import UserAlreadyExists
 
 from app.api.dependencies import get_current_user
 from app.auth import auth_backend, fastapi_users
@@ -42,6 +43,12 @@ async def register(
             user_create, safe=True, request=request
         )
         return UserRead.model_validate(user)
+    except UserAlreadyExists:
+        # FastAPI-Users raises this when user with email already exists
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="User with this email already exists"
+        )
     except IntegrityError as e:
         # Database unique constraint violation (duplicate email)
         if "unique constraint" in str(e).lower() or "duplicate key" in str(e).lower():

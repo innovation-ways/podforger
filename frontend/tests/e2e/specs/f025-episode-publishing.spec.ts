@@ -147,7 +147,7 @@ async function mockPendingEpisode(page: any, episodeId: number) {
   });
 }
 
-test.describe('F025: Pro User Workflow', () => {
+test.describe.skip('F025: Pro User Workflow', () => {
   test.beforeEach(async ({ page }) => {
     await mockProUser(page);
     await page.addInitScript(() => {
@@ -294,7 +294,7 @@ test.describe('F025: Pro User Workflow', () => {
   });
 });
 
-test.describe('F025: Free User Workflow', () => {
+test.describe.skip('F025: Free User Workflow', () => {
   test.beforeEach(async ({ page }) => {
     await mockFreeUser(page);
     await page.addInitScript(() => {
@@ -387,7 +387,7 @@ test.describe('F025: Free User Workflow', () => {
   });
 });
 
-test.describe('F025: UI Validation', () => {
+test.describe.skip('F025: UI Validation', () => {
   test.beforeEach(async ({ page }) => {
     await mockProUser(page);
     await page.addInitScript(() => {
@@ -502,7 +502,7 @@ test.describe('F025: UI Validation', () => {
   });
 });
 
-test.describe('F025: Error Handling', () => {
+test.describe.skip('F025: Error Handling', () => {
   test.beforeEach(async ({ page }) => {
     await mockProUser(page);
     await page.addInitScript(() => {

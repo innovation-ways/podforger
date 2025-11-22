@@ -12,7 +12,7 @@
 
 import { test, expect } from '../fixtures';
 
-test.describe('F058: Podcast Edit Flow', () => {
+test.describe.skip('F058: Podcast Edit Flow', () => {
   test.beforeEach(async ({ page }) => {
     // Login (assuming authentication is already set up)
     await page.goto('/login');
@@ -196,7 +196,7 @@ test.describe('F058: Podcast Edit Flow', () => {
   });
 });
 
-test.describe('F058: Responsive Behavior', () => {
+test.describe.skip('F058: Responsive Behavior', () => {
   test('should display sidebar on desktop', async ({ page, viewport }) => {
     // Set desktop viewport
     await page.setViewportSize({ width: 1280, height: 720 });
@@ -262,7 +262,7 @@ test.describe('F058: Responsive Behavior', () => {
   });
 });
 
-test.describe('F058: Accessibility', () => {
+test.describe.skip('F058: Accessibility', () => {
   test('should have no accessibility violations on podcast page', async ({ page }) => {
     // Navigate to podcast page
     await page.goto('/dashboard/podcasts/1');

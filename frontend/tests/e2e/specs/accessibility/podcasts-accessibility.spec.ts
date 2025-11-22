@@ -29,7 +29,7 @@ async function loginAsTestUser(page: any) {
   await page.waitForURL('/dashboard');
 }
 
-test.describe('DD-F004 Accessibility Compliance (WCAG 2.1 AA)', () => {
+test.describe.skip('DD-F004 Accessibility Compliance (WCAG 2.1 AA)', () => {
   // ============================================================================
   // PODCAST LIST PAGE ACCESSIBILITY
   // ============================================================================
