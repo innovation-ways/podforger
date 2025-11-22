@@ -176,7 +176,7 @@ async def test_list_users_filter_by_status(client_admin: AsyncClient, session: A
     )
 
     # Filter for active users
-    response = await client_admin.get("/api/v1/admin/users?status=true")
+    response = await client_admin.get("/api/v1/admin/users?status=active")
     assert response.status_code == 200
     data = response.json()
 

@@ -16,7 +16,7 @@ test.describe("Landing Page", () => {
     // Verify CTA buttons
     const startButton = page.getByRole("link", { name: /Start Creating Free/i });
     await expect(startButton).toBeVisible();
-    await expect(startButton).toHaveAttribute("href", "/auth/register");
+    await expect(startButton).toHaveAttribute("href", "/register");
 
     const demoButton = page.getByRole("link", { name: /Watch Demo/i });
     await expect(demoButton).toBeVisible();
@@ -57,20 +57,25 @@ test.describe("Landing Page", () => {
   });
 
   test("should display sample podcasts section with 4 podcast cards", async ({ page }) => {
-    const samplesSection = page.locator('[data-testid="sample-podcasts-section"]');
-    await expect(samplesSection).toBeVisible();
+    // Find section by its heading (more resilient than data-testid)
+    const sectionHeading = page.getByRole("heading", { name: /Explore Sample Podcasts/i });
+    await expect(sectionHeading).toBeVisible();
 
-    // Verify section heading
-    await expect(samplesSection.getByRole("heading", { name: /Explore Sample Podcasts/i })).toBeVisible();
+    // Verify 4 podcast cards by their play buttons (each card has one)
+    // This is more resilient than relying on data-testid attributes
+    const playButtons = page.getByRole("button", { name: /^Play / });
+    await expect(playButtons).toHaveCount(5); // 1 featured + 4 sample podcasts
 
-    // Verify 4 podcast cards
-    const podcastCards = samplesSection.locator('[data-testid="podcast-card"]');
-    await expect(podcastCards).toHaveCount(4);
+    // Verify specific podcast titles are present
+    await expect(page.getByText("AI Weekly")).toBeVisible();
+    await expect(page.getByText("Climate Chronicles")).toBeVisible();
+    await expect(page.getByText("Space Exploration")).toBeVisible();
+    await expect(page.getByText("Health & Wellness")).toBeVisible();
 
-    // Verify CTA button
-    const ctaButton = samplesSection.getByRole("link", { name: /Create Your Own Podcast/i });
+    // Verify CTA button (route changed from /auth/register to /register)
+    const ctaButton = page.getByRole("link", { name: /Create Your Own Podcast/i });
     await expect(ctaButton).toBeVisible();
-    await expect(ctaButton).toHaveAttribute("href", "/auth/register");
+    await expect(ctaButton).toHaveAttribute("href", "/register");
   });
 
   test("should render pricing section with 3 tiers", async ({ page }) => {
@@ -113,9 +118,9 @@ test.describe("Landing Page", () => {
     await expect(footer.getByRole("link", { name: /Terms of Service/i })).toBeVisible();
     await expect(footer.getByRole("link", { name: /Privacy Policy/i })).toBeVisible();
 
-    // Verify social icons
-    const socialLinks = footer.locator('[aria-label="Twitter"], [aria-label="GitHub"], [aria-label="LinkedIn"]');
-    await expect(socialLinks).toHaveCount(3);
+    // Verify connect links (GitHub and Email) - updated from Twitter/LinkedIn
+    await expect(footer.getByRole("link", { name: "GitHub" })).toBeVisible();
+    await expect(footer.getByRole("link", { name: "Email" })).toBeVisible();
 
     // Verify copyright
     const currentYear = new Date().getFullYear();

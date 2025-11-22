@@ -12,7 +12,7 @@ from app.models.billing import Subscription, TierConfiguration, SubscriptionPlan
 
 
 @pytest.mark.asyncio
-async def test_get_user_tier_active_subscription(db_session, test_user):
+async def test_get_user_tier_active_subscription(session, test_user):
     """Test tier determination with active Pro subscription."""
     # Create Pro subscription plan first
     plan = SubscriptionPlan(
@@ -21,8 +21,8 @@ async def test_get_user_tier_active_subscription(db_session, test_user):
         price_cents=1900,
         monthly_minutes=240
     )
-    db_session.add(plan)
-    await db_session.flush()  # Get auto-generated plan_id
+    session.add(plan)
+    await session.flush()  # Get auto-generated plan_id
 
     # Create active Pro subscription
     subscription = Subscription(
@@ -34,18 +34,18 @@ async def test_get_user_tier_active_subscription(db_session, test_user):
         current_period_start=datetime.utcnow(),
         current_period_end=datetime.utcnow() + timedelta(days=30)
     )
-    db_session.add(subscription)
-    await db_session.commit()
+    session.add(subscription)
+    await session.commit()
 
     # Get tier
-    tier_service = TierService(db_session)
+    tier_service = TierService(session)
     tier = await tier_service.get_user_tier(test_user.id)
 
     assert tier == "pro"
 
 
 @pytest.mark.asyncio
-async def test_get_user_tier_expired_subscription(db_session, test_user):
+async def test_get_user_tier_expired_subscription(session, test_user):
     """Test tier determination with expired subscription defaults to free."""
     # Create Pro subscription plan first
     plan = SubscriptionPlan(
@@ -54,8 +54,8 @@ async def test_get_user_tier_expired_subscription(db_session, test_user):
         price_cents=1900,
         monthly_minutes=240
     )
-    db_session.add(plan)
-    await db_session.flush()  # Get auto-generated plan_id
+    session.add(plan)
+    await session.flush()  # Get auto-generated plan_id
 
     # Create expired subscription
     subscription = Subscription(
@@ -67,27 +67,27 @@ async def test_get_user_tier_expired_subscription(db_session, test_user):
         current_period_start=datetime.utcnow() - timedelta(days=60),
         current_period_end=datetime.utcnow() - timedelta(days=30)  # Expired
     )
-    db_session.add(subscription)
-    await db_session.commit()
+    session.add(subscription)
+    await session.commit()
 
     # Get tier
-    tier_service = TierService(db_session)
+    tier_service = TierService(session)
     tier = await tier_service.get_user_tier(test_user.id)
 
     assert tier == "free"
 
 
 @pytest.mark.asyncio
-async def test_get_user_tier_no_subscription(db_session, test_user):
+async def test_get_user_tier_no_subscription(session, test_user):
     """Test tier determination with no subscription defaults to free."""
-    tier_service = TierService(db_session)
+    tier_service = TierService(session)
     tier = await tier_service.get_user_tier(test_user.id)
 
     assert tier == "free"
 
 
 @pytest.mark.asyncio
-async def test_check_feature_access_pro_user(db_session, test_user, pro_tier_config):
+async def test_check_feature_access_pro_user(session, test_user, pro_tier_config):
     """Test feature access check for Pro user."""
     # Create Pro subscription plan first
     plan = SubscriptionPlan(
@@ -96,8 +96,8 @@ async def test_check_feature_access_pro_user(db_session, test_user, pro_tier_con
         price_cents=1900,
         monthly_minutes=240
     )
-    db_session.add(plan)
-    await db_session.flush()  # Get auto-generated plan_id
+    session.add(plan)
+    await session.flush()  # Get auto-generated plan_id
 
     # Create active Pro subscription
     subscription = Subscription(
@@ -109,11 +109,11 @@ async def test_check_feature_access_pro_user(db_session, test_user, pro_tier_con
         current_period_start=datetime.utcnow(),
         current_period_end=datetime.utcnow() + timedelta(days=30)
     )
-    db_session.add(subscription)
-    await db_session.commit()
+    session.add(subscription)
+    await session.commit()
 
     # Check feature access
-    tier_service = TierService(db_session)
+    tier_service = TierService(session)
     has_access = await tier_service.check_feature_access(
         user_id=test_user.id,
         feature="can_publish_publicly"
@@ -123,11 +123,11 @@ async def test_check_feature_access_pro_user(db_session, test_user, pro_tier_con
 
 
 @pytest.mark.asyncio
-async def test_check_feature_access_free_user(db_session, test_user, free_tier_config):
+async def test_check_feature_access_free_user(session, test_user, free_tier_config):
     """Test feature access check for Free user."""
     # No subscription = free tier
 
-    tier_service = TierService(db_session)
+    tier_service = TierService(session)
     has_access = await tier_service.check_feature_access(
         user_id=test_user.id,
         feature="can_publish_publicly"
@@ -137,9 +137,9 @@ async def test_check_feature_access_free_user(db_session, test_user, free_tier_c
 
 
 @pytest.mark.asyncio
-async def test_get_all_tiers(db_session, free_tier_config, pro_tier_config):
+async def test_get_all_tiers(session, free_tier_config, pro_tier_config):
     """Test fetching all active tiers."""
-    tier_service = TierService(db_session)
+    tier_service = TierService(session)
     tiers = await tier_service.get_all_tiers()
 
     assert len(tiers) >= 2
@@ -149,9 +149,9 @@ async def test_get_all_tiers(db_session, free_tier_config, pro_tier_config):
 
 
 @pytest.mark.asyncio
-async def test_get_tier_comparison(db_session, free_tier_config, pro_tier_config):
+async def test_get_tier_comparison(session, free_tier_config, pro_tier_config):
     """Test tier comparison data retrieval."""
-    tier_service = TierService(db_session)
+    tier_service = TierService(session)
     comparison = await tier_service.get_tier_comparison()
 
     assert "tiers" in comparison

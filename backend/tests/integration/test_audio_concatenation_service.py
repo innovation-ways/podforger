@@ -101,7 +101,7 @@ class TestAudioConcatenationService:
                 returncode=0
             )
             service = AudioConcatenationService(
-                db_session=mock_db,
+                session=mock_db,
                 storage_service=mock_storage
             )
             return service
@@ -350,7 +350,7 @@ class TestAudioConcatenationService:
             )
             # Create service with custom crossfade duration
             service = AudioConcatenationService(
-                db_session=mock_db,
+                session=mock_db,
                 crossfade_ms=1000,  # 1 second crossfade
                 storage_service=mock_storage
             )
@@ -460,7 +460,7 @@ class TestAudioConcatenationService:
 
             with pytest.raises(RuntimeError, match="FFmpeg not installed"):
                 AudioConcatenationService(
-                    db_session=mock_db,
+                    session=mock_db,
                     storage_service=mock_storage
                 )
 

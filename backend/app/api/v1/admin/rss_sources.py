@@ -150,9 +150,9 @@ async def create_rss_source(
     Field aliases handle the mapping to database columns.
     """
 
-    # Check for duplicate feed URL
+    # Check for duplicate feed URL - convert Url to string for SQLAlchemy
     existing = await session.execute(
-        select(RSSSource).where(RSSSource.feed_url == data.feed_url)
+        select(RSSSource).where(RSSSource.feed_url == str(data.feed_url))
     )
     if existing.scalar_one_or_none():
         raise HTTPException(
@@ -165,6 +165,10 @@ async def create_rss_source(
     source_data = data.model_dump(by_alias=False)
     if source_data.get('rss_name'):
         source_data['rss_name'] = validator.sanitize_content(source_data['rss_name'], max_length=500)
+
+    # Convert Url object to string for SQLAlchemy
+    if source_data.get('feed_url'):
+        source_data['feed_url'] = str(source_data['feed_url'])
 
     # Create source with mapped fields
     source = RSSSource(**source_data)
@@ -207,6 +211,11 @@ async def update_rss_source(
 
     # Update fields - use by_alias=False to get database field names
     update_data = data.model_dump(exclude_unset=True, by_alias=False)
+
+    # Convert Url object to string for SQLAlchemy
+    if 'feed_url' in update_data and update_data['feed_url'] is not None:
+        update_data['feed_url'] = str(update_data['feed_url'])
+
     for field, value in update_data.items():
         setattr(source, field, value)
 

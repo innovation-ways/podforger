@@ -111,8 +111,8 @@ async function setupMockRoutes(page: Page, state: TestState) {
     });
   });
 
-  // Intercept GET /users/me
-  await page.route(`${AUTH_BASE_URL}/users/me`, async (route) => {
+  // Intercept GET /users/me (API_BASE_URL is /api/v1)
+  await page.route(`${API_BASE_URL}/users/me`, async (route) => {
     if (route.request().method() === 'GET') {
       if (!state.authenticatedUser) {
         return route.fulfill({
@@ -134,7 +134,7 @@ async function setupMockRoutes(page: Page, state: TestState) {
   });
 
   // Intercept PATCH /users/me (update user profile)
-  await page.route(`${AUTH_BASE_URL}/users/me`, async (route) => {
+  await page.route(`${API_BASE_URL}/users/me`, async (route) => {
     if (route.request().method() === 'PATCH') {
       if (!state.authenticatedUser) {
         return route.fulfill({

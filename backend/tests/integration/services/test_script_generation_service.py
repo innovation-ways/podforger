@@ -21,18 +21,20 @@ from app.models.llm_extended import PromptTemplate
 from tests.utils.factories import TestDataFactory
 
 
-@pytest_asyncio.fixture(scope="module", autouse=True)
-async def ensure_script_templates(db_session: AsyncSession):
+@pytest_asyncio.fixture(scope="function", autouse=True)
+async def ensure_script_templates(session: AsyncSession):
     """
     Ensure script prompt templates exist before running tests.
 
     This is a safety check to ensure templates are seeded even if
     the session-scoped fixture in conftest.py didn't run or failed.
+
+    Changed to function scope and using real 'session' fixture for integration tests.
     """
     from app.seeds.prompt_templates_seed import seed_prompts
 
     # Check if templates exist
-    result = await db_session.execute(
+    result = await session.execute(
         select(PromptTemplate).where(PromptTemplate.template_name == "script_intro")
     )
     template = result.scalar_one_or_none()
@@ -40,7 +42,7 @@ async def ensure_script_templates(db_session: AsyncSession):
     # If templates don't exist, seed them
     if not template:
         try:
-            await seed_prompts(db_session)
+            await seed_prompts(session)
         except Exception:
             # Templates may already exist from another source, continue
             pass

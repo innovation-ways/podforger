@@ -23,7 +23,7 @@ class TestPublicPodcastDiscovery:
         """Test fetching list of public podcasts without authentication."""
 
         # No authentication required for public podcasts
-        response = await client.get("/api/v1/public/podcasts")
+        response = await client.get("/api/v1/podcasts/public")
 
         assert response.status_code == 200
         data = response.json()
@@ -43,7 +43,7 @@ class TestPublicPodcastDiscovery:
 
         # Test with limit and offset
         response = await client.get(
-            "/api/v1/public/podcasts",
+            "/api/v1/podcasts/public",
             params={"limit": 5, "offset": 0}
         )
 
@@ -55,7 +55,7 @@ class TestPublicPodcastDiscovery:
 
         # Test second page
         response2 = await client.get(
-            "/api/v1/public/podcasts",
+            "/api/v1/podcasts/public",
             params={"limit": 5, "offset": 5}
         )
 
@@ -80,7 +80,7 @@ class TestPublicPodcastDiscovery:
         await factory.create_podcast(session, is_public=True)
 
         # First, get list to find a valid podcast ID
-        list_response = await client.get("/api/v1/public/podcasts")
+        list_response = await client.get("/api/v1/podcasts/public")
         assert list_response.status_code == 200
         podcasts = list_response.json()["items"]
         assert len(podcasts) > 0
@@ -88,7 +88,7 @@ class TestPublicPodcastDiscovery:
         podcast_id = podcasts[0]["podcastId"]
 
         # Get single podcast
-        response = await client.get(f"/api/v1/public/podcasts/{podcast_id}")
+        response = await client.get(f"/api/v1/podcasts/public/{podcast_id}")
 
         assert response.status_code == 200
         data = response.json()
@@ -107,7 +107,7 @@ class TestPublicPodcastDiscovery:
     ):
         """Test requesting non-existent public podcast returns 404."""
 
-        response = await client.get("/api/v1/public/podcasts/99999")
+        response = await client.get("/api/v1/podcasts/public/99999")
 
         assert response.status_code == 404
         error_data = response.json()
@@ -122,7 +122,7 @@ class TestPublicPodcastDiscovery:
         """Test that private podcasts are not exposed in public API."""
 
         # Get public podcasts
-        response = await client.get("/api/v1/public/podcasts")
+        response = await client.get("/api/v1/podcasts/public")
 
         assert response.status_code == 200
         data = response.json()
@@ -141,7 +141,7 @@ class TestPublicPodcastDiscovery:
 
         # Assume podcast ID 99 exists but is private (is_public = False)
         # This would be set up via fixtures
-        response = await client.get("/api/v1/public/podcasts/99")
+        response = await client.get("/api/v1/podcasts/public/99")
 
         assert response.status_code == 404
 
@@ -158,7 +158,7 @@ class TestPublicPodcastSearch:
         """Test searching public podcasts by title keyword."""
 
         response = await client.get(
-            "/api/v1/public/podcasts",
+            "/api/v1/podcasts/public",
             params={"search": "Tech News"}
         )
 
@@ -182,7 +182,7 @@ class TestPublicPodcastSearch:
         """Test filtering public podcasts by language code."""
 
         response = await client.get(
-            "/api/v1/public/podcasts",
+            "/api/v1/podcasts/public",
             params={"language": "en"}
         )
 
@@ -202,7 +202,7 @@ class TestPublicPodcastSearch:
         """Test filtering public podcasts by topic keyword."""
 
         response = await client.get(
-            "/api/v1/public/podcasts",
+            "/api/v1/podcasts/public",
             params={"topic": "technology"}
         )
 
@@ -223,7 +223,7 @@ class TestPublicPodcastSearch:
         """Test combining search query with language and topic filters."""
 
         response = await client.get(
-            "/api/v1/public/podcasts",
+            "/api/v1/podcasts/public",
             params={
                 "search": "news",
                 "language": "en",
@@ -261,7 +261,7 @@ class TestPublicPodcastOrdering:
         """Test ordering public podcasts by creation date (newest first)."""
 
         response = await client.get(
-            "/api/v1/public/podcasts",
+            "/api/v1/podcasts/public",
             params={"order_by": "created_at", "order_direction": "desc"}
         )
 
@@ -284,7 +284,7 @@ class TestPublicPodcastOrdering:
         """Test ordering public podcasts alphabetically by title."""
 
         response = await client.get(
-            "/api/v1/public/podcasts",
+            "/api/v1/podcasts/public",
             params={"order_by": "title", "order_direction": "asc"}
         )
 
@@ -304,7 +304,7 @@ class TestPublicPodcastOrdering:
         """Test that invalid order_by parameter returns 422."""
 
         response = await client.get(
-            "/api/v1/public/podcasts",
+            "/api/v1/podcasts/public",
             params={"order_by": "invalid_field"}
         )
 
@@ -318,7 +318,7 @@ class TestPublicPodcastOrdering:
         """Test that invalid order_direction parameter returns 422."""
 
         response = await client.get(
-            "/api/v1/public/podcasts",
+            "/api/v1/podcasts/public",
             params={"order_direction": "sideways"}
         )
 
@@ -336,7 +336,7 @@ class TestPublicPodcastValidation:
         """Test that limit exceeding maximum returns 422."""
 
         response = await client.get(
-            "/api/v1/public/podcasts",
+            "/api/v1/podcasts/public",
             params={"limit": 1000}  # Assuming max is 100
         )
 
@@ -350,7 +350,7 @@ class TestPublicPodcastValidation:
         """Test that negative offset returns 422."""
 
         response = await client.get(
-            "/api/v1/public/podcasts",
+            "/api/v1/podcasts/public",
             params={"offset": -1}
         )
 
@@ -364,7 +364,7 @@ class TestPublicPodcastValidation:
         """Test that invalid language code returns 422."""
 
         response = await client.get(
-            "/api/v1/public/podcasts",
+            "/api/v1/podcasts/public",
             params={"language": "invalid"}
         )
 
@@ -382,7 +382,7 @@ class TestPublicPodcastPerformance:
         """Test handling when no podcasts match search criteria."""
 
         response = await client.get(
-            "/api/v1/public/podcasts",
+            "/api/v1/podcasts/public",
             params={"search": "nonexistent_unique_search_term_xyz"}
         )
 
@@ -400,7 +400,7 @@ class TestPublicPodcastPerformance:
 
         # Test with offset beyond available results
         response = await client.get(
-            "/api/v1/public/podcasts",
+            "/api/v1/podcasts/public",
             params={"limit": 10, "offset": 10000}
         )
 
@@ -419,7 +419,7 @@ class TestPublicPodcastPerformance:
         """Test handling when no public podcasts exist in database."""
 
         # Assuming test database has no public podcasts
-        response = await client.get("/api/v1/public/podcasts")
+        response = await client.get("/api/v1/podcasts/public")
 
         assert response.status_code == 200
         data = response.json()

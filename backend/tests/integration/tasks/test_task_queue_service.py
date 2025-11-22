@@ -19,7 +19,7 @@ from sqlalchemy import select
 
 @pytest.mark.unit
 @pytest.mark.asyncio
-async def test_enqueue_task_creates_record(db_session: AsyncSession) -> None:
+async def test_enqueue_task_creates_record(session: AsyncSession) -> None:
     """
     🔴 RED: Test task enqueue creates database record
 
@@ -33,7 +33,7 @@ async def test_enqueue_task_creates_record(db_session: AsyncSession) -> None:
     from app.models.task_queue import TaskQueue, TaskStatus
 
     # 🔴 RED: This will FAIL - service doesn't exist yet
-    queue_service = TaskQueueService(db_session)
+    queue_service = TaskQueueService(session)
 
     task_id = await queue_service.enqueue(
         task_type="test_task",
@@ -45,7 +45,7 @@ async def test_enqueue_task_creates_record(db_session: AsyncSession) -> None:
     assert isinstance(task_id, int)
 
     # Verify task in database
-    result = await db_session.execute(
+    result = await session.execute(
         select(TaskQueue).where(TaskQueue.task_id == task_id)
     )
     task = result.scalar_one()
@@ -63,7 +63,7 @@ async def test_enqueue_task_creates_record(db_session: AsyncSession) -> None:
 
 @pytest.mark.unit
 @pytest.mark.asyncio
-async def test_enqueue_scheduled_task(db_session: AsyncSession) -> None:
+async def test_enqueue_scheduled_task(session: AsyncSession) -> None:
     """
     🔴 RED: Test task can be scheduled for future execution
 
@@ -74,7 +74,7 @@ async def test_enqueue_scheduled_task(db_session: AsyncSession) -> None:
     from app.services.task_queue_service import TaskQueueService
     from app.models.task_queue import TaskQueue
 
-    queue_service = TaskQueueService(db_session)
+    queue_service = TaskQueueService(session)
     future_time = datetime.now(timezone.utc) + timedelta(hours=1)
 
     task_id = await queue_service.enqueue(
@@ -83,7 +83,7 @@ async def test_enqueue_scheduled_task(db_session: AsyncSession) -> None:
         scheduled_at=future_time
     )
 
-    result = await db_session.execute(
+    result = await session.execute(
         select(TaskQueue).where(TaskQueue.task_id == task_id)
     )
     task = result.scalar_one()
@@ -95,7 +95,7 @@ async def test_enqueue_scheduled_task(db_session: AsyncSession) -> None:
 
 @pytest.mark.unit
 @pytest.mark.asyncio
-async def test_enqueue_with_custom_retries(db_session: AsyncSession) -> None:
+async def test_enqueue_with_custom_retries(session: AsyncSession) -> None:
     """
     🔴 RED: Test task can be enqueued with custom max_retries
 
@@ -105,7 +105,7 @@ async def test_enqueue_with_custom_retries(db_session: AsyncSession) -> None:
     from app.services.task_queue_service import TaskQueueService
     from app.models.task_queue import TaskQueue
 
-    queue_service = TaskQueueService(db_session)
+    queue_service = TaskQueueService(session)
 
     task_id = await queue_service.enqueue(
         task_type="custom_retry_task",
@@ -113,7 +113,7 @@ async def test_enqueue_with_custom_retries(db_session: AsyncSession) -> None:
         max_retries=5
     )
 
-    result = await db_session.execute(
+    result = await session.execute(
         select(TaskQueue).where(TaskQueue.task_id == task_id)
     )
     task = result.scalar_one()
@@ -123,7 +123,7 @@ async def test_enqueue_with_custom_retries(db_session: AsyncSession) -> None:
 
 @pytest.mark.unit
 @pytest.mark.asyncio
-async def test_enqueue_with_priority(db_session: AsyncSession) -> None:
+async def test_enqueue_with_priority(session: AsyncSession) -> None:
     """
     🔴 RED: Test tasks respect priority ordering
 
@@ -132,7 +132,7 @@ async def test_enqueue_with_priority(db_session: AsyncSession) -> None:
     """
     from app.services.task_queue_service import TaskQueueService
 
-    queue_service = TaskQueueService(db_session)
+    queue_service = TaskQueueService(session)
 
     # Enqueue tasks in reverse priority order
     low_priority_id = await queue_service.enqueue(
@@ -152,7 +152,7 @@ async def test_enqueue_with_priority(db_session: AsyncSession) -> None:
 
 @pytest.mark.unit
 @pytest.mark.asyncio
-async def test_enqueue_validates_priority_range(db_session: AsyncSession) -> None:
+async def test_enqueue_validates_priority_range(session: AsyncSession) -> None:
     """
     🔴 RED: Test priority validation (1-10)
 
@@ -162,7 +162,7 @@ async def test_enqueue_validates_priority_range(db_session: AsyncSession) -> Non
     """
     from app.services.task_queue_service import TaskQueueService
 
-    queue_service = TaskQueueService(db_session)
+    queue_service = TaskQueueService(session)
 
     # Test priority too low
     with pytest.raises(ValueError, match="Priority must be between 1 and 10"):
@@ -179,7 +179,7 @@ async def test_enqueue_validates_priority_range(db_session: AsyncSession) -> Non
 
 @pytest.mark.unit
 @pytest.mark.asyncio
-async def test_dequeue_returns_pending_task(db_session: AsyncSession) -> None:
+async def test_dequeue_returns_pending_task(session: AsyncSession) -> None:
     """
     🔴 RED: Test dequeue returns oldest pending task
 
@@ -191,7 +191,7 @@ async def test_dequeue_returns_pending_task(db_session: AsyncSession) -> None:
     from app.services.task_queue_service import TaskQueueService
     from app.models.task_queue import TaskStatus
 
-    queue_service = TaskQueueService(db_session)
+    queue_service = TaskQueueService(session)
 
     # Enqueue test task
     task_id = await queue_service.enqueue(task_type="test", payload={"data": "test"})
@@ -208,7 +208,7 @@ async def test_dequeue_returns_pending_task(db_session: AsyncSession) -> None:
 
 @pytest.mark.unit
 @pytest.mark.asyncio
-async def test_dequeue_respects_scheduled_at(db_session: AsyncSession) -> None:
+async def test_dequeue_respects_scheduled_at(session: AsyncSession) -> None:
     """
     🔴 RED: Test dequeue only returns tasks scheduled for execution
 
@@ -218,7 +218,7 @@ async def test_dequeue_respects_scheduled_at(db_session: AsyncSession) -> None:
     """
     from app.services.task_queue_service import TaskQueueService
 
-    queue_service = TaskQueueService(db_session)
+    queue_service = TaskQueueService(session)
 
     # Enqueue future task
     future_time = datetime.now(timezone.utc) + timedelta(hours=1)
@@ -240,7 +240,7 @@ async def test_dequeue_respects_scheduled_at(db_session: AsyncSession) -> None:
 
 @pytest.mark.unit
 @pytest.mark.asyncio
-async def test_dequeue_empty_queue(db_session: AsyncSession) -> None:
+async def test_dequeue_empty_queue(session: AsyncSession) -> None:
     """
     🔴 RED: Test dequeue returns None when queue empty
 
@@ -249,7 +249,7 @@ async def test_dequeue_empty_queue(db_session: AsyncSession) -> None:
     """
     from app.services.task_queue_service import TaskQueueService
 
-    queue_service = TaskQueueService(db_session)
+    queue_service = TaskQueueService(session)
 
     task = await queue_service.dequeue()
 
@@ -258,7 +258,7 @@ async def test_dequeue_empty_queue(db_session: AsyncSession) -> None:
 
 @pytest.mark.unit
 @pytest.mark.asyncio
-async def test_dequeue_priority_ordering(db_session: AsyncSession) -> None:
+async def test_dequeue_priority_ordering(session: AsyncSession) -> None:
     """
     🔴 RED: Test dequeue returns tasks in priority order
 
@@ -268,7 +268,7 @@ async def test_dequeue_priority_ordering(db_session: AsyncSession) -> None:
     """
     from app.services.task_queue_service import TaskQueueService
 
-    queue_service = TaskQueueService(db_session)
+    queue_service = TaskQueueService(session)
 
     # Enqueue tasks with different priorities
     task1_id = await queue_service.enqueue("task", {"order": 1}, priority=5)
@@ -287,7 +287,7 @@ async def test_dequeue_priority_ordering(db_session: AsyncSession) -> None:
 
 @pytest.mark.unit
 @pytest.mark.asyncio
-async def test_dequeue_skips_running_tasks(db_session: AsyncSession) -> None:
+async def test_dequeue_skips_running_tasks(session: AsyncSession) -> None:
     """
     🔴 RED: Test dequeue skips tasks already RUNNING
 
@@ -298,19 +298,19 @@ async def test_dequeue_skips_running_tasks(db_session: AsyncSession) -> None:
     from app.services.task_queue_service import TaskQueueService
     from app.models.task_queue import TaskQueue, TaskStatus
 
-    queue_service = TaskQueueService(db_session)
+    queue_service = TaskQueueService(session)
 
     # Enqueue two tasks
     task1_id = await queue_service.enqueue("task", {"order": 1})
     task2_id = await queue_service.enqueue("task", {"order": 2})
 
     # Manually set first task to RUNNING
-    result = await db_session.execute(
+    result = await session.execute(
         select(TaskQueue).where(TaskQueue.task_id == task1_id)
     )
     task1 = result.scalar_one()
     task1.status = TaskStatus.RUNNING.value
-    await db_session.commit()
+    await session.commit()
 
     # Dequeue should skip running task and return task2
     task = await queue_service.dequeue()
@@ -321,7 +321,7 @@ async def test_dequeue_skips_running_tasks(db_session: AsyncSession) -> None:
 
 @pytest.mark.unit
 @pytest.mark.asyncio
-async def test_complete_task(db_session: AsyncSession) -> None:
+async def test_complete_task(session: AsyncSession) -> None:
     """
     🔴 RED: Test marking task as completed
 
@@ -332,14 +332,14 @@ async def test_complete_task(db_session: AsyncSession) -> None:
     from app.services.task_queue_service import TaskQueueService
     from app.models.task_queue import TaskQueue, TaskStatus
 
-    queue_service = TaskQueueService(db_session)
+    queue_service = TaskQueueService(session)
 
     task_id = await queue_service.enqueue("task", {})
     await queue_service.dequeue()  # Mark as running
 
     await queue_service.complete_task(task_id)
 
-    result = await db_session.execute(
+    result = await session.execute(
         select(TaskQueue).where(TaskQueue.task_id == task_id)
     )
     task = result.scalar_one()
@@ -351,7 +351,7 @@ async def test_complete_task(db_session: AsyncSession) -> None:
 
 @pytest.mark.unit
 @pytest.mark.asyncio
-async def test_fail_task_schedules_retry(db_session: AsyncSession) -> None:
+async def test_fail_task_schedules_retry(session: AsyncSession) -> None:
     """
     🔴 RED: Test failing task schedules retry with exponential backoff
 
@@ -364,7 +364,7 @@ async def test_fail_task_schedules_retry(db_session: AsyncSession) -> None:
     from app.services.task_queue_service import TaskQueueService
     from app.models.task_queue import TaskQueue, TaskStatus
 
-    queue_service = TaskQueueService(db_session)
+    queue_service = TaskQueueService(session)
 
     task_id = await queue_service.enqueue("task", {}, max_retries=3)
     await queue_service.dequeue()  # Mark as running
@@ -372,7 +372,7 @@ async def test_fail_task_schedules_retry(db_session: AsyncSession) -> None:
     error_msg = "Test error occurred"
     await queue_service.fail_task(task_id, error_msg)
 
-    result = await db_session.execute(
+    result = await session.execute(
         select(TaskQueue).where(TaskQueue.task_id == task_id)
     )
     task = result.scalar_one()
@@ -388,7 +388,7 @@ async def test_fail_task_schedules_retry(db_session: AsyncSession) -> None:
 
 @pytest.mark.unit
 @pytest.mark.asyncio
-async def test_fail_task_max_retries_reached(db_session: AsyncSession) -> None:
+async def test_fail_task_max_retries_reached(session: AsyncSession) -> None:
     """
     🔴 RED: Test task fails permanently after max retries
 
@@ -400,7 +400,7 @@ async def test_fail_task_max_retries_reached(db_session: AsyncSession) -> None:
     from app.services.task_queue_service import TaskQueueService
     from app.models.task_queue import TaskQueue, TaskStatus
 
-    queue_service = TaskQueueService(db_session)
+    queue_service = TaskQueueService(session)
 
     task_id = await queue_service.enqueue("task", {}, max_retries=1)
 
@@ -411,7 +411,7 @@ async def test_fail_task_max_retries_reached(db_session: AsyncSession) -> None:
     await queue_service.dequeue()
     await queue_service.fail_task(task_id, "Second failure")
 
-    result = await db_session.execute(
+    result = await session.execute(
         select(TaskQueue).where(TaskQueue.task_id == task_id)
     )
     task = result.scalar_one()
@@ -424,7 +424,7 @@ async def test_fail_task_max_retries_reached(db_session: AsyncSession) -> None:
 
 @pytest.mark.unit
 @pytest.mark.asyncio
-async def test_get_task_status(db_session: AsyncSession) -> None:
+async def test_get_task_status(session: AsyncSession) -> None:
     """
     🔴 RED: Test retrieving task status
 
@@ -435,7 +435,7 @@ async def test_get_task_status(db_session: AsyncSession) -> None:
     from app.services.task_queue_service import TaskQueueService
     from app.models.task_queue import TaskStatus
 
-    queue_service = TaskQueueService(db_session)
+    queue_service = TaskQueueService(session)
 
     task_id = await queue_service.enqueue("task", {})
 
@@ -450,7 +450,7 @@ async def test_get_task_status(db_session: AsyncSession) -> None:
 
 @pytest.mark.unit
 @pytest.mark.asyncio
-async def test_cancel_task(db_session: AsyncSession) -> None:
+async def test_cancel_task(session: AsyncSession) -> None:
     """
     🔴 RED: Test cancelling pending task
 
@@ -461,7 +461,7 @@ async def test_cancel_task(db_session: AsyncSession) -> None:
     from app.services.task_queue_service import TaskQueueService
     from app.models.task_queue import TaskStatus
 
-    queue_service = TaskQueueService(db_session)
+    queue_service = TaskQueueService(session)
 
     task_id = await queue_service.enqueue("task", {})
 
@@ -483,7 +483,7 @@ async def test_cancel_task(db_session: AsyncSession) -> None:
 
 @pytest.mark.unit
 @pytest.mark.asyncio
-async def test_get_queue_stats(db_session: AsyncSession) -> None:
+async def test_get_queue_stats(session: AsyncSession) -> None:
     """
     🔴 RED: Test getting queue statistics
 
@@ -493,7 +493,7 @@ async def test_get_queue_stats(db_session: AsyncSession) -> None:
     """
     from app.services.task_queue_service import TaskQueueService
 
-    queue_service = TaskQueueService(db_session)
+    queue_service = TaskQueueService(session)
 
     # Enqueue tasks with different states
     await queue_service.enqueue("task", {}, priority=1)

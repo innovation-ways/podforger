@@ -19,16 +19,16 @@ from tests.utils.factories import TestDataFactory
 
 
 @pytest.fixture
-async def episode_service(db_session: AsyncSession) -> EpisodeService:
+async def episode_service(session: AsyncSession) -> EpisodeService:
     """Provide EpisodeService instance with test database session."""
-    return EpisodeService(db_session)
+    return EpisodeService(session)
 
 
 @pytest.fixture
-async def test_user(db_session: AsyncSession):
+async def test_user(session: AsyncSession, factory):
     """Create a test user for podcast ownership."""
     return await factory.create_user(
-        db_session,
+        session,
         email="test@example.com",
         first_name="Test",
         last_name="User"
@@ -36,10 +36,10 @@ async def test_user(db_session: AsyncSession):
 
 
 @pytest.fixture
-async def test_podcast(db_session: AsyncSession, test_user) -> Podcast:
+async def test_podcast(session: AsyncSession, test_user, factory) -> Podcast:
     """Create test podcast."""
     return await factory.create_podcast(
-        db_session,
+        session,
         user=test_user,
         title="Test Podcast",
         description="Test podcast description",
@@ -51,7 +51,7 @@ async def test_podcast(db_session: AsyncSession, test_user) -> Podcast:
 
 # Test 1: List episodes with default pagination
 async def test_list_episodes_default_pagination(
-    episode_service: EpisodeService, test_podcast: Podcast, db_session: AsyncSession
+    episode_service: EpisodeService, test_podcast: Podcast, session: AsyncSession
 ) -> None:
     """Should return episodes with default pagination (page 1, 20 per page)."""
     # Create 25 test episodes
@@ -62,8 +62,8 @@ async def test_list_episodes_default_pagination(
             title=f"Episode {i + 1}",
             status="completed",
         )
-        db_session.add(episode)
-    await db_session.commit()
+        session.add(episode)
+    await session.commit()
 
     # List with defaults
     result = await episode_service.list_episodes(podcast_id=test_podcast.podcast_id)
@@ -77,7 +77,7 @@ async def test_list_episodes_default_pagination(
 
 # Test 2: Filter episodes by status
 async def test_filter_episodes_by_status(
-    episode_service: EpisodeService, test_podcast: Podcast, db_session: AsyncSession
+    episode_service: EpisodeService, test_podcast: Podcast, session: AsyncSession
 ) -> None:
     """Should filter episodes by status."""
     # Create episodes with different statuses
@@ -93,8 +93,8 @@ async def test_filter_episodes_by_status(
         ),
     ]
     for ep in episodes:
-        db_session.add(ep)
-    await db_session.commit()
+        session.add(ep)
+    await session.commit()
 
     # Filter by completed
     result = await episode_service.list_episodes(
@@ -107,7 +107,7 @@ async def test_filter_episodes_by_status(
 
 # Test 3: Filter episodes by date range
 async def test_filter_episodes_by_date_range(
-    episode_service: EpisodeService, test_podcast: Podcast, db_session: AsyncSession
+    episode_service: EpisodeService, test_podcast: Podcast, session: AsyncSession
 ) -> None:
     """Should filter episodes by date range."""
     # Create episodes with different dates
@@ -128,9 +128,9 @@ async def test_filter_episodes_by_date_range(
         status="completed",
         title="Recent Episode",
     )
-    db_session.add(old_episode)
-    db_session.add(recent_episode)
-    await db_session.commit()
+    session.add(old_episode)
+    session.add(recent_episode)
+    await session.commit()
 
     # Filter last 7 days
     start_date = datetime.utcnow() - timedelta(days=7)
@@ -144,7 +144,7 @@ async def test_filter_episodes_by_date_range(
 
 # Test 4: Get episode detail with all relationships
 async def test_get_episode_detail_full(
-    episode_service: EpisodeService, test_podcast: Podcast, db_session: AsyncSession
+    episode_service: EpisodeService, test_podcast: Podcast, session: AsyncSession
 ) -> None:
     """Should return episode detail with segments, topics, and articles."""
     # Create episode
@@ -158,8 +158,8 @@ async def test_get_episode_detail_full(
         audio_duration_seconds=900,
         total_cost_usd=Decimal("1.50"),
     )
-    db_session.add(episode)
-    await db_session.flush()
+    session.add(episode)
+    await session.flush()
 
     # Create segments
     for i in range(3):
@@ -172,10 +172,10 @@ async def test_get_episode_detail_full(
             audio_duration_seconds=300,
             status="completed",
         )
-        db_session.add(segment)
+        session.add(segment)
 
-    await db_session.commit()
-    await db_session.refresh(episode)
+    await session.commit()
+    await session.refresh(episode)
 
     # Get detail
     result = await episode_service.get_episode_detail(episode_id=episode.episode_id)
@@ -189,7 +189,7 @@ async def test_get_episode_detail_full(
 
 # Test 5: Trigger episode generation
 async def test_trigger_episode_generation(
-    episode_service: EpisodeService, test_podcast: Podcast, db_session: AsyncSession
+    episode_service: EpisodeService, test_podcast: Podcast, session: AsyncSession
 ) -> None:
     """Should create episode and trigger async generation."""
     # Trigger generation
@@ -202,14 +202,14 @@ async def test_trigger_episode_generation(
     assert result["podcast_id"] == test_podcast.podcast_id
 
     # Verify episode was created
-    episode = await db_session.get(Episode, result["episode_id"])
+    episode = await session.get(Episode, result["episode_id"])
     assert episode is not None
     assert episode.status == "pending"
 
 
 # Test 6: Episode number auto-increment
 async def test_episode_number_auto_increment(
-    episode_service: EpisodeService, test_podcast: Podcast, db_session: AsyncSession
+    episode_service: EpisodeService, test_podcast: Podcast, session: AsyncSession
 ) -> None:
     """Should auto-increment episode number per podcast."""
     # Create first episode
@@ -223,7 +223,7 @@ async def test_episode_number_auto_increment(
 
 # Test 7: Get episode status with progress
 async def test_get_episode_status(
-    episode_service: EpisodeService, test_podcast: Podcast, db_session: AsyncSession
+    episode_service: EpisodeService, test_podcast: Podcast, session: AsyncSession
 ) -> None:
     """Should get status with progress tracking."""
     # Create episode with segments
@@ -233,8 +233,8 @@ async def test_get_episode_status(
         title="Test Episode",
         status="generating_audio",
     )
-    db_session.add(episode)
-    await db_session.flush()
+    session.add(episode)
+    await session.flush()
 
     # Create segments with different statuses
     for i in range(5):
@@ -245,9 +245,9 @@ async def test_get_episode_status(
             script_text=f"Segment {i}",
             status="completed" if i < 3 else "pending",
         )
-        db_session.add(segment)
+        session.add(segment)
 
-    await db_session.commit()
+    await session.commit()
 
     # Get status
     result = await episode_service.get_episode_status(episode_id=episode.episode_id)
@@ -261,7 +261,7 @@ async def test_get_episode_status(
 
 # Test 8: Retry failed episode
 async def test_retry_failed_episode(
-    episode_service: EpisodeService, test_podcast: Podcast, db_session: AsyncSession
+    episode_service: EpisodeService, test_podcast: Podcast, session: AsyncSession
 ) -> None:
     """Should reset failed episode to pending."""
     # Create failed episode
@@ -271,9 +271,9 @@ async def test_retry_failed_episode(
         title="Failed Episode",
         status="failed",
     )
-    db_session.add(episode)
-    await db_session.commit()
-    await db_session.refresh(episode)
+    session.add(episode)
+    await session.commit()
+    await session.refresh(episode)
 
     # Retry
     result = await episode_service.retry_episode(episode_id=episode.episode_id)
@@ -281,13 +281,13 @@ async def test_retry_failed_episode(
     assert result["status"] == "pending"
 
     # Verify status changed
-    await db_session.refresh(episode)
+    await session.refresh(episode)
     assert episode.status == "pending"
 
 
 # Test 9: Cannot retry completed episode
 async def test_cannot_retry_completed_episode(
-    episode_service: EpisodeService, test_podcast: Podcast, db_session: AsyncSession
+    episode_service: EpisodeService, test_podcast: Podcast, session: AsyncSession
 ) -> None:
     """Should raise error when retrying non-failed episode."""
     # Create completed episode
@@ -297,9 +297,9 @@ async def test_cannot_retry_completed_episode(
         title="Completed Episode",
         status="completed",
     )
-    db_session.add(episode)
-    await db_session.commit()
-    await db_session.refresh(episode)
+    session.add(episode)
+    await session.commit()
+    await session.refresh(episode)
 
     # Attempt retry - should raise error
     with pytest.raises(ValueError, match="Only failed episodes can be retried"):
@@ -308,15 +308,15 @@ async def test_cannot_retry_completed_episode(
 
 # Test 10: Delete episode with cascade
 async def test_delete_episode(
-    episode_service: EpisodeService, test_podcast: Podcast, db_session: AsyncSession
+    episode_service: EpisodeService, test_podcast: Podcast, session: AsyncSession
 ) -> None:
     """Should delete episode with cascade to segments."""
     # Create episode with segments
     episode = Episode(
         podcast_id=test_podcast.podcast_id, episode_number=1, title="To Delete", status="completed"
     )
-    db_session.add(episode)
-    await db_session.flush()
+    session.add(episode)
+    await session.flush()
 
     # Create segments
     for i in range(3):
@@ -327,22 +327,22 @@ async def test_delete_episode(
             script_text=f"Segment {i}",
             status="completed",
         )
-        db_session.add(segment)
+        session.add(segment)
 
-    await db_session.commit()
+    await session.commit()
     episode_id = episode.episode_id
 
     # Delete
     await episode_service.delete_episode(episode_id=episode_id)
 
     # Verify deletion
-    deleted_episode = await db_session.get(Episode, episode_id)
+    deleted_episode = await session.get(Episode, episode_id)
     assert deleted_episode is None
 
     # Verify segments were cascaded
     from sqlalchemy import select
 
-    segments = await db_session.execute(
+    segments = await session.execute(
         select(EpisodeSegment).where(EpisodeSegment.episode_id == episode_id)
     )
     assert segments.scalars().all() == []
@@ -350,7 +350,7 @@ async def test_delete_episode(
 
 # Test 11: Calculate episode statistics
 async def test_calculate_episode_statistics(
-    episode_service: EpisodeService, test_podcast: Podcast, db_session: AsyncSession
+    episode_service: EpisodeService, test_podcast: Podcast, session: AsyncSession
 ) -> None:
     """Should calculate cost, duration, segment count from segments."""
     # Create episode
@@ -360,8 +360,8 @@ async def test_calculate_episode_statistics(
         title="Stats Test",
         status="completed",
     )
-    db_session.add(episode)
-    await db_session.flush()
+    session.add(episode)
+    await session.flush()
 
     # Create segments with costs and durations
     for i in range(3):
@@ -374,9 +374,9 @@ async def test_calculate_episode_statistics(
             llm_cost=Decimal("0.50"),
             status="completed",
         )
-        db_session.add(segment)
+        session.add(segment)
 
-    await db_session.commit()
+    await session.commit()
 
     # Calculate stats
     stats = await episode_service.calculate_episode_statistics(episode_id=episode.episode_id)
@@ -388,7 +388,7 @@ async def test_calculate_episode_statistics(
 
 # Test 12: Get next episode number
 async def test_get_next_episode_number(
-    episode_service: EpisodeService, test_podcast: Podcast, db_session: AsyncSession
+    episode_service: EpisodeService, test_podcast: Podcast, session: AsyncSession
 ) -> None:
     """Should get next episode number for podcast."""
     # No episodes yet
@@ -400,8 +400,8 @@ async def test_get_next_episode_number(
         episode = Episode(
             podcast_id=test_podcast.podcast_id, episode_number=i + 1, status="completed", title=f"E{i+1}"
         )
-        db_session.add(episode)
-    await db_session.commit()
+        session.add(episode)
+    await session.commit()
 
     # Get next
     next_num = await episode_service.get_next_episode_number(podcast_id=test_podcast.podcast_id)

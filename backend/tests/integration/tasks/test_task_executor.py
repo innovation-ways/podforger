@@ -23,7 +23,7 @@ from unittest.mock import AsyncMock, Mock, patch
 @pytest.mark.integration
 @pytest.mark.requires_db
 @pytest.mark.asyncio
-async def test_execute_task_success(db_session: AsyncSession) -> None:
+async def test_execute_task_success(session: AsyncSession) -> None:
     """
     🔴 RED: Test successful task execution
 
@@ -42,10 +42,10 @@ async def test_execute_task_success(db_session: AsyncSession) -> None:
     async def test_task_handler(payload: dict) -> None:
         payload["executed"] = True
 
-    queue_service = TaskQueueService(db_session)
+    queue_service = TaskQueueService(session)
     task_id = await queue_service.enqueue("test_task", {"data": "test"})
 
-    executor = TaskExecutor(db_session, max_concurrent=1)
+    executor = TaskExecutor(session, max_concurrent=1)
     await executor.execute_next_task()
     await executor.wait_for_active_tasks(timeout=5.0)
 
@@ -60,7 +60,7 @@ async def test_execute_task_success(db_session: AsyncSession) -> None:
 @pytest.mark.integration
 @pytest.mark.requires_db
 @pytest.mark.asyncio
-async def test_execute_task_not_found(db_session: AsyncSession) -> None:
+async def test_execute_task_not_found(session: AsyncSession) -> None:
     """
     🔴 RED: Test execution fails when task executor not registered
 
@@ -73,15 +73,15 @@ async def test_execute_task_not_found(db_session: AsyncSession) -> None:
     from app.models.task_queue import TaskQueue, TaskStatus
     from sqlalchemy import select
 
-    queue_service = TaskQueueService(db_session)
+    queue_service = TaskQueueService(session)
     task_id = await queue_service.enqueue("nonexistent_task", {})
 
-    executor = TaskExecutor(db_session, max_concurrent=1)
+    executor = TaskExecutor(session, max_concurrent=1)
     await executor.execute_next_task()
     await executor.wait_for_active_tasks(timeout=5.0)
 
     # Verify task failed
-    result = await db_session.execute(
+    result = await session.execute(
         select(TaskQueue).where(TaskQueue.task_id == task_id)
     )
     task = result.scalar_one()
@@ -94,7 +94,7 @@ async def test_execute_task_not_found(db_session: AsyncSession) -> None:
 @pytest.mark.integration
 @pytest.mark.requires_db
 @pytest.mark.asyncio
-async def test_execute_task_with_exception(db_session: AsyncSession) -> None:
+async def test_execute_task_with_exception(session: AsyncSession) -> None:
     """
     🔴 RED: Test task execution with exception
 
@@ -114,15 +114,15 @@ async def test_execute_task_with_exception(db_session: AsyncSession) -> None:
     async def failing_task_handler(payload: dict) -> None:
         raise ValueError("Test exception")
 
-    queue_service = TaskQueueService(db_session)
+    queue_service = TaskQueueService(session)
     task_id = await queue_service.enqueue("failing_task", {})
 
-    executor = TaskExecutor(db_session, max_concurrent=1)
+    executor = TaskExecutor(session, max_concurrent=1)
     await executor.execute_next_task()
     await executor.wait_for_active_tasks(timeout=5.0)
 
     # Verify task scheduled for retry
-    result = await db_session.execute(
+    result = await session.execute(
         select(TaskQueue).where(TaskQueue.task_id == task_id)
     )
     task = result.scalar_one()
@@ -135,7 +135,7 @@ async def test_execute_task_with_exception(db_session: AsyncSession) -> None:
 @pytest.mark.integration
 @pytest.mark.requires_db
 @pytest.mark.asyncio
-async def test_execute_task_with_timeout(db_session: AsyncSession) -> None:
+async def test_execute_task_with_timeout(session: AsyncSession) -> None:
     """
     🔴 RED: Test task execution timeout
 
@@ -155,15 +155,15 @@ async def test_execute_task_with_timeout(db_session: AsyncSession) -> None:
     async def slow_task_handler(payload: dict) -> None:
         await asyncio.sleep(10)  # Intentionally slow
 
-    queue_service = TaskQueueService(db_session)
+    queue_service = TaskQueueService(session)
     task_id = await queue_service.enqueue("slow_task", {})
 
-    executor = TaskExecutor(db_session, max_concurrent=1, task_timeout=1)
+    executor = TaskExecutor(session, max_concurrent=1, task_timeout=1)
     await executor.execute_next_task()
     await executor.wait_for_active_tasks(timeout=5.0)
 
     # Verify task failed with timeout
-    result = await db_session.execute(
+    result = await session.execute(
         select(TaskQueue).where(TaskQueue.task_id == task_id)
     )
     task = result.scalar_one()
@@ -176,7 +176,7 @@ async def test_execute_task_with_timeout(db_session: AsyncSession) -> None:
 @pytest.mark.integration
 @pytest.mark.requires_db
 @pytest.mark.asyncio
-async def test_concurrency_control(db_session: AsyncSession) -> None:
+async def test_concurrency_control(session: AsyncSession) -> None:
     """
     🔴 RED: Test concurrency control limits parallel execution
 
@@ -196,14 +196,14 @@ async def test_concurrency_control(db_session: AsyncSession) -> None:
         await asyncio.sleep(0.1)
         execution_log.append(f"end-{payload['id']}")
 
-    queue_service = TaskQueueService(db_session)
+    queue_service = TaskQueueService(session)
 
     # Enqueue 5 tasks
     for i in range(5):
         await queue_service.enqueue("concurrent_task", {"id": i})
 
     # Execute with max_concurrent=2
-    executor = TaskExecutor(db_session, max_concurrent=2)
+    executor = TaskExecutor(session, max_concurrent=2)
 
     # Start worker in background
     worker_task = asyncio.create_task(executor.start())
@@ -231,7 +231,7 @@ async def test_concurrency_control(db_session: AsyncSession) -> None:
 @pytest.mark.integration
 @pytest.mark.requires_db
 @pytest.mark.asyncio
-async def test_worker_start_stop(db_session: AsyncSession) -> None:
+async def test_worker_start_stop(session: AsyncSession) -> None:
     """
     🔴 RED: Test worker start and graceful stop
 
@@ -251,10 +251,10 @@ async def test_worker_start_stop(db_session: AsyncSession) -> None:
         nonlocal task_executed
         task_executed = True
 
-    queue_service = TaskQueueService(db_session)
+    queue_service = TaskQueueService(session)
     await queue_service.enqueue("graceful_task", {})
 
-    executor = TaskExecutor(db_session, max_concurrent=1)
+    executor = TaskExecutor(session, max_concurrent=1)
 
     # Start worker
     worker_task = asyncio.create_task(executor.start())
@@ -273,7 +273,7 @@ async def test_worker_start_stop(db_session: AsyncSession) -> None:
 @pytest.mark.integration
 @pytest.mark.requires_db
 @pytest.mark.asyncio
-async def test_worker_poll_interval(db_session: AsyncSession) -> None:
+async def test_worker_poll_interval(session: AsyncSession) -> None:
     """
     🔴 RED: Test worker respects poll interval
 
@@ -283,7 +283,7 @@ async def test_worker_poll_interval(db_session: AsyncSession) -> None:
     """
     from app.services.task_executor import TaskExecutor
 
-    executor = TaskExecutor(db_session, poll_interval_seconds=2)
+    executor = TaskExecutor(session, poll_interval_seconds=2)
 
     start_time = datetime.now(timezone.utc)
 
@@ -305,7 +305,7 @@ async def test_worker_poll_interval(db_session: AsyncSession) -> None:
 @pytest.mark.integration
 @pytest.mark.requires_db
 @pytest.mark.asyncio
-async def test_task_execution_metrics(db_session: AsyncSession) -> None:
+async def test_task_execution_metrics(session: AsyncSession) -> None:
     """
     🔴 RED: Test task execution time tracking
 
@@ -323,15 +323,15 @@ async def test_task_execution_metrics(db_session: AsyncSession) -> None:
     async def timed_task_handler(payload: dict) -> None:
         await asyncio.sleep(0.5)
 
-    queue_service = TaskQueueService(db_session)
+    queue_service = TaskQueueService(session)
     task_id = await queue_service.enqueue("timed_task", {})
 
-    executor = TaskExecutor(db_session, max_concurrent=1)
+    executor = TaskExecutor(session, max_concurrent=1)
     await executor.execute_next_task()
     await executor.wait_for_active_tasks(timeout=5.0)
 
     # Verify execution time recorded
-    result = await db_session.execute(
+    result = await session.execute(
         select(TaskQueue).where(TaskQueue.task_id == task_id)
     )
     task = result.scalar_one()
@@ -343,7 +343,7 @@ async def test_task_execution_metrics(db_session: AsyncSession) -> None:
 @pytest.mark.integration
 @pytest.mark.requires_db
 @pytest.mark.asyncio
-async def test_retry_exponential_backoff(db_session: AsyncSession) -> None:
+async def test_retry_exponential_backoff(session: AsyncSession) -> None:
     """
     🔴 RED: Test exponential backoff for retries
 
@@ -356,7 +356,7 @@ async def test_retry_exponential_backoff(db_session: AsyncSession) -> None:
     from app.models.task_queue import TaskQueue, TaskStatus
     from sqlalchemy import select
 
-    queue_service = TaskQueueService(db_session)
+    queue_service = TaskQueueService(session)
     task_id = await queue_service.enqueue("task", {}, max_retries=4)
 
     # Simulate 3 failures that get rescheduled
@@ -366,7 +366,7 @@ async def test_retry_exponential_backoff(db_session: AsyncSession) -> None:
         await queue_service.dequeue()
         await queue_service.fail_task(task_id, "Retry test")
 
-        result = await db_session.execute(
+        result = await session.execute(
             select(TaskQueue).where(TaskQueue.task_id == task_id)
         )
         task = result.scalar_one()
@@ -383,7 +383,7 @@ async def test_retry_exponential_backoff(db_session: AsyncSession) -> None:
 @pytest.mark.integration
 @pytest.mark.requires_db
 @pytest.mark.asyncio
-async def test_worker_health_check(db_session: AsyncSession) -> None:
+async def test_worker_health_check(session: AsyncSession) -> None:
     """
     🔴 RED: Test worker health check
 
@@ -394,7 +394,7 @@ async def test_worker_health_check(db_session: AsyncSession) -> None:
     """
     from app.services.task_executor import TaskExecutor
 
-    executor = TaskExecutor(db_session, max_concurrent=1)
+    executor = TaskExecutor(session, max_concurrent=1)
 
     # Before start
     health = executor.get_health()
@@ -416,7 +416,7 @@ async def test_worker_health_check(db_session: AsyncSession) -> None:
 @pytest.mark.integration
 @pytest.mark.requires_db
 @pytest.mark.asyncio
-async def test_task_payload_serialization(db_session: AsyncSession) -> None:
+async def test_task_payload_serialization(session: AsyncSession) -> None:
     """
     🔴 RED: Test complex payload serialization
 
@@ -449,10 +449,10 @@ async def test_task_payload_serialization(db_session: AsyncSession) -> None:
         }
     }
 
-    queue_service = TaskQueueService(db_session)
+    queue_service = TaskQueueService(session)
     await queue_service.enqueue("complex_payload_task", complex_data)
 
-    executor = TaskExecutor(db_session, max_concurrent=1)
+    executor = TaskExecutor(session, max_concurrent=1)
     await executor.execute_next_task()
     await executor.wait_for_active_tasks(timeout=5.0)
 
@@ -462,7 +462,7 @@ async def test_task_payload_serialization(db_session: AsyncSession) -> None:
 @pytest.mark.integration
 @pytest.mark.requires_db
 @pytest.mark.asyncio
-async def test_executor_error_recovery(db_session: AsyncSession) -> None:
+async def test_executor_error_recovery(session: AsyncSession) -> None:
     """
     🔴 RED: Test executor continues after task failure
 
@@ -483,11 +483,11 @@ async def test_executor_error_recovery(db_session: AsyncSession) -> None:
     async def success_handler(payload: dict) -> None:
         pass
 
-    queue_service = TaskQueueService(db_session)
+    queue_service = TaskQueueService(session)
     task1_id = await queue_service.enqueue("error_recovery_fail", {})
     task2_id = await queue_service.enqueue("error_recovery_success", {})
 
-    executor = TaskExecutor(db_session, max_concurrent=1)
+    executor = TaskExecutor(session, max_concurrent=1)
 
     # Execute both tasks
     await executor.execute_next_task()

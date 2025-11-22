@@ -16,7 +16,7 @@ class TestCasterCreate:
 
     @pytest.mark.asyncio
     async def test_create_caster_success(
-        self, caster_service, db_session, voice_service, valid_wav_file
+        self, caster_service, session, voice_service, valid_wav_file
     ):
         """Should create caster with valid data and voice file."""
         # Arrange
@@ -52,8 +52,8 @@ class TestCasterCreate:
             assert call_args["voice_file"] == "voices/test_caster_123.wav"
             assert call_args["language_code"] == language_code
             assert call_args["is_active"] is True
-            db_session.add.assert_called_once()
-            db_session.commit.assert_called_once()
+            session.add.assert_called_once()
+            session.commit.assert_called_once()
 
     @pytest.mark.asyncio
     async def test_create_caster_invalid_role(
@@ -97,7 +97,7 @@ class TestCasterCreate:
 
     @pytest.mark.asyncio
     async def test_create_caster_with_personality_traits(
-        self, caster_service, db_session, voice_service, valid_wav_file
+        self, caster_service, session, voice_service, valid_wav_file
     ):
         """Should create caster with personality traits."""
         # Arrange
@@ -131,7 +131,7 @@ class TestCasterRead:
     """Test caster retrieval."""
 
     @pytest.mark.asyncio
-    async def test_get_caster_found(self, caster_service, db_session):
+    async def test_get_caster_found(self, caster_service, session):
         """Should retrieve caster by ID."""
         # Arrange
         caster_id = 1
@@ -140,24 +140,24 @@ class TestCasterRead:
 
         mock_result = Mock()
         mock_result.scalar_one_or_none = Mock(return_value=mock_caster)
-        db_session.execute.return_value = mock_result
+        session.execute.return_value = mock_result
 
         # Act
         result = await caster_service.get_caster(caster_id)
 
         # Assert
         assert result == mock_caster
-        db_session.execute.assert_called_once()
+        session.execute.assert_called_once()
 
     @pytest.mark.asyncio
-    async def test_get_caster_not_found(self, caster_service, db_session):
+    async def test_get_caster_not_found(self, caster_service, session):
         """Should return None when caster not found."""
         # Arrange
         caster_id = 999
 
         mock_result = Mock()
         mock_result.scalar_one_or_none = Mock(return_value=None)
-        db_session.execute.return_value = mock_result
+        session.execute.return_value = mock_result
 
         # Act
         result = await caster_service.get_caster(caster_id)
@@ -170,7 +170,7 @@ class TestCasterUpdate:
     """Test caster updates."""
 
     @pytest.mark.asyncio
-    async def test_update_caster_basic_fields(self, caster_service, db_session):
+    async def test_update_caster_basic_fields(self, caster_service, session):
         """Should update caster basic fields."""
         # Arrange
         caster_id = 1
@@ -179,7 +179,7 @@ class TestCasterUpdate:
 
         mock_result = Mock()
         mock_result.scalar_one_or_none = Mock(return_value=mock_caster)
-        db_session.execute.return_value = mock_result
+        session.execute.return_value = mock_result
 
         new_name = "Updated Caster"
         new_bio = "Updated bio"
@@ -194,12 +194,12 @@ class TestCasterUpdate:
         # Assert
         assert mock_caster.caster_name == new_name
         assert mock_caster.caster_bio == new_bio
-        db_session.commit.assert_called_once()
-        db_session.refresh.assert_called_once()
+        session.commit.assert_called_once()
+        session.refresh.assert_called_once()
 
     @pytest.mark.asyncio
     async def test_update_caster_voice_file(
-        self, caster_service, db_session, voice_service, valid_wav_file
+        self, caster_service, session, voice_service, valid_wav_file
     ):
         """Should replace voice file when provided."""
         # Arrange
@@ -211,7 +211,7 @@ class TestCasterUpdate:
 
         mock_result = Mock()
         mock_result.scalar_one_or_none = Mock(return_value=mock_caster)
-        db_session.execute.return_value = mock_result
+        session.execute.return_value = mock_result
 
         # Act
         await caster_service.update_caster(
@@ -225,14 +225,14 @@ class TestCasterUpdate:
         assert mock_caster.voice_file == "voices/test_caster_123.wav"
 
     @pytest.mark.asyncio
-    async def test_update_caster_not_found(self, caster_service, db_session):
+    async def test_update_caster_not_found(self, caster_service, session):
         """Should raise error when caster not found."""
         # Arrange
         caster_id = 999
 
         mock_result = Mock()
         mock_result.scalar_one_or_none = Mock(return_value=None)
-        db_session.execute.return_value = mock_result
+        session.execute.return_value = mock_result
 
         # Act & Assert
         with pytest.raises(ValueError, match="Caster 999 not found"):
@@ -242,7 +242,7 @@ class TestCasterUpdate:
             )
 
     @pytest.mark.asyncio
-    async def test_update_caster_invalid_role(self, caster_service, db_session):
+    async def test_update_caster_invalid_role(self, caster_service, session):
         """Should reject invalid role in update."""
         # Arrange
         caster_id = 1
@@ -250,7 +250,7 @@ class TestCasterUpdate:
 
         mock_result = Mock()
         mock_result.scalar_one_or_none = Mock(return_value=mock_caster)
-        db_session.execute.return_value = mock_result
+        session.execute.return_value = mock_result
 
         # Act & Assert
         with pytest.raises(ValueError, match="Invalid role"):
@@ -264,7 +264,7 @@ class TestCasterDelete:
     """Test caster deletion (soft delete)."""
 
     @pytest.mark.asyncio
-    async def test_delete_caster_success(self, caster_service, db_session):
+    async def test_delete_caster_success(self, caster_service, session):
         """Should soft delete caster (set is_active=false)."""
         # Arrange
         caster_id = 1
@@ -274,24 +274,24 @@ class TestCasterDelete:
 
         mock_result = Mock()
         mock_result.scalar_one_or_none = Mock(return_value=mock_caster)
-        db_session.execute.return_value = mock_result
+        session.execute.return_value = mock_result
 
         # Act
         await caster_service.delete_caster(caster_id)
 
         # Assert
         assert mock_caster.is_active is False
-        db_session.commit.assert_called_once()
+        session.commit.assert_called_once()
 
     @pytest.mark.asyncio
-    async def test_delete_caster_not_found(self, caster_service, db_session):
+    async def test_delete_caster_not_found(self, caster_service, session):
         """Should raise error when caster not found."""
         # Arrange
         caster_id = 999
 
         mock_result = Mock()
         mock_result.scalar_one_or_none = Mock(return_value=None)
-        db_session.execute.return_value = mock_result
+        session.execute.return_value = mock_result
 
         # Act & Assert
         with pytest.raises(ValueError, match="Caster 999 not found"):
@@ -302,7 +302,7 @@ class TestCasterList:
     """Test caster listing with filtering."""
 
     @pytest.mark.asyncio
-    async def test_list_casters_default_pagination(self, caster_service, db_session):
+    async def test_list_casters_default_pagination(self, caster_service, session):
         """Should list casters with default pagination."""
         # Arrange
         mock_casters = [Mock(), Mock()]
@@ -313,7 +313,7 @@ class TestCasterList:
         list_result = Mock()
         list_result.scalars = Mock(return_value=Mock(all=Mock(return_value=mock_casters)))
 
-        db_session.execute.side_effect = [count_result, list_result]
+        session.execute.side_effect = [count_result, list_result]
 
         # Act
         result = await caster_service.list_casters(page=1, page_size=20)
@@ -325,7 +325,7 @@ class TestCasterList:
         assert result["page_size"] == 20
 
     @pytest.mark.asyncio
-    async def test_list_casters_filter_by_role(self, caster_service, db_session):
+    async def test_list_casters_filter_by_role(self, caster_service, session):
         """Should filter casters by role."""
         # Arrange
         mock_casters = [Mock()]
@@ -336,7 +336,7 @@ class TestCasterList:
         list_result = Mock()
         list_result.scalars = Mock(return_value=Mock(all=Mock(return_value=mock_casters)))
 
-        db_session.execute.side_effect = [count_result, list_result]
+        session.execute.side_effect = [count_result, list_result]
 
         # Act
         result = await caster_service.list_casters(role="host")
@@ -345,7 +345,7 @@ class TestCasterList:
         assert result["total_count"] == 1
 
     @pytest.mark.asyncio
-    async def test_list_casters_filter_by_language(self, caster_service, db_session):
+    async def test_list_casters_filter_by_language(self, caster_service, session):
         """Should filter casters by language code."""
         # Arrange
         mock_casters = [Mock()]
@@ -356,7 +356,7 @@ class TestCasterList:
         list_result = Mock()
         list_result.scalars = Mock(return_value=Mock(all=Mock(return_value=mock_casters)))
 
-        db_session.execute.side_effect = [count_result, list_result]
+        session.execute.side_effect = [count_result, list_result]
 
         # Act
         result = await caster_service.list_casters(language_code="es")
@@ -376,7 +376,7 @@ class TestF058VoiceSampleStreaming:
     """Test F058 voice sample streaming with CasterRef fallback"""
 
     @pytest.mark.asyncio
-    async def test_get_voice_sample_from_caster_ref(self, db_session):
+    async def test_get_voice_sample_from_caster_ref(self, session):
         """Should retrieve voice sample from caster_ref when available"""
         from app.services.caster_service import CasterService
         from app.models.caster import Caster
@@ -397,9 +397,9 @@ class TestF058VoiceSampleStreaming:
             voice_sample=voice_sample_bytes,
             voice_sample_content_type="audio/wav"
         )
-        db_session.add(caster_ref)
-        await db_session.commit()
-        await db_session.refresh(caster_ref)
+        session.add(caster_ref)
+        await session.commit()
+        await session.refresh(caster_ref)
 
         # Create caster linked to caster_ref
         caster = Caster(
@@ -411,11 +411,11 @@ class TestF058VoiceSampleStreaming:
             caster_ref_id=caster_ref.caster_ref_id,
             is_active=True
         )
-        db_session.add(caster)
-        await db_session.commit()
-        await db_session.refresh(caster)
+        session.add(caster)
+        await session.commit()
+        await session.refresh(caster)
 
-        service = CasterService(db_session, voice_service=None)
+        service = CasterService(session, voice_service=None)
 
         # Get voice sample
         sample_bytes, content_type = await service.get_voice_sample(caster.caster_id)
@@ -424,7 +424,7 @@ class TestF058VoiceSampleStreaming:
         assert content_type == "audio/wav"
 
     @pytest.mark.asyncio
-    async def test_get_voice_sample_no_caster_ref(self, db_session):
+    async def test_get_voice_sample_no_caster_ref(self, session):
         """Should raise error when caster has no caster_ref"""
         from app.services.caster_service import CasterService
         from app.models.caster import Caster
@@ -439,17 +439,17 @@ class TestF058VoiceSampleStreaming:
             caster_ref_id=None,
             is_active=True
         )
-        db_session.add(caster)
-        await db_session.commit()
-        await db_session.refresh(caster)
+        session.add(caster)
+        await session.commit()
+        await session.refresh(caster)
 
-        service = CasterService(db_session, voice_service=None)
+        service = CasterService(session, voice_service=None)
 
         with pytest.raises(ValueError, match="Voice sample not available"):
             await service.get_voice_sample(caster.caster_id)
 
     @pytest.mark.asyncio
-    async def test_get_voice_sample_caster_ref_no_sample(self, db_session):
+    async def test_get_voice_sample_caster_ref_no_sample(self, session):
         """Should raise error when caster_ref exists but has no voice sample"""
         from app.services.caster_service import CasterService
         from app.models.caster import Caster
@@ -462,9 +462,9 @@ class TestF058VoiceSampleStreaming:
             voice_sample=None,
             voice_sample_content_type=None
         )
-        db_session.add(caster_ref)
-        await db_session.commit()
-        await db_session.refresh(caster_ref)
+        session.add(caster_ref)
+        await session.commit()
+        await session.refresh(caster_ref)
 
         # Create caster linked to caster_ref
         caster = Caster(
@@ -476,21 +476,21 @@ class TestF058VoiceSampleStreaming:
             caster_ref_id=caster_ref.caster_ref_id,
             is_active=True
         )
-        db_session.add(caster)
-        await db_session.commit()
-        await db_session.refresh(caster)
+        session.add(caster)
+        await session.commit()
+        await session.refresh(caster)
 
-        service = CasterService(db_session, voice_service=None)
+        service = CasterService(session, voice_service=None)
 
         with pytest.raises(ValueError, match="Voice sample not available"):
             await service.get_voice_sample(caster.caster_id)
 
     @pytest.mark.asyncio
-    async def test_get_voice_sample_caster_not_found(self, db_session):
+    async def test_get_voice_sample_caster_not_found(self, session):
         """Should raise error for non-existent caster"""
         from app.services.caster_service import CasterService
 
-        service = CasterService(db_session, voice_service=None)
+        service = CasterService(session, voice_service=None)
 
         with pytest.raises(ValueError, match="Caster .* not found"):
             await service.get_voice_sample(999999)

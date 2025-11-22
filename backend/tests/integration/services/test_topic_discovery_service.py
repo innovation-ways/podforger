@@ -27,7 +27,7 @@ _template_created = False
 
 # Fixture for ensuring prompt templates exist
 @pytest_asyncio.fixture(scope="function", autouse=True)
-async def ensure_prompt_templates(db_session: AsyncSession):
+async def ensure_prompt_templates(session: AsyncSession):
     """
     Ensure prompt templates are available for topic discovery tests.
 
@@ -35,14 +35,14 @@ async def ensure_prompt_templates(db_session: AsyncSession):
     and creates it if missing. Required for all tests that use
     TopicDiscoveryService which depends on prompt templates.
 
-    Uses function scope to match db_session scope, but only creates
+    Uses function scope to match session scope, but only creates
     template once via module-level flag.
     """
     global _template_created
 
     if not _template_created:
         # Check if topic_generation template exists
-        result = await db_session.execute(
+        result = await session.execute(
             select(PromptTemplate).where(PromptTemplate.template_name == "topic_generation")
         )
         existing_template = result.scalar_one_or_none()
@@ -72,9 +72,9 @@ Respond in JSON format:
                 version=1,
                 is_active=1,
             )
-            db_session.add(template)
-            await db_session.commit()
-            await db_session.refresh(template)
+            session.add(template)
+            await session.commit()
+            await session.refresh(template)
             _template_created = True
 
     yield
@@ -87,7 +87,7 @@ class TestTopicDiscoveryService:
 
     @pytest.mark.asyncio
     async def test_discover_topics_from_articles(
-        self, db_session: AsyncSession, sample_podcast: Podcast, sample_classified_articles: list
+        self, session: AsyncSession, sample_podcast: Podcast, sample_classified_articles: list
     ):
         """
         🔴 RED: Test LLM-based topic discovery from selected articles
@@ -98,7 +98,7 @@ class TestTopicDiscoveryService:
         - Topics marked with topic_source='llm'
         - Topics persisted to database
         """
-        service = TopicDiscoveryService(db_session)
+        service = TopicDiscoveryService(session)
 
         topics = await service.discover_topics(
             podcast_id=sample_podcast.podcast_id,
@@ -114,7 +114,7 @@ class TestTopicDiscoveryService:
 
     @pytest.mark.asyncio
     async def test_detect_duplicate_topics_high_similarity(
-        self, db_session: AsyncSession, sample_podcast: Podcast
+        self, session: AsyncSession, sample_podcast: Podcast
     ):
         """
         🔴 RED: Test topic similarity detection to prevent duplicates
@@ -123,12 +123,12 @@ class TestTopicDiscoveryService:
         - Similar topic titles should be detected (>80% similarity)
         - Prevents topic duplication across episodes
         """
-        service = TopicDiscoveryService(db_session)
+        service = TopicDiscoveryService(session)
         factory = TestDataFactory()
 
         # Create existing topic
         existing = await factory.create_topic(
-            db_session,
+            session,
             podcast=sample_podcast,
             topic_title="Advances in AI Language Models",
             topic_description="Recent breakthroughs in LLM technology",
@@ -147,17 +147,17 @@ class TestTopicDiscoveryService:
 
     @pytest.mark.asyncio
     async def test_detect_duplicate_topics_low_similarity(
-        self, db_session: AsyncSession, sample_podcast: Podcast
+        self, session: AsyncSession, sample_podcast: Podcast
     ):
         """
         🔴 RED: Test that dissimilar topics are NOT flagged as duplicates
         """
-        service = TopicDiscoveryService(db_session)
+        service = TopicDiscoveryService(session)
         factory = TestDataFactory()
 
         # Create existing topic
         existing = await factory.create_topic(
-            db_session,
+            session,
             podcast=sample_podcast,
             topic_title="Advances in AI Language Models",
             topic_description="Recent breakthroughs in LLM technology",
@@ -176,7 +176,7 @@ class TestTopicDiscoveryService:
 
     @pytest.mark.asyncio
     async def test_manual_topics_override_llm(
-        self, db_session: AsyncSession, sample_podcast: Podcast, sample_episode: Episode
+        self, session: AsyncSession, sample_podcast: Podcast, sample_episode: Episode
     ):
         """
         🔴 RED: Test that manual topics take precedence over LLM-generated
@@ -186,12 +186,12 @@ class TestTopicDiscoveryService:
         - Manual topics count toward target_count
         - Manual topics automatically marked as higher priority
         """
-        service = TopicDiscoveryService(db_session)
+        service = TopicDiscoveryService(session)
         factory = TestDataFactory()
 
         # Create manual topic
         manual_topic = await factory.create_topic(
-            db_session,
+            session,
             podcast=sample_podcast,
             topic_title="Manual Topic",
             topic_description="User-provided topic",
@@ -202,7 +202,7 @@ class TestTopicDiscoveryService:
         # Create LLM topics
         for i in range(3):
             await factory.create_topic(
-                db_session,
+                session,
                 podcast=sample_podcast,
                 topic_title=f"LLM Topic {i}",
                 topic_description=f"LLM-generated topic {i}",
@@ -224,7 +224,7 @@ class TestTopicDiscoveryService:
 
     @pytest.mark.asyncio
     async def test_topic_clustering(
-        self, db_session: AsyncSession, sample_podcast: Podcast, sample_classified_articles: list
+        self, session: AsyncSession, sample_podcast: Podcast, sample_classified_articles: list
     ):
         """
         🔴 RED: Test topic clustering to group similar articles
@@ -234,7 +234,7 @@ class TestTopicDiscoveryService:
         - Each cluster generates one topic
         - Cluster size influences topic importance
         """
-        service = TopicDiscoveryService(db_session)
+        service = TopicDiscoveryService(session)
 
         clusters = await service.cluster_topics(sample_classified_articles)
 
@@ -245,7 +245,7 @@ class TestTopicDiscoveryService:
 
     @pytest.mark.asyncio
     async def test_topic_reuse_prevention(
-        self, db_session: AsyncSession, sample_podcast: Podcast, sample_episode: Episode
+        self, session: AsyncSession, sample_podcast: Podcast, sample_episode: Episode
     ):
         """
         🔴 RED: Test that used topics are not selected again
@@ -255,12 +255,12 @@ class TestTopicDiscoveryService:
         - Topics with status='used' are excluded
         - Only active, unused topics are selected
         """
-        service = TopicDiscoveryService(db_session)
+        service = TopicDiscoveryService(session)
         factory = TestDataFactory()
 
         # Create used topic
         used_topic = await factory.create_topic(
-            db_session,
+            session,
             podcast=sample_podcast,
             topic_title="Used Topic",
             topic_description="Already used in previous episode",
@@ -272,7 +272,7 @@ class TestTopicDiscoveryService:
 
         # Create new unused topic
         unused_topic = await factory.create_topic(
-            db_session,
+            session,
             podcast=sample_podcast,
             topic_title="Unused Topic",
             topic_description="Available for selection",
@@ -283,7 +283,7 @@ class TestTopicDiscoveryService:
 
         # Select topics for new episode
         new_episode = await factory.create_episode(
-            db_session,
+            session,
             podcast=sample_podcast,
             episode_number=2,
             title="New Episode",
@@ -302,12 +302,12 @@ class TestTopicDiscoveryService:
 
     @pytest.mark.asyncio
     async def test_topic_creation_persists_to_database(
-        self, db_session: AsyncSession, sample_podcast: Podcast, sample_classified_articles: list
+        self, session: AsyncSession, sample_podcast: Podcast, sample_classified_articles: list
     ):
         """
         🔴 RED: Test that discovered topics are persisted to database
         """
-        service = TopicDiscoveryService(db_session)
+        service = TopicDiscoveryService(session)
 
         topics = await service.discover_topics(
             podcast_id=sample_podcast.podcast_id,
@@ -318,7 +318,7 @@ class TestTopicDiscoveryService:
         # Verify topics exist in database
         from sqlalchemy import select
 
-        result = await db_session.execute(
+        result = await session.execute(
             select(Topic).where(Topic.podcast_id == sample_podcast.podcast_id)
         )
         persisted_topics = result.scalars().all()
@@ -329,7 +329,7 @@ class TestTopicDiscoveryService:
 
     @pytest.mark.asyncio
     async def test_llm_cost_tracking(
-        self, db_session: AsyncSession, sample_podcast: Podcast, sample_classified_articles: list
+        self, session: AsyncSession, sample_podcast: Podcast, sample_classified_articles: list
     ):
         """
         🔴 RED: Test that LLM costs are tracked during topic discovery
@@ -339,7 +339,7 @@ class TestTopicDiscoveryService:
         - Token counts tracked
         - Cost calculated and stored
         """
-        service = TopicDiscoveryService(db_session)
+        service = TopicDiscoveryService(session)
 
         with patch.object(service, "_call_llm_for_topics") as mock_llm:
             # Mock returns the structure _call_llm_for_topics produces
@@ -360,12 +360,12 @@ class TestTopicDiscoveryService:
 
     @pytest.mark.asyncio
     async def test_empty_articles_returns_empty_topics(
-        self, db_session: AsyncSession, sample_podcast: Podcast
+        self, session: AsyncSession, sample_podcast: Podcast
     ):
         """
         🔴 RED: Test graceful handling of empty article list
         """
-        service = TopicDiscoveryService(db_session)
+        service = TopicDiscoveryService(session)
 
         topics = await service.discover_topics(
             podcast_id=sample_podcast.podcast_id, articles=[], target_count=3
@@ -375,18 +375,18 @@ class TestTopicDiscoveryService:
 
     @pytest.mark.asyncio
     async def test_topic_selection_respects_target_count(
-        self, db_session: AsyncSession, sample_podcast: Podcast, sample_episode: Episode
+        self, session: AsyncSession, sample_podcast: Podcast, sample_episode: Episode
     ):
         """
         🔴 RED: Test that topic selection respects target_count parameter
         """
-        service = TopicDiscoveryService(db_session)
+        service = TopicDiscoveryService(session)
         factory = TestDataFactory()
 
         # Create 10 topics
         for i in range(10):
             await factory.create_topic(
-                db_session,
+                session,
                 podcast=sample_podcast,
                 topic_title=f"Topic {i}",
                 topic_description=f"Description {i}",
@@ -405,7 +405,7 @@ class TestTopicDiscoveryService:
 
     @pytest.mark.asyncio
     async def test_podcast_scoped_topic_filtering(
-        self, db_session: AsyncSession
+        self, session: AsyncSession
     ):
         """
         Test that topics are properly filtered by podcast_id.
@@ -418,27 +418,27 @@ class TestTopicDiscoveryService:
         factory = TestDataFactory()
 
         # Create user and two podcasts
-        user = await factory.create_user(db_session, email="test@example.com")
+        user = await factory.create_user(session, email="test@example.com")
 
         podcast1 = await factory.create_podcast(
-            db_session,
+            session,
             user=user,
             title="Tech Podcast",
             description="Technology news",
         )
         podcast2 = await factory.create_podcast(
-            db_session,
+            session,
             user=user,
             title="Science Podcast",
             description="Science news",
         )
 
-        service = TopicDiscoveryService(db_session)
+        service = TopicDiscoveryService(session)
 
         # Create topics for podcast1
         for i in range(3):
             await factory.create_topic(
-                db_session,
+                session,
                 podcast=podcast1,
                 topic_title=f"Podcast 1 Topic {i}",
                 topic_description=f"Description {i}",
@@ -450,7 +450,7 @@ class TestTopicDiscoveryService:
         # Create topics for podcast2 with same titles
         for i in range(3):
             await factory.create_topic(
-                db_session,
+                session,
                 podcast=podcast2,
                 topic_title=f"Podcast 1 Topic {i}",  # Same title as podcast1
                 topic_description=f"Description {i}",
@@ -461,7 +461,7 @@ class TestTopicDiscoveryService:
 
         # Test: Select topics for podcast1
         episode1 = await factory.create_episode(
-            db_session,
+            session,
             podcast=podcast1,
             episode_number=1,
             title="Episode 1",
@@ -481,7 +481,7 @@ class TestTopicDiscoveryService:
 
         # Add unique topic to podcast1
         unique_topic = await factory.create_topic(
-            db_session,
+            session,
             podcast=podcast1,
             topic_title="Unique to Podcast 1",
             topic_description="Only in podcast 1",
@@ -508,12 +508,12 @@ class TestTopicDiscoveryService:
 
     @pytest.mark.asyncio
     async def test_topic_source_priority_ordering(
-        self, db_session: AsyncSession, sample_podcast: Podcast, sample_episode: Episode
+        self, session: AsyncSession, sample_podcast: Podcast, sample_episode: Episode
     ):
         """
         Test that topics are selected in priority order: manual > llm > search.
         """
-        service = TopicDiscoveryService(db_session)
+        service = TopicDiscoveryService(session)
         factory = TestDataFactory()
 
         # Create topics with different sources
@@ -528,7 +528,7 @@ class TestTopicDiscoveryService:
 
         for title, source in topics_data:
             await factory.create_topic(
-                db_session,
+                session,
                 podcast=sample_podcast,
                 topic_title=title,
                 topic_description=f"{title} description",
@@ -554,16 +554,16 @@ class TestTopicDiscoveryService:
 
     @pytest.mark.asyncio
     async def test_archived_topics_excluded_from_selection(
-        self, db_session: AsyncSession, sample_podcast: Podcast, sample_episode: Episode
+        self, session: AsyncSession, sample_podcast: Podcast, sample_episode: Episode
     ):
         """Test that archived topics are excluded from selection."""
-        service = TopicDiscoveryService(db_session)
+        service = TopicDiscoveryService(session)
         factory = TestDataFactory()
 
         # Create active topics
         for i in range(2):
             await factory.create_topic(
-                db_session,
+                session,
                 podcast=sample_podcast,
                 topic_title=f"Active Topic {i}",
                 topic_description=f"Description {i}",
@@ -574,7 +574,7 @@ class TestTopicDiscoveryService:
 
         # Create archived topic
         archived = await factory.create_topic(
-            db_session,
+            session,
             podcast=sample_podcast,
             topic_title="Archived Topic",
             topic_description="Old topic",
@@ -598,20 +598,20 @@ class TestTopicDiscoveryService:
 
     @pytest.mark.asyncio
     async def test_llm_fallback_when_no_config(
-        self, db_session: AsyncSession, sample_podcast: Podcast
+        self, session: AsyncSession, sample_podcast: Podcast
     ):
         """Test fallback to cluster-derived topics when no LLM config available."""
-        service = TopicDiscoveryService(db_session)
+        service = TopicDiscoveryService(session)
         factory = TestDataFactory()
 
         # Create article and classification
         article = await factory.create_rss_article(
-            db_session,
+            session,
             title="AI Technology Breakthrough",
             content="Detailed content about AI" * 50,
         )
         classification = await factory.create_classification(
-            db_session,
+            session,
             article=article,
             podcast=sample_podcast,
             is_relevant=True,
@@ -633,21 +633,21 @@ class TestTopicDiscoveryService:
 
     @pytest.mark.asyncio
     async def test_llm_error_fallback(
-        self, db_session: AsyncSession, sample_podcast: Podcast
+        self, session: AsyncSession, sample_podcast: Podcast
     ):
         """Test fallback when LLM call fails."""
         from app.models.llm import LLMConfiguration
 
-        service = TopicDiscoveryService(db_session)
+        service = TopicDiscoveryService(session)
         factory = TestDataFactory()
 
         article = await factory.create_rss_article(
-            db_session,
+            session,
             title="Technology News",
             content="Content about technology",
         )
         classification = await factory.create_classification(
-            db_session,
+            session,
             article=article,
             podcast=sample_podcast,
             is_relevant=True,
@@ -663,9 +663,9 @@ class TestTopicDiscoveryService:
             model_name="llama3.2",
             usage_context="topic_generation",
         )
-        db_session.add(llm_config)
-        await db_session.flush()
-        await db_session.commit()
+        session.add(llm_config)
+        await session.flush()
+        await session.commit()
 
         # Mock LLM client to raise exception
         with patch("app.services.topic_discovery_service.OllamaClient") as mock_client:
@@ -684,21 +684,21 @@ class TestTopicDiscoveryService:
 
     @pytest.mark.asyncio
     async def test_create_ollama_client_for_topics(
-        self, db_session: AsyncSession, sample_podcast: Podcast
+        self, session: AsyncSession, sample_podcast: Podcast
     ):
         """Test Ollama client creation for topic generation."""
         from app.models.llm import LLMConfiguration
 
-        service = TopicDiscoveryService(db_session)
+        service = TopicDiscoveryService(session)
         factory = TestDataFactory()
 
         article = await factory.create_rss_article(
-            db_session,
+            session,
             title="AI News",
             content="Content about AI",
         )
         classification = await factory.create_classification(
-            db_session,
+            session,
             article=article,
             podcast=sample_podcast,
             is_relevant=True,
@@ -714,9 +714,9 @@ class TestTopicDiscoveryService:
             model_name="llama3.2",
             usage_context="topic_generation",
         )
-        db_session.add(llm_config)
-        await db_session.flush()
-        await db_session.commit()
+        session.add(llm_config)
+        await session.flush()
+        await session.commit()
 
         mock_llm_response = {
             "content": '{"title": "AI Innovation", "description": "Latest AI advances"}',
@@ -740,21 +740,21 @@ class TestTopicDiscoveryService:
 
     @pytest.mark.asyncio
     async def test_create_openai_client_for_topics(
-        self, db_session: AsyncSession, sample_podcast: Podcast
+        self, session: AsyncSession, sample_podcast: Podcast
     ):
         """Test OpenAI client creation for topic generation."""
         from app.models.llm import LLMConfiguration
 
-        service = TopicDiscoveryService(db_session)
+        service = TopicDiscoveryService(session)
         factory = TestDataFactory()
 
         article = await factory.create_rss_article(
-            db_session,
+            session,
             title="Tech News",
             content="Content",
         )
         classification = await factory.create_classification(
-            db_session,
+            session,
             article=article,
             podcast=sample_podcast,
             is_relevant=True,
@@ -770,9 +770,9 @@ class TestTopicDiscoveryService:
             model_name="gpt-4o-mini",
             usage_context="topic_generation",
         )
-        db_session.add(llm_config)
-        await db_session.flush()
-        await db_session.commit()
+        session.add(llm_config)
+        await session.flush()
+        await session.commit()
 
         mock_llm_response = {
             "content": '{"title": "Technology Trends", "description": "Latest tech trends"}',
@@ -796,21 +796,21 @@ class TestTopicDiscoveryService:
 
     @pytest.mark.asyncio
     async def test_create_anthropic_client_for_topics(
-        self, db_session: AsyncSession, sample_podcast: Podcast
+        self, session: AsyncSession, sample_podcast: Podcast
     ):
         """Test Anthropic client creation for topic generation."""
         from app.models.llm import LLMConfiguration
 
-        service = TopicDiscoveryService(db_session)
+        service = TopicDiscoveryService(session)
         factory = TestDataFactory()
 
         article = await factory.create_rss_article(
-            db_session,
+            session,
             title="Science Update",
             content="Scientific content",
         )
         classification = await factory.create_classification(
-            db_session,
+            session,
             article=article,
             podcast=sample_podcast,
             is_relevant=True,
@@ -826,9 +826,9 @@ class TestTopicDiscoveryService:
             model_name="claude-3-haiku",
             usage_context="topic_generation",
         )
-        db_session.add(llm_config)
-        await db_session.flush()
-        await db_session.commit()
+        session.add(llm_config)
+        await session.flush()
+        await session.commit()
 
         mock_llm_response = {
             "content": '{"title": "Scientific Breakthroughs", "description": "Latest science news"}',
@@ -852,21 +852,21 @@ class TestTopicDiscoveryService:
 
     @pytest.mark.asyncio
     async def test_unsupported_llm_provider_error(
-        self, db_session: AsyncSession, sample_podcast: Podcast
+        self, session: AsyncSession, sample_podcast: Podcast
     ):
         """Test error handling for unsupported LLM provider."""
         from app.models.llm import LLMConfiguration
 
-        service = TopicDiscoveryService(db_session)
+        service = TopicDiscoveryService(session)
         factory = TestDataFactory()
 
         article = await factory.create_rss_article(
-            db_session,
+            session,
             title="News Article",
             content="Content",
         )
         classification = await factory.create_classification(
-            db_session,
+            session,
             article=article,
             podcast=sample_podcast,
             is_relevant=True,
@@ -898,21 +898,21 @@ class TestTopicDiscoveryService:
 
     @pytest.mark.asyncio
     async def test_invalid_json_response_from_llm(
-        self, db_session: AsyncSession, sample_podcast: Podcast
+        self, session: AsyncSession, sample_podcast: Podcast
     ):
         """Test handling of invalid JSON response from LLM."""
         from app.models.llm import LLMConfiguration
 
-        service = TopicDiscoveryService(db_session)
+        service = TopicDiscoveryService(session)
         factory = TestDataFactory()
 
         article = await factory.create_rss_article(
-            db_session,
+            session,
             title="Article Title",
             content="Article content",
         )
         classification = await factory.create_classification(
-            db_session,
+            session,
             article=article,
             podcast=sample_podcast,
             is_relevant=True,
@@ -928,9 +928,9 @@ class TestTopicDiscoveryService:
             model_name="llama3.2",
             usage_context="topic_generation",
         )
-        db_session.add(llm_config)
-        await db_session.flush()
-        await db_session.commit()
+        session.add(llm_config)
+        await session.flush()
+        await session.commit()
 
         # Mock LLM to return invalid JSON
         with patch("app.services.topic_discovery_service.OllamaClient") as mock_client:
@@ -953,15 +953,15 @@ class TestTopicDiscoveryService:
 
     @pytest.mark.asyncio
     async def test_duplicate_detection_case_insensitive(
-        self, db_session: AsyncSession, sample_podcast: Podcast
+        self, session: AsyncSession, sample_podcast: Podcast
     ):
         """Test case-insensitive duplicate detection."""
-        service = TopicDiscoveryService(db_session)
+        service = TopicDiscoveryService(session)
         factory = TestDataFactory()
 
         # Create existing topic
         existing = await factory.create_topic(
-            db_session,
+            session,
             podcast=sample_podcast,
             topic_title="AI Machine Learning",
             topic_description="About AI and ML",
@@ -980,15 +980,15 @@ class TestTopicDiscoveryService:
 
     @pytest.mark.asyncio
     async def test_duplicate_detection_with_punctuation(
-        self, db_session: AsyncSession, sample_podcast: Podcast
+        self, session: AsyncSession, sample_podcast: Podcast
     ):
         """Test duplicate detection removes punctuation."""
-        service = TopicDiscoveryService(db_session)
+        service = TopicDiscoveryService(session)
         factory = TestDataFactory()
 
         # Create existing topic
         existing = await factory.create_topic(
-            db_session,
+            session,
             podcast=sample_podcast,
             topic_title="AI & Machine Learning",
             topic_description="About AI and ML",
@@ -1007,15 +1007,15 @@ class TestTopicDiscoveryService:
 
     @pytest.mark.asyncio
     async def test_duplicate_detection_with_plurals(
-        self, db_session: AsyncSession, sample_podcast: Podcast
+        self, session: AsyncSession, sample_podcast: Podcast
     ):
         """Test duplicate detection handles singular/plural forms."""
-        service = TopicDiscoveryService(db_session)
+        service = TopicDiscoveryService(session)
         factory = TestDataFactory()
 
         # Create existing topic
         existing = await factory.create_topic(
-            db_session,
+            session,
             podcast=sample_podcast,
             topic_title="Technology Trends",
             topic_description="Tech trends",
@@ -1034,22 +1034,22 @@ class TestTopicDiscoveryService:
 
     @pytest.mark.asyncio
     async def test_discover_topics_exceeding_target_count(
-        self, db_session: AsyncSession, sample_podcast: Podcast
+        self, session: AsyncSession, sample_podcast: Podcast
     ):
         """Test discovery doesn't exceed target count even with many articles."""
-        service = TopicDiscoveryService(db_session)
+        service = TopicDiscoveryService(session)
         factory = TestDataFactory()
 
         # Create 10 articles
         articles = []
         for i in range(10):
             article = await factory.create_rss_article(
-                db_session,
+                session,
                 title=f"Article {i}",
                 content=f"Content about topic {i}",
             )
             classification = await factory.create_classification(
-                db_session,
+                session,
                 article=article,
                 podcast=sample_podcast,
                 is_relevant=True,
@@ -1070,19 +1070,19 @@ class TestTopicDiscoveryService:
 
     @pytest.mark.asyncio
     async def test_topic_source_article_count_tracking(
-        self, db_session: AsyncSession, sample_podcast: Podcast
+        self, session: AsyncSession, sample_podcast: Podcast
     ):
         """Test that source_article_count is correctly tracked."""
-        service = TopicDiscoveryService(db_session)
+        service = TopicDiscoveryService(session)
         factory = TestDataFactory()
 
         article = await factory.create_rss_article(
-            db_session,
+            session,
             title="Multi-article Topic",
             content="Content",
         )
         classification = await factory.create_classification(
-            db_session,
+            session,
             article=article,
             podcast=sample_podcast,
             is_relevant=True,
@@ -1101,19 +1101,19 @@ class TestTopicDiscoveryService:
 
     @pytest.mark.asyncio
     async def test_topic_relevance_score_default(
-        self, db_session: AsyncSession, sample_podcast: Podcast
+        self, session: AsyncSession, sample_podcast: Podcast
     ):
         """Test that topics get default relevance score."""
-        service = TopicDiscoveryService(db_session)
+        service = TopicDiscoveryService(session)
         factory = TestDataFactory()
 
         article = await factory.create_rss_article(
-            db_session,
+            session,
             title="Article",
             content="Content",
         )
         classification = await factory.create_classification(
-            db_session,
+            session,
             article=article,
             podcast=sample_podcast,
             is_relevant=True,
@@ -1132,10 +1132,10 @@ class TestTopicDiscoveryService:
 
     @pytest.mark.asyncio
     async def test_cluster_multiple_articles_with_similar_titles(
-        self, db_session: AsyncSession
+        self, session: AsyncSession
     ):
         """Test clustering groups similar articles together."""
-        service = TopicDiscoveryService(db_session)
+        service = TopicDiscoveryService(session)
         factory = TestDataFactory()
 
         # Create articles with similar themes
@@ -1147,17 +1147,17 @@ class TestTopicDiscoveryService:
         ]
 
         # Create a podcast for classifications
-        podcast = await factory.create_podcast(db_session)
+        podcast = await factory.create_podcast(session)
 
         articles = []
         for title, content in articles_data:
             article = await factory.create_rss_article(
-                db_session,
+                session,
                 title=title,
                 content=content,
             )
             classification = await factory.create_classification(
-                db_session,
+                session,
                 article=article,
                 podcast=podcast,
                 is_relevant=True,
@@ -1174,16 +1174,16 @@ class TestTopicDiscoveryService:
 
     @pytest.mark.asyncio
     async def test_select_topics_when_insufficient_available(
-        self, db_session: AsyncSession, sample_podcast: Podcast, sample_episode: Episode
+        self, session: AsyncSession, sample_podcast: Podcast, sample_episode: Episode
     ):
         """Test topic selection when fewer topics available than requested."""
-        service = TopicDiscoveryService(db_session)
+        service = TopicDiscoveryService(session)
         factory = TestDataFactory()
 
         # Create only 2 topics
         for i in range(2):
             await factory.create_topic(
-                db_session,
+                session,
                 podcast=sample_podcast,
                 topic_title=f"Topic {i}",
                 topic_description=f"Description {i}",
@@ -1204,19 +1204,19 @@ class TestTopicDiscoveryService:
 
     @pytest.mark.asyncio
     async def test_langfuse_trace_creation(
-        self, db_session: AsyncSession, sample_podcast: Podcast
+        self, session: AsyncSession, sample_podcast: Podcast
     ):
         """Test that Langfuse trace is created for topic discovery."""
-        service = TopicDiscoveryService(db_session)
+        service = TopicDiscoveryService(session)
         factory = TestDataFactory()
 
         article = await factory.create_rss_article(
-            db_session,
+            session,
             title="Article",
             content="Content",
         )
         classification = await factory.create_classification(
-            db_session,
+            session,
             article=article,
             podcast=sample_podcast,
             is_relevant=True,
@@ -1242,21 +1242,21 @@ class TestTopicDiscoveryService:
 
     @pytest.mark.asyncio
     async def test_topic_title_from_llm_response(
-        self, db_session: AsyncSession, sample_podcast: Podcast
+        self, session: AsyncSession, sample_podcast: Podcast
     ):
         """Test that topic title and description come from LLM when available."""
         from app.models.llm import LLMConfiguration
 
-        service = TopicDiscoveryService(db_session)
+        service = TopicDiscoveryService(session)
         factory = TestDataFactory()
 
         article = await factory.create_rss_article(
-            db_session,
+            session,
             title="Tech Article",
             content="Technology content",
         )
         classification = await factory.create_classification(
-            db_session,
+            session,
             article=article,
             podcast=sample_podcast,
             is_relevant=True,
@@ -1272,9 +1272,9 @@ class TestTopicDiscoveryService:
             model_name="llama3.2",
             usage_context="topic_generation",
         )
-        db_session.add(llm_config)
-        await db_session.flush()
-        await db_session.commit()
+        session.add(llm_config)
+        await session.flush()
+        await session.commit()
 
         custom_title = "AI Revolution in Technology"
         custom_description = "Exploring the impact of AI on modern tech"

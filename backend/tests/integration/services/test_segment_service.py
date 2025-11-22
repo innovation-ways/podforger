@@ -14,10 +14,10 @@ class TestF058SegmentAudioStreaming:
     """Test F058 segment audio streaming"""
 
     @pytest.fixture
-    async def episode(self, db_session):
+    async def episode(self, session, factory):
         """Create test episode using TestDataFactory"""
         factory = TestDataFactory()
-        return await factory.create_episode(db_session)
+        return await factory.create_episode(session)
 
     @pytest.fixture
     def audio_bytes(self):
@@ -28,7 +28,7 @@ class TestF058SegmentAudioStreaming:
         return buffer.getvalue()
 
     @pytest.mark.asyncio
-    async def test_get_segment_audio(self, db_session, episode, audio_bytes):
+    async def test_get_segment_audio(self, session, episode, audio_bytes):
         """Should retrieve segment audio from file path"""
         from app.services.segment_service import SegmentService
         from app.models.episode import EpisodeSegment
@@ -50,11 +50,11 @@ class TestF058SegmentAudioStreaming:
                 audio_file_path=temp_path,
                 audio_duration_seconds=30
             )
-            db_session.add(segment)
-            await db_session.commit()
-            await db_session.refresh(segment)
+            session.add(segment)
+            await session.commit()
+            await session.refresh(segment)
 
-            service = SegmentService(db_session)
+            service = SegmentService(session)
 
             # Get audio
             audio_data, content_type = await service.get_segment_audio(segment.segment_id)
@@ -67,17 +67,17 @@ class TestF058SegmentAudioStreaming:
                 os.unlink(temp_path)
 
     @pytest.mark.asyncio
-    async def test_get_segment_audio_not_found(self, db_session):
+    async def test_get_segment_audio_not_found(self, session):
         """Should raise error for non-existent segment"""
         from app.services.segment_service import SegmentService
 
-        service = SegmentService(db_session)
+        service = SegmentService(session)
 
         with pytest.raises(ValueError, match="Segment .* not found"):
             await service.get_segment_audio(999999)
 
     @pytest.mark.asyncio
-    async def test_get_segment_audio_no_audio_file(self, db_session, episode):
+    async def test_get_segment_audio_no_audio_file(self, session, episode):
         """Should raise error when segment has no audio file"""
         from app.services.segment_service import SegmentService
         from app.models.episode import EpisodeSegment
@@ -91,17 +91,17 @@ class TestF058SegmentAudioStreaming:
             audio_file_path=None,
             audio_duration_seconds=None
         )
-        db_session.add(segment)
-        await db_session.commit()
-        await db_session.refresh(segment)
+        session.add(segment)
+        await session.commit()
+        await session.refresh(segment)
 
-        service = SegmentService(db_session)
+        service = SegmentService(session)
 
         with pytest.raises(ValueError, match="No audio file"):
             await service.get_segment_audio(segment.segment_id)
 
     @pytest.mark.asyncio
-    async def test_get_segment_audio_file_not_exists(self, db_session, episode):
+    async def test_get_segment_audio_file_not_exists(self, session, episode):
         """Should raise error when audio file doesn't exist on disk"""
         from app.services.segment_service import SegmentService
         from app.models.episode import EpisodeSegment
@@ -115,11 +115,11 @@ class TestF058SegmentAudioStreaming:
             audio_file_path="/nonexistent/audio.mp3",
             audio_duration_seconds=30
         )
-        db_session.add(segment)
-        await db_session.commit()
-        await db_session.refresh(segment)
+        session.add(segment)
+        await session.commit()
+        await session.refresh(segment)
 
-        service = SegmentService(db_session)
+        service = SegmentService(session)
 
         with pytest.raises(FileNotFoundError, match="Audio file not found"):
             await service.get_segment_audio(segment.segment_id)

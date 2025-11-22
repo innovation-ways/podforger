@@ -408,6 +408,46 @@ async def complete_setup(session, factory):
 
 
 # ============================================================================
+# Fixture Aliases for Backward Compatibility
+# ============================================================================
+
+@pytest_asyncio.fixture
+async def async_client(client):
+    """Alias for client fixture (for tests using async_client naming)."""
+    return client
+
+
+@pytest.fixture
+def admin_headers(admin_token: str) -> dict:
+    """Create admin authorization headers."""
+    return {"Authorization": f"Bearer {admin_token}"}
+
+
+@pytest.fixture
+def auth_headers(user_token: str) -> dict:
+    """Create user authorization headers."""
+    return {"Authorization": f"Bearer {user_token}"}
+
+
+@pytest_asyncio.fixture
+async def user_podcast_with_episodes(session, factory):
+    """Create a podcast with episodes for testing."""
+    user = await factory.create_user(session)
+    podcast = await factory.create_podcast(session, user_id=user.user_id)
+    episode1 = await factory.create_episode(session, podcast_id=podcast.podcast_id)
+    episode2 = await factory.create_episode(session, podcast_id=podcast.podcast_id)
+
+    # Return tuple of (podcast, episodes)
+    return (podcast, [episode1, episode2])
+
+
+@pytest_asyncio.fixture
+async def sample_rss_source(rss_source):
+    """Alias for rss_source fixture."""
+    return rss_source
+
+
+# ============================================================================
 # Pytest Markers
 # ============================================================================
 

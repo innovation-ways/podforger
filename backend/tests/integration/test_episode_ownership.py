@@ -17,10 +17,10 @@ from tests.utils.factories import TestDataFactory
 
 
 @pytest.fixture
-async def test_user(db_session: AsyncSession) -> User:
+async def test_user(session: AsyncSession, factory) -> User:
     """Create test user."""
     return await factory.create_user(
-        db_session,
+        session,
         email="test@example.com",
         first_name="Test",
         last_name="User"
@@ -28,10 +28,10 @@ async def test_user(db_session: AsyncSession) -> User:
 
 
 @pytest.fixture
-async def other_user(db_session: AsyncSession) -> User:
+async def other_user(session: AsyncSession, factory) -> User:
     """Create another test user."""
     return await factory.create_user(
-        db_session,
+        session,
         email="other@example.com",
         first_name="Other",
         last_name="User"
@@ -39,63 +39,72 @@ async def other_user(db_session: AsyncSession) -> User:
 
 
 @pytest.fixture
-async def owner_podcast(db_session: AsyncSession, test_user: User) -> Podcast:
+async def owner_podcast(session: AsyncSession, test_user: User, factory) -> Podcast:
     """Create podcast owned by test_user."""
+    # factory.create_podcast already creates UserPodcast with role="owner"
     podcast = await factory.create_podcast(
-        db_session,
+        session,
         user=test_user,
         title="Owner Podcast",
         description="Podcast owned by test user"
     )
-
-    # Create ownership relationship
-    user_podcast = UserPodcast(user_id=test_user.user_id, podcast_id=podcast.podcast_id, role="owner")
-    db_session.add(user_podcast)
-    await db_session.commit()
-
     return podcast
 
 
 @pytest.fixture
-async def editor_podcast(db_session: AsyncSession, test_user: User) -> Podcast:
+async def editor_podcast(session: AsyncSession, test_user: User, factory) -> Podcast:
     """Create podcast where test_user is editor."""
+    # Factory creates with owner role, then we update to editor
     podcast = await factory.create_podcast(
-        db_session,
+        session,
         user=test_user,
         title="Editor Podcast",
         description="Podcast where test user is editor"
     )
 
-    # Create editor relationship
-    user_podcast = UserPodcast(user_id=test_user.user_id, podcast_id=podcast.podcast_id, role="editor")
-    db_session.add(user_podcast)
-    await db_session.commit()
+    # Update the role from owner to editor
+    from sqlalchemy import select, update
+    stmt = (
+        update(UserPodcast)
+        .where(UserPodcast.user_id == test_user.user_id)
+        .where(UserPodcast.podcast_id == podcast.podcast_id)
+        .values(role="editor")
+    )
+    await session.execute(stmt)
+    await session.commit()
 
     return podcast
 
 
 @pytest.fixture
-async def viewer_podcast(db_session: AsyncSession, test_user: User) -> Podcast:
+async def viewer_podcast(session: AsyncSession, test_user: User, factory) -> Podcast:
     """Create podcast where test_user is viewer."""
+    # Factory creates with owner role, then we update to viewer
     podcast = await factory.create_podcast(
-        db_session,
+        session,
         user=test_user,
         title="Viewer Podcast",
         description="Podcast where test user is viewer"
     )
 
-    # Create viewer relationship
-    user_podcast = UserPodcast(user_id=test_user.user_id, podcast_id=podcast.podcast_id, role="viewer")
-    db_session.add(user_podcast)
-    await db_session.commit()
+    # Update the role from owner to viewer
+    from sqlalchemy import select, update
+    stmt = (
+        update(UserPodcast)
+        .where(UserPodcast.user_id == test_user.user_id)
+        .where(UserPodcast.podcast_id == podcast.podcast_id)
+        .values(role="viewer")
+    )
+    await session.execute(stmt)
+    await session.commit()
 
     return podcast
 
 
 @pytest.fixture
-async def episode_service(db_session: AsyncSession) -> EpisodeService:
+async def episode_service(session: AsyncSession) -> EpisodeService:
     """Provide EpisodeService instance."""
-    return EpisodeService(db_session)
+    return EpisodeService(session)
 
 
 # Test 1: Owner can list episodes
@@ -103,15 +112,15 @@ async def test_owner_can_list_episodes(
     episode_service: EpisodeService,
     test_user: User,
     owner_podcast: Podcast,
-    db_session: AsyncSession,
+    session: AsyncSession,
 ) -> None:
     """Should allow owner to list podcast episodes."""
     # Create episode
     episode = Episode(
         podcast_id=owner_podcast.podcast_id, episode_number=1, title="Test Episode", status="completed"
     )
-    db_session.add(episode)
-    await db_session.commit()
+    session.add(episode)
+    await session.commit()
 
     # Check access
     has_access = await episode_service.check_podcast_access(
@@ -201,16 +210,16 @@ async def test_role_hierarchy(
 
 # Test 6: Validate episode belongs to podcast
 async def test_validate_episode_podcast(
-    episode_service: EpisodeService, owner_podcast: Podcast, db_session: AsyncSession
+    episode_service: EpisodeService, owner_podcast: Podcast, session: AsyncSession
 ) -> None:
     """Should validate that episode belongs to specified podcast."""
     # Create episode
     episode = Episode(
         podcast_id=owner_podcast.podcast_id, episode_number=1, title="Test Episode", status="completed"
     )
-    db_session.add(episode)
-    await db_session.commit()
-    await db_session.refresh(episode)
+    session.add(episode)
+    await session.commit()
+    await session.refresh(episode)
 
     # Validate (should return True)
     is_valid = await episode_service.validate_episode_podcast(

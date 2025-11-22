@@ -40,7 +40,7 @@ async def test_content_area(session: AsyncSession):
 
 
 @pytest.fixture
-async def test_podcasts(session: AsyncSession, regular_user: User):
+async def test_podcasts(session: AsyncSession, regular_user: User, factory):
     """Create test podcasts."""
     factory = TestDataFactory()
     podcasts = []

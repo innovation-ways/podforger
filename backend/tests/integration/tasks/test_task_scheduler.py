@@ -24,7 +24,7 @@ from app.models.task_queue import TaskQueue
 @pytest.mark.integration
 @pytest.mark.requires_db
 @pytest.mark.asyncio
-async def test_create_scheduled_task(db_session: AsyncSession) -> None:
+async def test_create_scheduled_task(session: AsyncSession) -> None:
     """
     🔴 RED: Test creating scheduled task
 
@@ -37,7 +37,7 @@ async def test_create_scheduled_task(db_session: AsyncSession) -> None:
     from app.services.task_scheduler import TaskScheduler
     from app.models.scheduled_task import ScheduledTask
 
-    scheduler = TaskScheduler(db_session)
+    scheduler = TaskScheduler(session)
 
     schedule_id = await scheduler.create_scheduled_task(
         task_type="fetch_rss",
@@ -49,7 +49,7 @@ async def test_create_scheduled_task(db_session: AsyncSession) -> None:
     assert schedule_id is not None
 
     # Verify in database
-    result = await db_session.execute(
+    result = await session.execute(
         select(ScheduledTask).where(ScheduledTask.schedule_id == schedule_id)
     )
     task = result.scalar_one()
@@ -65,7 +65,7 @@ async def test_create_scheduled_task(db_session: AsyncSession) -> None:
 @pytest.mark.integration
 @pytest.mark.requires_db
 @pytest.mark.asyncio
-async def test_invalid_cron_expression(db_session: AsyncSession) -> None:
+async def test_invalid_cron_expression(session: AsyncSession) -> None:
     """
     🔴 RED: Test invalid cron expression rejected
 
@@ -75,7 +75,7 @@ async def test_invalid_cron_expression(db_session: AsyncSession) -> None:
     """
     from app.services.task_scheduler import TaskScheduler
 
-    scheduler = TaskScheduler(db_session)
+    scheduler = TaskScheduler(session)
 
     with pytest.raises(ValueError, match="Invalid cron expression"):
         await scheduler.create_scheduled_task(
@@ -88,7 +88,7 @@ async def test_invalid_cron_expression(db_session: AsyncSession) -> None:
 @pytest.mark.integration
 @pytest.mark.requires_db
 @pytest.mark.asyncio
-async def test_scheduler_start_loads_tasks(db_session: AsyncSession) -> None:
+async def test_scheduler_start_loads_tasks(session: AsyncSession) -> None:
     """
     🔴 RED: Test scheduler loads active tasks on start
 
@@ -100,7 +100,7 @@ async def test_scheduler_start_loads_tasks(db_session: AsyncSession) -> None:
     from app.services.task_scheduler import TaskScheduler
 
     # Create scheduled tasks
-    scheduler1 = TaskScheduler(db_session)
+    scheduler1 = TaskScheduler(session)
     schedule_id1 = await scheduler1.create_scheduled_task(
         task_type="active_task",
         payload_template={},
@@ -117,7 +117,7 @@ async def test_scheduler_start_loads_tasks(db_session: AsyncSession) -> None:
     await scheduler1.deactivate_scheduled_task(schedule_id2)
 
     # Create new scheduler and start
-    scheduler2 = TaskScheduler(db_session)
+    scheduler2 = TaskScheduler(session)
     await scheduler2.start()
 
     # Verify only active task loaded
@@ -131,7 +131,7 @@ async def test_scheduler_start_loads_tasks(db_session: AsyncSession) -> None:
 @pytest.mark.integration
 @pytest.mark.requires_db
 @pytest.mark.asyncio
-async def test_scheduled_task_enqueus_task(db_session: AsyncSession) -> None:
+async def test_scheduled_task_enqueus_task(session: AsyncSession) -> None:
     """
     🔴 RED: Test scheduled task enqueues actual task
 
@@ -145,7 +145,7 @@ async def test_scheduled_task_enqueus_task(db_session: AsyncSession) -> None:
     from app.models.scheduled_task import ScheduledTask
     from app.models.task_queue import TaskQueue
 
-    scheduler = TaskScheduler(db_session)
+    scheduler = TaskScheduler(session)
     schedule_id = await scheduler.create_scheduled_task(
         task_type="test_task",
         payload_template={"key": "value"},
@@ -156,8 +156,8 @@ async def test_scheduled_task_enqueus_task(db_session: AsyncSession) -> None:
     await scheduler._execute_scheduled_task(schedule_id)
 
     # Verify task enqueued
-    queue_service = TaskQueueService(db_session)
-    tasks = await db_session.execute(
+    queue_service = TaskQueueService(session)
+    tasks = await session.execute(
         select(TaskQueue).where(TaskQueue.task_type == "test_task")
     )
     task = tasks.scalar_one()
@@ -166,7 +166,7 @@ async def test_scheduled_task_enqueus_task(db_session: AsyncSession) -> None:
     assert task.priority == 4  # High priority for scheduled tasks
 
     # Verify last_run updated
-    result = await db_session.execute(
+    result = await session.execute(
         select(ScheduledTask).where(ScheduledTask.schedule_id == schedule_id)
     )
     scheduled = result.scalar_one()
@@ -176,7 +176,7 @@ async def test_scheduled_task_enqueus_task(db_session: AsyncSession) -> None:
 @pytest.mark.integration
 @pytest.mark.requires_db
 @pytest.mark.asyncio
-async def test_deactivate_scheduled_task(db_session: AsyncSession) -> None:
+async def test_deactivate_scheduled_task(session: AsyncSession) -> None:
     """
     🔴 RED: Test deactivating scheduled task
 
@@ -187,7 +187,7 @@ async def test_deactivate_scheduled_task(db_session: AsyncSession) -> None:
     """
     from app.services.task_scheduler import TaskScheduler
 
-    scheduler = TaskScheduler(db_session)
+    scheduler = TaskScheduler(session)
     await scheduler.start()
 
     schedule_id = await scheduler.create_scheduled_task(
@@ -213,7 +213,7 @@ async def test_deactivate_scheduled_task(db_session: AsyncSession) -> None:
 @pytest.mark.integration
 @pytest.mark.requires_db
 @pytest.mark.asyncio
-async def test_activate_scheduled_task(db_session: AsyncSession) -> None:
+async def test_activate_scheduled_task(session: AsyncSession) -> None:
     """
     🔴 RED: Test reactivating scheduled task
 
@@ -223,7 +223,7 @@ async def test_activate_scheduled_task(db_session: AsyncSession) -> None:
     """
     from app.services.task_scheduler import TaskScheduler
 
-    scheduler = TaskScheduler(db_session)
+    scheduler = TaskScheduler(session)
     await scheduler.start()
 
     schedule_id = await scheduler.create_scheduled_task(
@@ -247,7 +247,7 @@ async def test_activate_scheduled_task(db_session: AsyncSession) -> None:
 @pytest.mark.integration
 @pytest.mark.requires_db
 @pytest.mark.asyncio
-async def test_update_scheduled_task_cron(db_session: AsyncSession) -> None:
+async def test_update_scheduled_task_cron(session: AsyncSession) -> None:
     """
     🔴 RED: Test updating cron expression
 
@@ -259,7 +259,7 @@ async def test_update_scheduled_task_cron(db_session: AsyncSession) -> None:
     from app.services.task_scheduler import TaskScheduler
     from app.models.scheduled_task import ScheduledTask
 
-    scheduler = TaskScheduler(db_session)
+    scheduler = TaskScheduler(session)
     await scheduler.start()
 
     schedule_id = await scheduler.create_scheduled_task(
@@ -275,7 +275,7 @@ async def test_update_scheduled_task_cron(db_session: AsyncSession) -> None:
     )
 
     # Verify updated in database
-    result = await db_session.execute(
+    result = await session.execute(
         select(ScheduledTask).where(ScheduledTask.schedule_id == schedule_id)
     )
     task = result.scalar_one()
@@ -288,7 +288,7 @@ async def test_update_scheduled_task_cron(db_session: AsyncSession) -> None:
 @pytest.mark.integration
 @pytest.mark.requires_db
 @pytest.mark.asyncio
-async def test_delete_scheduled_task(db_session: AsyncSession) -> None:
+async def test_delete_scheduled_task(session: AsyncSession) -> None:
     """
     🔴 RED: Test deleting scheduled task
 
@@ -299,7 +299,7 @@ async def test_delete_scheduled_task(db_session: AsyncSession) -> None:
     from app.services.task_scheduler import TaskScheduler
     from app.models.scheduled_task import ScheduledTask
 
-    scheduler = TaskScheduler(db_session)
+    scheduler = TaskScheduler(session)
     await scheduler.start()
 
     schedule_id = await scheduler.create_scheduled_task(
@@ -312,7 +312,7 @@ async def test_delete_scheduled_task(db_session: AsyncSession) -> None:
     await scheduler.delete_scheduled_task(schedule_id)
 
     # Verify not in database
-    result = await db_session.execute(
+    result = await session.execute(
         select(ScheduledTask).where(ScheduledTask.schedule_id == schedule_id)
     )
     task = result.scalar_one_or_none()
@@ -328,7 +328,7 @@ async def test_delete_scheduled_task(db_session: AsyncSession) -> None:
 @pytest.mark.integration
 @pytest.mark.requires_db
 @pytest.mark.asyncio
-async def test_scheduler_graceful_shutdown(db_session: AsyncSession) -> None:
+async def test_scheduler_graceful_shutdown(session: AsyncSession) -> None:
     """
     🔴 RED: Test scheduler stops gracefully
 
@@ -339,7 +339,7 @@ async def test_scheduler_graceful_shutdown(db_session: AsyncSession) -> None:
     """
     from app.services.task_scheduler import TaskScheduler
 
-    scheduler = TaskScheduler(db_session)
+    scheduler = TaskScheduler(session)
     await scheduler.start()
 
     assert scheduler.is_running is True
@@ -352,7 +352,7 @@ async def test_scheduler_graceful_shutdown(db_session: AsyncSession) -> None:
 @pytest.mark.integration
 @pytest.mark.requires_db
 @pytest.mark.asyncio
-async def test_cron_next_run_calculation(db_session: AsyncSession) -> None:
+async def test_cron_next_run_calculation(session: AsyncSession) -> None:
     """
     🔴 RED: Test next_run calculated correctly from cron
 
@@ -363,7 +363,7 @@ async def test_cron_next_run_calculation(db_session: AsyncSession) -> None:
     from app.services.task_scheduler import TaskScheduler
     from app.models.scheduled_task import ScheduledTask
 
-    scheduler = TaskScheduler(db_session)
+    scheduler = TaskScheduler(session)
 
     # Create daily task at midnight
     schedule_id = await scheduler.create_scheduled_task(
@@ -372,7 +372,7 @@ async def test_cron_next_run_calculation(db_session: AsyncSession) -> None:
         cron_expression="0 0 * * *"
     )
 
-    result = await db_session.execute(
+    result = await session.execute(
         select(ScheduledTask).where(ScheduledTask.schedule_id == schedule_id)
     )
     task = result.scalar_one()
@@ -388,7 +388,7 @@ async def test_cron_next_run_calculation(db_session: AsyncSession) -> None:
 @pytest.mark.integration
 @pytest.mark.requires_db
 @pytest.mark.asyncio
-async def test_list_scheduled_tasks(db_session: AsyncSession) -> None:
+async def test_list_scheduled_tasks(session: AsyncSession) -> None:
     """
     🔴 RED: Test listing scheduled tasks
 
@@ -399,7 +399,7 @@ async def test_list_scheduled_tasks(db_session: AsyncSession) -> None:
     """
     from app.services.task_scheduler import TaskScheduler
 
-    scheduler = TaskScheduler(db_session)
+    scheduler = TaskScheduler(session)
 
     # Create tasks
     await scheduler.create_scheduled_task("task1", {}, "0 0 * * *")
@@ -427,7 +427,7 @@ async def test_list_scheduled_tasks(db_session: AsyncSession) -> None:
 @pytest.mark.integration
 @pytest.mark.requires_db
 @pytest.mark.asyncio
-async def test_scheduled_task_with_dynamic_payload(db_session: AsyncSession) -> None:
+async def test_scheduled_task_with_dynamic_payload(session: AsyncSession) -> None:
     """
     🔴 RED: Test payload template supports dynamic values
 
@@ -439,7 +439,7 @@ async def test_scheduled_task_with_dynamic_payload(db_session: AsyncSession) -> 
     from app.services.task_queue_service import TaskQueueService
     from app.models.task_queue import TaskQueue
 
-    scheduler = TaskScheduler(db_session)
+    scheduler = TaskScheduler(session)
 
     # Create task with placeholder
     schedule_id = await scheduler.create_scheduled_task(
@@ -456,7 +456,7 @@ async def test_scheduled_task_with_dynamic_payload(db_session: AsyncSession) -> 
     await scheduler._execute_scheduled_task(schedule_id)
 
     # Verify placeholders replaced
-    result = await db_session.execute(
+    result = await session.execute(
         select(TaskQueue).where(TaskQueue.task_type == "daily_report")
     )
     task = result.scalar_one()
@@ -470,7 +470,7 @@ async def test_scheduled_task_with_dynamic_payload(db_session: AsyncSession) -> 
 @pytest.mark.integration
 @pytest.mark.requires_db
 @pytest.mark.asyncio
-async def test_scheduler_handles_execution_error(db_session: AsyncSession) -> None:
+async def test_scheduler_handles_execution_error(session: AsyncSession) -> None:
     """
     🔴 RED: Test scheduler continues after scheduled task execution error
 
@@ -482,7 +482,7 @@ async def test_scheduler_handles_execution_error(db_session: AsyncSession) -> No
     from app.services.task_scheduler import TaskScheduler
     from unittest.mock import patch
 
-    scheduler = TaskScheduler(db_session)
+    scheduler = TaskScheduler(session)
 
     schedule_id = await scheduler.create_scheduled_task(
         task_type="failing_scheduled",
@@ -512,7 +512,7 @@ async def test_scheduler_handles_execution_error(db_session: AsyncSession) -> No
 @pytest.mark.integration
 @pytest.mark.requires_db
 @pytest.mark.asyncio
-async def test_process_due_schedules_with_no_due_tasks(db_session: AsyncSession) -> None:
+async def test_process_due_schedules_with_no_due_tasks(session: AsyncSession) -> None:
     """
     Test process_due_schedules returns 0 when no tasks are due.
 
@@ -524,7 +524,7 @@ async def test_process_due_schedules_with_no_due_tasks(db_session: AsyncSession)
     from app.services.task_scheduler import TaskScheduler
     from datetime import timedelta
 
-    scheduler = TaskScheduler(db_session)
+    scheduler = TaskScheduler(session)
 
     # Create task with next_run in future
     future_time = datetime.now(timezone.utc) + timedelta(hours=1)
@@ -542,7 +542,7 @@ async def test_process_due_schedules_with_no_due_tasks(db_session: AsyncSession)
 @pytest.mark.integration
 @pytest.mark.requires_db
 @pytest.mark.asyncio
-async def test_process_due_schedules_with_single_due_task(db_session: AsyncSession) -> None:
+async def test_process_due_schedules_with_single_due_task(session: AsyncSession) -> None:
     """
     Test process_due_schedules processes single due task.
 
@@ -559,7 +559,7 @@ async def test_process_due_schedules_with_single_due_task(db_session: AsyncSessi
     from app.models.task_queue import TaskQueue
     from datetime import timedelta
 
-    scheduler = TaskScheduler(db_session)
+    scheduler = TaskScheduler(session)
 
     # Create task with past next_run
     schedule_id = await scheduler.create_scheduled_task(
@@ -569,13 +569,13 @@ async def test_process_due_schedules_with_single_due_task(db_session: AsyncSessi
     )
 
     # Manually set next_run to past
-    result = await db_session.execute(
+    result = await session.execute(
         select(ScheduledTask).where(ScheduledTask.schedule_id == schedule_id)
     )
     scheduled = result.scalar_one()
     past_time = datetime.now(timezone.utc) - timedelta(minutes=5)
     scheduled.next_run = past_time
-    await db_session.commit()
+    await session.commit()
 
     # Process due schedules
     current_time = datetime.now(timezone.utc)
@@ -584,7 +584,7 @@ async def test_process_due_schedules_with_single_due_task(db_session: AsyncSessi
     assert count == 1
 
     # Verify task enqueued
-    queue_result = await db_session.execute(
+    queue_result = await session.execute(
         select(TaskQueue).where(TaskQueue.task_type == "due_task")
     )
     queued_task = queue_result.scalar_one()
@@ -592,7 +592,7 @@ async def test_process_due_schedules_with_single_due_task(db_session: AsyncSessi
     assert queued_task.priority == 4
 
     # Verify scheduled task updated
-    await db_session.refresh(scheduled)
+    await session.refresh(scheduled)
     assert scheduled.last_run == current_time
     assert scheduled.run_count == 1
     assert scheduled.last_task_id == queued_task.task_id
@@ -602,7 +602,7 @@ async def test_process_due_schedules_with_single_due_task(db_session: AsyncSessi
 @pytest.mark.integration
 @pytest.mark.requires_db
 @pytest.mark.asyncio
-async def test_process_due_schedules_with_multiple_due_tasks(db_session: AsyncSession) -> None:
+async def test_process_due_schedules_with_multiple_due_tasks(session: AsyncSession) -> None:
     """
     Test process_due_schedules processes multiple due tasks.
 
@@ -615,7 +615,7 @@ async def test_process_due_schedules_with_multiple_due_tasks(db_session: AsyncSe
     from app.models.scheduled_task import ScheduledTask
     from datetime import timedelta
 
-    scheduler = TaskScheduler(db_session)
+    scheduler = TaskScheduler(session)
 
     # Create 3 tasks with different past next_run times
     schedule_ids = []
@@ -630,13 +630,13 @@ async def test_process_due_schedules_with_multiple_due_tasks(db_session: AsyncSe
     # Set all to past (with different times)
     current_time = datetime.now(timezone.utc)
     for idx, schedule_id in enumerate(schedule_ids):
-        result = await db_session.execute(
+        result = await session.execute(
             select(ScheduledTask).where(ScheduledTask.schedule_id == schedule_id)
         )
         scheduled = result.scalar_one()
         # Oldest first: task_0 is -15min, task_1 is -10min, task_2 is -5min
         scheduled.next_run = current_time - timedelta(minutes=15 - (idx * 5))
-        await db_session.commit()
+        await session.commit()
 
     # Process all due schedules
     count = await scheduler.process_due_schedules(current_time)
@@ -645,7 +645,7 @@ async def test_process_due_schedules_with_multiple_due_tasks(db_session: AsyncSe
 
     # Verify all tasks have run_count = 1
     for schedule_id in schedule_ids:
-        result = await db_session.execute(
+        result = await session.execute(
             select(ScheduledTask).where(ScheduledTask.schedule_id == schedule_id)
         )
         scheduled = result.scalar_one()
@@ -656,7 +656,7 @@ async def test_process_due_schedules_with_multiple_due_tasks(db_session: AsyncSe
 @pytest.mark.integration
 @pytest.mark.requires_db
 @pytest.mark.asyncio
-async def test_process_due_schedules_skips_inactive_tasks(db_session: AsyncSession) -> None:
+async def test_process_due_schedules_skips_inactive_tasks(session: AsyncSession) -> None:
     """
     Test process_due_schedules ignores inactive tasks.
 
@@ -669,7 +669,7 @@ async def test_process_due_schedules_skips_inactive_tasks(db_session: AsyncSessi
     from app.models.scheduled_task import ScheduledTask
     from datetime import timedelta
 
-    scheduler = TaskScheduler(db_session)
+    scheduler = TaskScheduler(session)
 
     # Create active task
     active_id = await scheduler.create_scheduled_task(
@@ -691,12 +691,12 @@ async def test_process_due_schedules_skips_inactive_tasks(db_session: AsyncSessi
     past_time = current_time - timedelta(minutes=5)
 
     for schedule_id in [active_id, inactive_id]:
-        result = await db_session.execute(
+        result = await session.execute(
             select(ScheduledTask).where(ScheduledTask.schedule_id == schedule_id)
         )
         scheduled = result.scalar_one()
         scheduled.next_run = past_time
-        await db_session.commit()
+        await session.commit()
 
     # Process - only active task should be processed
     count = await scheduler.process_due_schedules(current_time)
@@ -704,13 +704,13 @@ async def test_process_due_schedules_skips_inactive_tasks(db_session: AsyncSessi
     assert count == 1
 
     # Verify only active task was executed
-    result = await db_session.execute(
+    result = await session.execute(
         select(ScheduledTask).where(ScheduledTask.schedule_id == active_id)
     )
     active_task = result.scalar_one()
     assert active_task.run_count == 1
 
-    result = await db_session.execute(
+    result = await session.execute(
         select(ScheduledTask).where(ScheduledTask.schedule_id == inactive_id)
     )
     inactive_task = result.scalar_one()
@@ -720,7 +720,7 @@ async def test_process_due_schedules_skips_inactive_tasks(db_session: AsyncSessi
 @pytest.mark.integration
 @pytest.mark.requires_db
 @pytest.mark.asyncio
-async def test_process_due_schedules_handles_execution_errors_gracefully(db_session: AsyncSession) -> None:
+async def test_process_due_schedules_handles_execution_errors_gracefully(session: AsyncSession) -> None:
     """
     Test process_due_schedules continues processing after error.
 
@@ -735,7 +735,7 @@ async def test_process_due_schedules_handles_execution_errors_gracefully(db_sess
     from unittest.mock import patch, AsyncMock
     from datetime import timedelta
 
-    scheduler = TaskScheduler(db_session)
+    scheduler = TaskScheduler(session)
 
     # Create 3 tasks
     schedule_ids = []
@@ -751,12 +751,12 @@ async def test_process_due_schedules_handles_execution_errors_gracefully(db_sess
     current_time = datetime.now(timezone.utc)
     past_time = current_time - timedelta(minutes=5)
     for schedule_id in schedule_ids:
-        result = await db_session.execute(
+        result = await session.execute(
             select(ScheduledTask).where(ScheduledTask.schedule_id == schedule_id)
         )
         scheduled = result.scalar_one()
         scheduled.next_run = past_time
-        await db_session.commit()
+        await session.commit()
 
     # Mock enqueue to fail for task_1 only
     original_enqueue = scheduler.queue_service.enqueue
@@ -773,7 +773,7 @@ async def test_process_due_schedules_handles_execution_errors_gracefully(db_sess
 
     # Verify task_0 and task_2 executed, task_1 did not
     for idx, schedule_id in enumerate(schedule_ids):
-        result = await db_session.execute(
+        result = await session.execute(
             select(ScheduledTask).where(ScheduledTask.schedule_id == schedule_id)
         )
         scheduled = result.scalar_one()
@@ -786,7 +786,7 @@ async def test_process_due_schedules_handles_execution_errors_gracefully(db_sess
 @pytest.mark.integration
 @pytest.mark.requires_db
 @pytest.mark.asyncio
-async def test_process_due_schedules_expands_payload_placeholders(db_session: AsyncSession) -> None:
+async def test_process_due_schedules_expands_payload_placeholders(session: AsyncSession) -> None:
     """
     Test process_due_schedules expands {date} and {timestamp} placeholders.
 
@@ -799,7 +799,7 @@ async def test_process_due_schedules_expands_payload_placeholders(db_session: As
     from app.models.task_queue import TaskQueue
     from datetime import timedelta
 
-    scheduler = TaskScheduler(db_session)
+    scheduler = TaskScheduler(session)
 
     # Create task with placeholders
     schedule_id = await scheduler.create_scheduled_task(
@@ -815,19 +815,19 @@ async def test_process_due_schedules_expands_payload_placeholders(db_session: As
     # Set to past
     current_time = datetime.now(timezone.utc)
     past_time = current_time - timedelta(minutes=5)
-    result = await db_session.execute(
+    result = await session.execute(
         select(ScheduledTask).where(ScheduledTask.schedule_id == schedule_id)
     )
     scheduled = result.scalar_one()
     scheduled.next_run = past_time
-    await db_session.commit()
+    await session.commit()
 
     # Process
     count = await scheduler.process_due_schedules(current_time)
     assert count == 1
 
     # Verify payload expanded
-    queue_result = await db_session.execute(
+    queue_result = await session.execute(
         select(TaskQueue).where(TaskQueue.task_type == "daily_episode")
     )
     queued_task = queue_result.scalar_one()
@@ -843,7 +843,7 @@ async def test_process_due_schedules_expands_payload_placeholders(db_session: As
 @pytest.mark.integration
 @pytest.mark.requires_db
 @pytest.mark.asyncio
-async def test_process_due_schedules_recalculates_next_run_correctly(db_session: AsyncSession) -> None:
+async def test_process_due_schedules_recalculates_next_run_correctly(session: AsyncSession) -> None:
     """
     Test process_due_schedules recalculates next_run based on cron.
 
@@ -856,7 +856,7 @@ async def test_process_due_schedules_recalculates_next_run_correctly(db_session:
     from app.models.scheduled_task import ScheduledTask
     from datetime import timedelta
 
-    scheduler = TaskScheduler(db_session)
+    scheduler = TaskScheduler(session)
 
     # Create hourly task
     schedule_id = await scheduler.create_scheduled_task(
@@ -868,20 +868,20 @@ async def test_process_due_schedules_recalculates_next_run_correctly(db_session:
     # Set next_run to past
     current_time = datetime.now(timezone.utc)
     past_time = current_time - timedelta(hours=1)
-    result = await db_session.execute(
+    result = await session.execute(
         select(ScheduledTask).where(ScheduledTask.schedule_id == schedule_id)
     )
     scheduled = result.scalar_one()
     original_next_run = scheduled.next_run
     scheduled.next_run = past_time
-    await db_session.commit()
+    await session.commit()
 
     # Process
     count = await scheduler.process_due_schedules(current_time)
     assert count == 1
 
     # Verify next_run recalculated
-    await db_session.refresh(scheduled)
+    await session.refresh(scheduled)
     assert scheduled.next_run > current_time
     # next_run should be recalculated from past_time, not remain at past_time
     assert scheduled.next_run != past_time
@@ -892,7 +892,7 @@ async def test_process_due_schedules_recalculates_next_run_correctly(db_session:
 @pytest.mark.integration
 @pytest.mark.requires_db
 @pytest.mark.asyncio
-async def test_process_due_schedules_default_current_time(db_session: AsyncSession) -> None:
+async def test_process_due_schedules_default_current_time(session: AsyncSession) -> None:
     """
     Test process_due_schedules uses current time when not provided.
 
@@ -904,7 +904,7 @@ async def test_process_due_schedules_default_current_time(db_session: AsyncSessi
     from app.models.scheduled_task import ScheduledTask
     from datetime import timedelta
 
-    scheduler = TaskScheduler(db_session)
+    scheduler = TaskScheduler(session)
 
     # Create task with past next_run
     schedule_id = await scheduler.create_scheduled_task(
@@ -915,12 +915,12 @@ async def test_process_due_schedules_default_current_time(db_session: AsyncSessi
 
     # Set to past
     past_time = datetime.now(timezone.utc) - timedelta(minutes=5)
-    result = await db_session.execute(
+    result = await session.execute(
         select(ScheduledTask).where(ScheduledTask.schedule_id == schedule_id)
     )
     scheduled = result.scalar_one()
     scheduled.next_run = past_time
-    await db_session.commit()
+    await session.commit()
 
     # Process WITHOUT providing current_time (tests default)
     count = await scheduler.process_due_schedules()
@@ -928,6 +928,6 @@ async def test_process_due_schedules_default_current_time(db_session: AsyncSessi
     assert count == 1
 
     # Verify last_run is recent (within last few seconds)
-    await db_session.refresh(scheduled)
+    await session.refresh(scheduled)
     time_diff = datetime.now(timezone.utc) - scheduled.last_run
     assert time_diff.total_seconds() < 5  # Should be nearly instant

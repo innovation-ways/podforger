@@ -12,7 +12,7 @@ from app.models.podcast import Podcast
 
 
 @pytest.mark.asyncio
-async def test_podcast_creation_quota_free_tier(client, db_session, regular_user, user_token, free_tier_config):
+async def test_podcast_creation_quota_free_tier(client, session, regular_user, user_token, free_tier_config):
     """Test podcast creation quota for Free tier (max 3 podcasts)."""
     # Create 3 podcasts (at limit)
     for i in range(3):
@@ -21,8 +21,8 @@ async def test_podcast_creation_quota_free_tier(client, db_session, regular_user
             user_id=regular_user.id,
             title=f"Podcast {i}"
         )
-        db_session.add(podcast)
-    await db_session.commit()
+        session.add(podcast)
+    await session.commit()
 
     # Try to create 4th podcast (should fail)
     response = await client.post(
@@ -47,7 +47,7 @@ async def test_podcast_creation_quota_free_tier(client, db_session, regular_user
 
 
 @pytest.mark.asyncio
-async def test_podcast_creation_quota_pro_tier(client, db_session, regular_user, user_token, pro_tier_config):
+async def test_podcast_creation_quota_pro_tier(client, session, regular_user, user_token, pro_tier_config):
     """Test podcast creation quota for Pro tier (unlimited)."""
     # Create Pro subscription plan first
     plan = SubscriptionPlan(
@@ -56,8 +56,8 @@ async def test_podcast_creation_quota_pro_tier(client, db_session, regular_user,
         price_cents=1900,
         monthly_minutes=240
     )
-    db_session.add(plan)
-    await db_session.flush()  # Get auto-generated plan_id
+    session.add(plan)
+    await session.flush()  # Get auto-generated plan_id
 
     # Create Pro subscription
     subscription = Subscription(
@@ -69,7 +69,7 @@ async def test_podcast_creation_quota_pro_tier(client, db_session, regular_user,
         current_period_start=datetime.utcnow(),
         current_period_end=datetime.utcnow() + timedelta(days=30)
     )
-    db_session.add(subscription)
+    session.add(subscription)
 
     # Create 10 podcasts (Pro has unlimited)
     for i in range(10):
@@ -78,8 +78,8 @@ async def test_podcast_creation_quota_pro_tier(client, db_session, regular_user,
             user_id=regular_user.id,
             title=f"Podcast {i}"
         )
-        db_session.add(podcast)
-    await db_session.commit()
+        session.add(podcast)
+    await session.commit()
 
     # Try to create 11th podcast (should succeed)
     response = await client.post(
@@ -99,7 +99,7 @@ async def test_podcast_creation_quota_pro_tier(client, db_session, regular_user,
 
 
 @pytest.mark.asyncio
-async def test_readonly_podcast_update_blocked(client, db_session, regular_user, user_token, free_tier_config):
+async def test_readonly_podcast_update_blocked(client, session, regular_user, user_token, free_tier_config):
     """Test that read-only podcasts cannot be updated."""
     # Create read-only podcast
     podcast = Podcast(
@@ -108,8 +108,8 @@ async def test_readonly_podcast_update_blocked(client, db_session, regular_user,
         title="Readonly Podcast",
         read_only=True  # F048: marked as readonly
     )
-    db_session.add(podcast)
-    await db_session.commit()
+    session.add(podcast)
+    await session.commit()
 
     # Try to update readonly podcast (should fail)
     response = await client.patch(
@@ -131,7 +131,7 @@ async def test_readonly_podcast_update_blocked(client, db_session, regular_user,
 
 
 @pytest.mark.asyncio
-async def test_readonly_podcast_episode_generation_blocked(client, db_session, regular_user, user_token, free_tier_config):
+async def test_readonly_podcast_episode_generation_blocked(client, session, regular_user, user_token, free_tier_config):
     """Test that episodes cannot be generated for read-only podcasts."""
     # Create read-only podcast
     podcast = Podcast(
@@ -141,8 +141,8 @@ async def test_readonly_podcast_episode_generation_blocked(client, db_session, r
         target_duration_minutes=15,
         read_only=True  # F048: marked as readonly
     )
-    db_session.add(podcast)
-    await db_session.commit()
+    session.add(podcast)
+    await session.commit()
 
     # Try to generate episode (should fail)
     response = await client.post(

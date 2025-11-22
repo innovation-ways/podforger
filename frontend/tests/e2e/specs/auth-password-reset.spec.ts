@@ -21,7 +21,9 @@ test.describe('Password Reset', () => {
   });
 
   test('should validate email format', async ({ page }) => {
-    await page.getByTestId('email-input').fill('invalid-email');
+    // Use email with @ but invalid format (missing domain extension)
+    // HTML5 type="email" may be more lenient than Zod
+    await page.getByTestId('email-input').fill('invalid@email');
     await page.getByTestId('reset-button').click();
 
     await expect(page.locator('text=Invalid email format')).toBeVisible();

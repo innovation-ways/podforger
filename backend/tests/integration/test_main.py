@@ -84,13 +84,13 @@ class TestMiddlewareConfiguration:
         assert "RequestTracingMiddleware" in middleware_types
 
     def test_cors_middleware_registered(self):
-        """Test CORSMiddleware is added."""
+        """Test CustomCORSMiddleware is added."""
         from app.main import app
 
         # Check that CORS middleware is registered
         middleware_types = [m.cls.__name__ for m in app.user_middleware]
 
-        assert "CORSMiddleware" in middleware_types
+        assert "CustomCORSMiddleware" in middleware_types
 
     def test_cors_origins_from_settings(self):
         """Test CORS origins are configured from settings."""
@@ -100,7 +100,7 @@ class TestMiddlewareConfiguration:
         # Find CORS middleware
         cors_middleware = None
         for middleware in app.user_middleware:
-            if middleware.cls.__name__ == "CORSMiddleware":
+            if middleware.cls.__name__ == "CustomCORSMiddleware":
                 cors_middleware = middleware
                 break
 
@@ -118,7 +118,7 @@ class TestMiddlewareConfiguration:
         # Find CORS middleware
         cors_middleware = None
         for middleware in app.user_middleware:
-            if middleware.cls.__name__ == "CORSMiddleware":
+            if middleware.cls.__name__ == "CustomCORSMiddleware":
                 cors_middleware = middleware
                 break
 
@@ -132,7 +132,7 @@ class TestMiddlewareConfiguration:
         # Find CORS middleware
         cors_middleware = None
         for middleware in app.user_middleware:
-            if middleware.cls.__name__ == "CORSMiddleware":
+            if middleware.cls.__name__ == "CustomCORSMiddleware":
                 cors_middleware = middleware
                 break
 
@@ -146,7 +146,7 @@ class TestMiddlewareConfiguration:
         # Find CORS middleware
         cors_middleware = None
         for middleware in app.user_middleware:
-            if middleware.cls.__name__ == "CORSMiddleware":
+            if middleware.cls.__name__ == "CustomCORSMiddleware":
                 cors_middleware = middleware
                 break
 
@@ -154,7 +154,7 @@ class TestMiddlewareConfiguration:
         assert "*" in cors_middleware.kwargs.get("allow_headers", [])
 
     def test_request_tracing_before_cors(self):
-        """Test RequestTracingMiddleware is added before CORSMiddleware."""
+        """Test RequestTracingMiddleware is added before CustomCORSMiddleware."""
         from app.main import app
 
         # Middleware list is in REVERSE order of registration
@@ -164,7 +164,7 @@ class TestMiddlewareConfiguration:
         # RequestTracingMiddleware should come before CORS in registration order
         # (which means it executes after CORS)
         request_tracing_idx = middleware_names.index("RequestTracingMiddleware")
-        cors_idx = middleware_names.index("CORSMiddleware")
+        cors_idx = middleware_names.index("CustomCORSMiddleware")
 
         # RequestTracingMiddleware should be registered before CORS
         # (higher index = registered first, due to reverse ordering)
@@ -526,7 +526,7 @@ class TestApplicationConfiguration:
         # Find CORS middleware
         cors_middleware = None
         for middleware in app.user_middleware:
-            if middleware.cls.__name__ == "CORSMiddleware":
+            if middleware.cls.__name__ == "CustomCORSMiddleware":
                 cors_middleware = middleware
                 break
 

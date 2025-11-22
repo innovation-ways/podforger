@@ -21,7 +21,7 @@ class TestFetchJobService:
     """Test suite for FetchJobService."""
 
     @pytest.fixture
-    async def rss_source(self, session):
+    async def rss_source(self, session, factory):
         """Create test RSS source."""
         source = await factory.create_rss_source(
             session,

@@ -56,7 +56,7 @@ async def test_get_my_tier_free_user(client, user_token, free_tier_config):
 
 
 @pytest.mark.asyncio
-async def test_get_my_tier_pro_user(client, db_session, regular_user, user_token, pro_tier_config):
+async def test_get_my_tier_pro_user(client, session, regular_user, user_token, pro_tier_config):
     """Test GET /api/v1/users/me/tier for Pro user."""
     # Create Pro subscription plan first
     plan = SubscriptionPlan(
@@ -65,8 +65,8 @@ async def test_get_my_tier_pro_user(client, db_session, regular_user, user_token
         price_cents=1900,
         monthly_minutes=240
     )
-    db_session.add(plan)
-    await db_session.flush()  # Get auto-generated plan_id
+    session.add(plan)
+    await session.flush()  # Get auto-generated plan_id
 
     # Create active Pro subscription for test user
     subscription = Subscription(
@@ -78,8 +78,8 @@ async def test_get_my_tier_pro_user(client, db_session, regular_user, user_token
         current_period_start=datetime.utcnow(),
         current_period_end=datetime.utcnow() + timedelta(days=30)
     )
-    db_session.add(subscription)
-    await db_session.commit()
+    session.add(subscription)
+    await session.commit()
 
     response = await client.get(
         "/api/v1/users/me/tier",
@@ -97,7 +97,7 @@ async def test_get_my_tier_pro_user(client, db_session, regular_user, user_token
 
 
 @pytest.mark.asyncio
-async def test_get_downgrade_preview(client, db_session, regular_user, user_token, free_tier_config, pro_tier_config):
+async def test_get_downgrade_preview(client, session, regular_user, user_token, free_tier_config, pro_tier_config):
     """Test GET /api/v1/users/me/downgrade-preview."""
     # Create Pro subscription plan first
     plan = SubscriptionPlan(
@@ -106,8 +106,8 @@ async def test_get_downgrade_preview(client, db_session, regular_user, user_toke
         price_cents=1900,
         monthly_minutes=240
     )
-    db_session.add(plan)
-    await db_session.flush()  # Get auto-generated plan_id
+    session.add(plan)
+    await session.flush()  # Get auto-generated plan_id
 
     # Create active Pro subscription
     subscription = Subscription(
@@ -119,7 +119,7 @@ async def test_get_downgrade_preview(client, db_session, regular_user, user_toke
         current_period_start=datetime.utcnow(),
         current_period_end=datetime.utcnow() + timedelta(days=30)
     )
-    db_session.add(subscription)
+    session.add(subscription)
 
     # Create 5 podcasts (Free tier limit is 3)
     for i in range(5):
@@ -130,9 +130,9 @@ async def test_get_downgrade_preview(client, db_session, regular_user, user_toke
             is_public=(i < 2),  # First 2 are public
             created_date=datetime.utcnow() - timedelta(days=5-i)  # Oldest first
         )
-        db_session.add(podcast)
+        session.add(podcast)
 
-    await db_session.commit()
+    await session.commit()
 
     response = await client.get(
         "/api/v1/users/me/downgrade-preview?target_tier=free",

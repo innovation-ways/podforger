@@ -23,6 +23,7 @@ import psutil
 
 from app.core.config import settings
 from app.models.tts_job import TTSJob
+from app.models.tts_worker import TTSWorker as TTSWorkerModel
 from app.services.tts_providers import TTSProvider, TTSProviderFactory, TTSProviderError
 
 logger = structlog.get_logger(__name__)

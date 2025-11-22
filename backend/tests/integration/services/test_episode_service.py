@@ -14,16 +14,16 @@ class TestEpisodeServiceIntegration:
     """Integration tests for episode service with state machine"""
 
     @pytest.fixture
-    async def episode_service(self, db_session):
+    async def episode_service(self, session):
         """Provide episode service instance"""
-        return EpisodeService(db_session)
+        return EpisodeService(session)
 
     @pytest.fixture
-    async def podcast(self, db_session):
+    async def podcast(self, session, factory):
         """Create test podcast using TestDataFactory"""
         factory = TestDataFactory()
         podcast = await factory.create_podcast(
-            db_session,
+            session,
             title="Test Podcast",
             description="Test podcast for episode service tests",
             target_duration_minutes=30,
@@ -75,12 +75,12 @@ class TestEpisodeServiceIntegration:
         self,
         episode_service,
         podcast,
-        db_session
+        session
     ):
         """Test valid state transition updates database and timestamp"""
         factory = TestDataFactory()
         episode = await factory.create_episode(
-            db_session,
+            session,
             podcast=podcast,
             episode_number=1,
             status="pending"
@@ -101,12 +101,12 @@ class TestEpisodeServiceIntegration:
         self,
         episode_service,
         podcast,
-        db_session
+        session
     ):
         """Test invalid state transition raises error and doesn't update database"""
         factory = TestDataFactory()
         episode = await factory.create_episode(
-            db_session,
+            session,
             podcast=podcast,
             episode_number=1,
             status="pending"
@@ -119,7 +119,7 @@ class TestEpisodeServiceIntegration:
             )
 
         # Verify database wasn't updated
-        await db_session.refresh(episode)
+        await session.refresh(episode)
         assert episode.status == "pending"
 
     @pytest.mark.asyncio
@@ -127,12 +127,12 @@ class TestEpisodeServiceIntegration:
         self,
         episode_service,
         podcast,
-        db_session
+        session
     ):
         """Test transitioning to completed sets completed_date"""
         factory = TestDataFactory()
         episode = await factory.create_episode(
-            db_session,
+            session,
             podcast=podcast,
             episode_number=1,
             status="concatenating_audio"
@@ -150,7 +150,7 @@ class TestEpisodeServiceIntegration:
     async def test_select_and_associate_articles(
         self,
         episode_service,
-        db_session,
+        session,
         classified_articles  # From article selection fixture
     ):
         """Test article selection and association with episode"""
@@ -160,7 +160,7 @@ class TestEpisodeServiceIntegration:
         # Create episode using TestDataFactory
         factory = TestDataFactory()
         episode = await factory.create_episode(
-            db_session,
+            session,
             podcast=podcast,
             episode_number=1,
             status="generating_content"
@@ -176,7 +176,7 @@ class TestEpisodeServiceIntegration:
 
         # Verify association created in database
         from sqlalchemy import select
-        associations = await db_session.execute(
+        associations = await session.execute(
             select(EpisodeArticle).where(
                 EpisodeArticle.episode_id == episode.episode_id
             )
@@ -188,7 +188,7 @@ class TestEpisodeServiceIntegration:
     async def test_get_episode_with_articles(
         self,
         episode_service,
-        db_session,
+        session,
         classified_articles
     ):
         """Test retrieving episode with associated articles"""
@@ -198,7 +198,7 @@ class TestEpisodeServiceIntegration:
         # Create episode using TestDataFactory
         factory = TestDataFactory()
         episode = await factory.create_episode(
-            db_session,
+            session,
             podcast=podcast,
             episode_number=1,
             status="generating_content"
@@ -232,13 +232,13 @@ class TestF058EpisodeSegments:
     """Test F058 episode segment retrieval"""
 
     @pytest.fixture
-    async def episode(self, db_session):
+    async def episode(self, session, factory):
         """Create test episode using TestDataFactory"""
         factory = TestDataFactory()
-        return await factory.create_episode(db_session)
+        return await factory.create_episode(session)
 
     @pytest.mark.asyncio
-    async def test_get_episode_segments(self, db_session, episode):
+    async def test_get_episode_segments(self, session, episode):
         """Should return all segments with audio paths"""
         from app.services.episode_service import EpisodeService
         from app.models.episode import EpisodeSegment
@@ -252,10 +252,10 @@ class TestF058EpisodeSegments:
 
         for seg_data in segments_data:
             segment = EpisodeSegment(episode_id=episode.episode_id, **seg_data)
-            db_session.add(segment)
-        await db_session.commit()
+            session.add(segment)
+        await session.commit()
 
-        service = EpisodeService(db_session)
+        service = EpisodeService(session)
         segments = await service.get_episode_segments(episode.episode_id)
 
         assert len(segments) == 3
@@ -264,11 +264,11 @@ class TestF058EpisodeSegments:
         assert segments[0]["audio_duration_seconds"] == 30
 
     @pytest.mark.asyncio
-    async def test_get_episode_segments_empty(self, db_session, episode):
+    async def test_get_episode_segments_empty(self, session, episode):
         """Should return empty list for episode with no segments"""
         from app.services.episode_service import EpisodeService
 
-        service = EpisodeService(db_session)
+        service = EpisodeService(session)
         segments = await service.get_episode_segments(episode.episode_id)
 
         assert segments == []
@@ -278,17 +278,17 @@ class TestF058EpisodeMetadata:
     """Test F058 episode metadata update"""
 
     @pytest.fixture
-    async def episode(self, db_session):
+    async def episode(self, session, factory):
         """Create test episode using TestDataFactory"""
         factory = TestDataFactory()
-        return await factory.create_episode(db_session)
+        return await factory.create_episode(session)
 
     @pytest.mark.asyncio
-    async def test_update_episode_metadata(self, db_session, episode):
+    async def test_update_episode_metadata(self, session, episode):
         """Should update episode title and description"""
         from app.services.episode_service import EpisodeService
 
-        service = EpisodeService(db_session)
+        service = EpisodeService(session)
 
         updated = await service.update_episode_metadata(
             episode_id=episode.episode_id,
@@ -300,15 +300,15 @@ class TestF058EpisodeMetadata:
         assert updated.description == "Updated description"
 
     @pytest.mark.asyncio
-    async def test_update_episode_metadata_partial(self, db_session, episode):
+    async def test_update_episode_metadata_partial(self, session, episode):
         """Should allow partial updates"""
         from app.services.episode_service import EpisodeService
 
         episode.title = "Original Title"
         episode.description = "Original description"
-        await db_session.commit()
+        await session.commit()
 
-        service = EpisodeService(db_session)
+        service = EpisodeService(session)
 
         # Update only title
         updated = await service.update_episode_metadata(
@@ -320,11 +320,11 @@ class TestF058EpisodeMetadata:
         assert updated.description == "Original description"
 
     @pytest.mark.asyncio
-    async def test_update_episode_metadata_not_found(self, db_session):
+    async def test_update_episode_metadata_not_found(self, session):
         """Should raise error for non-existent episode"""
         from app.services.episode_service import EpisodeService
 
-        service = EpisodeService(db_session)
+        service = EpisodeService(session)
 
         with pytest.raises(ValueError, match="Episode .* not found"):
             await service.update_episode_metadata(999999, title="New")
@@ -334,17 +334,17 @@ class TestF058EpisodeSharing:
     """Test F058 episode share token generation"""
 
     @pytest.fixture
-    async def episode(self, db_session):
+    async def episode(self, session, factory):
         """Create test episode using TestDataFactory"""
         factory = TestDataFactory()
-        return await factory.create_episode(db_session)
+        return await factory.create_episode(session)
 
     @pytest.mark.asyncio
-    async def test_generate_share_token(self, db_session, episode):
+    async def test_generate_share_token(self, session, episode):
         """Should generate JWT token for episode sharing"""
         from app.services.episode_service import EpisodeService
 
-        service = EpisodeService(db_session)
+        service = EpisodeService(session)
         token = await service.generate_share_token(episode.episode_id)
 
         assert token is not None
@@ -352,21 +352,21 @@ class TestF058EpisodeSharing:
         assert len(token) > 20  # JWT tokens are long
 
     @pytest.mark.asyncio
-    async def test_generate_share_token_with_expiry(self, db_session, episode):
+    async def test_generate_share_token_with_expiry(self, session, episode):
         """Should generate token with custom expiry"""
         from app.services.episode_service import EpisodeService
 
-        service = EpisodeService(db_session)
+        service = EpisodeService(session)
         token = await service.generate_share_token(episode.episode_id, expires_hours=24)
 
         assert token is not None
 
     @pytest.mark.asyncio
-    async def test_generate_share_token_not_found(self, db_session):
+    async def test_generate_share_token_not_found(self, session):
         """Should raise error for non-existent episode"""
         from app.services.episode_service import EpisodeService
 
-        service = EpisodeService(db_session)
+        service = EpisodeService(session)
 
         with pytest.raises(ValueError, match="Episode .* not found"):
             await service.generate_share_token(999999)
@@ -376,17 +376,17 @@ class TestF058EpisodeSoftDelete:
     """Test F058 episode soft delete (archiving)"""
 
     @pytest.fixture
-    async def episode(self, db_session):
+    async def episode(self, session, factory):
         """Create test episode using TestDataFactory"""
         factory = TestDataFactory()
-        return await factory.create_episode(db_session)
+        return await factory.create_episode(session)
 
     @pytest.mark.asyncio
-    async def test_delete_episode_soft_delete(self, db_session, episode):
+    async def test_delete_episode_soft_delete(self, session, episode):
         """Should soft delete episode by setting is_active=false"""
         from app.services.episode_service import EpisodeService
 
-        service = EpisodeService(db_session)
+        service = EpisodeService(session)
 
         # Verify initially active
         assert episode.is_active is True
@@ -395,16 +395,16 @@ class TestF058EpisodeSoftDelete:
         await service.delete_episode(episode.episode_id)
 
         # Verify soft deleted
-        await db_session.refresh(episode)
+        await session.refresh(episode)
         assert episode.is_active is False
         assert episode.archived_at is not None
 
     @pytest.mark.asyncio
-    async def test_delete_episode_not_found(self, db_session):
+    async def test_delete_episode_not_found(self, session):
         """Should raise error for non-existent episode"""
         from app.services.episode_service import EpisodeService
 
-        service = EpisodeService(db_session)
+        service = EpisodeService(session)
 
         with pytest.raises(ValueError, match="Episode .* not found"):
             await service.delete_episode(999999)

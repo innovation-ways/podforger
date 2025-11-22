@@ -16,7 +16,7 @@ from app.models.podcast import Podcast
 
 
 @pytest.mark.asyncio
-async def test_get_monthly_usage_free_user(db_session, test_user):
+async def test_get_monthly_usage_free_user(session, test_user):
     """Free user with no consumption should have 0 monthly usage."""
     # Create Free tier config
     free_tier = TierConfiguration(
@@ -28,11 +28,11 @@ async def test_get_monthly_usage_free_user(db_session, test_user):
         max_episode_duration_minutes=15,
         retention_days=7,
     )
-    db_session.add(free_tier)
-    await db_session.commit()
+    session.add(free_tier)
+    await session.commit()
 
-    tier_service = TierService(db_session)
-    usage_service = UsageService(db_session, tier_service)
+    tier_service = TierService(session)
+    usage_service = UsageService(session, tier_service)
 
     monthly_used = await usage_service.get_monthly_usage(test_user.id)
 
@@ -40,7 +40,7 @@ async def test_get_monthly_usage_free_user(db_session, test_user):
 
 
 @pytest.mark.asyncio
-async def test_get_monthly_usage_with_consumption(db_session, test_user):
+async def test_get_monthly_usage_with_consumption(session, test_user):
     """Calculate monthly usage from consumption records this billing period."""
     # Create Free tier config
     free_tier = TierConfiguration(
@@ -52,7 +52,7 @@ async def test_get_monthly_usage_with_consumption(db_session, test_user):
         max_episode_duration_minutes=15,
         retention_days=7,
     )
-    db_session.add(free_tier)
+    session.add(free_tier)
 
     # Create usage records this month
     now = datetime.utcnow()
@@ -66,19 +66,19 @@ async def test_get_monthly_usage_with_consumption(db_session, test_user):
             minutes=-10,  # Negative for consumption
             created_at=this_month_start + timedelta(days=i),
         )
-        db_session.add(usage_record)
+        session.add(usage_record)
 
     # 1 episode consumed last month (should NOT count)
     last_month = this_month_start - timedelta(days=5)
     old_record = UsageRecord(
         user_id=test_user.id, record_type="consumption", minutes=-10, created_at=last_month
     )
-    db_session.add(old_record)
+    session.add(old_record)
 
-    await db_session.commit()
+    await session.commit()
 
-    tier_service = TierService(db_session)
-    usage_service = UsageService(db_session, tier_service)
+    tier_service = TierService(session)
+    usage_service = UsageService(session, tier_service)
 
     monthly_used = await usage_service.get_monthly_usage(test_user.id)
 
@@ -86,10 +86,10 @@ async def test_get_monthly_usage_with_consumption(db_session, test_user):
 
 
 @pytest.mark.asyncio
-async def test_get_alacarte_balance_no_purchases(db_session, test_user):
+async def test_get_alacarte_balance_no_purchases(session, test_user):
     """User with no a la carte purchases should have 0 balance."""
-    tier_service = TierService(db_session)
-    usage_service = UsageService(db_session, tier_service)
+    tier_service = TierService(session)
+    usage_service = UsageService(session, tier_service)
 
     balance = await usage_service.get_alacarte_balance(test_user.id)
 
@@ -97,7 +97,7 @@ async def test_get_alacarte_balance_no_purchases(db_session, test_user):
 
 
 @pytest.mark.asyncio
-async def test_get_alacarte_balance_with_purchase(db_session, test_user):
+async def test_get_alacarte_balance_with_purchase(session, test_user):
     """User with active a la carte purchase should have positive balance."""
     # Create a la carte purchase (60 minutes, expires in 12 months)
     purchase_record = UsageRecord(
@@ -106,11 +106,11 @@ async def test_get_alacarte_balance_with_purchase(db_session, test_user):
         minutes=60,
         expires_at=datetime.utcnow() + timedelta(days=365),
     )
-    db_session.add(purchase_record)
-    await db_session.commit()
+    session.add(purchase_record)
+    await session.commit()
 
-    tier_service = TierService(db_session)
-    usage_service = UsageService(db_session, tier_service)
+    tier_service = TierService(session)
+    usage_service = UsageService(session, tier_service)
 
     balance = await usage_service.get_alacarte_balance(test_user.id)
 
@@ -118,7 +118,7 @@ async def test_get_alacarte_balance_with_purchase(db_session, test_user):
 
 
 @pytest.mark.asyncio
-async def test_get_alacarte_balance_excludes_expired(db_session, test_user):
+async def test_get_alacarte_balance_excludes_expired(session, test_user):
     """Expired a la carte minutes should NOT be included in balance."""
     # Active purchase
     active_purchase = UsageRecord(
@@ -127,7 +127,7 @@ async def test_get_alacarte_balance_excludes_expired(db_session, test_user):
         minutes=60,
         expires_at=datetime.utcnow() + timedelta(days=365),
     )
-    db_session.add(active_purchase)
+    session.add(active_purchase)
 
     # Expired purchase
     expired_purchase = UsageRecord(
@@ -136,12 +136,12 @@ async def test_get_alacarte_balance_excludes_expired(db_session, test_user):
         minutes=30,
         expires_at=datetime.utcnow() - timedelta(days=1),  # Expired yesterday
     )
-    db_session.add(expired_purchase)
+    session.add(expired_purchase)
 
-    await db_session.commit()
+    await session.commit()
 
-    tier_service = TierService(db_session)
-    usage_service = UsageService(db_session, tier_service)
+    tier_service = TierService(session)
+    usage_service = UsageService(session, tier_service)
 
     balance = await usage_service.get_alacarte_balance(test_user.id)
 
@@ -149,7 +149,7 @@ async def test_get_alacarte_balance_excludes_expired(db_session, test_user):
 
 
 @pytest.mark.asyncio
-async def test_get_quota_balance_free_user(db_session, test_user):
+async def test_get_quota_balance_free_user(session, test_user):
     """Get complete quota balance for Free user."""
     # Create Free tier config
     free_tier = TierConfiguration(
@@ -161,16 +161,16 @@ async def test_get_quota_balance_free_user(db_session, test_user):
         max_episode_duration_minutes=15,
         retention_days=7,
     )
-    db_session.add(free_tier)
+    session.add(free_tier)
 
     # Create consumption (10 minutes used)
     consumption = UsageRecord(user_id=test_user.id, record_type="consumption", minutes=-10)
-    db_session.add(consumption)
+    session.add(consumption)
 
-    await db_session.commit()
+    await session.commit()
 
-    tier_service = TierService(db_session)
-    usage_service = UsageService(db_session, tier_service)
+    tier_service = TierService(session)
+    usage_service = UsageService(session, tier_service)
 
     balance = await usage_service.get_quota_balance(test_user.id)
 
@@ -182,7 +182,7 @@ async def test_get_quota_balance_free_user(db_session, test_user):
 
 
 @pytest.mark.asyncio
-async def test_get_quota_balance_with_alacarte(db_session, test_user):
+async def test_get_quota_balance_with_alacarte(session, test_user):
     """Quota balance should include a la carte minutes."""
     # Create Free tier config
     free_tier = TierConfiguration(
@@ -194,11 +194,11 @@ async def test_get_quota_balance_with_alacarte(db_session, test_user):
         max_episode_duration_minutes=15,
         retention_days=7,
     )
-    db_session.add(free_tier)
+    session.add(free_tier)
 
     # Consumption: 20 minutes used
     consumption = UsageRecord(user_id=test_user.id, record_type="consumption", minutes=-20)
-    db_session.add(consumption)
+    session.add(consumption)
 
     # A la carte purchase: 60 minutes
     purchase = UsageRecord(
@@ -207,12 +207,12 @@ async def test_get_quota_balance_with_alacarte(db_session, test_user):
         minutes=60,
         expires_at=datetime.utcnow() + timedelta(days=365),
     )
-    db_session.add(purchase)
+    session.add(purchase)
 
-    await db_session.commit()
+    await session.commit()
 
-    tier_service = TierService(db_session)
-    usage_service = UsageService(db_session, tier_service)
+    tier_service = TierService(session)
+    usage_service = UsageService(session, tier_service)
 
     balance = await usage_service.get_quota_balance(test_user.id)
 
@@ -222,7 +222,7 @@ async def test_get_quota_balance_with_alacarte(db_session, test_user):
 
 
 @pytest.mark.asyncio
-async def test_track_consumption_creates_record(db_session, test_user):
+async def test_track_consumption_creates_record(session, test_user):
     """Consumption tracking should create usage record."""
     # Create episode
     podcast = Podcast(podcast_id=1, user_id=test_user.id, title="Test Podcast")
@@ -234,11 +234,11 @@ async def test_track_consumption_creates_record(db_session, test_user):
         status="completed",
         audio_duration_seconds=600,  # 10 minutes
     )
-    db_session.add_all([podcast, episode])
-    await db_session.commit()
+    session.add_all([podcast, episode])
+    await session.commit()
 
-    tier_service = TierService(db_session)
-    usage_service = UsageService(db_session, tier_service)
+    tier_service = TierService(session)
+    usage_service = UsageService(session, tier_service)
 
     # Track consumption
     usage_record = await usage_service.track_consumption(
@@ -253,7 +253,7 @@ async def test_track_consumption_creates_record(db_session, test_user):
 
 
 @pytest.mark.asyncio
-async def test_track_consumption_idempotent(db_session, test_user):
+async def test_track_consumption_idempotent(session, test_user):
     """Consumption tracking should be idempotent (no double-charging)."""
     # Create episode
     podcast = Podcast(podcast_id=1, user_id=test_user.id, title="Test Podcast")
@@ -264,11 +264,11 @@ async def test_track_consumption_idempotent(db_session, test_user):
         title="Test Episode",
         status="completed"
     )
-    db_session.add_all([podcast, episode])
-    await db_session.commit()
+    session.add_all([podcast, episode])
+    await session.commit()
 
-    tier_service = TierService(db_session)
-    usage_service = UsageService(db_session, tier_service)
+    tier_service = TierService(session)
+    usage_service = UsageService(session, tier_service)
 
     # Track consumption twice
     record1 = await usage_service.track_consumption(
@@ -288,14 +288,14 @@ async def test_track_consumption_idempotent(db_session, test_user):
     stmt = select(func.count(UsageRecord.usage_record_id)).where(
         UsageRecord.episode_id == 1, UsageRecord.record_type == "consumption"
     )
-    result = await db_session.execute(stmt)
+    result = await session.execute(stmt)
     count = result.scalar_one()
 
     assert count == 1
 
 
 @pytest.mark.asyncio
-async def test_grant_monthly_quota(db_session, test_user):
+async def test_grant_monthly_quota(session, test_user):
     """Grant monthly quota should create positive usage record."""
     # Create Pro tier config
     pro_tier = TierConfiguration(
@@ -307,11 +307,11 @@ async def test_grant_monthly_quota(db_session, test_user):
         max_episode_duration_minutes=60,
         retention_days=30,
     )
-    db_session.add(pro_tier)
-    await db_session.commit()
+    session.add(pro_tier)
+    await session.commit()
 
-    tier_service = TierService(db_session)
-    usage_service = UsageService(db_session, tier_service)
+    tier_service = TierService(session)
+    usage_service = UsageService(session, tier_service)
 
     # Grant monthly quota
     usage_record = await usage_service.grant_monthly_quota(
@@ -326,10 +326,10 @@ async def test_grant_monthly_quota(db_session, test_user):
 
 
 @pytest.mark.asyncio
-async def test_grant_manual_minutes(db_session, test_user):
+async def test_grant_manual_minutes(session, test_user):
     """Admin manual grant should create usage record."""
-    tier_service = TierService(db_session)
-    usage_service = UsageService(db_session, tier_service)
+    tier_service = TierService(session)
+    usage_service = UsageService(session, tier_service)
 
     # Grant manual minutes
     usage_record = await usage_service.grant_manual_minutes(
@@ -346,7 +346,7 @@ async def test_grant_manual_minutes(db_session, test_user):
 
 
 @pytest.mark.asyncio
-async def test_quota_balance_billing_period_pro_user(db_session, test_user):
+async def test_quota_balance_billing_period_pro_user(session, test_user):
     """Pro user quota should use subscription billing period."""
     # Create Pro tier config
     pro_tier = TierConfiguration(
@@ -358,7 +358,7 @@ async def test_quota_balance_billing_period_pro_user(db_session, test_user):
         max_episode_duration_minutes=60,
         retention_days=30,
     )
-    db_session.add(pro_tier)
+    session.add(pro_tier)
 
     # Create Pro subscription with specific billing period
     period_start = datetime(2025, 11, 15)
@@ -369,8 +369,8 @@ async def test_quota_balance_billing_period_pro_user(db_session, test_user):
     plan = SubscriptionPlan(
         name="pro_plan", display_name="Pro Plan", price_cents=1900, monthly_minutes=240
     )
-    db_session.add(plan)
-    await db_session.flush()  # Get auto-generated plan_id
+    session.add(plan)
+    await session.flush()  # Get auto-generated plan_id
 
     subscription = Subscription(
         user_id=test_user.id,
@@ -382,12 +382,12 @@ async def test_quota_balance_billing_period_pro_user(db_session, test_user):
         current_period_start=period_start,
         current_period_end=period_end,
     )
-    db_session.add(subscription)
+    session.add(subscription)
 
-    await db_session.commit()
+    await session.commit()
 
-    tier_service = TierService(db_session)
-    usage_service = UsageService(db_session, tier_service)
+    tier_service = TierService(session)
+    usage_service = UsageService(session, tier_service)
 
     balance = await usage_service.get_quota_balance(test_user.id)
 

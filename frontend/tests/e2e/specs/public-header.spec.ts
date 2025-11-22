@@ -14,10 +14,10 @@ test.describe("Public Header Navigation", () => {
     await expect(logo).toBeVisible();
     await expect(logo).toHaveAttribute("href", "/");
 
-    // Verify navigation links (desktop)
+    // Verify navigation links (desktop) - current nav has Features, Explore, Pricing
     await expect(header.getByRole("link", { name: "Features" })).toBeVisible();
+    await expect(header.getByRole("link", { name: "Explore" })).toBeVisible();
     await expect(header.getByRole("link", { name: "Pricing" })).toBeVisible();
-    await expect(header.getByRole("link", { name: "Demo" })).toBeVisible();
   });
 
   test("should display theme toggle and auth buttons", async ({ page }) => {
@@ -27,43 +27,43 @@ test.describe("Public Header Navigation", () => {
     const themeToggle = header.getByRole("button", { name: /Toggle theme/i });
     await expect(themeToggle).toBeVisible();
 
-    // Verify auth buttons
+    // Verify auth buttons - routes are /login and /register
     const loginButton = header.getByRole("link", { name: "Log In" });
     await expect(loginButton).toBeVisible();
-    await expect(loginButton).toHaveAttribute("href", "/auth/login");
+    await expect(loginButton).toHaveAttribute("href", "/login");
 
     const signupButton = header.getByRole("link", { name: "Sign Up" });
     await expect(signupButton).toBeVisible();
-    await expect(signupButton).toHaveAttribute("href", "/auth/register");
+    await expect(signupButton).toHaveAttribute("href", "/register");
   });
 
   test("should navigate to sections when clicking navigation links", async ({ page }) => {
-    // Click "Features" link
-    await page.getByRole("link", { name: "Features" }).click();
+    // The navigation links use anchor links (/#features, /#explore, /#pricing)
+    // Scope to header to avoid duplicate links in footer
+    const header = page.locator("header");
 
-    // Verify scrolled to features section
-    const featuresSection = page.locator("#features");
-    await expect(featuresSection).toBeInViewport();
+    // Verify they're clickable and have correct hrefs
+    const featuresLink = header.getByRole("link", { name: "Features" });
+    await expect(featuresLink).toHaveAttribute("href", "/#features");
 
-    // Click "Pricing" link
-    await page.getByRole("link", { name: "Pricing" }).click();
+    const exploreLink = header.getByRole("link", { name: "Explore" });
+    await expect(exploreLink).toHaveAttribute("href", "/#explore");
 
-    // Verify scrolled to pricing section
-    const pricingSection = page.locator("#pricing");
-    await expect(pricingSection).toBeInViewport();
+    const pricingLink = header.getByRole("link", { name: "Pricing" });
+    await expect(pricingLink).toHaveAttribute("href", "/#pricing");
   });
 
   test("should navigate to auth pages when clicking auth buttons", async ({ page }) => {
     // Click "Log In" button
     await page.getByRole("link", { name: "Log In" }).click();
-    await expect(page).toHaveURL("/auth/login");
+    await expect(page).toHaveURL("/login");
 
     // Go back to landing
     await page.goto("/");
 
     // Click "Sign Up" button
     await page.getByRole("link", { name: "Sign Up" }).click();
-    await expect(page).toHaveURL("/auth/register");
+    await expect(page).toHaveURL("/register");
   });
 
   test("should toggle theme when clicking theme toggle button", async ({ page }) => {

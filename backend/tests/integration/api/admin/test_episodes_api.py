@@ -22,7 +22,7 @@ from tests.utils.factories import TestDataFactory
 
 
 @pytest.fixture
-async def test_podcast_for_episodes(session: AsyncSession, regular_user: User):
+async def test_podcast_for_episodes(session: AsyncSession, regular_user: User, factory):
     """Create podcast for episode tests."""
     factory = TestDataFactory()
     podcast = await factory.create_podcast(
@@ -36,7 +36,7 @@ async def test_podcast_for_episodes(session: AsyncSession, regular_user: User):
 
 
 @pytest.fixture
-async def test_episodes(session: AsyncSession, test_podcast_for_episodes: Podcast):
+async def test_episodes(session: AsyncSession, test_podcast_for_episodes: Podcast, factory):
     """Create test episodes with different statuses."""
     factory = TestDataFactory()
     episodes = []

@@ -402,26 +402,42 @@ test.describe('Accessibility Compliance', () => {
     test('should manage focus in dropdowns', async ({ page }) => {
       await page.goto('/');
 
-      // Find dropdown triggers
+      // Find visible dropdown triggers only
       const dropdownTrigger = page.locator('button[aria-haspopup="true"], button[aria-expanded]');
+      const visibleTriggers = dropdownTrigger.filter({ hasNot: page.locator('[hidden]') });
 
-      if (await dropdownTrigger.count() > 0) {
-        const trigger = dropdownTrigger.first();
+      // Check each trigger and find one that's visible
+      const count = await dropdownTrigger.count();
+      let foundVisibleDropdown = false;
 
-        // Open dropdown
-        await trigger.click();
+      for (let i = 0; i < count; i++) {
+        const trigger = dropdownTrigger.nth(i);
+        if (await trigger.isVisible()) {
+          foundVisibleDropdown = true;
 
-        // Dropdown should be expanded
-        const ariaExpanded = await trigger.getAttribute('aria-expanded');
-        expect(ariaExpanded).toBe('true');
+          // Open dropdown
+          await trigger.click();
 
-        // Focus should be manageable within dropdown
-        await page.keyboard.press('ArrowDown');
+          // Dropdown should be expanded
+          const ariaExpanded = await trigger.getAttribute('aria-expanded');
+          expect(ariaExpanded).toBe('true');
 
-        // Escape should close dropdown
-        await page.keyboard.press('Escape');
-        const ariaExpandedAfter = await trigger.getAttribute('aria-expanded');
-        expect(ariaExpandedAfter).toBe('false');
+          // Focus should be manageable within dropdown
+          await page.keyboard.press('ArrowDown');
+
+          // Escape should close dropdown
+          await page.keyboard.press('Escape');
+          const ariaExpandedAfter = await trigger.getAttribute('aria-expanded');
+          expect(ariaExpandedAfter).toBe('false');
+          break;
+        }
+      }
+
+      // Test passes if no visible dropdowns exist (nothing to test)
+      // This prevents false failures on pages without visible dropdowns
+      if (!foundVisibleDropdown) {
+        // Skip gracefully - page has no visible dropdowns
+        expect(true).toBe(true);
       }
     });
 

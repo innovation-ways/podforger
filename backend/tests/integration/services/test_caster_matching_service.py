@@ -20,7 +20,7 @@ class TestCasterMatchingService:
 
     @pytest.mark.asyncio
     async def test_match_casters_to_intro_segment(
-        self, db_session: AsyncSession, sample_podcast: Podcast
+        self, session: AsyncSession, sample_podcast: Podcast
     ):
         """
         🔴 RED: Test caster matching for intro segment
@@ -30,12 +30,12 @@ class TestCasterMatchingService:
         - All active casters included
         - Speaking order: host → cohost → guest
         """
-        service = CasterMatchingService(db_session)
+        service = CasterMatchingService(session)
         factory = TestDataFactory()
 
         # Create casters with different roles using TestDataFactory
         host = await factory.create_caster(
-            db_session,
+            session,
             podcast=sample_podcast,
             caster_name="Host",
             caster_bio="Welcoming podcast host",
@@ -44,7 +44,7 @@ class TestCasterMatchingService:
             voice_filename="voice_host.wav",
         )
         cohost = await factory.create_caster(
-            db_session,
+            session,
             podcast=sample_podcast,
             caster_name="Cohost",
             caster_bio="Friendly co-host",
@@ -64,7 +64,7 @@ class TestCasterMatchingService:
     @pytest.mark.asyncio
     async def test_match_casters_to_topic_segment(
         self,
-        db_session: AsyncSession,
+        session: AsyncSession,
         sample_podcast: Podcast,
         sample_topic: Topic,
     ):
@@ -77,12 +77,12 @@ class TestCasterMatchingService:
         - Casual topics → humorous casters
         - Minimum 2 casters for dialogue
         """
-        service = CasterMatchingService(db_session)
+        service = CasterMatchingService(session)
         factory = TestDataFactory()
 
         # Create casters with distinct personalities using TestDataFactory
         analytical = await factory.create_caster(
-            db_session,
+            session,
             podcast=sample_podcast,
             caster_name="Analytical",
             caster_bio="Analytical tech expert",
@@ -91,7 +91,7 @@ class TestCasterMatchingService:
             voice_filename="voice_analytical.wav",
         )
         creative = await factory.create_caster(
-            db_session,
+            session,
             podcast=sample_podcast,
             caster_name="Creative",
             caster_bio="Creative co-host",
@@ -102,7 +102,7 @@ class TestCasterMatchingService:
 
         # Technical topic using TestDataFactory
         tech_topic = await factory.create_topic(
-            db_session,
+            session,
             podcast=sample_podcast,
             topic_title="Deep Learning Architecture Advances",
             topic_description="Technical analysis of transformer models",
@@ -121,7 +121,7 @@ class TestCasterMatchingService:
 
     @pytest.mark.asyncio
     async def test_personality_trait_scoring(
-        self, db_session: AsyncSession, sample_podcast: Podcast
+        self, session: AsyncSession, sample_podcast: Podcast
     ):
         """
         🔴 RED: Test personality trait scoring algorithm
@@ -131,13 +131,13 @@ class TestCasterMatchingService:
         - Technical trait scores high for deep-dive topics
         - Enthusiastic trait scores high for news segments
         """
-        service = CasterMatchingService(db_session)
+        service = CasterMatchingService(session)
         factory = TestDataFactory()
 
         caster = await factory.create_caster(
 
 
-            db_session,
+            session,
 
 
             podcast=sample_podcast,
@@ -166,7 +166,7 @@ class TestCasterMatchingService:
 
     @pytest.mark.asyncio
     async def test_role_based_ordering(
-        self, db_session: AsyncSession, sample_podcast: Podcast
+        self, session: AsyncSession, sample_podcast: Podcast
     ):
         """
         🔴 RED: Test that casters are ordered by role priority
@@ -177,13 +177,13 @@ class TestCasterMatchingService:
         - News: host leads
         - Topic: best personality match leads
         """
-        service = CasterMatchingService(db_session)
+        service = CasterMatchingService(session)
         factory = TestDataFactory()
 
         host = await factory.create_caster(
 
 
-            db_session,
+            session,
 
 
             podcast=sample_podcast,
@@ -198,7 +198,7 @@ class TestCasterMatchingService:
         )
         guest = await factory.create_caster(
 
-            db_session,
+            session,
 
             podcast=sample_podcast,
             caster_name="Guest",
@@ -211,7 +211,7 @@ class TestCasterMatchingService:
         )
         cohost = await factory.create_caster(
 
-            db_session,
+            session,
 
             podcast=sample_podcast,
             caster_name="Cohost",
@@ -236,7 +236,7 @@ class TestCasterMatchingService:
 
     @pytest.mark.asyncio
     async def test_inactive_casters_excluded(
-        self, db_session: AsyncSession, sample_podcast: Podcast
+        self, session: AsyncSession, sample_podcast: Podcast
     ):
         """
         🔴 RED: Test that inactive casters are excluded from matching
@@ -245,13 +245,13 @@ class TestCasterMatchingService:
         - Only is_active=True casters are considered
         - Inactive casters never appear in results
         """
-        service = CasterMatchingService(db_session)
+        service = CasterMatchingService(session)
         factory = TestDataFactory()
 
         active = await factory.create_caster(
 
 
-            db_session,
+            session,
 
 
             podcast=sample_podcast,
@@ -267,7 +267,7 @@ class TestCasterMatchingService:
         )
         inactive = await factory.create_caster(
 
-            db_session,
+            session,
 
             podcast=sample_podcast,
             caster_name="Inactive",
@@ -289,7 +289,7 @@ class TestCasterMatchingService:
 
     @pytest.mark.asyncio
     async def test_minimum_two_casters_for_dialogue(
-        self, db_session: AsyncSession, sample_podcast: Podcast
+        self, session: AsyncSession, sample_podcast: Podcast
     ):
         """
         🔴 RED: Test that topic/news segments require minimum 2 casters
@@ -300,13 +300,13 @@ class TestCasterMatchingService:
         - Transitions: can be 1 caster
         - Intro/outro: can be all casters
         """
-        service = CasterMatchingService(db_session)
+        service = CasterMatchingService(session)
         factory = TestDataFactory()
 
         solo = await factory.create_caster(
 
 
-            db_session,
+            session,
 
 
             podcast=sample_podcast,
@@ -329,7 +329,7 @@ class TestCasterMatchingService:
 
     @pytest.mark.asyncio
     async def test_personality_diversity_in_selection(
-        self, db_session: AsyncSession, sample_podcast: Podcast
+        self, session: AsyncSession, sample_podcast: Podcast
     ):
         """
         🔴 RED: Test that diverse personalities are selected for dialogue
@@ -339,13 +339,13 @@ class TestCasterMatchingService:
         - Prefer complementary personalities
         - Creates more dynamic conversation
         """
-        service = CasterMatchingService(db_session)
+        service = CasterMatchingService(session)
         factory = TestDataFactory()
 
         # Create 4 casters with varying personalities
         casters = [
             await factory.create_caster(
-                db_session,
+                session,
                 podcast=sample_podcast,
                 podcast_id=sample_podcast.podcast_id,
                 caster_name=f"Caster{i}",
@@ -358,8 +358,8 @@ class TestCasterMatchingService:
             for i in range(4)
         ]
 
-        db_session.add_all(casters)
-        await db_session.commit()
+        session.add_all(casters)
+        await session.commit()
 
         matched = await service.match_casters_to_segment(
             podcast_id=sample_podcast.podcast_id, segment_type=SegmentType.TOPIC
@@ -378,7 +378,7 @@ class TestCasterMatchingService:
 
     @pytest.mark.asyncio
     async def test_narrator_role_for_transitions(
-        self, db_session: AsyncSession, sample_podcast: Podcast
+        self, session: AsyncSession, sample_podcast: Podcast
     ):
         """
         🔴 RED: Test that narrator role is preferred for transitions
@@ -388,13 +388,13 @@ class TestCasterMatchingService:
         - Single caster for smooth flow
         - Brief, non-dialogue format
         """
-        service = CasterMatchingService(db_session)
+        service = CasterMatchingService(session)
         factory = TestDataFactory()
 
         # Only HOST role exists now (no NARRATOR)
         host = await factory.create_caster(
 
-            db_session,
+            session,
 
             podcast=sample_podcast,
             caster_name="Host",
@@ -416,7 +416,7 @@ class TestCasterMatchingService:
 
     @pytest.mark.asyncio
     async def test_empty_personality_traits_handling(
-        self, db_session: AsyncSession, sample_podcast: Podcast
+        self, session: AsyncSession, sample_podcast: Podcast
     ):
         """
         🔴 RED: Test graceful handling of casters with no personality traits
@@ -426,13 +426,13 @@ class TestCasterMatchingService:
         - Default scoring applied
         - No errors thrown
         """
-        service = CasterMatchingService(db_session)
+        service = CasterMatchingService(session)
         factory = TestDataFactory()
 
         no_traits = await factory.create_caster(
 
 
-            db_session,
+            session,
 
 
             podcast=sample_podcast,
@@ -455,7 +455,7 @@ class TestCasterMatchingService:
 
     @pytest.mark.asyncio
     async def test_caster_ids_returned_for_segment_creation(
-        self, db_session: AsyncSession, sample_podcast: Podcast
+        self, session: AsyncSession, sample_podcast: Podcast
     ):
         """
         🔴 RED: Test that caster IDs are properly formatted for segment storage
@@ -465,13 +465,13 @@ class TestCasterMatchingService:
         - Ordered by speaking priority
         - Ready for episode_segments.participating_casters array
         """
-        service = CasterMatchingService(db_session)
+        service = CasterMatchingService(session)
         factory = TestDataFactory()
 
         caster1 = await factory.create_caster(
 
 
-            db_session,
+            session,
 
 
             podcast=sample_podcast,
@@ -486,7 +486,7 @@ class TestCasterMatchingService:
         )
         caster2 = await factory.create_caster(
 
-            db_session,
+            session,
 
             podcast=sample_podcast,
             caster_name="Caster2",

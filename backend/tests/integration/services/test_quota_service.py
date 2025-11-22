@@ -16,16 +16,16 @@ from app.models.episode import Episode
 
 
 @pytest.mark.asyncio
-async def test_can_create_podcast_within_limit(db_session, test_user, free_tier_config):
+async def test_can_create_podcast_within_limit(session, test_user, free_tier_config):
     """Test podcast creation allowed when within Free tier limit."""
     # Create 2 podcasts (Free tier limit is 3)
     podcast1 = Podcast(podcast_id=1, user_id=test_user.id, title="Podcast 1")
     podcast2 = Podcast(podcast_id=2, user_id=test_user.id, title="Podcast 2")
-    db_session.add_all([podcast1, podcast2])
-    await db_session.commit()
+    session.add_all([podcast1, podcast2])
+    await session.commit()
 
-    tier_service = TierService(db_session)
-    quota_service = QuotaService(db_session, tier_service)
+    tier_service = TierService(session)
+    quota_service = QuotaService(session, tier_service)
 
     result = await quota_service.can_create_podcast(test_user.id)
 
@@ -35,17 +35,17 @@ async def test_can_create_podcast_within_limit(db_session, test_user, free_tier_
 
 
 @pytest.mark.asyncio
-async def test_can_create_podcast_at_limit(db_session, test_user, free_tier_config):
+async def test_can_create_podcast_at_limit(session, test_user, free_tier_config):
     """Test podcast creation blocked when at Free tier limit."""
     # Create 3 podcasts (Free tier limit)
     podcasts = [
         Podcast(podcast_id=i + 1, user_id=test_user.id, title=f"Podcast {i}") for i in range(3)
     ]
-    db_session.add_all(podcasts)
-    await db_session.commit()
+    session.add_all(podcasts)
+    await session.commit()
 
-    tier_service = TierService(db_session)
-    quota_service = QuotaService(db_session, tier_service)
+    tier_service = TierService(session)
+    quota_service = QuotaService(session, tier_service)
 
     result = await quota_service.can_create_podcast(test_user.id)
 
@@ -55,14 +55,14 @@ async def test_can_create_podcast_at_limit(db_session, test_user, free_tier_conf
 
 
 @pytest.mark.asyncio
-async def test_can_create_podcast_unlimited(db_session, test_user, pro_tier_config):
+async def test_can_create_podcast_unlimited(session, test_user, pro_tier_config):
     """Test podcast creation always allowed for Pro users (unlimited)."""
     # Create Pro subscription plan first
     plan = SubscriptionPlan(
         name="pro_plan", display_name="Pro Plan", price_cents=1900, monthly_minutes=240
     )
-    db_session.add(plan)
-    await db_session.flush()  # Get auto-generated plan_id
+    session.add(plan)
+    await session.flush()  # Get auto-generated plan_id
 
     # Create active Pro subscription
     subscription = Subscription(
@@ -74,17 +74,17 @@ async def test_can_create_podcast_unlimited(db_session, test_user, pro_tier_conf
         current_period_start=datetime.utcnow(),
         current_period_end=datetime.utcnow() + timedelta(days=30),
     )
-    db_session.add(subscription)
+    session.add(subscription)
 
     # Create 10 podcasts (Pro has unlimited)
     podcasts = [
         Podcast(podcast_id=i + 1, user_id=test_user.id, title=f"Podcast {i}") for i in range(10)
     ]
-    db_session.add_all(podcasts)
-    await db_session.commit()
+    session.add_all(podcasts)
+    await session.commit()
 
-    tier_service = TierService(db_session)
-    quota_service = QuotaService(db_session, tier_service)
+    tier_service = TierService(session)
+    quota_service = QuotaService(session, tier_service)
 
     result = await quota_service.can_create_podcast(test_user.id)
 
@@ -93,7 +93,7 @@ async def test_can_create_podcast_unlimited(db_session, test_user, pro_tier_conf
 
 
 @pytest.mark.asyncio
-async def test_can_generate_episode_with_alacarte(db_session, test_user, free_tier_config, mocker):
+async def test_can_generate_episode_with_alacarte(session, test_user, free_tier_config, mocker):
     """Test episode generation with a la carte minutes overrides duration limit."""
     # Mock a la carte balance (60 minutes)
     mocker.patch.object(QuotaService, "_get_alacarte_balance", return_value=60)
@@ -102,8 +102,8 @@ async def test_can_generate_episode_with_alacarte(db_session, test_user, free_ti
     mocker.patch.object(QuotaService, "_get_monthly_usage", return_value=0)
 
     # Request 30-minute episode (exceeds Free tier 15-min limit)
-    tier_service = TierService(db_session)
-    quota_service = QuotaService(db_session, tier_service)
+    tier_service = TierService(session)
+    quota_service = QuotaService(session, tier_service)
 
     result = await quota_service.can_generate_episode(
         user_id=test_user.id, requested_duration_minutes=30
@@ -115,7 +115,7 @@ async def test_can_generate_episode_with_alacarte(db_session, test_user, free_ti
 
 @pytest.mark.asyncio
 async def test_can_generate_episode_exceeds_tier_limit(
-    db_session, test_user, free_tier_config, mocker
+    session, test_user, free_tier_config, mocker
 ):
     """Test episode generation blocked when exceeding Free tier duration limit."""
     # No a la carte minutes
@@ -124,8 +124,8 @@ async def test_can_generate_episode_exceeds_tier_limit(
     mocker.patch.object(QuotaService, "_get_monthly_usage", return_value=0)
 
     # Request 30-minute episode (exceeds Free tier 15-min limit)
-    tier_service = TierService(db_session)
-    quota_service = QuotaService(db_session, tier_service)
+    tier_service = TierService(session)
+    quota_service = QuotaService(session, tier_service)
 
     result = await quota_service.can_generate_episode(
         user_id=test_user.id, requested_duration_minutes=30
@@ -137,7 +137,7 @@ async def test_can_generate_episode_exceeds_tier_limit(
 
 @pytest.mark.asyncio
 async def test_can_generate_episode_insufficient_monthly_quota(
-    db_session, test_user, free_tier_config, mocker
+    session, test_user, free_tier_config, mocker
 ):
     """Test episode generation blocked when monthly quota exhausted."""
     # No a la carte
@@ -146,8 +146,8 @@ async def test_can_generate_episode_insufficient_monthly_quota(
     mocker.patch.object(QuotaService, "_get_monthly_usage", return_value=28)
 
     # Request 10-minute episode (within duration limit, but exceeds remaining quota)
-    tier_service = TierService(db_session)
-    quota_service = QuotaService(db_session, tier_service)
+    tier_service = TierService(session)
+    quota_service = QuotaService(session, tier_service)
 
     result = await quota_service.can_generate_episode(
         user_id=test_user.id, requested_duration_minutes=10
@@ -158,20 +158,20 @@ async def test_can_generate_episode_insufficient_monthly_quota(
 
 
 @pytest.mark.asyncio
-async def test_get_quota_summary(db_session, test_user, free_tier_config, mocker):
+async def test_get_quota_summary(session, test_user, free_tier_config, mocker):
     """Test quota summary retrieval."""
     # Create 2 podcasts
     podcast1 = Podcast(podcast_id=1, user_id=test_user.id, title="Podcast 1")
     podcast2 = Podcast(podcast_id=2, user_id=test_user.id, title="Podcast 2")
-    db_session.add_all([podcast1, podcast2])
-    await db_session.commit()
+    session.add_all([podcast1, podcast2])
+    await session.commit()
 
     # Mock usage
     mocker.patch.object(QuotaService, "_get_alacarte_balance", return_value=0)
     mocker.patch.object(QuotaService, "_get_monthly_usage", return_value=10)
 
-    tier_service = TierService(db_session)
-    quota_service = QuotaService(db_session, tier_service)
+    tier_service = TierService(session)
+    quota_service = QuotaService(session, tier_service)
 
     summary = await quota_service.get_quota_summary(test_user.id)
 
@@ -185,15 +185,15 @@ async def test_get_quota_summary(db_session, test_user, free_tier_config, mocker
 
 
 @pytest.mark.asyncio
-async def test_check_single_episode_limit_no_processing(db_session, test_user, free_tier_config):
+async def test_check_single_episode_limit_no_processing(session, test_user, free_tier_config):
     """Test single episode limit check when no episodes are processing."""
     # Create a podcast
     podcast = Podcast(podcast_id=1, user_id=test_user.id, title="Test Podcast")
-    db_session.add(podcast)
-    await db_session.commit()
+    session.add(podcast)
+    await session.commit()
 
-    tier_service = TierService(db_session)
-    quota_service = QuotaService(db_session, tier_service)
+    tier_service = TierService(session)
+    quota_service = QuotaService(session, tier_service)
 
     result = await quota_service.check_single_episode_limit(test_user.id)
 
@@ -202,12 +202,12 @@ async def test_check_single_episode_limit_no_processing(db_session, test_user, f
 
 
 @pytest.mark.asyncio
-async def test_check_single_episode_limit_one_processing(db_session, test_user, free_tier_config):
+async def test_check_single_episode_limit_one_processing(session, test_user, free_tier_config):
     """Test single episode limit check when one episode is already processing."""
     # Create a podcast
     podcast = Podcast(podcast_id=1, user_id=test_user.id, title="Test Podcast")
-    db_session.add(podcast)
-    await db_session.flush()
+    session.add(podcast)
+    await session.flush()
 
     # Create a processing episode
     episode = Episode(
@@ -217,11 +217,11 @@ async def test_check_single_episode_limit_one_processing(db_session, test_user, 
         title="Processing Episode",
         status="generating_audio",  # Valid status from EpisodeStatus enum
     )
-    db_session.add(episode)
-    await db_session.commit()
+    session.add(episode)
+    await session.commit()
 
-    tier_service = TierService(db_session)
-    quota_service = QuotaService(db_session, tier_service)
+    tier_service = TierService(session)
+    quota_service = QuotaService(session, tier_service)
 
     result = await quota_service.check_single_episode_limit(test_user.id)
 
@@ -232,13 +232,13 @@ async def test_check_single_episode_limit_one_processing(db_session, test_user, 
 
 @pytest.mark.asyncio
 async def test_check_single_episode_limit_completed_episodes(
-    db_session, test_user, free_tier_config
+    session, test_user, free_tier_config
 ):
     """Test single episode limit check ignores completed episodes."""
     # Create a podcast
     podcast = Podcast(podcast_id=1, user_id=test_user.id, title="Test Podcast")
-    db_session.add(podcast)
-    await db_session.flush()
+    session.add(podcast)
+    await session.flush()
 
     # Create completed episodes
     episode1 = Episode(
@@ -255,11 +255,11 @@ async def test_check_single_episode_limit_completed_episodes(
         title="Completed Episode 2",
         status="completed",
     )
-    db_session.add_all([episode1, episode2])
-    await db_session.commit()
+    session.add_all([episode1, episode2])
+    await session.commit()
 
-    tier_service = TierService(db_session)
-    quota_service = QuotaService(db_session, tier_service)
+    tier_service = TierService(session)
+    quota_service = QuotaService(session, tier_service)
 
     result = await quota_service.check_single_episode_limit(test_user.id)
 
@@ -268,7 +268,7 @@ async def test_check_single_episode_limit_completed_episodes(
 
 
 @pytest.mark.asyncio
-async def test_alacarte_balance_includes_manual_grants(db_session, test_user, free_tier_config):
+async def test_alacarte_balance_includes_manual_grants(session, test_user, free_tier_config):
     """Test that a la carte balance includes both purchases and manual grants."""
     from app.models.billing import UsageRecord
 
@@ -292,11 +292,11 @@ async def test_alacarte_balance_includes_manual_grants(db_session, test_user, fr
         created_at=datetime.utcnow(),
     )
 
-    db_session.add_all([purchase, manual_grant])
-    await db_session.commit()
+    session.add_all([purchase, manual_grant])
+    await session.commit()
 
-    tier_service = TierService(db_session)
-    quota_service = QuotaService(db_session, tier_service)
+    tier_service = TierService(session)
+    quota_service = QuotaService(session, tier_service)
 
     # Get balance - should include both purchase (60) + manual_grant (30) = 90
     balance = await quota_service._get_alacarte_balance(test_user.id)
@@ -305,7 +305,7 @@ async def test_alacarte_balance_includes_manual_grants(db_session, test_user, fr
 
 
 @pytest.mark.asyncio
-async def test_alacarte_balance_excludes_expired(db_session, test_user, free_tier_config):
+async def test_alacarte_balance_excludes_expired(session, test_user, free_tier_config):
     """Test that a la carte balance excludes expired records."""
     from app.models.billing import UsageRecord
 
@@ -329,11 +329,11 @@ async def test_alacarte_balance_excludes_expired(db_session, test_user, free_tie
         created_at=datetime.utcnow() - timedelta(days=100),
     )
 
-    db_session.add_all([valid_purchase, expired_purchase])
-    await db_session.commit()
+    session.add_all([valid_purchase, expired_purchase])
+    await session.commit()
 
-    tier_service = TierService(db_session)
-    quota_service = QuotaService(db_session, tier_service)
+    tier_service = TierService(session)
+    quota_service = QuotaService(session, tier_service)
 
     # Get balance - should only include valid purchase (60)
     balance = await quota_service._get_alacarte_balance(test_user.id)

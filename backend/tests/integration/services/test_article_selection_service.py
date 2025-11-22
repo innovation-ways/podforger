@@ -21,15 +21,15 @@ class TestArticleSelectionService:
     """Test article selection logic with scoring"""
 
     @pytest.fixture
-    async def selection_service(self, db_session):
+    async def selection_service(self, session):
         """Provide selection service instance"""
-        return ArticleSelectionService(db_session)
+        return ArticleSelectionService(session)
 
     @pytest.fixture
-    async def podcast(self, db_session):
+    async def podcast(self, session, factory):
         """Create test podcast"""
         return await factory.create_podcast(
-            db_session,
+            session,
             title="Tech News Daily",
             description="Daily technology news podcast",
             topic_focus="technology,AI,software",
@@ -37,14 +37,14 @@ class TestArticleSelectionService:
         )
 
     @pytest.fixture
-    async def classified_articles(self, db_session, podcast):
+    async def classified_articles(self, session, podcast, factory):
         """Create classified articles with varying scores and dates"""
         articles = []
         base_date = datetime.now(timezone.utc)
 
         # Create RSS source first
         source = await factory.create_rss_source(
-            db_session,
+            session,
             rss_name="Tech Feed",
             feed_url="https://example.com/feed"
         )
@@ -60,7 +60,7 @@ class TestArticleSelectionService:
 
         for i in range(5):
             article = await factory.create_rss_article(
-                db_session,
+                session,
                 source_id=source.rss_id,
                 title=f"Recent AI Article {i}",
                 url=f"https://example.com/recent{i}",
@@ -69,7 +69,7 @@ class TestArticleSelectionService:
             )
 
             classification = await factory.create_classification(
-                db_session,
+                session,
                 article=article,
                 podcast=podcast,
                 is_relevant=True,
@@ -81,7 +81,7 @@ class TestArticleSelectionService:
         # Low relevance articles (should be filtered out)
         for i in range(3):
             article = await factory.create_rss_article(
-                db_session,
+                session,
                 source_id=source.rss_id,
                 title=f"Low Relevance {i}",
                 url=f"https://example.com/low{i}",
@@ -90,7 +90,7 @@ class TestArticleSelectionService:
             )
 
             await factory.create_classification(
-                db_session,
+                session,
                 article=article,
                 podcast=podcast,
                 is_relevant=True,
@@ -101,7 +101,7 @@ class TestArticleSelectionService:
         # Old articles (should be deprioritized)
         for i in range(3):
             article = await factory.create_rss_article(
-                db_session,
+                session,
                 source_id=source.rss_id,
                 title=f"Old Article {i}",
                 url=f"https://example.com/old{i}",
@@ -110,7 +110,7 @@ class TestArticleSelectionService:
             )
 
             await factory.create_classification(
-                db_session,
+                session,
                 article=article,
                 podcast=podcast,
                 is_relevant=True,
@@ -118,7 +118,7 @@ class TestArticleSelectionService:
                 reasoning_snippet="Article discusses Security topics"
             )
 
-        await db_session.commit()
+        await session.commit()
         return articles
 
     @pytest.mark.asyncio
@@ -215,7 +215,7 @@ class TestArticleSelectionService:
         selection_service,
         podcast,
         classified_articles,
-        db_session
+        session
     ):
         """Test selection excludes articles already in other episodes"""
         # Create previous episode with 2 articles
@@ -224,20 +224,20 @@ class TestArticleSelectionService:
             episode_number=1,
             status="completed"
         )
-        db_session.add(episode1)
-        await db_session.flush()
+        session.add(episode1)
+        await session.flush()
 
         # Associate first 2 articles with episode1
         article1_class, article2_class = classified_articles[0][1], classified_articles[1][1]
-        db_session.add(EpisodeArticle(
+        session.add(EpisodeArticle(
             episode_id=episode1.episode_id,
             article_id=article1_class.article_id
         ))
-        db_session.add(EpisodeArticle(
+        session.add(EpisodeArticle(
             episode_id=episode1.episode_id,
             article_id=article2_class.article_id
         ))
-        await db_session.commit()
+        await session.commit()
 
         # Select for new episode - should exclude those 2 articles
         selected = await selection_service.select_articles_for_episode(
@@ -301,12 +301,13 @@ class TestArticleSelectionService:
         self,
         selection_service,
         podcast,
-        db_session
+        session,
+        factory
     ):
         """Test selection when no articles are available"""
         # Create a new podcast with no classified articles
         new_podcast = await factory.create_podcast(
-            db_session,
+            session,
             title="Empty Podcast",
             description="No articles"
         )
