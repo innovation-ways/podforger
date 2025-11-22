@@ -106,7 +106,7 @@ class TestAdminUsersListEndpoint:
         # Find our test user in results
         test_user = next((u for u in data["items"] if u["email"] == "podcaster@example.com"), None)
         assert test_user is not None
-        assert "podcast_count" in test_user
+        assert "podcastCount" in test_user  # camelCase from API serialization
         assert test_user["podcastCount"] == 3
 
     @pytest.mark.asyncio

@@ -96,9 +96,10 @@ class TestPublicPodcastDiscovery:
         assert data["isPublic"] is True
         assert "title" in data
         assert "description" in data
-        assert "owner_username" in data
-        assert "episode_count" in data
-        assert "language_code" in data
+        # Schema uses serialization_alias for camelCase output
+        assert "ownerUsername" in data
+        assert "episodeCount" in data
+        assert "languageCode" in data
 
     @pytest.mark.asyncio
     async def test_get_nonexistent_public_podcast_returns_404(

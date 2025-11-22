@@ -33,9 +33,9 @@ test.describe("Dashboard Empty States", () => {
     });
 
     // Login
-    await page.getByLabel("Email").fill("newuser@example.com");
-    await page.getByLabel("Password").fill("password123");
-    await page.getByRole("button", { name: /Log In/i }).click();
+    await page.getByTestId('email-input').fill("newuser@example.com");
+    await page.getByTestId('password-input').fill("password123");
+    await page.getByTestId('login-button').click();
     await expect(page).toHaveURL("/dashboard");
   });
 

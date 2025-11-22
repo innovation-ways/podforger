@@ -10,9 +10,9 @@ test.describe("Dashboard Data Loading", () => {
 
     // Login
     await page.goto("/login");
-    await page.getByLabel("Email").fill("test@example.com");
-    await page.getByLabel("Password").fill("password123");
-    await page.getByRole("button", { name: /Log In/i }).click();
+    await page.getByTestId('email-input').fill("test@example.com");
+    await page.getByTestId('password-input').fill("password123");
+    await page.getByTestId('login-button').click();
 
     // Should show loading skeletons initially
     // TODO: Verify skeleton components are visible
@@ -34,9 +34,9 @@ test.describe("Dashboard Data Loading", () => {
 
     // Login
     await page.goto("/login");
-    await page.getByLabel("Email").fill("test@example.com");
-    await page.getByLabel("Password").fill("password123");
-    await page.getByRole("button", { name: /Log In/i }).click();
+    await page.getByTestId('email-input').fill("test@example.com");
+    await page.getByTestId('password-input').fill("password123");
+    await page.getByTestId('login-button').click();
 
     // Should display error message
     await expect(page.getByText(/Failed to load dashboard/i)).toBeVisible();

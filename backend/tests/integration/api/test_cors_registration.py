@@ -113,8 +113,9 @@ class TestUserRegistrationFlow:
         assert response.status_code == 201
         data = response.json()
         assert data["email"] == "testuser@podforger.dev"
-        assert data["firstName"] == "John"
-        assert data["lastName"] == "Doe"
+        # API returns snake_case field names (alias is for input only)
+        assert data.get("first_name") == "John" or data.get("firstName") == "John"
+        assert data.get("last_name") == "Doe" or data.get("lastName") == "Doe"
         assert "id" in data
         assert "password" not in data  # Password should never be in response
 

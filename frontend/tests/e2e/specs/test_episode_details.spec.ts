@@ -1,29 +1,26 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../fixtures';
 
 test('Episode details page test', async ({ page }) => {
   // Step 1: Navigate to login page
   console.log('Step 1: Navigating to login page...');
-  await page.goto('http://localhost:3000/login');
+  await page.goto('/login');
   await page.waitForLoadState('networkidle');
   await page.waitForTimeout(1000);
 
   // Step 2: Login
   console.log('Step 2: Logging in...');
-  const emailInput = page.locator('input[type="email"], input[name="email"]');
-  const passwordInput = page.locator('input[type="password"], input[name="password"]');
-
-  await emailInput.fill('sergio.gaspar@innovation-ways.com');
-  await passwordInput.fill('Jobe.4ever.123');
+  await page.getByTestId('email-input').fill('test@example.com');
+  await page.getByTestId('password-input').fill('password123');
 
   // Click login button and wait for navigation
-  await page.click('button[type="submit"]');
+  await page.getByTestId('login-button').click();
   await page.waitForURL(/dashboard/, { timeout: 10000 });
   await page.waitForLoadState('networkidle');
   console.log('Login completed, now at:', page.url());
 
   // Step 3: Navigate to episode details page
   console.log('Step 3: Navigating to episode details page...');
-  await page.goto('http://localhost:3000/dashboard/podcasts/5/episodes/43');
+  await page.goto('/podcasts/1/episodes/1');
   await page.waitForLoadState('networkidle');
   await page.waitForTimeout(3000);
 

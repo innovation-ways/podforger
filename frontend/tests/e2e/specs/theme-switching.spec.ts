@@ -67,9 +67,9 @@ test.describe('Theme Switching', () => {
 
     // Log in with test user
     await page.goto('/login');
-    await page.getByLabel('Email').fill('test@example.com');
-    await page.getByLabel('Password').fill('password123');
-    await page.getByRole('button', { name: /Log In/i }).click();
+    await page.getByTestId('email-input').fill('test@example.com');
+    await page.getByTestId('password-input').fill('password123');
+    await page.getByTestId('login-button').click();
 
     // Wait for dashboard to load
     await expect(page).toHaveURL('/dashboard');

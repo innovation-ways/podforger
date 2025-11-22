@@ -6,8 +6,61 @@ These are public endpoints - no authentication required.
 """
 
 import pytest
+import pytest_asyncio
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.caster_reference import CasterReference
+
+
+@pytest_asyncio.fixture
+async def caster_reference_data(session: AsyncSession):
+    """Create test caster reference data."""
+    casters = [
+        CasterReference(
+            caster_name="Alex Thompson",
+            voice_provider="edge-tts",
+            voice_model="en-US-AriaNeural",
+            language="en",
+            gender="female",
+            is_active=True,
+            personality_traits="Friendly, professional",
+            speaking_style="Clear and engaging",
+            bio="Professional news anchor",
+        ),
+        CasterReference(
+            caster_name="Marcus Chen",
+            voice_provider="edge-tts",
+            voice_model="en-US-GuyNeural",
+            language="en",
+            gender="male",
+            is_active=True,
+            personality_traits="Authoritative, calm",
+            speaking_style="Deep and measured",
+            bio="Veteran broadcaster",
+        ),
+        CasterReference(
+            caster_name="Sofia Garcia",
+            voice_provider="elevenlabs",
+            voice_model="custom-spanish",
+            language="es",
+            gender="female",
+            is_active=False,
+            personality_traits="Warm, energetic",
+            speaking_style="Expressive",
+            bio="Spanish language specialist",
+        ),
+    ]
+
+    for caster in casters:
+        session.add(caster)
+    await session.commit()
+
+    # Refresh to get IDs
+    for caster in casters:
+        await session.refresh(caster)
+
+    return casters
 
 
 class TestCasterReferenceListing:
@@ -44,15 +97,17 @@ class TestCasterReferenceListing:
 
     @pytest.mark.asyncio
     async def test_get_caster_reference_by_id(
-        self, client: AsyncClient, session: AsyncSession
+        self, client: AsyncClient, session: AsyncSession, caster_reference_data
     ):
         """Test fetching single caster reference by ID."""
+        # Use the first caster from the fixture
+        caster = caster_reference_data[0]
 
-        response = await client.get("/api/v1/casters/references/1")
+        response = await client.get(f"/api/v1/casters/references/{caster.caster_ref_id}")
 
         assert response.status_code == 200
         data = response.json()
-        assert data["casterRefId"] == 1
+        assert data["caster_ref_id"] == caster.caster_ref_id
         assert "caster_name" in data
 
     @pytest.mark.asyncio
@@ -96,7 +151,7 @@ class TestCasterReferenceFiltering:
 
         assert response.status_code == 200
         data = response.json()
-        assert all(c["voiceProvider"] == "edge-tts" for c in data["items"])
+        assert all(c["voice_provider"] == "edge-tts" for c in data["items"])
 
     @pytest.mark.asyncio
     async def test_filter_active_only(
@@ -111,7 +166,7 @@ class TestCasterReferenceFiltering:
 
         assert response.status_code == 200
         data = response.json()
-        assert all(c["isActive"] for c in data["items"])
+        assert all(c["is_active"] for c in data["items"])
 
     @pytest.mark.asyncio
     async def test_filter_by_gender(
@@ -136,7 +191,7 @@ class TestCasterReferenceSearch:
 
     @pytest.mark.asyncio
     async def test_search_casters(
-        self, client: AsyncClient
+        self, client: AsyncClient, caster_reference_data
     ):
         """Test searching casters by name."""
 
@@ -148,7 +203,7 @@ class TestCasterReferenceSearch:
         assert response.status_code == 200
         data = response.json()
         assert len(data["items"]) > 0
-        # Should match casters with "Alex" in name
+        # Should match casters with "Alex" in name (Alex Thompson from fixture)
 
     @pytest.mark.asyncio
     async def test_search_case_insensitive(

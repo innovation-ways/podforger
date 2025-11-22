@@ -17,9 +17,9 @@ export class LoginPage {
 
   constructor(page: Page) {
     this.page = page;
-    this.emailInput = page.locator('[name="email"]');
-    this.passwordInput = page.locator('[name="password"]');
-    this.submitButton = page.locator('button[type="submit"]');
+    this.emailInput = page.getByTestId('email-input');
+    this.passwordInput = page.getByTestId('password-input');
+    this.submitButton = page.getByTestId('login-button');
     this.errorMessage = page.locator('.error-message');
     this.registerLink = page.locator('a[href="/register"]');
     this.forgotPasswordLink = page.locator('a[href="/forgot-password"]');

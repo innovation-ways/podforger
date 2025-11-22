@@ -81,6 +81,10 @@ app.include_router(auth.router)  # Auth uses /auth prefix (no /api/v1)
 app.include_router(users.router, prefix="/api/v1")  # Users uses /api/v1/users prefix
 app.include_router(audio.router, prefix="/api/v1")
 app.include_router(rss_sources.router)
+# IMPORTANT: caster_references must come BEFORE casters to prevent route conflicts
+# caster_references has static route (/references) which must be matched before
+# casters' /{caster_id} route (which would match "references" as a caster_id)
+app.include_router(caster_references.router)
 app.include_router(casters.router)
 app.include_router(llm_configs.router, prefix="/api/v1")
 
@@ -103,7 +107,7 @@ app.include_router(episodes.router, prefix="/api/v1")
 app.include_router(topics.router)
 app.include_router(user_podcasts.router)
 app.include_router(user_podcasts.dashboard_router)
-app.include_router(caster_references.router)
+# NOTE: caster_references.router is registered earlier (before casters) to prevent route conflicts
 # NOTE: user_profile endpoints are now handled by routes/users.py under /api/v1/users/me/*
 # Removing duplicate registration to prevent routing conflicts (DD-17)
 # app.include_router(user_profile.router)

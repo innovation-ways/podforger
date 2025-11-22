@@ -12,14 +12,14 @@
  * - Status badges
  */
 
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../fixtures';
 
 // Helper function to login as test user
 async function loginAsTestUser(page: any) {
   await page.goto('/login');
-  await page.fill('[name="email"]', 'test@example.com');
-  await page.fill('[name="password"]', 'password123');
-  await page.click('button[type="submit"]');
+  await page.getByTestId('email-input').fill('test@example.com');
+  await page.getByTestId('password-input').fill('password123');
+  await page.getByTestId('login-button').click();
   await page.waitForURL('/dashboard');
 }
 

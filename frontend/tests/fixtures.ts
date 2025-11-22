@@ -236,6 +236,263 @@ async function setupMockRoutes(page: Page, state: TestState) {
       body: JSON.stringify({ status: 'ok', timestamp: new Date().toISOString() }),
     });
   });
+
+  // Mock podcasts data
+  const mockPodcasts = [
+    {
+      podcast_id: 1,
+      title: 'Tech News Daily',
+      description: 'Daily technology news and updates',
+      language: 'en',
+      status: 'active',
+      cover_image_url: null,
+      total_episodes: 5,
+      episode_frequency: 'daily',
+      publication_schedule: { day_of_week: 1, time_of_day: '09:00' },
+      created_at: '2025-11-01T00:00:00Z',
+      updated_at: '2025-11-01T00:00:00Z',
+    },
+    {
+      podcast_id: 2,
+      title: 'Science Weekly',
+      description: 'Weekly science discoveries',
+      language: 'en',
+      status: 'active',
+      cover_image_url: null,
+      total_episodes: 12,
+      episode_frequency: 'weekly',
+      publication_schedule: { day_of_week: 5, time_of_day: '14:00' },
+      created_at: '2025-11-05T00:00:00Z',
+      updated_at: '2025-11-05T00:00:00Z',
+    },
+  ];
+
+  // Mock episodes data
+  const mockEpisodes = [
+    {
+      episode_id: 1,
+      podcast_id: 1,
+      episode_number: 1,
+      title: 'AI Breakthroughs in 2025',
+      status: 'completed',
+      publish_date: '2025-11-01T00:00:00Z',
+      duration_seconds: 1200,
+      audio_url: 'https://example.com/audio/episode1.mp3',
+      thumbnail_url: null,
+      created_at: '2025-11-01T00:00:00Z',
+      updated_at: '2025-11-01T01:00:00Z',
+    },
+    {
+      episode_id: 2,
+      podcast_id: 1,
+      episode_number: 2,
+      title: 'Climate Change Update',
+      status: 'generating_content',
+      publish_date: null,
+      duration_seconds: null,
+      audio_url: null,
+      thumbnail_url: null,
+      created_at: '2025-11-05T00:00:00Z',
+      updated_at: '2025-11-05T00:05:00Z',
+    },
+  ];
+
+  // Intercept GET /api/v1/podcasts
+  await page.route(`${API_BASE_URL}/podcasts*`, async (route) => {
+    if (route.request().method() === 'GET') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(mockPodcasts),
+      });
+    }
+    await route.fallback();
+  });
+
+  // Intercept GET /api/v1/f004/podcasts
+  await page.route(`${API_BASE_URL}/f004/podcasts*`, async (route) => {
+    if (route.request().method() === 'GET') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(mockPodcasts),
+      });
+    }
+    await route.fallback();
+  });
+
+  // Intercept GET /api/v1/episodes
+  await page.route(`${API_BASE_URL}/episodes*`, async (route) => {
+    if (route.request().method() === 'GET') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(mockEpisodes),
+      });
+    }
+    await route.fallback();
+  });
+
+  // Intercept GET /api/v1/public/episodes (public library)
+  await page.route(`${API_BASE_URL}/public/episodes*`, async (route) => {
+    if (route.request().method() === 'GET') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          episodes: mockEpisodes.map(ep => ({
+            ...ep,
+            podcast_title: 'Tech News Daily',
+            content_areas: ['Technology'],
+          })),
+          total: mockEpisodes.length,
+          page: 1,
+          page_size: 20,
+        }),
+      });
+    }
+    await route.fallback();
+  });
+
+  // Mock dashboard data
+  await page.route(`${API_BASE_URL}/users/dashboard`, async (route) => {
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        user: {
+          user_id: 1,
+          name: 'Test User',
+          email: state.authenticatedUser || 'test@example.com',
+        },
+        usage: {
+          hours_used: 2.5,
+          hours_limit: 10,
+          percentage: 25,
+        },
+        next_scheduled_episode: {
+          episode_id: 3,
+          title: 'Upcoming Episode',
+          podcast_title: 'Tech News Daily',
+          scheduled_at: new Date(Date.now() + 86400000).toISOString(), // Tomorrow
+        },
+        recent_episodes: mockEpisodes.slice(0, 5),
+        podcast_count: mockPodcasts.length,
+        total_episodes: mockEpisodes.length,
+      }),
+    });
+  });
+
+  // Mock user preferences
+  await page.route(`${API_BASE_URL}/user-preferences*`, async (route) => {
+    if (route.request().method() === 'GET') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          theme: 'system',
+          email_on_episode_complete: true,
+          email_on_episode_error: true,
+          email_on_podcast_invite: true,
+          email_weekly_digest: false,
+          email_marketing: false,
+        }),
+      });
+    }
+    if (route.request().method() === 'PATCH') {
+      const body = route.request().postDataJSON();
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(body),
+      });
+    }
+    await route.fallback();
+  });
+
+  // Mock user profile
+  await page.route(`${API_BASE_URL}/user-profile*`, async (route) => {
+    if (route.request().method() === 'GET') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          email: state.authenticatedUser || 'test@example.com',
+          first_name: 'Test',
+          last_name: 'User',
+          timezone: 'UTC',
+          country: 'US',
+          preferred_language: 'en',
+        }),
+      });
+    }
+    await route.fallback();
+  });
+
+  // Mock avatar info
+  await page.route(`${API_BASE_URL}/avatar*`, async (route) => {
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        has_avatar: false,
+        avatar_url: null,
+      }),
+    });
+  });
+
+  // Mock casters
+  await page.route(`${API_BASE_URL}/casters*`, async (route) => {
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([
+        { caster_id: 1, name: 'Alex', voice_id: 'voice1', is_host: true },
+        { caster_id: 2, name: 'Jordan', voice_id: 'voice2', is_host: false },
+      ]),
+    });
+  });
+
+  // Mock content areas
+  await page.route(`${API_BASE_URL}/content-areas*`, async (route) => {
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([
+        { id: 1, name: 'Technology', slug: 'technology' },
+        { id: 2, name: 'Science', slug: 'science' },
+        { id: 3, name: 'Business', slug: 'business' },
+        { id: 4, name: 'Health', slug: 'health' },
+        { id: 5, name: 'Entertainment', slug: 'entertainment' },
+      ]),
+    });
+  });
+
+  // Mock subscription/billing info
+  await page.route(`${API_BASE_URL}/billing*`, async (route) => {
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        plan: 'free',
+        status: 'active',
+        usage: { hours_used: 2.5, hours_limit: 10 },
+      }),
+    });
+  });
+
+  // Mock tier info
+  await page.route(`${API_BASE_URL}/tier*`, async (route) => {
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        tier: 'free',
+        features: ['basic_generation', 'standard_voices'],
+        limits: { podcasts: 5, episodes_per_month: 10 },
+      }),
+    });
+  });
 }
 
 // Extend base test with automatic API mocking

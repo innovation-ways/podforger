@@ -223,9 +223,8 @@ class TestGetDBFunction:
         mock_session.close = AsyncMock()
 
         with patch("app.core.database.async_session_maker") as mock_maker:
-            # Make the context manager return our mock session
-            mock_maker.return_value.__aenter__.return_value = mock_session
-            mock_maker.return_value.__aexit__.return_value = None
+            # async_session_maker() returns session directly (not a context manager)
+            mock_maker.return_value = mock_session
 
             # Use get_db
             async for session in get_db():
@@ -250,9 +249,8 @@ class TestGetDBFunction:
         mock_session.close = AsyncMock()
 
         with patch("app.core.database.async_session_maker") as mock_maker:
-            # Make the context manager return our mock session
-            mock_maker.return_value.__aenter__.return_value = mock_session
-            mock_maker.return_value.__aexit__.return_value = None
+            # async_session_maker() returns session directly (not a context manager)
+            mock_maker.return_value = mock_session
 
             # Use get_db and raise an exception
             with pytest.raises(ValueError):
@@ -278,9 +276,8 @@ class TestGetDBFunction:
         mock_session.close = AsyncMock()
 
         with patch("app.core.database.async_session_maker") as mock_maker:
-            # Make the context manager return our mock session
-            mock_maker.return_value.__aenter__.return_value = mock_session
-            mock_maker.return_value.__aexit__.return_value = None
+            # async_session_maker() returns session directly (not a context manager)
+            mock_maker.return_value = mock_session
 
             # Test with exception
             try:
@@ -401,8 +398,8 @@ class TestDatabaseErrorHandling:
         mock_session.close = AsyncMock()
 
         with patch("app.core.database.async_session_maker") as mock_maker:
-            mock_maker.return_value.__aenter__.return_value = mock_session
-            mock_maker.return_value.__aexit__.return_value = None
+            # async_session_maker() returns session directly (not a context manager)
+            mock_maker.return_value = mock_session
 
             with pytest.raises(Exception):
                 async for session in get_db():
@@ -423,8 +420,8 @@ class TestDatabaseErrorHandling:
         mock_session.close = AsyncMock()
 
         with patch("app.core.database.async_session_maker") as mock_maker:
-            mock_maker.return_value.__aenter__.return_value = mock_session
-            mock_maker.return_value.__aexit__.return_value = None
+            # async_session_maker() returns session directly (not a context manager)
+            mock_maker.return_value = mock_session
 
             with pytest.raises(RuntimeError):
                 async for session in get_db():

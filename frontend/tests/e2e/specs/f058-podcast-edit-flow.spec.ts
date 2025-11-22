@@ -10,15 +10,15 @@
  * - Saving changes
  */
 
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../fixtures';
 
 test.describe('F058: Podcast Edit Flow', () => {
   test.beforeEach(async ({ page }) => {
     // Login (assuming authentication is already set up)
     await page.goto('/login');
-    await page.fill('input[name="email"]', 'test@example.com');
-    await page.fill('input[name="password"]', 'password123');
-    await page.click('button[type="submit"]');
+    await page.getByTestId('email-input').fill('test@example.com');
+    await page.getByTestId('password-input').fill('password123');
+    await page.getByTestId('login-button').click();
 
     // Wait for dashboard
     await expect(page).toHaveURL(/dashboard/);

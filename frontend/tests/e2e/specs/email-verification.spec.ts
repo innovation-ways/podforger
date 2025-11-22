@@ -7,9 +7,9 @@ test.describe("Email Verification Flow", () => {
 
     // Login as unverified user (adjust credentials as needed)
     await page.goto("/login");
-    await page.getByLabel("Email").fill("unverified@example.com");
-    await page.getByLabel("Password").fill("password123");
-    await page.getByRole("button", { name: /Log In/i }).click();
+    await page.getByTestId('email-input').fill("unverified@example.com");
+    await page.getByTestId('password-input').fill("password123");
+    await page.getByTestId('login-button').click();
 
     // Wait for redirect to dashboard
     await expect(page).toHaveURL(/\/dashboard/, { timeout: 10000 });
@@ -28,9 +28,9 @@ test.describe("Email Verification Flow", () => {
   test("should allow dismissing verification banner", async ({ page }) => {
     // Login as unverified user
     await page.goto("/login");
-    await page.getByLabel("Email").fill("unverified@example.com");
-    await page.getByLabel("Password").fill("password123");
-    await page.getByRole("button", { name: /Log In/i }).click();
+    await page.getByTestId('email-input').fill("unverified@example.com");
+    await page.getByTestId('password-input').fill("password123");
+    await page.getByTestId('login-button').click();
 
     await expect(page).toHaveURL(/\/dashboard/, { timeout: 10000 });
 
@@ -53,9 +53,9 @@ test.describe("Email Verification Flow", () => {
   }) => {
     // Login as unverified user
     await page.goto("/login");
-    await page.getByLabel("Email").fill("unverified@example.com");
-    await page.getByLabel("Password").fill("password123");
-    await page.getByRole("button", { name: /Log In/i }).click();
+    await page.getByTestId('email-input').fill("unverified@example.com");
+    await page.getByTestId('password-input').fill("password123");
+    await page.getByTestId('login-button').click();
 
     await expect(page).toHaveURL(/\/dashboard/, { timeout: 10000 });
 
@@ -78,9 +78,9 @@ test.describe("Email Verification Flow", () => {
   }) => {
     // Login as verified user
     await page.goto("/login");
-    await page.getByLabel("Email").fill("test@example.com");
-    await page.getByLabel("Password").fill("password123");
-    await page.getByRole("button", { name: /Log In/i }).click();
+    await page.getByTestId('email-input').fill("test@example.com");
+    await page.getByTestId('password-input').fill("password123");
+    await page.getByTestId('login-button').click();
 
     await expect(page).toHaveURL(/\/dashboard/, { timeout: 10000 });
 
@@ -95,9 +95,9 @@ test.describe("Email Verification Flow", () => {
   }) => {
     // Login as unverified user
     await page.goto("/login");
-    await page.getByLabel("Email").fill("unverified@example.com");
-    await page.getByLabel("Password").fill("password123");
-    await page.getByRole("button", { name: /Log In/i }).click();
+    await page.getByTestId('email-input').fill("unverified@example.com");
+    await page.getByTestId('password-input').fill("password123");
+    await page.getByTestId('login-button').click();
 
     await expect(page).toHaveURL(/\/dashboard/, { timeout: 10000 });
 
@@ -124,9 +124,9 @@ test.describe("Email Change Flow", () => {
   test.beforeEach(async ({ page }) => {
     // Login first
     await page.goto("/login");
-    await page.getByLabel("Email").fill("test@example.com");
-    await page.getByLabel("Password").fill("password123");
-    await page.getByRole("button", { name: /Log In/i }).click();
+    await page.getByTestId('email-input').fill("test@example.com");
+    await page.getByTestId('password-input').fill("password123");
+    await page.getByTestId('login-button').click();
 
     await expect(page).toHaveURL(/\/dashboard/, { timeout: 10000 });
 
