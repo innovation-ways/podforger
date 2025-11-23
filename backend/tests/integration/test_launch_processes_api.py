@@ -36,9 +36,9 @@ class TestLaunchProcessesAPI:
         data = response.json()
         assert isinstance(data, list)
         assert len(data) > 0
-        assert data[0]["rss_id"] == sample_rss_source.rss_id
-        assert data[0]["rss_name"] == sample_rss_source.rss_name
-        assert data[0]["is_active"] is True
+        assert data[0]["rssId"] == sample_rss_source.rss_id
+        assert data[0]["rssName"] == sample_rss_source.rss_name
+        assert data[0]["isActive"] is True
 
     @pytest.mark.asyncio
     async def test_list_active_podcasts(
@@ -58,9 +58,9 @@ class TestLaunchProcessesAPI:
         data = response.json()
         assert isinstance(data, list)
         assert len(data) > 0
-        assert data[0]["podcast_id"] == sample_podcast.podcast_id
+        assert data[0]["podcastId"] == sample_podcast.podcast_id
         assert data[0]["title"] == sample_podcast.title
-        assert data[0]["is_active"] is True
+        assert data[0]["isActive"] is True
 
     @pytest.mark.asyncio
     async def test_launch_rss_fetch_selected_sources(
@@ -80,13 +80,13 @@ class TestLaunchProcessesAPI:
         assert response.status_code == 202
         data = response.json()
         assert "message" in data
-        assert "task_ids" in data
-        assert len(data["task_ids"]) == 1
-        assert data["source_count"] == 1
+        assert "taskIds" in data
+        assert len(data["taskIds"]) == 1
+        assert data["sourceCount"] == 1
 
         # Verify task was queued
         result = await session.execute(
-            select(TaskQueue).where(TaskQueue.task_id == data["task_ids"][0])
+            select(TaskQueue).where(TaskQueue.task_id == data["taskIds"][0])
         )
         task = result.scalar_one()
         assert task.task_type == "rss_fetch_single"
@@ -112,8 +112,8 @@ class TestLaunchProcessesAPI:
         data = response.json()
         assert "message" in data
         assert "all" in data["message"].lower()
-        assert len(data["task_ids"]) > 0
-        assert data["source_count"] > 0
+        assert len(data["taskIds"]) > 0
+        assert data["sourceCount"] > 0
 
     @pytest.mark.asyncio
     async def test_launch_rss_fetch_no_sources_found(
@@ -130,7 +130,9 @@ class TestLaunchProcessesAPI:
         )
 
         assert response.status_code == 404
-        assert "not found" in response.json()["detail"].lower()
+        detail = response.json()["detail"].lower()
+        # API returns "No RSS sources found with the specified IDs"
+        assert "not found" in detail or "no rss sources" in detail
 
     @pytest.mark.asyncio
     async def test_launch_classification(
@@ -150,12 +152,12 @@ class TestLaunchProcessesAPI:
         assert response.status_code == 202
         data = response.json()
         assert "message" in data
-        assert data["podcast_id"] == sample_podcast.podcast_id
-        assert "task_id" in data
+        assert data["podcastId"] == sample_podcast.podcast_id
+        assert "taskId" in data
 
         # Verify task was queued
         result = await session.execute(
-            select(TaskQueue).where(TaskQueue.task_id == data["task_id"])
+            select(TaskQueue).where(TaskQueue.task_id == data["taskId"])
         )
         task = result.scalar_one()
         assert task.task_type == "classify_batch"
@@ -221,13 +223,13 @@ class TestLaunchProcessesAPI:
         assert response.status_code == 202
         data = response.json()
         assert "message" in data
-        assert data["podcast_id"] == sample_podcast.podcast_id
+        assert data["podcastId"] == sample_podcast.podcast_id
         assert data["date"] == episode_date
-        assert "task_id" in data
+        assert "taskId" in data
 
         # Verify task was queued
         result = await session.execute(
-            select(TaskQueue).where(TaskQueue.task_id == data["task_id"])
+            select(TaskQueue).where(TaskQueue.task_id == data["taskId"])
         )
         task = result.scalar_one()
         assert task.task_type == "episode_full_generation"
@@ -280,7 +282,7 @@ class TestLaunchProcessesAPI:
         self,
         async_client: AsyncClient,
         session: AsyncSession,
-        user_headers: dict,
+        auth_headers: dict,
     ):
         """Test that launch process endpoints require admin role."""
         endpoints = [
@@ -301,10 +303,10 @@ class TestLaunchProcessesAPI:
 
         for endpoint, method, json_data in endpoints:
             if method == "GET":
-                response = await async_client.get(endpoint, headers=user_headers)
+                response = await async_client.get(endpoint, headers=auth_headers)
             else:
                 response = await async_client.post(
-                    endpoint, headers=user_headers, json=json_data
+                    endpoint, headers=auth_headers, json=json_data
                 )
 
             assert response.status_code == 403, f"Expected 403 for {endpoint}"

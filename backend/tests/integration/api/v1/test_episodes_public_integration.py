@@ -125,6 +125,8 @@ class TestPublicEpisodesIntegration:
         await session.commit()
 
         # Create 3 completed public episodes
+        # Episode 3 should be newest (Nov 20), Episode 1 oldest (Nov 18)
+        # so that DESC ordering returns Episode 3 first
         for i in range(1, 4):
             episode = Episode(
                 podcast_id=podcast.podcast_id,
@@ -137,7 +139,7 @@ class TestPublicEpisodesIntegration:
                 published_at=datetime.utcnow(),
                 audio_file_path=f"https://storage.podforger.com/{i}.mp3",
                 audio_duration_seconds=1800,
-                published_date=datetime(2025, 11, 20 - i, 10, 0, 0)
+                published_date=datetime(2025, 11, 17 + i, 10, 0, 0)  # i=1→Nov 18, i=2→Nov 19, i=3→Nov 20
             )
             session.add(episode)
 

@@ -4,6 +4,7 @@ Unit tests for ConfigService (DD-F004 Phase 2).
 Tests configuration storage, retrieval, and type conversion.
 """
 import pytest
+import pytest_asyncio
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.services.config_service import (
@@ -15,46 +16,49 @@ from app.services.config_service import (
 from app.models.podforger_config import PodforgerConfig
 
 
+# Module-level fixtures for all test classes
+@pytest_asyncio.fixture
+async def service(db_session: AsyncSession):
+    """Create service instance with db session"""
+    return ConfigService(db_session)
+
+
+@pytest_asyncio.fixture
+async def seed_config(db_session: AsyncSession):
+    """Seed test configuration values"""
+    configs = [
+        PodforgerConfig(
+            module="global",
+            config_key="test_integer",
+            config_value="42",
+            value_type="integer"
+        ),
+        PodforgerConfig(
+            module="global",
+            config_key="test_string",
+            config_value="hello",
+            value_type="string"
+        ),
+        PodforgerConfig(
+            module="global",
+            config_key="test_boolean",
+            config_value="true",
+            value_type="boolean"
+        ),
+        PodforgerConfig(
+            module="global",
+            config_key="test_json",
+            config_value='["item1", "item2"]',
+            value_type="json"
+        ),
+    ]
+    for config in configs:
+        db_session.add(config)
+    await db_session.commit()
+
+
 class TestConfigService:
     """Test suite for ConfigService"""
-
-    @pytest.fixture
-    async def service(self, db_session: AsyncSession):
-        """Create service instance with db session"""
-        return ConfigService(db_session)
-
-    @pytest.fixture
-    async def seed_config(self, db_session: AsyncSession):
-        """Seed test configuration values"""
-        configs = [
-            PodforgerConfig(
-                module="global",
-                config_key="test_integer",
-                config_value="42",
-                value_type="integer"
-            ),
-            PodforgerConfig(
-                module="global",
-                config_key="test_string",
-                config_value="hello",
-                value_type="string"
-            ),
-            PodforgerConfig(
-                module="global",
-                config_key="test_boolean",
-                config_value="true",
-                value_type="boolean"
-            ),
-            PodforgerConfig(
-                module="global",
-                config_key="test_json",
-                config_value='["item1", "item2"]',
-                value_type="json"
-            ),
-        ]
-        for config in configs:
-            db_session.add(config)
-        await db_session.commit()
 
     @pytest.mark.asyncio
     async def test_get_config_value_integer(self, service, seed_config):

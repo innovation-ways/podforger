@@ -210,12 +210,16 @@ def validate_integration_database(setup_test_db):
 
 
 @pytest.fixture(scope="session", autouse=True)
-def seed_prompt_templates_once():
+def seed_prompt_templates_once(validate_integration_database):
     """
     Seed prompt templates once per test session.
 
     autouse=True for integration tests since they all need prompts.
     Session-scoped so it only runs once, and cleanup skips this table.
+
+    CRITICAL: Depends on validate_integration_database to ensure:
+    1. Database is connected and migrations are applied
+    2. prompt_templates table exists before we try to seed
 
     Uses asyncio.new_event_loop() to avoid scope mismatch with function-scoped event loops.
     """
@@ -272,7 +276,7 @@ def shared_cleanup_engine():
 
 
 @pytest.fixture(scope="function", autouse=True)
-def cleanup_integration_test_data(shared_cleanup_engine):
+def cleanup_integration_test_data(request, shared_cleanup_engine):
     """
     Clean up test data BEFORE each test to ensure clean state.
 
@@ -280,8 +284,30 @@ def cleanup_integration_test_data(shared_cleanup_engine):
     Clears all data except alembic_version and prompt_templates.
 
     Uses shared_cleanup_engine to avoid creating new engine per test.
+
+    SKIP CLEANUP for tests marked with @pytest.mark.no_db_cleanup or
+    tests that only use mocks (detected by checking if test uses 'session' fixture).
     """
     from sqlalchemy import text
+
+    # Skip cleanup for tests marked with no_db_cleanup
+    if request.node.get_closest_marker("no_db_cleanup"):
+        yield
+        return
+
+    # Check if this test actually uses the database session fixture
+    # If test only uses mock fixtures, skip cleanup to improve isolation
+    fixture_names = getattr(request, 'fixturenames', [])
+    uses_db = 'session' in fixture_names or 'db_session' in fixture_names or 'async_client' in fixture_names or 'client' in fixture_names
+
+    # Also check if test file is a mock-only test (uses local mock fixtures)
+    test_module = request.node.module.__name__ if hasattr(request.node, 'module') else ""
+    is_mock_test = any(marker.name == "mock_only" for marker in request.node.iter_markers())
+
+    if not uses_db and not is_mock_test:
+        # Test doesn't use database, skip cleanup
+        yield
+        return
 
     # Use shared engine instead of creating new one
     try:

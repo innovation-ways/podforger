@@ -58,6 +58,8 @@ class TestAudioConcatenationService:
         storage.download_audio = AsyncMock(return_value=create_wav_file())
         storage.upload_audio = AsyncMock(return_value="s3://bucket/episode.wav")
         storage.generate_public_url = Mock(return_value="https://cdn.example.com/episode.wav")
+        storage.get_audio_duration = AsyncMock(return_value=75.0)  # Mock duration
+        storage.file_exists = Mock(return_value=False)  # Sync method
         return storage
 
     @pytest.fixture
@@ -70,7 +72,8 @@ class TestAudioConcatenationService:
                 segment_order=1,
                 audio_file_path="s3://bucket/segment1.wav",
                 processed_audio_file_path=None,
-                audio_duration_seconds=10
+                audio_duration_seconds=10,
+                status="completed"
             ),
             Mock(
                 segment_id=2,
@@ -78,7 +81,8 @@ class TestAudioConcatenationService:
                 segment_order=2,
                 audio_file_path="s3://bucket/segment2.wav",
                 processed_audio_file_path=None,
-                audio_duration_seconds=60
+                audio_duration_seconds=60,
+                status="completed"
             ),
             Mock(
                 segment_id=3,
@@ -86,7 +90,8 @@ class TestAudioConcatenationService:
                 segment_order=3,
                 audio_file_path="s3://bucket/segment3.wav",
                 processed_audio_file_path=None,
-                audio_duration_seconds=5
+                audio_duration_seconds=5,
+                status="completed"
             )
         ]
         return segments
@@ -101,7 +106,7 @@ class TestAudioConcatenationService:
                 returncode=0
             )
             service = AudioConcatenationService(
-                session=mock_db,
+                db_session=mock_db,
                 storage_service=mock_storage
             )
             return service
@@ -140,7 +145,8 @@ class TestAudioConcatenationService:
         with patch("subprocess.run") as mock_run:
             mock_run.return_value = Mock(returncode=0)
             with patch("pathlib.Path.read_bytes", return_value=create_wav_file()), \
-                 patch("shutil.rmtree"):
+                 patch("shutil.rmtree"), \
+                 patch("app.services.audio_concatenation_service.ensure_directory_exists"):
 
                 result = await service.concatenate_episode(episode_id=1)
 
@@ -160,7 +166,8 @@ class TestAudioConcatenationService:
                 segment_order=1,
                 audio_file_path="s3://bucket/single.wav",
                 processed_audio_file_path=None,
-                audio_duration_seconds=30
+                audio_duration_seconds=30,
+                status="completed"
             )
         ]
 
@@ -194,7 +201,8 @@ class TestAudioConcatenationService:
         with patch("subprocess.run") as mock_run:
             mock_run.return_value = Mock(returncode=0)
             with patch("pathlib.Path.read_bytes", return_value=create_wav_file()), \
-                 patch("shutil.rmtree"):
+                 patch("shutil.rmtree"), \
+                 patch("app.services.audio_concatenation_service.ensure_directory_exists"):
 
                 result = await service.concatenate_episode(episode_id=1)
 
@@ -332,7 +340,8 @@ class TestAudioConcatenationService:
         with patch("subprocess.run") as mock_run:
             mock_run.return_value = Mock(returncode=0)
             with patch("pathlib.Path.read_bytes", return_value=create_wav_file()), \
-                 patch("shutil.rmtree"):
+                 patch("shutil.rmtree"), \
+                 patch("app.services.audio_concatenation_service.ensure_directory_exists"):
 
                 await service.concatenate_episode(episode_id=1)
 
@@ -350,7 +359,7 @@ class TestAudioConcatenationService:
             )
             # Create service with custom crossfade duration
             service = AudioConcatenationService(
-                session=mock_db,
+                db_session=mock_db,
                 crossfade_ms=1000,  # 1 second crossfade
                 storage_service=mock_storage
             )
@@ -385,7 +394,8 @@ class TestAudioConcatenationService:
         with patch("subprocess.run") as mock_run:
             mock_run.return_value = Mock(returncode=0)
             with patch("pathlib.Path.read_bytes", return_value=create_wav_file()), \
-                 patch("shutil.rmtree"):
+                 patch("shutil.rmtree"), \
+                 patch("app.services.audio_concatenation_service.ensure_directory_exists"):
 
                 await service.concatenate_episode(episode_id=1)
 
@@ -402,7 +412,8 @@ class TestAudioConcatenationService:
                 segment_order=1,
                 audio_file_path="s3://bucket/segment1.wav",
                 processed_audio_file_path="s3://bucket/segment1_processed.wav",
-                audio_duration_seconds=10
+                audio_duration_seconds=10,
+                status="completed"
             ),
             Mock(
                 segment_id=2,
@@ -410,7 +421,8 @@ class TestAudioConcatenationService:
                 segment_order=2,
                 audio_file_path="s3://bucket/segment2.wav",
                 processed_audio_file_path="s3://bucket/segment2_processed.wav",
-                audio_duration_seconds=5
+                audio_duration_seconds=5,
+                status="completed"
             )
         ]
 
@@ -444,7 +456,8 @@ class TestAudioConcatenationService:
         with patch("subprocess.run") as mock_run:
             mock_run.return_value = Mock(returncode=0)
             with patch("pathlib.Path.read_bytes", return_value=create_wav_file()), \
-                 patch("shutil.rmtree"):
+                 patch("shutil.rmtree"), \
+                 patch("app.services.audio_concatenation_service.ensure_directory_exists"):
 
                 await service.concatenate_episode(episode_id=1)
 
@@ -460,7 +473,7 @@ class TestAudioConcatenationService:
 
             with pytest.raises(RuntimeError, match="FFmpeg not installed"):
                 AudioConcatenationService(
-                    session=mock_db,
+                    db_session=mock_db,
                     storage_service=mock_storage
                 )
 
@@ -500,7 +513,8 @@ class TestAudioConcatenationService:
                 cmd=["ffmpeg"],
                 stderr="Error: Invalid input"
             )
-            with patch("shutil.rmtree"):
+            with patch("shutil.rmtree"), \
+                 patch("app.services.audio_concatenation_service.ensure_directory_exists"):
 
                 with pytest.raises(ConcatenationError, match="Concatenation failed"):
                     await service.concatenate_episode(episode_id=1)

@@ -142,6 +142,202 @@ async def list_episodes(
     return EpisodeListResponse(**result)
 
 
+# F026: Public Library Browsing Page
+# NOTE: This endpoint MUST be defined BEFORE the /{episode_id} route
+# to prevent FastAPI from interpreting "/public" as an episode_id parameter
+
+@router.get(
+    "/public",
+    response_model=PublicEpisodeListResponse,
+    status_code=http_status.HTTP_200_OK,
+    summary="List public episodes",
+    description="Get paginated list of public episodes with filtering by content area. Accessible to all registered users.",
+)
+async def list_public_episodes(
+    content_area: Optional[str] = Query(
+        None,
+        description="Filter by content area slug (e.g., 'technology')"
+    ),
+    page: int = Query(1, ge=1, description="Page number (1-based)"),
+    per_page: int = Query(20, ge=1, le=50, description="Episodes per page (max 50)"),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> PublicEpisodeListResponse:
+    """
+    List public episodes with optional content area filtering.
+
+    Accessible to all registered users (Free, Pro, Creator tiers).
+    Returns episodes sorted by published_date DESC (most recent first).
+
+    Args:
+        content_area: Optional content area slug to filter by
+        page: Page number for pagination (1-based)
+        per_page: Number of episodes per page (1-50)
+        db: Database session
+        current_user: Authenticated user
+
+    Returns:
+        PublicEpisodeListResponse with paginated episodes
+
+    Raises:
+        HTTPException 401: Not authenticated
+        HTTPException 400: Invalid pagination parameters
+        HTTPException 404: Content area not found
+    """
+    logger.info(
+        "list_public_episodes_request",
+        user_id=current_user.user_id,
+        page=page,
+        per_page=per_page,
+        content_area=content_area
+    )
+
+    # Step 1: Build base query with joins
+    query = (
+        select(Episode)
+        .where(
+            and_(
+                Episode.status == 'completed',
+                Episode.is_active == True,
+                Episode.is_public == True,
+            )
+        )
+        .join(Episode.podcast)
+        .where(Podcast.is_active == True)
+        .options(
+            # Eager load podcast with content areas using consistent strategy
+            # Using selectinload for both podcast and content_areas to avoid conflict
+            selectinload(Episode.podcast)
+            .selectinload(Podcast.content_areas)
+        )
+    )
+
+    # Step 2: Apply content area filter if specified
+    if content_area:
+        # Verify content area exists
+        content_area_result = await db.execute(
+            select(ContentArea).where(ContentArea.slug == content_area)
+        )
+        content_area_obj = content_area_result.scalar_one_or_none()
+
+        if not content_area_obj:
+            logger.warning("content_area_not_found", slug=content_area)
+            raise HTTPException(
+                status_code=http_status.HTTP_404_NOT_FOUND,
+                detail=f"Content area '{content_area}' not found"
+            )
+
+        # Add content area filter via junction table
+        query = query.join(
+            PodcastContentArea,
+            PodcastContentArea.podcast_id == Podcast.podcast_id
+        ).join(
+            ContentArea,
+            ContentArea.content_area_id == PodcastContentArea.content_area_id
+        ).where(
+            ContentArea.slug == content_area
+        )
+
+    # Step 3: Get total count for pagination
+    count_query = select(sql_func.count()).select_from(
+        query.distinct().subquery()
+    )
+    count_result = await db.execute(count_query)
+    total = count_result.scalar() or 0
+
+    # Step 4: Apply sorting and pagination
+    query = query.order_by(Episode.published_date.desc())
+    query = query.offset((page - 1) * per_page).limit(per_page)
+
+    # Step 5: Execute query
+    result = await db.execute(query)
+    episodes = result.unique().scalars().all()
+
+    # Step 5b: Fetch users for all podcasts (Podcast model has no user relationship)
+    user_ids = list(set(ep.podcast.user_id for ep in episodes))
+    users_dict: dict[int, User] = {}
+    if user_ids:
+        users_result = await db.execute(
+            select(User).where(User.id.in_(user_ids))
+        )
+        users_dict = {u.id: u for u in users_result.scalars().all()}
+
+    # Step 6: Build response items
+    items = []
+    for episode in episodes:
+        # Convert cover image to Base64 data URL
+        cover_image_url = None
+        if episode.podcast.cover_image:
+            content_type = episode.podcast.cover_image_content_type or 'image/jpeg'
+            encoded = base64.b64encode(episode.podcast.cover_image).decode('utf-8')
+            cover_image_url = f"data:{content_type};base64,{encoded}"
+
+        # Build content areas list
+        content_areas_list = [
+            ContentAreaItem(
+                content_area_id=ca.content_area_id,
+                name=ca.name,
+                slug=ca.slug
+            )
+            for ca in episode.podcast.content_areas
+        ]
+
+        # Get user from cached dict
+        user = users_dict.get(episode.podcast.user_id)
+        creator_info = CreatorInfo(
+            user_id=user.id if user else episode.podcast.user_id,
+            first_name=user.first_name if user else "Unknown",
+            last_name=user.last_name if user else "Creator",
+            full_name=f"{user.first_name} {user.last_name}" if user else "Unknown Creator"
+        )
+
+        # Build episode item
+        items.append(PublicEpisodeItem(
+            episode_id=episode.episode_id,
+            podcast_id=episode.podcast_id,
+            episode_number=episode.episode_number,
+            title=episode.title,
+            description=episode.description,
+            status=episode.status,
+            audio_file_path=episode.audio_file_path,
+            audio_duration_seconds=episode.audio_duration_seconds,
+            published_date=episode.published_date,
+
+            podcast=PodcastInfo(
+                podcast_id=episode.podcast.podcast_id,
+                title=episode.podcast.title,
+                cover_image_url=cover_image_url,
+                content_areas=content_areas_list
+            ),
+
+            creator=creator_info
+        ))
+
+    # Step 7: Calculate pagination metadata
+    pages = (total + per_page - 1) // per_page if total > 0 else 0  # Ceiling division
+    has_next = page < pages
+    has_prev = page > 1
+
+    logger.info(
+        "list_public_episodes_response",
+        total=total,
+        page=page,
+        per_page=per_page,
+        pages=pages,
+        items_count=len(items)
+    )
+
+    return PublicEpisodeListResponse(
+        items=items,
+        total=total,
+        page=page,
+        per_page=per_page,
+        pages=pages,
+        has_next=has_next,
+        has_prev=has_prev
+    )
+
+
 @router.get(
     "/{episode_id}",
     response_model=EpisodeDetailResponse,
@@ -804,189 +1000,6 @@ async def stream_segment_audio(
     audio_service = AudioStreamingService(base_path=settings.LOCAL_STORAGE_PATH if hasattr(settings, 'LOCAL_STORAGE_PATH') else "/output")
 
     return await audio_service.stream_audio_file(segment.audio_file_path)
-
-
-# F026: Public Library Browsing Page
-
-@router.get(
-    "/public",
-    response_model=PublicEpisodeListResponse,
-    status_code=http_status.HTTP_200_OK,
-    summary="List public episodes",
-    description="Get paginated list of public episodes with filtering by content area. Accessible to all registered users.",
-)
-async def list_public_episodes(
-    content_area: Optional[str] = Query(
-        None,
-        description="Filter by content area slug (e.g., 'technology')"
-    ),
-    page: int = Query(1, ge=1, description="Page number (1-based)"),
-    per_page: int = Query(20, ge=1, le=50, description="Episodes per page (max 50)"),
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-) -> PublicEpisodeListResponse:
-    """
-    List public episodes with optional content area filtering.
-
-    Accessible to all registered users (Free, Pro, Creator tiers).
-    Returns episodes sorted by published_date DESC (most recent first).
-
-    Args:
-        content_area: Optional content area slug to filter by
-        page: Page number for pagination (1-based)
-        per_page: Number of episodes per page (1-50)
-        db: Database session
-        current_user: Authenticated user
-
-    Returns:
-        PublicEpisodeListResponse with paginated episodes
-
-    Raises:
-        HTTPException 401: Not authenticated
-        HTTPException 400: Invalid pagination parameters
-        HTTPException 404: Content area not found
-    """
-    logger.info(
-        "list_public_episodes_request",
-        user_id=current_user.user_id,
-        page=page,
-        per_page=per_page,
-        content_area=content_area
-    )
-
-    # Step 1: Build base query with joins
-    query = (
-        select(Episode)
-        .where(
-            and_(
-                Episode.status == 'completed',
-                Episode.is_active == True,
-                Episode.is_public == True,
-            )
-        )
-        .join(Episode.podcast)
-        .where(Podcast.is_active == True)
-        .options(
-            # Eager load podcast with user and content areas
-            joinedload(Episode.podcast)
-            .joinedload(Podcast.user),
-
-            selectinload(Episode.podcast)
-            .selectinload(Podcast.content_areas)
-        )
-    )
-
-    # Step 2: Apply content area filter if specified
-    if content_area:
-        # Verify content area exists
-        content_area_result = await db.execute(
-            select(ContentArea).where(ContentArea.slug == content_area)
-        )
-        content_area_obj = content_area_result.scalar_one_or_none()
-
-        if not content_area_obj:
-            logger.warning("content_area_not_found", slug=content_area)
-            raise HTTPException(
-                status_code=http_status.HTTP_404_NOT_FOUND,
-                detail=f"Content area '{content_area}' not found"
-            )
-
-        # Add content area filter via junction table
-        query = query.join(
-            PodcastContentArea,
-            PodcastContentArea.podcast_id == Podcast.podcast_id
-        ).join(
-            ContentArea,
-            ContentArea.content_area_id == PodcastContentArea.content_area_id
-        ).where(
-            ContentArea.slug == content_area
-        )
-
-    # Step 3: Get total count for pagination
-    count_query = select(sql_func.count()).select_from(
-        query.distinct().subquery()
-    )
-    count_result = await db.execute(count_query)
-    total = count_result.scalar() or 0
-
-    # Step 4: Apply sorting and pagination
-    query = query.order_by(Episode.published_date.desc())
-    query = query.offset((page - 1) * per_page).limit(per_page)
-
-    # Step 5: Execute query
-    result = await db.execute(query)
-    episodes = result.unique().scalars().all()
-
-    # Step 6: Build response items
-    items = []
-    for episode in episodes:
-        # Convert cover image to Base64 data URL
-        cover_image_url = None
-        if episode.podcast.cover_image:
-            content_type = episode.podcast.cover_image_content_type or 'image/jpeg'
-            encoded = base64.b64encode(episode.podcast.cover_image).decode('utf-8')
-            cover_image_url = f"data:{content_type};base64,{encoded}"
-
-        # Build content areas list
-        content_areas_list = [
-            ContentAreaItem(
-                content_area_id=ca.content_area_id,
-                name=ca.name,
-                slug=ca.slug
-            )
-            for ca in episode.podcast.content_areas
-        ]
-
-        # Build episode item
-        items.append(PublicEpisodeItem(
-            episode_id=episode.episode_id,
-            podcast_id=episode.podcast_id,
-            episode_number=episode.episode_number,
-            title=episode.title,
-            description=episode.description,
-            status=episode.status,
-            audio_file_path=episode.audio_file_path,
-            audio_duration_seconds=episode.audio_duration_seconds,
-            published_date=episode.published_date,
-
-            podcast=PodcastInfo(
-                podcast_id=episode.podcast.podcast_id,
-                title=episode.podcast.title,
-                cover_image_url=cover_image_url,
-                content_areas=content_areas_list
-            ),
-
-            creator=CreatorInfo(
-                user_id=episode.podcast.user.user_id,
-                first_name=episode.podcast.user.first_name,
-                last_name=episode.podcast.user.last_name,
-                full_name=f"{episode.podcast.user.first_name} {episode.podcast.user.last_name}"
-            )
-        ))
-
-    # Step 7: Calculate pagination metadata
-    pages = (total + per_page - 1) // per_page if total > 0 else 0  # Ceiling division
-    has_next = page < pages
-    has_prev = page > 1
-
-    logger.info(
-        "list_public_episodes_response",
-        total=total,
-        page=page,
-        per_page=per_page,
-        pages=pages,
-        items_count=len(items)
-    )
-
-    return PublicEpisodeListResponse(
-        items=items,
-        total=total,
-        page=page,
-        per_page=per_page,
-        pages=pages,
-        has_next=has_next,
-        has_prev=has_prev
-    )
 
 
 # F025: Public/Private Episode Publishing Control

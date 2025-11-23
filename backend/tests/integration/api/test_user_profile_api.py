@@ -348,7 +348,7 @@ class TestAvatarOperations:
         assert response.status_code == 200
         data = response.json()
         assert data["success"] is True
-        assert data["hasAvatar"] is True
+        assert data["has_avatar"] is True
         assert "avatar_updated_date" in data
 
     @pytest.mark.asyncio
@@ -432,8 +432,8 @@ class TestAvatarOperations:
 
         assert response.status_code == 200
         data = response.json()
-        assert data["hasAvatar"] is True
-        assert data["avatarUrl"] == "/api/v1/users/me/avatar"
+        assert data["has_avatar"] is True
+        assert data["avatar_url"] == "/api/v1/users/me/avatar"
         assert "avatar_updated_date" in data
 
     @pytest.mark.asyncio
@@ -448,8 +448,8 @@ class TestAvatarOperations:
 
         assert response.status_code == 200
         data = response.json()
-        assert data["hasAvatar"] is False
-        assert data["avatarUrl"] is None
+        assert data["has_avatar"] is False
+        assert data["avatar_url"] is None
 
     @pytest.mark.asyncio
     async def test_delete_avatar_success(
@@ -549,7 +549,7 @@ class TestAvatarOperations:
             files={"file": ("avatar1.jpg", img1_bytes, "image/jpeg")}
         )
         assert response1.status_code == 200
-        first_upload_date = response1.json()["avatarUpdatedDate"]
+        first_upload_date = response1.json()["avatar_updated_date"]
 
         # Upload second avatar
         img2 = Image.new("RGB", (100, 100), color="blue")
@@ -563,7 +563,7 @@ class TestAvatarOperations:
             files={"file": ("avatar2.jpg", img2_bytes, "image/jpeg")}
         )
         assert response2.status_code == 200
-        second_upload_date = response2.json()["avatarUpdatedDate"]
+        second_upload_date = response2.json()["avatar_updated_date"]
 
         # Verify the avatar was replaced (updated date should be different)
         assert second_upload_date != first_upload_date

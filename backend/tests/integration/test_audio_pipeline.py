@@ -49,7 +49,7 @@ class TestAudioPipeline:
         segment = Mock(
             segment_id=1,
             episode_id=1,
-            script_text="CASTER_1: Hello everyone!",
+            script_text="Speaker 1: Hello everyone!",
             participating_casters=[1],
             status="pending",
             audio_file_path=None,
@@ -130,7 +130,7 @@ class TestAudioPipeline:
                 episode_id=1,
                 segment_type=seg_type,
                 segment_order=i,
-                script_text=f"CASTER_1: Segment {i}",
+                script_text=f"Speaker 1: Segment {i}",
                 participating_casters=[1],
                 status="pending",
                 audio_file_path=None,
@@ -245,7 +245,7 @@ class TestAudioPipeline:
         multi_speaker_segment = Mock(
             segment_id=1,
             episode_id=1,
-            script_text="CASTER_1: Hello!\\nCAST ER_2: Hi there!",
+            script_text="Speaker 1: Hello!\\nSpeaker 2: Hi there!",
             participating_casters=[1, 2],
             status="pending",
             audio_file_path=None,

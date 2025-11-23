@@ -112,7 +112,7 @@ class TestScriptGenerationService:
 
         assert segment.segment_type == SegmentType.NEWS
         assert segment.script_text is not None
-        assert "CASTER_" in segment.script_text  # Multi-speaker format
+        assert "Speaker " in segment.script_text  # Multi-speaker format
         assert len(segment.participating_casters) >= 2
         assert segment.status == "completed"
 
@@ -252,7 +252,7 @@ class TestScriptGenerationService:
         🔴 RED: Test that dialogue includes proper speaker attribution
 
         Expected behavior:
-        - Speaker format: "CASTER_1: dialogue text"
+        - Speaker format: "Speaker 1: dialogue text"
         - Multiple speakers alternate
         - Each caster has multiple lines
         - Clear turn-taking structure
@@ -268,12 +268,12 @@ class TestScriptGenerationService:
         )
 
         # Check speaker format
-        assert "CASTER_" in segment.script_text
+        assert "Speaker " in segment.script_text
         assert ":" in segment.script_text
 
         # Check multiple speakers
-        caster_count = segment.script_text.count("CASTER_")
-        assert caster_count >= 4  # At least 2 speakers with 2+ lines each
+        speaker_count = segment.script_text.count("Speaker ")
+        assert speaker_count >= 4  # At least 2 speakers with 2+ lines each
 
     @pytest.mark.asyncio
     async def test_script_validates_for_tts(
@@ -322,7 +322,7 @@ class TestScriptGenerationService:
 
         with patch.object(service, "_call_llm_for_script") as mock_llm:
             mock_llm.return_value = {
-                "script": "CASTER_1: Hello everyone!",
+                "script": "Speaker 1: Hello everyone!",
                 "usage": {"prompt_tokens": 500, "completion_tokens": 200},
                 "llm_config_id": 1,
                 "cost": 0.015,
@@ -525,7 +525,7 @@ class TestScriptGenerationService:
         Expected behavior:
         - Works with only one caster
         - No dialogue format, just narration
-        - CASTER_1 is the only speaker
+        - Speaker 1 is the only speaker
         """
         service = ScriptGenerationService(db_session)
         factory = TestDataFactory()
@@ -548,4 +548,4 @@ class TestScriptGenerationService:
 
         assert len(segment.participating_casters) == 1
         assert segment.script_text is not None
-        assert segment.script_text.count("CASTER_") >= 1
+        assert segment.script_text.count("Speaker ") >= 1

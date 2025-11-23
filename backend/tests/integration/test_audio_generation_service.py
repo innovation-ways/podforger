@@ -47,7 +47,7 @@ def sample_segment():
     segment = Mock(spec=EpisodeSegment)
     segment.segment_id = 1
     segment.episode_id = 100
-    segment.script_text = "CASTER_1: Hello everyone!"
+    segment.script_text = "Speaker 1: Hello everyone!"
     segment.participating_casters = [1]
     segment.status = "pending"
     segment.audio_file_path = None

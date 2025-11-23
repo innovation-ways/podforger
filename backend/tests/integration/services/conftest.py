@@ -2,6 +2,10 @@
 Fixtures for integration service tests.
 
 Provides mocked services and dependencies for testing service layer.
+
+NOTE: Integration tests should use the REAL database session from the parent conftest.
+The `session` and `db_session` fixtures from the parent conftest.py provide real
+database connections. Tests that need mocked sessions should use `mock_db_session`.
 """
 
 import pytest
@@ -14,15 +18,21 @@ from app.services.voice_file_service import VoiceFileService
 
 
 @pytest.fixture
-def db_session():
-    """Mock database session for service tests."""
-    session = AsyncMock()
-    session.add = Mock()
-    session.commit = AsyncMock()
-    session.refresh = AsyncMock()
-    session.execute = AsyncMock()
-    session.scalar = AsyncMock()
-    return session
+def mock_db_session():
+    """
+    Mock database session for tests that explicitly need mocked database.
+
+    IMPORTANT: Most integration tests should use the real `session` or `db_session`
+    fixtures from the parent conftest.py. Only use this when testing specific
+    behavior that requires mocking (e.g., error handling, race conditions).
+    """
+    mock_session = AsyncMock()
+    mock_session.add = Mock()
+    mock_session.commit = AsyncMock()
+    mock_session.refresh = AsyncMock()
+    mock_session.execute = AsyncMock()
+    mock_session.scalar = AsyncMock()
+    return mock_session
 
 
 @pytest.fixture
@@ -45,13 +55,17 @@ def valid_wav_file():
 
 
 @pytest.fixture
-def caster_service(db_session, voice_service):
+def mock_caster_service(mock_db_session, voice_service):
     """Create CasterService instance with mocked dependencies."""
-    return CasterService(session=db_session, voice_service=voice_service)
+    return CasterService(session=mock_db_session, voice_service=voice_service)
 
 
 @pytest.fixture
-async def service(db_session):
-    """Create ConfigService instance for config tests."""
-    from app.services.config_service import ConfigService
-    return ConfigService(db_session)
+def caster_service(mock_db_session, voice_service):
+    """
+    Create CasterService instance with mocked dependencies.
+
+    This fixture uses mocked db_session for unit-style tests that verify
+    specific service behavior without real database interaction.
+    """
+    return CasterService(session=mock_db_session, voice_service=voice_service)

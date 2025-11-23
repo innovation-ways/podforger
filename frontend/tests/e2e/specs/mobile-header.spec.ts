@@ -1,83 +1,105 @@
-import { test, expect, devices } from "@playwright/test";
+import { test, expect } from '@playwright/test';
 
-test.use({ ...devices["iPhone 12"] }); // 390x844
+/**
+ * Mobile Header Navigation E2E Tests
+ *
+ * Tests mobile-specific navigation functionality on the public header
+ */
 
-test.describe("Mobile Header Navigation", () => {
-
+test.describe('Mobile Header Navigation', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto("/");
+    // Set mobile viewport
+    await page.setViewportSize({ width: 375, height: 667 });
+    await page.goto('/');
   });
 
-  test("should display mobile hamburger menu button on small screens", async ({ page }) => {
-    const header = page.locator("header");
-
-    // Verify hamburger button visible
-    const hamburgerButton = header.getByRole("button", { name: /Toggle menu/i });
+  test('should display mobile hamburger menu button on small screens', async ({ page }) => {
+    // Find the hamburger/toggle menu button by aria-label
+    const hamburgerButton = page.getByRole('button', { name: 'Toggle menu' });
     await expect(hamburgerButton).toBeVisible();
 
-    // Verify desktop navigation links hidden
-    const desktopNav = header.locator("nav > div").nth(1);
-    await expect(desktopNav).toBeHidden();
+    // Desktop auth buttons should be hidden (they're in hidden md:flex div)
+    const desktopLoginButton = page.locator('[data-testid="header-login-button"]');
+    await expect(desktopLoginButton).toBeHidden();
   });
 
-  test("should open and close mobile menu when clicking hamburger button", async ({ page }) => {
-    const hamburgerButton = page.getByRole("button", { name: /Toggle menu/i });
+  test('should open and close mobile menu when clicking hamburger button', async ({ page }) => {
+    // Mobile menu should not be visible initially
+    const mobileMenu = page.locator('[data-testid="mobile-menu"]');
+    await expect(mobileMenu).not.toBeVisible();
 
-    // Initially mobile menu should not exist
-    await expect(page.locator('[data-testid="mobile-menu"]')).not.toBeVisible();
-
-    // Click hamburger to open menu
+    // Click hamburger to open
+    const hamburgerButton = page.getByRole('button', { name: 'Toggle menu' });
     await hamburgerButton.click();
 
-    // Verify mobile menu visible
-    const mobileMenu = page.locator('[data-testid="mobile-menu"]');
+    // Mobile menu should now be visible
     await expect(mobileMenu).toBeVisible();
 
-    // Verify navigation links in mobile menu
-    await expect(mobileMenu.getByRole("link", { name: "Features" })).toBeVisible();
-    await expect(mobileMenu.getByRole("link", { name: "Pricing" })).toBeVisible();
-    await expect(mobileMenu.getByRole("link", { name: "Demo" })).toBeVisible();
-
-    // Click hamburger again to close menu
+    // Click hamburger to close
     await hamburgerButton.click();
 
-    // Verify mobile menu hidden
+    // Mobile menu should be hidden again
     await expect(mobileMenu).not.toBeVisible();
   });
 
-  test("should close mobile menu when clicking a navigation link", async ({ page }) => {
+  test('should display auth buttons in mobile menu', async ({ page }) => {
     // Open mobile menu
-    await page.getByRole("button", { name: /Toggle menu/i }).click();
+    const hamburgerButton = page.getByRole('button', { name: 'Toggle menu' });
+    await hamburgerButton.click();
 
+    // Mobile menu should be visible
     const mobileMenu = page.locator('[data-testid="mobile-menu"]');
     await expect(mobileMenu).toBeVisible();
 
-    // Click "Features" link in mobile menu
-    await mobileMenu.getByRole("link", { name: "Features" }).click();
-
-    // Verify mobile menu closed
-    await expect(mobileMenu).not.toBeVisible();
-
-    // Verify scrolled to features section
-    const featuresSection = page.locator("#features");
-    await expect(featuresSection).toBeInViewport();
+    // Auth buttons should be visible in mobile menu
+    const mobileLoginButton = page.locator('[data-testid="mobile-login-button"]');
+    const mobileSignupButton = page.locator('[data-testid="mobile-signup-button"]');
+    await expect(mobileLoginButton).toBeVisible();
+    await expect(mobileSignupButton).toBeVisible();
   });
 
-  test("should display auth buttons in mobile menu", async ({ page }) => {
+  test('should navigate to login page from mobile menu', async ({ page }) => {
     // Open mobile menu
-    await page.getByRole("button", { name: /Toggle menu/i }).click();
-
-    const mobileMenu = page.locator('[data-testid="mobile-menu"]');
-
-    // Verify auth buttons
-    const loginButton = mobileMenu.getByRole("link", { name: "Log In" });
-    await expect(loginButton).toBeVisible();
-
-    const signupButton = mobileMenu.getByRole("link", { name: "Sign Up" });
-    await expect(signupButton).toBeVisible();
+    const hamburgerButton = page.getByRole('button', { name: 'Toggle menu' });
+    await hamburgerButton.click();
 
     // Click login button
-    await loginButton.click();
-    await expect(page).toHaveURL("/auth/login");
+    const mobileLoginButton = page.locator('[data-testid="mobile-login-button"]');
+    await mobileLoginButton.click();
+
+    // Should navigate to login page
+    await expect(page).toHaveURL('/login');
+  });
+
+  test('should navigate to register page from mobile menu', async ({ page }) => {
+    // Open mobile menu
+    const hamburgerButton = page.getByRole('button', { name: 'Toggle menu' });
+    await hamburgerButton.click();
+
+    // Click signup button
+    const mobileSignupButton = page.locator('[data-testid="mobile-signup-button"]');
+    await mobileSignupButton.click();
+
+    // Should navigate to register page
+    await expect(page).toHaveURL('/register');
+  });
+
+  test('hamburger button has correct aria-expanded state', async ({ page }) => {
+    const hamburgerButton = page.getByRole('button', { name: 'Toggle menu' });
+
+    // Initially not expanded
+    await expect(hamburgerButton).toHaveAttribute('aria-expanded', 'false');
+
+    // Click to open
+    await hamburgerButton.click();
+
+    // Should be expanded
+    await expect(hamburgerButton).toHaveAttribute('aria-expanded', 'true');
+
+    // Click to close
+    await hamburgerButton.click();
+
+    // Should not be expanded
+    await expect(hamburgerButton).toHaveAttribute('aria-expanded', 'false');
   });
 });
