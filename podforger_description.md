@@ -9,7 +9,7 @@ The main idea is to have this all be done automatically leveraging LLM for the s
 
 My idea is to have 3 main processes to start:
 
-## RSS Retrieval 
+## RSS Retrieval  
 - In this process we get the pre configured RSS sources and retrieve all of the RSS feeds. These feeds will return the feed url, title and description. We need to check the rss_feeds table and get the active feeds where we need to check the last_fetched_date and the fetch_interval_minutes so that we dont overload the server and get baned. 
 After retreiving the feeds we will need to store them in the rss_articles table. Check if the URL already exists for the rss_source_id. If it does its a duplicate (feed we have retreived before) and we should not insert the records again and skip it.
 Once we insert all of the RSS feed records in the table we will need to go to each URL and retreive the article from the website directly. As scraping is a delicate subject we will need to be careful to not get blocked from the RSS source. MAybe we will need to wait a configured number of seconds before retrieving the next URL for the same source.
