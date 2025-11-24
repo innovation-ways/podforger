@@ -26,7 +26,7 @@ export default function EnhancedPodcastsPage() {
   };
 
   return (
-    <div className="h-[calc(100vh-4rem)] flex" data-testid="enhanced-podcasts-page">
+    <div className="h-screen flex bg-background" data-testid="enhanced-podcasts-page">
       {/* Left Sidebar - Podcast List */}
       <PodcastListSidebar
         filter={filter}
@@ -35,13 +35,13 @@ export default function EnhancedPodcastsPage() {
       />
 
       {/* Main Content Area - Empty State for now */}
-      <div className="flex-1 flex items-center justify-center p-8">
+      <div className="flex-1 flex items-center justify-center p-8 bg-background">
         <div className="text-center max-w-md">
-          <Mic className="w-16 h-16 mx-auto mb-4 text-slate-300 dark:text-slate-700" />
-          <h3 className="text-xl font-semibold mb-2 text-slate-700 dark:text-slate-300">
+          <Mic className="w-16 h-16 mx-auto mb-4 text-muted-foreground" />
+          <h3 className="text-xl font-semibold mb-2 text-foreground">
             Select a podcast
           </h3>
-          <p className="text-slate-500 dark:text-slate-400">
+          <p className="text-muted-foreground">
             Choose a podcast from the list to view its details and manage episodes
           </p>
         </div>

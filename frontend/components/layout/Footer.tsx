@@ -1,80 +1,231 @@
+'use client';
+
 import Link from "next/link";
-import { Mic } from "lucide-react";
+import { Headphones, Github, Mail, Twitter, Linkedin, ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/utils";
-
-// Using placeholder icons - replace with actual social media icons
-const GithubIcon = ({ className }: { className?: string }) => (
-  <svg className={className} fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-    <path fillRule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" clipRule="evenodd" />
-  </svg>
-);
-
-const EmailIcon = ({ className }: { className?: string }) => (
-  <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-  </svg>
-);
+import { Button } from "@/components/ui/button";
 
 interface FooterProps {
   className?: string;
 }
 
+const FOOTER_LINKS = {
+  product: [
+    { label: 'Features', href: '/#features' },
+    { label: 'Pricing', href: '/#pricing' },
+    { label: 'Library', href: '/library' },
+    { label: 'API', href: '/api-docs', external: true },
+  ],
+  company: [
+    { label: 'About', href: '/about' },
+    { label: 'Blog', href: '/blog' },
+    { label: 'Careers', href: '/careers' },
+    { label: 'Contact', href: '/contact' },
+  ],
+  legal: [
+    { label: 'Privacy', href: '/privacy' },
+    { label: 'Terms', href: '/terms' },
+    { label: 'Cookies', href: '/cookies' },
+  ],
+};
+
+const SOCIAL_LINKS = [
+  { icon: Twitter, href: 'https://twitter.com/podforger', label: 'Twitter' },
+  { icon: Github, href: 'https://github.com/podforger', label: 'GitHub' },
+  { icon: Linkedin, href: 'https://linkedin.com/company/podforger', label: 'LinkedIn' },
+];
+
+// Pre-computed waveform heights (deterministic to avoid hydration mismatch)
+// Using a simple hash-like pattern based on index
+const WAVEFORM_HEIGHTS = [
+  47, 52, 38, 61, 45, 58, 42, 67, 35, 54,
+  48, 63, 41, 56, 49, 72, 38, 59, 44, 65,
+  51, 68, 36, 57, 43, 62, 47, 71, 39, 55,
+  50, 66, 40, 58, 46, 69, 37, 60, 45, 64,
+  52, 70, 35, 56, 42, 61, 48, 73, 38, 57,
+  49, 67, 41, 59, 44, 68, 50, 74, 36, 55,
+  46, 65, 39, 60, 47, 70, 43, 58, 51, 66,
+  37, 54, 48, 69, 40, 61, 45, 72, 52, 63,
+  38, 56, 49, 67, 42, 59, 46, 71, 35, 57,
+  50, 68, 41, 62, 44, 65, 48, 73, 39, 54,
+];
+
+const WAVEFORM_OPACITIES = [
+  0.5, 0.7, 0.4, 0.8, 0.6, 0.9, 0.45, 0.75, 0.55, 0.85,
+  0.5, 0.7, 0.4, 0.8, 0.6, 0.9, 0.45, 0.75, 0.55, 0.85,
+  0.5, 0.7, 0.4, 0.8, 0.6, 0.9, 0.45, 0.75, 0.55, 0.85,
+  0.5, 0.7, 0.4, 0.8, 0.6, 0.9, 0.45, 0.75, 0.55, 0.85,
+  0.5, 0.7, 0.4, 0.8, 0.6, 0.9, 0.45, 0.75, 0.55, 0.85,
+  0.5, 0.7, 0.4, 0.8, 0.6, 0.9, 0.45, 0.75, 0.55, 0.85,
+  0.5, 0.7, 0.4, 0.8, 0.6, 0.9, 0.45, 0.75, 0.55, 0.85,
+  0.5, 0.7, 0.4, 0.8, 0.6, 0.9, 0.45, 0.75, 0.55, 0.85,
+  0.5, 0.7, 0.4, 0.8, 0.6, 0.9, 0.45, 0.75, 0.55, 0.85,
+  0.5, 0.7, 0.4, 0.8, 0.6, 0.9, 0.45, 0.75, 0.55, 0.85,
+];
+
 export function Footer({ className }: FooterProps) {
   const currentYear = new Date().getFullYear();
 
   return (
-    <footer role="contentinfo" className={cn("bg-gray-50 dark:bg-gray-900/50 border-t border-gray-200 dark:border-gray-800", className)}>
-      <div className="max-w-7xl mx-auto px-4 py-12">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
+    <footer
+      role="contentinfo"
+      className={cn(
+        "relative border-t border-border/50",
+        "bg-gradient-to-b from-transparent to-card/30",
+        className
+      )}
+    >
+      <div className="container-sonic py-16">
+        {/* Main Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-12 lg:gap-8">
           {/* Brand Column */}
-          <div className="md:col-span-1">
-            <Link href="/" className="flex items-center gap-2 mb-4">
-              <Mic className="w-8 h-8 text-purple-600 dark:text-purple-400" />
-              <span className="text-xl font-bold">PodForger</span>
+          <div className="lg:col-span-4">
+            <Link href="/" className="flex items-center gap-3 group mb-6">
+              <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center transition-all duration-300 group-hover:scale-105 group-hover:glow-green">
+                <Headphones className="w-5 h-5 text-primary-foreground" />
+              </div>
+              <span className="text-xl font-semibold" style={{ fontFamily: 'var(--font-clash)' }}>
+                PodForger
+              </span>
             </Link>
-            <p className="text-sm text-gray-600 dark:text-gray-400">
-              Your AI-powered podcast studio. Transform news into engaging conversations.
+            <p className="text-muted-foreground text-body-md mb-6 max-w-xs">
+              Transform news feeds into engaging podcasts with AI. No recording, no editing—just pure audio magic.
             </p>
+
+            {/* Newsletter */}
+            <div className="relative">
+              <input
+                type="email"
+                placeholder="Enter your email"
+                className="input-sonic pr-32 w-full"
+              />
+              <Button
+                size="sm"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90"
+              >
+                Subscribe
+              </Button>
+            </div>
           </div>
 
-          {/* Product Column */}
-          <div>
-            <h3 className="font-semibold mb-4">Product</h3>
-            <ul className="space-y-2 text-sm">
-              <li><Link href="/#features" className="text-gray-600 dark:text-gray-400 hover:text-purple-600 dark:hover:text-purple-400">Features</Link></li>
-              <li><Link href="/#pricing" className="text-gray-600 dark:text-gray-400 hover:text-purple-600 dark:hover:text-purple-400">Pricing</Link></li>
-              <li><Link href="/library" className="text-gray-600 dark:text-gray-400 hover:text-purple-600 dark:hover:text-purple-400">Podcast Library</Link></li>
+          {/* Links Columns */}
+          <div className="lg:col-span-2">
+            <h3 className="text-sm font-semibold mb-4">Product</h3>
+            <ul className="space-y-3">
+              {FOOTER_LINKS.product.map((link) => (
+                <li key={link.href}>
+                  <Link
+                    href={link.href}
+                    className="text-muted-foreground hover:text-foreground transition-colors text-sm inline-flex items-center gap-1"
+                    {...(link.external && { target: '_blank', rel: 'noopener noreferrer' })}
+                  >
+                    {link.label}
+                    {link.external && <ArrowUpRight className="w-3 h-3" />}
+                  </Link>
+                </li>
+              ))}
             </ul>
           </div>
 
-          {/* Company Column */}
-          <div>
-            <h3 className="font-semibold mb-4">Company</h3>
-            <ul className="space-y-2 text-sm">
-              <li><Link href="/about" className="text-gray-600 dark:text-gray-400 hover:text-purple-600 dark:hover:text-purple-400">About</Link></li>
-              <li><Link href="/contact" className="text-gray-600 dark:text-gray-400 hover:text-purple-600 dark:hover:text-purple-400">Contact</Link></li>
-              <li><Link href="/terms" className="text-gray-600 dark:text-gray-400 hover:text-purple-600 dark:hover:text-purple-400">Terms of Service</Link></li>
-              <li><Link href="/privacy" className="text-gray-600 dark:text-gray-400 hover:text-purple-600 dark:hover:text-purple-400">Privacy Policy</Link></li>
+          <div className="lg:col-span-2">
+            <h3 className="text-sm font-semibold mb-4">Company</h3>
+            <ul className="space-y-3">
+              {FOOTER_LINKS.company.map((link) => (
+                <li key={link.href}>
+                  <Link
+                    href={link.href}
+                    className="text-muted-foreground hover:text-foreground transition-colors text-sm"
+                  >
+                    {link.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="lg:col-span-2">
+            <h3 className="text-sm font-semibold mb-4">Legal</h3>
+            <ul className="space-y-3">
+              {FOOTER_LINKS.legal.map((link) => (
+                <li key={link.href}>
+                  <Link
+                    href={link.href}
+                    className="text-muted-foreground hover:text-foreground transition-colors text-sm"
+                  >
+                    {link.label}
+                  </Link>
+                </li>
+              ))}
             </ul>
           </div>
 
           {/* Social Column */}
-          <div>
-            <h3 className="font-semibold mb-4">Connect</h3>
-            <div className="flex gap-4">
-              <Link href="https://github.com/podforger" target="_blank" rel="noopener noreferrer" aria-label="GitHub">
-                <GithubIcon className="w-6 h-6 text-gray-600 dark:text-gray-400 hover:text-purple-600 dark:hover:text-purple-400" />
-              </Link>
-              <a href="mailto:info@innovation-ways.com" aria-label="Email">
-                <EmailIcon className="w-6 h-6 text-gray-600 dark:text-gray-400 hover:text-purple-600 dark:hover:text-purple-400" />
-              </a>
+          <div className="lg:col-span-2">
+            <h3 className="text-sm font-semibold mb-4">Connect</h3>
+            <div className="flex gap-3">
+              {SOCIAL_LINKS.map((social) => {
+                const Icon = social.icon;
+                return (
+                  <a
+                    key={social.label}
+                    href={social.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={social.label}
+                    className={cn(
+                      "w-10 h-10 rounded-xl flex items-center justify-center",
+                      "bg-card border border-border/50",
+                      "text-muted-foreground hover:text-primary hover:border-primary/50",
+                      "transition-all duration-300 hover:scale-105"
+                    )}
+                  >
+                    <Icon className="w-5 h-5" />
+                  </a>
+                );
+              })}
             </div>
+
+            {/* Contact */}
+            <a
+              href="mailto:hello@podforger.ai"
+              className="mt-4 inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-primary transition-colors"
+            >
+              <Mail className="w-4 h-4" />
+              hello@podforger.ai
+            </a>
           </div>
         </div>
 
-        {/* Copyright */}
-        <div className="mt-8 pt-8 border-t border-gray-200 dark:border-gray-800 text-center text-sm text-gray-600 dark:text-gray-400">
-          © {currentYear} PodForger. All rights reserved.
+        {/* Bottom Bar */}
+        <div className="mt-16 pt-8 border-t border-border/50 flex flex-col md:flex-row justify-between items-center gap-4">
+          <p className="text-sm text-muted-foreground">
+            © {currentYear} PodForger. All rights reserved.
+          </p>
+
+          {/* Status */}
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <span className="relative flex h-2 w-2">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-primary"></span>
+            </span>
+            All systems operational
+          </div>
+        </div>
+      </div>
+
+      {/* Decorative Sound Wave */}
+      <div className="absolute bottom-0 left-0 right-0 h-1 overflow-hidden opacity-20">
+        <div className="flex gap-0.5 h-full">
+          {WAVEFORM_HEIGHTS.map((height, i) => (
+            <div
+              key={i}
+              className="flex-1 bg-primary rounded-t"
+              style={{
+                height: `${height}%`,
+                opacity: WAVEFORM_OPACITIES[i],
+              }}
+            />
+          ))}
         </div>
       </div>
     </footer>

@@ -17,14 +17,14 @@ interface InteractiveSegmentTimelineProps {
   episodeId?: number;
 }
 
-// Segment type colors
+// Segment type colors - Using primary green with varying opacity for Sonic Noir theme
 const segmentColors: Record<SegmentType, { bg: string; border: string; text: string }> = {
-  intro: { bg: 'bg-blue-500/10', border: 'border-blue-500/30', text: 'text-blue-700 dark:text-blue-400' },
-  news: { bg: 'bg-green-500/10', border: 'border-green-500/30', text: 'text-green-700 dark:text-green-400' },
-  main_transition: { bg: 'bg-yellow-500/10', border: 'border-yellow-500/30', text: 'text-yellow-700 dark:text-yellow-400' },
-  topic: { bg: 'bg-purple-500/10', border: 'border-purple-500/30', text: 'text-purple-700 dark:text-purple-400' },
-  quick_transition: { bg: 'bg-orange-500/10', border: 'border-orange-500/30', text: 'text-orange-700 dark:text-orange-400' },
-  outro: { bg: 'bg-pink-500/10', border: 'border-pink-500/30', text: 'text-pink-700 dark:text-pink-400' },
+  intro: { bg: 'bg-primary/15', border: 'border-primary/40', text: 'text-primary' },
+  news: { bg: 'bg-primary/25', border: 'border-primary/50', text: 'text-primary' },
+  main_transition: { bg: 'bg-muted/50', border: 'border-border', text: 'text-muted-foreground' },
+  topic: { bg: 'bg-primary/20', border: 'border-primary/45', text: 'text-primary' },
+  quick_transition: { bg: 'bg-muted/30', border: 'border-border/80', text: 'text-muted-foreground' },
+  outro: { bg: 'bg-primary/15', border: 'border-primary/40', text: 'text-primary' },
 };
 
 export function InteractiveSegmentTimeline({ segments, episodeId }: InteractiveSegmentTimelineProps) {
@@ -49,8 +49,8 @@ export function InteractiveSegmentTimeline({ segments, episodeId }: InteractiveS
       return;
     }
 
-    // Get segment audio URL
-    const audioUrl = segment.audioStreamUrl ||
+    // Get segment audio URL - use audioFilePath from API (direct HTTP URL)
+    const audioUrl = segment.audioFilePath ||
       (episodeId && segment.segmentId ? getSegmentAudioUrl(episodeId, segment.segmentId) : null);
 
     if (!audioUrl) {

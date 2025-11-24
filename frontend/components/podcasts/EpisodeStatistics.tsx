@@ -64,7 +64,7 @@ export function EpisodeStatistics({ podcast }: EpisodeStatisticsProps) {
           </div>
           <Button
             data-testid="view-episodes-button"
-            onClick={() => router.push(`/episodes?podcast=${podcast.podcastId}`)}
+            onClick={() => router.push(`/podcasts/${podcast.podcastId}/episodes`)}
             variant="outline"
             size="sm"
           >

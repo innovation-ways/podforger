@@ -19,6 +19,7 @@ import { SourceArticlesSection } from '@/components/episodes/SourceArticlesSecti
 export default function EpisodeDetailPage() {
   const params = useParams();
   const router = useRouter();
+  const podcastId = params.id as string;
   const episodeId = Number(params.episode_id);
 
   // Fetch episode data with automatic polling for in-progress episodes
@@ -81,7 +82,11 @@ export default function EpisodeDetailPage() {
   return (
     <div className="container py-8 max-w-7xl">
       {/* Episode Header */}
-      <EpisodeDetailHeader episode={episode} />
+      <EpisodeDetailHeader
+        episode={episode}
+        podcastId={podcastId}
+        podcastTitle={episode.podcastTitle ?? undefined}
+      />
 
       {/* Failed Episode Error Message */}
       {isFailed && (

@@ -46,8 +46,8 @@ export function TopicCards({ topics }: TopicCardsProps) {
               data-testid={`topic-card-${topic.topicId}`}
               className="bg-card border rounded-lg overflow-hidden transition-all hover:shadow-md"
             >
-              {/* Gradient Top Accent */}
-              <div className="h-1 bg-gradient-to-r from-purple-500 via-pink-500 to-purple-500" />
+              {/* Gradient Top Accent - Sonic Noir theme */}
+              <div className="h-1 bg-gradient-to-r from-primary/70 via-primary to-primary/70" />
 
               <div className="p-5">
                 {/* Topic Header */}

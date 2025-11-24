@@ -499,14 +499,8 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="p-8" data-testid="settings-page">
-      <div className="max-w-2xl mx-auto">
-        <h1 className="text-3xl font-bold mb-2">Account Settings</h1>
-        <p className="text-gray-600 dark:text-gray-400 mb-8">
-          Manage your account information and preferences
-        </p>
-
-        <form onSubmit={handleSubmit} className="space-y-6">
+    <div className="px-6 py-8" data-testid="settings-page">
+      <form onSubmit={handleSubmit} className="space-y-6">
           {/* Profile Picture Section */}
           <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-6">
             <h2 className="text-xl font-semibold mb-4">Profile Picture</h2>
@@ -998,7 +992,6 @@ export default function SettingsPage() {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
-      </div>
     </div>
   );
 }

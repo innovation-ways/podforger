@@ -124,6 +124,7 @@ class EpisodeDetailResponse(BaseModel):
     status: str
     script_content: Optional[str] = Field(None, serialization_alias="scriptContent")
     audio_file_path: Optional[str] = Field(None, serialization_alias="audioFilePath")
+    audio_stream_url: Optional[str] = Field(None, serialization_alias="audioStreamUrl")
     audio_duration_seconds: Optional[int] = Field(None, serialization_alias="audioDurationSeconds")
     audio_file_size_bytes: Optional[int] = Field(None, serialization_alias="audioFileSizeBytes")
     total_cost_usd: float = Field(..., serialization_alias="totalCostUsd")

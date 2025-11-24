@@ -143,6 +143,10 @@ services:
 
       # TTS Job Timeout - Topic segments can take 8-10 minutes
       TTS_JOB_TIMEOUT: "900"
+
+      # Local storage configuration for audio files
+      LOCAL_STORAGE_PATH: "/output"
+      LOCAL_STORAGE_BASE_URL: "http://localhost:8000/audio"
     ports:
       - "8000:8000"
     volumes:
@@ -151,6 +155,7 @@ services:
       - ./backend/tests:/app/tests
       - ./scripts:/app/scripts
       - audio_files:/app/audio_files
+      - ./output:/output
     depends_on:
       postgres:
         condition: service_healthy

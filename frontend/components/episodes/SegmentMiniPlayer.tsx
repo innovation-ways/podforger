@@ -63,7 +63,7 @@ export function SegmentMiniPlayer({
       initial={{ opacity: 0, y: -10 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -10 }}
-      className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg shadow-lg p-3"
+      className="bg-card border border-border rounded-lg shadow-lg p-3"
       data-testid={`segment-mini-player-${segment.segmentId}`}
     >
       <div className="flex items-center gap-3">
@@ -84,15 +84,15 @@ export function SegmentMiniPlayer({
 
         {/* Segment Info */}
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium text-slate-900 dark:text-white truncate">
-            {segment.script.slice(0, 60)}
-            {segment.script.length > 60 && '...'}
+          <p className="text-sm font-medium text-foreground truncate">
+            {segment.script?.slice(0, 60) || segment.scriptText?.slice(0, 60) || 'No script available'}
+            {(segment.script?.length > 60 || segment.scriptText?.length > 60) && '...'}
           </p>
-          <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <span>
-              {formatDuration(Math.floor(currentTime))} / {formatDuration(segment.duration_seconds || 0)}
+              {formatDuration(Math.floor(currentTime))} / {formatDuration(segment.duration_seconds || segment.durationSeconds || 0)}
             </span>
-            {segment.casters.length > 0 && (
+            {segment.casters?.length > 0 && (
               <>
                 <span>•</span>
                 <span>{segment.casters.map((c: { name: string }) => c.name).join(', ')}</span>

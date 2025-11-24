@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { Inter } from 'next/font/google';
 import './globals.css';
 import { ThemeProvider } from '@/lib/providers/ThemeProvider';
 import { QueryProvider } from '@/lib/providers/QueryProvider';
@@ -7,11 +6,16 @@ import { ThemeSynchronizer } from '@/components/providers/ThemeSynchronizer';
 import { ConditionalHeader } from '@/components/layout/ConditionalHeader';
 import { Toaster } from 'sonner';
 
-const inter = Inter({ subsets: ['latin'] });
-
 export const metadata: Metadata = {
   title: 'PodForger - AI-Powered Podcast Studio',
-  description: 'Create personalized podcasts effortlessly with AI',
+  description: 'Transform RSS feeds into engaging multi-speaker podcasts with AI. No recording, no editing—just pure audio magic.',
+  keywords: ['podcast', 'AI', 'podcast generation', 'RSS', 'audio', 'text-to-speech'],
+  authors: [{ name: 'PodForger' }],
+  openGraph: {
+    title: 'PodForger - AI-Powered Podcast Studio',
+    description: 'Transform RSS feeds into engaging multi-speaker podcasts with AI.',
+    type: 'website',
+  },
 };
 
 export default function RootLayout({
@@ -21,26 +25,36 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={inter.className}>
+      <body className="antialiased">
         {/* Skip to main content link for keyboard navigation accessibility */}
         <a
           href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[9999] focus:px-4 focus:py-2 focus:bg-purple-600 focus:text-white focus:rounded-md focus:outline-none focus:ring-2 focus:ring-purple-400 focus:shadow-lg"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[9999] focus:px-4 focus:py-2 focus:bg-primary focus:text-primary-foreground focus:rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:shadow-lg"
         >
           Skip to main content
         </a>
 
         <ThemeProvider
           attribute="class"
-          defaultTheme="system"
+          defaultTheme="dark"
           enableSystem
-          disableTransitionOnChange
+          disableTransitionOnChange={false}
         >
           <QueryProvider>
             <ThemeSynchronizer />
             <ConditionalHeader />
             {children}
-            <Toaster />
+            <Toaster
+              position="bottom-right"
+              toastOptions={{
+                className: 'glass',
+                style: {
+                  background: 'var(--card)',
+                  border: '1px solid var(--border)',
+                  color: 'var(--foreground)',
+                },
+              }}
+            />
           </QueryProvider>
         </ThemeProvider>
       </body>

@@ -16,6 +16,12 @@ const nextConfig: NextConfig = {
         port: '8000',
         pathname: '/users/me/avatar',
       },
+      {
+        protocol: 'http',
+        hostname: 'localhost',
+        port: '8000',
+        pathname: '/api/v1/podcasts/**',
+      },
     ],
     dangerouslyAllowSVG: true,
     contentDispositionType: 'attachment',

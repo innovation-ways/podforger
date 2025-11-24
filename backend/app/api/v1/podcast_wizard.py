@@ -4,7 +4,7 @@ Podcast Creation Wizard API (DD-F004 Phase 3).
 Implements all 13 REST API endpoints with authentication and authorization.
 """
 
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, status, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, status, Query, Response, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
@@ -34,6 +34,7 @@ from app.services.cover_image_service import (
     encode_image_to_base64,
     decode_base64_image,
     generate_placeholder_image,
+    get_default_podcast_logo,
 )
 from app.services.episode_scheduling_service import EpisodeSchedulingService
 from app.services.caster_reference_service import (
@@ -78,10 +79,22 @@ async def upload_cover_image(
 @router.get("/{podcast_id}/cover")
 async def get_podcast_cover(
     podcast_id: int,
-    current_user: User = Depends(get_current_user),
+    request: Request,
     db: AsyncSession = Depends(get_db)
 ):
-    """Stream podcast cover image"""
+    """
+    Stream podcast cover image.
+
+    This endpoint uses optional authentication to allow img tags to load images
+    without requiring authentication headers. For private podcasts, only owners
+    can view the cover. For public podcasts, anyone can view the cover.
+    If no custom cover exists, returns the default PodForger logo.
+    """
+    from app.api.dependencies import get_optional_current_user
+
+    # Get optional user (may be None for unauthenticated requests)
+    current_user = await get_optional_current_user(request, db)
+
     result = await db.execute(
         select(Podcast).where(Podcast.podcast_id == podcast_id)
     )
@@ -90,13 +103,20 @@ async def get_podcast_cover(
     if not podcast:
         raise HTTPException(404, "Podcast not found")
 
-    # Authorization: Must be public or owned by current user
-    if not podcast.is_public and podcast.user_id != current_user.user_id:
-        raise HTTPException(403, "Not authorized to access this podcast's cover image")
+    # Authorization: For private podcasts, must be authenticated and be the owner
+    if not podcast.is_public:
+        if current_user is None or podcast.user_id != current_user.user_id:
+            # Return default logo instead of 403 for better UX with img tags
+            image_bytes, content_type = get_default_podcast_logo()
+            return StreamingResponse(
+                BytesIO(image_bytes),
+                media_type=content_type,
+                headers={"Cache-Control": "public, max-age=604800"}
+            )
 
     if not podcast.cover_image:
-        # Redirect to placeholder
-        image_bytes, content_type = generate_placeholder_image()
+        # Return default PodForger logo when no custom cover
+        image_bytes, content_type = get_default_podcast_logo()
         return StreamingResponse(
             BytesIO(image_bytes),
             media_type=content_type,
@@ -115,8 +135,8 @@ async def get_podcast_cover(
 
 @router.get("/placeholder-cover")
 async def get_placeholder_cover():
-    """Return default placeholder cover image"""
-    image_bytes, content_type = generate_placeholder_image()
+    """Return default PodForger logo as placeholder cover image"""
+    image_bytes, content_type = get_default_podcast_logo()
 
     return StreamingResponse(
         BytesIO(image_bytes),

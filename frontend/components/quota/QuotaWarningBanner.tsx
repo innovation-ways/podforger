@@ -10,12 +10,15 @@ import { usePurchaseMinutesModal } from "@/lib/stores/purchaseMinutesStore";
 
 export function QuotaWarningBanner() {
   const router = useRouter();
-  const { quotaData } = useQuotaData();
+  const { quotaData, isLoading, error } = useQuotaData();
   const { openPurchaseModal } = usePurchaseMinutesModal();
 
-  if (!quotaData) return null;
+  // Don't render during loading or error states
+  if (isLoading || error || !quotaData) return null;
 
-  const { monthly_quota_used, monthly_quota_total, percentage_used } = quotaData;
+  const monthly_quota_used = quotaData.monthly_quota_used ?? 0;
+  const monthly_quota_total = quotaData.monthly_quota_total ?? 0;
+  const percentage_used = quotaData.percentage_used ?? 0;
 
   // Only show if 80%+ used
   if (percentage_used < 80) return null;

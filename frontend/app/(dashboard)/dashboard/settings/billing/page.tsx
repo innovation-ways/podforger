@@ -15,13 +15,7 @@ export default function BillingPage() {
   }
 
   return (
-    <div className="p-8" data-testid="billing-page">
-      <div className="max-w-4xl mx-auto">
-        <h1 className="text-3xl font-bold mb-2">Billing & Subscription</h1>
-        <p className="text-gray-600 dark:text-gray-400 mb-8">
-          Manage your subscription and billing information
-        </p>
-
+    <div className="px-6 py-8 space-y-6" data-testid="billing-page">
         {/* Current Plan Section */}
         <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-6 mb-6">
           <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
@@ -137,13 +131,11 @@ export default function BillingPage() {
         </div>
 
         {/* Footer Note */}
-        <div className="mt-8 text-center">
-          <p className="text-sm text-gray-500 dark:text-gray-500">
-            This is a temporary billing page. Full billing features will be
-            added in a future update.
+        <div className="text-center">
+          <p className="text-sm text-muted-foreground">
+            Full billing features coming soon.
           </p>
         </div>
-      </div>
     </div>
   );
 }

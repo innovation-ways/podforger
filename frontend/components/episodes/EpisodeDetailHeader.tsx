@@ -5,7 +5,8 @@
 
 'use client';
 
-import { Download, Share2 } from 'lucide-react';
+import Link from 'next/link';
+import { Download, Share2, ChevronLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useMockRetryEpisode } from '@/lib/mock-data/episodes';
@@ -21,9 +22,11 @@ import {
 
 interface EpisodeDetailHeaderProps {
   episode: EpisodeDetail;
+  podcastId?: number | string;
+  podcastTitle?: string;
 }
 
-export function EpisodeDetailHeader({ episode }: EpisodeDetailHeaderProps) {
+export function EpisodeDetailHeader({ episode, podcastId, podcastTitle }: EpisodeDetailHeaderProps) {
   const { mutate: retryEpisode, isLoading: isRetrying } = useMockRetryEpisode();
 
   const handleDownload = () => {
@@ -45,8 +48,23 @@ export function EpisodeDetailHeader({ episode }: EpisodeDetailHeaderProps) {
   const statusColor = getEpisodeStatusColor((episode as any).status || 'pending');
   const statusLabel = formatEpisodeStatus((episode as any).status || 'pending');
 
+  // Get podcast info from props or episode data
+  const backToPodcastId = podcastId || (episode as any).podcastId;
+  const backToPodcastTitle = podcastTitle || episode.podcastTitle;
+
   return (
     <div data-testid="episode-detail-header" className="mb-8">
+      {/* Back to Podcast Link */}
+      {backToPodcastId && (
+        <Link
+          href={`/dashboard/podcasts/${backToPodcastId}`}
+          className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-primary transition-colors mb-4 group"
+        >
+          <ChevronLeft className="w-4 h-4 transition-transform group-hover:-translate-x-0.5" />
+          <span>Back to {backToPodcastTitle || 'Podcast'}</span>
+        </Link>
+      )}
+
       {/* Episode Number and Status */}
       <div className="flex items-center gap-3 mb-2 flex-wrap">
         <span className="text-sm text-muted-foreground">
@@ -55,10 +73,10 @@ export function EpisodeDetailHeader({ episode }: EpisodeDetailHeaderProps) {
         <Badge
           data-testid="episode-status-badge"
           className={`
-            ${statusColor === 'green' ? 'bg-green-500/10 text-green-500 hover:bg-green-500/20' : ''}
-            ${statusColor === 'blue' ? 'bg-blue-500/10 text-blue-500 hover:bg-blue-500/20' : ''}
-            ${statusColor === 'red' ? 'bg-red-500/10 text-red-500 hover:bg-red-500/20' : ''}
-            ${statusColor === 'gray' ? 'bg-gray-500/10 text-gray-500 hover:bg-gray-500/20' : ''}
+            ${statusColor === 'green' ? 'bg-primary/15 text-primary hover:bg-primary/25' : ''}
+            ${statusColor === 'blue' ? 'bg-primary/10 text-primary/80 hover:bg-primary/20' : ''}
+            ${statusColor === 'red' ? 'bg-destructive/15 text-destructive hover:bg-destructive/25' : ''}
+            ${statusColor === 'gray' ? 'bg-muted text-muted-foreground hover:bg-muted/80' : ''}
           `}
         >
           {statusLabel}
@@ -72,7 +90,7 @@ export function EpisodeDetailHeader({ episode }: EpisodeDetailHeaderProps) {
       </div>
 
       {/* Episode Title */}
-      <h1 className="text-4xl font-bold mb-4">{episode.title}</h1>
+      <h1 className="text-4xl font-bold mb-4 text-foreground" style={{ fontFamily: 'var(--font-clash)' }}>{episode.title}</h1>
 
       {/* Episode Metadata */}
       <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground mb-6">

@@ -78,7 +78,7 @@ export function PodcastDetailView({
   return (
     <>
       {/* Fixed: Changed overflow-hidden to overflow-y-auto to enable scrolling */}
-      <main className="flex-1 flex flex-col overflow-y-auto bg-white dark:bg-slate-900">
+      <main className="flex-1 flex flex-col overflow-y-auto bg-background">
         {/* Podcast Header */}
         <PodcastHeader
           podcast={podcast}

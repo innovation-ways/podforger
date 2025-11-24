@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from sqlalchemy import select, func, and_
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import Episode, Podcast, EpisodeArticle, RSSArticleClassification
+from app.schemas.episode import EpisodeSegmentResponse
 from app.services.episode_state_machine import (
     EpisodeStateMachine,
     InvalidTransitionError,
@@ -24,6 +25,7 @@ from app.core.metrics import (
     articles_selected,
 )
 from app.core.langfuse_client import langfuse_client
+from app.services.storage_factory import create_storage_service
 import structlog
 
 logger = structlog.get_logger(__name__)
@@ -44,6 +46,33 @@ class EpisodeService:
         self.session = session
         self.state_machine = EpisodeStateMachine()
         self.article_selector = ArticleSelectionService(session)
+        self.storage = create_storage_service()
+
+    def _convert_audio_path_to_url(self, audio_path: Optional[str]) -> Optional[str]:
+        """
+        Convert audio file path to HTTP URL for browser playback.
+
+        Handles:
+        - file:// URIs (e.g., "file:///output/...")
+        - Local absolute paths (e.g., "/output/...")
+        - None values
+
+        Returns:
+        - HTTP URL if path exists and storage service is configured
+        - Original path otherwise
+        """
+        if not audio_path:
+            return audio_path
+
+        # Convert local absolute path to file:// URI
+        if audio_path.startswith("/") and not audio_path.startswith("file://"):
+            audio_path = f"file://{audio_path}"
+
+        # Convert file:// URI to HTTP URL
+        if audio_path.startswith("file://"):
+            return self.storage.generate_public_url(audio_path)
+
+        return audio_path
 
     async def create_episode(
         self,
@@ -380,7 +409,7 @@ class EpisodeService:
         result = await self.session.execute(query)
         episodes = result.scalars().all()
 
-        # Convert to dictionaries
+        # Convert to dictionaries with HTTP URLs for audio playback
         items = [
             {
                 "episode_id": ep.episode_id,
@@ -389,7 +418,11 @@ class EpisodeService:
                 "title": ep.title,
                 "description": ep.description,
                 "status": ep.status,
-                "audio_file_path": ep.audio_file_path,
+                "audio_file_path": (
+                    self.storage.generate_public_url(ep.audio_file_path)
+                    if ep.audio_file_path and ep.audio_file_path.startswith("file://")
+                    else ep.audio_file_path
+                ),
                 "audio_duration_seconds": ep.audio_duration_seconds,
                 "total_cost_usd": float(ep.total_cost_usd) if ep.total_cost_usd else 0.0,
                 "created_date": ep.created_date.isoformat() if ep.created_date else None,
@@ -473,24 +506,21 @@ class EpisodeService:
         articles_rows = articles_result.all()
 
         # Build response
+        # Convert file:// URLs to HTTP URLs for audio playback
+        audio_file_path = self._convert_audio_path_to_url(episode.audio_file_path)
+
         response = {
             "episode_id": episode.episode_id,
             "podcast_id": episode.podcast_id,
             "podcast_title": podcast_title,
-            "podcast_cover_url": (
-                f"/api/v1/podcasts/{episode.podcast_id}/cover"
-                if podcast_cover_image else None
-            ),
+            "podcast_cover_url": f"/api/v1/podcasts/{episode.podcast_id}/cover",
             "episode_number": episode.episode_number,
             "title": episode.title,
             "description": episode.description,
             "status": episode.status,
             "script_content": episode.script_content,
-            "audio_file_path": episode.audio_file_path,
-            "audio_stream_url": (
-                f"/api/v1/episodes/{episode.episode_id}/audio"
-                if episode.audio_file_path else None
-            ),
+            "audio_file_path": audio_file_path,
+            "audio_stream_url": audio_file_path,  # Use direct HTTP URL for browser audio playback
             "audio_duration_seconds": episode.audio_duration_seconds,
             "audio_file_size_bytes": episode.audio_file_size_bytes,
             "total_cost_usd": float(episode.total_cost_usd) if episode.total_cost_usd else 0.0,
@@ -498,22 +528,22 @@ class EpisodeService:
             "completed_date": episode.completed_date.isoformat() if episode.completed_date else None,
             "published_date": episode.published_date.isoformat() if episode.published_date else None,
             "segments": [
-                {
-                    "segment_id": seg.segment_id,
-                    "episode_id": seg.episode_id,
-                    "topic_id": seg.topic_id,
-                    "segment_type": seg.segment_type,
-                    "segment_order": seg.segment_order,
-                    "script_text": seg.script_text,
-                    "participating_casters": seg.participating_casters or [],
-                    "audio_file_path": seg.audio_file_path,
-                    "duration_seconds": seg.audio_duration_seconds,
-                    "status": seg.status,
-                    "llm_config_id": seg.llm_config_id,
-                    "llm_cost": seg.llm_cost,
-                    "created_at": seg.created_date,
-                    "updated_at": seg.created_date,  # Use created_date as fallback
-                }
+                EpisodeSegmentResponse(
+                    segment_id=seg.segment_id,
+                    episode_id=seg.episode_id,
+                    topic_id=seg.topic_id,
+                    segment_type=seg.segment_type,
+                    segment_order=seg.segment_order,
+                    script_text=seg.script_text,
+                    participating_casters=seg.participating_casters or [],
+                    audio_file_path=self._convert_audio_path_to_url(seg.audio_file_path),
+                    duration_seconds=seg.audio_duration_seconds,
+                    status=seg.status,
+                    llm_config_id=seg.llm_config_id,
+                    llm_cost=seg.llm_cost,
+                    created_at=seg.created_date,
+                    updated_at=seg.created_date,  # Use created_date as fallback
+                )
                 for seg in segments
             ],
             "topics": [
@@ -954,11 +984,8 @@ class EpisodeService:
             (episode, podcast_title, podcast_id, cover_image,
              display_status, icon, color) = row
 
-            # Generate podcast cover URL if cover exists
-            podcast_cover_url = (
-                f"/api/v1/podcasts/{podcast_id}/cover"
-                if cover_image else None
-            )
+            # Generate podcast cover URL (always available via default logo fallback)
+            podcast_cover_url = f"/api/v1/podcasts/{podcast_id}/cover"
 
             items.append({
                 'episode_id': episode.episode_id,
@@ -972,7 +999,11 @@ class EpisodeService:
                 'display_status': display_status or episode.status,  # Fallback to db_status
                 'status_icon': icon,
                 'status_color': color,
-                'audio_file_path': episode.audio_file_path,
+                'audio_file_path': (
+                    self.storage.generate_public_url(episode.audio_file_path)
+                    if episode.audio_file_path and episode.audio_file_path.startswith("file://")
+                    else episode.audio_file_path
+                ),
                 'audio_duration_seconds': episode.audio_duration_seconds,
                 'total_cost_usd': float(episode.total_cost_usd) if episode.total_cost_usd else 0.0,
                 'created_date': episode.created_date.isoformat() if episode.created_date else None,
@@ -1096,11 +1127,8 @@ class EpisodeService:
             (episode, podcast_title, podcast_id_val, cover_image,
              display_status, icon, color) = row
 
-            # Generate podcast cover URL if cover exists
-            podcast_cover_url = (
-                f"/api/v1/podcasts/{podcast_id_val}/cover"
-                if cover_image else None
-            )
+            # Generate podcast cover URL (always available via default logo fallback)
+            podcast_cover_url = f"/api/v1/podcasts/{podcast_id_val}/cover"
 
             items.append({
                 'episode_id': episode.episode_id,
@@ -1114,7 +1142,11 @@ class EpisodeService:
                 'display_status': display_status or episode.status,
                 'status_icon': icon,
                 'status_color': color,
-                'audio_file_path': episode.audio_file_path,
+                'audio_file_path': (
+                    self.storage.generate_public_url(episode.audio_file_path)
+                    if episode.audio_file_path and episode.audio_file_path.startswith("file://")
+                    else episode.audio_file_path
+                ),
                 'audio_duration_seconds': episode.audio_duration_seconds,
                 'total_cost_usd': float(episode.total_cost_usd) if episode.total_cost_usd else 0.0,
                 'created_date': episode.created_date.isoformat() if episode.created_date else None,
@@ -1179,7 +1211,11 @@ class EpisodeService:
                 "segment_order": seg.segment_order,
                 "segment_type": seg.segment_type,
                 "script_text": seg.script_text,
-                "audio_file_path": seg.audio_file_path,
+                "audio_file_path": (
+                    self.storage.generate_public_url(seg.audio_file_path)
+                    if seg.audio_file_path and seg.audio_file_path.startswith("file://")
+                    else seg.audio_file_path
+                ),
                 "audio_duration_seconds": seg.audio_duration_seconds,
             }
             for seg in segments

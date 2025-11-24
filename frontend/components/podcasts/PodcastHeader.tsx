@@ -12,6 +12,25 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import type { Podcast } from '@/lib/types/wizard';
 
+/**
+ * Get the full URL for a podcast cover image.
+ * Converts relative API paths to absolute URLs pointing to the backend.
+ */
+function getCoverImageUrl(coverImageUrl: string | undefined | null): string | null {
+  if (!coverImageUrl) {
+    return null;
+  }
+
+  // If it's already an absolute URL, return as-is
+  if (coverImageUrl.startsWith('http://') || coverImageUrl.startsWith('https://')) {
+    return coverImageUrl;
+  }
+
+  // For relative API paths, prepend the backend base URL
+  const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL?.replace('/api/v1', '') || 'http://localhost:8000';
+  return `${apiBaseUrl}${coverImageUrl}`;
+}
+
 interface PodcastHeaderProps {
   podcast: Podcast;
   isEditMode: boolean;
@@ -20,19 +39,19 @@ interface PodcastHeaderProps {
 
 export function PodcastHeader({ podcast, isEditMode, onToggleEdit }: PodcastHeaderProps) {
   return (
-    <header className="p-6 border-b border-slate-200 dark:border-slate-800 bg-gradient-to-r from-purple-50 to-pink-50 dark:from-purple-950/20 dark:to-pink-950/20">
+    <header className="p-6 border-b border-border bg-background">
       <div className="flex items-start gap-6">
         {/* Cover Image */}
         <div className="flex-shrink-0">
-          <div className="w-32 h-32 rounded-lg shadow-md overflow-hidden bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center">
-            {podcast.coverImageUrl ? (
+          <div className="w-32 h-32 rounded-xl shadow-lg overflow-hidden bg-gradient-to-br from-primary/20 to-primary/5 border border-border flex items-center justify-center">
+            {getCoverImageUrl(podcast.coverImageUrl) ? (
               <img
-                src={podcast.coverImageUrl}
+                src={getCoverImageUrl(podcast.coverImageUrl)!}
                 alt={podcast.title}
                 className="w-full h-full object-cover"
               />
             ) : (
-              <Mic className="w-16 h-16 text-white" />
+              <Mic className="w-16 h-16 text-primary" />
             )}
           </div>
         </div>
@@ -41,10 +60,10 @@ export function PodcastHeader({ podcast, isEditMode, onToggleEdit }: PodcastHead
         <div className="flex-1 min-w-0">
           <div className="flex items-start justify-between gap-4">
             <div className="flex-1 min-w-0">
-              <h1 className="text-3xl font-bold text-slate-900 dark:text-white mb-2">
+              <h1 className="text-3xl font-bold text-foreground mb-2" style={{ fontFamily: 'var(--font-clash)' }}>
                 {podcast.title}
               </h1>
-              <p className="text-slate-600 dark:text-slate-400 mb-3">
+              <p className="text-muted-foreground mb-3">
                 {podcast.description || 'No description provided'}
               </p>
 
@@ -57,12 +76,12 @@ export function PodcastHeader({ podcast, isEditMode, onToggleEdit }: PodcastHead
                   {podcast.status}
                 </Badge>
                 {podcast.language && (
-                  <span className="text-sm text-slate-500 dark:text-slate-400">
+                  <span className="text-sm text-muted-foreground">
                     {podcast.language.toUpperCase()}
                   </span>
                 )}
                 {podcast.episodeStats && (
-                  <span className="text-sm text-slate-500 dark:text-slate-400">
+                  <span className="text-sm text-muted-foreground">
                     {podcast.episodeStats.total} episodes
                   </span>
                 )}

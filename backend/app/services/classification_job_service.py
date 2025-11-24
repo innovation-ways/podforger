@@ -64,9 +64,12 @@ class ClassificationJobService:
         await self.session.commit()
         await self.session.refresh(job)
 
+        # Store job_id before entering the loop to avoid lazy loading issues after rollback
+        job_id = job.job_id
+
         logger.info(
             "classification_job_started",
-            job_id=job.job_id,
+            job_id=job_id,
             podcast_id=podcast_id,
             total_articles=len(article_ids),
         )
@@ -84,7 +87,7 @@ class ClassificationJobService:
                     article_id=article_id,
                     podcast_id=podcast_id,
                     llm_config_id=llm_config_id,
-                    job_id=job.job_id,
+                    job_id=job_id,
                 )
 
                 if result["status"] == "completed":
@@ -103,8 +106,19 @@ class ClassificationJobService:
                     "article_classification_failed", article_id=article_id, error=str(e)
                 )
                 articles_failed += 1
+                # Rollback session to clear any failed transaction state
+                try:
+                    await self.session.rollback()
+                except Exception:
+                    pass
 
         # Update job with final metrics
+        # Re-fetch the job object to ensure it's attached to the session after potential rollbacks
+        job_result = await self.session.execute(
+            select(ClassificationJob).where(ClassificationJob.job_id == job_id)
+        )
+        job = job_result.scalar_one()
+
         job.status = "completed" if articles_failed == 0 else "failed"
         job.articles_processed = articles_processed
         job.articles_classified_relevant = articles_relevant

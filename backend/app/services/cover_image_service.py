@@ -6,11 +6,16 @@ Handles cover image validation, encoding/decoding, and placeholder generation.
 
 import base64
 import io
+import os
+from pathlib import Path
 from typing import Tuple
 from PIL import Image
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.services.config_service import get_config_value
+
+# Path to default podcast logo
+DEFAULT_LOGO_PATH = Path(__file__).parent.parent / "static" / "default_podcast_logo.png"
 
 
 class InvalidImageError(Exception):
@@ -141,6 +146,25 @@ def generate_placeholder_image() -> Tuple[bytes, str]:
     image_bytes = buffer.getvalue()
 
     return image_bytes, "image/png"
+
+
+def get_default_podcast_logo() -> Tuple[bytes, str]:
+    """
+    Get the default podcast logo image.
+
+    Returns:
+        Tuple of (image_bytes, content_type)
+
+    Note:
+        Falls back to generated placeholder if default logo file not found.
+    """
+    if DEFAULT_LOGO_PATH.exists():
+        with open(DEFAULT_LOGO_PATH, "rb") as f:
+            image_bytes = f.read()
+        return image_bytes, "image/png"
+    else:
+        # Fallback to generated placeholder if file doesn't exist
+        return generate_placeholder_image()
 
 
 def resize_image_if_needed(

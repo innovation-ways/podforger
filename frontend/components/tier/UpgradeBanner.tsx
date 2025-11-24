@@ -21,17 +21,29 @@ import { useRouter } from "next/navigation";
  */
 export function UpgradeBanner() {
   const router = useRouter();
-  const { tierData } = useTierData();
+  const { tierData, isLoading, error } = useTierData();
 
-  if (!tierData) return null;
+  // Don't render during loading or error states
+  if (isLoading || error || !tierData) return null;
 
-  const { tier, monthly_minutes, podcasts } = tierData;
+  const tier = tierData.tier;
+  const monthly_minutes = tierData.monthly_minutes;
+  const podcasts = tierData.podcasts;
 
   // Only show for Free tier users
   if (tier !== "free") return null;
 
-  const minutesPercentage = monthly_minutes.percentage_used;
-  const podcastsAtLimit = podcasts.max && podcasts.current >= podcasts.max;
+  // Guard against missing data - safely return null if data structure is incomplete
+  if (!monthly_minutes || !podcasts) return null;
+
+  // Safely extract values with defaults
+  const minutesPercentage = monthly_minutes.percentage_used ?? 0;
+  const minutesUsed = monthly_minutes.used ?? 0;
+  const minutesQuota = monthly_minutes.quota ?? 0;
+  const podcastsCurrent = podcasts.current ?? 0;
+  const podcastsMax = podcasts.max ?? null;
+
+  const podcastsAtLimit = podcastsMax !== null && podcastsCurrent >= podcastsMax;
 
   // Show if 80%+ minutes used OR at podcast limit
   const shouldShow = minutesPercentage >= 80 || podcastsAtLimit;
@@ -47,13 +59,12 @@ export function UpgradeBanner() {
           {minutesPercentage >= 80 && (
             <p className="text-sm">
               You've used <strong>{minutesPercentage.toFixed(0)}%</strong> of
-              your monthly minutes ({monthly_minutes.used}/
-              {monthly_minutes.quota} min).
+              your monthly minutes ({minutesUsed}/{minutesQuota} min).
             </p>
           )}
           {podcastsAtLimit && (
             <p className="text-sm">
-              You've reached the maximum of <strong>{podcasts.max} podcasts</strong>.
+              You've reached the maximum of <strong>{podcastsMax} podcasts</strong>.
             </p>
           )}
           <p className="text-sm text-muted-foreground">

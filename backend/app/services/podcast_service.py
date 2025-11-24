@@ -735,6 +735,9 @@ class PodcastService:
         """
         Retrieve cover image binary data (F058).
 
+        Returns the podcast's custom cover image if uploaded,
+        otherwise returns the default PodForger logo.
+
         Args:
             podcast_id: Podcast ID
 
@@ -742,14 +745,17 @@ class PodcastService:
             Tuple of (image_bytes, content_type)
 
         Raises:
-            ValueError: Podcast not found or no cover image
+            ValueError: Podcast not found
         """
+        from app.services.cover_image_service import get_default_podcast_logo
+
         podcast = await self.get_podcast(podcast_id)
         if not podcast:
             raise ValueError(f"Podcast {podcast_id} not found")
 
         if not podcast.cover_image:
-            raise ValueError(f"No cover image for podcast {podcast_id}")
+            # Return default logo when no custom cover image
+            return get_default_podcast_logo()
 
         return podcast.cover_image, podcast.cover_image_content_type
 

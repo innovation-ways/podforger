@@ -14,14 +14,14 @@ interface SegmentTimelineProps {
   segments: EpisodeSegment[];
 }
 
-// Color mapping for segment types
+// Color mapping for segment types - Sonic Noir theme with primary green
 const segmentColors: Record<string, string> = {
-  intro: 'bg-blue-500',
-  news: 'bg-green-500',
-  main_transition: 'bg-gray-500',
-  topic: 'bg-purple-500',
-  quick_transition: 'bg-gray-400',
-  outro: 'bg-blue-500',
+  intro: 'bg-primary/60',
+  news: 'bg-primary/80',
+  main_transition: 'bg-muted-foreground/40',
+  topic: 'bg-primary/70',
+  quick_transition: 'bg-muted-foreground/30',
+  outro: 'bg-primary/60',
 };
 
 export function SegmentTimeline({ segments }: SegmentTimelineProps) {
@@ -50,7 +50,7 @@ export function SegmentTimeline({ segments }: SegmentTimelineProps) {
                 data-testid="segment-block"
                 onClick={() => setSelectedSegment(segment)}
                 className={`
-                  ${segmentColors[segment.segmentType!] || 'bg-gray-500'}
+                  ${segmentColors[segment.segmentType!] || 'bg-primary/50'}
                   hover:opacity-80 transition-opacity
                   cursor-pointer
                   relative
@@ -78,7 +78,7 @@ export function SegmentTimeline({ segments }: SegmentTimelineProps) {
             >
               <div
                 className={`w-3 h-3 rounded-full ${
-                  segmentColors[segment.segmentType!] || 'bg-gray-500'
+                  segmentColors[segment.segmentType!] || 'bg-primary/50'
                 }`}
               />
               <div className="flex-1 min-w-0">

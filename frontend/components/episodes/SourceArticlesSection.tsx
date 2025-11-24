@@ -22,14 +22,14 @@ export function SourceArticlesSection({ articles }: SourceArticlesSectionProps) 
       <h2 className="text-2xl font-bold mb-4">Source Articles</h2>
 
       <div className="grid gap-4 md:grid-cols-2">
-        {articles.map((article) => (
+        {articles.map((article, index) => (
           <a
-            key={article.article_id}
-            data-testid={`article-${article.article_id}`}
+            key={article.article_id ?? `article-${index}`}
             href={article.url}
             target="_blank"
             rel="noopener noreferrer"
             className="block bg-card border rounded-lg p-4 hover:bg-accent transition-colors group"
+            data-testid={`article-${article.article_id}`}
           >
             {/* Article Header */}
             <div className="flex items-start justify-between gap-3 mb-3">
@@ -42,7 +42,7 @@ export function SourceArticlesSection({ articles }: SourceArticlesSectionProps) 
                     {article.title}
                   </h3>
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <span className="font-medium">{article.rss_source.name}</span>
+                    <span className="font-medium">{article.rss_source?.name || 'Unknown Source'}</span>
                     <span>•</span>
                     <time>
                       {new Date(article.published_at).toLocaleDateString('en-US', {

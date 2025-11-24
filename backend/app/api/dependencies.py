@@ -4,8 +4,10 @@ API dependencies for authentication and authorization.
 
 from collections.abc import Callable
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from typing import Optional
 
 from app.auth import current_active_user
 from app.core.database import get_db
@@ -28,6 +30,33 @@ async def get_current_user(user: User = Depends(current_active_user)) -> User:
         HTTPException: If user is not authenticated
     """
     return user
+
+
+async def get_optional_current_user(
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+) -> Optional[User]:
+    """
+    Dependency to get current user if authenticated, None otherwise.
+
+    Useful for endpoints that can work with or without authentication,
+    like cover images that should be accessible for img tags.
+
+    Args:
+        request: FastAPI request object
+        db: Database session
+
+    Returns:
+        User object if authenticated, None otherwise
+    """
+    from app.auth import fastapi_users
+
+    try:
+        # Try to get the user from the cookie or bearer token
+        user = await fastapi_users.current_user(optional=True)(request)
+        return user
+    except Exception:
+        return None
 
 
 async def require_verified_email(

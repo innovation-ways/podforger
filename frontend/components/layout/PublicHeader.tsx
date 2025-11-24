@@ -1,9 +1,9 @@
 'use client';
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { MicIcon, MenuIcon, XIcon } from "lucide-react";
+import { Menu, X, Headphones } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/shared/ThemeToggle";
 import { cn } from "@/lib/utils";
@@ -14,10 +14,20 @@ interface PublicHeaderProps {
 
 export function PublicHeader({ className }: PublicHeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const pathname = usePathname();
 
   // Only show navigation links on the landing page
   const showNavLinks = pathname === '/';
+
+  // Handle scroll for header background
+  useEffect(() => {
+    const handleScroll = () => {
+      setScrolled(window.scrollY > 20);
+    };
+    window.addEventListener('scroll', handleScroll);
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
 
   const handleSmoothScroll = (e: React.MouseEvent<HTMLAnchorElement>, targetId: string) => {
     e.preventDefault();
@@ -29,129 +39,227 @@ export function PublicHeader({ className }: PublicHeaderProps) {
     }
   };
 
+  // Lock body scroll when mobile menu is open
+  useEffect(() => {
+    if (mobileMenuOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [mobileMenuOpen]);
+
   return (
-    <header
-      role="banner"
-      className={cn(
-        "sticky top-0 z-50 bg-white/80 dark:bg-gray-900/80 backdrop-blur-md border-b border-gray-200 dark:border-gray-800",
-        className
-      )}
-    >
-      <nav role="navigation" aria-label="Main navigation" className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
-        {/* Logo */}
-        <Link href="/" className="flex items-center gap-2">
-          <MicIcon className="w-6 h-6 text-purple-600 dark:text-purple-400" aria-hidden="true" />
-          <span className="text-xl font-bold">PodForger</span>
-        </Link>
-
-        {/* Desktop Navigation - Only show on landing page */}
-        {showNavLinks && (
-          <div className="hidden md:flex items-center gap-6">
-            <Link
-              href="/#features"
-              className="text-sm font-medium hover:text-purple-600 dark:hover:text-purple-400 transition-colors"
-              onClick={(e) => handleSmoothScroll(e, 'features')}
-            >
-              Features
-            </Link>
-            <Link
-              href="/#explore"
-              className="text-sm font-medium hover:text-purple-600 dark:hover:text-purple-400 transition-colors"
-              onClick={(e) => handleSmoothScroll(e, 'explore')}
-            >
-              Explore
-            </Link>
-            <Link
-              href="/#pricing"
-              className="text-sm font-medium hover:text-purple-600 dark:hover:text-purple-400 transition-colors"
-              onClick={(e) => handleSmoothScroll(e, 'pricing')}
-            >
-              Pricing
-            </Link>
-          </div>
+    <>
+      <header
+        role="banner"
+        className={cn(
+          "fixed top-0 left-0 right-0 z-50 transition-all duration-500",
+          scrolled ? "glass-header py-3" : "py-5 bg-transparent",
+          className
         )}
-
-        {/* Actions */}
-        <div className="flex items-center gap-4">
-          <ThemeToggle />
-
-          <div className="hidden md:flex items-center gap-2">
-            <Button variant="ghost" asChild data-testid="header-login-button">
-              <Link href="/login">Log In</Link>
-            </Button>
-            <Button asChild data-testid="header-signup-button">
-              <Link href="/register">Sign Up</Link>
-            </Button>
-          </div>
-
-          {/* Mobile Menu Button */}
-          <Button
-            variant="ghost"
-            size="icon"
-            className="md:hidden"
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            aria-label="Toggle menu"
-            aria-expanded={mobileMenuOpen}
-          >
-            {mobileMenuOpen ? (
-              <XIcon className="w-6 h-6" aria-hidden="true" />
-            ) : (
-              <MenuIcon className="w-6 h-6" aria-hidden="true" />
-            )}
-          </Button>
-        </div>
-      </nav>
-
-      {/* Mobile Menu */}
-      {mobileMenuOpen && (
-        <div
-          className="md:hidden border-t border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 animate-in slide-in-from-top duration-200"
+      >
+        <nav
           role="navigation"
-          aria-label="Mobile navigation"
-          data-testid="mobile-menu"
+          aria-label="Main navigation"
+          className="container-sonic flex items-center justify-between"
         >
-          <div className="px-4 py-4 space-y-4">
-            {/* Only show navigation links on landing page */}
-            {showNavLinks && (
-              <>
-                <Link
-                  href="/#features"
-                  className="block text-sm font-medium hover:text-purple-600 dark:hover:text-purple-400 transition-colors py-2"
-                  onClick={(e) => handleSmoothScroll(e, 'features')}
-                >
-                  Features
-                </Link>
-                <Link
-                  href="/#explore"
-                  className="block text-sm font-medium hover:text-purple-600 dark:hover:text-purple-400 transition-colors py-2"
-                  onClick={(e) => handleSmoothScroll(e, 'explore')}
-                >
-                  Explore
-                </Link>
-                <Link
-                  href="/#pricing"
-                  className="block text-sm font-medium hover:text-purple-600 dark:hover:text-purple-400 transition-colors py-2"
-                  onClick={(e) => handleSmoothScroll(e, 'pricing')}
-                >
-                  Pricing
-                </Link>
-              </>
-            )}
+          {/* Logo */}
+          <Link
+            href="/"
+            className="flex items-center gap-3 group"
+          >
+            {/* Animated Logo Icon */}
+            <div className="relative">
+              <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center transition-all duration-300 group-hover:scale-105 group-hover:glow-green">
+                <Headphones className="w-5 h-5 text-primary-foreground" aria-hidden="true" />
+              </div>
+              {/* Pulse ring on hover */}
+              <div className="absolute inset-0 rounded-xl bg-primary/30 scale-100 opacity-0 group-hover:scale-150 group-hover:opacity-100 transition-all duration-500 pointer-events-none" />
+            </div>
+            <span className="text-xl font-semibold tracking-tight" style={{ fontFamily: 'var(--font-clash)' }}>
+              PodForger
+            </span>
+          </Link>
 
-            <div className={cn(
-              "space-y-2",
-              showNavLinks && "pt-4 border-t border-gray-200 dark:border-gray-800"
-            )}>
-              <Button variant="outline" className="w-full" asChild data-testid="mobile-login-button">
+          {/* Desktop Navigation - Only show on landing page */}
+          {showNavLinks && (
+            <div className="hidden md:flex items-center gap-1">
+              <Link
+                href="/#features"
+                className="nav-link"
+                onClick={(e) => handleSmoothScroll(e, 'features')}
+              >
+                Features
+              </Link>
+              <Link
+                href="/#explore"
+                className="nav-link"
+                onClick={(e) => handleSmoothScroll(e, 'explore')}
+              >
+                Explore
+              </Link>
+              <Link
+                href="/#pricing"
+                className="nav-link"
+                onClick={(e) => handleSmoothScroll(e, 'pricing')}
+              >
+                Pricing
+              </Link>
+            </div>
+          )}
+
+          {/* Actions */}
+          <div className="flex items-center gap-3">
+            <ThemeToggle />
+
+            <div className="hidden md:flex items-center gap-3">
+              <Button
+                variant="ghost"
+                asChild
+                data-testid="header-login-button"
+                className="text-muted-foreground hover:text-foreground hover:bg-white/5"
+              >
                 <Link href="/login">Log In</Link>
               </Button>
-              <Button className="w-full" asChild data-testid="mobile-signup-button">
-                <Link href="/register">Sign Up</Link>
+              <Button
+                asChild
+                data-testid="header-signup-button"
+                className="bg-primary text-primary-foreground hover:bg-primary/90 rounded-full px-6 transition-all duration-300 hover:scale-105 hover:glow-green"
+              >
+                <Link href="/register">Get Started</Link>
               </Button>
+            </div>
+
+            {/* Mobile Menu Button */}
+            <Button
+              variant="ghost"
+              size="icon"
+              className="md:hidden relative z-50 w-10 h-10"
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              aria-label="Toggle menu"
+              aria-expanded={mobileMenuOpen}
+            >
+              <div className="relative w-6 h-6">
+                <span className={cn(
+                  "absolute top-1 left-0 w-6 h-0.5 bg-current transition-all duration-300",
+                  mobileMenuOpen && "top-3 rotate-45"
+                )} />
+                <span className={cn(
+                  "absolute top-3 left-0 w-6 h-0.5 bg-current transition-all duration-300",
+                  mobileMenuOpen && "opacity-0 translate-x-3"
+                )} />
+                <span className={cn(
+                  "absolute top-5 left-0 w-6 h-0.5 bg-current transition-all duration-300",
+                  mobileMenuOpen && "top-3 -rotate-45"
+                )} />
+              </div>
+            </Button>
+          </div>
+        </nav>
+      </header>
+
+      {/* Mobile Menu Overlay */}
+      <div
+        className={cn(
+          "fixed inset-0 z-40 md:hidden transition-all duration-500",
+          mobileMenuOpen
+            ? "opacity-100 pointer-events-auto"
+            : "opacity-0 pointer-events-none"
+        )}
+        role="navigation"
+        aria-label="Mobile navigation"
+        data-testid="mobile-menu"
+      >
+        {/* Backdrop */}
+        <div
+          className="absolute inset-0 bg-background/98 backdrop-blur-xl"
+          onClick={() => setMobileMenuOpen(false)}
+        />
+
+        {/* Menu Content */}
+        <div className={cn(
+          "relative h-full flex flex-col justify-center items-center transition-all duration-500 delay-100",
+          mobileMenuOpen ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"
+        )}>
+          {/* Navigation Links */}
+          {showNavLinks && (
+            <nav className="flex flex-col items-center gap-8 mb-12">
+              <Link
+                href="/#features"
+                className={cn(
+                  "text-3xl font-semibold transition-all duration-300 hover:text-primary",
+                  "animate-fade-in-up delay-100"
+                )}
+                style={{ fontFamily: 'var(--font-clash)' }}
+                onClick={(e) => handleSmoothScroll(e, 'features')}
+              >
+                Features
+              </Link>
+              <Link
+                href="/#explore"
+                className={cn(
+                  "text-3xl font-semibold transition-all duration-300 hover:text-primary",
+                  "animate-fade-in-up delay-200"
+                )}
+                style={{ fontFamily: 'var(--font-clash)' }}
+                onClick={(e) => handleSmoothScroll(e, 'explore')}
+              >
+                Explore
+              </Link>
+              <Link
+                href="/#pricing"
+                className={cn(
+                  "text-3xl font-semibold transition-all duration-300 hover:text-primary",
+                  "animate-fade-in-up delay-300"
+                )}
+                style={{ fontFamily: 'var(--font-clash)' }}
+                onClick={(e) => handleSmoothScroll(e, 'pricing')}
+              >
+                Pricing
+              </Link>
+            </nav>
+          )}
+
+          {/* CTA Buttons */}
+          <div className={cn(
+            "flex flex-col gap-4 w-full max-w-xs px-4",
+            "animate-fade-in-up delay-400"
+          )}>
+            <Button
+              variant="outline"
+              className="w-full h-14 text-lg rounded-full border-border hover:border-primary hover:bg-primary/10"
+              asChild
+              data-testid="mobile-login-button"
+            >
+              <Link href="/login">Log In</Link>
+            </Button>
+            <Button
+              className="w-full h-14 text-lg rounded-full bg-primary text-primary-foreground hover:bg-primary/90 hover:glow-green transition-all duration-300"
+              asChild
+              data-testid="mobile-signup-button"
+            >
+              <Link href="/register">Get Started Free</Link>
+            </Button>
+          </div>
+
+          {/* Sound Wave Decoration */}
+          <div className="absolute bottom-20 left-1/2 -translate-x-1/2 opacity-20">
+            <div className="sound-wave scale-150">
+              <div className="bar" />
+              <div className="bar" />
+              <div className="bar" />
+              <div className="bar" />
+              <div className="bar" />
             </div>
           </div>
         </div>
-      )}
-    </header>
+      </div>
+
+      {/* Spacer for fixed header */}
+      <div className="h-20" />
+    </>
   );
 }

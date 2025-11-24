@@ -5,7 +5,9 @@ This is the main application file that initializes FastAPI and configures middle
 """
 
 from contextlib import asynccontextmanager
+from pathlib import Path
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import IntegrityError
 
 from app.core.config import settings
@@ -134,6 +136,17 @@ app.include_router(admin_analytics.router, prefix="/api/v1")
 app.include_router(task_queue.router)
 app.include_router(audit_security.router)
 app.include_router(admin_tiers.router)  # F048: Admin tier management (routes include prefix)
+
+# Mount static files for audio playback
+# This allows frontend to access audio files via HTTP URLs
+# Audio files are stored in /output directory and served at /audio path
+audio_output_path = Path(settings.LOCAL_STORAGE_PATH)
+if audio_output_path.exists():
+    app.mount(
+        "/audio",
+        StaticFiles(directory=str(audio_output_path)),
+        name="audio"
+    )
 
 
 @app.get("/")

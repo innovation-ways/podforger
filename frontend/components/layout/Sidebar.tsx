@@ -1,14 +1,25 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, Mic, Plus, Library, Settings, ChevronLeft, ChevronRight, User as UserIcon } from 'lucide-react';
+import Image from 'next/image';
+import {
+  Home,
+  Mic,
+  Plus,
+  Library,
+  ChevronLeft,
+  ChevronRight,
+  User as UserIcon,
+  Headphones,
+  TrendingUp,
+  LogOut,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
-import { useAuth } from '@/lib/hooks/useAuth';
+import { useAuth, useLogout } from '@/lib/hooks/useAuth';
 import { useAvatarInfo } from '@/lib/hooks/useUserProfile';
-import Image from 'next/image';
 
 interface SidebarProps {
   className?: string;
@@ -22,7 +33,7 @@ interface NavItem {
   onClick?: (e: React.MouseEvent) => void;
 }
 
-const NAV_ITEMS: NavItem[] = [
+const MAIN_NAV_ITEMS: NavItem[] = [
   {
     href: '/dashboard',
     icon: Home,
@@ -33,6 +44,9 @@ const NAV_ITEMS: NavItem[] = [
     icon: Mic,
     label: 'My Podcasts',
   },
+];
+
+const SECONDARY_NAV_ITEMS: NavItem[] = [
   {
     href: '/dashboard/podcasts/new',
     icon: Plus,
@@ -48,17 +62,16 @@ const NAV_ITEMS: NavItem[] = [
       toast.info('Podcast Library coming soon!');
     },
   },
-  {
-    href: '/dashboard/settings',
-    icon: Settings,
-    label: 'Settings',
-  },
 ];
+
+// Bottom nav items removed - user profile section handles settings navigation
 
 export function Sidebar({ className }: SidebarProps) {
   const pathname = usePathname();
   const { user } = useAuth();
   const { data: avatarInfo } = useAvatarInfo();
+  const logout = useLogout();
+  const [avatarBlobUrl, setAvatarBlobUrl] = useState<string | null>(null);
 
   // Load collapsed state from localStorage during initialization
   const [collapsed, setCollapsed] = useState(() => {
@@ -74,116 +87,311 @@ export function Sidebar({ className }: SidebarProps) {
     localStorage.setItem('sidebar-collapsed', String(newState));
   };
 
-  // Construct full avatar URL with cache busting using avatar_updated_date
-  const backendUrl = process.env.NEXT_PUBLIC_AUTH_URL || 'http://localhost:8000';
-  const avatarUrl = avatarInfo?.has_avatar && avatarInfo.avatar_url
-    ? `${backendUrl}${avatarInfo.avatar_url}?t=${avatarInfo.avatar_updated_date || ''}`
-    : null;
+  // Fetch avatar as blob with authentication (required because avatar endpoint needs auth)
+  useEffect(() => {
+    let isMounted = true;
+    let blobUrl: string | null = null;
+
+    async function fetchAvatarBlob() {
+      if (!avatarInfo?.has_avatar || !avatarInfo.avatar_url) {
+        if (blobUrl) {
+          URL.revokeObjectURL(blobUrl);
+        }
+        setAvatarBlobUrl(null);
+        return;
+      }
+
+      try {
+        const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
+        if (!token) {
+          return;
+        }
+
+        const backendUrl = process.env.NEXT_PUBLIC_AUTH_URL || 'http://localhost:8000';
+        const url = `${backendUrl}${avatarInfo.avatar_url}?t=${avatarInfo.avatar_updated_date || ''}`;
+
+        const response = await fetch(url, {
+          headers: {
+            'Authorization': `Bearer ${token}`
+          },
+          credentials: 'include'
+        });
+
+        if (!response.ok) {
+          return;
+        }
+
+        const blob = await response.blob();
+
+        if (isMounted) {
+          blobUrl = URL.createObjectURL(blob);
+          setAvatarBlobUrl(blobUrl);
+        }
+      } catch (error) {
+        console.error('[Sidebar Avatar] Error fetching avatar:', error);
+      }
+    }
+
+    fetchAvatarBlob();
+
+    // Cleanup: revoke blob URL when component unmounts or avatar changes
+    return () => {
+      isMounted = false;
+      if (blobUrl) {
+        URL.revokeObjectURL(blobUrl);
+      }
+    };
+  }, [avatarInfo?.has_avatar, avatarInfo?.avatar_url, avatarInfo?.avatar_updated_date]);
+
   const displayName = user?.first_name || user?.email?.split('@')[0] || 'User';
 
   return (
     <aside
       data-testid="sidebar"
       className={cn(
-        'fixed left-0 top-16 bottom-0 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 transition-all duration-300 hidden lg:block',
-        collapsed ? 'w-16' : 'w-64',
+        'fixed left-0 top-0 bottom-0 z-40',
+        'bg-sidebar border-r border-sidebar-border',
+        'transition-all duration-300 ease-out',
+        'hidden lg:flex flex-col',
+        collapsed ? 'w-[72px]' : 'w-[280px]',
         className
       )}
     >
-      <div className="h-full flex flex-col relative">
-        {/* Collapse/Expand Toggle Button */}
-        <button
-          onClick={toggleCollapsed}
-          className="absolute -right-3 top-20 z-10 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-full p-1 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-        >
-          {collapsed ? (
-            <ChevronRight className="w-4 h-4 text-slate-700 dark:text-white" />
-          ) : (
-            <ChevronLeft className="w-4 h-4 text-slate-700 dark:text-white" />
+      {/* Logo Header */}
+      <div className={cn(
+        "h-16 flex items-center border-b border-sidebar-border px-4",
+        collapsed && "justify-center"
+      )}>
+        <Link href="/dashboard" className="flex items-center gap-3 group">
+          <div className="w-9 h-9 rounded-lg bg-primary flex items-center justify-center transition-all duration-300 group-hover:scale-105">
+            <Headphones className="w-5 h-5 text-primary-foreground" />
+          </div>
+          {!collapsed && (
+            <span className="text-lg font-semibold" style={{ fontFamily: 'var(--font-clash)' }}>
+              PodForger
+            </span>
           )}
-        </button>
+        </Link>
+      </div>
 
-        {/* Navigation Links */}
-        <nav className="flex-1 px-3 py-6">
-          <ul className="space-y-2">
-            {NAV_ITEMS.map((item) => {
-              const isActive =
-                pathname === item.href ||
-                (item.href !== '/' &&
-                  item.href !== '#' &&
-                  pathname.startsWith(item.href));
-              const Icon = item.icon;
-
-              return (
-                <li key={item.href}>
-                  <Link
-                    href={item.href}
-                    className={cn(
-                      'flex items-center gap-3 px-3 py-2 rounded-lg transition-colors',
-                      isActive
-                        ? 'bg-purple-600 dark:bg-purple-700 text-white'
-                        : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800',
-                      item.disabled && 'opacity-50 cursor-not-allowed',
-                      collapsed && 'justify-center'
-                    )}
-                    aria-current={isActive ? 'page' : undefined}
-                    title={collapsed ? item.label : undefined}
-                    onClick={(e) => {
-                      if (item.disabled && item.onClick) {
-                        item.onClick(e);
-                      }
-                    }}
-                  >
-                    <Icon className="w-5 h-5 shrink-0" />
-                    {!collapsed && <span className="text-sm font-medium">{item.label}</span>}
-                  </Link>
-                </li>
-              );
-            })}
+      {/* Main Navigation */}
+      <nav className="flex-1 overflow-y-auto py-4">
+        {/* Primary Nav Section */}
+        <div className="px-3 mb-4">
+          <ul className="space-y-1">
+            {MAIN_NAV_ITEMS.map((item) => (
+              <NavItem
+                key={item.href}
+                item={item}
+                pathname={pathname}
+                collapsed={collapsed}
+              />
+            ))}
           </ul>
-        </nav>
+        </div>
 
-        {/* User Profile Section */}
-        <div className="px-3 py-4 border-t border-slate-200 dark:border-slate-800">
+        {/* Divider */}
+        <div className={cn(
+          "mx-3 border-t border-sidebar-border mb-4",
+          collapsed && "mx-4"
+        )} />
+
+        {/* Secondary Nav Section */}
+        <div className="px-3 mb-4">
+          {!collapsed && (
+            <span className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider px-3 mb-2 block">
+              Create
+            </span>
+          )}
+          <ul className="space-y-1">
+            {SECONDARY_NAV_ITEMS.map((item) => (
+              <NavItem
+                key={item.href}
+                item={item}
+                pathname={pathname}
+                collapsed={collapsed}
+              />
+            ))}
+          </ul>
+        </div>
+
+        {/* Quick Stats - Only when expanded */}
+        {!collapsed && (
+          <div className="px-3 mb-4">
+            <div className="p-4 rounded-xl glass">
+              <div className="flex items-center gap-2 mb-3">
+                <TrendingUp className="w-4 h-4 text-primary" />
+                <span className="text-xs font-medium">This Month</span>
+              </div>
+              <div className="space-y-2">
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Episodes</span>
+                  <span className="font-medium">12</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Minutes</span>
+                  <span className="font-medium">145</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </nav>
+
+      {/* Bottom Section */}
+      <div className="mt-auto">
+        {/* User Profile */}
+        <div className={cn(
+          "border-t border-sidebar-border p-3",
+        )}>
           <Link
             href="/dashboard/settings"
             className={cn(
-              'flex items-center gap-3 px-3 py-2 rounded-lg transition-colors hover:bg-slate-100 dark:hover:bg-slate-800',
+              'flex items-center gap-3 p-2 rounded-xl',
+              'transition-all duration-200',
+              'hover:bg-sidebar-accent',
               collapsed && 'justify-center'
             )}
             title={collapsed ? displayName : undefined}
           >
             {/* Avatar */}
-            <div className="relative w-8 h-8 rounded-full overflow-hidden bg-slate-200 dark:bg-slate-700 flex items-center justify-center shrink-0">
-              {avatarUrl ? (
+            <div className="relative w-9 h-9 rounded-full overflow-hidden bg-sidebar-accent flex items-center justify-center shrink-0">
+              {avatarBlobUrl ? (
                 <Image
-                  src={avatarUrl}
+                  src={avatarBlobUrl}
                   alt={displayName}
                   fill
                   className="object-cover"
                   unoptimized={true}
                 />
               ) : (
-                <UserIcon className="w-4 h-4 text-slate-600 dark:text-slate-400" />
+                <UserIcon className="w-4 h-4 text-muted-foreground" />
               )}
             </div>
 
-            {/* User Name */}
+            {/* User Info */}
             {!collapsed && (
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-slate-900 dark:text-white truncate">
+                <p className="text-sm font-medium truncate">
                   {displayName}
                 </p>
-                <p className="text-xs text-slate-600 dark:text-slate-400 truncate">
+                <p className="text-xs text-muted-foreground truncate">
                   {user?.email}
                 </p>
               </div>
             )}
           </Link>
         </div>
+
+        {/* Logout Button */}
+        <div className={cn(
+          "px-3 pb-2",
+          collapsed && "px-2"
+        )}>
+          <button
+            onClick={() => logout.mutate()}
+            disabled={logout.isPending}
+            className={cn(
+              'w-full flex items-center gap-3 px-3 py-2.5 rounded-lg',
+              'transition-all duration-200',
+              'text-muted-foreground hover:text-red-500 hover:bg-red-500/10',
+              collapsed && 'justify-center px-2',
+              logout.isPending && 'opacity-50 cursor-not-allowed'
+            )}
+            aria-label="Log out"
+            title={collapsed ? 'Log out' : undefined}
+            data-testid="sidebar-logout-button"
+          >
+            <LogOut className="w-5 h-5 shrink-0" />
+            {!collapsed && (
+              <span className="text-sm font-medium">
+                {logout.isPending ? 'Logging out...' : 'Log out'}
+              </span>
+            )}
+          </button>
+        </div>
+
+        {/* Collapse Toggle */}
+        <div className={cn(
+          "border-t border-sidebar-border p-2",
+          collapsed ? "flex justify-center" : "flex justify-end px-3"
+        )}>
+          <button
+            onClick={toggleCollapsed}
+            className={cn(
+              "p-2 rounded-lg transition-all duration-200",
+              "text-muted-foreground hover:text-foreground",
+              "hover:bg-sidebar-accent"
+            )}
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          >
+            {collapsed ? (
+              <ChevronRight className="w-4 h-4" />
+            ) : (
+              <ChevronLeft className="w-4 h-4" />
+            )}
+          </button>
+        </div>
       </div>
     </aside>
+  );
+}
+
+interface NavItemProps {
+  item: NavItem;
+  pathname: string;
+  collapsed: boolean;
+}
+
+function NavItem({ item, pathname, collapsed }: NavItemProps) {
+  // For exact matches (like /dashboard), only highlight when pathname exactly matches
+  // For other routes, also match child paths (e.g., /dashboard/podcasts/123 matches /dashboard/podcasts)
+  const isExactMatchOnly = item.href === '/' || item.href === '#' || item.href === '/dashboard';
+  const isActive = isExactMatchOnly
+    ? pathname === item.href
+    : pathname === item.href || pathname.startsWith(item.href + '/');
+
+  const Icon = item.icon;
+
+  return (
+    <li>
+      <Link
+        href={item.href}
+        className={cn(
+          'relative flex items-center gap-3 px-3 py-2.5 rounded-lg',
+          'transition-all duration-200',
+          'group',
+          isActive
+            ? 'bg-sidebar-accent text-sidebar-primary'
+            : 'text-muted-foreground hover:text-foreground hover:bg-sidebar-accent/50',
+          item.disabled && 'opacity-50 cursor-not-allowed',
+          collapsed && 'justify-center px-2'
+        )}
+        aria-current={isActive ? 'page' : undefined}
+        title={collapsed ? item.label : undefined}
+        onClick={(e) => {
+          if (item.disabled && item.onClick) {
+            item.onClick(e);
+          }
+        }}
+      >
+        {/* Active Indicator */}
+        {isActive && (
+          <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-primary rounded-r-full" />
+        )}
+
+        <Icon className={cn(
+          "w-5 h-5 shrink-0 transition-transform duration-200",
+          !collapsed && "group-hover:scale-110"
+        )} />
+
+        {!collapsed && (
+          <span className="text-sm font-medium">
+            {item.label}
+          </span>
+        )}
+      </Link>
+    </li>
   );
 }

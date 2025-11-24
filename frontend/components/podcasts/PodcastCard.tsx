@@ -10,6 +10,25 @@ import { Mic } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Podcast } from "@/lib/types/wizard";
 
+/**
+ * Get the full URL for a podcast cover image.
+ * Converts relative API paths to absolute URLs pointing to the backend.
+ */
+function getCoverImageUrl(coverImageUrl: string | undefined | null): string | null {
+  if (!coverImageUrl) {
+    return null;
+  }
+
+  // If it's already an absolute URL, return as-is
+  if (coverImageUrl.startsWith('http://') || coverImageUrl.startsWith('https://')) {
+    return coverImageUrl;
+  }
+
+  // For relative API paths, prepend the backend base URL
+  const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL?.replace('/api/v1', '') || 'http://localhost:8000';
+  return `${apiBaseUrl}${coverImageUrl}`;
+}
+
 interface PodcastCardProps {
   podcast: Podcast;
   onClick?: (podcastId: number) => void;
@@ -30,13 +49,14 @@ export function PodcastCard({ podcast, onClick, className }: PodcastCardProps) {
     >
       {/* Cover Image */}
       <div className="aspect-square relative bg-gradient-to-br from-purple-500 to-pink-500">
-        {podcast.coverImageUrl ? (
+        {getCoverImageUrl(podcast.coverImageUrl) ? (
           <Image
-            src={podcast.coverImageUrl}
+            src={getCoverImageUrl(podcast.coverImageUrl)!}
             alt={podcast.title}
             fill
             className="object-cover"
             sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
+            unoptimized
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center">

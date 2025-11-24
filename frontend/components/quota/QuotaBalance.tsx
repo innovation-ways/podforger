@@ -18,17 +18,15 @@ export function QuotaBalance() {
     return <div>Loading...</div>;
   }
 
-  const {
-    monthly_quota_used,
-    monthly_quota_total,
-    monthly_quota_remaining,
-    alacarte_balance,
-    total_available,
-    percentage_used,
-    billing_period_start,
-    billing_period_end,
-    tier,
-  } = quotaData;
+  const monthly_quota_used = quotaData.monthly_quota_used ?? 0;
+  const monthly_quota_total = quotaData.monthly_quota_total ?? 0;
+  const monthly_quota_remaining = quotaData.monthly_quota_remaining ?? 0;
+  const alacarte_balance = quotaData.alacarte_balance ?? 0;
+  const total_available = quotaData.total_available ?? 0;
+  const percentage_used = quotaData.percentage_used ?? 0;
+  const billing_period_start = quotaData.billing_period_start ?? new Date().toISOString();
+  const billing_period_end = quotaData.billing_period_end ?? new Date().toISOString();
+  const tier = quotaData.tier ?? 'free';
 
   const isFreeUser = tier === "free";
   const monthlyQuotaExhausted = monthly_quota_remaining === 0;

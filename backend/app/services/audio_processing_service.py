@@ -143,6 +143,8 @@ class AudioProcessingService:
                 "-af", filter_complex,
                 "-ar", "44100",  # 44.1kHz sample rate
                 "-ac", "2",  # Stereo
+                "-codec:a", "libmp3lame",  # MP3 encoder
+                "-b:a", "192k",  # 192 kbps bitrate (standard podcast quality)
                 "-y",  # Overwrite output
                 str(output_path),
             ]
@@ -160,7 +162,21 @@ class AudioProcessingService:
             processed_audio = output_path.read_bytes()
 
             # Upload to S3 (same location with _processed suffix)
-            object_key = input_s3_uri.split("/", 3)[-1].replace(".wav", "_processed.wav")
+            # Extract path after /output/ prefix to preserve full directory structure
+            if "/output/" in input_s3_uri:
+                # For paths like /output/podcast_5/episode_9/file.mp3
+                # Extract podcast_5/episode_9/file.mp3
+                object_key = input_s3_uri.split("/output/", 1)[1]
+            else:
+                # Fallback for paths without /output/ prefix
+                object_key = input_s3_uri.split("/", 3)[-1]
+
+            # Replace extension with _processed.mp3 (handles both .wav and .mp3 inputs)
+            for ext in [".wav", ".mp3"]:
+                if object_key.endswith(ext):
+                    object_key = object_key.replace(ext, f"_processed{ext}")
+                    break
+
             output_s3_uri = await self.storage.upload_audio(processed_audio, object_key)
 
             logger.info(

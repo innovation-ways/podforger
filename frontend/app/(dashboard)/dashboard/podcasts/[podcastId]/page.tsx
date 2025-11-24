@@ -42,13 +42,13 @@ export default function PodcastDetailPage({ params }: PodcastDetailPageProps) {
   // Loading state
   if (loadingPodcast) {
     return (
-      <div className="h-[calc(100vh-4rem)] flex">
+      <div className="h-screen flex bg-background">
         <PodcastListSidebar
           filter={filter}
           onFilterChange={handleFilterChange}
           selectedPodcastId={podcastId}
         />
-        <div className="flex-1 p-6 space-y-6">
+        <div className="flex-1 p-6 space-y-6 bg-background">
           <Skeleton className="h-48 w-full" />
           <Skeleton className="h-96 w-full" />
         </div>
@@ -59,19 +59,19 @@ export default function PodcastDetailPage({ params }: PodcastDetailPageProps) {
   // Error state
   if (podcastError || !podcast) {
     return (
-      <div className="h-[calc(100vh-4rem)] flex">
+      <div className="h-screen flex bg-background">
         <PodcastListSidebar
           filter={filter}
           onFilterChange={handleFilterChange}
           selectedPodcastId={null}
         />
-        <div className="flex-1 flex items-center justify-center p-8">
+        <div className="flex-1 flex items-center justify-center p-8 bg-background">
           <div className="text-center max-w-md">
             <AlertCircle className="w-16 h-16 mx-auto mb-4 text-red-600 dark:text-red-400" />
-            <h3 className="text-xl font-semibold mb-2 text-slate-700 dark:text-slate-300">
+            <h3 className="text-xl font-semibold mb-2 text-foreground">
               Podcast not found
             </h3>
-            <p className="text-slate-500 dark:text-slate-400 mb-4">
+            <p className="text-muted-foreground mb-4">
               The podcast you're looking for doesn't exist or you don't have permission to view it.
             </p>
             <Button onClick={() => router.push('/dashboard/podcasts')}>
@@ -84,7 +84,7 @@ export default function PodcastDetailPage({ params }: PodcastDetailPageProps) {
   }
 
   return (
-    <div className="h-[calc(100vh-4rem)] flex" data-testid="podcast-detail-page">
+    <div className="h-[calc(100vh-4rem)] flex bg-background" data-testid="podcast-detail-page">
       {/* Left Sidebar */}
       <PodcastListSidebar
         filter={filter}

@@ -2,7 +2,6 @@
 
 import { usePathname } from 'next/navigation';
 import { PublicHeader } from './PublicHeader';
-import { AuthenticatedHeader } from './AuthenticatedHeader';
 
 export function ConditionalHeader() {
   const pathname = usePathname();
@@ -13,12 +12,21 @@ export function ConditionalHeader() {
     return null;
   }
 
-  // Show AuthenticatedHeader for dashboard and protected routes
+  // Hide header for auth routes (auth layout has its own header with logo)
+  const isAuthRoute = pathname.startsWith('/login') ||
+                      pathname.startsWith('/register') ||
+                      pathname.startsWith('/reset-password') ||
+                      pathname.startsWith('/auth');
+  if (isAuthRoute) {
+    return null;
+  }
+
+  // Hide header for dashboard and protected routes (Sidebar handles navigation)
   const isProtectedRoute = pathname.startsWith('/dashboard') ||
                           pathname.startsWith('/podcasts') ||
                           pathname.startsWith('/episodes');
   if (isProtectedRoute) {
-    return <AuthenticatedHeader />;
+    return null;
   }
 
   return <PublicHeader />;

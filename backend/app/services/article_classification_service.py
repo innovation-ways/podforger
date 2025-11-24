@@ -203,19 +203,36 @@ class ArticleClassificationService:
         except Exception as e:
             logger.exception("classification_error", article_id=article_id, error=str(e))
 
+            # Rollback any failed transaction state before attempting new operations
+            try:
+                await self.session.rollback()
+            except Exception:
+                pass  # Ignore rollback errors
+
             # Store failed classification
-            classification = RSSArticleClassification(
-                article_id=article_id,
-                podcast_id=podcast_id,
-                status="error",
-                llm_config_id=llm_config_id,
-                is_relevant=False,
-                confidence_score=0,
-                llm_model=llm_config.model_name if llm_config else None,
-                llm_provider=llm_config.provider_name if llm_config else None,
-            )
-            self.session.add(classification)
-            await self.session.commit()
+            try:
+                classification = RSSArticleClassification(
+                    article_id=article_id,
+                    podcast_id=podcast_id,
+                    status="error",
+                    llm_config_id=llm_config_id,
+                    is_relevant=False,
+                    confidence_score=0,
+                    llm_model=llm_config.model_name if llm_config else None,
+                    llm_provider=llm_config.provider_name if llm_config else None,
+                )
+                self.session.add(classification)
+                await self.session.commit()
+            except Exception as store_error:
+                logger.warning(
+                    "failed_to_store_error_classification",
+                    article_id=article_id,
+                    error=str(store_error),
+                )
+                try:
+                    await self.session.rollback()
+                except Exception:
+                    pass
 
             if trace:
                 trace.update(level="ERROR", status_message=str(e))

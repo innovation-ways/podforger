@@ -22,22 +22,22 @@ interface SegmentBlockProps {
 }
 
 /**
- * Get color class based on segment type
+ * Get color class based on segment type - Sonic Noir theme with primary green
  */
 function getSegmentColor(type: SegmentType): string {
   switch (type) {
     case 'intro':
     case 'outro':
-      return 'bg-slate-400 dark:bg-slate-600';
+      return 'bg-primary/60';
     case 'news':
-      return 'bg-blue-500 dark:bg-blue-600';
+      return 'bg-primary/80';
     case 'topic':
-      return 'bg-green-500 dark:bg-green-600';
+      return 'bg-primary/70';
     case 'main_transition':
     case 'quick_transition':
-      return 'bg-slate-500 dark:bg-slate-700';
+      return 'bg-muted-foreground/40';
     default:
-      return 'bg-slate-400 dark:bg-slate-600';
+      return 'bg-primary/50';
   }
 }
 
@@ -58,7 +58,7 @@ export function SegmentBlock({
         'h-full inline-block cursor-pointer transition-all duration-200',
         getSegmentColor(segmentType),
         isHovered && 'opacity-80 transform scale-y-110',
-        isPlaying && 'ring-2 ring-purple-500 ring-inset'
+        isPlaying && 'ring-2 ring-primary ring-inset'
       )}
       onMouseEnter={onHover}
       onMouseLeave={onLeave}
