@@ -14,6 +14,7 @@ interface DashboardRecentEpisode {
   episodeId: number;
   title: string | null;
   createdDate: string;
+  podcastId: number;
   podcastTitle: string;
 }
 

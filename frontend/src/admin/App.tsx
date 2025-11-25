@@ -90,6 +90,11 @@ export const AdminApp = () => {
   // resolvedTheme accounts for 'system' preference
   const activeTheme = mounted && (resolvedTheme === 'dark' || currentTheme === 'dark') ? 'dark' : 'light';
 
+  // Don't render Admin until mounted (prevents SSR issues with react-admin's router)
+  if (!mounted) {
+    return null;
+  }
+
   return (
     <Admin
       dataProvider={dataProvider}

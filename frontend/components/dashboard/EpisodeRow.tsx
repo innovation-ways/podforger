@@ -12,6 +12,7 @@ import { formatDuration } from "@/lib/utils/format";
 interface EpisodeRowProps {
   episode: {
     episodeId: number;
+    podcastId: number;
     title: string | null;
     podcastTitle?: string;
     podcastCoverUrl?: string | null;
@@ -26,7 +27,7 @@ export function EpisodeRow({ episode }: EpisodeRowProps) {
   const router = useRouter();
 
   const handleRowClick = () => {
-    router.push(`/episodes/${episode.episodeId}`);
+    router.push(`/podcasts/${episode.podcastId}/episodes/${episode.episodeId}`);
   };
 
   const handlePlayClick = (e: React.MouseEvent) => {

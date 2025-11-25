@@ -887,10 +887,10 @@ async def get_all_episodes(
     "/{episode_id}/audio",
     summary="Stream episode audio",
     description="Stream episode audio file with range request support for seeking",
-    response_class=FileResponse
 )
 async def stream_episode_audio(
     episode_id: int,
+    request: Request,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -938,23 +938,23 @@ async def stream_episode_audio(
             detail="Episode audio file not available"
         )
 
-    # Stream audio file using raw file:// URI from database
+    # Stream audio file using raw file:// URI from database with range request support
     from app.services.audio_streaming_service import AudioStreamingService
 
     audio_service = AudioStreamingService(base_path=settings.LOCAL_STORAGE_PATH if hasattr(settings, 'LOCAL_STORAGE_PATH') else "/output")
 
-    return await audio_service.stream_audio_file(audio_file_path)
+    return await audio_service.stream_audio_file(audio_file_path, request=request)
 
 
 @router.get(
     "/{episode_id}/segments/{segment_id}/audio",
     summary="Stream segment audio",
     description="Stream individual segment audio file with range request support",
-    response_class=FileResponse
 )
 async def stream_segment_audio(
     episode_id: int,
     segment_id: int,
+    request: Request,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -1004,10 +1004,10 @@ async def stream_segment_audio(
             detail="Segment audio file not available"
         )
 
-    # Stream segment audio
+    # Stream segment audio with range request support
     audio_service = AudioStreamingService(base_path=settings.LOCAL_STORAGE_PATH if hasattr(settings, 'LOCAL_STORAGE_PATH') else "/output")
 
-    return await audio_service.stream_audio_file(segment.audio_file_path)
+    return await audio_service.stream_audio_file(segment.audio_file_path, request=request)
 
 
 # F025: Public/Private Episode Publishing Control

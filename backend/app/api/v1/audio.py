@@ -5,15 +5,19 @@ FastAPI routes for audio generation, processing, and concatenation operations.
 """
 
 import time
+from pathlib import Path
 from typing import Optional
-from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks, status
+from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks, Request, status
+from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from pydantic import BaseModel, Field
 import structlog
 
+from app.core.config import settings
 from app.core.database import get_session
 from app.models.episode import Episode, EpisodeSegment
+from app.services.audio_streaming_service import AudioStreamingService
 from app.services.audio_generation_service import AudioGenerationService
 from app.services.audio_processing_service import AudioProcessingService
 from app.services.audio_concatenation_service import AudioConcatenationService
@@ -363,3 +367,49 @@ async def get_episode_audio_status(
         final_audio_url=episode.final_audio_url,
         segments=segment_statuses,
     )
+
+
+@router.get(
+    "/stream/{file_path:path}",
+    summary="Stream audio file with range request support",
+    description="""
+    Stream audio file from the output directory with HTTP range request support.
+
+    This endpoint supports seeking in audio players by handling HTTP Range headers
+    and returning HTTP 206 Partial Content responses.
+
+    **Features**:
+    - Supports range requests for seeking (HTTP 206 Partial Content)
+    - Returns full file if no Range header (HTTP 200)
+    - Prevents path traversal attacks
+    - Supports MP3, WAV, OGG, M4A, AAC, FLAC formats
+
+    **Usage**:
+    - Full URL: /api/v1/audio/stream/podcast_5/episode_9/Episode_9.mp3
+    - With Range header: Range: bytes=0-1000
+    """,
+    responses={
+        200: {"description": "Full audio file"},
+        206: {"description": "Partial audio content (range request)"},
+        400: {"description": "Invalid file path"},
+        404: {"description": "Audio file not found"},
+        416: {"description": "Range not satisfiable"},
+    },
+)
+async def stream_audio_file(
+    file_path: str,
+    request: Request,
+):
+    """Stream audio file with range request support for seeking."""
+    # Security: Build file URI and use AudioStreamingService for validation
+    base_path = getattr(settings, 'LOCAL_STORAGE_PATH', '/output')
+    file_uri = f"file://{base_path}/{file_path}"
+
+    logger.info(
+        "audio_stream_request",
+        file_path=file_path,
+        range_header=request.headers.get("range"),
+    )
+
+    audio_service = AudioStreamingService(base_path=base_path)
+    return await audio_service.stream_audio_file(file_uri, request=request)

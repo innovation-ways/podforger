@@ -374,7 +374,7 @@ class UserPodcastService:
 
         # Get recent episodes
         recent_query = (
-            select(Episode.episode_id, Episode.title, Episode.created_date, Podcast.title)
+            select(Episode.episode_id, Episode.title, Episode.created_date, Podcast.podcast_id, Podcast.title)
             .join(Podcast, Episode.podcast_id == Podcast.podcast_id)
             .join(UserPodcast, Podcast.podcast_id == UserPodcast.podcast_id)
             .where(UserPodcast.user_id == user_id)
@@ -387,9 +387,10 @@ class UserPodcastService:
                 "episode_id": ep_id,
                 "title": ep_title,
                 "created_date": ep_created_date,
+                "podcast_id": pod_id,
                 "podcast_title": pod_title,
             }
-            for ep_id, ep_title, ep_created_date, pod_title in recent_result.all()
+            for ep_id, ep_title, ep_created_date, pod_id, pod_title in recent_result.all()
         ]
 
         return {

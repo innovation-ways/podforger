@@ -77,9 +77,27 @@ export default function EpisodeDetailPage() {
   const isCompleted = episode.status === 'completed';
 
   // Generate audio URLs:
-  // - Playback: Use static file URL (supports range requests for seeking)
+  // - Playback: Use streaming API endpoint (supports range requests for seeking)
   // - Download: Use authenticated API endpoint (requires JWT token for access control)
-  const audioStreamUrl = episode.audioStreamUrl || (episode.episodeId ? getEpisodeAudioUrl(episode.episodeId) : undefined);
+  // Transform static URL (/audio/...) to streaming API endpoint (/api/v1/audio/stream/...)
+  const getStreamingUrl = (staticUrl: string | undefined | null): string | undefined => {
+    if (!staticUrl) return undefined;
+    // Transform /audio/path/to/file.mp3 to /api/v1/audio/stream/path/to/file.mp3
+    if (staticUrl.startsWith('/audio/')) {
+      const path = staticUrl.replace('/audio/', '');
+      const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
+      return `${baseUrl}/audio/stream/${path}`;
+    }
+    // If it's already a full URL with /audio/, transform it
+    if (staticUrl.includes('/audio/') && !staticUrl.includes('/api/v1/audio/stream/')) {
+      const audioIndex = staticUrl.indexOf('/audio/');
+      const path = staticUrl.substring(audioIndex + 7); // +7 for '/audio/'
+      const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
+      return `${baseUrl}/audio/stream/${path}`;
+    }
+    return staticUrl;
+  };
+  const audioStreamUrl = getStreamingUrl(episode.audioStreamUrl) || (episode.episodeId ? getEpisodeAudioUrl(episode.episodeId) : undefined);
   const audioDownloadUrl = episode.episodeId ? getEpisodeAudioUrl(episode.episodeId) : undefined;
 
   return (

@@ -83,6 +83,7 @@ class DashboardRecentEpisode(BaseModel):
     episode_id: int = Field(..., serialization_alias="episodeId")
     title: str | None = None
     created_date: datetime = Field(..., serialization_alias="createdDate")
+    podcast_id: int = Field(..., serialization_alias="podcastId")
     podcast_title: str = Field(..., serialization_alias="podcastTitle")
 
     model_config = ConfigDict(from_attributes=True)

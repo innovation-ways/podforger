@@ -5,9 +5,9 @@ Serves local audio files via HTTP with range request support for seeking.
 """
 
 from pathlib import Path
-from typing import Optional
-from fastapi import HTTPException, status
-from fastapi.responses import FileResponse
+from typing import Optional, Tuple
+from fastapi import HTTPException, Request, status
+from fastapi.responses import StreamingResponse
 import structlog
 
 logger = structlog.get_logger(__name__)
@@ -78,18 +78,64 @@ class AudioStreamingService:
             )
             raise ValueError(f"Path traversal detected or invalid path: {file_uri}")
 
-    async def stream_audio_file(self, file_uri: str) -> FileResponse:
+    def _parse_range_header(self, range_header: str, file_size: int) -> Tuple[int, int]:
         """
-        Stream audio file with range request support.
+        Parse HTTP Range header and return (start, end) byte positions.
+
+        Args:
+            range_header: The Range header value (e.g., "bytes=0-1023")
+            file_size: Total size of the file in bytes
+
+        Returns:
+            Tuple of (start_byte, end_byte)
+
+        Raises:
+            ValueError: If range header is invalid
+        """
+        if not range_header.startswith("bytes="):
+            raise ValueError("Invalid range header format")
+
+        range_spec = range_header[6:]  # Remove "bytes=" prefix
+
+        # Handle "bytes=start-end" or "bytes=start-" or "bytes=-suffix"
+        if range_spec.startswith("-"):
+            # Suffix range: last N bytes
+            suffix_length = int(range_spec[1:])
+            start = max(0, file_size - suffix_length)
+            end = file_size - 1
+        elif range_spec.endswith("-"):
+            # Open-ended range: from start to end of file
+            start = int(range_spec[:-1])
+            end = file_size - 1
+        else:
+            # Explicit range: start-end
+            parts = range_spec.split("-")
+            start = int(parts[0])
+            end = int(parts[1]) if parts[1] else file_size - 1
+
+        # Validate range
+        if start < 0 or end >= file_size or start > end:
+            raise ValueError(f"Invalid range: {start}-{end} for file size {file_size}")
+
+        return start, end
+
+    async def stream_audio_file(
+        self,
+        file_uri: str,
+        request: Optional[Request] = None
+    ) -> StreamingResponse:
+        """
+        Stream audio file with range request support for seeking.
 
         Args:
             file_uri: File URI from database
+            request: Optional FastAPI Request to check for Range header
 
         Returns:
-            FileResponse with audio data
+            StreamingResponse with audio data (HTTP 200 or 206 for range requests)
 
         Raises:
-            HTTPException: 400 for invalid URI, 404 if file not found
+            HTTPException: 400 for invalid URI, 404 if file not found, 416 for invalid range
         """
         try:
             file_path = self.parse_file_uri(file_uri)
@@ -107,24 +153,92 @@ class AudioStreamingService:
                 detail="Audio file not found"
             )
 
-        # Determine content type
+        # Get file info
+        file_size = file_path.stat().st_size
         content_type = self._get_content_type(file_path)
 
+        # Check for Range header
+        range_header = request.headers.get("range") if request else None
+
+        if range_header:
+            # Handle range request (HTTP 206 Partial Content)
+            try:
+                start, end = self._parse_range_header(range_header, file_size)
+            except ValueError as e:
+                logger.warning(
+                    "invalid_range_header",
+                    file_path=str(file_path),
+                    range_header=range_header,
+                    error=str(e)
+                )
+                raise HTTPException(
+                    status_code=status.HTTP_416_REQUESTED_RANGE_NOT_SATISFIABLE,
+                    detail=f"Invalid range: {str(e)}",
+                    headers={"Content-Range": f"bytes */{file_size}"}
+                )
+
+            content_length = end - start + 1
+
+            logger.info(
+                "streaming_audio_file_range",
+                file_path=str(file_path),
+                range=f"{start}-{end}",
+                content_length=content_length,
+                file_size=file_size
+            )
+
+            # Generator function for streaming partial content
+            async def stream_range():
+                with open(file_path, "rb") as f:
+                    f.seek(start)
+                    remaining = content_length
+                    chunk_size = 64 * 1024  # 64KB chunks
+                    while remaining > 0:
+                        read_size = min(chunk_size, remaining)
+                        data = f.read(read_size)
+                        if not data:
+                            break
+                        remaining -= len(data)
+                        yield data
+
+            return StreamingResponse(
+                stream_range(),
+                status_code=206,
+                media_type=content_type,
+                headers={
+                    "Accept-Ranges": "bytes",
+                    "Content-Range": f"bytes {start}-{end}/{file_size}",
+                    "Content-Length": str(content_length),
+                    "Cache-Control": "public, max-age=3600",
+                    "Content-Disposition": f'inline; filename="{file_path.name}"'
+                }
+            )
+
+        # No range header - return full file (HTTP 200)
         logger.info(
-            "streaming_audio_file",
+            "streaming_audio_file_full",
             file_path=str(file_path),
-            size_bytes=file_path.stat().st_size,
+            size_bytes=file_size,
             content_type=content_type
         )
 
-        # Return FileResponse with range support
-        # FastAPI's FileResponse automatically handles range requests
-        return FileResponse(
-            path=file_path,
+        async def stream_full():
+            chunk_size = 64 * 1024  # 64KB chunks
+            with open(file_path, "rb") as f:
+                while True:
+                    data = f.read(chunk_size)
+                    if not data:
+                        break
+                    yield data
+
+        return StreamingResponse(
+            stream_full(),
+            status_code=200,
             media_type=content_type,
             headers={
                 "Accept-Ranges": "bytes",
-                "Cache-Control": "public, max-age=3600",  # 1 hour cache
+                "Content-Length": str(file_size),
+                "Cache-Control": "public, max-age=3600",
                 "Content-Disposition": f'inline; filename="{file_path.name}"'
             }
         )
