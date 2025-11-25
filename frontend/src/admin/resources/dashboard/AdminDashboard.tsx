@@ -1,14 +1,12 @@
 /**
- * Admin Dashboard - Main Container Component
+ * Admin Dashboard - Command Center
  *
- * Displays system overview with statistics, recent activity, quick actions, and charts.
- * Includes auto-refresh capability for real-time updates.
- *
- * Created for DD-F005 Phase 1 - Admin Dashboard implementation.
+ * Modern dashboard with refined grid layout, clean typography,
+ * and polished data presentation.
  */
 
 import React, { useState, useEffect } from 'react';
-import { Box, Typography } from '@mui/material';
+import { Box, Typography, alpha, useTheme } from '@mui/material';
 import { useDataProvider, useNotify } from 'react-admin';
 
 import SystemStatusCards from './SystemStatusCards';
@@ -17,6 +15,7 @@ import QuickActionsPanel from './QuickActionsPanel';
 import ChartsSection from './ChartsSection';
 import AutoRefreshToggle from './AutoRefreshToggle';
 import { DashboardStats, RefreshInterval } from './types';
+import { tokens } from '../../theme';
 
 export const AdminDashboard: React.FC = () => {
   const [stats, setStats] = useState<DashboardStats | null>(null);
@@ -24,6 +23,8 @@ export const AdminDashboard: React.FC = () => {
   const [refreshInterval, setRefreshInterval] = useState<RefreshInterval>('off');
   const dataProvider = useDataProvider();
   const notify = useNotify();
+  const muiTheme = useTheme();
+  const isDark = muiTheme.palette.mode === 'dark';
 
   const fetchDashboardStats = async () => {
     try {
@@ -70,37 +71,167 @@ export const AdminDashboard: React.FC = () => {
   }, [refreshInterval]);
 
   return (
-    <Box sx={{ p: 3 }}>
-      {/* Header with auto-refresh toggle */}
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-        <Typography variant="h4">Dashboard</Typography>
+    <Box
+      sx={{
+        p: { xs: 2, sm: 3, md: 4 },
+        minHeight: '100vh',
+        backgroundColor: isDark ? tokens.slate[950] : tokens.slate[50],
+      }}
+    >
+      {/* Header Section */}
+      <Box
+        sx={{
+          display: 'flex',
+          flexDirection: { xs: 'column', sm: 'row' },
+          justifyContent: 'space-between',
+          alignItems: { xs: 'flex-start', sm: 'center' },
+          gap: 2,
+          mb: 4,
+        }}
+      >
+        <Box>
+          <Typography
+            variant="overline"
+            sx={{
+              color: tokens.emerald[500],
+              fontFamily: '"JetBrains Mono", monospace',
+              fontSize: '0.7rem',
+              letterSpacing: '0.1em',
+              fontWeight: 600,
+              display: 'block',
+              mb: 0.5,
+            }}
+          >
+            Overview
+          </Typography>
+          <Typography
+            variant="h4"
+            sx={{
+              fontWeight: 600,
+              letterSpacing: '-0.02em',
+              color: isDark ? tokens.slate[100] : tokens.slate[900],
+            }}
+          >
+            Dashboard
+          </Typography>
+          <Typography
+            variant="body2"
+            sx={{
+              color: isDark ? tokens.slate[400] : tokens.slate[600],
+              mt: 0.5,
+            }}
+          >
+            Monitor your podcast platform performance and activity
+          </Typography>
+        </Box>
+
         <AutoRefreshToggle value={refreshInterval} onChange={setRefreshInterval} />
       </Box>
 
-      {/* System Status Cards */}
+      {/* Status Cards */}
       <SystemStatusCards stats={stats} loading={loading} />
 
       {/* Main Content Grid */}
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 3, mt: 3 }}>
-        {/* Recent Activity Feed */}
-        <Box sx={{ bgcolor: 'background.paper', p: 2, borderRadius: 1, boxShadow: 1 }}>
-          <Typography variant="h6" gutterBottom>
-            Recent Activity
-          </Typography>
-          <RecentActivityFeed />
+      <Box
+        sx={{
+          display: 'grid',
+          gridTemplateColumns: { xs: '1fr', lg: '1fr 1fr' },
+          gap: 3,
+          mt: 4,
+        }}
+      >
+        {/* Recent Activity */}
+        <Box
+          sx={{
+            backgroundColor: isDark ? tokens.slate[900] : '#ffffff',
+            border: `1px solid ${isDark ? tokens.slate[800] : tokens.slate[200]}`,
+            borderRadius: 3,
+            overflow: 'hidden',
+          }}
+        >
+          <Box
+            sx={{
+              px: 3,
+              py: 2.5,
+              borderBottom: `1px solid ${isDark ? tokens.slate[800] : tokens.slate[200]}`,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            }}
+          >
+            <Box>
+              <Typography
+                variant="h6"
+                sx={{
+                  fontWeight: 600,
+                  fontSize: '1rem',
+                  color: isDark ? tokens.slate[100] : tokens.slate[900],
+                }}
+              >
+                Recent Activity
+              </Typography>
+              <Typography
+                variant="caption"
+                sx={{
+                  color: isDark ? tokens.slate[500] : tokens.slate[500],
+                  fontFamily: '"JetBrains Mono", monospace',
+                }}
+              >
+                Latest system events
+              </Typography>
+            </Box>
+          </Box>
+          <Box sx={{ p: 2 }}>
+            <RecentActivityFeed />
+          </Box>
         </Box>
 
-        {/* Quick Actions Panel */}
-        <Box sx={{ bgcolor: 'background.paper', p: 2, borderRadius: 1, boxShadow: 1 }}>
-          <Typography variant="h6" gutterBottom>
-            Quick Actions
-          </Typography>
-          <QuickActionsPanel onActionComplete={fetchDashboardStats} />
+        {/* Quick Actions */}
+        <Box
+          sx={{
+            backgroundColor: isDark ? tokens.slate[900] : '#ffffff',
+            border: `1px solid ${isDark ? tokens.slate[800] : tokens.slate[200]}`,
+            borderRadius: 3,
+            overflow: 'hidden',
+          }}
+        >
+          <Box
+            sx={{
+              px: 3,
+              py: 2.5,
+              borderBottom: `1px solid ${isDark ? tokens.slate[800] : tokens.slate[200]}`,
+            }}
+          >
+            <Typography
+              variant="h6"
+              sx={{
+                fontWeight: 600,
+                fontSize: '1rem',
+                color: isDark ? tokens.slate[100] : tokens.slate[900],
+              }}
+            >
+              Quick Actions
+            </Typography>
+            <Typography
+              variant="caption"
+              sx={{
+                color: isDark ? tokens.slate[500] : tokens.slate[500],
+                fontFamily: '"JetBrains Mono", monospace',
+              }}
+            >
+              Common operations
+            </Typography>
+          </Box>
+          <Box sx={{ p: 3 }}>
+            <QuickActionsPanel onActionComplete={fetchDashboardStats} />
+          </Box>
         </Box>
       </Box>
 
       {/* Charts Section */}
-      <ChartsSection />
+      <Box sx={{ mt: 4 }}>
+        <ChartsSection />
+      </Box>
     </Box>
   );
 };

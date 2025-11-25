@@ -915,27 +915,35 @@ async def stream_episode_audio(
             detail="You do not have access to this episode"
         )
 
-    # Get episode to check audio file exists
-    try:
-        episode_detail = await service.get_episode_detail(episode_id)
-    except ValueError as e:
+    # Get episode raw audio file path from database (not the transformed URL)
+    from sqlalchemy import select
+    from app.models.episode import Episode
+
+    query = select(Episode.audio_file_path).where(Episode.episode_id == episode_id)
+    result = await db.execute(query)
+    audio_file_path = result.scalar_one_or_none()
+
+    if audio_file_path is None:
         logger.warning("episode_not_found", episode_id=episode_id)
-        raise HTTPException(status_code=http_status.HTTP_404_NOT_FOUND, detail=str(e))
+        raise HTTPException(
+            status_code=http_status.HTTP_404_NOT_FOUND,
+            detail=f"Episode {episode_id} not found"
+        )
 
     # Check audio file exists
-    if not episode_detail.get("audio_file_path"):
+    if not audio_file_path:
         logger.warning("no_audio_file", episode_id=episode_id)
         raise HTTPException(
             status_code=http_status.HTTP_404_NOT_FOUND,
             detail="Episode audio file not available"
         )
 
-    # Stream audio file
+    # Stream audio file using raw file:// URI from database
     from app.services.audio_streaming_service import AudioStreamingService
 
     audio_service = AudioStreamingService(base_path=settings.LOCAL_STORAGE_PATH if hasattr(settings, 'LOCAL_STORAGE_PATH') else "/output")
 
-    return await audio_service.stream_audio_file(episode_detail["audio_file_path"])
+    return await audio_service.stream_audio_file(audio_file_path)
 
 
 @router.get(

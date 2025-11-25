@@ -16,6 +16,7 @@ from app.core.database import get_db
 from app.api.dependencies import get_current_user
 from app.models.user import User
 from app.models.podcast import Podcast
+from app.models.associations import UserPodcast
 from app.models.caster import Caster
 from app.models.caster_ref import CasterRef
 from app.models.content_area import ContentArea, PodcastContentArea
@@ -247,7 +248,10 @@ async def list_podcasts(
     db: AsyncSession = Depends(get_db)
 ):
     """List podcasts for current user with pagination"""
-    query = select(Podcast).where(Podcast.user_id == current_user.user_id)
+    # Use user_podcasts association table to find podcasts owned by the user
+    query = select(Podcast).join(
+        UserPodcast, Podcast.podcast_id == UserPodcast.podcast_id
+    ).where(UserPodcast.user_id == current_user.user_id)
 
     if status:
         query = query.where(Podcast.status == status)
@@ -475,7 +479,8 @@ async def publish_podcast(
 # ========== Helper Functions ==========
 
 async def get_podcast_or_404(db: AsyncSession, podcast_id: int, user_id: int) -> Podcast:
-    """Get podcast or raise 404, verify ownership"""
+    """Get podcast or raise 404, verify ownership via user_podcasts association"""
+    # First get the podcast
     result = await db.execute(
         select(Podcast).where(Podcast.podcast_id == podcast_id)
     )
@@ -484,7 +489,16 @@ async def get_podcast_or_404(db: AsyncSession, podcast_id: int, user_id: int) ->
     if not podcast:
         raise HTTPException(404, "Podcast not found")
 
-    if podcast.user_id != user_id:
+    # Check ownership via user_podcasts association table
+    ownership_result = await db.execute(
+        select(UserPodcast).where(
+            UserPodcast.podcast_id == podcast_id,
+            UserPodcast.user_id == user_id
+        )
+    )
+    ownership = ownership_result.scalar_one_or_none()
+
+    if not ownership:
         raise HTTPException(403, "Not authorized to access this podcast")
 
     return podcast

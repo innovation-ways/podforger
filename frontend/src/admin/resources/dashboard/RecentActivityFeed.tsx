@@ -1,25 +1,21 @@
 /**
  * Recent Activity Feed Component
  *
- * Displays recent audit log entries with pagination.
- * Shows user actions, timestamps, and affected resources.
- *
- * Created for DD-F005 Phase 1 - Admin Dashboard implementation.
+ * Refined activity timeline with modern styling and clean typography.
  */
 
 import React, { useState, useEffect } from 'react';
 import {
   Box,
-  List,
-  ListItem,
-  ListItemText,
   Typography,
-  Chip,
   Pagination,
   CircularProgress,
+  alpha,
+  useTheme,
 } from '@mui/material';
 import { useDataProvider, useNotify } from 'react-admin';
 import { ActivityEntry } from './types';
+import { tokens } from '../../theme';
 
 const RecentActivityFeed: React.FC = () => {
   const [activities, setActivities] = useState<ActivityEntry[]>([]);
@@ -28,6 +24,8 @@ const RecentActivityFeed: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const dataProvider = useDataProvider();
   const notify = useNotify();
+  const muiTheme = useTheme();
+  const isDark = muiTheme.palette.mode === 'dark';
 
   const limit = 10;
 
@@ -55,20 +53,6 @@ const RecentActivityFeed: React.FC = () => {
     fetchActivities();
   }, [page]);
 
-  if (loading) {
-    return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', p: 2 }}>
-        <CircularProgress size={30} />
-      </Box>
-    );
-  }
-
-  if (activities.length === 0) {
-    return (
-      <Typography color="text.secondary">No recent activity</Typography>
-    );
-  }
-
   const formatTimestamp = (timestamp: string) => {
     const date = new Date(timestamp);
     const now = new Date();
@@ -84,40 +68,194 @@ const RecentActivityFeed: React.FC = () => {
     }
   };
 
+  const getActionColor = (actionType: string) => {
+    const type = actionType.toLowerCase();
+    if (type.includes('create') || type.includes('add')) return tokens.emerald[500];
+    if (type.includes('delete') || type.includes('remove')) return tokens.rose[500];
+    if (type.includes('update') || type.includes('edit')) return tokens.sky[500];
+    if (type.includes('login') || type.includes('auth')) return tokens.amber[500];
+    return tokens.slate[500];
+  };
+
+  if (loading) {
+    return (
+      <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}>
+        <CircularProgress size={28} sx={{ color: tokens.emerald[500] }} />
+      </Box>
+    );
+  }
+
+  if (activities.length === 0) {
+    return (
+      <Box
+        sx={{
+          p: 4,
+          textAlign: 'center',
+          color: isDark ? tokens.slate[500] : tokens.slate[400],
+        }}
+      >
+        <Typography sx={{ fontSize: '0.875rem' }}>No recent activity</Typography>
+      </Box>
+    );
+  }
+
   return (
     <Box>
-      <List dense>
-        {activities.map((activity) => (
-          <ListItem key={activity.id} divider>
-            <ListItemText
-              primary={
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                  <Typography variant="body2">{activity.userName}</Typography>
-                  <Chip label={activity.actionType} size="small" />
-                </Box>
-              }
-              secondary={
-                <>
-                  <Typography variant="caption" display="block">
-                    {activity.resourceType && `${activity.resourceType} #${activity.resourceId}`}
-                  </Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    {formatTimestamp(activity.createdAt)}
-                  </Typography>
-                </>
-              }
-            />
-          </ListItem>
-        ))}
-      </List>
+      {/* Activity List */}
+      <Box sx={{ display: 'flex', flexDirection: 'column' }}>
+        {activities.map((activity, index) => {
+          const actionColor = getActionColor(activity.actionType);
+          const isLast = index === activities.length - 1;
 
+          return (
+            <Box
+              key={activity.id}
+              sx={{
+                display: 'flex',
+                gap: 2,
+                py: 2,
+                px: 1,
+                borderBottom: isLast ? 'none' : `1px solid ${isDark ? tokens.slate[800] : tokens.slate[100]}`,
+                transition: 'background-color 0.15s ease',
+                borderRadius: 1,
+                '&:hover': {
+                  backgroundColor: isDark ? alpha(tokens.slate[800], 0.3) : alpha(tokens.slate[100], 0.5),
+                },
+              }}
+            >
+              {/* Timeline dot */}
+              <Box
+                sx={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  pt: 0.5,
+                }}
+              >
+                <Box
+                  sx={{
+                    width: 10,
+                    height: 10,
+                    borderRadius: '50%',
+                    backgroundColor: actionColor,
+                    boxShadow: `0 0 8px ${alpha(actionColor, 0.4)}`,
+                  }}
+                />
+                {!isLast && (
+                  <Box
+                    sx={{
+                      width: 2,
+                      flexGrow: 1,
+                      backgroundColor: isDark ? tokens.slate[800] : tokens.slate[200],
+                      mt: 1,
+                      borderRadius: 1,
+                    }}
+                  />
+                )}
+              </Box>
+
+              {/* Content */}
+              <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
+                  <Typography
+                    sx={{
+                      fontWeight: 500,
+                      fontSize: '0.875rem',
+                      color: isDark ? tokens.slate[200] : tokens.slate[800],
+                    }}
+                  >
+                    {activity.userName}
+                  </Typography>
+                  <Box
+                    sx={{
+                      px: 1,
+                      py: 0.25,
+                      borderRadius: 1,
+                      backgroundColor: alpha(actionColor, isDark ? 0.15 : 0.1),
+                    }}
+                  >
+                    <Typography
+                      sx={{
+                        fontFamily: '"JetBrains Mono", monospace',
+                        fontSize: '0.65rem',
+                        fontWeight: 500,
+                        color: actionColor,
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.05em',
+                      }}
+                    >
+                      {activity.actionType}
+                    </Typography>
+                  </Box>
+                </Box>
+
+                {activity.resourceType && (
+                  <Typography
+                    sx={{
+                      fontSize: '0.8rem',
+                      color: isDark ? tokens.slate[400] : tokens.slate[600],
+                      mb: 0.5,
+                    }}
+                  >
+                    {activity.resourceType}
+                    {activity.resourceId && (
+                      <Typography
+                        component="span"
+                        sx={{
+                          fontFamily: '"JetBrains Mono", monospace',
+                          fontSize: '0.75rem',
+                          color: isDark ? tokens.slate[500] : tokens.slate[500],
+                          ml: 0.5,
+                        }}
+                      >
+                        #{activity.resourceId}
+                      </Typography>
+                    )}
+                  </Typography>
+                )}
+
+                <Typography
+                  sx={{
+                    fontFamily: '"JetBrains Mono", monospace',
+                    fontSize: '0.7rem',
+                    color: isDark ? tokens.slate[500] : tokens.slate[400],
+                  }}
+                >
+                  {formatTimestamp(activity.createdAt)}
+                </Typography>
+              </Box>
+            </Box>
+          );
+        })}
+      </Box>
+
+      {/* Pagination */}
       {total > limit && (
-        <Box sx={{ display: 'flex', justifyContent: 'center', mt: 2 }}>
+        <Box
+          sx={{
+            display: 'flex',
+            justifyContent: 'center',
+            pt: 2,
+            mt: 1,
+            borderTop: `1px solid ${isDark ? tokens.slate[800] : tokens.slate[200]}`,
+          }}
+        >
           <Pagination
             count={Math.ceil(total / limit)}
             page={page}
             onChange={(_, value) => setPage(value)}
             size="small"
+            sx={{
+              '& .MuiPaginationItem-root': {
+                fontFamily: '"JetBrains Mono", monospace',
+                fontSize: '0.75rem',
+                color: isDark ? tokens.slate[400] : tokens.slate[600],
+                '&.Mui-selected': {
+                  backgroundColor: alpha(tokens.emerald[500], isDark ? 0.15 : 0.1),
+                  color: tokens.emerald[isDark ? 400 : 600],
+                },
+              },
+            }}
           />
         </Box>
       )}

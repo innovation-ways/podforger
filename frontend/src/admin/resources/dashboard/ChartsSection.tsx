@@ -1,18 +1,12 @@
 /**
  * Charts Section Component
  *
- * Displays 3 charts for data visualization:
- * - Episode Trends (line chart)
- * - Task Breakdown (pie chart)
- * - User Growth (line chart)
- *
- * Uses Recharts library for rendering.
- *
- * Created for DD-F005 Phase 1 - Admin Dashboard implementation.
+ * Refined analytics charts with modern styling and clean data visualization.
+ * Uses Recharts with custom theming to match the Command Center aesthetic.
  */
 
 import React, { useState, useEffect } from 'react';
-import { Box, Typography, Paper, Grid, CircularProgress, Tab, Tabs } from '@mui/material';
+import { Box, Typography, CircularProgress, Tab, Tabs, alpha, useTheme } from '@mui/material';
 import {
   LineChart,
   Line,
@@ -25,9 +19,12 @@ import {
   Tooltip,
   Legend,
   ResponsiveContainer,
+  Area,
+  AreaChart,
 } from 'recharts';
 import { useDataProvider, useNotify } from 'react-admin';
 import { EpisodeTrendData, TaskBreakdownData, UserGrowthData } from './types';
+import { tokens } from '../../theme';
 
 const ChartsSection: React.FC = () => {
   const [episodeTrends, setEpisodeTrends] = useState<EpisodeTrendData[]>([]);
@@ -37,6 +34,8 @@ const ChartsSection: React.FC = () => {
   const [activeTab, setActiveTab] = useState(0);
   const dataProvider = useDataProvider();
   const notify = useNotify();
+  const muiTheme = useTheme();
+  const isDark = muiTheme.palette.mode === 'dark';
 
   useEffect(() => {
     fetchChartData();
@@ -79,96 +78,359 @@ const ChartsSection: React.FC = () => {
     }
   };
 
+  // Chart colors using the token system
+  const chartColors = {
+    primary: tokens.emerald[500],
+    secondary: tokens.sky[500],
+    warning: tokens.amber[500],
+    error: tokens.rose[500],
+    grid: isDark ? tokens.slate[800] : tokens.slate[200],
+    text: isDark ? tokens.slate[400] : tokens.slate[600],
+    background: isDark ? tokens.slate[900] : '#ffffff',
+  };
+
+  const PIE_COLORS = [
+    tokens.emerald[500],
+    tokens.sky[500],
+    tokens.amber[500],
+    tokens.rose[500],
+  ];
+
+  // Custom tooltip styling
+  const CustomTooltip = ({ active, payload, label }: any) => {
+    if (active && payload && payload.length) {
+      return (
+        <Box
+          sx={{
+            backgroundColor: isDark ? tokens.slate[800] : '#ffffff',
+            border: `1px solid ${isDark ? tokens.slate[700] : tokens.slate[200]}`,
+            borderRadius: 2,
+            p: 1.5,
+            boxShadow: isDark
+              ? `0 4px 12px ${alpha(tokens.slate[950], 0.5)}`
+              : `0 4px 12px ${alpha(tokens.slate[900], 0.1)}`,
+          }}
+        >
+          <Typography
+            sx={{
+              fontFamily: '"JetBrains Mono", monospace',
+              fontSize: '0.7rem',
+              color: isDark ? tokens.slate[400] : tokens.slate[500],
+              mb: 0.5,
+            }}
+          >
+            {label}
+          </Typography>
+          {payload.map((entry: any, index: number) => (
+            <Box key={index} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <Box
+                sx={{
+                  width: 8,
+                  height: 8,
+                  borderRadius: '50%',
+                  backgroundColor: entry.color,
+                }}
+              />
+              <Typography
+                sx={{
+                  fontFamily: '"JetBrains Mono", monospace',
+                  fontSize: '0.75rem',
+                  color: isDark ? tokens.slate[100] : tokens.slate[900],
+                }}
+              >
+                {entry.name}: {entry.value}
+              </Typography>
+            </Box>
+          ))}
+        </Box>
+      );
+    }
+    return null;
+  };
+
   if (loading) {
     return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}>
-        <CircularProgress />
+      <Box
+        sx={{
+          backgroundColor: isDark ? tokens.slate[900] : '#ffffff',
+          border: `1px solid ${isDark ? tokens.slate[800] : tokens.slate[200]}`,
+          borderRadius: 3,
+          p: 4,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          minHeight: 400,
+        }}
+      >
+        <CircularProgress sx={{ color: tokens.emerald[500] }} />
       </Box>
     );
   }
 
-  const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042'];
-
   return (
-    <Box sx={{ mt: 3 }}>
-      <Typography variant="h5" gutterBottom>
-        Analytics
-      </Typography>
-
-      <Tabs value={activeTab} onChange={(_, newValue) => setActiveTab(newValue)} sx={{ mb: 2 }}>
-        <Tab label="Episode Trends" />
-        <Tab label="Task Breakdown" />
-        <Tab label="User Growth" />
-      </Tabs>
-
-      {/* Episode Trends Chart */}
-      {activeTab === 0 && (
-        <Paper sx={{ p: 3 }}>
-          <Typography variant="h6" gutterBottom>
-            Episode Trends (Last 30 Days)
+    <Box
+      sx={{
+        backgroundColor: isDark ? tokens.slate[900] : '#ffffff',
+        border: `1px solid ${isDark ? tokens.slate[800] : tokens.slate[200]}`,
+        borderRadius: 3,
+        overflow: 'hidden',
+      }}
+    >
+      {/* Header */}
+      <Box
+        sx={{
+          px: 3,
+          py: 2.5,
+          borderBottom: `1px solid ${isDark ? tokens.slate[800] : tokens.slate[200]}`,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+        }}
+      >
+        <Box>
+          <Typography
+            variant="h6"
+            sx={{
+              fontWeight: 600,
+              fontSize: '1rem',
+              color: isDark ? tokens.slate[100] : tokens.slate[900],
+            }}
+          >
+            Analytics
           </Typography>
-          <ResponsiveContainer width="100%" height={300}>
-            <LineChart data={episodeTrends}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="date" />
-              <YAxis />
-              <Tooltip />
-              <Legend />
-              <Line type="monotone" dataKey="completed" stroke="#4caf50" name="Completed" />
-              <Line type="monotone" dataKey="failed" stroke="#f44336" name="Failed" />
-              <Line type="monotone" dataKey="pending" stroke="#ff9800" name="Pending" />
-            </LineChart>
-          </ResponsiveContainer>
-        </Paper>
-      )}
-
-      {/* Task Breakdown Chart */}
-      {activeTab === 1 && (
-        <Paper sx={{ p: 3 }}>
-          <Typography variant="h6" gutterBottom>
-            Task Queue Breakdown
+          <Typography
+            variant="caption"
+            sx={{
+              color: isDark ? tokens.slate[500] : tokens.slate[500],
+              fontFamily: '"JetBrains Mono", monospace',
+            }}
+          >
+            Platform performance metrics
           </Typography>
-          <ResponsiveContainer width="100%" height={300}>
-            <PieChart>
-              <Pie
-                data={taskBreakdown}
-                cx="50%"
-                cy="50%"
-                labelLine={false}
-                label={(entry) => `${entry.status}: ${entry.count}`}
-                outerRadius={80}
-                fill="#8884d8"
-                dataKey="count"
-              >
-                {taskBreakdown.map((entry, index) => (
-                  <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                ))}
-              </Pie>
-              <Tooltip />
-            </PieChart>
-          </ResponsiveContainer>
-        </Paper>
-      )}
+        </Box>
 
-      {/* User Growth Chart */}
-      {activeTab === 2 && (
-        <Paper sx={{ p: 3 }}>
-          <Typography variant="h6" gutterBottom>
-            User Growth (Last 30 Days)
-          </Typography>
-          <ResponsiveContainer width="100%" height={300}>
-            <LineChart data={userGrowth}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="date" />
-              <YAxis />
-              <Tooltip />
-              <Legend />
-              <Line type="monotone" dataKey="new_users" stroke="#2196f3" name="New Users" />
-              <Line type="monotone" dataKey="total_users" stroke="#4caf50" name="Total Users" />
-            </LineChart>
-          </ResponsiveContainer>
-        </Paper>
-      )}
+        <Tabs
+          value={activeTab}
+          onChange={(_, newValue) => setActiveTab(newValue)}
+          sx={{
+            minHeight: 36,
+            '& .MuiTabs-indicator': {
+              backgroundColor: tokens.emerald[500],
+              height: 2,
+            },
+            '& .MuiTab-root': {
+              minHeight: 36,
+              minWidth: 'auto',
+              px: 2,
+              py: 0.5,
+              fontSize: '0.8rem',
+              fontWeight: 500,
+              color: isDark ? tokens.slate[400] : tokens.slate[500],
+              '&.Mui-selected': {
+                color: tokens.emerald[500],
+              },
+            },
+          }}
+        >
+          <Tab label="Episodes" />
+          <Tab label="Tasks" />
+          <Tab label="Users" />
+        </Tabs>
+      </Box>
+
+      {/* Chart Content */}
+      <Box sx={{ p: 3 }}>
+        {/* Episode Trends Chart */}
+        {activeTab === 0 && (
+          <Box>
+            <Typography
+              sx={{
+                fontFamily: '"JetBrains Mono", monospace',
+                fontSize: '0.7rem',
+                color: isDark ? tokens.slate[500] : tokens.slate[400],
+                letterSpacing: '0.08em',
+                textTransform: 'uppercase',
+                mb: 2,
+              }}
+            >
+              Episode Trends (Last 30 Days)
+            </Typography>
+            <ResponsiveContainer width="100%" height={300}>
+              <AreaChart data={episodeTrends}>
+                <defs>
+                  <linearGradient id="colorCompleted" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor={tokens.emerald[500]} stopOpacity={0.3} />
+                    <stop offset="95%" stopColor={tokens.emerald[500]} stopOpacity={0} />
+                  </linearGradient>
+                  <linearGradient id="colorFailed" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor={tokens.rose[500]} stopOpacity={0.3} />
+                    <stop offset="95%" stopColor={tokens.rose[500]} stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke={chartColors.grid} vertical={false} />
+                <XAxis
+                  dataKey="date"
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{ fill: chartColors.text, fontSize: 11, fontFamily: '"JetBrains Mono", monospace' }}
+                />
+                <YAxis
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{ fill: chartColors.text, fontSize: 11, fontFamily: '"JetBrains Mono", monospace' }}
+                />
+                <Tooltip content={<CustomTooltip />} />
+                <Legend
+                  wrapperStyle={{
+                    fontFamily: '"JetBrains Mono", monospace',
+                    fontSize: '0.75rem',
+                  }}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="completed"
+                  stroke={tokens.emerald[500]}
+                  strokeWidth={2}
+                  fill="url(#colorCompleted)"
+                  name="Completed"
+                />
+                <Area
+                  type="monotone"
+                  dataKey="failed"
+                  stroke={tokens.rose[500]}
+                  strokeWidth={2}
+                  fill="url(#colorFailed)"
+                  name="Failed"
+                />
+                <Line
+                  type="monotone"
+                  dataKey="pending"
+                  stroke={tokens.amber[500]}
+                  strokeWidth={2}
+                  dot={false}
+                  name="Pending"
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </Box>
+        )}
+
+        {/* Task Breakdown Chart */}
+        {activeTab === 1 && (
+          <Box>
+            <Typography
+              sx={{
+                fontFamily: '"JetBrains Mono", monospace',
+                fontSize: '0.7rem',
+                color: isDark ? tokens.slate[500] : tokens.slate[400],
+                letterSpacing: '0.08em',
+                textTransform: 'uppercase',
+                mb: 2,
+              }}
+            >
+              Task Queue Breakdown
+            </Typography>
+            <ResponsiveContainer width="100%" height={300}>
+              <PieChart>
+                <Pie
+                  data={taskBreakdown}
+                  cx="50%"
+                  cy="50%"
+                  innerRadius={60}
+                  outerRadius={100}
+                  paddingAngle={4}
+                  dataKey="count"
+                  label={(props: any) => {
+                    const { status, count, percent } = props;
+                    return `${status}: ${count} (${(percent * 100).toFixed(0)}%)`;
+                  }}
+                  labelLine={{
+                    stroke: chartColors.text,
+                    strokeWidth: 1,
+                  }}
+                >
+                  {taskBreakdown.map((entry, index) => (
+                    <Cell
+                      key={`cell-${index}`}
+                      fill={PIE_COLORS[index % PIE_COLORS.length]}
+                      stroke={isDark ? tokens.slate[900] : '#ffffff'}
+                      strokeWidth={2}
+                    />
+                  ))}
+                </Pie>
+                <Tooltip content={<CustomTooltip />} />
+              </PieChart>
+            </ResponsiveContainer>
+          </Box>
+        )}
+
+        {/* User Growth Chart */}
+        {activeTab === 2 && (
+          <Box>
+            <Typography
+              sx={{
+                fontFamily: '"JetBrains Mono", monospace',
+                fontSize: '0.7rem',
+                color: isDark ? tokens.slate[500] : tokens.slate[400],
+                letterSpacing: '0.08em',
+                textTransform: 'uppercase',
+                mb: 2,
+              }}
+            >
+              User Growth (Last 30 Days)
+            </Typography>
+            <ResponsiveContainer width="100%" height={300}>
+              <AreaChart data={userGrowth}>
+                <defs>
+                  <linearGradient id="colorNewUsers" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor={tokens.sky[500]} stopOpacity={0.3} />
+                    <stop offset="95%" stopColor={tokens.sky[500]} stopOpacity={0} />
+                  </linearGradient>
+                  <linearGradient id="colorTotalUsers" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor={tokens.emerald[500]} stopOpacity={0.3} />
+                    <stop offset="95%" stopColor={tokens.emerald[500]} stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke={chartColors.grid} vertical={false} />
+                <XAxis
+                  dataKey="date"
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{ fill: chartColors.text, fontSize: 11, fontFamily: '"JetBrains Mono", monospace' }}
+                />
+                <YAxis
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{ fill: chartColors.text, fontSize: 11, fontFamily: '"JetBrains Mono", monospace' }}
+                />
+                <Tooltip content={<CustomTooltip />} />
+                <Legend
+                  wrapperStyle={{
+                    fontFamily: '"JetBrains Mono", monospace',
+                    fontSize: '0.75rem',
+                  }}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="new_users"
+                  stroke={tokens.sky[500]}
+                  strokeWidth={2}
+                  fill="url(#colorNewUsers)"
+                  name="New Users"
+                />
+                <Area
+                  type="monotone"
+                  dataKey="total_users"
+                  stroke={tokens.emerald[500]}
+                  strokeWidth={2}
+                  fill="url(#colorTotalUsers)"
+                  name="Total Users"
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </Box>
+        )}
+      </Box>
     </Box>
   );
 };

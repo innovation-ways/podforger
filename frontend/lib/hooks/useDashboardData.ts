@@ -18,10 +18,10 @@ interface DashboardRecentEpisode {
 }
 
 interface UserDashboardResponse {
-  totalPodcasts: number;
-  publicPodcasts: number;
-  totalEpisodes: number;
-  recentEpisodes: DashboardRecentEpisode[];
+  total_podcasts: number;
+  public_podcasts: number;
+  total_episodes: number;
+  recent_episodes: DashboardRecentEpisode[];
 }
 
 /**
@@ -45,9 +45,9 @@ export function useDashboardData(): DashboardData {
   });
 
   return {
-    episodes: dashboardQuery.data?.recentEpisodes || [],
-    total: dashboardQuery.data?.totalEpisodes || 0,
-    hasPodcasts: (dashboardQuery.data?.totalPodcasts || 0) > 0,
+    episodes: dashboardQuery.data?.recent_episodes || [],
+    total: dashboardQuery.data?.total_episodes || 0,
+    hasPodcasts: (dashboardQuery.data?.total_podcasts || 0) > 0,
     isLoading: dashboardQuery.isLoading,
     error: dashboardQuery.error as Error | null,
     refetch: () => {

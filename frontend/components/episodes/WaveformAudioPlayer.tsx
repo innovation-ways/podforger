@@ -129,16 +129,43 @@ export function WaveformAudioPlayer({
     }
   };
 
-  // Handle download
-  const handleDownload = () => {
+  // Handle download - fetch audio via authenticated API endpoint
+  const handleDownload = async () => {
     if (!downloadUrl) return;
 
-    const link = document.createElement('a');
-    link.href = downloadUrl;
-    link.download = `${episodeTitle}.mp3`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    try {
+      // Get JWT token from localStorage (same as apiClient)
+      const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
+
+      // Build headers with Authorization if token exists
+      const headers: Record<string, string> = {};
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+
+      // Fetch as blob with auth header for authenticated API endpoint
+      const response = await fetch(downloadUrl, {
+        mode: 'cors',
+        credentials: 'include',
+        headers,
+      });
+      if (!response.ok) {
+        throw new Error(`Download failed: ${response.status}`);
+      }
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${episodeTitle}.mp3`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      // Fallback: open in new tab (user can right-click to save)
+      console.info('Blob download failed, falling back to new tab:', err);
+      window.open(downloadUrl, '_blank', 'noopener,noreferrer');
+    }
   };
 
   // Calculate progress percentage

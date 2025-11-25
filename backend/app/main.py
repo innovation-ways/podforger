@@ -137,16 +137,26 @@ app.include_router(task_queue.router)
 app.include_router(audit_security.router)
 app.include_router(admin_tiers.router)  # F048: Admin tier management (routes include prefix)
 
-# Mount static files for audio playback
+# Mount static files for audio playback with CORS support
 # This allows frontend to access audio files via HTTP URLs
 # Audio files are stored in /output directory and served at /audio path
 audio_output_path = Path(settings.LOCAL_STORAGE_PATH)
 if audio_output_path.exists():
-    app.mount(
-        "/audio",
-        StaticFiles(directory=str(audio_output_path)),
-        name="audio"
+    from starlette.middleware.cors import CORSMiddleware as StarletteCORS
+    from starlette.applications import Starlette
+
+    # Create a sub-app for static files with its own CORS middleware
+    static_app = Starlette()
+    static_app.add_middleware(
+        StarletteCORS,
+        allow_origins=settings.cors_origins_list,
+        allow_credentials=True,
+        allow_methods=["GET", "HEAD", "OPTIONS"],
+        allow_headers=["*"],
     )
+    static_app.mount("/", StaticFiles(directory=str(audio_output_path)), name="static_audio")
+
+    app.mount("/audio", static_app, name="audio")
 
 
 @app.get("/")

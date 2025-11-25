@@ -1,13 +1,8 @@
 /**
  * Quick Actions Panel Component
  *
- * Provides 4 action buttons for common admin tasks:
- * - Launch RSS Fetch (with source selection dialog)
- * - Launch Classification (redirects to Launch Processes)
- * - View Task Queue
- * - System Settings
- *
- * Created for DD-F005 Phase 1 - Admin Dashboard implementation.
+ * Refined action buttons with clean styling and modern interactions.
+ * Provides quick access to common admin operations.
  */
 
 import React, { useState } from 'react';
@@ -27,9 +22,19 @@ import {
   ListItemText,
   Chip,
   SelectChangeEvent,
+  Typography,
+  alpha,
+  useTheme,
 } from '@mui/material';
-import { RssFeed, Category, Queue as QueueIcon, Settings } from '@mui/icons-material';
+import {
+  RssFeed,
+  Category,
+  Queue as QueueIcon,
+  Settings,
+  ArrowForward,
+} from '@mui/icons-material';
 import { useNotify, useRedirect } from 'react-admin';
+import { tokens } from '../../theme';
 
 interface QuickActionsPanelProps {
   onActionComplete?: () => void;
@@ -46,10 +51,135 @@ interface Podcast {
   title: string;
 }
 
+interface ActionButtonProps {
+  label: string;
+  description: string;
+  icon: React.ReactNode;
+  onClick: () => void;
+  disabled?: boolean;
+  loading?: boolean;
+  variant?: 'primary' | 'secondary' | 'tertiary';
+}
+
+const ActionButton: React.FC<ActionButtonProps> = ({
+  label,
+  description,
+  icon,
+  onClick,
+  disabled,
+  loading,
+  variant = 'secondary',
+}) => {
+  const muiTheme = useTheme();
+  const isDark = muiTheme.palette.mode === 'dark';
+
+  const getVariantStyles = () => {
+    switch (variant) {
+      case 'primary':
+        return {
+          background: `linear-gradient(135deg, ${tokens.emerald[500]} 0%, ${tokens.emerald[600]} 100%)`,
+          color: '#ffffff',
+          border: 'none',
+          '&:hover': {
+            background: `linear-gradient(135deg, ${tokens.emerald[400]} 0%, ${tokens.emerald[500]} 100%)`,
+            boxShadow: `0 4px 12px ${alpha(tokens.emerald[500], 0.3)}`,
+          },
+        };
+      case 'secondary':
+        return {
+          background: isDark ? tokens.slate[800] : tokens.slate[100],
+          color: isDark ? tokens.slate[100] : tokens.slate[900],
+          border: `1px solid ${isDark ? tokens.slate[700] : tokens.slate[200]}`,
+          '&:hover': {
+            background: isDark ? tokens.slate[700] : tokens.slate[200],
+            borderColor: isDark ? tokens.slate[600] : tokens.slate[300],
+          },
+        };
+      case 'tertiary':
+        return {
+          background: 'transparent',
+          color: isDark ? tokens.slate[300] : tokens.slate[700],
+          border: `1px solid ${isDark ? tokens.slate[800] : tokens.slate[200]}`,
+          '&:hover': {
+            background: isDark ? alpha(tokens.slate[800], 0.5) : alpha(tokens.slate[100], 0.8),
+            borderColor: isDark ? tokens.slate[700] : tokens.slate[300],
+          },
+        };
+    }
+  };
+
+  return (
+    <Button
+      onClick={onClick}
+      disabled={disabled || loading}
+      fullWidth
+      sx={{
+        ...getVariantStyles(),
+        borderRadius: 2,
+        p: 2,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'flex-start',
+        gap: 2,
+        textAlign: 'left',
+        textTransform: 'none',
+        transition: 'all 0.2s ease',
+        '&:disabled': {
+          opacity: 0.6,
+        },
+      }}
+    >
+      <Box
+        sx={{
+          width: 40,
+          height: 40,
+          borderRadius: 2,
+          backgroundColor: variant === 'primary' ? alpha('#ffffff', 0.15) : alpha(tokens.emerald[500], isDark ? 0.15 : 0.1),
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          flexShrink: 0,
+        }}
+      >
+        {loading ? (
+          <CircularProgress size={20} sx={{ color: variant === 'primary' ? '#ffffff' : tokens.emerald[500] }} />
+        ) : (
+          <Box sx={{ color: variant === 'primary' ? '#ffffff' : tokens.emerald[500], display: 'flex' }}>
+            {icon}
+          </Box>
+        )}
+      </Box>
+      <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+        <Typography
+          sx={{
+            fontWeight: 600,
+            fontSize: '0.875rem',
+            lineHeight: 1.3,
+          }}
+        >
+          {label}
+        </Typography>
+        <Typography
+          sx={{
+            fontSize: '0.75rem',
+            color: variant === 'primary' ? alpha('#ffffff', 0.8) : isDark ? tokens.slate[400] : tokens.slate[500],
+            lineHeight: 1.3,
+          }}
+        >
+          {description}
+        </Typography>
+      </Box>
+      <ArrowForward sx={{ fontSize: 18, opacity: 0.5, flexShrink: 0 }} />
+    </Button>
+  );
+};
+
 const QuickActionsPanel: React.FC<QuickActionsPanelProps> = ({ onActionComplete }) => {
   const [loading, setLoading] = useState<string | null>(null);
   const notify = useNotify();
   const redirect = useRedirect();
+  const muiTheme = useTheme();
+  const isDark = muiTheme.palette.mode === 'dark';
 
   // RSS Fetch dialog state
   const [rssDialogOpen, setRssDialogOpen] = useState(false);
@@ -193,59 +323,80 @@ const QuickActionsPanel: React.FC<QuickActionsPanelProps> = ({ onActionComplete 
   const actions = [
     {
       label: 'Launch RSS Fetch',
-      icon: <RssFeed />,
-      color: 'primary' as const,
+      description: 'Fetch articles from RSS sources',
+      icon: <RssFeed sx={{ fontSize: 20 }} />,
       onClick: handleOpenRssDialog,
+      variant: 'primary' as const,
     },
     {
       label: 'Launch Classification',
-      icon: <Category />,
-      color: 'secondary' as const,
+      description: 'Classify unprocessed articles',
+      icon: <Category sx={{ fontSize: 20 }} />,
       onClick: handleOpenClassDialog,
+      variant: 'secondary' as const,
     },
     {
       label: 'View Task Queue',
-      icon: <QueueIcon />,
-      color: 'info' as const,
+      description: 'Monitor running processes',
+      icon: <QueueIcon sx={{ fontSize: 20 }} />,
       onClick: () => redirect('/task-queue'),
+      variant: 'tertiary' as const,
     },
     {
       label: 'System Settings',
-      icon: <Settings />,
-      color: 'inherit' as const,
+      description: 'Configure LLM and system options',
+      icon: <Settings sx={{ fontSize: 20 }} />,
       onClick: () => redirect('/llm-configs'),
+      variant: 'tertiary' as const,
     },
   ];
 
   return (
     <>
-      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
         {actions.map((action, index) => (
-          <Button
+          <ActionButton
             key={index}
-            variant="contained"
-            color={action.color}
-            startIcon={loading !== null ? <CircularProgress size={20} /> : action.icon}
+            label={action.label}
+            description={action.description}
+            icon={action.icon}
             onClick={action.onClick}
             disabled={loading !== null}
-            fullWidth
-            sx={{ justifyContent: 'flex-start', p: 1.5 }}
-          >
-            {action.label}
-          </Button>
+            loading={loading === (index === 0 ? 'rss-fetch' : index === 1 ? 'classification' : null)}
+            variant={action.variant}
+          />
         ))}
       </Box>
 
       {/* RSS Fetch Dialog */}
-      <Dialog open={rssDialogOpen} onClose={() => setRssDialogOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle>Launch RSS Feed Fetch</DialogTitle>
-        <DialogContent>
+      <Dialog
+        open={rssDialogOpen}
+        onClose={() => setRssDialogOpen(false)}
+        maxWidth="sm"
+        fullWidth
+        PaperProps={{
+          sx: {
+            backgroundColor: isDark ? tokens.slate[900] : '#ffffff',
+            border: `1px solid ${isDark ? tokens.slate[800] : tokens.slate[200]}`,
+            borderRadius: 3,
+          },
+        }}
+      >
+        <DialogTitle
+          sx={{
+            borderBottom: `1px solid ${isDark ? tokens.slate[800] : tokens.slate[200]}`,
+            fontWeight: 600,
+          }}
+        >
+          Launch RSS Feed Fetch
+        </DialogTitle>
+        <DialogContent sx={{ pt: 3 }}>
           {loadingSources ? (
-            <Box sx={{ display: 'flex', justifyContent: 'center', p: 3 }}>
-              <CircularProgress />
+            <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}>
+              <CircularProgress sx={{ color: tokens.emerald[500] }} />
             </Box>
           ) : (
-            <FormControl fullWidth sx={{ mt: 2 }}>
+            <FormControl fullWidth sx={{ mt: 1 }}>
               <InputLabel>Select RSS Sources (optional)</InputLabel>
               <Select
                 multiple
@@ -255,7 +406,19 @@ const QuickActionsPanel: React.FC<QuickActionsPanelProps> = ({ onActionComplete 
                   <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
                     {selected.map((id) => {
                       const source = rssSources.find((s) => s.rss_id === id);
-                      return <Chip key={id} label={source?.rss_name || id} size="small" />;
+                      return (
+                        <Chip
+                          key={id}
+                          label={source?.rss_name || id}
+                          size="small"
+                          sx={{
+                            backgroundColor: alpha(tokens.emerald[500], isDark ? 0.15 : 0.1),
+                            color: tokens.emerald[isDark ? 400 : 600],
+                            fontFamily: '"JetBrains Mono", monospace',
+                            fontSize: '0.75rem',
+                          }}
+                        />
+                      );
                     })}
                   </Box>
                 )}
@@ -270,13 +433,22 @@ const QuickActionsPanel: React.FC<QuickActionsPanelProps> = ({ onActionComplete 
             </FormControl>
           )}
         </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setRssDialogOpen(false)}>Cancel</Button>
+        <DialogActions sx={{ p: 3, borderTop: `1px solid ${isDark ? tokens.slate[800] : tokens.slate[200]}` }}>
+          <Button onClick={() => setRssDialogOpen(false)} sx={{ color: isDark ? tokens.slate[400] : tokens.slate[600] }}>
+            Cancel
+          </Button>
           <Button
             onClick={() => handleLaunchRssFetch(false)}
             disabled={loading !== null || selectedSources.length === 0}
-            variant="contained"
-            color="primary"
+            variant="outlined"
+            sx={{
+              borderColor: tokens.emerald[500],
+              color: tokens.emerald[500],
+              '&:hover': {
+                borderColor: tokens.emerald[400],
+                backgroundColor: alpha(tokens.emerald[500], 0.1),
+              },
+            }}
           >
             Fetch Selected ({selectedSources.length})
           </Button>
@@ -284,7 +456,12 @@ const QuickActionsPanel: React.FC<QuickActionsPanelProps> = ({ onActionComplete 
             onClick={() => handleLaunchRssFetch(true)}
             disabled={loading !== null}
             variant="contained"
-            color="secondary"
+            sx={{
+              background: `linear-gradient(135deg, ${tokens.emerald[500]} 0%, ${tokens.emerald[600]} 100%)`,
+              '&:hover': {
+                background: `linear-gradient(135deg, ${tokens.emerald[400]} 0%, ${tokens.emerald[500]} 100%)`,
+              },
+            }}
           >
             Fetch All Sources
           </Button>
@@ -292,21 +469,37 @@ const QuickActionsPanel: React.FC<QuickActionsPanelProps> = ({ onActionComplete 
       </Dialog>
 
       {/* Classification Dialog */}
-      <Dialog open={classDialogOpen} onClose={() => setClassDialogOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle>Launch Article Classification</DialogTitle>
-        <DialogContent>
+      <Dialog
+        open={classDialogOpen}
+        onClose={() => setClassDialogOpen(false)}
+        maxWidth="sm"
+        fullWidth
+        PaperProps={{
+          sx: {
+            backgroundColor: isDark ? tokens.slate[900] : '#ffffff',
+            border: `1px solid ${isDark ? tokens.slate[800] : tokens.slate[200]}`,
+            borderRadius: 3,
+          },
+        }}
+      >
+        <DialogTitle
+          sx={{
+            borderBottom: `1px solid ${isDark ? tokens.slate[800] : tokens.slate[200]}`,
+            fontWeight: 600,
+          }}
+        >
+          Launch Article Classification
+        </DialogTitle>
+        <DialogContent sx={{ pt: 3 }}>
           {loadingPodcasts ? (
-            <Box sx={{ display: 'flex', justifyContent: 'center', p: 3 }}>
-              <CircularProgress />
+            <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}>
+              <CircularProgress sx={{ color: tokens.emerald[500] }} />
             </Box>
           ) : (
             <>
-              <FormControl fullWidth sx={{ mt: 2, mb: 2 }}>
+              <FormControl fullWidth sx={{ mt: 1, mb: 3 }}>
                 <InputLabel>Select Podcast</InputLabel>
-                <Select
-                  value={selectedPodcast}
-                  onChange={(e) => setSelectedPodcast(e.target.value as number)}
-                >
+                <Select value={selectedPodcast} onChange={(e) => setSelectedPodcast(e.target.value as number)}>
                   {podcasts.map((podcast) => (
                     <MenuItem key={podcast.podcast_id} value={podcast.podcast_id}>
                       {podcast.title}
@@ -316,10 +509,7 @@ const QuickActionsPanel: React.FC<QuickActionsPanelProps> = ({ onActionComplete 
               </FormControl>
               <FormControl fullWidth>
                 <InputLabel>Article Limit</InputLabel>
-                <Select
-                  value={classLimit}
-                  onChange={(e) => setClassLimit(e.target.value as number)}
-                >
+                <Select value={classLimit} onChange={(e) => setClassLimit(e.target.value as number)}>
                   <MenuItem value={50}>50 articles</MenuItem>
                   <MenuItem value={100}>100 articles</MenuItem>
                   <MenuItem value={200}>200 articles</MenuItem>
@@ -329,13 +519,20 @@ const QuickActionsPanel: React.FC<QuickActionsPanelProps> = ({ onActionComplete 
             </>
           )}
         </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setClassDialogOpen(false)}>Cancel</Button>
+        <DialogActions sx={{ p: 3, borderTop: `1px solid ${isDark ? tokens.slate[800] : tokens.slate[200]}` }}>
+          <Button onClick={() => setClassDialogOpen(false)} sx={{ color: isDark ? tokens.slate[400] : tokens.slate[600] }}>
+            Cancel
+          </Button>
           <Button
             onClick={handleLaunchClassification}
             disabled={loading !== null || selectedPodcast === ''}
             variant="contained"
-            color="primary"
+            sx={{
+              background: `linear-gradient(135deg, ${tokens.emerald[500]} 0%, ${tokens.emerald[600]} 100%)`,
+              '&:hover': {
+                background: `linear-gradient(135deg, ${tokens.emerald[400]} 0%, ${tokens.emerald[500]} 100%)`,
+              },
+            }}
           >
             Launch Classification
           </Button>

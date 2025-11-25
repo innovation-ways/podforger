@@ -76,8 +76,11 @@ export default function EpisodeDetailPage() {
   const isFailed = episode.status === 'failed';
   const isCompleted = episode.status === 'completed';
 
-  // Generate audio URLs
+  // Generate audio URLs:
+  // - Playback: Use static file URL (supports range requests for seeking)
+  // - Download: Use authenticated API endpoint (requires JWT token for access control)
   const audioStreamUrl = episode.audioStreamUrl || (episode.episodeId ? getEpisodeAudioUrl(episode.episodeId) : undefined);
+  const audioDownloadUrl = episode.episodeId ? getEpisodeAudioUrl(episode.episodeId) : undefined;
 
   return (
     <div className="container py-8 max-w-7xl">
@@ -109,7 +112,7 @@ export default function EpisodeDetailPage() {
           audioUrl={audioStreamUrl}
           episodeTitle={episode.title || 'Episode Audio'}
           durationSeconds={episode.audioDurationSeconds || undefined}
-          downloadUrl={audioStreamUrl}
+          downloadUrl={audioDownloadUrl}
         />
       )}
 
