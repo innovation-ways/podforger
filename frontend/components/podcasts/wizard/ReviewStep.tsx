@@ -100,7 +100,7 @@ export function ReviewStep({ data, onEditStep }: ReviewStepProps) {
       await createMutation.mutateAsync(podcastData);
 
       // Success - redirect to podcasts list
-      router.push('/podcasts');
+      router.push('/dashboard/podcasts');
     } catch (error) {
       // Error handling done in mutation callbacks
       console.error('Failed to create podcast:', error);
@@ -136,7 +136,7 @@ export function ReviewStep({ data, onEditStep }: ReviewStepProps) {
       await createMutation.mutateAsync(podcastData);
 
       // Success - redirect to podcasts list
-      router.push('/podcasts');
+      router.push('/dashboard/podcasts');
     } catch (error) {
       console.error('Failed to save draft:', error);
     }

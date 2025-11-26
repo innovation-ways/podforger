@@ -63,7 +63,7 @@ export default function PodcastDetailPage() {
     deletePodcast.mutate(podcastId, {
       onSuccess: () => {
         setShowDeleteDialog(false);
-        router.push('/podcasts');
+        router.push('/dashboard/podcasts');
       },
     });
   };
@@ -99,7 +99,7 @@ export default function PodcastDetailPage() {
           </p>
           <Button
             data-testid="back-to-list-button"
-            onClick={() => router.push('/podcasts')}
+            onClick={() => router.push('/dashboard/podcasts')}
             variant="default"
           >
             <ArrowLeft className="w-4 h-4 mr-2" />
@@ -114,7 +114,7 @@ export default function PodcastDetailPage() {
     <div data-testid="podcast-detail-page" className="container mx-auto py-8 px-4">
       {/* Back button */}
       <div className="mb-6">
-        <Link href="/podcasts">
+        <Link href="/dashboard/podcasts">
           <Button variant="ghost" size="sm">
             <ArrowLeft className="w-4 h-4 mr-2" />
             Back to Podcasts

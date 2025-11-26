@@ -98,3 +98,39 @@ class UserDashboard(BaseModel):
     recent_episodes: list[DashboardRecentEpisode]
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class MonthlyStatsResponse(BaseModel):
+    """Monthly statistics for user dashboard sidebar.
+
+    Shows completed episodes and audio duration for the current month.
+    Used by the sidebar "This Month" quick stats component.
+    """
+
+    episodes_count: int = Field(
+        ...,
+        description="Number of completed episodes this month",
+        serialization_alias="episodesCount",
+    )
+    total_minutes: int = Field(
+        ...,
+        description="Total audio duration in minutes this month",
+        serialization_alias="totalMinutes",
+    )
+    active_podcasts: int = Field(
+        ...,
+        description="Number of podcasts with completed episodes this month",
+        serialization_alias="activePodcasts",
+    )
+    period_start: datetime = Field(
+        ...,
+        description="Start of the current month (UTC)",
+        serialization_alias="periodStart",
+    )
+    period_end: datetime = Field(
+        ...,
+        description="Current timestamp (UTC)",
+        serialization_alias="periodEnd",
+    )
+
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True)

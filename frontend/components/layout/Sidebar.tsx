@@ -20,6 +20,7 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { useAuth, useLogout } from '@/lib/hooks/useAuth';
 import { useAvatarInfo } from '@/lib/hooks/useUserProfile';
+import { useMonthlyStats } from '@/lib/hooks/useMonthlyStats';
 
 interface SidebarProps {
   className?: string;
@@ -70,6 +71,7 @@ export function Sidebar({ className }: SidebarProps) {
   const pathname = usePathname();
   const { user } = useAuth();
   const { data: avatarInfo } = useAvatarInfo();
+  const { data: monthlyStats, isLoading: statsLoading } = useMonthlyStats();
   const logout = useLogout();
   const [avatarBlobUrl, setAvatarBlobUrl] = useState<string | null>(null);
 
@@ -225,12 +227,22 @@ export function Sidebar({ className }: SidebarProps) {
               </div>
               <div className="space-y-2">
                 <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Podcasts</span>
+                  <span className="font-medium">
+                    {statsLoading ? '...' : (monthlyStats?.activePodcasts ?? 0)}
+                  </span>
+                </div>
+                <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Episodes</span>
-                  <span className="font-medium">12</span>
+                  <span className="font-medium">
+                    {statsLoading ? '...' : (monthlyStats?.episodesCount ?? 0)}
+                  </span>
                 </div>
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Minutes</span>
-                  <span className="font-medium">145</span>
+                  <span className="font-medium">
+                    {statsLoading ? '...' : (monthlyStats?.totalMinutes ?? 0)}
+                  </span>
                 </div>
               </div>
             </div>

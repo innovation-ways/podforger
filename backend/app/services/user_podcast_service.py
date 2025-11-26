@@ -5,12 +5,14 @@ Service layer for user-specific podcast operations including privacy settings,
 collaborator management, and statistics.
 """
 
+from datetime import datetime, timezone
+
 import structlog
 from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.associations import UserPodcast
-from app.models.episode import Episode
+from app.models.episode import Episode, EpisodeStatus
 from app.models.podcast import Podcast
 from app.models.user import User
 
@@ -508,3 +510,63 @@ class UserPodcastService:
         result = await self.session.execute(query)
         role = result.scalar_one_or_none()
         return role
+
+    async def get_monthly_stats(self, user_id: int) -> dict:
+        """
+        Get user's monthly episode statistics for the current month.
+
+        Calculates completed episodes, total audio duration, and active podcasts
+        for the authenticated user since the first day of the current month.
+
+        Args:
+            user_id: User ID to get stats for
+
+        Returns:
+            Dict with episodes_count, total_minutes, active_podcasts,
+            period_start, and period_end
+        """
+        # Calculate first day of current month (UTC)
+        now = datetime.now(timezone.utc)
+        period_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+
+        # Single query for all aggregates
+        # JOIN episodes → podcasts → user_podcasts to filter by user
+        stmt = (
+            select(
+                func.count(Episode.episode_id).label("episodes_count"),
+                func.coalesce(func.sum(Episode.audio_duration_seconds), 0).label(
+                    "total_seconds"
+                ),
+                func.count(func.distinct(Podcast.podcast_id)).label("active_podcasts"),
+            )
+            .select_from(Episode)
+            .join(Podcast, Episode.podcast_id == Podcast.podcast_id)
+            .join(UserPodcast, Podcast.podcast_id == UserPodcast.podcast_id)
+            .where(
+                and_(
+                    UserPodcast.user_id == user_id,
+                    Episode.status == EpisodeStatus.COMPLETED.value,
+                    Episode.completed_date >= period_start,
+                    Episode.is_active == True,
+                )
+            )
+        )
+
+        result = await self.session.execute(stmt)
+        row = result.one()
+
+        logger.info(
+            "monthly_stats_calculated",
+            user_id=user_id,
+            episodes_count=row.episodes_count,
+            total_seconds=row.total_seconds,
+            active_podcasts=row.active_podcasts,
+        )
+
+        return {
+            "episodes_count": row.episodes_count,
+            "total_minutes": int(row.total_seconds) // 60,
+            "active_podcasts": row.active_podcasts,
+            "period_start": period_start,
+            "period_end": now,
+        }

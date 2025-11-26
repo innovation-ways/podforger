@@ -161,7 +161,7 @@ export function useDeletePodcast() {
       toast.success('Podcast deleted successfully');
 
       // Navigate back to podcasts list
-      router.push('/podcasts');
+      router.push('/dashboard/podcasts');
     },
     onError: (error: Error) => {
       toast.error(`Failed to delete podcast: ${error.message}`);

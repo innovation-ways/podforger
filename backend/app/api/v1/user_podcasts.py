@@ -16,6 +16,7 @@ from app.schemas.user_podcast import (
     Collaborator,
     CollaboratorAdd,
     CollaboratorUpdate,
+    MonthlyStatsResponse,
     PodcastPrivacyUpdate,
     PodcastStats,
     UserDashboard,
@@ -280,3 +281,30 @@ async def get_user_dashboard(
 
     dashboard = await service.get_user_dashboard(user_id=current_user.user_id)
     return UserDashboard.model_validate(dashboard)
+
+
+@dashboard_router.get(
+    "/monthly-stats",
+    response_model=MonthlyStatsResponse,
+    summary="Get monthly statistics",
+    description="Get current month's episode statistics for dashboard sidebar",
+)
+async def get_monthly_stats(
+    session: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> MonthlyStatsResponse:
+    """
+    Get monthly statistics for the authenticated user.
+
+    Returns completed episodes count, total audio minutes, and active podcasts
+    for the current calendar month (UTC). Used by the sidebar "This Month" component.
+
+    - **episodesCount**: Number of completed episodes this month
+    - **totalMinutes**: Total audio duration in minutes
+    - **activePodcasts**: Podcasts with at least one completed episode this month
+    - **periodStart**: First day of current month (UTC)
+    - **periodEnd**: Current timestamp (UTC)
+    """
+    service = UserPodcastService(session)
+    stats = await service.get_monthly_stats(user_id=current_user.user_id)
+    return MonthlyStatsResponse.model_validate(stats)

@@ -63,7 +63,7 @@ test.describe("Dashboard Page", () => {
     // Verify "View All" link
     const viewAllLink = section.getByRole("link", { name: "View All" });
     await expect(viewAllLink).toBeVisible();
-    await expect(viewAllLink).toHaveAttribute("href", "/podcasts");
+    await expect(viewAllLink).toHaveAttribute("href", "/dashboard/episodes");
 
     // Verify at least one episode row
     const episodeRows = section.locator('[data-testid="episode-row"]');

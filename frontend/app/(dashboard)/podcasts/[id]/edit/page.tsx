@@ -92,7 +92,7 @@ export default function PodcastEditPage() {
           </p>
           <Button
             data-testid="back-to-list-button"
-            onClick={() => router.push('/podcasts')}
+            onClick={() => router.push('/dashboard/podcasts')}
             variant="default"
           >
             <ArrowLeft className="w-4 h-4 mr-2" />

@@ -125,7 +125,7 @@ export default function CreatePodcastPage() {
   };
 
   const confirmCancel = () => {
-    router.push('/podcasts');
+    router.push('/dashboard/podcasts');
   };
 
   const handleEditStep = (step: WizardStepNumber) => {

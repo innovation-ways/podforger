@@ -101,10 +101,10 @@ export default function CreatePodcastPage() {
     if (wizard.hasDraft) {
       if (confirm('You have unsaved changes. Are you sure you want to cancel?')) {
         wizard.clearDraft();
-        router.push('/podcasts');
+        router.push('/dashboard/podcasts');
       }
     } else {
-      router.push('/podcasts');
+      router.push('/dashboard/podcasts');
     }
   };
 

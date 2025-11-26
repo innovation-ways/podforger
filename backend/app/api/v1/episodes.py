@@ -338,6 +338,35 @@ async def list_public_episodes(
     )
 
 
+# F056: Recent Episodes Module endpoints
+# NOTE: This endpoint MUST be defined BEFORE the /{episode_id} route
+# to prevent FastAPI from interpreting "/recent" as an episode_id parameter
+
+@router.get(
+    "/recent",
+    response_model=RecentEpisodesResponse,
+    summary="Get recent episodes",
+    description="Get recent episodes for authenticated user across all podcasts",
+)
+async def get_recent_episodes(
+    limit: int = Query(5, ge=1, le=100, description="Number of episodes to return"),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> RecentEpisodesResponse:
+    """
+    Get recent episodes for user across all their podcasts.
+
+    Returns most recent episodes ordered by creation date (newest first).
+    Includes podcast information and status mappings.
+    """
+    logger.info("get_recent_episodes_request", user_id=current_user.user_id, limit=limit)
+
+    service = EpisodeService(db)
+    result = await service.get_recent_episodes(current_user.user_id, limit=limit)
+
+    return RecentEpisodesResponse(**result)
+
+
 @router.get(
     "/{episode_id}",
     response_model=EpisodeDetailResponse,
@@ -800,33 +829,6 @@ async def get_episode_statistics(
         raise HTTPException(status_code=http_status.HTTP_404_NOT_FOUND, detail=str(e))
 
     return EpisodeStatisticsResponse(**stats)
-
-
-# F056: Recent Episodes Module endpoints
-
-@router.get(
-    "/recent",
-    response_model=RecentEpisodesResponse,
-    summary="Get recent episodes",
-    description="Get recent episodes for authenticated user across all podcasts",
-)
-async def get_recent_episodes(
-    limit: int = Query(5, ge=1, le=100, description="Number of episodes to return"),
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-) -> RecentEpisodesResponse:
-    """
-    Get recent episodes for user across all their podcasts.
-
-    Returns most recent episodes ordered by creation date (newest first).
-    Includes podcast information and status mappings.
-    """
-    logger.info("get_recent_episodes_request", user_id=current_user.user_id, limit=limit)
-
-    service = EpisodeService(db)
-    result = await service.get_recent_episodes(current_user.user_id, limit=limit)
-
-    return RecentEpisodesResponse(**result)
 
 
 @router.get(

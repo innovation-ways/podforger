@@ -54,7 +54,8 @@
       "Bash(xargs:*)",
       "Bash(openapi-spec-validator:*)",
       "Bash(.venv/bin/pytest:*)",
-      "Bash(make test-integration:*)"
+      "Bash(make test-integration:*)",
+      "Bash(sed:*)"
     ],
     "deny": [],
     "ask": []

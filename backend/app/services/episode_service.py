@@ -946,6 +946,7 @@ class EpisodeService:
         logger.info("getting_recent_episodes", user_id=user_id, limit=limit)
 
         # Build query with JOINs (single query, no N+1)
+        # Only show completed episodes to users (hide failed/in-progress)
         query = (
             select(
                 Episode,
@@ -962,6 +963,7 @@ class EpisodeService:
                 Episode.status == EpisodeStatusMapping.db_status
             )
             .where(Podcast.user_id == user_id)
+            .where(Episode.status == EpisodeStatus.COMPLETED.value)
             .order_by(Episode.created_date.desc())
             .limit(limit)
         )
@@ -969,11 +971,12 @@ class EpisodeService:
         result = await self.session.execute(query)
         rows = result.all()
 
-        # Count total episodes for user
+        # Count total completed episodes for user
         count_query = (
             select(func.count(Episode.episode_id))
             .join(Podcast, Episode.podcast_id == Podcast.podcast_id)
             .where(Podcast.user_id == user_id)
+            .where(Episode.status == EpisodeStatus.COMPLETED.value)
         )
         total_result = await self.session.execute(count_query)
         total = total_result.scalar() or 0
@@ -1009,6 +1012,9 @@ class EpisodeService:
                 'created_date': episode.created_date.isoformat() if episode.created_date else None,
                 'completed_date': episode.completed_date.isoformat() if episode.completed_date else None,
                 'published_date': episode.published_date.isoformat() if episode.published_date else None,
+                # F025: Public/Private Episode Publishing fields
+                'is_public': getattr(episode, 'is_public', False) or False,
+                'published_at': episode.published_at if hasattr(episode, 'published_at') else None,
             })
 
         logger.info("recent_episodes_retrieved", user_id=user_id, total=total, returned=len(items))

@@ -208,8 +208,8 @@ class RecentEpisodeItem(BaseModel):
     status_color: Optional[str] = Field(None, serialization_alias="statusColor")
     audio_file_path: Optional[str] = Field(None, serialization_alias="audioFilePath")
     audio_duration_seconds: Optional[int] = Field(None, serialization_alias="audioDurationSeconds")
-    total_cost_usd: float = Field(..., serialization_alias="totalCostUsd")
-    created_date: str = Field(..., serialization_alias="createdDate")
+    total_cost_usd: float = Field(0.0, serialization_alias="totalCostUsd")
+    created_date: Optional[str] = Field(None, serialization_alias="createdDate")
     completed_date: Optional[str] = Field(None, serialization_alias="completedDate")
     published_date: Optional[str] = Field(None, serialization_alias="publishedDate")
     # F025: Public/Private Episode Publishing
