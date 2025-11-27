@@ -254,16 +254,59 @@ async def execute_full_episode_audio_pipeline(payload: dict) -> None:
             job_id=f"{job_id}_concat",
         )
 
-        # Step 4: Transition episode to completed state
+        # Step 4: Transition episode to completed state and track consumption
         async with async_session_maker() as session:
             from app.services.episode_service import EpisodeService
             from app.services.episode_state_machine import EpisodeStatus
+            from app.services.usage_service import UsageService
+            from app.services.tier_service import TierService
+            from app.models.episode import Episode
+            from sqlalchemy.orm import selectinload
 
             episode_service = EpisodeService(session)
             await episode_service.transition_state(
                 episode_id=episode_id,
                 new_state=EpisodeStatus.COMPLETED.value
             )
+
+            # Step 5: Track consumption in usage system
+            # Fetch episode with podcast relationship to get user_id
+            from sqlalchemy import select
+            stmt = select(Episode).options(
+                selectinload(Episode.podcast)
+            ).where(Episode.episode_id == episode_id)
+            result = await session.execute(stmt)
+            episode = result.scalar_one_or_none()
+
+            if episode and episode.audio_duration_seconds and episode.podcast:
+                tier_service = TierService(session)
+                usage_service = UsageService(session, tier_service)
+
+                # Convert seconds to minutes
+                minutes = episode.audio_duration_seconds / 60.0
+
+                await usage_service.track_consumption(
+                    user_id=episode.podcast.user_id,
+                    episode_id=episode_id,
+                    minutes=minutes,
+                    description=f"Episode {episode.episode_number}: {episode.title[:50] if episode.title else 'Untitled'}",
+                    episode_number=episode.episode_number
+                )
+
+                logger.info(
+                    "consumption_tracked",
+                    episode_id=episode_id,
+                    user_id=episode.podcast.user_id,
+                    minutes=round(minutes, 1),
+                )
+            else:
+                logger.warning(
+                    "consumption_tracking_skipped",
+                    episode_id=episode_id,
+                    reason="missing_duration_or_podcast",
+                    has_duration=bool(episode and episode.audio_duration_seconds),
+                    has_podcast=bool(episode and episode.podcast),
+                )
 
         logger.info(
             "full_audio_pipeline_completed",

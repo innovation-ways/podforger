@@ -1,0 +1,486 @@
+"""
+Integration tests for consumption tracking in the audio pipeline.
+
+These tests verify the end-to-end flow of consumption tracking with a real database:
+1. Episode completion triggers consumption record creation
+2. UsageService correctly stores consumption records
+3. Quota balance reflects consumption accurately
+4. Idempotency prevents double-charging
+
+Target: 90%+ coverage for consumption tracking integration paths.
+"""
+
+import pytest
+from datetime import datetime
+from sqlalchemy import select, func
+
+from app.models.episode import Episode
+from app.models.podcast import Podcast
+from app.models.billing import UsageRecord, TierConfiguration
+from app.models.associations import UserPodcast
+from app.services.usage_service import UsageService
+from app.services.tier_service import TierService
+
+
+@pytest.mark.asyncio
+@pytest.mark.integration
+class TestConsumptionTrackingIntegration:
+    """Integration tests for consumption tracking with real database."""
+
+    async def test_track_consumption_creates_usage_record(self, session, regular_user):
+        """Test that track_consumption creates a proper usage record in the database."""
+        # Arrange - Create tier configuration
+        free_tier = TierConfiguration(
+            tier_name="free",
+            display_name="Free Tier",
+            monthly_minutes_quota=30,
+            max_podcasts=3,
+            max_episode_duration_minutes=15,
+            retention_days=7,
+        )
+        session.add(free_tier)
+
+        # Create podcast
+        podcast = Podcast(
+            user_id=regular_user.id,
+            title="Integration Test Podcast",
+            description="Testing consumption tracking",
+            language_code="en",
+            target_duration_minutes=15,
+        )
+        session.add(podcast)
+        await session.flush()
+
+        # Create UserPodcast relationship
+        user_podcast = UserPodcast(
+            user_id=regular_user.id,
+            podcast_id=podcast.podcast_id,
+            role="owner"
+        )
+        session.add(user_podcast)
+
+        # Create episode
+        episode = Episode(
+            podcast_id=podcast.podcast_id,
+            episode_number=1,
+            title="Test Episode",
+            status="completed",
+            audio_duration_seconds=600,  # 10 minutes
+        )
+        session.add(episode)
+        await session.commit()
+
+        # Act - Track consumption
+        tier_service = TierService(session)
+        usage_service = UsageService(session, tier_service)
+
+        usage_record = await usage_service.track_consumption(
+            user_id=regular_user.id,
+            episode_id=episode.episode_id,
+            minutes=10.0,
+            description="Episode 1: Test Episode",
+            episode_number=1
+        )
+
+        # Assert - Record created correctly
+        assert usage_record is not None
+        assert usage_record.user_id == regular_user.id
+        assert usage_record.episode_id == episode.episode_id
+        assert usage_record.record_type == "consumption"
+        assert usage_record.minutes == -10  # Negative for consumption
+        assert "Test Episode" in usage_record.description
+
+        # Verify in database
+        stmt = select(UsageRecord).where(
+            UsageRecord.episode_id == episode.episode_id,
+            UsageRecord.record_type == "consumption"
+        )
+        result = await session.execute(stmt)
+        db_record = result.scalar_one()
+        assert db_record.usage_record_id == usage_record.usage_record_id
+
+    async def test_track_consumption_idempotent(self, session, regular_user):
+        """Test that tracking consumption for same episode is idempotent."""
+        # Arrange
+        free_tier = TierConfiguration(
+            tier_name="free",
+            display_name="Free Tier",
+            monthly_minutes_quota=30,
+            max_podcasts=3,
+            max_episode_duration_minutes=15,
+            retention_days=7,
+        )
+        session.add(free_tier)
+
+        podcast = Podcast(
+            user_id=regular_user.id,
+            title="Idempotency Test Podcast",
+            description="Testing idempotency",
+            language_code="en",
+        )
+        session.add(podcast)
+        await session.flush()
+
+        user_podcast = UserPodcast(
+            user_id=regular_user.id,
+            podcast_id=podcast.podcast_id,
+            role="owner"
+        )
+        session.add(user_podcast)
+
+        episode = Episode(
+            podcast_id=podcast.podcast_id,
+            episode_number=1,
+            title="Idempotent Episode",
+            status="completed",
+            audio_duration_seconds=600,
+        )
+        session.add(episode)
+        await session.commit()
+
+        tier_service = TierService(session)
+        usage_service = UsageService(session, tier_service)
+
+        # Act - Track same episode twice
+        record1 = await usage_service.track_consumption(
+            user_id=regular_user.id,
+            episode_id=episode.episode_id,
+            minutes=10.0,
+            description="First call",
+            episode_number=1
+        )
+
+        record2 = await usage_service.track_consumption(
+            user_id=regular_user.id,
+            episode_id=episode.episode_id,
+            minutes=10.0,  # Same minutes
+            description="Second call",  # Different description
+            episode_number=1
+        )
+
+        # Assert - Same record returned (idempotent)
+        assert record1.usage_record_id == record2.usage_record_id
+
+        # Verify only one record exists
+        stmt = select(func.count(UsageRecord.usage_record_id)).where(
+            UsageRecord.episode_id == episode.episode_id,
+            UsageRecord.record_type == "consumption"
+        )
+        result = await session.execute(stmt)
+        count = result.scalar_one()
+        assert count == 1
+
+    async def test_consumption_updates_quota_balance(self, session, regular_user):
+        """Test that consumption tracking updates quota balance correctly."""
+        # Arrange - Create tier with 30 minute quota
+        free_tier = TierConfiguration(
+            tier_name="free",
+            display_name="Free Tier",
+            monthly_minutes_quota=30,
+            max_podcasts=3,
+            max_episode_duration_minutes=15,
+            retention_days=7,
+        )
+        session.add(free_tier)
+
+        podcast = Podcast(
+            user_id=regular_user.id,
+            title="Quota Test Podcast",
+            description="Testing quota updates",
+            language_code="en",
+        )
+        session.add(podcast)
+        await session.flush()
+
+        user_podcast = UserPodcast(
+            user_id=regular_user.id,
+            podcast_id=podcast.podcast_id,
+            role="owner"
+        )
+        session.add(user_podcast)
+        await session.commit()
+
+        tier_service = TierService(session)
+        usage_service = UsageService(session, tier_service)
+
+        # Act - Check initial balance
+        initial_balance = await usage_service.get_quota_balance(regular_user.id)
+        assert initial_balance["monthly_quota"] == 30
+        assert initial_balance["monthly_used"] == 0
+        assert initial_balance["monthly_remaining"] == 30
+
+        # Create and track consumption for episode
+        episode = Episode(
+            podcast_id=podcast.podcast_id,
+            episode_number=1,
+            title="Quota Episode",
+            status="completed",
+            audio_duration_seconds=600,  # 10 minutes
+        )
+        session.add(episode)
+        await session.commit()
+
+        await usage_service.track_consumption(
+            user_id=regular_user.id,
+            episode_id=episode.episode_id,
+            minutes=10.0,
+            description="Episode 1",
+            episode_number=1
+        )
+
+        # Assert - Balance updated
+        updated_balance = await usage_service.get_quota_balance(regular_user.id)
+        assert updated_balance["monthly_used"] == 10
+        assert updated_balance["monthly_remaining"] == 20  # 30 - 10 = 20
+
+    async def test_multiple_episodes_consumption_accumulates(self, session, regular_user):
+        """Test that consumption from multiple episodes accumulates correctly."""
+        # Arrange
+        free_tier = TierConfiguration(
+            tier_name="free",
+            display_name="Free Tier",
+            monthly_minutes_quota=60,
+            max_podcasts=5,
+            max_episode_duration_minutes=30,
+            retention_days=30,
+        )
+        session.add(free_tier)
+
+        podcast = Podcast(
+            user_id=regular_user.id,
+            title="Multi Episode Podcast",
+            description="Testing multiple episodes",
+            language_code="en",
+        )
+        session.add(podcast)
+        await session.flush()
+
+        user_podcast = UserPodcast(
+            user_id=regular_user.id,
+            podcast_id=podcast.podcast_id,
+            role="owner"
+        )
+        session.add(user_podcast)
+        await session.commit()
+
+        tier_service = TierService(session)
+        usage_service = UsageService(session, tier_service)
+
+        # Act - Create and track 3 episodes
+        total_minutes = 0
+        for i in range(3):
+            episode = Episode(
+                podcast_id=podcast.podcast_id,
+                episode_number=i + 1,
+                title=f"Episode {i + 1}",
+                status="completed",
+                audio_duration_seconds=600 + (i * 60),  # 10, 11, 12 minutes
+            )
+            session.add(episode)
+            await session.commit()
+
+            minutes = (600 + (i * 60)) / 60.0
+            total_minutes += minutes
+
+            await usage_service.track_consumption(
+                user_id=regular_user.id,
+                episode_id=episode.episode_id,
+                minutes=minutes,
+                description=f"Episode {i + 1}",
+                episode_number=i + 1
+            )
+
+        # Assert - All consumption accumulated
+        balance = await usage_service.get_quota_balance(regular_user.id)
+        assert balance["monthly_used"] == total_minutes  # 10 + 11 + 12 = 33
+        assert balance["monthly_remaining"] == 60 - total_minutes  # 60 - 33 = 27
+
+    async def test_consumption_record_has_correct_timestamp(self, session, regular_user):
+        """Test that consumption record has correct created_at timestamp."""
+        from datetime import timezone
+
+        # Arrange
+        free_tier = TierConfiguration(
+            tier_name="free",
+            display_name="Free Tier",
+            monthly_minutes_quota=30,
+            max_podcasts=3,
+            max_episode_duration_minutes=15,
+            retention_days=7,
+        )
+        session.add(free_tier)
+
+        podcast = Podcast(
+            user_id=regular_user.id,
+            title="Timestamp Test Podcast",
+            description="Testing timestamps",
+            language_code="en",
+        )
+        session.add(podcast)
+        await session.flush()
+
+        user_podcast = UserPodcast(
+            user_id=regular_user.id,
+            podcast_id=podcast.podcast_id,
+            role="owner"
+        )
+        session.add(user_podcast)
+
+        episode = Episode(
+            podcast_id=podcast.podcast_id,
+            episode_number=1,
+            title="Timestamp Episode",
+            status="completed",
+            audio_duration_seconds=600,
+        )
+        session.add(episode)
+        await session.commit()
+
+        tier_service = TierService(session)
+        usage_service = UsageService(session, tier_service)
+
+        # Act
+        before = datetime.now(timezone.utc)
+        usage_record = await usage_service.track_consumption(
+            user_id=regular_user.id,
+            episode_id=episode.episode_id,
+            minutes=10.0,
+            description="Episode 1",
+            episode_number=1
+        )
+        after = datetime.now(timezone.utc)
+
+        # Assert - Timestamp is reasonable
+        assert usage_record.created_at is not None
+        # Handle both timezone-aware and naive timestamps by comparing just the components
+        # The database timestamp might be naive or aware depending on setup
+        if usage_record.created_at.tzinfo is None:
+            before = before.replace(tzinfo=None)
+            after = after.replace(tzinfo=None)
+        assert before <= usage_record.created_at <= after
+
+    async def test_consumption_does_not_expire(self, session, regular_user):
+        """Test that consumption records have no expiration (expires_at is None)."""
+        # Arrange
+        free_tier = TierConfiguration(
+            tier_name="free",
+            display_name="Free Tier",
+            monthly_minutes_quota=30,
+            max_podcasts=3,
+            max_episode_duration_minutes=15,
+            retention_days=7,
+        )
+        session.add(free_tier)
+
+        podcast = Podcast(
+            user_id=regular_user.id,
+            title="Expiry Test Podcast",
+            description="Testing no expiration",
+            language_code="en",
+        )
+        session.add(podcast)
+        await session.flush()
+
+        user_podcast = UserPodcast(
+            user_id=regular_user.id,
+            podcast_id=podcast.podcast_id,
+            role="owner"
+        )
+        session.add(user_podcast)
+
+        episode = Episode(
+            podcast_id=podcast.podcast_id,
+            episode_number=1,
+            title="No Expiry Episode",
+            status="completed",
+            audio_duration_seconds=600,
+        )
+        session.add(episode)
+        await session.commit()
+
+        tier_service = TierService(session)
+        usage_service = UsageService(session, tier_service)
+
+        # Act
+        usage_record = await usage_service.track_consumption(
+            user_id=regular_user.id,
+            episode_id=episode.episode_id,
+            minutes=10.0,
+            description="Episode 1",
+            episode_number=1
+        )
+
+        # Assert - No expiration
+        assert usage_record.expires_at is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.integration
+class TestQuotaExceededScenarios:
+    """Integration tests for quota exceeded scenarios."""
+
+    async def test_consumption_allowed_when_exceeding_quota(self, session, regular_user):
+        """Test that consumption tracking works even when exceeding quota.
+
+        Note: The consumption tracking itself doesn't enforce limits - that's
+        done at the API level before allowing episode creation. The remaining
+        value may be capped at 0 depending on implementation.
+        """
+        # Arrange - Small quota (10 minutes)
+        free_tier = TierConfiguration(
+            tier_name="free",
+            display_name="Free Tier",
+            monthly_minutes_quota=10,
+            max_podcasts=3,
+            max_episode_duration_minutes=15,
+            retention_days=7,
+        )
+        session.add(free_tier)
+
+        podcast = Podcast(
+            user_id=regular_user.id,
+            title="Exceed Quota Podcast",
+            description="Testing quota exceeding",
+            language_code="en",
+        )
+        session.add(podcast)
+        await session.flush()
+
+        user_podcast = UserPodcast(
+            user_id=regular_user.id,
+            podcast_id=podcast.podcast_id,
+            role="owner"
+        )
+        session.add(user_podcast)
+
+        # Create episode that exceeds quota (15 minutes > 10 minute quota)
+        episode = Episode(
+            podcast_id=podcast.podcast_id,
+            episode_number=1,
+            title="Large Episode",
+            status="completed",
+            audio_duration_seconds=900,  # 15 minutes
+        )
+        session.add(episode)
+        await session.commit()
+
+        tier_service = TierService(session)
+        usage_service = UsageService(session, tier_service)
+
+        # Act - Track consumption (should succeed, tracking doesn't enforce limits)
+        usage_record = await usage_service.track_consumption(
+            user_id=regular_user.id,
+            episode_id=episode.episode_id,
+            minutes=15.0,
+            description="Episode 1",
+            episode_number=1
+        )
+
+        # Assert - Record created, balance shows exceeded
+        assert usage_record is not None
+
+        balance = await usage_service.get_quota_balance(regular_user.id)
+        assert balance["monthly_used"] == 15
+        # Remaining is capped at 0 (no negative values) or shows actual negative
+        # The implementation may return 0 or -5 depending on design choice
+        assert balance["monthly_remaining"] <= 0  # Exceeded quota

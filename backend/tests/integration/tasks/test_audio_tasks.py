@@ -543,3 +543,12 @@ class TestRegisterAudioTasks:
 
         # Assert
         mock_logger.info.assert_called_once()
+
+
+# =============================================================================
+# Note: Consumption Tracking unit tests moved to:
+# See: tests/unit/tasks/test_audio_tasks_consumption.py
+#
+# Integration tests for consumption tracking with real database are in:
+# See: tests/integration/tasks/test_consumption_tracking_integration.py
+# =============================================================================

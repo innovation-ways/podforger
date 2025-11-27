@@ -1,21 +1,22 @@
 // Auto-generated from backend OpenAPI schema
 // DO NOT EDIT MANUALLY - Regenerate when backend schemas change
+// NOTE: Backend uses camelCase aliases (alias_generator=to_camel)
 
 export interface TierFeatures {
-  can_publish_publicly: boolean;
-  has_analytics: boolean;
-  has_youtube_integration: boolean;
-  has_rss_feeds: boolean;
+  canPublishPublicly: boolean;
+  hasAnalytics: boolean;
+  hasYoutubeIntegration: boolean;
+  hasRssFeeds: boolean;
 }
 
 export interface TierDetails {
-  tier_name: string;
-  display_name: string;
+  tierName: string;
+  displayName: string;
   description: string | null;
-  monthly_minutes_quota: number;
-  max_podcasts: number | null;
-  max_episode_duration_minutes: number;
-  retention_days: number;
+  monthlyMinutesQuota: number;
+  maxPodcasts: number | null;
+  maxEpisodeDurationMinutes: number;
+  retentionDays: number;
   features: TierFeatures;
 }
 
@@ -32,7 +33,7 @@ export interface MonthlyMinutesQuota {
   used: number;
   quota: number;
   remaining: number;
-  percentage_used: number;
+  percentageUsed: number;
 }
 
 export interface BillingPeriod {
@@ -42,26 +43,26 @@ export interface BillingPeriod {
 
 export interface UserTierResponse {
   tier: string;
-  tier_display_name: string;
+  tierDisplayName: string;
   podcasts: PodcastQuota;
-  monthly_minutes: MonthlyMinutesQuota;
-  alacarte_minutes: number;
-  billing_period: BillingPeriod;
+  monthlyMinutes: MonthlyMinutesQuota;
+  alacarteMinutes: number;
+  billingPeriod: BillingPeriod;
   features: TierFeatures;
 }
 
 export interface AffectedPodcast {
   id: number;
   name: string;
-  created_at: string;
-  is_public: boolean;
-  will_be_readonly: boolean;
-  will_be_unpublished: boolean;
+  createdAt: string;
+  isPublic: boolean;
+  willBeReadonly: boolean;
+  willBeUnpublished: boolean;
 }
 
 export interface DowngradePreviewResponse {
-  current_tier: string;
-  target_tier: string;
-  affected_podcasts: AffectedPodcast[];
-  total_affected: number;
+  currentTier: string;
+  targetTier: string;
+  affectedPodcasts: AffectedPodcast[];
+  totalAffected: number;
 }

@@ -75,10 +75,10 @@ export function DowngradeDialog({ isOpen, onClose }: DowngradeDialogProps) {
     }
   };
 
-  const affectedCount = preview?.total_affected || 0;
-  const affectedPodcasts = preview?.affected_podcasts || [];
+  const affectedCount = preview?.totalAffected || 0;
+  const affectedPodcasts = preview?.affectedPodcasts || [];
   const unpublishCount = affectedPodcasts.filter(
-    (p) => p.will_be_unpublished
+    (p) => p.willBeUnpublished
   ).length;
 
   return (
@@ -137,7 +137,7 @@ export function DowngradeDialog({ isOpen, onClose }: DowngradeDialogProps) {
                     <span className="font-medium">{podcast.name}</span>
                     <div className="flex gap-2">
                       <Badge variant="outline">Read-Only</Badge>
-                      {podcast.will_be_unpublished && (
+                      {podcast.willBeUnpublished && (
                         <Badge variant="destructive">Will Unpublish</Badge>
                       )}
                     </div>

@@ -62,23 +62,20 @@ def get_segment_audio_path(
 def get_episode_audio_path(
     podcast_id: int,
     episode_number: int,
-    episode_title: str,
 ) -> str:
     """
     Generate standardized path for final episode audio file
 
-    Format: /output/podcast_<podcast_id>/episode_<episode_number>/<sanitized_title>_Episode_<episode_number>.mp3
+    Format: /output/podcast_<podcast_id>/episode_<episode_number>/episode_<episode_number>.mp3
 
     Args:
         podcast_id: Podcast database ID
         episode_number: Episode number
-        episode_title: Episode title to sanitize
 
     Returns:
         Full path string for episode audio file
     """
-    sanitized_title = sanitize_filename(episode_title)
-    filename = f"{sanitized_title}_Episode_{episode_number}.mp3"
+    filename = f"episode_{episode_number}.mp3"
 
     return f"/output/podcast_{podcast_id}/episode_{episode_number}/{filename}"
 

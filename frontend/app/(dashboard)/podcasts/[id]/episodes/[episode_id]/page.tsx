@@ -1,20 +1,26 @@
 /**
  * Episode Detail Page
  * Displays complete episode information with audio player, segments, topics, and sources
+ *
+ * Episode Detail Redesign:
+ * - Unified audio player with integrated segment timeline
+ * - Episode navigation (prev/next) with hover tooltips
+ * - Color-coded segments with playback sync
+ * - Single active segment detail panel
+ * - Caster avatars with popup details
  */
 
 'use client';
 
 import { useParams, useRouter } from 'next/navigation';
 import { useEpisodeDetail } from '@/lib/hooks/useEpisodeDetail';
-import { getEpisodeAudioUrl, getEpisodeAudioDownloadUrl } from '@/lib/api/episodes';
+import { useEpisodeCasters } from '@/lib/hooks/useEpisodeCasters';
+import { getEpisodeAudioUrl } from '@/lib/api/episodes';
 import { isEpisodeInProgress, type EpisodeStatus } from '@/lib/types/episode';
 import { EpisodeDetailHeader } from '@/components/episodes/EpisodeDetailHeader';
-import { WaveformAudioPlayer } from '@/components/episodes/WaveformAudioPlayer';
+import { UnifiedAudioPlayer } from '@/components/episodes/UnifiedAudioPlayer';
 import { EpisodeGenerationProgress } from '@/components/episodes/EpisodeGenerationProgress';
-import { InteractiveSegmentTimeline } from '@/components/episodes/InteractiveSegmentTimeline';
 import { TopicCards } from '@/components/episodes/TopicCards';
-import { SourceArticlesSection } from '@/components/episodes/SourceArticlesSection';
 
 export default function EpisodeDetailPage() {
   const params = useParams();
@@ -28,6 +34,9 @@ export default function EpisodeDetailPage() {
     pollingInterval: 5000,
     pollInBackground: false, // Pause polling when tab is not visible
   });
+
+  // Fetch casters for the episode (for segment display)
+  const { data: castersData } = useEpisodeCasters(episodeId);
 
   // Loading state
   if (isLoading) {
@@ -124,32 +133,23 @@ export default function EpisodeDetailPage() {
         <EpisodeGenerationProgress status={episode.status as EpisodeStatus} />
       )}
 
-      {/* Completed Episode: Waveform Audio Player */}
-      {isCompleted && audioStreamUrl && (
-        <WaveformAudioPlayer
+      {/* Completed Episode: Unified Audio Player with Segment Timeline */}
+      {isCompleted && audioStreamUrl && episode.segments && episode.episodeId && (
+        <UnifiedAudioPlayer
           audioUrl={audioStreamUrl}
+          episodeId={episode.episodeId}
           episodeTitle={episode.title || 'Episode Audio'}
+          podcastId={podcastId}
           durationSeconds={episode.audioDurationSeconds || undefined}
           downloadUrl={audioDownloadUrl}
-        />
-      )}
-
-      {/* Interactive Segment Timeline (only for completed episodes with segments) */}
-      {isCompleted && episode.segments && episode.segments.length > 0 && (
-        <InteractiveSegmentTimeline
           segments={episode.segments}
-          episodeId={episode.episodeId}
+          casters={castersData?.casters || {}}
         />
       )}
 
       {/* Topics Section with Research Sources */}
       {episode.topics && episode.topics.length > 0 && (
         <TopicCards topics={episode.topics} />
-      )}
-
-      {/* Source Articles Section */}
-      {episode.articles && episode.articles.length > 0 && (
-        <SourceArticlesSection articles={episode.articles as any} />
       )}
 
       {/* Podcast Info */}

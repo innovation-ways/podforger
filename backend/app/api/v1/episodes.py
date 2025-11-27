@@ -44,6 +44,9 @@ from app.schemas.episode import (
     ContentAreaItem,
     PodcastInfo,
     CreatorInfo,
+    # Episode Detail Redesign: Navigation schemas
+    AdjacentEpisodesResponse,
+    AdjacentEpisodeInfo,
 )
 from app.services.audio_file_service import AudioFileService
 from app.services.episode_service import EpisodeService
@@ -365,6 +368,242 @@ async def get_recent_episodes(
     result = await service.get_recent_episodes(current_user.user_id, limit=limit)
 
     return RecentEpisodesResponse(**result)
+
+
+# Episode Detail Redesign: Adjacent Episodes Navigation
+# NOTE: This endpoint MUST be defined BEFORE the /{episode_id} route
+# to prevent FastAPI from interpreting "/adjacent" path as an episode_id parameter
+
+@router.get(
+    "/{episode_id}/adjacent",
+    response_model=AdjacentEpisodesResponse,
+    summary="Get adjacent episodes",
+    description="Get previous and next completed episodes for navigation",
+)
+async def get_adjacent_episodes(
+    episode_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> AdjacentEpisodesResponse:
+    """
+    Get adjacent (previous and next) completed episodes for navigation.
+
+    Returns the previous completed episode (highest episode_number < current)
+    and next completed episode (lowest episode_number > current) within the
+    same podcast.
+
+    Requires user to have access to the episode's podcast (owner or public episode).
+    """
+    logger.info("get_adjacent_episodes_request", episode_id=episode_id, user_id=current_user.user_id)
+
+    service = EpisodeService(db)
+
+    # Get current episode to find podcast_id and episode_number
+    try:
+        current_episode = await service.get_episode_detail(episode_id)
+    except ValueError as e:
+        logger.warning("episode_not_found", episode_id=episode_id)
+        raise HTTPException(
+            status_code=http_status.HTTP_404_NOT_FOUND,
+            detail=str(e)
+        )
+
+    # Check access (owner OR public episode)
+    is_public = current_episode.get("is_public", False)
+    has_podcast_access = await service.check_podcast_access(
+        current_user.user_id, current_episode["podcast_id"], required_role="viewer"
+    )
+
+    if not (has_podcast_access or is_public):
+        logger.warning(
+            "adjacent_episodes_access_denied",
+            user_id=current_user.user_id,
+            episode_id=episode_id,
+        )
+        raise HTTPException(
+            status_code=http_status.HTTP_403_FORBIDDEN,
+            detail="You do not have access to this episode",
+        )
+
+    podcast_id = current_episode["podcast_id"]
+    current_episode_number = current_episode["episode_number"]
+
+    # Query for previous completed episode (highest episode_number < current)
+    prev_query = (
+        select(Episode)
+        .where(
+            and_(
+                Episode.podcast_id == podcast_id,
+                Episode.episode_number < current_episode_number,
+                Episode.status == "completed",
+                Episode.is_active == True,
+            )
+        )
+        .order_by(Episode.episode_number.desc())
+        .limit(1)
+    )
+    prev_result = await db.execute(prev_query)
+    prev_episode = prev_result.scalar_one_or_none()
+
+    # Query for next completed episode (lowest episode_number > current)
+    next_query = (
+        select(Episode)
+        .where(
+            and_(
+                Episode.podcast_id == podcast_id,
+                Episode.episode_number > current_episode_number,
+                Episode.status == "completed",
+                Episode.is_active == True,
+            )
+        )
+        .order_by(Episode.episode_number.asc())
+        .limit(1)
+    )
+    next_result = await db.execute(next_query)
+    next_episode = next_result.scalar_one_or_none()
+
+    # Build response
+    previous_info = None
+    next_info = None
+
+    if prev_episode:
+        previous_info = AdjacentEpisodeInfo(
+            episode_id=prev_episode.episode_id,
+            episode_number=prev_episode.episode_number,
+            title=prev_episode.title,
+        )
+
+    if next_episode:
+        next_info = AdjacentEpisodeInfo(
+            episode_id=next_episode.episode_id,
+            episode_number=next_episode.episode_number,
+            title=next_episode.title,
+        )
+
+    logger.info(
+        "get_adjacent_episodes_response",
+        episode_id=episode_id,
+        has_previous=previous_info is not None,
+        has_next=next_info is not None,
+    )
+
+    return AdjacentEpisodesResponse(
+        previous=previous_info,
+        next=next_info,
+    )
+
+
+# Episode Detail Redesign: Casters endpoint for segment display
+# NOTE: This endpoint MUST be defined BEFORE the /{episode_id} route
+
+@router.get(
+    "/{episode_id}/casters",
+    summary="Get episode casters",
+    description="Get all casters participating in episode segments with full details",
+)
+async def get_episode_casters(
+    episode_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Get all casters participating in episode segments with full details.
+
+    Returns a dictionary mapping caster_id to caster details including:
+    - Basic info (name, bio, role)
+    - Personality traits and expertise areas
+    - Avatar URL (uses fallback chain: caster → caster_ref → default)
+
+    This endpoint is used by the frontend to populate caster information
+    in the segment timeline and caster popup details.
+    """
+    from app.models.episode import EpisodeSegment
+    from app.models.caster import Caster
+
+    logger.info("get_episode_casters_request", episode_id=episode_id, user_id=current_user.user_id)
+
+    service = EpisodeService(db)
+
+    # Check episode exists and user has access
+    try:
+        episode_data = await service.get_episode_detail(episode_id)
+    except ValueError as e:
+        logger.warning("episode_not_found", episode_id=episode_id)
+        raise HTTPException(
+            status_code=http_status.HTTP_404_NOT_FOUND,
+            detail=str(e)
+        )
+
+    # Check access (owner OR public episode)
+    is_public = episode_data.get("is_public", False)
+    has_podcast_access = await service.check_podcast_access(
+        current_user.user_id, episode_data["podcast_id"], required_role="viewer"
+    )
+
+    if not (has_podcast_access or is_public):
+        logger.warning(
+            "episode_casters_access_denied",
+            user_id=current_user.user_id,
+            episode_id=episode_id,
+        )
+        raise HTTPException(
+            status_code=http_status.HTTP_403_FORBIDDEN,
+            detail="You do not have access to this episode",
+        )
+
+    # Get all unique caster IDs from episode segments
+    segments_query = (
+        select(EpisodeSegment.participating_casters)
+        .where(EpisodeSegment.episode_id == episode_id)
+    )
+    segments_result = await db.execute(segments_query)
+    all_caster_ids = set()
+    for (participating_casters,) in segments_result.all():
+        if participating_casters:
+            all_caster_ids.update(participating_casters)
+
+    if not all_caster_ids:
+        logger.info("no_casters_found", episode_id=episode_id)
+        return {"casters": {}}
+
+    # Fetch all casters with their caster_ref relationships
+    casters_query = (
+        select(Caster)
+        .where(Caster.caster_id.in_(all_caster_ids))
+        .options(selectinload(Caster.caster_ref))
+    )
+    casters_result = await db.execute(casters_query)
+    casters = casters_result.scalars().all()
+
+    # Build response with caster details
+    casters_dict = {}
+    for caster in casters:
+        # Build avatar URL using the endpoint we just created
+        avatar_url = f"/api/v1/casters/{caster.caster_id}/avatar"
+
+        # Parse expertise_areas if stored as string
+        expertise_areas = caster.expertise_areas
+        if expertise_areas and isinstance(expertise_areas, str):
+            expertise_areas = [area.strip() for area in expertise_areas.split(",")]
+
+        casters_dict[str(caster.caster_id)] = {
+            "casterId": caster.caster_id,
+            "casterName": caster.caster_name,
+            "casterBio": caster.caster_bio,
+            "role": caster.role,
+            "personalityTraits": caster.personality_traits,
+            "expertiseAreas": expertise_areas,
+            "avatarUrl": avatar_url,
+            "languageCode": caster.language_code,
+        }
+
+    logger.info(
+        "get_episode_casters_response",
+        episode_id=episode_id,
+        casters_count=len(casters_dict),
+    )
+
+    return {"casters": casters_dict}
 
 
 @router.get(

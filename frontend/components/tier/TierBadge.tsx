@@ -62,7 +62,7 @@ export function TierBadge({ variant = "default" }: TierBadgeProps) {
   }
 
   const tier = tierData.tier || "free";
-  const displayName = tierData.tier_display_name || "Free";
+  const displayName = tierData.tierDisplayName || "Free";
 
   const config =
     tierConfig[tier as keyof typeof tierConfig] || tierConfig.free;

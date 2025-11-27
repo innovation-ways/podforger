@@ -8,46 +8,46 @@ import { http, HttpResponse } from 'msw';
  * Default mock tier data for tests
  */
 export const mockFreeTier = {
-  tier_id: '1',
-  tier_name: 'free',
-  display_name: 'Free',
+  tierId: '1',
+  tierName: 'free',
+  displayName: 'Free',
   description: 'Perfect for trying out PodForger',
-  monthly_minutes_quota: 60,
-  max_podcasts: 3,
-  max_episode_duration_minutes: 15,
-  retention_days: 60,
+  monthlyMinutesQuota: 60,
+  maxPodcasts: 3,
+  maxEpisodeDurationMinutes: 15,
+  retentionDays: 60,
   features: {
-    can_publish_publicly: false,
-    has_analytics: false,
-    has_youtube_integration: false,
-    has_rss_feeds: false,
+    canPublishPublicly: false,
+    hasAnalytics: false,
+    hasYoutubeIntegration: false,
+    hasRssFeeds: false,
   },
 };
 
 export const mockProTier = {
-  tier_id: '2',
-  tier_name: 'pro',
-  display_name: 'Pro',
+  tierId: '2',
+  tierName: 'pro',
+  displayName: 'Pro',
   description: 'For serious podcasters',
-  monthly_minutes_quota: 300,
-  max_podcasts: null,
-  max_episode_duration_minutes: 60,
-  retention_days: 365,
+  monthlyMinutesQuota: 300,
+  maxPodcasts: null,
+  maxEpisodeDurationMinutes: 60,
+  retentionDays: 365,
   features: {
-    can_publish_publicly: true,
-    has_analytics: true,
-    has_youtube_integration: true,
-    has_rss_feeds: true,
+    canPublishPublicly: true,
+    hasAnalytics: true,
+    hasYoutubeIntegration: true,
+    hasRssFeeds: true,
   },
 };
 
 export const mockTierData = {
-  current_tier: mockFreeTier,
+  currentTier: mockFreeTier,
   features: mockFreeTier.features,
 };
 
 export const mockProTierData = {
-  current_tier: mockProTier,
+  currentTier: mockProTier,
   features: mockProTier.features,
 };
 

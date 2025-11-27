@@ -62,13 +62,13 @@ export function PricingTable({ isAuthenticated }: PricingTableProps) {
   return (
     <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
       {tiersList.map((tier) => {
-        const isFree = tier.tier_name === "free";
-        const isPro = tier.tier_name === "pro";
-        const isCreator = tier.tier_name === "creator";
+        const isFree = tier.tierName === "free";
+        const isPro = tier.tierName === "pro";
+        const isCreator = tier.tierName === "creator";
 
         return (
           <Card
-            key={tier.tier_name}
+            key={tier.tierName}
             className={`relative ${
               isPro ? "border-primary shadow-lg scale-105" : ""
             }`}
@@ -80,7 +80,7 @@ export function PricingTable({ isAuthenticated }: PricingTableProps) {
             )}
 
             <CardHeader>
-              <CardTitle className="text-2xl">{tier.display_name}</CardTitle>
+              <CardTitle className="text-2xl">{tier.displayName}</CardTitle>
               <CardDescription>{tier.description}</CardDescription>
               <div className="mt-4">
                 {isFree ? (
@@ -102,18 +102,18 @@ export function PricingTable({ isAuthenticated }: PricingTableProps) {
                 <li className="flex items-start gap-2">
                   <Check className="h-5 w-5 text-primary shrink-0 mt-0.5" />
                   <span>
-                    <strong>{tier.monthly_minutes_quota} minutes</strong> of
+                    <strong>{tier.monthlyMinutesQuota} minutes</strong> of
                     audio generation per month
                   </span>
                 </li>
                 <li className="flex items-start gap-2">
                   <Check className="h-5 w-5 text-primary shrink-0 mt-0.5" />
                   <span>
-                    {tier.max_podcasts === null ? (
+                    {tier.maxPodcasts === null ? (
                       <strong>Unlimited podcasts</strong>
                     ) : (
                       <>
-                        Up to <strong>{tier.max_podcasts} podcasts</strong>
+                        Up to <strong>{tier.maxPodcasts} podcasts</strong>
                       </>
                     )}
                   </span>
@@ -122,13 +122,13 @@ export function PricingTable({ isAuthenticated }: PricingTableProps) {
                   <Check className="h-5 w-5 text-primary shrink-0 mt-0.5" />
                   <span>
                     Episodes up to{" "}
-                    <strong>{tier.max_episode_duration_minutes} minutes</strong>
+                    <strong>{tier.maxEpisodeDurationMinutes} minutes</strong>
                   </span>
                 </li>
                 <li className="flex items-start gap-2">
                   <Check className="h-5 w-5 text-primary shrink-0 mt-0.5" />
                   <span>
-                    <strong>{tier.retention_days} days</strong> audio retention
+                    <strong>{tier.retentionDays} days</strong> audio retention
                   </span>
                 </li>
               </ul>
@@ -138,13 +138,13 @@ export function PricingTable({ isAuthenticated }: PricingTableProps) {
                 <p className="font-semibold mb-3">Premium Features</p>
                 <ul className="space-y-2">
                   {[
-                    { key: "can_publish_publicly", label: "Public Publishing" },
-                    { key: "has_analytics", label: "Advanced Analytics" },
+                    { key: "canPublishPublicly", label: "Public Publishing" },
+                    { key: "hasAnalytics", label: "Advanced Analytics" },
                     {
-                      key: "has_youtube_integration",
+                      key: "hasYoutubeIntegration",
                       label: "YouTube Integration",
                     },
-                    { key: "has_rss_feeds", label: "RSS Feed Generation" },
+                    { key: "hasRssFeeds", label: "RSS Feed Generation" },
                   ].map((feature) => {
                     const hasFeature =
                       tier.features[feature.key as keyof TierFeatures];

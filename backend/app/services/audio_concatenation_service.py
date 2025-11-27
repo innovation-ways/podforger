@@ -172,7 +172,6 @@ class AudioConcatenationService:
             final_path = get_episode_audio_path(
                 podcast_id=podcast.podcast_id,
                 episode_number=episode.episode_number,
-                episode_title=episode.title or f"Episode {episode.episode_number}",
             )
 
             # Ensure directory exists
@@ -189,9 +188,10 @@ class AudioConcatenationService:
             # Generate public URL
             public_url = self.storage.generate_public_url(final_uri)
 
-            # Update episode
+            # Update episode with audio metadata
             episode.audio_file_path = final_uri
             episode.audio_duration_seconds = final_duration
+            episode.audio_file_size_bytes = len(final_audio_mp3)
             await self.db.commit()
 
             logger.info(

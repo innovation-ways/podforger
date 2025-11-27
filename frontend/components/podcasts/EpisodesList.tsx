@@ -44,7 +44,7 @@ export function EpisodesList({
   };
 
   const handleCreateEpisode = () => {
-    router.push(`/dashboard/podcasts/${podcastId}/episodes/new`);
+    router.push(`/podcasts/${podcastId}/episodes/new`);
   };
 
   return (

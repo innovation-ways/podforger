@@ -4,10 +4,10 @@
 import { create } from 'zustand';
 
 type Feature =
-  | 'can_publish_publicly'
-  | 'has_analytics'
-  | 'has_youtube_integration'
-  | 'has_rss_feeds';
+  | 'canPublishPublicly'
+  | 'hasAnalytics'
+  | 'hasYoutubeIntegration'
+  | 'hasRssFeeds';
 
 interface UpgradeModalState {
   isOpen: boolean;
@@ -23,7 +23,7 @@ interface UpgradeModalState {
  * const { open, close, isOpen, feature } = useUpgradeModalStore();
  *
  * // Open modal for specific feature
- * open('has_analytics');
+ * open('hasAnalytics');
  *
  * // Close modal
  * close();
@@ -42,7 +42,7 @@ export const useUpgradeModalStore = create<UpgradeModalState>((set) => ({
  * const { openUpgradeModal, closeUpgradeModal, isUpgradeModalOpen } = useUpgradeModal();
  *
  * // Trigger upgrade modal from locked feature
- * <button onClick={() => openUpgradeModal('has_analytics')}>
+ * <button onClick={() => openUpgradeModal('hasAnalytics')}>
  *   Upgrade to unlock Analytics
  * </button>
  */

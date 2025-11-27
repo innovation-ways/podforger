@@ -34,7 +34,7 @@ export function useUserTier(): UserTierHook {
   const isPro = tier === 'pro' || tier === 'creator';
   const isFree = tier === 'free';
   const isCreator = tier === 'creator';
-  const canPublishPublicly = tierData?.features?.can_publish_publicly || false;
+  const canPublishPublicly = tierData?.features?.canPublishPublicly || false;
 
   return {
     tier,

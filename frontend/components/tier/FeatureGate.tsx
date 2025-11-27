@@ -10,10 +10,10 @@ interface FeatureGateProps {
    * Feature to check access for
    */
   feature:
-    | "can_publish_publicly"
-    | "has_analytics"
-    | "has_youtube_integration"
-    | "has_rss_feeds";
+    | "canPublishPublicly"
+    | "hasAnalytics"
+    | "hasYoutubeIntegration"
+    | "hasRssFeeds";
 
   /**
    * Content to render when user has access
@@ -38,14 +38,14 @@ interface FeatureGateProps {
  *
  * @example
  * // Simple usage - shows LockedFeature by default
- * <FeatureGate feature="has_analytics">
+ * <FeatureGate feature="hasAnalytics">
  *   <AnalyticsDashboard />
  * </FeatureGate>
  *
  * @example
  * // With custom fallback
  * <FeatureGate
- *   feature="can_publish_publicly"
+ *   feature="canPublishPublicly"
  *   fallback={<div>Upgrade to publish publicly</div>}
  *   showUpgrade={false}
  * >

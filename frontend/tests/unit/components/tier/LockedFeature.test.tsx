@@ -26,8 +26,8 @@ describe('LockedFeature', () => {
     });
   });
 
-  it('renders correct content for can_publish_publicly feature', () => {
-    renderWithProviders(<LockedFeature feature="can_publish_publicly" />);
+  it('renders correct content for canPublishPublicly feature', () => {
+    renderWithProviders(<LockedFeature feature="canPublishPublicly" />);
 
     expect(screen.getByText('Public Publishing')).toBeInTheDocument();
     expect(
@@ -40,8 +40,8 @@ describe('LockedFeature', () => {
     ).toBeInTheDocument();
   });
 
-  it('renders correct content for has_analytics feature', () => {
-    renderWithProviders(<LockedFeature feature="has_analytics" />);
+  it('renders correct content for hasAnalytics feature', () => {
+    renderWithProviders(<LockedFeature feature="hasAnalytics" />);
 
     expect(screen.getByText('Advanced Analytics')).toBeInTheDocument();
     expect(
@@ -54,8 +54,8 @@ describe('LockedFeature', () => {
     ).toBeInTheDocument();
   });
 
-  it('renders correct content for has_youtube_integration feature', () => {
-    renderWithProviders(<LockedFeature feature="has_youtube_integration" />);
+  it('renders correct content for hasYoutubeIntegration feature', () => {
+    renderWithProviders(<LockedFeature feature="hasYoutubeIntegration" />);
 
     expect(screen.getByText('YouTube Integration')).toBeInTheDocument();
     expect(
@@ -68,8 +68,8 @@ describe('LockedFeature', () => {
     ).toBeInTheDocument();
   });
 
-  it('renders correct content for has_rss_feeds feature', () => {
-    renderWithProviders(<LockedFeature feature="has_rss_feeds" />);
+  it('renders correct content for hasRssFeeds feature', () => {
+    renderWithProviders(<LockedFeature feature="hasRssFeeds" />);
 
     expect(screen.getByText('RSS Feed Generation')).toBeInTheDocument();
     expect(
@@ -83,7 +83,7 @@ describe('LockedFeature', () => {
   });
 
   it('displays lock icon', () => {
-    renderWithProviders(<LockedFeature feature="has_analytics" />);
+    renderWithProviders(<LockedFeature feature="hasAnalytics" />);
 
     // Lock icon from lucide-react should be present
     const lockIcon = document.querySelector('[class*="lucide-lock"]');
@@ -91,7 +91,7 @@ describe('LockedFeature', () => {
   });
 
   it('displays upgrade button', () => {
-    renderWithProviders(<LockedFeature feature="has_analytics" />);
+    renderWithProviders(<LockedFeature feature="hasAnalytics" />);
 
     const upgradeButton = screen.getByRole('button', {
       name: /upgrade to pro to unlock/i,
@@ -101,7 +101,7 @@ describe('LockedFeature', () => {
 
   it('opens upgrade modal when button is clicked', async () => {
     const user = userEvent.setup();
-    renderWithProviders(<LockedFeature feature="has_analytics" />);
+    renderWithProviders(<LockedFeature feature="hasAnalytics" />);
 
     const upgradeButton = screen.getByRole('button', {
       name: /upgrade to pro to unlock/i,
@@ -109,13 +109,13 @@ describe('LockedFeature', () => {
 
     await user.click(upgradeButton);
 
-    expect(mockOpenUpgradeModal).toHaveBeenCalledWith('has_analytics');
+    expect(mockOpenUpgradeModal).toHaveBeenCalledWith('hasAnalytics');
     expect(mockOpenUpgradeModal).toHaveBeenCalledTimes(1);
   });
 
   it('has dashed border styling', () => {
     const { container } = renderWithProviders(
-      <LockedFeature feature="has_analytics" />
+      <LockedFeature feature="hasAnalytics" />
     );
 
     const card = container.querySelector('.border-dashed');
@@ -123,7 +123,7 @@ describe('LockedFeature', () => {
   });
 
   it('renders Pro Feature label', () => {
-    renderWithProviders(<LockedFeature feature="has_analytics" />);
+    renderWithProviders(<LockedFeature feature="hasAnalytics" />);
 
     expect(screen.getByText(/Pro Feature:/)).toBeInTheDocument();
   });
@@ -131,12 +131,12 @@ describe('LockedFeature', () => {
   it('opens modal with correct feature for different features', async () => {
     const user = userEvent.setup();
     const features: Array<
-      'can_publish_publicly' | 'has_analytics' | 'has_youtube_integration' | 'has_rss_feeds'
+      'canPublishPublicly' | 'hasAnalytics' | 'hasYoutubeIntegration' | 'hasRssFeeds'
     > = [
-      'can_publish_publicly',
-      'has_analytics',
-      'has_youtube_integration',
-      'has_rss_feeds',
+      'canPublishPublicly',
+      'hasAnalytics',
+      'hasYoutubeIntegration',
+      'hasRssFeeds',
     ];
 
     for (const feature of features) {

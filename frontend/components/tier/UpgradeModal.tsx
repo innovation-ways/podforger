@@ -17,22 +17,22 @@ import { useUpgradeModalStore } from "@/lib/stores/upgradeModalStore";
  * Feature-specific benefits for contextual upgrade messaging
  */
 const featureBenefits = {
-  can_publish_publicly: [
+  canPublishPublicly: [
     "Share podcasts with public links",
     "Embed player on your website",
     "Track public engagement metrics",
   ],
-  has_analytics: [
+  hasAnalytics: [
     "Track listener demographics",
     "Monitor episode performance",
     "Export analytics reports",
   ],
-  has_youtube_integration: [
+  hasYoutubeIntegration: [
     "Auto-upload to YouTube",
     "Custom thumbnail generation",
     "Cross-platform distribution",
   ],
-  has_rss_feeds: [
+  hasRssFeeds: [
     "Distribute to Apple Podcasts",
     "Publish to Spotify",
     "Auto-sync new episodes",
@@ -51,7 +51,7 @@ const featureBenefits = {
  *
  * // Trigger from code
  * const { openUpgradeModal } = useUpgradeModal();
- * openUpgradeModal('has_analytics');
+ * openUpgradeModal('hasAnalytics');
  */
 export function UpgradeModal() {
   const router = useRouter();

@@ -325,3 +325,64 @@ class PublicEpisodeListResponse(BaseModel):
     has_prev: bool = Field(..., serialization_alias="hasPrev", description="Whether there is a previous page")
 
     model_config = ConfigDict(from_attributes=True)
+
+
+# Episode Navigation Schemas (Episode Detail Redesign)
+
+class AdjacentEpisodeInfo(BaseModel):
+    """Basic info for an adjacent episode in navigation."""
+
+    episode_id: int = Field(..., serialization_alias="episodeId")
+    episode_number: int = Field(..., serialization_alias="episodeNumber")
+    title: Optional[str] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class AdjacentEpisodesResponse(BaseModel):
+    """Response for adjacent episodes navigation endpoint."""
+
+    previous: Optional[AdjacentEpisodeInfo] = None
+    next: Optional[AdjacentEpisodeInfo] = Field(None, serialization_alias="next")
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+# Segment Caster Details (Episode Detail Redesign)
+
+class SegmentCasterInfo(BaseModel):
+    """Detailed caster information for segment display."""
+
+    caster_id: int = Field(..., serialization_alias="casterId")
+    caster_name: str = Field(..., serialization_alias="casterName")
+    caster_bio: Optional[str] = Field(None, serialization_alias="casterBio")
+    role: str  # 'host' or 'guest'
+    personality_traits: Optional[str] = Field(None, serialization_alias="personalityTraits")
+    expertise_areas: Optional[List[str]] = Field(None, serialization_alias="expertiseAreas")
+    avatar_url: Optional[str] = Field(None, serialization_alias="avatarUrl")
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class EpisodeSegmentDetailResponse(BaseModel):
+    """Enhanced segment response with caster details and timing."""
+
+    segment_id: int = Field(..., serialization_alias="segmentId")
+    episode_id: int = Field(..., serialization_alias="episodeId")
+    topic_id: Optional[int] = Field(None, serialization_alias="topicId")
+    segment_type: str = Field(..., serialization_alias="segmentType")
+    segment_order: int = Field(..., serialization_alias="segmentOrder")
+    script_text: Optional[str] = Field(None, serialization_alias="scriptText")
+    participating_casters: List[int] = Field(..., serialization_alias="participatingCasters")
+    audio_file_path: Optional[str] = Field(None, serialization_alias="audioFilePath")
+    audio_stream_url: Optional[str] = Field(None, serialization_alias="audioStreamUrl")
+    duration_seconds: Optional[int] = Field(None, serialization_alias="durationSeconds")
+    start_time_seconds: int = Field(0, serialization_alias="startTimeSeconds")
+    status: str
+    llm_config_id: Optional[int] = Field(None, serialization_alias="llmConfigId")
+    llm_cost: Optional[Decimal] = Field(None, serialization_alias="llmCost")
+    created_at: datetime = Field(..., serialization_alias="createdAt")
+    updated_at: datetime = Field(..., serialization_alias="updatedAt")
+    casters: List[SegmentCasterInfo] = Field(default_factory=list)
+
+    model_config = ConfigDict(from_attributes=True)

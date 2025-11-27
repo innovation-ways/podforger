@@ -343,3 +343,71 @@ export interface PublicEpisodeListResponse {
   has_next: boolean;
   has_prev: boolean;
 }
+
+// ========================================
+// Episode Detail Redesign Types
+// ========================================
+
+/**
+ * Adjacent episode info for navigation
+ */
+export interface AdjacentEpisodeInfo {
+  episodeId: number;
+  episodeNumber: number;
+  title: string | null;
+}
+
+/**
+ * Response for adjacent episodes endpoint
+ */
+export interface AdjacentEpisodesResponse {
+  previous: AdjacentEpisodeInfo | null;
+  next: AdjacentEpisodeInfo | null;
+}
+
+/**
+ * Caster information for segment display
+ */
+export interface CasterInfo {
+  casterId: number;
+  casterName: string;
+  casterBio: string | null;
+  role: 'host' | 'guest';
+  personalityTraits: string | null;
+  expertiseAreas: string[] | null;
+  avatarUrl: string;
+  languageCode: string;
+}
+
+/**
+ * Response for episode casters endpoint
+ */
+export interface EpisodeCastersResponse {
+  casters: Record<string, CasterInfo>;
+}
+
+/**
+ * Segment colors by type for visual differentiation
+ */
+export const SEGMENT_TYPE_COLORS: Record<SegmentType, { bg: string; border: string; text: string }> = {
+  intro: { bg: 'bg-emerald-500/20', border: 'border-emerald-500/50', text: 'text-emerald-400' },
+  news: { bg: 'bg-blue-500/20', border: 'border-blue-500/50', text: 'text-blue-400' },
+  main_transition: { bg: 'bg-purple-500/20', border: 'border-purple-500/50', text: 'text-purple-400' },
+  topic: { bg: 'bg-amber-500/20', border: 'border-amber-500/50', text: 'text-amber-400' },
+  quick_transition: { bg: 'bg-slate-500/20', border: 'border-slate-500/50', text: 'text-slate-400' },
+  outro: { bg: 'bg-rose-500/20', border: 'border-rose-500/50', text: 'text-rose-400' },
+};
+
+/**
+ * Get hue-varied color for topic segments
+ * Varies the hue slightly for each topic segment to differentiate them
+ */
+export function getTopicVariantColor(topicIndex: number): { bg: string; border: string; text: string } {
+  const variants = [
+    { bg: 'bg-amber-500/20', border: 'border-amber-500/50', text: 'text-amber-400' },
+    { bg: 'bg-orange-500/20', border: 'border-orange-500/50', text: 'text-orange-400' },
+    { bg: 'bg-yellow-500/20', border: 'border-yellow-500/50', text: 'text-yellow-400' },
+    { bg: 'bg-lime-500/20', border: 'border-lime-500/50', text: 'text-lime-400' },
+  ];
+  return variants[topicIndex % variants.length];
+}

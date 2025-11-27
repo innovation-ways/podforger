@@ -22,7 +22,7 @@ describe('FeatureGate', () => {
     });
 
     renderWithProviders(
-      <FeatureGate feature="has_analytics">
+      <FeatureGate feature="hasAnalytics">
         <div>Analytics Content</div>
       </FeatureGate>
     );
@@ -40,7 +40,7 @@ describe('FeatureGate', () => {
     });
 
     renderWithProviders(
-      <FeatureGate feature="has_analytics">
+      <FeatureGate feature="hasAnalytics">
         <div>Analytics Content</div>
       </FeatureGate>
     );
@@ -58,7 +58,7 @@ describe('FeatureGate', () => {
     });
 
     renderWithProviders(
-      <FeatureGate feature="has_analytics">
+      <FeatureGate feature="hasAnalytics">
         <div>Analytics Content</div>
       </FeatureGate>
     );
@@ -78,7 +78,7 @@ describe('FeatureGate', () => {
 
     renderWithProviders(
       <FeatureGate
-        feature="has_analytics"
+        feature="hasAnalytics"
         fallback={<div>Custom Fallback</div>}
       >
         <div>Analytics Content</div>
@@ -99,7 +99,7 @@ describe('FeatureGate', () => {
     });
 
     const { container } = renderWithProviders(
-      <FeatureGate feature="has_analytics" showUpgrade={false}>
+      <FeatureGate feature="hasAnalytics" showUpgrade={false}>
         <div>Analytics Content</div>
       </FeatureGate>
     );
@@ -117,12 +117,12 @@ describe('FeatureGate', () => {
     });
 
     const features: Array<
-      'can_publish_publicly' | 'has_analytics' | 'has_youtube_integration' | 'has_rss_feeds'
+      'canPublishPublicly' | 'hasAnalytics' | 'hasYoutubeIntegration' | 'hasRssFeeds'
     > = [
-      'can_publish_publicly',
-      'has_analytics',
-      'has_youtube_integration',
-      'has_rss_feeds',
+      'canPublishPublicly',
+      'hasAnalytics',
+      'hasYoutubeIntegration',
+      'hasRssFeeds',
     ];
 
     for (const feature of features) {
@@ -148,12 +148,12 @@ describe('FeatureGate', () => {
     });
 
     const proFeatures: Array<
-      'can_publish_publicly' | 'has_analytics' | 'has_youtube_integration' | 'has_rss_feeds'
+      'canPublishPublicly' | 'hasAnalytics' | 'hasYoutubeIntegration' | 'hasRssFeeds'
     > = [
-      'can_publish_publicly',
-      'has_analytics',
-      'has_youtube_integration',
-      'has_rss_feeds',
+      'canPublishPublicly',
+      'hasAnalytics',
+      'hasYoutubeIntegration',
+      'hasRssFeeds',
     ];
 
     const expectedTitles = [
@@ -186,7 +186,7 @@ describe('FeatureGate', () => {
     });
 
     renderWithProviders(
-      <FeatureGate feature="has_analytics">
+      <FeatureGate feature="hasAnalytics">
         <div>Analytics Content</div>
       </FeatureGate>
     );

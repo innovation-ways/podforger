@@ -15,6 +15,8 @@ import type {
   RecentEpisodesResponse,
   EpisodeFilteredListResponse,
   EpisodePublishResponse,
+  AdjacentEpisodesResponse,
+  EpisodeCastersResponse,
 } from '@/lib/types/episode';
 
 /**
@@ -200,4 +202,33 @@ export async function fetchPublicEpisodes(params?: {
   const endpoint = `/episodes/public${queryString ? `?${queryString}` : ''}`;
 
   return apiClient<import('@/lib/types/episode').PublicEpisodeListResponse>(endpoint);
+}
+
+// ========================================
+// Episode Detail Redesign API Functions
+// ========================================
+
+/**
+ * Get adjacent episodes (prev/next) for navigation
+ * Returns previous and next completed episodes within the same podcast
+ */
+export async function getAdjacentEpisodes(episodeId: number): Promise<AdjacentEpisodesResponse> {
+  return apiClient<AdjacentEpisodesResponse>(`/episodes/${episodeId}/adjacent`);
+}
+
+/**
+ * Get all casters participating in an episode's segments
+ * Returns caster details keyed by caster ID for efficient lookup
+ */
+export async function getEpisodeCasters(episodeId: number): Promise<EpisodeCastersResponse> {
+  return apiClient<EpisodeCastersResponse>(`/episodes/${episodeId}/casters`);
+}
+
+/**
+ * Get caster avatar URL
+ * Uses fallback chain: caster avatar → caster_ref avatar → default
+ */
+export function getCasterAvatarUrl(casterId: number): string {
+  const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
+  return `${baseUrl}/casters/${casterId}/avatar`;
 }

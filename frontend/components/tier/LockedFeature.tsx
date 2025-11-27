@@ -13,10 +13,10 @@ import { useUpgradeModal } from "@/lib/stores/upgradeModalStore";
 
 interface LockedFeatureProps {
   feature:
-    | "can_publish_publicly"
-    | "has_analytics"
-    | "has_youtube_integration"
-    | "has_rss_feeds";
+    | "canPublishPublicly"
+    | "hasAnalytics"
+    | "hasYoutubeIntegration"
+    | "hasRssFeeds";
 }
 
 /**
@@ -24,25 +24,25 @@ interface LockedFeatureProps {
  * Used to display contextual information in the locked state
  */
 const featureDetails = {
-  can_publish_publicly: {
+  canPublishPublicly: {
     title: "Public Publishing",
     description:
       "Share your podcasts publicly with a shareable link and player embed.",
     benefit: "Reach a wider audience and grow your listener base.",
   },
-  has_analytics: {
+  hasAnalytics: {
     title: "Advanced Analytics",
     description:
       "Track listens, engagement, and audience demographics over time.",
     benefit: "Understand what content resonates with your audience.",
   },
-  has_youtube_integration: {
+  hasYoutubeIntegration: {
     title: "YouTube Integration",
     description:
       "Automatically upload your episodes to YouTube with custom thumbnails.",
     benefit: "Expand your reach to the world's largest video platform.",
   },
-  has_rss_feeds: {
+  hasRssFeeds: {
     title: "RSS Feed Generation",
     description:
       "Generate podcast RSS feeds for distribution to Apple Podcasts, Spotify, and more.",
@@ -56,7 +56,7 @@ const featureDetails = {
  * Displays feature information and encourages upgrade to unlock
  *
  * @example
- * <LockedFeature feature="has_analytics" />
+ * <LockedFeature feature="hasAnalytics" />
  */
 export function LockedFeature({ feature }: LockedFeatureProps) {
   const { openUpgradeModal } = useUpgradeModal();

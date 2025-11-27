@@ -303,10 +303,11 @@ async def discover_topics_task(payload: dict) -> None:
                         topic_ids=[t.topic_id for t in topics],
                     )
 
-                # Stage 4: Assign topics to episode
+                # Stage 4: Assign topics to episode and mark as used
                 async with track_stage(stage_name="assign_topics_to_episode"):
-                    from app.models.topic import EpisodeTopic
+                    from app.models.topic import EpisodeTopic, Topic
                     for order, topic in enumerate(topics, 1):
+                        # Create episode-topic association
                         episode_topic = EpisodeTopic(
                             episode_id=episode_id,
                             topic_id=topic.topic_id,
@@ -314,11 +315,45 @@ async def discover_topics_task(payload: dict) -> None:
                         )
                         session.add(episode_topic)
 
+                        # Mark topic as used (critical for preventing reuse)
+                        topic.is_used = True
+                        topic.used_in_episode_id = episode_id
+
                     await session.commit()
 
                     logger.info(
                         "topics_assigned_to_episode",
                         count=len(topics),
+                        topic_ids=[t.topic_id for t in topics],
+                    )
+
+                # Stage 4.5: Generate episode title from topics
+                async with track_stage(stage_name="generate_episode_title"):
+                    from datetime import datetime
+
+                    # Generate title from topic titles
+                    topic_titles = [t.topic_title for t in topics[:3]]  # Use first 3 topics
+                    if len(topic_titles) == 1:
+                        generated_title = topic_titles[0]
+                    elif len(topic_titles) == 2:
+                        generated_title = f"{topic_titles[0]} & {topic_titles[1]}"
+                    else:
+                        generated_title = f"{topic_titles[0]}, {topic_titles[1]} & More"
+
+                    # Add date prefix for uniqueness
+                    date_prefix = datetime.now().strftime("%b %d")
+                    episode.title = f"{date_prefix}: {generated_title}"
+
+                    # Truncate if too long (max 200 chars per schema)
+                    if len(episode.title) > 200:
+                        episode.title = episode.title[:197] + "..."
+
+                    await session.commit()
+
+                    logger.info(
+                        "episode_title_generated",
+                        episode_id=episode_id,
+                        title=episode.title,
                     )
 
                 # Stage 5: Transition episode to next state
