@@ -84,6 +84,14 @@ class User(SQLAlchemyBaseUserTable[int], Base):
     invoices = relationship("Invoice", back_populates="user", cascade="all, delete-orphan")
     usage_records = relationship("UsageRecord", back_populates="user", cascade="all, delete-orphan")
 
+    # Notification relationships (DD-F060)
+    notifications = relationship(
+        "UserNotification",
+        back_populates="user",
+        cascade="all, delete-orphan",
+        order_by="desc(UserNotification.created_date)"
+    )
+
     # Constraints
     __table_args__ = (
         CheckConstraint("role IN ('user', 'admin')", name="ck_user_role"),

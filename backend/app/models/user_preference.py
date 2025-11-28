@@ -28,12 +28,19 @@ class UserPreference(Base):
     # Display Preferences
     theme = Column(String(20), nullable=False, server_default="system")  # 'light', 'dark', 'system'
 
+    # Timezone Preference (DD-F060)
+    timezone = Column(String(50), nullable=False, server_default="UTC")
+
     # Email Notification Preferences
     email_on_episode_complete = Column(Boolean, nullable=False, server_default="true")
     email_on_episode_error = Column(Boolean, nullable=False, server_default="true")
     email_on_podcast_invite = Column(Boolean, nullable=False, server_default="true")
     email_weekly_digest = Column(Boolean, nullable=False, server_default="false")
     email_marketing = Column(Boolean, nullable=False, server_default="false")
+
+    # Schedule Email Notification Preferences (DD-F060)
+    email_on_schedule_paused = Column(Boolean, nullable=False, server_default="true")
+    email_on_quota_insufficient = Column(Boolean, nullable=False, server_default="true")
 
     # Timestamps
     created_date = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())

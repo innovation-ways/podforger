@@ -9,6 +9,7 @@ import {
   Mic,
   Plus,
   Library,
+  Calendar,
   ChevronLeft,
   ChevronRight,
   User as UserIcon,
@@ -44,6 +45,11 @@ const MAIN_NAV_ITEMS: NavItem[] = [
     href: '/dashboard/podcasts',
     icon: Mic,
     label: 'My Podcasts',
+  },
+  {
+    href: '/dashboard/schedules',
+    icon: Calendar,
+    label: 'Schedules',
   },
 ];
 

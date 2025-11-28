@@ -493,6 +493,303 @@ async function setupMockRoutes(page: Page, state: TestState) {
       }),
     });
   });
+
+  // Mock schedules data (DD-F060)
+  const mockSchedules = [
+    {
+      schedule_id: 1,
+      podcast_id: 1,
+      task_type: 'episode_generation',
+      cron_expression: '0 9 * * *',
+      description: 'Daily at 9am',
+      is_active: true,
+      next_run: new Date(Date.now() + 3600000).toISOString(),
+      last_run: new Date(Date.now() - 86400000).toISOString(),
+      run_count: 10,
+      created_at: '2025-11-01T00:00:00Z',
+      pause_reason: null,
+      last_error_message: null,
+      consecutive_failures: 0,
+      user_timezone: 'America/New_York',
+    },
+    {
+      schedule_id: 2,
+      podcast_id: 1,
+      task_type: 'episode_generation',
+      cron_expression: '0 9 * * 1',
+      description: 'Weekly on Monday',
+      is_active: false,
+      next_run: null,
+      last_run: new Date(Date.now() - 604800000).toISOString(),
+      run_count: 5,
+      created_at: '2025-10-15T00:00:00Z',
+      pause_reason: 'manual',
+      last_error_message: null,
+      consecutive_failures: 0,
+      user_timezone: 'America/New_York',
+    },
+  ];
+
+  // Mock user schedules with podcast info (DD-F060 centralized endpoint)
+  const mockUserSchedulesWithPodcast = [
+    {
+      schedule_id: 1,
+      podcast_id: 1,
+      task_type: 'episode_generation',
+      cron_expression: '0 9 * * *',
+      description: 'Daily at 9am',
+      is_active: true,
+      next_run: new Date(Date.now() + 3600000).toISOString(),
+      last_run: new Date(Date.now() - 86400000).toISOString(),
+      run_count: 10,
+      created_at: '2025-11-01T00:00:00Z',
+      pause_reason: null,
+      last_error_message: null,
+      consecutive_failures: 0,
+      user_timezone: 'America/New_York',
+      podcast_title: 'Tech News Daily',
+      podcast_cover_url: null,
+    },
+    {
+      schedule_id: 2,
+      podcast_id: 1,
+      task_type: 'episode_generation',
+      cron_expression: '0 9 * * 1',
+      description: 'Weekly on Monday',
+      is_active: false,
+      next_run: null,
+      last_run: new Date(Date.now() - 604800000).toISOString(),
+      run_count: 5,
+      created_at: '2025-10-15T00:00:00Z',
+      pause_reason: 'manual',
+      last_error_message: null,
+      consecutive_failures: 0,
+      user_timezone: 'America/New_York',
+      podcast_title: 'Tech News Daily',
+      podcast_cover_url: null,
+    },
+  ];
+
+  // Intercept GET /api/v1/users/me/schedules (DD-F060 centralized endpoint)
+  await page.route(`${API_BASE_URL}/users/me/schedules`, async (route) => {
+    if (route.request().method() === 'GET') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          schedules: mockUserSchedulesWithPodcast,
+          total: mockUserSchedulesWithPodcast.length,
+        }),
+      });
+    }
+    await route.fallback();
+  });
+
+  // Intercept GET/POST /api/v1/podcasts/:id/schedules
+  await page.route(`${API_BASE_URL}/podcasts/*/schedules*`, async (route) => {
+    const url = route.request().url();
+    const method = route.request().method();
+
+    // GET list of schedules
+    if (method === 'GET' && !url.includes('/schedules/')) {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(mockSchedules),
+      });
+    }
+
+    // POST create schedule
+    if (method === 'POST' && !url.includes('/schedules/')) {
+      const body = route.request().postDataJSON();
+      const newSchedule = {
+        schedule_id: 3,
+        podcast_id: 1,
+        task_type: 'episode_generation',
+        cron_expression: body.cron_expression || '0 9 * * *',
+        description: body.description || null,
+        is_active: true,
+        next_run: new Date(Date.now() + 3600000).toISOString(),
+        last_run: null,
+        run_count: 0,
+        created_at: new Date().toISOString(),
+        pause_reason: null,
+        last_error_message: null,
+        consecutive_failures: 0,
+        user_timezone: body.user_timezone || 'UTC',
+      };
+      return route.fulfill({
+        status: 201,
+        contentType: 'application/json',
+        body: JSON.stringify(newSchedule),
+      });
+    }
+
+    await route.fallback();
+  });
+
+  // Intercept schedule operations (PATCH, DELETE, activate, deactivate, trigger)
+  await page.route(`${API_BASE_URL}/podcasts/*/schedules/*`, async (route) => {
+    const url = route.request().url();
+    const method = route.request().method();
+
+    // GET single schedule
+    if (method === 'GET') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(mockSchedules[0]),
+      });
+    }
+
+    // PATCH update schedule
+    if (method === 'PATCH') {
+      const body = route.request().postDataJSON();
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ...mockSchedules[0], ...body }),
+      });
+    }
+
+    // DELETE schedule
+    if (method === 'DELETE') {
+      return route.fulfill({
+        status: 204,
+        contentType: 'application/json',
+      });
+    }
+
+    // POST activate/deactivate/trigger
+    if (method === 'POST') {
+      if (url.includes('/activate')) {
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ ...mockSchedules[0], is_active: true }),
+        });
+      }
+      if (url.includes('/deactivate')) {
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ ...mockSchedules[0], is_active: false }),
+        });
+      }
+      if (url.includes('/trigger')) {
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ success: true, message: 'Episode generation started', task_id: 123 }),
+        });
+      }
+    }
+
+    await route.fallback();
+  });
+
+  // Mock notifications data (DD-F060)
+  const mockNotifications = [
+    {
+      notification_id: 1,
+      user_id: 1,
+      notification_type: 'episode_completed',
+      title: 'Episode Generated',
+      message: 'Your episode "AI Breakthroughs" has been generated successfully.',
+      is_read: false,
+      related_entity_type: 'episode',
+      related_entity_id: 1,
+      created_at: new Date(Date.now() - 3600000).toISOString(),
+    },
+    {
+      notification_id: 2,
+      user_id: 1,
+      notification_type: 'schedule_paused',
+      title: 'Schedule Paused',
+      message: 'Your schedule for Tech News Daily was paused due to quota limits.',
+      is_read: false,
+      related_entity_type: 'schedule',
+      related_entity_id: 1,
+      created_at: new Date(Date.now() - 7200000).toISOString(),
+    },
+    {
+      notification_id: 3,
+      user_id: 1,
+      notification_type: 'quota_warning',
+      title: 'Approaching Quota Limit',
+      message: "You've used 80% of your monthly audio generation quota.",
+      is_read: true,
+      related_entity_type: null,
+      related_entity_id: null,
+      created_at: new Date(Date.now() - 86400000).toISOString(),
+    },
+  ];
+
+  // Intercept GET /api/v1/notifications
+  await page.route(`${API_BASE_URL}/notifications*`, async (route) => {
+    const url = route.request().url();
+    const method = route.request().method();
+
+    // GET list of notifications
+    if (method === 'GET' && url.endsWith('/notifications')) {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          notifications: mockNotifications,
+          total: mockNotifications.length,
+          unread_count: mockNotifications.filter(n => !n.is_read).length,
+        }),
+      });
+    }
+
+    // GET unread count
+    if (method === 'GET' && url.includes('/unread-count')) {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          unread_count: mockNotifications.filter(n => !n.is_read).length,
+        }),
+      });
+    }
+
+    // POST mark all as read
+    if (method === 'POST' && url.includes('/read-all')) {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ updated_count: mockNotifications.filter(n => !n.is_read).length }),
+      });
+    }
+
+    await route.fallback();
+  });
+
+  // Intercept notification operations (mark read, delete)
+  await page.route(`${API_BASE_URL}/notifications/*`, async (route) => {
+    const url = route.request().url();
+    const method = route.request().method();
+
+    // POST mark as read
+    if (method === 'POST' && url.includes('/read')) {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ...mockNotifications[0], is_read: true }),
+      });
+    }
+
+    // DELETE notification
+    if (method === 'DELETE') {
+      return route.fulfill({
+        status: 204,
+        contentType: 'application/json',
+      });
+    }
+
+    await route.fallback();
+  });
 }
 
 // Extend base test with automatic API mocking

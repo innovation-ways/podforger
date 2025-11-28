@@ -226,6 +226,7 @@
 - ✅ **12 React Admin resources** (exceeds 7+ claimed)
 - ✅ DD-F004: 5-Step Podcast Creation Wizard (fully integrated with backend)
 - ✅ DD-F005: Advanced Admin Dashboard (React Admin, fully integrated)
+- ✅ DD-F060: Podcast Episode Scheduling Enhancement (Phase 1-2 complete: backend services, APIs, notifications)
 - ✅ Settings page: Fully implemented (1000+ lines, comprehensive)
 - ✅ Episode Detail Page: **FULLY IMPLEMENTED** (NOT a placeholder as previously claimed)
 - ⚠️ **Authentication**: Custom JWT + localStorage implementation (NOT NextAuth.js + httpOnly cookies as documented in CLAUDE.md - security review needed)

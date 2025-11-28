@@ -3,7 +3,8 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Mic, Menu, X, ChevronDown, LogOut, User as UserIcon, Home, Plus } from 'lucide-react';
+import { Mic, Menu, X, ChevronDown, LogOut, Home, Plus, Bell, Calendar } from 'lucide-react';
+import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { toast } from 'sonner';
 import { useAuth, useLogout } from '@/lib/hooks/useAuth';
 import { useAvatarInfo } from '@/lib/hooks/useUserProfile';
@@ -144,6 +145,17 @@ export function AuthenticatedHeader({ className }: AuthenticatedHeaderProps) {
             <span>My Podcasts</span>
           </Link>
           <Link
+            href="/dashboard/schedules"
+            className={cn(
+              'flex items-center gap-2 text-sm font-medium hover:text-purple-600 dark:hover:text-purple-400 transition-colors',
+              pathname === '/dashboard/schedules' &&
+                'text-purple-600 dark:text-purple-400'
+            )}
+          >
+            <Calendar className="w-4 h-4" />
+            <span>Schedules</span>
+          </Link>
+          <Link
             href="/dashboard/podcasts/new"
             className={cn(
               'flex items-center gap-2 text-sm font-medium hover:text-purple-600 dark:hover:text-purple-400 transition-colors',
@@ -158,6 +170,7 @@ export function AuthenticatedHeader({ className }: AuthenticatedHeaderProps) {
 
         {/* Actions */}
         <div className="flex items-center gap-4">
+          <NotificationBell className="hidden md:flex" />
           <ThemeToggle />
 
           {/* Profile Menu (Desktop) */}
@@ -242,6 +255,18 @@ export function AuthenticatedHeader({ className }: AuthenticatedHeaderProps) {
               <span>My Podcasts</span>
             </Link>
             <Link
+              href="/dashboard/schedules"
+              className={cn(
+                'flex items-center gap-2 text-sm font-medium hover:text-purple-600 dark:hover:text-purple-400 transition-colors',
+                pathname === '/dashboard/schedules' &&
+                  'text-purple-600 dark:text-purple-400'
+              )}
+              onClick={() => setMobileMenuOpen(false)}
+            >
+              <Calendar className="w-4 h-4" />
+              <span>Schedules</span>
+            </Link>
+            <Link
               href="/dashboard/podcasts/new"
               className={cn(
                 'flex items-center gap-2 text-sm font-medium hover:text-purple-600 dark:hover:text-purple-400 transition-colors',
@@ -252,6 +277,18 @@ export function AuthenticatedHeader({ className }: AuthenticatedHeaderProps) {
             >
               <Plus className="w-4 h-4" />
               <span>Create Podcast</span>
+            </Link>
+            <Link
+              href="/dashboard/notifications"
+              className={cn(
+                'flex items-center gap-2 text-sm font-medium hover:text-purple-600 dark:hover:text-purple-400 transition-colors',
+                pathname === '/dashboard/notifications' &&
+                  'text-purple-600 dark:text-purple-400'
+              )}
+              onClick={() => setMobileMenuOpen(false)}
+            >
+              <Bell className="w-4 h-4" />
+              <span>Notifications</span>
             </Link>
 
             <div className="pt-4 border-t border-gray-200 dark:border-gray-800">

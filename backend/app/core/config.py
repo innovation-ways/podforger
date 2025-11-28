@@ -103,6 +103,10 @@ class Settings(BaseSettings):
     # Frontend URL for verification links
     FRONTEND_URL: str = "http://localhost:3000"
 
+    # DD-F060: RTF Schedule Value for pre-launch timing calculation
+    # Formula: pre_launch_minutes = target_duration × RTF_SCHEDULE_VALUE
+    RTF_SCHEDULE_VALUE: float = 1.0
+
     # Stripe Payment Integration (F047)
     STRIPE_SECRET_KEY: Optional[str] = None
     STRIPE_PUBLISHABLE_KEY: Optional[str] = None

@@ -10,7 +10,7 @@ import { useRouter } from 'next/navigation';
 import { Podcast } from '@/lib/types/wizard';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Pencil, Archive, Trash2, RotateCcw } from 'lucide-react';
+import { Pencil, Archive, Trash2, RotateCcw, Settings, Calendar } from 'lucide-react';
 
 interface PodcastDetailHeaderProps {
   podcast: Podcast;
@@ -107,6 +107,17 @@ export function PodcastDetailHeader({
               >
                 <Pencil className="w-4 h-4 mr-2" />
                 Edit Podcast
+              </Button>
+
+              <Button
+                data-testid="schedules-button"
+                onClick={() => router.push(`/podcasts/${podcast.podcastId}/settings?tab=schedules`)}
+                variant="outline"
+                size="sm"
+                className="w-full md:w-auto"
+              >
+                <Calendar className="w-4 h-4 mr-2" />
+                Schedules
               </Button>
 
               {podcast.status === 'active' ? (

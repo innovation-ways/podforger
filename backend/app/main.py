@@ -16,7 +16,7 @@ from app.middleware.cors_middleware import CustomCORSMiddleware
 from app.api.routes import auth, users
 from app.api import admin
 from app.api.error_handlers import duplicate_email_handler
-from app.api.v1 import audio, rss_sources, casters, llm_configs, podcasts, articles, episodes, topics, podcast_schedules, admin_schedules, public_podcasts, user_podcasts, caster_references, user_profile, content_areas, podcasts_f004, podcast_wizard, podcasts_f058, webhooks, billing, tiers
+from app.api.v1 import audio, rss_sources, casters, llm_configs, podcasts, articles, episodes, topics, podcast_schedules, admin_schedules, public_podcasts, user_podcasts, caster_references, user_profile, content_areas, podcasts_f004, podcast_wizard, podcasts_f058, webhooks, billing, tiers, notifications, schedule_history
 from app.api.v1.admin import rss_sources as admin_rss, casters as admin_casters, llm_configs as admin_llm, users as admin_users, podcasts as admin_podcasts, episodes as admin_episodes, launch_processes, analytics as admin_analytics, dashboard as admin_dashboard, task_queue, audit_security, tiers as admin_tiers
 
 
@@ -119,6 +119,8 @@ app.include_router(podcasts_f058.router)  # F058: Enhanced Podcast View API (rou
 app.include_router(webhooks.router)  # Webhook endpoints for external integrations
 app.include_router(billing.router, prefix="/api/v1")  # F047: Billing and subscription endpoints
 app.include_router(tiers.router, prefix="/api/v1")  # F048: Tier comparison and user tier info
+app.include_router(notifications.router, prefix="/api/v1")  # DD-F060: User notifications
+app.include_router(schedule_history.router, prefix="/api/v1")  # DD-F060: Schedule run history
 
 # Simple admin routers (for authorization testing)
 app.include_router(admin.router)  # Simple admin endpoints at /admin prefix

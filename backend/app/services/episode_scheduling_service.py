@@ -1,8 +1,14 @@
 """
-Episode Scheduling Service (DD-F004 Phase 4).
+Episode Scheduling Service (DD-F004 Phase 4, DD-F060 Enhancement).
 
 Manages scheduled episode generation using existing TaskScheduler infrastructure.
 Converts podcast publication schedules to cron expressions with pre-launch offset.
+
+DD-F060 Enhancements:
+- RTF-based timing: pre_launch_minutes = target_duration × rtf_schedule_value
+- User timezone support for proper cron scheduling
+- Uses scheduled_episode_creation task instead of episode_generation
+- Schedule lifecycle tracking with history
 """
 from typing import List, Optional
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,6 +21,9 @@ from app.services.config_service import get_config_value
 
 logger = structlog.get_logger(__name__)
 
+# Task type constant - DD-F060: Use wrapper task that handles episode creation
+SCHEDULED_TASK_TYPE = "scheduled_episode_creation"
+
 
 class EpisodeSchedulingService:
     """
@@ -22,9 +31,15 @@ class EpisodeSchedulingService:
 
     Responsibilities:
     - Convert publication schedules to cron expressions
-    - Apply pre-launch timing offset (episode ready before scheduled time)
+    - Apply RTF-based pre-launch timing offset (DD-F060)
     - ISO 8601 weekday to cron weekday conversion
+    - User timezone support for proper scheduling
     - Schedule lifecycle management (create, update, delete, pause, resume)
+
+    DD-F060 Enhancement:
+    - Uses scheduled_episode_creation task (not episode_generation)
+    - RTF timing: pre_launch_minutes = target_duration × rtf_schedule_value
+    - Stores user_timezone for proper cron execution
     """
 
     def __init__(self, db: AsyncSession):
@@ -41,15 +56,21 @@ class EpisodeSchedulingService:
         self,
         podcast_id: int,
         episode_frequency: str,
-        publication_schedule: Optional[dict]
+        publication_schedule: Optional[dict],
+        target_duration_minutes: int = 15,
+        user_timezone: str = "UTC"
     ) -> List[int]:
         """
         Create scheduled tasks for podcast episode generation.
+
+        DD-F060: Uses scheduled_episode_creation task with RTF-based timing.
 
         Args:
             podcast_id: Podcast ID
             episode_frequency: 'daily', 'weekly', 'weekly_custom', 'monthly', 'manual'
             publication_schedule: Schedule configuration dict with timeOfDay, etc.
+            target_duration_minutes: Podcast target duration for RTF calculation
+            user_timezone: User's timezone (e.g., 'America/New_York')
 
         Returns:
             List of created schedule_ids
@@ -58,11 +79,13 @@ class EpisodeSchedulingService:
             ValueError: If frequency is invalid or required schedule fields missing
 
         Examples:
-            Daily:
+            Daily with RTF:
                 >>> await service.create_episode_schedules(
                 ...     podcast_id=123,
                 ...     episode_frequency='daily',
-                ...     publication_schedule={'timeOfDay': '09:00'}
+                ...     publication_schedule={'timeOfDay': '09:00'},
+                ...     target_duration_minutes=15,
+                ...     user_timezone='America/New_York'
                 ... )
                 [456]  # Returns single schedule_id
 
@@ -70,7 +93,8 @@ class EpisodeSchedulingService:
                 >>> await service.create_episode_schedules(
                 ...     podcast_id=123,
                 ...     episode_frequency='weekly_custom',
-                ...     publication_schedule={'days': [1, 3, 5], 'timeOfDay': '10:00'}
+                ...     publication_schedule={'days': [1, 3, 5], 'timeOfDay': '10:00'},
+                ...     target_duration_minutes=20
                 ... )
                 [10, 11, 12]  # Returns 3 schedule_ids (Mon, Wed, Fri)
 
@@ -120,22 +144,24 @@ class EpisodeSchedulingService:
         else:
             raise ValueError(f"Invalid episode_frequency: {episode_frequency}")
 
-        # Calculate actual launch time (subtract pre-launch offset)
-        launch_hour, launch_minute = await self._calculate_launch_time(time_of_day)
+        # Calculate actual launch time using RTF-based offset (DD-F060)
+        launch_hour, launch_minute = await self._calculate_launch_time(
+            time_of_day, target_duration_minutes
+        )
 
         schedule_ids = []
 
         # Create schedule based on frequency type
         if episode_frequency == 'daily':
             schedule_id = await self._create_daily_schedule(
-                podcast_id, launch_hour, launch_minute, time_of_day
+                podcast_id, launch_hour, launch_minute, time_of_day, user_timezone
             )
             schedule_ids.append(schedule_id)
 
         elif episode_frequency == 'weekly':
             day_of_week = publication_schedule.get('dayOfWeek')
             schedule_id = await self._create_weekly_schedule(
-                podcast_id, day_of_week, launch_hour, launch_minute, time_of_day
+                podcast_id, day_of_week, launch_hour, launch_minute, time_of_day, user_timezone
             )
             schedule_ids.append(schedule_id)
 
@@ -144,14 +170,14 @@ class EpisodeSchedulingService:
             # Create one schedule per day
             for day in days:
                 schedule_id = await self._create_weekly_schedule(
-                    podcast_id, day, launch_hour, launch_minute, time_of_day
+                    podcast_id, day, launch_hour, launch_minute, time_of_day, user_timezone
                 )
                 schedule_ids.append(schedule_id)
 
         elif episode_frequency == 'monthly':
             day_of_month = publication_schedule.get('dayOfMonth')
             schedule_id = await self._create_monthly_schedule(
-                podcast_id, day_of_month, launch_hour, launch_minute, time_of_day
+                podcast_id, day_of_month, launch_hour, launch_minute, time_of_day, user_timezone
             )
             schedule_ids.append(schedule_id)
 
@@ -160,7 +186,8 @@ class EpisodeSchedulingService:
             podcast_id=podcast_id,
             frequency=episode_frequency,
             schedule_count=len(schedule_ids),
-            schedule_ids=schedule_ids
+            schedule_ids=schedule_ids,
+            user_timezone=user_timezone
         )
 
         return schedule_ids
@@ -169,7 +196,9 @@ class EpisodeSchedulingService:
         self,
         podcast_id: int,
         episode_frequency: str,
-        publication_schedule: Optional[dict]
+        publication_schedule: Optional[dict],
+        target_duration_minutes: int = 15,
+        user_timezone: str = "UTC"
     ) -> List[int]:
         """
         Update podcast episode schedules (delete old, create new).
@@ -181,6 +210,8 @@ class EpisodeSchedulingService:
             podcast_id: Podcast ID
             episode_frequency: New frequency
             publication_schedule: New schedule configuration
+            target_duration_minutes: Podcast target duration for RTF calculation
+            user_timezone: User's timezone (e.g., 'America/New_York')
 
         Returns:
             List of new schedule_ids
@@ -190,7 +221,8 @@ class EpisodeSchedulingService:
             >>> await service.update_episode_schedules(
             ...     podcast_id=123,
             ...     episode_frequency='weekly_custom',
-            ...     publication_schedule={'days': [1, 5], 'timeOfDay': '10:00'}
+            ...     publication_schedule={'days': [1, 5], 'timeOfDay': '10:00'},
+            ...     target_duration_minutes=20
             ... )
             [20, 21]  # New schedules created
         """
@@ -200,7 +232,8 @@ class EpisodeSchedulingService:
         # Create new schedules (unless manual)
         if episode_frequency != 'manual' and publication_schedule:
             return await self.create_episode_schedules(
-                podcast_id, episode_frequency, publication_schedule
+                podcast_id, episode_frequency, publication_schedule,
+                target_duration_minutes, user_timezone
             )
 
         return []
@@ -221,10 +254,11 @@ class EpisodeSchedulingService:
             Number of schedules deleted
         """
         # Find all scheduled tasks for this podcast
+        # Check both old task type (episode_generation) and new (scheduled_episode_creation)
         result = await self.db.execute(
             select(ScheduledTask).where(
                 and_(
-                    ScheduledTask.task_type == 'episode_generation',
+                    ScheduledTask.task_type.in_([SCHEDULED_TASK_TYPE, 'episode_generation']),
                     ScheduledTask.payload_template['podcast_id'].astext == str(podcast_id)
                 )
             )
@@ -244,15 +278,20 @@ class EpisodeSchedulingService:
 
         return count
 
-    async def pause_episode_schedules(self, podcast_id: int) -> int:
+    async def pause_episode_schedules(
+        self, podcast_id: int, reason: str = ScheduledTask.PAUSE_MANUAL
+    ) -> int:
         """
         Pause (deactivate) all scheduled tasks for a podcast.
 
         Schedules remain in database but won't trigger episode generation.
         Use when temporarily disabling podcast without deleting schedules.
 
+        DD-F060: Records pause reason for tracking.
+
         Args:
             podcast_id: Podcast ID
+            reason: Pause reason (PAUSE_MANUAL, PAUSE_FAILURE, PAUSE_QUOTA)
 
         Returns:
             Number of schedules paused
@@ -260,7 +299,7 @@ class EpisodeSchedulingService:
         result = await self.db.execute(
             select(ScheduledTask).where(
                 and_(
-                    ScheduledTask.task_type == 'episode_generation',
+                    ScheduledTask.task_type.in_([SCHEDULED_TASK_TYPE, 'episode_generation']),
                     ScheduledTask.payload_template['podcast_id'].astext == str(podcast_id),
                     ScheduledTask.is_active == True
                 )
@@ -270,13 +309,16 @@ class EpisodeSchedulingService:
 
         count = 0
         for task in scheduled_tasks:
-            await self.task_scheduler.deactivate_scheduled_task(task.schedule_id)
+            task.pause(reason)
             count += 1
+
+        await self.db.commit()
 
         logger.info(
             "episode_schedules_paused",
             podcast_id=podcast_id,
-            count=count
+            count=count,
+            reason=reason
         )
 
         return count
@@ -286,6 +328,7 @@ class EpisodeSchedulingService:
         Resume (activate) all paused scheduled tasks for a podcast.
 
         Re-enables previously paused schedules.
+        DD-F060: Clears pause reason and failure counters.
 
         Args:
             podcast_id: Podcast ID
@@ -296,7 +339,7 @@ class EpisodeSchedulingService:
         result = await self.db.execute(
             select(ScheduledTask).where(
                 and_(
-                    ScheduledTask.task_type == 'episode_generation',
+                    ScheduledTask.task_type.in_([SCHEDULED_TASK_TYPE, 'episode_generation']),
                     ScheduledTask.payload_template['podcast_id'].astext == str(podcast_id),
                     ScheduledTask.is_active == False
                 )
@@ -306,8 +349,10 @@ class EpisodeSchedulingService:
 
         count = 0
         for task in scheduled_tasks:
-            await self.task_scheduler.activate_scheduled_task(task.schedule_id)
+            task.resume()  # Clears pause_reason, error_message, consecutive_failures
             count += 1
+
+        await self.db.commit()
 
         logger.info(
             "episode_schedules_resumed",
@@ -319,32 +364,51 @@ class EpisodeSchedulingService:
 
     # ==================== Private Helper Methods ====================
 
-    async def _calculate_launch_time(self, time_of_day: str) -> tuple[int, int]:
+    async def _calculate_launch_time(
+        self, time_of_day: str, target_duration_minutes: int
+    ) -> tuple[int, int]:
         """
-        Calculate actual launch time considering pre-launch offset.
+        Calculate actual launch time using RTF-based offset.
+
+        DD-F060 RTF Formula:
+        pre_launch_minutes = target_duration_minutes × rtf_schedule_value
 
         Episodes must be READY by scheduled time, not STARTED at scheduled time.
-        We subtract the pre-launch offset to ensure episodes complete in time.
+        RTF (Real-Time Factor) accounts for episode generation time:
+        - RTF 1.0: 15-min episode needs 15-min offset (1:1 ratio)
+        - RTF 1.5: 15-min episode needs 22.5-min offset (buffer for safety)
 
         Args:
             time_of_day: "HH:MM" format (e.g., "09:00")
+            target_duration_minutes: Podcast target duration
 
         Returns:
             Tuple of (hour, minute) for cron schedule
 
         Examples:
-            >>> # With episode_launch_minutes_before=30
-            >>> await service._calculate_launch_time("09:00")
-            (8, 30)  # Launch at 08:30 to be ready by 09:00
+            >>> # With rtf_schedule_value=1.0 and target_duration=15
+            >>> await service._calculate_launch_time("09:00", 15)
+            (8, 45)  # Launch at 08:45 to be ready by 09:00
 
-            >>> await service._calculate_launch_time("00:15")
-            (23, 45)  # Wraps to previous day
+            >>> # With rtf_schedule_value=1.5 and target_duration=20
+            >>> await service._calculate_launch_time("09:00", 20)
+            (8, 30)  # 20 * 1.5 = 30 min offset
         """
         hour, minute = map(int, time_of_day.split(":"))
 
-        # Get offset from config (default 30 minutes)
-        offset_minutes = await get_config_value(
-            self.db, 'global', 'episode_launch_minutes_before', 30
+        # Get RTF from config (default 1.0)
+        rtf = await get_config_value(
+            self.db, 'global', 'rtf_schedule_value', 1.0
+        )
+
+        # Calculate RTF-based offset
+        offset_minutes = int(target_duration_minutes * rtf)
+
+        logger.debug(
+            "rtf_offset_calculated",
+            target_duration=target_duration_minutes,
+            rtf=rtf,
+            offset_minutes=offset_minutes
         )
 
         # Calculate launch time
@@ -363,18 +427,21 @@ class EpisodeSchedulingService:
         podcast_id: int,
         hour: int,
         minute: int,
-        scheduled_time: str
+        scheduled_time: str,
+        user_timezone: str
     ) -> int:
         """
         Create daily episode generation schedule.
 
         Cron: {minute} {hour} * * *
+        DD-F060: Uses scheduled_episode_creation task with timezone.
 
         Args:
             podcast_id: Podcast ID
             hour: Cron hour (0-23)
             minute: Cron minute (0-59)
             scheduled_time: Original publication time for logging
+            user_timezone: User's timezone for proper scheduling
 
         Returns:
             Created schedule_id
@@ -388,11 +455,12 @@ class EpisodeSchedulingService:
         }
 
         schedule_id = await self.task_scheduler.create_scheduled_task(
-            task_type="episode_generation",
+            task_type=SCHEDULED_TASK_TYPE,
             payload_template=payload,
             cron_expression=cron_expression,
             description=f"Daily episode generation for podcast {podcast_id}",
-            is_active=True
+            is_active=True,
+            user_timezone=user_timezone
         )
 
         return schedule_id
@@ -403,12 +471,14 @@ class EpisodeSchedulingService:
         day_of_week: int,
         hour: int,
         minute: int,
-        scheduled_time: str
+        scheduled_time: str,
+        user_timezone: str
     ) -> int:
         """
         Create weekly episode generation schedule.
 
         Converts ISO 8601 weekday (1-7) to cron weekday (0-6).
+        DD-F060: Uses scheduled_episode_creation task with timezone.
 
         ISO 8601: 1=Monday, 2=Tuesday, ..., 7=Sunday
         Cron:     0=Sunday, 1=Monday, ..., 6=Saturday
@@ -428,6 +498,7 @@ class EpisodeSchedulingService:
             hour: Cron hour (0-23)
             minute: Cron minute (0-59)
             scheduled_time: Original publication time for logging
+            user_timezone: User's timezone for proper scheduling
 
         Returns:
             Created schedule_id
@@ -452,11 +523,12 @@ class EpisodeSchedulingService:
         day_name = day_names[day_of_week - 1]  # ISO 8601: 1=Monday
 
         schedule_id = await self.task_scheduler.create_scheduled_task(
-            task_type="episode_generation",
+            task_type=SCHEDULED_TASK_TYPE,
             payload_template=payload,
             cron_expression=cron_expression,
             description=f"Weekly episode generation for podcast {podcast_id} ({day_name})",
-            is_active=True
+            is_active=True,
+            user_timezone=user_timezone
         )
 
         return schedule_id
@@ -467,12 +539,14 @@ class EpisodeSchedulingService:
         day_of_month: int,
         hour: int,
         minute: int,
-        scheduled_time: str
+        scheduled_time: str,
+        user_timezone: str
     ) -> int:
         """
         Create monthly episode generation schedule.
 
         Cron: {minute} {hour} {day_of_month} * *
+        DD-F060: Uses scheduled_episode_creation task with timezone.
 
         Note: Cron automatically skips months where the day doesn't exist.
         For example, day 31 will only run in months with 31 days.
@@ -483,6 +557,7 @@ class EpisodeSchedulingService:
             hour: Cron hour (0-23)
             minute: Cron minute (0-59)
             scheduled_time: Original publication time for logging
+            user_timezone: User's timezone for proper scheduling
 
         Returns:
             Created schedule_id
@@ -497,11 +572,12 @@ class EpisodeSchedulingService:
         }
 
         schedule_id = await self.task_scheduler.create_scheduled_task(
-            task_type="episode_generation",
+            task_type=SCHEDULED_TASK_TYPE,
             payload_template=payload,
             cron_expression=cron_expression,
             description=f"Monthly episode generation for podcast {podcast_id} (day {day_of_month})",
-            is_active=True
+            is_active=True,
+            user_timezone=user_timezone
         )
 
         return schedule_id

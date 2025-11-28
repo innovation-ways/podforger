@@ -2,13 +2,13 @@
 
 **Purpose**: Central source of truth for all database objects in the PodForger system.
 
-**Last Updated**: 2025-11-20
-**Status**: ✅ Aligned with Alembic migrations (revision: dbe71a0925fb - F025 Public/Private Episodes)
+**Last Updated**: 2025-11-27
+**Status**: ✅ Aligned with Alembic migrations (revision: f060_schedule_enhancement - DD-F060 Scheduling Enhancement)
 
-**Table Count**: 52 tables (excluding alembic_version) across 8 categories:
-- Core Platform: 8 tables (podcasts, casters, casters_ref, content_areas, podcast_content_areas, content_area_rss_sources, scheduled_episodes, scheduled_tasks)
+**Table Count**: 54 tables (excluding alembic_version) across 8 categories:
+- Core Platform: 9 tables (podcasts, casters, casters_ref, content_areas, podcast_content_areas, content_area_rss_sources, scheduled_episodes, scheduled_tasks, **schedule_run_history**)
 - Configuration: 1 table (podforger_config)
-- Authentication & User Management: 7 tables (users, user_preferences, user_sessions, user_api_keys, user_roles, email_verification_events, email_change_requests)
+- Authentication & User Management: 8 tables (users, user_preferences, user_sessions, user_api_keys, user_roles, email_verification_events, email_change_requests, **user_notifications**)
 - Payment & Subscription: 7 tables (subscription_plans, tier_configurations, subscriptions, payment_methods, invoices, usage_records, stripe_webhook_events)
 - Task Processing & Queue: 2 tables
 - Audit & Security: 3 tables
@@ -1091,25 +1091,60 @@ idle/processing/error → offline (on shutdown or heartbeat timeout)
 
 #### Table: `user_preferences`
 - **Type**: Table
-- **Description**: User preferences for theme and email notifications
+- **Description**: User preferences for theme, timezone, and email notifications
 
 **Fields**:
-| Field                      | Type                     | Nullable | Default  | Description                              |
-|----------------------------|--------------------------|----------|----------|------------------------------------------|
-| preference_id              | INTEGER (PK)             | NO       | auto     | Primary key                              |
-| user_id                    | INTEGER (FK)             | NO       | -        | Foreign key to users (unique)            |
-| theme                      | VARCHAR(20)              | NO       | 'system' | Theme preference (light/dark/system)     |
-| email_on_episode_complete  | BOOLEAN                  | NO       | true     | Email when episode generation completes  |
-| email_on_episode_error     | BOOLEAN                  | NO       | true     | Email when episode generation fails      |
-| email_on_podcast_invite    | BOOLEAN                  | NO       | true     | Email when invited to podcast            |
-| email_weekly_digest        | BOOLEAN                  | NO       | false    | Weekly activity summary email            |
-| email_marketing            | BOOLEAN                  | NO       | false    | Marketing and promotional emails         |
-| created_date               | TIMESTAMP WITH TIME ZONE | NO       | now()    | Creation timestamp                       |
-| updated_date               | TIMESTAMP WITH TIME ZONE | NO       | now()    | Last update timestamp                    |
+| Field                        | Type                     | Nullable | Default  | Description                              |
+|------------------------------|--------------------------|----------|----------|------------------------------------------|
+| preference_id                | INTEGER (PK)             | NO       | auto     | Primary key                              |
+| user_id                      | INTEGER (FK)             | NO       | -        | Foreign key to users (unique)            |
+| theme                        | VARCHAR(20)              | NO       | 'system' | Theme preference (light/dark/system)     |
+| timezone                     | VARCHAR(50)              | NO       | 'UTC'    | **[DD-F060]** User timezone (e.g., 'America/New_York') |
+| email_on_episode_complete    | BOOLEAN                  | NO       | true     | Email when episode generation completes  |
+| email_on_episode_error       | BOOLEAN                  | NO       | true     | Email when episode generation fails      |
+| email_on_podcast_invite      | BOOLEAN                  | NO       | true     | Email when invited to podcast            |
+| email_weekly_digest          | BOOLEAN                  | NO       | false    | Weekly activity summary email            |
+| email_marketing              | BOOLEAN                  | NO       | false    | Marketing and promotional emails         |
+| email_on_schedule_paused     | BOOLEAN                  | NO       | true     | **[DD-F060]** Email when schedule paused |
+| email_on_quota_insufficient  | BOOLEAN                  | NO       | true     | **[DD-F060]** Email when quota insufficient |
+| created_date                 | TIMESTAMP WITH TIME ZONE | NO       | now()    | Creation timestamp                       |
+| updated_date                 | TIMESTAMP WITH TIME ZONE | NO       | now()    | Last update timestamp                    |
 
 **Indexes**:
 - PRIMARY KEY: `pk_user_preferences` on (preference_id)
 - UNIQUE CONSTRAINT: `uq_user_preferences_user_id` on (user_id)
+
+**Foreign Keys**:
+- user_id → users(user_id) ON DELETE CASCADE
+
+---
+
+#### Table: `user_notifications`
+- **Type**: Table
+- **Description**: **[DD-F060]** In-app notifications for users (schedule events, errors, etc.)
+
+**Fields**:
+| Field               | Type                     | Nullable | Default | Description                                   |
+|---------------------|--------------------------|----------|---------|-----------------------------------------------|
+| notification_id     | INTEGER (PK)             | NO       | auto    | Primary key                                   |
+| user_id             | INTEGER (FK)             | NO       | -       | Foreign key to users                         |
+| notification_type   | VARCHAR(50)              | NO       | -       | Type: schedule_paused, quota_insufficient, episode_failed, episode_completed |
+| title               | VARCHAR(200)             | NO       | -       | Notification title                           |
+| message             | TEXT                     | NO       | -       | Notification message body                    |
+| related_entity_type | VARCHAR(50)              | YES      | NULL    | Related entity type: podcast, episode, schedule |
+| related_entity_id   | INTEGER                  | YES      | NULL    | Related entity ID                            |
+| is_read             | BOOLEAN                  | NO       | false   | Whether user has read the notification       |
+| action_url          | VARCHAR(500)             | YES      | NULL    | URL to navigate user to action               |
+| created_date        | TIMESTAMP WITH TIME ZONE | NO       | now()   | Creation timestamp                           |
+
+**Indexes**:
+- PRIMARY KEY: `pk_user_notifications` on (notification_id)
+- INDEX: `ix_user_notifications_user_id` on (user_id)
+- INDEX: `ix_user_notifications_is_read` on (is_read) WHERE is_read = FALSE
+- INDEX: `ix_user_notifications_created_date` on (created_date)
+
+**Constraints**:
+- CHECK: `ck_user_notifications_type` - notification_type IN ('schedule_paused', 'quota_insufficient', 'episode_failed', 'episode_completed')
 
 **Foreign Keys**:
 - user_id → users(user_id) ON DELETE CASCADE
@@ -1222,29 +1257,71 @@ idle/processing/error → offline (on shutdown or heartbeat timeout)
 
 #### Table: `scheduled_tasks`
 - **Type**: Table
-- **Description**: Recurring scheduled tasks (DD-15 updated schema)
+- **Description**: Recurring scheduled tasks (DD-15 updated schema, DD-F060 enhanced)
 
 **Fields**:
-| Field            | Type                     | Nullable | Default | Description                          |
-|------------------|--------------------------|----------|---------|--------------------------------------|
-| schedule_id      | INTEGER (PK)             | NO       | auto    | Primary key                          |
-| task_type        | VARCHAR(100)             | NO       | -       | Type of task to enqueue when triggered |
-| payload_template | JSONB                    | NO       | {}      | Payload template for enqueued tasks  |
-| cron_expression  | VARCHAR(100)             | NO       | -       | Cron expression for schedule         |
-| is_active        | INTEGER                  | NO       | 1       | Whether this schedule is active      |
-| description      | TEXT                     | YES      | NULL    | Human-readable description           |
-| last_run         | TIMESTAMP WITH TIME ZONE | YES      | NULL    | When this schedule last triggered    |
-| next_run         | TIMESTAMP WITH TIME ZONE | YES      | NULL    | When this schedule will next trigger |
-| run_count        | INTEGER                  | NO       | 0       | Total number of times triggered      |
-| last_task_id     | INTEGER                  | YES      | NULL    | Task ID of last enqueued task        |
-| created_date     | TIMESTAMP WITH TIME ZONE | NO       | now()   | When this schedule was created       |
-| updated_date     | TIMESTAMP WITH TIME ZONE | NO       | now()   | When this schedule was last updated  |
+| Field               | Type                     | Nullable | Default | Description                          |
+|---------------------|--------------------------|----------|---------|--------------------------------------|
+| schedule_id         | INTEGER (PK)             | NO       | auto    | Primary key                          |
+| task_type           | VARCHAR(100)             | NO       | -       | Type of task to enqueue when triggered |
+| payload_template    | JSONB                    | NO       | {}      | Payload template for enqueued tasks  |
+| cron_expression     | VARCHAR(100)             | NO       | -       | Cron expression for schedule         |
+| is_active           | BOOLEAN                  | NO       | true    | Whether this schedule is active      |
+| description         | TEXT                     | YES      | NULL    | Human-readable description           |
+| last_run            | TIMESTAMP WITH TIME ZONE | YES      | NULL    | When this schedule last triggered    |
+| next_run            | TIMESTAMP WITH TIME ZONE | YES      | NULL    | When this schedule will next trigger |
+| run_count           | INTEGER                  | NO       | 0       | Total number of times triggered      |
+| last_task_id        | INTEGER                  | YES      | NULL    | Task ID of last enqueued task        |
+| pause_reason        | VARCHAR(50)              | YES      | NULL    | **[DD-F060]** Pause reason: manual, failure, quota_exhausted |
+| last_error_message  | TEXT                     | YES      | NULL    | **[DD-F060]** Last error message if paused due to failure |
+| consecutive_failures| INTEGER                  | NO       | 0       | **[DD-F060]** Count of consecutive failed executions |
+| user_timezone       | VARCHAR(50)              | YES      | NULL    | **[DD-F060]** User's timezone (e.g., 'America/New_York') |
+| created_date        | TIMESTAMP WITH TIME ZONE | NO       | now()   | When this schedule was created       |
+| updated_date        | TIMESTAMP WITH TIME ZONE | NO       | now()   | When this schedule was last updated  |
 
 **Indexes**:
 - PRIMARY KEY: `pk_scheduled_tasks` on (schedule_id)
 - INDEX: `ix_scheduled_tasks_is_active` on (is_active)
 - INDEX: `ix_scheduled_tasks_next_run` on (next_run)
 - INDEX: `ix_scheduled_tasks_task_type` on (task_type)
+
+**Referenced By**:
+- `schedule_run_history` (schedule_id) **[DD-F060]**
+
+---
+
+#### Table: `schedule_run_history`
+- **Type**: Table
+- **Description**: **[DD-F060]** Execution history for scheduled tasks (30-day retention)
+
+**Fields**:
+| Field          | Type                     | Nullable | Default | Description                                   |
+|----------------|--------------------------|----------|---------|-----------------------------------------------|
+| run_id         | INTEGER (PK)             | NO       | auto    | Primary key                                   |
+| schedule_id    | INTEGER (FK)             | NO       | -       | Foreign key to scheduled_tasks               |
+| podcast_id     | INTEGER (FK)             | YES      | NULL    | Foreign key to podcasts                      |
+| episode_id     | INTEGER (FK)             | YES      | NULL    | Foreign key to episodes (created episode)    |
+| run_status     | VARCHAR(20)              | NO       | -       | Status: success, failed, skipped_quota, skipped_paused |
+| started_at     | TIMESTAMP WITH TIME ZONE | NO       | -       | When the run started                         |
+| completed_at   | TIMESTAMP WITH TIME ZONE | YES      | NULL    | When the run completed                       |
+| duration_ms    | INTEGER                  | YES      | NULL    | Run duration in milliseconds                 |
+| error_message  | TEXT                     | YES      | NULL    | Error message if failed                      |
+| quota_info     | JSONB                    | YES      | NULL    | Quota information at time of run             |
+| created_date   | TIMESTAMP WITH TIME ZONE | NO       | now()   | Creation timestamp                           |
+
+**Indexes**:
+- PRIMARY KEY: `pk_schedule_run_history` on (run_id)
+- INDEX: `ix_schedule_run_history_schedule_id` on (schedule_id)
+- INDEX: `ix_schedule_run_history_podcast_id` on (podcast_id)
+- INDEX: `ix_schedule_run_history_created_date` on (created_date)
+
+**Constraints**:
+- CHECK: `ck_schedule_run_history_status` - run_status IN ('success', 'failed', 'skipped_quota', 'skipped_paused')
+
+**Foreign Keys**:
+- schedule_id → scheduled_tasks(schedule_id) ON DELETE CASCADE
+- podcast_id → podcasts(podcast_id) ON DELETE SET NULL
+- episode_id → episodes(episode_id) ON DELETE SET NULL
 
 ---
 

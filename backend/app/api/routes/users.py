@@ -204,6 +204,115 @@ async def get_user_activity(
 
 
 # ============================================================================
+# User Schedules Endpoint (DD-F060)
+# ============================================================================
+
+from app.schemas.scheduled_task import UserScheduleListResponse, UserScheduleWithPodcastResponse
+
+
+@router.get("/me/schedules", response_model=UserScheduleListResponse)
+async def get_user_schedules(
+    user: User = Depends(current_active_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    Get all schedules across all user's podcasts (DD-F060).
+
+    This endpoint eliminates the N+1 query pattern by returning all schedules
+    for all podcasts owned by the user in a single efficient query.
+
+    Returns schedules with associated podcast info (title, cover URL).
+    """
+    from sqlalchemy import select
+    from app.models.podcast import Podcast
+    from app.models.scheduled_task import ScheduledTask
+    from app.models.associations import UserPodcast
+
+    # Get all podcast IDs owned by user
+    owned_podcasts_stmt = (
+        select(UserPodcast.podcast_id)
+        .where(
+            UserPodcast.user_id == user.id,
+            UserPodcast.role == "owner"
+        )
+    )
+    owned_result = await db.execute(owned_podcasts_stmt)
+    owned_podcast_ids = [row[0] for row in owned_result.fetchall()]
+
+    if not owned_podcast_ids:
+        return UserScheduleListResponse(schedules=[], total=0)
+
+    # Get all episode_generation schedules for user's podcasts
+    # Schedules store podcast_id in payload_template JSON
+    # We need to filter by payload_template->>'podcast_id' IN (owned_podcast_ids)
+    from sqlalchemy import cast, String
+    from sqlalchemy.dialects.postgresql import JSONB
+
+    schedules_stmt = (
+        select(ScheduledTask)
+        .where(
+            ScheduledTask.task_type == "episode_generation",
+        )
+        .order_by(ScheduledTask.created_date.desc())
+    )
+    result = await db.execute(schedules_stmt)
+    all_schedules = result.scalars().all()
+
+    # Filter schedules that belong to user's podcasts
+    # (podcast_id is stored in payload_template)
+    user_schedules = []
+    for schedule in all_schedules:
+        schedule_podcast_id = schedule.payload_template.get("podcast_id")
+        if schedule_podcast_id in owned_podcast_ids:
+            user_schedules.append((schedule, schedule_podcast_id))
+
+    # Get podcast info for each schedule
+    podcast_info = {}
+    if user_schedules:
+        podcast_ids = list(set(pid for _, pid in user_schedules))
+        podcasts_stmt = (
+            select(Podcast)
+            .where(Podcast.podcast_id.in_(podcast_ids))
+        )
+        podcasts_result = await db.execute(podcasts_stmt)
+        for podcast in podcasts_result.scalars().all():
+            podcast_info[podcast.podcast_id] = {
+                "title": podcast.title,
+                "cover_url": podcast.cover_image_url,
+            }
+
+    # Build response
+    response_schedules = []
+    for schedule, podcast_id in user_schedules:
+        podcast = podcast_info.get(podcast_id, {"title": "Unknown", "cover_url": None})
+        response_schedules.append(
+            UserScheduleWithPodcastResponse(
+                schedule_id=schedule.schedule_id,
+                task_type=schedule.task_type,
+                cron_expression=schedule.cron_expression,
+                description=schedule.description,
+                is_active=schedule.is_active,
+                next_run=schedule.next_run,
+                last_run=schedule.last_run,
+                run_count=schedule.run_count,
+                created_date=schedule.created_date,
+                pause_reason=schedule.pause_reason,
+                last_error_message=schedule.last_error_message,
+                consecutive_failures=schedule.consecutive_failures or 0,
+                user_timezone=schedule.user_timezone,
+                podcast_id=podcast_id,
+                podcast_title=podcast["title"],
+                podcast_cover_url=podcast["cover_url"],
+            )
+        )
+
+    return UserScheduleListResponse(
+        schedules=response_schedules,
+        total=len(response_schedules)
+    )
+
+
+# ============================================================================
 # Avatar Management Endpoints
 # ============================================================================
 

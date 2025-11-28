@@ -5,11 +5,16 @@ Cron-style recurring task configuration for automated task execution.
 """
 
 from datetime import datetime, timezone
+from typing import Optional, List, TYPE_CHECKING
 from sqlalchemy import Column, Integer, String, Boolean, Text, DateTime
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.sql import func
+from sqlalchemy.orm import Mapped, relationship
 
 from app.core.database import Base
+
+if TYPE_CHECKING:
+    from app.models.schedule_run_history import ScheduleRunHistory
 
 
 class ScheduledTask(Base):
@@ -102,6 +107,42 @@ class ScheduledTask(Base):
         comment="When this schedule was last updated"
     )
 
+    # DD-F060: Failure Tracking & Timezone
+    pause_reason = Column(
+        String(50),
+        nullable=True,
+        comment="Reason for pause: manual, failure, quota_exhausted"
+    )
+    last_error_message = Column(
+        Text,
+        nullable=True,
+        comment="Last error message if paused due to failure"
+    )
+    consecutive_failures = Column(
+        Integer,
+        nullable=False,
+        server_default="0",
+        comment="Count of consecutive failed executions"
+    )
+    user_timezone = Column(
+        String(50),
+        nullable=True,
+        comment="User's timezone for display purposes (e.g., America/New_York)"
+    )
+
+    # Relationships
+    run_history: Mapped[List["ScheduleRunHistory"]] = relationship(
+        "ScheduleRunHistory",
+        back_populates="scheduled_task",
+        cascade="all, delete-orphan",
+        order_by="desc(ScheduleRunHistory.created_date)"
+    )
+
+    # Pause reason constants
+    PAUSE_MANUAL = "manual"
+    PAUSE_FAILURE = "failure"
+    PAUSE_QUOTA = "quota_exhausted"
+
     def __repr__(self) -> str:
         return f"<ScheduledTask(id={self.schedule_id}, type='{self.task_type}', active={self.is_active}, cron='{self.cron_expression}')>"
 
@@ -118,6 +159,10 @@ class ScheduledTask(Base):
             "next_run": self.next_run.isoformat() if self.next_run else None,
             "run_count": self.run_count,
             "last_task_id": self.last_task_id,
+            "pause_reason": self.pause_reason,
+            "last_error_message": self.last_error_message,
+            "consecutive_failures": self.consecutive_failures,
+            "user_timezone": self.user_timezone,
             "created_date": self.created_date.isoformat() if self.created_date else None,
             "updated_date": self.updated_date.isoformat() if self.updated_date else None,
         }
@@ -135,9 +180,52 @@ class ScheduledTask(Base):
     def status_summary(self) -> str:
         """Get human-readable status summary"""
         if not self.is_active:
+            if self.pause_reason:
+                return f"paused ({self.pause_reason})"
             return "inactive"
         if self.is_due:
             return "due"
         if self.next_run:
             return f"scheduled for {self.next_run.isoformat()}"
         return "not scheduled"
+
+    @property
+    def is_paused(self) -> bool:
+        """Check if schedule is paused (inactive with a pause reason)."""
+        return not self.is_active and self.pause_reason is not None
+
+    def pause(self, reason: str, error_message: Optional[str] = None) -> None:
+        """
+        Pause the schedule with a reason.
+
+        Args:
+            reason: One of PAUSE_MANUAL, PAUSE_FAILURE, PAUSE_QUOTA
+            error_message: Optional error message for failure pauses
+        """
+        self.is_active = False
+        self.pause_reason = reason
+        if error_message:
+            self.last_error_message = error_message
+
+    def resume(self) -> None:
+        """Resume a paused schedule, clearing pause state."""
+        self.is_active = True
+        self.pause_reason = None
+        self.last_error_message = None
+        self.consecutive_failures = 0
+
+    def record_failure(self, error_message: str) -> bool:
+        """
+        Record a failure and increment counter.
+
+        Returns:
+            True if schedule should be auto-paused (consecutive_failures >= 3)
+        """
+        self.consecutive_failures += 1
+        self.last_error_message = error_message
+        return self.consecutive_failures >= 3
+
+    def record_success(self) -> None:
+        """Record a successful run, resetting failure counter."""
+        self.consecutive_failures = 0
+        self.last_error_message = None

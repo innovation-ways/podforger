@@ -57,6 +57,10 @@ from app.models.associations import (
 # Task system models
 from app.models.task_queue import TaskQueue, TaskStatus
 from app.models.scheduled_task import ScheduledTask
+from app.models.schedule_run_history import ScheduleRunHistory
+
+# Notification models (DD-F060)
+from app.models.user_notification import UserNotification
 
 # Audit & monitoring models
 from app.models.audit import AuditLog, SecurityIncident, Metric
@@ -138,6 +142,9 @@ __all__ = [
     "TaskQueue",
     "TaskStatus",
     "ScheduledTask",
+    "ScheduleRunHistory",
+    # Notifications (DD-F060)
+    "UserNotification",
     # Audit
     "AuditLog",
     "SecurityIncident",

@@ -91,6 +91,19 @@ export const PODCAST_SCHEDULE_ENDPOINTS = {
     `/api/v1/podcasts/${podcastId}/schedules/${scheduleId}/activate`,
   DEACTIVATE: (podcastId: number, scheduleId: number) =>
     `/api/v1/podcasts/${podcastId}/schedules/${scheduleId}/deactivate`,
+  TRIGGER: (podcastId: number, scheduleId: number) =>
+    `/api/v1/podcasts/${podcastId}/schedules/${scheduleId}/trigger`,
+  RESUME: (podcastId: number, scheduleId: number) =>
+    `/api/v1/podcasts/${podcastId}/schedules/${scheduleId}/resume`,
+} as const;
+
+/**
+ * User Schedule API endpoints (Centralized DD-F060)
+ *
+ * Provides a single endpoint to fetch all schedules across all user's podcasts.
+ */
+export const USER_SCHEDULE_ENDPOINTS = {
+  LIST: '/users/me/schedules',
 } as const;
 
 /**
@@ -104,4 +117,23 @@ export const ADMIN_SCHEDULE_ENDPOINTS = {
   DELETE: (scheduleId: number) => `/api/v1/admin/schedules/${scheduleId}`,
   ACTIVATE: (scheduleId: number) => `/api/v1/admin/schedules/${scheduleId}/activate`,
   DEACTIVATE: (scheduleId: number) => `/api/v1/admin/schedules/${scheduleId}/deactivate`,
+} as const;
+
+/**
+ * Schedule Run History API endpoints (DD-F060)
+ */
+export const SCHEDULE_HISTORY_ENDPOINTS = {
+  LIST: (scheduleId: number) => `/api/v1/schedules/${scheduleId}/history`,
+  STATS: (scheduleId: number) => `/api/v1/schedules/${scheduleId}/history/stats`,
+} as const;
+
+/**
+ * User Notification API endpoints (DD-F060)
+ */
+export const NOTIFICATION_ENDPOINTS = {
+  LIST: '/api/v1/notifications',
+  UNREAD_COUNT: '/api/v1/notifications/unread-count',
+  MARK_READ: (id: number) => `/api/v1/notifications/${id}/read`,
+  MARK_ALL_READ: '/api/v1/notifications/read-all',
+  DELETE: (id: number) => `/api/v1/notifications/${id}`,
 } as const;

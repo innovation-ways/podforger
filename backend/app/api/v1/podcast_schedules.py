@@ -7,18 +7,18 @@ schedules for their own podcasts only.
 
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Path, status
-from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_current_user
 from app.core.database import get_db
-from app.models.user import User
 from app.models.podcast import Podcast
 from app.models.scheduled_task import ScheduledTask
+from app.models.user import User
 from app.schemas.scheduled_task import (
     PodcastScheduleCreateRequest,
-    PodcastScheduleUpdateRequest,
     PodcastScheduleResponse,
+    PodcastScheduleUpdateRequest,
 )
 from app.services.task_scheduler import TaskScheduler
 
@@ -165,7 +165,7 @@ async def create_podcast_schedule(
 ) -> PodcastScheduleResponse:
     """Create episode schedule for podcast."""
     # Verify ownership
-    podcast = await verify_podcast_ownership(podcast_id, current_user, session)
+    await verify_podcast_ownership(podcast_id, current_user, session)
 
     logger.info(
         "api_create_podcast_schedule",
@@ -213,7 +213,12 @@ async def create_podcast_schedule(
             next_run=schedule.next_run,
             last_run=schedule.last_run,
             run_count=schedule.run_count,
-            created_at=schedule.created_at
+            created_at=schedule.created_date,
+            # DD-F060: Enhanced fields
+            pause_reason=schedule.pause_reason,
+            last_error_message=schedule.last_error_message,
+            consecutive_failures=schedule.consecutive_failures,
+            user_timezone=schedule.user_timezone
         )
 
     except ValueError as e:
@@ -226,7 +231,7 @@ async def create_podcast_schedule(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e)
-        )
+        ) from None
 
 
 @router.get(
@@ -273,7 +278,12 @@ async def list_podcast_schedules(
             next_run=s.next_run,
             last_run=s.last_run,
             run_count=s.run_count,
-            created_at=s.created_at
+            created_at=s.created_date,
+            # DD-F060: Enhanced fields
+            pause_reason=s.pause_reason,
+            last_error_message=s.last_error_message,
+            consecutive_failures=s.consecutive_failures,
+            user_timezone=s.user_timezone
         )
         for s in schedules
     ]
@@ -308,7 +318,12 @@ async def get_podcast_schedule(
         next_run=schedule.next_run,
         last_run=schedule.last_run,
         run_count=schedule.run_count,
-        created_at=schedule.created_at
+        created_at=schedule.created_date,
+        # DD-F060: Enhanced fields
+        pause_reason=schedule.pause_reason,
+        last_error_message=schedule.last_error_message,
+        consecutive_failures=schedule.consecutive_failures,
+        user_timezone=schedule.user_timezone
     )
 
 
@@ -363,14 +378,19 @@ async def update_podcast_schedule(
             next_run=schedule.next_run,
             last_run=schedule.last_run,
             run_count=schedule.run_count,
-            created_at=schedule.created_at
+            created_at=schedule.created_date,
+            # DD-F060: Enhanced fields
+            pause_reason=schedule.pause_reason,
+            last_error_message=schedule.last_error_message,
+            consecutive_failures=schedule.consecutive_failures,
+            user_timezone=schedule.user_timezone
         )
 
     except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e)
-        )
+        ) from None
 
 
 @router.delete(
@@ -389,8 +409,8 @@ async def delete_podcast_schedule(
     # Verify ownership
     await verify_podcast_ownership(podcast_id, current_user, session)
 
-    # Fetch schedule and verify it belongs to this podcast
-    schedule = await get_schedule_for_podcast(schedule_id, podcast_id, session)
+    # Fetch schedule and verify it belongs to this podcast (validates ownership)
+    await get_schedule_for_podcast(schedule_id, podcast_id, session)
 
     # Delete
     scheduler = TaskScheduler(session)
@@ -446,8 +466,165 @@ async def activate_podcast_schedule(
         next_run=schedule.next_run,
         last_run=schedule.last_run,
         run_count=schedule.run_count,
-        created_at=schedule.created_at
+        created_at=schedule.created_date,
+        # DD-F060: Enhanced fields
+        pause_reason=schedule.pause_reason,
+        last_error_message=schedule.last_error_message,
+        consecutive_failures=schedule.consecutive_failures,
+        user_timezone=schedule.user_timezone
     )
+
+
+@router.post(
+    "/{schedule_id}/resume",
+    response_model=PodcastScheduleResponse,
+    summary="Resume paused schedule (DD-F060)",
+    description="""
+    Resume a paused schedule with full reset of failure state.
+
+    Unlike activate, this endpoint:
+    - Clears pause_reason (manual, failure, quota_exhausted)
+    - Clears last_error_message
+    - Resets consecutive_failures to 0
+
+    Use this when resuming a schedule that was auto-paused due to failures
+    or quota exhaustion, providing a clean slate for new executions.
+    """
+)
+async def resume_podcast_schedule(
+    podcast_id: int = Path(..., description="Podcast ID"),
+    schedule_id: int = Path(..., description="Schedule ID"),
+    session: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> PodcastScheduleResponse:
+    """Resume paused schedule with full state reset."""
+    # Verify ownership
+    await verify_podcast_ownership(podcast_id, current_user, session)
+
+    # Fetch schedule and verify it belongs to this podcast
+    schedule = await get_schedule_for_podcast(schedule_id, podcast_id, session)
+
+    # Resume with full reset
+    scheduler = TaskScheduler(session)
+    await scheduler.resume_scheduled_task(schedule_id)
+    await session.refresh(schedule)
+
+    logger.info(
+        "podcast_schedule_resumed",
+        schedule_id=schedule_id,
+        podcast_id=podcast_id,
+        user_id=current_user.user_id,
+        next_run=schedule.next_run.isoformat() if schedule.next_run else None
+    )
+
+    return PodcastScheduleResponse(
+        schedule_id=schedule.schedule_id,
+        podcast_id=podcast_id,
+        task_type=schedule.task_type,
+        cron_expression=schedule.cron_expression,
+        description=schedule.description,
+        is_active=schedule.is_active,
+        next_run=schedule.next_run,
+        last_run=schedule.last_run,
+        run_count=schedule.run_count,
+        created_at=schedule.created_date,
+        # DD-F060: Enhanced fields (all cleared by resume)
+        pause_reason=schedule.pause_reason,
+        last_error_message=schedule.last_error_message,
+        consecutive_failures=schedule.consecutive_failures,
+        user_timezone=schedule.user_timezone
+    )
+
+
+@router.post(
+    "/{schedule_id}/trigger",
+    response_model=dict,
+    summary="Trigger schedule immediately",
+    description="""
+    Manually trigger the schedule to run immediately (Generate Now).
+
+    This queues a new episode generation task for the podcast.
+    Rate limited to 1 trigger per minute per schedule.
+    """
+)
+async def trigger_podcast_schedule(
+    podcast_id: int = Path(..., description="Podcast ID"),
+    schedule_id: int = Path(..., description="Schedule ID"),
+    session: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict:
+    """Manually trigger the schedule to run immediately."""
+    # Verify ownership
+    await verify_podcast_ownership(podcast_id, current_user, session)
+
+    # Fetch schedule and verify it belongs to this podcast
+    schedule = await get_schedule_for_podcast(schedule_id, podcast_id, session)
+
+    # Check rate limit: last_run should be more than 1 minute ago
+    from datetime import datetime, timezone, timedelta
+
+    if schedule.last_run:
+        time_since_last_run = datetime.now(timezone.utc) - schedule.last_run
+        if time_since_last_run < timedelta(minutes=1):
+            logger.warning(
+                "schedule_trigger_rate_limited",
+                schedule_id=schedule_id,
+                podcast_id=podcast_id,
+                user_id=current_user.user_id,
+                last_run=schedule.last_run.isoformat()
+            )
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Please wait at least 1 minute between manual triggers"
+            )
+
+    # Trigger the task
+    try:
+        from app.services.task_queue_service import TaskQueueService
+
+        task_queue = TaskQueueService(session)
+
+        # Use the scheduled_episode_creation task type for consistency
+        task_id = await task_queue.enqueue(
+            task_type="scheduled_episode_creation",
+            payload={
+                "podcast_id": podcast_id,
+                "trigger": "manual",
+                "schedule_id": schedule_id
+            },
+            priority=5  # Higher priority for manual triggers
+        )
+
+        # Update last_run to enforce rate limiting
+        schedule.last_run = datetime.now(timezone.utc)
+        await session.commit()
+
+        logger.info(
+            "schedule_manually_triggered",
+            schedule_id=schedule_id,
+            podcast_id=podcast_id,
+            user_id=current_user.user_id,
+            task_id=task_id
+        )
+
+        return {
+            "success": True,
+            "message": "Episode generation triggered successfully",
+            "task_id": task_id
+        }
+
+    except Exception as e:
+        logger.error(
+            "schedule_trigger_failed",
+            schedule_id=schedule_id,
+            podcast_id=podcast_id,
+            user_id=current_user.user_id,
+            error=str(e)
+        )
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to trigger episode generation: {str(e)}"
+        ) from None
 
 
 @router.post(
@@ -491,5 +668,10 @@ async def deactivate_podcast_schedule(
         next_run=schedule.next_run,
         last_run=schedule.last_run,
         run_count=schedule.run_count,
-        created_at=schedule.created_at
+        created_at=schedule.created_date,
+        # DD-F060: Enhanced fields
+        pause_reason=schedule.pause_reason,
+        last_error_message=schedule.last_error_message,
+        consecutive_failures=schedule.consecutive_failures,
+        user_timezone=schedule.user_timezone
     )

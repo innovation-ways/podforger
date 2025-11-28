@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import { Headphones } from 'lucide-react';
-import { useMemo } from 'react';
 
 // Pre-generate deterministic wave values to avoid hydration mismatch
 function generateWaveValues(count: number) {
@@ -84,13 +83,17 @@ export default function AuthLayout({
         </div>
       </main>
 
-      {/* Sound Wave Decoration */}
-      <div className="fixed bottom-0 left-0 right-0 h-1 overflow-hidden opacity-10 pointer-events-none">
-        <div className="flex gap-0.5 h-full">
+      {/* Sound Wave Decoration - suppressHydrationWarning for decorative element with computed styles */}
+      <div
+        className="fixed bottom-0 left-0 right-0 h-1 overflow-hidden opacity-10 pointer-events-none"
+        suppressHydrationWarning
+      >
+        <div className="flex gap-0.5 h-full" suppressHydrationWarning>
           {WAVE_VALUES.map((wave, i) => (
             <div
               key={i}
               className="flex-1 bg-primary rounded-t"
+              suppressHydrationWarning
               style={{
                 height: `${wave.height}%`,
                 opacity: wave.opacity,

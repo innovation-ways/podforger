@@ -3,22 +3,428 @@ Episode Generation Tasks
 
 Background tasks for episode lifecycle automation using task queue.
 """
-from typing import Optional
+from datetime import UTC, datetime
+from typing import Any
+
+import structlog
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.core.database import async_session_maker
-from app.services.episode_service import EpisodeService
-from app.services.episode_state_machine import EpisodeStatus, InvalidTransitionError
-from app.services.email_alerting import EmailAlertingService, AlertLevel, AlertContext
-from app.models import Episode
-from app.tasks.registry import register_task
 from app.core.episode_context import episode_context
 from app.core.episode_stage import track_stage
-import structlog
+from app.models import Episode, Podcast, ScheduledTask
+from app.models.associations import UserPodcast
+from app.models.schedule_run_history import ScheduleRunHistory
+from app.models.user_notification import UserNotification
+from app.services.email_alerting import AlertContext, AlertLevel, EmailAlertingService
+from app.services.episode_service import EpisodeService
+from app.services.episode_state_machine import EpisodeStatus, InvalidTransitionError
+from app.tasks.registry import register_task
 
 logger = structlog.get_logger(__name__)
 
 # Initialize email alerting service (singleton)
 email_alerting = EmailAlertingService()
+
+
+# ==================== DD-F060: Scheduled Episode Creation ====================
+
+@register_task("scheduled_episode_creation")
+async def scheduled_episode_creation_task(payload: dict) -> dict[str, Any]:
+    """
+    Scheduled task: Creates and generates episode for a podcast.
+
+    This task is called by the scheduler and handles the full flow:
+    1. Verify podcast exists and is active (not archived, not read-only)
+    2. Get podcast owner for quota check
+    3. Check quota for podcast.target_duration_minutes
+    4. Create episode (pending state)
+    5. Enqueue existing episode_generation task with episode_id
+    6. Log run to schedule_run_history
+
+    Payload:
+        podcast_id (int): Podcast to generate episode for
+        schedule_id (int): Schedule ID for history tracking
+        scheduled_time (str): Expected publication time
+        trigger (str): "scheduled"
+        user_timezone (str): User's timezone
+
+    Returns:
+        dict: {status, episode_id, message}
+    """
+    podcast_id = payload.get("podcast_id")
+    schedule_id = payload.get("schedule_id")
+    scheduled_time = payload.get("scheduled_time")
+    user_timezone = payload.get("user_timezone", "UTC")  # noqa: F841 - kept for future timezone display
+
+    if not podcast_id:
+        raise ValueError("podcast_id is required in payload")
+
+    # Initialize user_id for safe reference in exception handler
+    user_id: int | None = None
+    start_time = datetime.now(UTC)
+
+    async with async_session_maker() as session:
+        try:
+            # ========== 1. VALIDATE PODCAST ==========
+            podcast = await session.get(Podcast, podcast_id)
+
+            if not podcast:
+                logger.error("scheduled_episode_podcast_not_found", podcast_id=podcast_id)
+                await _log_run_history(
+                    session, schedule_id, podcast_id, None,
+                    ScheduleRunHistory.STATUS_FAILED,
+                    start_time, "Podcast not found"
+                )
+                return {"status": "error", "message": "Podcast not found"}
+
+            if podcast.status != "active":
+                logger.warning(
+                    "scheduled_episode_podcast_inactive",
+                    podcast_id=podcast_id,
+                    status=podcast.status
+                )
+                await _log_run_history(
+                    session, schedule_id, podcast_id, None,
+                    ScheduleRunHistory.STATUS_SKIPPED_PAUSED,
+                    start_time, f"Podcast is {podcast.status}"
+                )
+                return {"status": "skipped", "message": f"Podcast is {podcast.status}"}
+
+            if podcast.read_only:
+                logger.warning(
+                    "scheduled_episode_podcast_readonly",
+                    podcast_id=podcast_id
+                )
+                await _log_run_history(
+                    session, schedule_id, podcast_id, None,
+                    ScheduleRunHistory.STATUS_SKIPPED_PAUSED,
+                    start_time, "Podcast is read-only (tier downgrade)"
+                )
+                return {"status": "skipped", "message": "Podcast is read-only"}
+
+            # ========== 2. GET PODCAST OWNER ==========
+            result = await session.execute(
+                select(UserPodcast).where(
+                    UserPodcast.podcast_id == podcast_id,
+                    UserPodcast.role == "owner"
+                )
+            )
+            user_podcast = result.scalar_one_or_none()
+
+            if not user_podcast:
+                logger.error("scheduled_episode_no_owner", podcast_id=podcast_id)
+                await _log_run_history(
+                    session, schedule_id, podcast_id, None,
+                    ScheduleRunHistory.STATUS_FAILED,
+                    start_time, "Podcast has no owner"
+                )
+                return {"status": "error", "message": "Podcast has no owner"}
+
+            user_id = user_podcast.user_id
+
+            # ========== 3. CHECK QUOTA ==========
+            from app.services.quota_service import QuotaService
+            from app.services.tier_service import TierService
+
+            tier_service = TierService(session)
+            quota_service = QuotaService(session, tier_service)
+
+            target_duration = podcast.target_duration_minutes
+            quota_check = await quota_service.can_generate_episode(
+                user_id=user_id,
+                requested_duration_minutes=target_duration
+            )
+
+            if not quota_check["allowed"]:
+                logger.warning(
+                    "scheduled_episode_quota_insufficient",
+                    podcast_id=podcast_id,
+                    user_id=user_id,
+                    required_minutes=target_duration,
+                    available_minutes=quota_check.get("available_minutes", 0),
+                    reason=quota_check.get("reason")
+                )
+
+                # Log to run history with quota info
+                await _log_run_history(
+                    session, schedule_id, podcast_id, None,
+                    ScheduleRunHistory.STATUS_SKIPPED_QUOTA,
+                    start_time, quota_check.get("reason", "Insufficient quota"),
+                    quota_info={
+                        "required_minutes": target_duration,
+                        "available_minutes": quota_check.get("available_minutes", 0)
+                    }
+                )
+
+                # Create in-app notification
+                notification = UserNotification.create_quota_insufficient(
+                    user_id=user_id,
+                    podcast_id=podcast_id,
+                    podcast_title=podcast.title,
+                    required_minutes=target_duration,
+                    available_minutes=quota_check.get("available_minutes", 0)
+                )
+                session.add(notification)
+
+                # Send email notification
+                await _send_quota_insufficient_email(
+                    session, user_id, podcast.title,
+                    target_duration, quota_check.get("available_minutes", 0)
+                )
+
+                await session.commit()
+
+                return {
+                    "status": "skipped",
+                    "reason": "insufficient_quota",
+                    "required_minutes": target_duration,
+                    "available_minutes": quota_check.get("available_minutes", 0)
+                }
+
+            # ========== 4. CREATE EPISODE ==========
+            episode_service = EpisodeService(session)
+            result = await episode_service.trigger_episode_generation(podcast_id)
+            episode_id = result["episode_id"]
+
+            logger.info(
+                "scheduled_episode_created",
+                podcast_id=podcast_id,
+                episode_id=episode_id,
+                schedule_id=schedule_id
+            )
+
+            # ========== 5. ENQUEUE EPISODE_GENERATION TASK ==========
+            from app.services.task_queue_service import TaskQueueService
+
+            task_queue_service = TaskQueueService(session)
+            task_id = await task_queue_service.enqueue(
+                task_type="episode_generation",
+                payload={"episode_id": episode_id},
+                priority=5  # Same priority as manual trigger
+            )
+
+            logger.info(
+                "scheduled_episode_generation_queued",
+                podcast_id=podcast_id,
+                episode_id=episode_id,
+                task_id=task_id
+            )
+
+            # ========== 6. LOG SUCCESS TO RUN HISTORY ==========
+            await _log_run_history(
+                session, schedule_id, podcast_id, episode_id,
+                ScheduleRunHistory.STATUS_SUCCESS,
+                start_time
+            )
+
+            # Update schedule's success tracking
+            if schedule_id:
+                schedule = await session.get(ScheduledTask, schedule_id)
+                if schedule:
+                    schedule.record_success()
+
+            await session.commit()
+
+            return {
+                "status": "success",
+                "episode_id": episode_id,
+                "task_id": task_id,
+                "podcast_id": podcast_id
+            }
+
+        except Exception as e:
+            logger.exception(
+                "scheduled_episode_creation_failed",
+                podcast_id=podcast_id,
+                schedule_id=schedule_id,
+                error=str(e)
+            )
+
+            # Log failure to run history
+            await _log_run_history(
+                session, schedule_id, podcast_id, None,
+                ScheduleRunHistory.STATUS_FAILED,
+                start_time, str(e)
+            )
+
+            # Check if we should auto-pause the schedule
+            if schedule_id:
+                schedule = await session.get(ScheduledTask, schedule_id)
+                if schedule:
+                    should_pause = schedule.record_failure(str(e))
+                    if should_pause:
+                        schedule.pause(
+                            ScheduledTask.PAUSE_FAILURE,
+                            f"Auto-paused after 3 consecutive failures: {str(e)[:200]}"
+                        )
+
+                        # Create notification for schedule pause
+                        if podcast:
+                            notification = UserNotification.create_schedule_paused(
+                                user_id=user_id,
+                                podcast_id=podcast_id,
+                                podcast_title=podcast.title,
+                                error_message=str(e)[:200]
+                            )
+                            if notification.user_id:
+                                session.add(notification)
+
+                            # Send email for schedule pause
+                            await _send_schedule_paused_email(
+                                session, user_id,
+                                podcast.title, str(e)[:200], podcast_id
+                            )
+
+                        logger.warning(
+                            "schedule_auto_paused",
+                            schedule_id=schedule_id,
+                            consecutive_failures=schedule.consecutive_failures
+                        )
+
+            await session.commit()
+
+            # Send critical failure alert
+            await email_alerting.send_alert(
+                level=AlertLevel.ERROR,
+                subject="Scheduled Episode Creation Failed",
+                context=AlertContext(
+                    podcast_id=podcast_id,
+                    podcast_title=podcast.title if podcast else None,
+                    error_message=str(e),
+                    failed_stage="scheduled_episode_creation",
+                    additional_context={
+                        "schedule_id": schedule_id,
+                        "scheduled_time": scheduled_time
+                    }
+                ),
+            )
+
+            return {"status": "error", "message": str(e)}
+
+
+async def _log_run_history(
+    session: AsyncSession,
+    schedule_id: int | None,
+    podcast_id: int | None,
+    episode_id: int | None,
+    status: str,
+    started_at: datetime,
+    error_message: str | None = None,
+    quota_info: dict | None = None
+) -> None:
+    """Log execution to schedule_run_history table."""
+    if not schedule_id:
+        return  # Can't log without schedule_id
+
+    completed_at = datetime.now(UTC)
+    duration_ms = int((completed_at - started_at).total_seconds() * 1000)
+
+    run_history = ScheduleRunHistory(
+        schedule_id=schedule_id,
+        podcast_id=podcast_id,
+        episode_id=episode_id,
+        run_status=status,
+        started_at=started_at,
+        completed_at=completed_at,
+        duration_ms=duration_ms,
+        error_message=error_message,
+        quota_info=quota_info
+    )
+    session.add(run_history)
+
+
+async def _send_quota_insufficient_email(
+    session: AsyncSession,
+    user_id: int,
+    podcast_title: str,
+    required_minutes: int,
+    available_minutes: int
+) -> None:
+    """Send email notification for insufficient quota."""
+    from app.models import User
+    from app.models.user_preference import UserPreference
+
+    # Check if user wants this email
+    user = await session.get(User, user_id)
+    if not user:
+        return
+
+    prefs_result = await session.execute(
+        select(UserPreference).where(UserPreference.user_id == user_id)
+    )
+    prefs = prefs_result.scalar_one_or_none()
+
+    if prefs and not prefs.email_on_quota_insufficient:
+        return  # User opted out
+
+    # Send email (using existing email alerting infrastructure)
+    await email_alerting.send_alert(
+        level=AlertLevel.WARNING,
+        subject=f"Episode Skipped - Insufficient Credits: {podcast_title}",
+        context=AlertContext(
+            podcast_title=podcast_title,
+            error_message=(
+                f"Scheduled episode generation was skipped because you don't have "
+                f"enough credits. Required: {required_minutes} min, "
+                f"Available: {available_minutes} min."
+            ),
+            additional_context={
+                "required_minutes": required_minutes,
+                "available_minutes": available_minutes,
+                "action_url": "/dashboard/usage"
+            }
+        ),
+    )
+
+
+async def _send_schedule_paused_email(
+    session: AsyncSession,
+    user_id: int | None,
+    podcast_title: str,
+    error_message: str,
+    podcast_id: int
+) -> None:
+    """Send email notification when schedule is auto-paused."""
+    if not user_id:
+        return
+
+    from app.models import User
+    from app.models.user_preference import UserPreference
+
+    # Check if user wants this email
+    user = await session.get(User, user_id)
+    if not user:
+        return
+
+    prefs_result = await session.execute(
+        select(UserPreference).where(UserPreference.user_id == user_id)
+    )
+    prefs = prefs_result.scalar_one_or_none()
+
+    if prefs and not prefs.email_on_schedule_paused:
+        return  # User opted out
+
+    # Send email
+    await email_alerting.send_alert(
+        level=AlertLevel.WARNING,
+        subject=f"Schedule Paused: {podcast_title}",
+        context=AlertContext(
+            podcast_title=podcast_title,
+            error_message=(
+                f"Your episode schedule for '{podcast_title}' has been automatically "
+                f"paused after multiple failures. Error: {error_message}"
+            ),
+            additional_context={
+                "podcast_id": podcast_id,
+                "action_url": f"/podcasts/{podcast_id}/settings?tab=schedules"
+            }
+        ),
+    )
+
+
+# ==================== Existing Episode Generation Task ====================
 
 
 @register_task("episode_generation")
@@ -223,8 +629,8 @@ async def discover_topics_task(payload: dict) -> None:
     Raises:
         ValueError: If required payload fields are missing
     """
-    from app.services.topic_discovery_service import TopicDiscoveryService
     from app.services.article_selection_service import ArticleSelectionService
+    from app.services.topic_discovery_service import TopicDiscoveryService
 
     podcast_id = payload.get("podcast_id")
     episode_id = payload.get("episode_id")
@@ -305,7 +711,7 @@ async def discover_topics_task(payload: dict) -> None:
 
                 # Stage 4: Assign topics to episode and mark as used
                 async with track_stage(stage_name="assign_topics_to_episode"):
-                    from app.models.topic import EpisodeTopic, Topic
+                    from app.models.topic import EpisodeTopic
                     for order, topic in enumerate(topics, 1):
                         # Create episode-topic association
                         episode_topic = EpisodeTopic(

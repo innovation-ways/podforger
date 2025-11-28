@@ -145,6 +145,93 @@ class BrevoEmailService:
             source_ip=source_ip,
         )
 
+    async def send_quota_insufficient_email(
+        self,
+        user_id: int,
+        email: str,
+        first_name: str,
+        monthly_quota: int,
+        monthly_used: int,
+        alacarte_balance: int,
+        db: AsyncSession,
+    ) -> bool:
+        """
+        Send email when user's quota is exhausted (DD-F060).
+
+        Args:
+            user_id: User ID
+            email: Email address
+            first_name: User's first name
+            monthly_quota: Monthly quota in minutes
+            monthly_used: Minutes used this month
+            alacarte_balance: Remaining a la carte minutes
+            db: Database session
+
+        Returns:
+            bool: True if sent successfully
+        """
+        subject = "You've reached your PodForger monthly limit"
+        html_content = self._get_quota_insufficient_template(
+            first_name=first_name,
+            monthly_quota=monthly_quota,
+            monthly_used=monthly_used,
+            alacarte_balance=alacarte_balance,
+        )
+
+        return await self._send_email(
+            user_id=user_id,
+            to_email=email,
+            subject=subject,
+            html_content=html_content,
+            event_type="quota_insufficient_email_sent",
+            db=db,
+        )
+
+    async def send_schedule_paused_email(
+        self,
+        user_id: int,
+        email: str,
+        first_name: str,
+        podcast_title: str,
+        schedule_description: str,
+        pause_reason: str,
+        consecutive_failures: int,
+        db: AsyncSession,
+    ) -> bool:
+        """
+        Send email when a schedule is automatically paused (DD-F060).
+
+        Args:
+            user_id: User ID
+            email: Email address
+            first_name: User's first name
+            podcast_title: Title of the podcast
+            schedule_description: Schedule description (e.g., "Daily at 9am")
+            pause_reason: Reason for pause (quota_exceeded, max_retries, etc.)
+            consecutive_failures: Number of consecutive failures
+            db: Database session
+
+        Returns:
+            bool: True if sent successfully
+        """
+        subject = f"Schedule paused: {podcast_title}"
+        html_content = self._get_schedule_paused_template(
+            first_name=first_name,
+            podcast_title=podcast_title,
+            schedule_description=schedule_description,
+            pause_reason=pause_reason,
+            consecutive_failures=consecutive_failures,
+        )
+
+        return await self._send_email(
+            user_id=user_id,
+            to_email=email,
+            subject=subject,
+            html_content=html_content,
+            event_type="schedule_paused_email_sent",
+            db=db,
+        )
+
     async def send_email_change_notification(
         self,
         user_id: int,
@@ -605,6 +692,234 @@ class BrevoEmailService:
         <p>© 2025 PodForger. All rights reserved.</p>
         <p>
             <a href="https://podforger.com/support" style="color: #667eea; text-decoration: none;">Contact Support</a>
+        </p>
+    </div>
+</body>
+</html>
+"""
+
+    def _get_quota_insufficient_template(
+        self,
+        first_name: str,
+        monthly_quota: int,
+        monthly_used: int,
+        alacarte_balance: int,
+    ) -> str:
+        """
+        HTML template for quota insufficient email (DD-F060).
+
+        Args:
+            first_name: User's first name
+            monthly_quota: Monthly quota in minutes
+            monthly_used: Minutes used this month
+            alacarte_balance: Remaining a la carte minutes
+
+        Returns:
+            HTML email content
+        """
+        safe_name = html.escape(first_name or "there")
+
+        return f"""
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monthly Limit Reached</title>
+</head>
+<body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
+    <div style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); padding: 30px; text-align: center; border-radius: 8px 8px 0 0;">
+        <h1 style="color: white; margin: 0; font-size: 28px;">Monthly Limit Reached</h1>
+    </div>
+
+    <div style="background: #f9f9f9; padding: 30px; border-radius: 0 0 8px 8px;">
+        <p style="font-size: 16px; margin-bottom: 20px;">
+            Hi {safe_name},
+        </p>
+
+        <p style="font-size: 16px; margin-bottom: 20px;">
+            You've used all <strong>{monthly_quota} minutes</strong> of your monthly audio generation quota. Your scheduled episode generation has been paused until your quota resets.
+        </p>
+
+        <div style="background: white; border: 1px solid #ddd; padding: 20px; border-radius: 6px; margin: 20px 0;">
+            <p style="margin: 0 0 10px 0; font-size: 14px; color: #666;">
+                <strong>This month:</strong> {monthly_used} / {monthly_quota} minutes used
+            </p>
+            <p style="margin: 0; font-size: 14px; color: #666;">
+                <strong>A la carte balance:</strong> {alacarte_balance} minutes remaining
+            </p>
+        </div>
+
+        <p style="font-size: 16px; margin-bottom: 20px;">
+            <strong>Want to keep creating episodes?</strong> You have two options:
+        </p>
+
+        <div style="text-align: center; margin: 30px 0;">
+            <a href="https://podforger.com/pricing"
+               style="display: inline-block; background: #667eea; color: white; padding: 14px 30px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 16px; margin-right: 10px;">
+                Upgrade Your Plan
+            </a>
+            <a href="https://podforger.com/dashboard/settings/billing"
+               style="display: inline-block; background: white; color: #667eea; border: 2px solid #667eea; padding: 12px 28px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 16px;">
+                Buy More Minutes
+            </a>
+        </div>
+
+        <hr style="border: none; border-top: 1px solid #ddd; margin: 30px 0;">
+
+        <p style="font-size: 14px; color: #666;">
+            Your monthly quota will reset at the start of your next billing period. You can also purchase a la carte minutes that never expire.
+        </p>
+
+        <p style="font-size: 12px; color: #999;">
+            If you have any questions, please contact our support team.
+        </p>
+    </div>
+
+    <div style="text-align: center; margin-top: 20px; font-size: 12px; color: #999;">
+        <p>© 2025 PodForger. All rights reserved.</p>
+        <p>
+            <a href="https://podforger.com" style="color: #667eea; text-decoration: none;">Visit our website</a> |
+            <a href="https://podforger.com/support" style="color: #667eea; text-decoration: none;">Support</a>
+        </p>
+    </div>
+</body>
+</html>
+"""
+
+    def _get_schedule_paused_template(
+        self,
+        first_name: str,
+        podcast_title: str,
+        schedule_description: str,
+        pause_reason: str,
+        consecutive_failures: int,
+    ) -> str:
+        """
+        HTML template for schedule paused email (DD-F060).
+
+        Args:
+            first_name: User's first name
+            podcast_title: Title of the podcast
+            schedule_description: Schedule description
+            pause_reason: Reason for pause
+            consecutive_failures: Number of consecutive failures
+
+        Returns:
+            HTML email content
+        """
+        safe_name = html.escape(first_name or "there")
+        safe_title = html.escape(podcast_title)
+        safe_description = html.escape(schedule_description)
+
+        # Map pause reasons to user-friendly messages
+        reason_messages = {
+            "quota_exceeded": "You've reached your monthly audio generation limit.",
+            "max_retries": f"The schedule failed {consecutive_failures} times in a row.",
+            "manual": "The schedule was manually paused.",
+            "system_error": "A system error occurred during episode generation.",
+        }
+        reason_message = reason_messages.get(pause_reason, f"Pause reason: {pause_reason}")
+
+        # Determine action based on pause reason
+        if pause_reason == "quota_exceeded":
+            action_html = """
+            <p style="font-size: 16px; margin-bottom: 20px;">
+                <strong>To resume your schedule:</strong>
+            </p>
+            <ul style="font-size: 14px; color: #666; padding-left: 20px;">
+                <li>Wait for your monthly quota to reset</li>
+                <li>Upgrade your plan for more minutes</li>
+                <li>Purchase a la carte minutes</li>
+            </ul>
+            <div style="text-align: center; margin: 30px 0;">
+                <a href="https://podforger.com/pricing"
+                   style="display: inline-block; background: #667eea; color: white; padding: 14px 30px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 16px;">
+                    Upgrade Plan
+                </a>
+            </div>
+            """
+        elif pause_reason == "max_retries":
+            action_html = f"""
+            <p style="font-size: 16px; margin-bottom: 20px;">
+                <strong>What happened:</strong> Your schedule failed {consecutive_failures} times consecutively, so we automatically paused it to prevent further issues.
+            </p>
+            <p style="font-size: 16px; margin-bottom: 20px;">
+                <strong>To resume your schedule:</strong>
+            </p>
+            <ul style="font-size: 14px; color: #666; padding-left: 20px;">
+                <li>Check your podcast settings and RSS feed configuration</li>
+                <li>Review the error logs in your dashboard</li>
+                <li>Once the issue is resolved, manually resume the schedule</li>
+            </ul>
+            <div style="text-align: center; margin: 30px 0;">
+                <a href="https://podforger.com/dashboard/schedules"
+                   style="display: inline-block; background: #667eea; color: white; padding: 14px 30px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 16px;">
+                    View Schedules
+                </a>
+            </div>
+            """
+        else:
+            action_html = """
+            <p style="font-size: 16px; margin-bottom: 20px;">
+                <strong>To resume your schedule:</strong> Visit your dashboard and manually resume the schedule when ready.
+            </p>
+            <div style="text-align: center; margin: 30px 0;">
+                <a href="https://podforger.com/dashboard/schedules"
+                   style="display: inline-block; background: #667eea; color: white; padding: 14px 30px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 16px;">
+                    View Schedules
+                </a>
+            </div>
+            """
+
+        return f"""
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Schedule Paused</title>
+</head>
+<body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
+    <div style="background: #ff9f43; padding: 30px; text-align: center; border-radius: 8px 8px 0 0;">
+        <h1 style="color: white; margin: 0; font-size: 28px;">Schedule Paused</h1>
+    </div>
+
+    <div style="background: #f9f9f9; padding: 30px; border-radius: 0 0 8px 8px;">
+        <p style="font-size: 16px; margin-bottom: 20px;">
+            Hi {safe_name},
+        </p>
+
+        <p style="font-size: 16px; margin-bottom: 20px;">
+            Your episode generation schedule for <strong>{safe_title}</strong> has been paused.
+        </p>
+
+        <div style="background: white; border: 1px solid #ddd; padding: 20px; border-radius: 6px; margin: 20px 0;">
+            <p style="margin: 0 0 10px 0; font-size: 14px; color: #666;">
+                <strong>Podcast:</strong> {safe_title}
+            </p>
+            <p style="margin: 0 0 10px 0; font-size: 14px; color: #666;">
+                <strong>Schedule:</strong> {safe_description}
+            </p>
+            <p style="margin: 0; font-size: 14px; color: #666;">
+                <strong>Reason:</strong> {reason_message}
+            </p>
+        </div>
+
+        {action_html}
+
+        <hr style="border: none; border-top: 1px solid #ddd; margin: 30px 0;">
+
+        <p style="font-size: 12px; color: #999;">
+            If you need help, please contact our support team.
+        </p>
+    </div>
+
+    <div style="text-align: center; margin-top: 20px; font-size: 12px; color: #999;">
+        <p>© 2025 PodForger. All rights reserved.</p>
+        <p>
+            <a href="https://podforger.com" style="color: #667eea; text-decoration: none;">Visit our website</a> |
+            <a href="https://podforger.com/support" style="color: #667eea; text-decoration: none;">Support</a>
         </p>
     </div>
 </body>

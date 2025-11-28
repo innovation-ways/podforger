@@ -308,3 +308,146 @@ async def get_monthly_stats(
     service = UserPodcastService(session)
     stats = await service.get_monthly_stats(user_id=current_user.user_id)
     return MonthlyStatsResponse.model_validate(stats)
+
+
+# ============================================================================
+# Centralized Schedule Endpoint (DD-F060)
+# ============================================================================
+
+from pydantic import BaseModel, Field
+from datetime import datetime
+from typing import Optional
+
+
+class UserScheduleWithPodcast(BaseModel):
+    """Schedule with associated podcast info for centralized dashboard (DD-F060)."""
+
+    # Schedule fields
+    schedule_id: int = Field(..., description="Schedule ID")
+    task_type: str = Field(..., description="Task type")
+    cron_expression: str = Field(..., description="Cron expression")
+    description: Optional[str] = Field(None, description="Schedule description")
+    is_active: bool = Field(..., description="Whether schedule is active")
+    next_run: Optional[datetime] = Field(None, description="Next scheduled run")
+    last_run: Optional[datetime] = Field(None, description="Last run time")
+    run_count: int = Field(0, description="Total run count")
+    created_at: Optional[datetime] = Field(None, description="Schedule creation time")
+
+    # DD-F060 enhanced fields
+    pause_reason: Optional[str] = Field(None, description="Pause reason if paused")
+    last_error_message: Optional[str] = Field(None, description="Last error message")
+    consecutive_failures: int = Field(0, description="Consecutive failure count")
+    user_timezone: Optional[str] = Field(None, description="User timezone")
+
+    # Associated podcast info
+    podcast_id: int = Field(..., description="Podcast ID")
+    podcast_title: str = Field(..., description="Podcast title")
+    podcast_cover_url: Optional[str] = Field(None, description="Podcast cover image URL")
+
+    model_config = {"from_attributes": True}
+
+
+class UserSchedulesListResponse(BaseModel):
+    """Response for user schedules list (DD-F060)."""
+
+    schedules: list[UserScheduleWithPodcast] = Field(..., description="List of schedules")
+    total: int = Field(..., description="Total count of schedules")
+
+
+@dashboard_router.get(
+    "/schedules",
+    response_model=UserSchedulesListResponse,
+    summary="Get all user schedules (DD-F060)",
+    description="""
+    Get all schedules across all user's podcasts in a single API call.
+
+    This eliminates N+1 query pattern where frontend would need to:
+    1. Fetch all podcasts
+    2. For each podcast, fetch schedules
+
+    Instead, this returns all schedules with their associated podcast info
+    in one efficient query.
+    """,
+)
+async def get_user_schedules(
+    session: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> UserSchedulesListResponse:
+    """Get all schedules for user's podcasts in a single query."""
+    from sqlalchemy import select
+    from sqlalchemy.orm import joinedload
+    from app.models.scheduled_task import ScheduledTask
+    from app.models.podcast import Podcast
+    from app.models.user_podcast import UserPodcast
+
+    try:
+        # Get all podcast IDs owned by user
+        podcast_ids_result = await session.execute(
+            select(UserPodcast.podcast_id).where(
+                UserPodcast.user_id == current_user.user_id
+            )
+        )
+        podcast_ids = [row[0] for row in podcast_ids_result.fetchall()]
+
+        if not podcast_ids:
+            return UserSchedulesListResponse(schedules=[], total=0)
+
+        # Fetch all schedules for user's podcasts with podcast info
+        schedules_result = await session.execute(
+            select(ScheduledTask, Podcast.title, Podcast.cover_image_url)
+            .join(
+                Podcast,
+                ScheduledTask.payload_template["podcast_id"].astext.cast(type_=Podcast.podcast_id.type) == Podcast.podcast_id
+            )
+            .where(
+                ScheduledTask.payload_template["podcast_id"].astext.cast(type_=Podcast.podcast_id.type).in_(podcast_ids)
+            )
+            .order_by(ScheduledTask.created_date.desc())
+        )
+
+        schedules = []
+        for row in schedules_result.fetchall():
+            schedule = row[0]
+            podcast_title = row[1]
+            podcast_cover_url = row[2]
+
+            # Get podcast_id from payload_template
+            podcast_id = schedule.payload_template.get("podcast_id")
+
+            schedules.append(UserScheduleWithPodcast(
+                schedule_id=schedule.schedule_id,
+                task_type=schedule.task_type,
+                cron_expression=schedule.cron_expression,
+                description=schedule.description,
+                is_active=schedule.is_active,
+                next_run=schedule.next_run,
+                last_run=schedule.last_run,
+                run_count=schedule.run_count,
+                created_at=schedule.created_date,
+                pause_reason=schedule.pause_reason,
+                last_error_message=schedule.last_error_message,
+                consecutive_failures=schedule.consecutive_failures,
+                user_timezone=schedule.user_timezone,
+                podcast_id=podcast_id,
+                podcast_title=podcast_title,
+                podcast_cover_url=podcast_cover_url
+            ))
+
+        logger.info(
+            "user_schedules_fetched",
+            user_id=current_user.user_id,
+            schedule_count=len(schedules)
+        )
+
+        return UserSchedulesListResponse(schedules=schedules, total=len(schedules))
+
+    except Exception as e:
+        logger.error(
+            "get_user_schedules_error",
+            user_id=current_user.user_id,
+            error=str(e)
+        )
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to fetch user schedules"
+        ) from None
