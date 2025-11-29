@@ -25,7 +25,7 @@ from app.services.task_scheduler import TaskScheduler
 logger = structlog.get_logger()
 
 router = APIRouter(
-    prefix="/api/v1/podcasts/{podcast_id}/schedules",
+    prefix="/api/v1/podcasts",
     tags=["podcast-schedules"]
 )
 
@@ -141,7 +141,7 @@ async def verify_podcast_ownership(
 
 
 @router.post(
-    "/",
+    "/{podcast_id}/schedules",
     status_code=status.HTTP_201_CREATED,
     response_model=PodcastScheduleResponse,
     summary="Create podcast episode schedule",
@@ -235,7 +235,7 @@ async def create_podcast_schedule(
 
 
 @router.get(
-    "/",
+    "/{podcast_id}/schedules",
     response_model=list[PodcastScheduleResponse],
     summary="List podcast schedules",
     description="Get all episode schedules for podcast (active and inactive)."
@@ -290,7 +290,7 @@ async def list_podcast_schedules(
 
 
 @router.get(
-    "/{schedule_id}",
+    "/{podcast_id}/schedules/{schedule_id}",
     response_model=PodcastScheduleResponse,
     summary="Get podcast schedule details",
     description="Get specific schedule details with ownership verification."
@@ -328,7 +328,7 @@ async def get_podcast_schedule(
 
 
 @router.patch(
-    "/{schedule_id}",
+    "/{podcast_id}/schedules/{schedule_id}",
     response_model=PodcastScheduleResponse,
     summary="Update podcast schedule",
     description="Update cron expression or description for existing schedule."
@@ -394,7 +394,7 @@ async def update_podcast_schedule(
 
 
 @router.delete(
-    "/{schedule_id}",
+    "/{podcast_id}/schedules/{schedule_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Delete podcast schedule",
     description="Delete schedule permanently."
@@ -425,7 +425,7 @@ async def delete_podcast_schedule(
 
 
 @router.post(
-    "/{schedule_id}/activate",
+    "/{podcast_id}/schedules/{schedule_id}/activate",
     response_model=PodcastScheduleResponse,
     summary="Activate schedule",
     description="Resume execution of paused schedule."
@@ -476,7 +476,7 @@ async def activate_podcast_schedule(
 
 
 @router.post(
-    "/{schedule_id}/resume",
+    "/{podcast_id}/schedules/{schedule_id}/resume",
     response_model=PodcastScheduleResponse,
     summary="Resume paused schedule (DD-F060)",
     description="""
@@ -537,7 +537,7 @@ async def resume_podcast_schedule(
 
 
 @router.post(
-    "/{schedule_id}/trigger",
+    "/{podcast_id}/schedules/{schedule_id}/trigger",
     response_model=dict,
     summary="Trigger schedule immediately",
     description="""
@@ -628,7 +628,7 @@ async def trigger_podcast_schedule(
 
 
 @router.post(
-    "/{schedule_id}/deactivate",
+    "/{podcast_id}/schedules/{schedule_id}/deactivate",
     response_model=PodcastScheduleResponse,
     summary="Deactivate schedule",
     description="Pause schedule execution without deleting."

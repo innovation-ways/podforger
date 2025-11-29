@@ -25,6 +25,13 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" suppressHydrationWarning>
+      <head>
+        {/* Load fonts via link tags to avoid @import conflicts with MUI/emotion in React-Admin */}
+        <link
+          href="https://api.fontshare.com/v2/css?f[]=clash-display@400,500,600,700&f[]=satoshi@300,400,500,700&display=swap"
+          rel="stylesheet"
+        />
+      </head>
       <body className="antialiased">
         {/* Skip to main content link for keyboard navigation accessibility */}
         <a

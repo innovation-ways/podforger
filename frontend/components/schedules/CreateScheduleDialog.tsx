@@ -173,11 +173,12 @@ export function CreateScheduleDialog({ trigger, onSuccess }: CreateScheduleDialo
 
     setIsCreating(true);
     try {
+      // Backend expects snake_case field names (fixed 2025-11-29)
       await podcastSchedules.create(selectedPodcast.podcastId, {
-        cronExpression: cronExpression.trim(),
+        cron_expression: cronExpression.trim(),
         description: description.trim() || undefined,
-        isActive,
-      });
+        is_active: isActive,
+      } as unknown as Parameters<typeof podcastSchedules.create>[1]);
 
       // Invalidate queries to refresh data
       queryClient.invalidateQueries({ queryKey: ['all-user-schedules'] });

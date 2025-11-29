@@ -36,6 +36,37 @@ from app.schemas.admin.podcast_admin import (
 from app.schemas.podcast import PodcastResponse
 from app.services.episode_scheduling_service import EpisodeSchedulingService
 
+
+def derive_frequency_from_cron(cron_expression: str) -> str:
+    """
+    Derive a human-readable frequency from a cron expression.
+
+    Args:
+        cron_expression: A cron expression string (e.g., "0 9 * * *")
+
+    Returns:
+        "Daily", "Weekly", "Monthly", or the cron expression itself
+    """
+    parts = cron_expression.split()
+    if len(parts) != 5:
+        return cron_expression
+
+    minute, hour, day_of_month, month, day_of_week = parts
+
+    # Daily: runs every day (day_of_month=*, day_of_week=*)
+    if day_of_month == "*" and day_of_week == "*":
+        return "Daily"
+
+    # Weekly: runs on specific day(s) of week
+    if day_of_month == "*" and day_of_week != "*":
+        return "Weekly"
+
+    # Monthly: runs on specific day of month
+    if day_of_month != "*" and day_of_week == "*":
+        return "Monthly"
+
+    return cron_expression
+
 logger = structlog.get_logger()
 
 router = APIRouter(
@@ -70,7 +101,7 @@ async def list_podcasts(
 
     Returns:
         {
-            "items": [...],  # List of PodcastResponse objects
+            "items": [...],  # List of PodcastResponse objects with user info
             "total": int     # Total number of podcasts
         }
     """
@@ -82,6 +113,19 @@ async def list_podcasts(
         sort_order=sort_order,
     )
 
+    # Map frontend field names to backend column names
+    field_mapping = {
+        "podcastId": "podcast_id",
+        "userId": "user_id",
+        "createdDate": "created_date",
+        "languageCode": "language_code",
+        "targetDurationMinutes": "target_duration_minutes",
+        "isActive": "is_active",
+    }
+
+    # Convert camelCase to snake_case if needed
+    actual_sort_field = field_mapping.get(sort_field, sort_field)
+
     query = select(Podcast).options(selectinload(Podcast.content_areas))
 
     # Get total count
@@ -90,7 +134,7 @@ async def list_podcasts(
     total = total_result.scalar() or 0
 
     # Apply sorting
-    sort_column = getattr(Podcast, sort_field, Podcast.created_date)
+    sort_column = getattr(Podcast, actual_sort_field, Podcast.created_date)
     if sort_order.upper() == "DESC":
         query = query.order_by(sort_column.desc())
     else:
@@ -103,8 +147,64 @@ async def list_podcasts(
     result = await session.execute(query)
     podcasts = result.scalars().all()
 
+    # Collect all podcast IDs and user IDs for batch queries
+    podcast_ids = [p.podcast_id for p in podcasts]
+    user_ids = list(set(p.user_id for p in podcasts))
+
+    # Batch fetch users
+    users_result = await session.execute(
+        select(User).where(User.id.in_(user_ids))
+    )
+    users_by_id = {u.id: u for u in users_result.scalars().all()}
+
+    # Batch fetch schedules for all podcasts
+    schedules_result = await session.execute(
+        select(ScheduledTask).where(
+            ScheduledTask.task_type == "episode_generation",
+            ScheduledTask.payload_template["podcast_id"].astext.in_(
+                [str(pid) for pid in podcast_ids]
+            ),
+        )
+    )
+    schedules = schedules_result.scalars().all()
+
+    # Group schedules by podcast_id
+    schedules_by_podcast: dict[int, list[ScheduledTask]] = {}
+    for schedule in schedules:
+        pid = int(schedule.payload_template.get("podcast_id", 0))
+        if pid not in schedules_by_podcast:
+            schedules_by_podcast[pid] = []
+        schedules_by_podcast[pid].append(schedule)
+
+    # Build response with user info and schedule frequency
+    items = []
+    for podcast in podcasts:
+        # Get user info
+        user = users_by_id.get(podcast.user_id)
+        user_email = user.email if user else None
+
+        # Determine schedule frequency
+        podcast_schedules = schedules_by_podcast.get(podcast.podcast_id, [])
+        active_schedules = [s for s in podcast_schedules if s.is_active]
+
+        if not active_schedules:
+            schedule_frequency = "N/A"
+        elif len(active_schedules) > 1:
+            schedule_frequency = "Multiple"
+        else:
+            schedule_frequency = derive_frequency_from_cron(
+                active_schedules[0].cron_expression
+            )
+
+        # Build response item
+        podcast_data = PodcastResponse.model_validate(podcast).model_dump(by_alias=True)
+        podcast_data["userId"] = podcast.user_id
+        podcast_data["userEmail"] = user_email
+        podcast_data["scheduleFrequency"] = schedule_frequency
+        items.append(podcast_data)
+
     return {
-        "items": [PodcastResponse.model_validate(podcast).model_dump(by_alias=True) for podcast in podcasts],
+        "items": items,
         "total": total,
     }
 

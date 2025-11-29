@@ -1,8 +1,10 @@
 /**
  * Admin Layout
  *
- * Separate layout for admin panel with proper font loading
- * to avoid CSS @import order issues with MUI/emotion.
+ * Separate layout for admin panel with proper font loading.
+ * Note: A browser console warning about "@import rules" may appear when using
+ * React-Admin with Next.js Turbopack + Tailwind CSS. This is a known limitation
+ * and does not affect functionality.
  */
 
 import type { Metadata } from 'next';
@@ -19,7 +21,7 @@ export default function AdminLayout({
 }) {
   return (
     <>
-      {/* Load admin-specific fonts via link tags to avoid @import issues */}
+      {/* Load admin-specific fonts via link tags */}
       <link
         href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
         rel="stylesheet"

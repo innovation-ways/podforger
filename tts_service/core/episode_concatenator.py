@@ -78,8 +78,10 @@ class EpisodeConcatenator:
             logger.info("episode_concatenated", output_path=output_path, duration=duration)
             return output_path, duration
 
-        # Build FFmpeg crossfade filter
-        filter_complex = self._build_crossfade_filter(sorted_segments)
+        # Build FFmpeg filter chain: crossfade → compressor → loudnorm
+        # Compressor balances volume differences between speakers
+        # Applied to final audio so it sees all speakers together
+        filter_complex = self._build_filter_chain(sorted_segments, normalize)
 
         # Build FFmpeg command
         cmd = ["ffmpeg"]
@@ -88,12 +90,8 @@ class EpisodeConcatenator:
         for segment in sorted_segments:
             cmd.extend(["-i", segment["audio_file_path"]])
 
-        # Add filter complex
-        cmd.extend(["-filter_complex", filter_complex])
-
-        # Apply final normalization if requested
-        if normalize:
-            cmd.extend(["-af", "loudnorm=I=-16.0:TP=-1.5:LRA=11.0"])
+        # Add filter complex with mapping
+        cmd.extend(["-filter_complex", filter_complex, "-map", "[final]"])
 
         # Output settings
         cmd.extend(["-ar", "44100", "-y", output_path])
@@ -121,9 +119,83 @@ class EpisodeConcatenator:
 
         return output_path, duration
 
+    def _build_filter_chain(
+        self, segments: list[dict[str, Any]], normalize: bool
+    ) -> str:
+        """
+        Build complete FFmpeg filter chain: crossfade → compressor → loudnorm.
+
+        The compressor is applied BEFORE loudnorm to level out speaker volume
+        differences first. This matches the approach from test_normalize.py
+        where 05_compressor.wav produced the best balanced audio.
+
+        Args:
+            segments: List of segments with crossfade_duration_ms
+            normalize: Whether to apply loudnorm at the end
+
+        Returns:
+            FFmpeg filter_complex string with [final] output label
+        """
+        filter_parts = []
+
+        # Step 1: Build crossfade chain
+        crossfade_section = self._build_crossfade_section(segments)
+        filter_parts.append(crossfade_section)
+        current_label = "crossfaded"
+
+        # Step 2: Apply compressor to balance speaker volumes
+        # Same settings as 05_compressor.wav from test_normalize.py
+        compressor = "acompressor=threshold=-20dB:ratio=8:attack=5:release=50:makeup=6dB"
+        filter_parts.append(f"[{current_label}]{compressor}[compressed]")
+        current_label = "compressed"
+
+        # Step 3: Apply loudnorm if requested
+        if normalize:
+            loudnorm = "loudnorm=I=-16.0:TP=-1.5:LRA=11.0"
+            filter_parts.append(f"[{current_label}]{loudnorm}[normalized]")
+            current_label = "normalized"
+
+        # Step 4: Final output label
+        filter_parts.append(f"[{current_label}]acopy[final]")
+
+        return ";".join(filter_parts)
+
+    def _build_crossfade_section(self, segments: list[dict[str, Any]]) -> str:
+        """
+        Build the crossfade portion of the filter chain.
+
+        Args:
+            segments: List of segments with crossfade_duration_ms
+
+        Returns:
+            FFmpeg crossfade filter string ending with [crossfaded] label
+        """
+        if len(segments) < 2:
+            return "[0:a]anull[crossfaded]"
+
+        filter_parts = []
+        current_label = "0:a"
+
+        for i in range(len(segments) - 1):
+            next_input = f"{i+1}:a"
+            crossfade_duration = segments[i].get("crossfade_duration_ms", 500) / 1000.0
+            output_label = f"a{i}{i+1}" if i < len(segments) - 2 else "crossfaded"
+
+            filter_part = (
+                f"[{current_label}][{next_input}]"
+                f"acrossfade=d={crossfade_duration}:c1=tri:c2=tri"
+                f"[{output_label}]"
+            )
+            filter_parts.append(filter_part)
+            current_label = output_label
+
+        return ";".join(filter_parts)
+
     def _build_crossfade_filter(self, segments: list[dict[str, Any]]) -> str:
         """
         Build FFmpeg crossfade filter complex string.
+
+        DEPRECATED: Use _build_filter_chain instead for proper compression.
 
         Args:
             segments: List of segments with crossfade_duration_ms

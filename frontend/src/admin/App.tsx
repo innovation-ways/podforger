@@ -9,17 +9,27 @@
 import { useEffect, useState } from 'react';
 import { Admin, Resource } from 'react-admin';
 import { useTheme } from 'next-themes';
+import { CacheProvider } from '@emotion/react';
+import createCache from '@emotion/cache';
 import { dataProvider } from './dataProvider';
 import { authProvider } from './authProvider';
 import { lightTheme, darkTheme } from './theme';
 import { CustomLoginPage, CustomLayout } from './components';
+
+// Create emotion cache with prepend:true to minimize CSS ordering conflicts with Tailwind
+// Note: A browser warning about "@import rules" may appear - this is a known limitation
+// with Next.js Turbopack + MUI/emotion and does not affect functionality
+const emotionCache = createCache({
+  key: 'admin-mui',
+  prepend: true,
+});
 
 // Resource components
 import { RSSSourceList, RSSSourceCreate, RSSSourceEdit, RSSSourceShow } from './resources/rssSources';
 import { CasterList, CasterCreate, CasterEdit, CasterShow } from './resources/casters';
 import { LLMConfigList, LLMConfigCreate, LLMConfigEdit, LLMConfigShow } from './resources/llmConfigs';
 import { UserList, UserCreate, UserEdit, UserShow } from './resources/users';
-import { PodcastList, PodcastShow } from './resources/podcasts';
+import { PodcastList, PodcastShow, PodcastEdit } from './resources/podcasts';
 import { EpisodeList, EpisodeShow } from './resources/episodes';
 import { LaunchProcessList } from './resources/launchProcesses';
 import { AuditLogList, AuditLogShow, SecurityEventList } from './resources/auditSecurity';
@@ -96,17 +106,18 @@ export const AdminApp = () => {
   }
 
   return (
-    <Admin
-      dataProvider={dataProvider}
-      authProvider={authProvider}
-      theme={activeTheme === 'dark' ? darkTheme : lightTheme}
-      darkTheme={darkTheme}
-      lightTheme={lightTheme}
-      loginPage={CustomLoginPage}
-      layout={CustomLayout}
-      dashboard={AdminDashboard}
-      requireAuth
-    >
+    <CacheProvider value={emotionCache}>
+      <Admin
+        dataProvider={dataProvider}
+        authProvider={authProvider}
+        theme={activeTheme === 'dark' ? darkTheme : lightTheme}
+        darkTheme={darkTheme}
+        lightTheme={lightTheme}
+        loginPage={CustomLoginPage}
+        layout={CustomLayout}
+        dashboard={AdminDashboard}
+        requireAuth
+      >
       <Resource
         name="rss-sources"
         list={RSSSourceList}
@@ -147,6 +158,7 @@ export const AdminApp = () => {
         name="podcasts"
         list={PodcastList}
         show={PodcastShow}
+        edit={PodcastEdit}
         icon={PodcastIcon}
         options={{ label: 'Podcasts' }}
       />
@@ -197,6 +209,7 @@ export const AdminApp = () => {
         icon={CategoryIcon}
         options={{ label: 'Content Areas' }}
       />
-    </Admin>
+      </Admin>
+    </CacheProvider>
   );
 };

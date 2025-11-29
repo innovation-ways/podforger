@@ -58,14 +58,14 @@ export const EPISODE_ENDPOINTS = {
 } as const;
 
 export const TOPIC_ENDPOINTS = {
-  CREATE: (podcastId: number) => `/api/v1/podcasts/${podcastId}/topics`,
-  LIST: (podcastId: number) => `/api/v1/podcasts/${podcastId}/topics`,
+  CREATE: (podcastId: number) => `/podcasts/${podcastId}/topics`,
+  LIST: (podcastId: number) => `/podcasts/${podcastId}/topics`,
   DETAIL: (podcastId: number, topicId: number) =>
-    `/api/v1/podcasts/${podcastId}/topics/${topicId}`,
+    `/podcasts/${podcastId}/topics/${topicId}`,
   UPDATE: (podcastId: number, topicId: number) =>
-    `/api/v1/podcasts/${podcastId}/topics/${topicId}`,
+    `/podcasts/${podcastId}/topics/${topicId}`,
   DELETE: (podcastId: number, topicId: number) =>
-    `/api/v1/podcasts/${podcastId}/topics/${topicId}`,
+    `/podcasts/${podcastId}/topics/${topicId}`,
 } as const;
 
 /**
@@ -79,22 +79,22 @@ export const ARTICLE_ENDPOINTS = {
  * Podcast Schedule API endpoints (User-level)
  */
 export const PODCAST_SCHEDULE_ENDPOINTS = {
-  LIST: (podcastId: number) => `/api/v1/podcasts/${podcastId}/schedules`,
-  CREATE: (podcastId: number) => `/api/v1/podcasts/${podcastId}/schedules`,
+  LIST: (podcastId: number) => `/podcasts/${podcastId}/schedules`,
+  CREATE: (podcastId: number) => `/podcasts/${podcastId}/schedules`,
   DETAIL: (podcastId: number, scheduleId: number) =>
-    `/api/v1/podcasts/${podcastId}/schedules/${scheduleId}`,
+    `/podcasts/${podcastId}/schedules/${scheduleId}`,
   UPDATE: (podcastId: number, scheduleId: number) =>
-    `/api/v1/podcasts/${podcastId}/schedules/${scheduleId}`,
+    `/podcasts/${podcastId}/schedules/${scheduleId}`,
   DELETE: (podcastId: number, scheduleId: number) =>
-    `/api/v1/podcasts/${podcastId}/schedules/${scheduleId}`,
+    `/podcasts/${podcastId}/schedules/${scheduleId}`,
   ACTIVATE: (podcastId: number, scheduleId: number) =>
-    `/api/v1/podcasts/${podcastId}/schedules/${scheduleId}/activate`,
+    `/podcasts/${podcastId}/schedules/${scheduleId}/activate`,
   DEACTIVATE: (podcastId: number, scheduleId: number) =>
-    `/api/v1/podcasts/${podcastId}/schedules/${scheduleId}/deactivate`,
+    `/podcasts/${podcastId}/schedules/${scheduleId}/deactivate`,
   TRIGGER: (podcastId: number, scheduleId: number) =>
-    `/api/v1/podcasts/${podcastId}/schedules/${scheduleId}/trigger`,
+    `/podcasts/${podcastId}/schedules/${scheduleId}/trigger`,
   RESUME: (podcastId: number, scheduleId: number) =>
-    `/api/v1/podcasts/${podcastId}/schedules/${scheduleId}/resume`,
+    `/podcasts/${podcastId}/schedules/${scheduleId}/resume`,
 } as const;
 
 /**
@@ -110,30 +110,30 @@ export const USER_SCHEDULE_ENDPOINTS = {
  * Admin Schedule API endpoints (System-level)
  */
 export const ADMIN_SCHEDULE_ENDPOINTS = {
-  LIST: '/api/v1/admin/schedules',
-  CREATE: '/api/v1/admin/schedules',
-  DETAIL: (scheduleId: number) => `/api/v1/admin/schedules/${scheduleId}`,
-  UPDATE: (scheduleId: number) => `/api/v1/admin/schedules/${scheduleId}`,
-  DELETE: (scheduleId: number) => `/api/v1/admin/schedules/${scheduleId}`,
-  ACTIVATE: (scheduleId: number) => `/api/v1/admin/schedules/${scheduleId}/activate`,
-  DEACTIVATE: (scheduleId: number) => `/api/v1/admin/schedules/${scheduleId}/deactivate`,
+  LIST: '/admin/schedules',
+  CREATE: '/admin/schedules',
+  DETAIL: (scheduleId: number) => `/admin/schedules/${scheduleId}`,
+  UPDATE: (scheduleId: number) => `/admin/schedules/${scheduleId}`,
+  DELETE: (scheduleId: number) => `/admin/schedules/${scheduleId}`,
+  ACTIVATE: (scheduleId: number) => `/admin/schedules/${scheduleId}/activate`,
+  DEACTIVATE: (scheduleId: number) => `/admin/schedules/${scheduleId}/deactivate`,
 } as const;
 
 /**
  * Schedule Run History API endpoints (DD-F060)
  */
 export const SCHEDULE_HISTORY_ENDPOINTS = {
-  LIST: (scheduleId: number) => `/api/v1/schedules/${scheduleId}/history`,
-  STATS: (scheduleId: number) => `/api/v1/schedules/${scheduleId}/history/stats`,
+  LIST: (scheduleId: number) => `/schedules/${scheduleId}/history`,
+  STATS: (scheduleId: number) => `/schedules/${scheduleId}/history/stats`,
 } as const;
 
 /**
  * User Notification API endpoints (DD-F060)
  */
 export const NOTIFICATION_ENDPOINTS = {
-  LIST: '/api/v1/notifications',
-  UNREAD_COUNT: '/api/v1/notifications/unread-count',
-  MARK_READ: (id: number) => `/api/v1/notifications/${id}/read`,
-  MARK_ALL_READ: '/api/v1/notifications/read-all',
-  DELETE: (id: number) => `/api/v1/notifications/${id}`,
+  LIST: '/notifications',
+  UNREAD_COUNT: '/notifications/unread-count',
+  MARK_READ: (id: number) => `/notifications/${id}/read`,
+  MARK_ALL_READ: '/notifications/read-all',
+  DELETE: (id: number) => `/notifications/${id}`,
 } as const;

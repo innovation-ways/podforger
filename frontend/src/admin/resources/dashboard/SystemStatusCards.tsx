@@ -8,11 +8,13 @@
  * - Episode Status
  *
  * Modern design with subtle gradients and clean typography.
+ * Cards are clickable and navigate to their respective pages.
  */
 
 import React from 'react';
-import { Box, Typography, CircularProgress, alpha, useTheme } from '@mui/material';
+import { Box, Typography, CircularProgress, alpha, useTheme, ButtonBase } from '@mui/material';
 import { Podcasts, People, Queue, VideoLibrary, TrendingUp, TrendingDown } from '@mui/icons-material';
+import { useNavigate } from 'react-router-dom';
 import { DashboardStats } from './types';
 import { tokens } from '../../theme';
 
@@ -29,6 +31,7 @@ interface StatCardProps {
   accentColor: string;
   trend?: 'up' | 'down' | 'neutral';
   trendValue?: string;
+  linkTo?: string;
 }
 
 const StatCard: React.FC<StatCardProps> = ({
@@ -39,26 +42,44 @@ const StatCard: React.FC<StatCardProps> = ({
   accentColor,
   trend,
   trendValue,
+  linkTo,
 }) => {
   const muiTheme = useTheme();
   const isDark = muiTheme.palette.mode === 'dark';
+  const navigate = useNavigate();
+
+  const handleClick = () => {
+    if (linkTo) {
+      navigate(linkTo);
+    }
+  };
 
   return (
-    <Box
+    <ButtonBase
+      onClick={handleClick}
       sx={{
-        backgroundColor: isDark ? tokens.slate[900] : '#ffffff',
-        border: `1px solid ${isDark ? tokens.slate[800] : tokens.slate[200]}`,
-        borderRadius: 3,
-        p: 3,
-        position: 'relative',
-        overflow: 'hidden',
-        transition: 'all 0.2s ease',
-        '&:hover': {
-          borderColor: isDark ? tokens.slate[700] : tokens.slate[300],
-          transform: 'translateY(-2px)',
-        },
+        display: 'block',
+        width: '100%',
+        textAlign: 'left',
+        cursor: linkTo ? 'pointer' : 'default',
       }}
     >
+      <Box
+        sx={{
+          backgroundColor: isDark ? tokens.slate[900] : '#ffffff',
+          border: `1px solid ${isDark ? tokens.slate[800] : tokens.slate[200]}`,
+          borderRadius: 3,
+          p: 3,
+          position: 'relative',
+          overflow: 'hidden',
+          transition: 'all 0.2s ease',
+          '&:hover': {
+            borderColor: isDark ? tokens.slate[700] : tokens.slate[300],
+            transform: 'translateY(-2px)',
+            boxShadow: linkTo ? `0 4px 12px ${alpha(accentColor, 0.15)}` : 'none',
+          },
+        }}
+      >
       {/* Accent gradient overlay */}
       <Box
         sx={{
@@ -173,7 +194,8 @@ const StatCard: React.FC<StatCardProps> = ({
           {subtitle}
         </Typography>
       )}
-    </Box>
+      </Box>
+    </ButtonBase>
   );
 };
 
@@ -238,6 +260,7 @@ const SystemStatusCards: React.FC<SystemStatusCardsProps> = ({ stats, loading })
       icon: <Podcasts sx={{ fontSize: 24 }} />,
       accentColor: tokens.emerald[500],
       subtitle: 'Currently publishing',
+      linkTo: '/podcasts',
     },
     {
       title: 'Total Users',
@@ -245,6 +268,7 @@ const SystemStatusCards: React.FC<SystemStatusCardsProps> = ({ stats, loading })
       subtitle: `${stats.activeUsers} active this week`,
       icon: <People sx={{ fontSize: 24 }} />,
       accentColor: tokens.sky[500],
+      linkTo: '/users',
     },
     {
       title: 'Task Queue',
@@ -252,6 +276,7 @@ const SystemStatusCards: React.FC<SystemStatusCardsProps> = ({ stats, loading })
       subtitle: `${stats.taskQueueStats.pending} pending • ${stats.taskQueueStats.running} running`,
       icon: <Queue sx={{ fontSize: 24 }} />,
       accentColor: tokens.amber[500],
+      linkTo: '/task-queue',
     },
     {
       title: 'Episodes',
@@ -261,6 +286,7 @@ const SystemStatusCards: React.FC<SystemStatusCardsProps> = ({ stats, loading })
       accentColor: tokens.emerald[500],
       trend: stats.episodeStats.failed > 0 ? 'down' : 'up',
       trendValue: stats.episodeStats.failed > 0 ? `${stats.episodeStats.failed} errors` : 'Healthy',
+      linkTo: '/episodes',
     },
   ];
 
