@@ -6,6 +6,7 @@ Provides validation and serialization for caster CRUD operations.
 
 from typing import Optional
 from pydantic import BaseModel, Field, ConfigDict
+from pydantic.alias_generators import to_camel
 
 
 class CasterBase(BaseModel):
@@ -23,11 +24,17 @@ class CasterBase(BaseModel):
     language_code: str = Field(default="en", min_length=2, max_length=10, description="Language code")
     is_active: bool = Field(default=True, description="Active status")
 
+    model_config = ConfigDict(
+        populate_by_name=True,
+        alias_generator=to_camel
+    )
+
 
 class CasterCreateRequest(CasterBase):
     """Schema for creating a new caster."""
 
-    podcast_id: int = Field(..., description="Podcast ID this caster belongs to")
+    # podcast_id is optional for admin-created casters (can be standalone)
+    podcast_id: Optional[int] = Field(None, description="Podcast ID this caster belongs to")
 
 
 class CasterUpdateRequest(BaseModel):
@@ -36,6 +43,7 @@ class CasterUpdateRequest(BaseModel):
 
     All fields are optional to support partial updates.
     Only provided fields will be updated.
+    Accepts both camelCase and snake_case field names.
     """
 
     caster_name: Optional[str] = Field(None, min_length=1, max_length=200)
@@ -52,12 +60,12 @@ class CasterUpdateRequest(BaseModel):
     podcast_id: Optional[int] = None
 
     model_config = ConfigDict(
-        # Exclude None values when serializing
-        # This ensures we only update fields that were explicitly provided
+        populate_by_name=True,
+        alias_generator=to_camel,
         json_schema_extra={
             "example": {
-                "is_active": False,
-                "voice_pitch": 85
+                "isActive": False,
+                "voicePitch": 85
             }
         }
     )

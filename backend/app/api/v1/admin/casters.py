@@ -27,20 +27,54 @@ router = APIRouter(
 )
 
 
+def camel_to_snake(name: str) -> str:
+    """Convert camelCase to snake_case."""
+    import re
+    name = re.sub('(.)([A-Z][a-z]+)', r'\1_\2', name)
+    return re.sub('([a-z0-9])([A-Z])', r'\1_\2', name).lower()
+
+
 @router.get("", response_model=dict)
 @router.get("/", response_model=dict)
 async def list_casters(
     page: int = Query(1, ge=1),
     limit: int = Query(10, ge=1, le=100),
-    sort_field: str = Query("caster_name"),
-    sort_order: str = Query("ASC"),
+    # Accept both camelCase and snake_case for sorting
+    sortField: Optional[str] = Query(None, alias="sortField"),
+    sort_field: Optional[str] = Query(None),
+    sortOrder: Optional[str] = Query(None, alias="sortOrder"),
+    sort_order: Optional[str] = Query(None),
     q: Optional[str] = Query(None, description="Search query"),
     role: Optional[str] = Query(None),
+    # Accept both camelCase and snake_case for filters
+    isActive: Optional[str] = Query(None, alias="isActive"),
     is_active: Optional[bool] = Query(None),
+    voiceFilename: Optional[str] = Query(None, alias="voiceFilename"),
+    voice_filename: Optional[str] = Query(None),
+    languageCode: Optional[str] = Query(None, alias="languageCode"),
+    language_code: Optional[str] = Query(None),
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
 ):
     """List casters with pagination, sorting, and filtering."""
+
+    # Normalize sort parameters (prefer camelCase from react-admin)
+    actual_sort_field = sortField or sort_field or "caster_name"
+    actual_sort_order = sortOrder or sort_order or "ASC"
+
+    # Convert camelCase to snake_case for database field lookup
+    actual_sort_field = camel_to_snake(actual_sort_field)
+
+    # Normalize is_active filter (handle string "true"/"false" from react-admin)
+    actual_is_active = None
+    if isActive is not None:
+        actual_is_active = isActive.lower() == "true"
+    elif is_active is not None:
+        actual_is_active = is_active
+
+    # Normalize other filters
+    actual_voice_filename = voiceFilename or voice_filename
+    actual_language_code = languageCode or language_code
 
     # Base query
     query = select(Caster)
@@ -50,7 +84,8 @@ async def list_casters(
         query = query.where(
             or_(
                 Caster.caster_name.ilike(f"%{q}%"),
-                Caster.voice_filename.ilike(f"%{q}%")
+                Caster.voice_filename.ilike(f"%{q}%"),
+                Caster.caster_bio.ilike(f"%{q}%")
             )
         )
 
@@ -59,8 +94,16 @@ async def list_casters(
         query = query.where(Caster.role == role)
 
     # Apply is_active filter
-    if is_active is not None:
-        query = query.where(Caster.is_active == is_active)
+    if actual_is_active is not None:
+        query = query.where(Caster.is_active == actual_is_active)
+
+    # Apply voice_filename filter
+    if actual_voice_filename:
+        query = query.where(Caster.voice_filename.ilike(f"%{actual_voice_filename}%"))
+
+    # Apply language_code filter
+    if actual_language_code:
+        query = query.where(Caster.language_code == actual_language_code)
 
     # Get total count
     count_query = select(func.count()).select_from(query.subquery())
@@ -68,8 +111,8 @@ async def list_casters(
     total = total_result.scalar() or 0
 
     # Apply sorting
-    sort_column = getattr(Caster, sort_field, Caster.caster_name)
-    if sort_order.upper() == "DESC":
+    sort_column = getattr(Caster, actual_sort_field, Caster.caster_name)
+    if actual_sort_order.upper() == "DESC":
         query = query.order_by(sort_column.desc())
     else:
         query = query.order_by(sort_column.asc())

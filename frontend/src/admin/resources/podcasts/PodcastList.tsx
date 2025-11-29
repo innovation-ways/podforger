@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   List,
   Datagrid,
@@ -19,6 +19,56 @@ import {
 } from 'react-admin';
 import { Box } from '@mui/material';
 import { PodcastBulkActions } from './components/PodcastBulkActions';
+
+/**
+ * Hook to fix horizontal overflow on parent containers
+ * This ensures the table scrolls within its container, not the entire page
+ */
+const useFixLayoutOverflow = () => {
+  useEffect(() => {
+    // Apply overflow fixes to parent containers
+    const layoutContent = document.querySelector('.RaLayout-content') as HTMLElement;
+    const mainContent = document.querySelector('.RaLayout-contentWithSidebar') as HTMLElement;
+    const listMain = document.querySelector('.RaList-main') as HTMLElement;
+    const paper = listMain?.querySelector('.MuiPaper-root') as HTMLElement;
+
+    if (layoutContent) {
+      layoutContent.style.maxWidth = '100%';
+      layoutContent.style.overflowX = 'hidden';
+    }
+    if (mainContent) {
+      mainContent.style.maxWidth = '100vw';
+      mainContent.style.overflowX = 'hidden';
+    }
+    // Constrain the list main container to enable table scrolling
+    if (listMain) {
+      listMain.style.maxWidth = '100%';
+      listMain.style.overflowX = 'auto';
+    }
+    if (paper) {
+      paper.style.maxWidth = '100%';
+    }
+
+    // Cleanup on unmount
+    return () => {
+      if (layoutContent) {
+        layoutContent.style.maxWidth = '';
+        layoutContent.style.overflowX = '';
+      }
+      if (mainContent) {
+        mainContent.style.maxWidth = '';
+        mainContent.style.overflowX = '';
+      }
+      if (listMain) {
+        listMain.style.maxWidth = '';
+        listMain.style.overflowX = '';
+      }
+      if (paper) {
+        paper.style.maxWidth = '';
+      }
+    };
+  }, []);
+};
 
 /**
  * Filters for podcast list - all fields are filterable
@@ -87,9 +137,46 @@ const PodcastListActions = () => (
 );
 
 /**
+ * Scrollable table wrapper component
+ */
+const ScrollableTableWrapper: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <Box
+    sx={{
+      width: '100%',
+      overflowX: 'auto',
+      overflowY: 'visible',
+      // Ensure table inside uses minimum width
+      '& table': {
+        minWidth: 1400,
+      },
+      '& .MuiTableCell-root': {
+        padding: '12px 16px',
+        whiteSpace: 'nowrap',
+      },
+      '& .MuiTableCell-head': {
+        fontWeight: 600,
+        backgroundColor: 'background.paper',
+      },
+      // Title column can wrap
+      '& .column-title .MuiTableCell-root, & td.column-title': {
+        whiteSpace: 'normal',
+        wordBreak: 'break-word',
+        minWidth: 200,
+        maxWidth: 300,
+      },
+    }}
+  >
+    {children}
+  </Box>
+);
+
+/**
  * Main podcast list component with enhanced table
  */
 export const PodcastList: React.FC = () => {
+  // Fix layout overflow to enable table scrolling
+  useFixLayoutOverflow();
+
   return (
     <List
       filters={PodcastFilters}
@@ -98,42 +185,10 @@ export const PodcastList: React.FC = () => {
       perPage={25}
       title="Podcasts"
     >
-      <Box
-        sx={{
-          width: '100%',
-          overflowX: 'auto',
-          '& .RaDatagrid-root': {
-            minWidth: '1200px',
-          },
-          '& .RaDatagrid-headerCell': {
-            fontWeight: 600,
-            backgroundColor: 'background.paper',
-            whiteSpace: 'nowrap',
-          },
-          '& .RaDatagrid-rowCell': {
-            whiteSpace: 'nowrap',
-          },
-          // Title column wider
-          '& .column-title': {
-            minWidth: '200px',
-            maxWidth: '300px',
-            whiteSpace: 'normal',
-            wordBreak: 'break-word',
-          },
-          // Email column
-          '& .column-userEmail': {
-            minWidth: '180px',
-          },
-        }}
-      >
+      <ScrollableTableWrapper>
         <Datagrid
           rowClick="show"
           bulkActionButtons={<PodcastBulkActions />}
-          sx={{
-            '& .MuiTableCell-root': {
-              padding: '12px 16px',
-            },
-          }}
         >
           <NumberField
             source="podcastId"
@@ -218,7 +273,7 @@ export const PodcastList: React.FC = () => {
             confirmContent="Are you sure you want to archive this podcast? Episodes will remain but no new episodes will be generated."
           />
         </Datagrid>
-      </Box>
+      </ScrollableTableWrapper>
     </List>
   );
 };

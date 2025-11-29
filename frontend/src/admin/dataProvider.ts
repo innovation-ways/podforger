@@ -71,14 +71,34 @@ const convertSortField = (resource: string, field: string) => {
   return field;
 };
 
+// Helper function to convert camelCase to snake_case
+const toSnakeCase = (str: string): string => {
+  return str.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`);
+};
+
+// Helper function to convert object keys from camelCase to snake_case
+const convertKeysToSnakeCase = (obj: Record<string, any>): Record<string, any> => {
+  const result: Record<string, any> = {};
+  for (const key in obj) {
+    if (Object.prototype.hasOwnProperty.call(obj, key)) {
+      const snakeKey = toSnakeCase(key);
+      result[snakeKey] = obj[key];
+    }
+  }
+  return result;
+};
+
+// Resources that need snake_case conversion for create/update
+const snakeCaseResources = ['scheduled-tasks'];
+
 export const dataProvider: DataProvider = {
-  // GET /api/v1/admin/rss-sources?page=1&limit=20
+  // GET /api/v1/admin/rss-sources?page=1&page_size=20
   getList: (resource, params) => {
     const { page = 1, perPage = 10 } = params.pagination || {};
     const { field = 'id', order = 'ASC' } = params.sort || {};
     const query = {
       page: page,
-      limit: perPage,
+      page_size: perPage,
       sortField: convertSortField(resource, field),
       sortOrder: order,
       ...params.filter,
@@ -114,7 +134,7 @@ export const dataProvider: DataProvider = {
     const { field = 'id', order = 'ASC' } = params.sort || {};
     const query = {
       page: page,
-      limit: perPage,
+      page_size: perPage,
       sortField: convertSortField(resource, field),
       sortOrder: order,
       [params.target]: params.id,
@@ -129,20 +149,32 @@ export const dataProvider: DataProvider = {
   },
 
   // POST /api/v1/admin/rss-sources
-  create: (resource, params) =>
-    httpClientWithErrorHandling(`${apiUrl}/admin/${resource}`, {
+  create: (resource, params) => {
+    // Convert to snake_case for specific resources
+    const data = snakeCaseResources.includes(resource)
+      ? convertKeysToSnakeCase(params.data)
+      : params.data;
+
+    return httpClientWithErrorHandling(`${apiUrl}/admin/${resource}`, {
       method: 'POST',
-      body: JSON.stringify(params.data),
+      body: JSON.stringify(data),
     }).then(({ json }) => ({
       data: addIdField(resource, json),
-    })),
+    }));
+  },
 
   // PUT /api/v1/admin/rss-sources/123
-  update: (resource, params) =>
-    httpClientWithErrorHandling(`${apiUrl}/admin/${resource}/${params.id}`, {
+  update: (resource, params) => {
+    // Convert to snake_case for specific resources
+    const data = snakeCaseResources.includes(resource)
+      ? convertKeysToSnakeCase(params.data)
+      : params.data;
+
+    return httpClientWithErrorHandling(`${apiUrl}/admin/${resource}/${params.id}`, {
       method: 'PUT',
-      body: JSON.stringify(params.data),
-    }).then(({ json }) => ({ data: addIdField(resource, json) })),
+      body: JSON.stringify(data),
+    }).then(({ json }) => ({ data: addIdField(resource, json) }));
+  },
 
   // PUT /api/v1/admin/rss-sources?id=1&id=2
   updateMany: (resource, params) => {

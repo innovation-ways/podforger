@@ -560,8 +560,9 @@ async def update_scheduled_task(
                     detail=f"Scheduled task {schedule_id} not found",
                 )
 
-            # Update fields
-            task.task_type = request.task_type
+            # Update fields (task_type is optional and cannot be changed, so skip if None)
+            if request.task_type is not None:
+                task.task_type = request.task_type
             task.cron_expression = request.cron_expression
             task.payload_template = request.payload
             task.is_active = request.is_active

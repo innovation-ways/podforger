@@ -29,8 +29,9 @@ class RSSSourceCreate(BaseModel):
 
     Uses field aliases to map frontend field names to backend database columns:
     - name → rss_name
-    - created_at → created_date
-    - last_fetched_at → last_fetched_date
+    - feedUrl → feed_url
+    - fetchIntervalMinutes → fetch_interval_minutes
+    - isActive → is_active
     """
 
     rss_name: str = Field(
@@ -41,7 +42,11 @@ class RSSSourceCreate(BaseModel):
         alias="name",
         validation_alias="name",
     )
-    feed_url: HttpUrl = Field(..., description="RSS feed URL (http/https only)")
+    feed_url: HttpUrl = Field(
+        ...,
+        description="RSS feed URL (http/https only)",
+        validation_alias="feedUrl",
+    )
     description: Optional[str] = Field(None, description="RSS source description")
     category: Optional[str] = Field(None, max_length=100, description="Content category")
     fetch_interval_minutes: int = Field(
@@ -49,8 +54,13 @@ class RSSSourceCreate(BaseModel):
         ge=15,
         le=1440,
         description="Fetch interval in minutes (15-1440)",
+        validation_alias="fetchIntervalMinutes",
     )
-    is_active: bool = Field(default=True, description="Whether source is active")
+    is_active: bool = Field(
+        default=True,
+        description="Whether source is active",
+        validation_alias="isActive",
+    )
 
     model_config = ConfigDict(
         populate_by_name=True,
@@ -70,7 +80,11 @@ class RSSSourceCreate(BaseModel):
 class RSSSourceUpdate(BaseModel):
     """Request schema for updating RSS source.
 
-    Uses field aliases to map frontend field names to backend database columns.
+    Uses field aliases to map frontend field names to backend database columns:
+    - name → rss_name
+    - feedUrl → feed_url
+    - fetchIntervalMinutes → fetch_interval_minutes
+    - isActive → is_active
     """
 
     rss_name: Optional[str] = Field(
@@ -80,11 +94,23 @@ class RSSSourceUpdate(BaseModel):
         alias="name",
         validation_alias="name",
     )
-    feed_url: Optional[HttpUrl] = Field(None, description="RSS feed URL (http/https only)")
+    feed_url: Optional[HttpUrl] = Field(
+        None,
+        description="RSS feed URL (http/https only)",
+        validation_alias="feedUrl",
+    )
     description: Optional[str] = None
     category: Optional[str] = Field(None, max_length=100)
-    fetch_interval_minutes: Optional[int] = Field(None, ge=15, le=1440)
-    is_active: Optional[bool] = None
+    fetch_interval_minutes: Optional[int] = Field(
+        None,
+        ge=15,
+        le=1440,
+        validation_alias="fetchIntervalMinutes",
+    )
+    is_active: Optional[bool] = Field(
+        None,
+        validation_alias="isActive",
+    )
 
     model_config = ConfigDict(
         populate_by_name=True,

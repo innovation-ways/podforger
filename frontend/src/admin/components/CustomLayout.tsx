@@ -199,19 +199,19 @@ const CustomMenu = () => {
  */
 export const CustomLayout = (props: LayoutProps) => (
   <Layout
-    {...props}
-    appBar={CustomAppBar}
-    menu={CustomMenu}
-    sx={{
-      '& .RaLayout-content': {
-        padding: 0,
-        backgroundColor: (theme) =>
-          theme.palette.mode === 'dark' ? tokens.slate[950] : tokens.slate[50],
-      },
-      '& .RaSidebar-fixed': {
-        backgroundColor: (theme) =>
-          theme.palette.mode === 'dark' ? tokens.slate[950] : '#ffffff',
-      },
-    }}
+      {...props}
+      appBar={CustomAppBar}
+      menu={CustomMenu}
+      sx={{
+        '& .RaLayout-content': {
+          padding: 0,
+          backgroundColor: (theme) =>
+            theme.palette.mode === 'dark' ? tokens.slate[950] : tokens.slate[50],
+        },
+        '& .RaSidebar-fixed': {
+          backgroundColor: (theme) =>
+            theme.palette.mode === 'dark' ? tokens.slate[950] : '#ffffff',
+        },
+      }}
   />
 );

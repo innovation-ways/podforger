@@ -30,7 +30,7 @@ import { CasterList, CasterCreate, CasterEdit, CasterShow } from './resources/ca
 import { LLMConfigList, LLMConfigCreate, LLMConfigEdit, LLMConfigShow } from './resources/llmConfigs';
 import { UserList, UserCreate, UserEdit, UserShow } from './resources/users';
 import { PodcastList, PodcastShow, PodcastEdit } from './resources/podcasts';
-import { EpisodeList, EpisodeShow } from './resources/episodes';
+import { EpisodeList, EpisodeShow, EpisodeEdit } from './resources/episodes';
 import { LaunchProcessList } from './resources/launchProcesses';
 import { AuditLogList, AuditLogShow, SecurityEventList } from './resources/auditSecurity';
 import { TaskQueueList, TaskQueueShow } from './resources/task-queue';
@@ -166,6 +166,7 @@ export const AdminApp = () => {
         name="episodes"
         list={EpisodeList}
         show={EpisodeShow}
+        edit={EpisodeEdit}
         icon={MovieIcon}
         options={{ label: 'Episodes' }}
       />

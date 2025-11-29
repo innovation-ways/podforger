@@ -47,7 +47,8 @@ class TaskQueueResponse(BaseModel):
 
     model_config = ConfigDict(
         from_attributes=True,
-        populate_by_name=True
+        populate_by_name=True,
+        alias_generator=to_camel
     )
 
 
@@ -116,6 +117,9 @@ class ScheduledTaskBase(BaseModel):
     is_active: bool = Field(default=True, description="Whether schedule is active")
     description: str | None = Field(None, description="Human-readable description")
 
+    # Allow both field name 'payload' and alias 'payload_template' for input
+    model_config = ConfigDict(populate_by_name=True)
+
     @field_validator("cron_expression")
     @classmethod
     def validate_cron_expression(cls, v: str) -> str:
@@ -133,10 +137,31 @@ class ScheduledTaskCreateRequest(ScheduledTaskBase):
     pass
 
 
-class ScheduledTaskUpdateRequest(ScheduledTaskBase):
-    """Request schema for updating scheduled task"""
+class ScheduledTaskUpdateRequest(BaseModel):
+    """Request schema for updating scheduled task.
 
-    pass
+    Note: task_type is optional since it cannot be changed after creation.
+    The frontend's disabled field doesn't include the value in form submission.
+    """
+
+    task_type: str | None = Field(None, description="Task type (optional, cannot be changed)")
+    cron_expression: str = Field(..., description="Cron expression (e.g., '0 */6 * * *')")
+    payload: dict[str, Any] = Field(default_factory=dict, validation_alias="payload_template")
+    is_active: bool = Field(default=True, description="Whether schedule is active")
+    description: str | None = Field(None, description="Human-readable description")
+
+    # Allow both field name 'payload' and alias 'payload_template' for input
+    model_config = ConfigDict(populate_by_name=True)
+
+    @field_validator("cron_expression")
+    @classmethod
+    def validate_cron_expression(cls, v: str) -> str:
+        """Validate cron expression format"""
+        try:
+            croniter(v)
+        except Exception as e:
+            raise ValueError(f"Invalid cron expression: {str(e)}") from e
+        return v
 
 
 class ScheduledTaskResponse(BaseModel):

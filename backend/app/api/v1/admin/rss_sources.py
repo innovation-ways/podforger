@@ -3,6 +3,7 @@ Admin API endpoints for RSS Source management.
 React-Admin CRUD interface for RSS feed sources.
 """
 
+from datetime import datetime
 from typing import Optional
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -53,12 +54,24 @@ def serialize_rss_source_with_both_cases(source: RSSSource) -> dict:
 @router.get("/", response_model=dict)
 async def list_rss_sources(
     page: int = Query(1, ge=1),
-    limit: int = Query(10, ge=1, le=100),
-    sort_field: str = Query("created_date"),
-    sort_order: str = Query("DESC"),
+    limit: int = Query(10, ge=1, le=1000),
+    sort_field: str = Query("created_date", alias="sortField"),
+    sort_order: str = Query("DESC", alias="sortOrder"),
     q: Optional[str] = Query(None, description="Search query"),
-    is_active: Optional[bool] = Query(None, description="Filter by active status"),
+    is_active: Optional[bool] = Query(None, alias="isActive", description="Filter by active status"),
     category: Optional[str] = Query(None, description="Filter by category"),
+    fetch_interval_minutes: Optional[int] = Query(
+        None, alias="fetchIntervalMinutes", description="Filter by fetch interval"
+    ),
+    last_fetched_after: Optional[datetime] = Query(
+        None, alias="lastFetchedAfter", description="Filter by last fetched after date"
+    ),
+    last_fetched_from: Optional[datetime] = Query(
+        None, alias="lastFetchedFrom", description="Filter by last fetched from date"
+    ),
+    last_fetched_to: Optional[datetime] = Query(
+        None, alias="lastFetchedTo", description="Filter by last fetched to date"
+    ),
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
 ):
@@ -66,8 +79,12 @@ async def list_rss_sources(
 
     Supports filtering by:
     - q: Search in name and feed_url
-    - is_active: Filter by active status
+    - is_active/isActive: Filter by active status
     - category: Filter by category
+    - fetch_interval_minutes/fetchIntervalMinutes: Filter by fetch frequency
+    - last_fetched_after/lastFetchedAfter: Filter fetched after date (quick filter)
+    - last_fetched_from/lastFetchedFrom: Filter fetched from date (range start)
+    - last_fetched_to/lastFetchedTo: Filter fetched to date (range end)
     """
 
     # Base query
@@ -91,13 +108,43 @@ async def list_rss_sources(
     if category is not None:
         query = query.where(RSSSource.category == category)
 
+    # Apply fetch_interval_minutes filter
+    if fetch_interval_minutes is not None:
+        query = query.where(RSSSource.fetch_interval_minutes == fetch_interval_minutes)
+
+    # Apply last_fetched_after filter (quick filter from dropdown)
+    if last_fetched_after is not None:
+        query = query.where(RSSSource.last_fetched_date >= last_fetched_after)
+
+    # Apply last_fetched_from filter (date range start)
+    if last_fetched_from is not None:
+        query = query.where(RSSSource.last_fetched_date >= last_fetched_from)
+
+    # Apply last_fetched_to filter (date range end)
+    if last_fetched_to is not None:
+        query = query.where(RSSSource.last_fetched_date <= last_fetched_to)
+
     # Get total count
     count_query = select(func.count()).select_from(query.subquery())
     total_result = await session.execute(count_query)
     total = total_result.scalar() or 0
 
+    # Map camelCase sort fields to database column names
+    sort_field_map = {
+        'id': 'rss_id',
+        'rssId': 'rss_id',
+        'name': 'rss_name',
+        'feedUrl': 'feed_url',
+        'isActive': 'is_active',
+        'fetchIntervalMinutes': 'fetch_interval_minutes',
+        'lastFetchedAt': 'last_fetched_date',
+        'createdAt': 'created_date',
+        'updatedAt': 'updated_at',
+    }
+    mapped_sort_field = sort_field_map.get(sort_field, sort_field)
+
     # Apply sorting
-    sort_column = getattr(RSSSource, sort_field, RSSSource.created_date)
+    sort_column = getattr(RSSSource, mapped_sort_field, RSSSource.created_date)
     if sort_order.upper() == "DESC":
         query = query.order_by(sort_column.desc())
     else:

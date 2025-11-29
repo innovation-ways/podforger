@@ -32,6 +32,7 @@ from app.core.database import get_db
 from app.models.audit import AuditLog
 from app.models.episode import Episode
 from app.models.podcast import Podcast
+from app.models.scheduled_task import ScheduledTask
 from app.models.user import User
 from app.schemas.admin.episodes import (
     BulkDeleteRequest,
@@ -46,6 +47,37 @@ from app.schemas.admin.episodes import (
 from app.services.episode_state_service import EpisodeStateService
 
 logger = structlog.get_logger(__name__)
+
+
+def derive_frequency_from_cron(cron_expression: str) -> str:
+    """
+    Derive a human-readable frequency from a cron expression.
+
+    Args:
+        cron_expression: A cron expression string (e.g., "0 9 * * *")
+
+    Returns:
+        "Daily", "Weekly", "Monthly", or the cron expression itself
+    """
+    parts = cron_expression.split()
+    if len(parts) != 5:
+        return cron_expression
+
+    minute, hour, day_of_month, month, day_of_week = parts
+
+    # Daily: runs every day (day_of_month=*, day_of_week=*)
+    if day_of_month == "*" and day_of_week == "*":
+        return "Daily"
+
+    # Weekly: runs on specific day(s) of week
+    if day_of_month == "*" and day_of_week != "*":
+        return "Weekly"
+
+    # Monthly: runs on specific day of month
+    if day_of_month != "*" and day_of_week == "*":
+        return "Monthly"
+
+    return cron_expression
 
 router = APIRouter(
     prefix="/api/v1/admin/episodes", tags=["admin-episodes"], dependencies=[Depends(require_admin)]
@@ -208,18 +240,24 @@ async def create_episode(
     **Filters**:
     - podcast_id: Filter by podcast
     - status: Filter by episode status
-    - date_from/date_to: Filter by date range
+    - user_id: Filter by user ID
+    - user_email: Filter by user email (partial match)
 
     **Pagination**:
     - page: One-indexed page number (default: 1)
     - limit: Items per page (default: 25, max: 100)
 
     **Sorting**: By episode_number DESC (newest first)
+
+    **Response includes**: userId, userEmail, scheduleFrequency for each episode
     """,
 )
 async def list_episodes(
     podcast_id: int | None = Query(None, description="Filter by podcast ID"),
     status: str | None = Query(None, description="Filter by status"),
+    user_id: int | None = Query(None, description="Filter by user ID"),
+    user_email: str | None = Query(None, description="Filter by user email (partial match)"),
+    schedule_frequency: str | None = Query(None, description="Filter by schedule frequency"),
     page: int = Query(1, ge=1, description="Page number (1-indexed)"),
     limit: int = Query(25, ge=1, le=100, description="Items per page"),
     sort_field: str = Query("episode_number", description="Field to sort by"),
@@ -229,11 +267,23 @@ async def list_episodes(
 ):
     """List episodes with filters and pagination"""
     start_time = time.time()
-    has_filters = podcast_id is not None or status is not None
+    has_filters = podcast_id is not None or status is not None or user_id is not None
 
     try:
-        # Build query
-        stmt = select(Episode)
+        # Map frontend field names to backend column names
+        field_mapping = {
+            "episodeNumber": "episode_number",
+            "podcastId": "podcast_id",
+            "createdAt": "created_date",
+            "updatedAt": "updated_at",
+            "durationSeconds": "audio_duration_seconds",
+        }
+
+        # Convert camelCase to snake_case if needed
+        actual_sort_field = field_mapping.get(sort_field, sort_field)
+
+        # Build query with join to get podcast info
+        stmt = select(Episode).join(Podcast, Episode.podcast_id == Podcast.podcast_id)
 
         # Apply filters
         if podcast_id is not None:
@@ -242,13 +292,22 @@ async def list_episodes(
         if status is not None:
             stmt = stmt.where(Episode.status == status)
 
+        if user_id is not None:
+            stmt = stmt.where(Podcast.user_id == user_id)
+
+        if user_email is not None:
+            # Join with User table for email filter
+            stmt = stmt.join(User, Podcast.user_id == User.id).where(
+                User.email.ilike(f"%{user_email}%")
+            )
+
         # Get total count
         count_stmt = select(func.count()).select_from(stmt.subquery())
         count_result = await session.execute(count_stmt)
         total = count_result.scalar()
 
         # Apply sorting
-        sort_column = getattr(Episode, sort_field, Episode.episode_number)
+        sort_column = getattr(Episode, actual_sort_field, Episode.episode_number)
         if sort_order.upper() == "DESC":
             stmt = stmt.order_by(sort_column.desc())
         else:
@@ -261,6 +320,41 @@ async def list_episodes(
         # Execute query
         result = await session.execute(stmt)
         episodes = result.scalars().all()
+
+        # Collect all podcast IDs and user IDs for batch queries
+        podcast_ids = list(set(ep.podcast_id for ep in episodes))
+
+        # Batch fetch podcasts to get user_ids
+        podcasts_result = await session.execute(
+            select(Podcast).where(Podcast.podcast_id.in_(podcast_ids))
+        )
+        podcasts_by_id = {p.podcast_id: p for p in podcasts_result.scalars().all()}
+
+        # Get unique user IDs
+        user_ids = list(set(p.user_id for p in podcasts_by_id.values()))
+
+        # Batch fetch users
+        users_result = await session.execute(select(User).where(User.id.in_(user_ids)))
+        users_by_id = {u.id: u for u in users_result.scalars().all()}
+
+        # Batch fetch schedules for all podcasts
+        schedules_result = await session.execute(
+            select(ScheduledTask).where(
+                ScheduledTask.task_type == "episode_generation",
+                ScheduledTask.payload_template["podcast_id"].astext.in_(
+                    [str(pid) for pid in podcast_ids]
+                ),
+            )
+        )
+        schedules = schedules_result.scalars().all()
+
+        # Group schedules by podcast_id
+        schedules_by_podcast: dict[int, list[ScheduledTask]] = {}
+        for schedule in schedules:
+            pid = int(schedule.payload_template.get("podcast_id", 0))
+            if pid not in schedules_by_podcast:
+                schedules_by_podcast[pid] = []
+            schedules_by_podcast[pid].append(schedule)
 
         logger.info(
             "episodes_listed",
@@ -276,8 +370,34 @@ async def list_episodes(
         # Track metrics
         episode_list_operations_total.labels(has_filters="true" if has_filters else "false").inc()
 
-        # Format response for React-Admin using schema
-        items = [_episode_to_response(ep).model_dump(by_alias=True, mode='json') for ep in episodes]
+        # Build response with user info and schedule frequency
+        items = []
+        for ep in episodes:
+            # Get podcast and user info
+            podcast = podcasts_by_id.get(ep.podcast_id)
+            user = users_by_id.get(podcast.user_id) if podcast else None
+
+            # Determine schedule frequency
+            podcast_schedules = schedules_by_podcast.get(ep.podcast_id, [])
+            active_schedules = [s for s in podcast_schedules if s.is_active]
+
+            if not active_schedules:
+                frequency = "N/A"
+            elif len(active_schedules) > 1:
+                frequency = "Multiple"
+            else:
+                frequency = derive_frequency_from_cron(active_schedules[0].cron_expression)
+
+            # Build response item
+            episode_data = _episode_to_response(ep).model_dump(by_alias=True, mode="json")
+            episode_data["userId"] = podcast.user_id if podcast else None
+            episode_data["userEmail"] = user.email if user else None
+            episode_data["scheduleFrequency"] = frequency
+            items.append(episode_data)
+
+        # Filter by schedule frequency if specified (post-query filter)
+        if schedule_frequency is not None:
+            items = [item for item in items if item.get("scheduleFrequency") == schedule_frequency]
 
         return {
             "data": items,
