@@ -196,6 +196,7 @@ const CustomMenu = () => {
 
 /**
  * Custom Layout with refined AppBar and Menu
+ * Hides default react-admin toolbar elements to avoid duplicates
  */
 export const CustomLayout = (props: LayoutProps) => (
   <Layout
@@ -211,6 +212,18 @@ export const CustomLayout = (props: LayoutProps) => (
         '& .RaSidebar-fixed': {
           backgroundColor: (theme) =>
             theme.palette.mode === 'dark' ? tokens.slate[950] : '#ffffff',
+        },
+        // Hide default react-admin AppBar toolbar elements to avoid duplicates
+        // Our CustomAppBar already includes these controls with better styling
+        // Target specific react-admin component classes
+        '& [class*="RaToggleThemeButton-root"]': {
+          display: 'none !important',
+        },
+        '& [class*="RaUserMenu-root"]': {
+          display: 'none !important',
+        },
+        '& [class*="RaLoadingIndicator-root"]': {
+          display: 'none !important',
         },
       }}
   />

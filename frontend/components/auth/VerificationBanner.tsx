@@ -25,7 +25,7 @@ export function VerificationBanner() {
   const resendMutation = useResendVerificationEmail();
 
   // Check if user is verified
-  const isVerified = user?.is_verified ?? true;
+  const isVerified = user?.isVerified ?? true;
 
   // Check session storage for dismissed state
   useEffect(() => {

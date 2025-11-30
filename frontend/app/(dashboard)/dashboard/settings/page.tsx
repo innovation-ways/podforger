@@ -81,11 +81,11 @@ export default function SettingsPage() {
       setFormData((prev) => ({
         ...prev,
         email: profile.email || '',
-        first_name: profile.first_name || '',
-        last_name: profile.last_name || '',
+        first_name: profile.firstName || '',
+        last_name: profile.lastName || '',
         timezone: profile.timezone || 'UTC',
         country: newCountry,
-        preferred_language: profile.preferred_language || 'en',
+        preferred_language: profile.preferredLanguage || 'en',
         theme: (preferences?.theme as 'light' | 'dark' | 'system') || 'system',
       }));
 
@@ -108,11 +108,11 @@ export default function SettingsPage() {
 
     const hasChanges =
       formData.email !== (profile.email || '') ||
-      formData.first_name !== (profile.first_name || '') ||
-      formData.last_name !== (profile.last_name || '') ||
+      formData.first_name !== (profile.firstName || '') ||
+      formData.last_name !== (profile.lastName || '') ||
       formData.timezone !== (profile.timezone || 'UTC') ||
       formData.country !== (profile.country || '') ||
-      formData.preferred_language !== (profile.preferred_language || 'en') ||
+      formData.preferred_language !== (profile.preferredLanguage || 'en') ||
       formData.theme !== (preferences.theme || 'system');
 
     setHasUnsavedChanges(hasChanges);
@@ -269,11 +269,11 @@ export default function SettingsPage() {
         updates.email = formData.email;
       }
 
-      if (formData.first_name !== (profile?.first_name || '')) {
+      if (formData.first_name !== (profile?.firstName || '')) {
         updates.first_name = formData.first_name;
       }
 
-      if (formData.last_name !== (profile?.last_name || '')) {
+      if (formData.last_name !== (profile?.lastName || '')) {
         updates.last_name = formData.last_name;
       }
 
@@ -285,7 +285,7 @@ export default function SettingsPage() {
         updates.country = formData.country || null;
       }
 
-      if (formData.preferred_language !== profile?.preferred_language) {
+      if (formData.preferred_language !== profile?.preferredLanguage) {
         updates.preferred_language = formData.preferred_language;
       }
 
@@ -335,11 +335,11 @@ export default function SettingsPage() {
 
       setFormData({
         email: profile.email || '',
-        first_name: profile.first_name || '',
-        last_name: profile.last_name || '',
+        first_name: profile.firstName || '',
+        last_name: profile.lastName || '',
         timezone: profile.timezone || 'UTC',
         country: newCountry,
-        preferred_language: profile.preferred_language || 'en',
+        preferred_language: profile.preferredLanguage || 'en',
         theme: originalTheme,
       });
 
@@ -754,13 +754,13 @@ export default function SettingsPage() {
 
               {/* Account Status (Read-only) */}
               <div className="pt-4 border-t border-gray-200 dark:border-gray-700">
-                <div className="grid grid-cols-2 gap-4 text-sm">
+                <div className="flex gap-8 text-sm">
                   <div>
                     <span className="text-gray-600 dark:text-gray-400">
                       Account Status:
                     </span>
                     <span className="ml-2 font-medium">
-                      {user?.is_active ? (
+                      {user?.isActive ? (
                         <span className="text-green-600 dark:text-green-400">
                           Active
                         </span>
@@ -771,14 +771,16 @@ export default function SettingsPage() {
                       )}
                     </span>
                   </div>
-                  <div>
-                    <span className="text-gray-600 dark:text-gray-400">
-                      Account Type:
-                    </span>
-                    <span className="ml-2 font-medium">
-                      {user?.is_superuser ? 'Admin' : 'User'}
-                    </span>
-                  </div>
+                  {user?.isSuperuser && (
+                    <div>
+                      <span className="text-gray-600 dark:text-gray-400">
+                        Account Type:
+                      </span>
+                      <span className="ml-2 font-medium">
+                        Admin
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

@@ -93,9 +93,9 @@ export function AuthenticatedHeader({ className }: AuthenticatedHeaderProps) {
     };
   }, [avatarInfo?.has_avatar, avatarInfo?.avatar_url, avatarInfo?.avatar_updated_date]);
 
-  const displayName = user?.first_name || user?.email?.split('@')[0] || 'User';
-  const initials = user?.first_name
-    ? user.first_name[0].toUpperCase()
+  const displayName = user?.firstName || user?.email?.split('@')[0] || 'User';
+  const initials = user?.firstName
+    ? user.firstName[0].toUpperCase()
     : user?.email?.[0].toUpperCase() || 'U';
 
   const handleLogout = async () => {

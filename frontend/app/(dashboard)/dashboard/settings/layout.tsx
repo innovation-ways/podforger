@@ -90,8 +90,8 @@ export default function SettingsLayout({ children }: SettingsLayoutProps) {
     };
   }, [avatarInfo?.has_avatar, avatarInfo?.avatar_url, avatarInfo?.avatar_updated_date]);
 
-  const displayName = user?.first_name
-    ? `${user.first_name}${user.last_name ? ` ${user.last_name}` : ''}`
+  const displayName = user?.firstName
+    ? `${user.firstName}${user.lastName ? ` ${user.lastName}` : ''}`
     : user?.email?.split('@')[0] || 'User';
 
   return (

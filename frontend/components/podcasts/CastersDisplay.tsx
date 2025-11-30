@@ -1,32 +1,45 @@
 /**
  * CastersDisplay Component
- * Displays host and guest casters for a podcast
+ *
+ * Displays host and guest casters for a podcast with Spotify-inspired design.
+ * Shows caster avatars with clickable popovers for detailed information.
  */
 
 'use client';
 
+import { useState } from 'react';
+import Image from 'next/image';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Mic, Users } from 'lucide-react';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
+import { Mic, Users, User, Sparkles, Award, Volume2 } from 'lucide-react';
 import { useCaster } from '@/lib/hooks/useCasters';
 import { Podcast } from '@/lib/types/wizard';
+
+// Default caster avatar
+const DEFAULT_CASTER_AVATAR = '/assets/default_caster_logo.png';
 
 interface CastersDisplayProps {
   podcast: Podcast;
 }
 
-function CasterCard({
-  casterId,
-  isHost,
-}: {
+interface CasterCardProps {
   casterId: number;
   isHost: boolean;
-}) {
+}
+
+function CasterCard({ casterId, isHost }: CasterCardProps) {
   const { data: caster, isLoading } = useCaster(casterId);
+  const [imageError, setImageError] = useState(false);
+  const [isOpen, setIsOpen] = useState(false);
 
   if (isLoading) {
     return (
-      <div className="animate-pulse bg-gray-200 dark:bg-gray-700 rounded-lg h-20 w-full" />
+      <div className="animate-pulse bg-secondary/50 rounded-xl h-20 w-full" />
     );
   }
 
@@ -34,59 +47,208 @@ function CasterCard({
     return null;
   }
 
+  // Use default avatar (CasterResponse type doesn't have avatarUrl field)
+  const avatarUrl = imageError ? DEFAULT_CASTER_AVATAR : DEFAULT_CASTER_AVATAR;
+
   return (
-    <div
-      className="flex items-start gap-3 p-3 bg-gray-50 dark:bg-gray-700 rounded-lg"
-      data-testid={isHost ? 'host-caster' : `guest-caster-${casterId}`}
-    >
-      <div className="flex-shrink-0">
-        <div className="w-12 h-12 bg-gradient-to-br from-purple-500 to-pink-500 rounded-full flex items-center justify-center">
-          <Mic className="w-6 h-6 text-white" />
-        </div>
-      </div>
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2 mb-1">
-          <p className="font-medium text-gray-900 dark:text-white truncate">
-            {caster.casterName}
-          </p>
-          {isHost && (
-            <Badge
-              variant="secondary"
-              className="bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200 text-xs"
+    <Popover open={isOpen} onOpenChange={setIsOpen}>
+      <PopoverTrigger asChild>
+        <button
+          className={`
+            w-full flex items-center gap-4 p-4 rounded-xl
+            bg-secondary/30 border border-border
+            transition-all duration-300
+            hover:bg-secondary/50 hover:border-primary/30
+            hover:shadow-[0_0_20px_rgba(29,185,84,0.1)]
+            cursor-pointer group text-left
+          `}
+          data-testid={isHost ? 'host-caster' : `guest-caster-${casterId}`}
+        >
+          {/* Avatar */}
+          <div className="relative flex-shrink-0">
+            <div className="relative w-14 h-14 rounded-full overflow-hidden ring-2 ring-border group-hover:ring-primary/50 transition-all">
+              <Image
+                src={avatarUrl}
+                alt={caster.casterName}
+                fill
+                className="object-cover"
+                onError={() => setImageError(true)}
+                unoptimized
+              />
+            </div>
+            {isHost && (
+              <div className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-primary flex items-center justify-center">
+                <Mic className="w-3 h-3 text-primary-foreground" />
+              </div>
+            )}
+          </div>
+
+          {/* Info */}
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2 mb-1">
+              <p className="font-medium text-foreground truncate group-hover:text-primary transition-colors">
+                {caster.casterName}
+              </p>
+              {isHost && (
+                <Badge
+                  variant="secondary"
+                  className="bg-primary/20 text-primary border-primary/30 text-xs"
+                >
+                  Host
+                </Badge>
+              )}
+            </div>
+            {caster.personalityTraits && (
+              <p className="text-body-sm text-muted-foreground line-clamp-1">
+                {caster.personalityTraits}
+              </p>
+            )}
+          </div>
+
+          {/* Expand indicator */}
+          <div className="text-muted-foreground group-hover:text-primary transition-colors">
+            <svg
+              className="w-5 h-5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
             >
-              Host
-            </Badge>
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M9 5l7 7-7 7"
+              />
+            </svg>
+          </div>
+        </button>
+      </PopoverTrigger>
+
+      <PopoverContent
+        className="w-96 p-0 bg-popover border-border"
+        align="start"
+        side="right"
+      >
+        <div className="p-6 space-y-5">
+          {/* Header with avatar and name */}
+          <div className="flex items-start gap-5">
+            <div className="relative w-20 h-20 rounded-xl overflow-hidden ring-2 ring-primary/30 flex-shrink-0">
+              <Image
+                src={avatarUrl}
+                alt={caster.casterName}
+                fill
+                className="object-cover"
+                onError={() => setImageError(true)}
+                unoptimized
+              />
+            </div>
+            <div>
+              <h4 className="text-display-sm text-foreground mb-2">
+                {caster.casterName}
+              </h4>
+              <div className="flex items-center gap-2">
+                <Badge
+                  variant={isHost ? 'default' : 'secondary'}
+                  className={isHost ? 'bg-primary text-primary-foreground' : ''}
+                >
+                  <Mic className="h-3 w-3 mr-1" />
+                  {isHost ? 'Host' : 'Guest'}
+                </Badge>
+                {caster.languageCode && (
+                  <Badge variant="outline" className="text-xs uppercase">
+                    {caster.languageCode}
+                  </Badge>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Bio */}
+          {caster.casterBio && (
+            <div className="p-4 rounded-lg bg-secondary/30 border border-border">
+              <p className="text-body-sm text-muted-foreground leading-relaxed">
+                {caster.casterBio}
+              </p>
+            </div>
           )}
+
+          {/* Personality Traits */}
+          {caster.personalityTraits && (
+            <div>
+              <div className="flex items-center gap-2 mb-3">
+                <Sparkles className="h-4 w-4 text-amber-500" />
+                <span className="text-body-sm font-medium text-foreground">
+                  Personality
+                </span>
+              </div>
+              <p className="text-body-sm text-muted-foreground">
+                {caster.personalityTraits}
+              </p>
+            </div>
+          )}
+
+          {/* Expertise Areas */}
+          {caster.expertiseAreas && caster.expertiseAreas.length > 0 && (
+            <div>
+              <div className="flex items-center gap-2 mb-3">
+                <Award className="h-4 w-4 text-primary" />
+                <span className="text-body-sm font-medium text-foreground">
+                  Expertise
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {caster.expertiseAreas.map((area, index) => (
+                  <Badge
+                    key={index}
+                    variant="secondary"
+                    className="bg-secondary text-secondary-foreground"
+                  >
+                    {area}
+                  </Badge>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Voice Info */}
+          <div className="pt-4 border-t border-border">
+            <div className="flex items-center gap-2 text-muted-foreground">
+              <Volume2 className="h-4 w-4" />
+              <span className="text-body-sm">
+                {caster.voiceProvider}: {caster.voiceFilename}
+              </span>
+            </div>
+          </div>
         </div>
-        <p className="text-xs text-gray-600 dark:text-gray-300 mb-1">
-          {caster.voiceProvider}: {caster.voiceFilename}
-        </p>
-        {caster.personalityTraits && (
-          <p className="text-xs text-gray-500 dark:text-gray-400 line-clamp-2">
-            {caster.personalityTraits}
-          </p>
-        )}
-      </div>
-    </div>
+      </PopoverContent>
+    </Popover>
   );
 }
 
 export function CastersDisplay({ podcast }: CastersDisplayProps) {
+  const totalCasters = (podcast.hostCasterId ? 1 : 0) + podcast.guestCasterIds.length;
+
   return (
-    <Card data-testid="casters-display">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Users className="w-5 h-5" />
-          Casters
+    <Card data-testid="casters-display" className="sonic-card border-border">
+      <CardHeader className="pb-4">
+        <CardTitle className="flex items-center gap-3">
+          <div className="p-2 rounded-lg bg-primary/10">
+            <Users className="w-5 h-5 text-primary" />
+          </div>
+          <span className="text-display-sm">Casters</span>
+          <Badge variant="secondary" className="ml-auto">
+            {totalCasters} {totalCasters === 1 ? 'caster' : 'casters'}
+          </Badge>
         </CardTitle>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-6">
         {/* Host Caster */}
         {podcast.hostCasterId && (
           <div>
-            <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-              Host
-            </p>
+            <div className="flex items-center gap-2 mb-3">
+              <span className="text-label text-primary">Host</span>
+              <div className="h-px flex-1 bg-border" />
+            </div>
             <CasterCard casterId={podcast.hostCasterId} isHost={true} />
           </div>
         )}
@@ -94,10 +256,13 @@ export function CastersDisplay({ podcast }: CastersDisplayProps) {
         {/* Guest Casters */}
         {podcast.guestCasterIds.length > 0 && (
           <div data-testid="guest-casters">
-            <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-              Guests ({podcast.guestCasterIds.length})
-            </p>
-            <div className="space-y-2">
+            <div className="flex items-center gap-2 mb-3">
+              <span className="text-label text-muted-foreground">
+                Guests ({podcast.guestCasterIds.length})
+              </span>
+              <div className="h-px flex-1 bg-border" />
+            </div>
+            <div className="space-y-3">
               {podcast.guestCasterIds.map(casterId => (
                 <CasterCard key={casterId} casterId={casterId} isHost={false} />
               ))}
@@ -105,10 +270,14 @@ export function CastersDisplay({ podcast }: CastersDisplayProps) {
           </div>
         )}
 
-        {podcast.guestCasterIds.length === 0 && (
-          <p className="text-sm text-gray-500 dark:text-gray-400">
-            No guest casters configured
-          </p>
+        {/* Empty state */}
+        {totalCasters === 0 && (
+          <div className="text-center py-8">
+            <User className="w-12 h-12 text-muted-foreground/50 mx-auto mb-3" />
+            <p className="text-body-sm text-muted-foreground">
+              No casters configured
+            </p>
+          </div>
         )}
       </CardContent>
     </Card>

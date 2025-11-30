@@ -1,6 +1,8 @@
 /**
  * PodcastConfigurationDisplay Component
- * Displays episode configuration including duration, frequency, schedule, and segment mix
+ *
+ * Displays episode configuration with Spotify-inspired design.
+ * Includes duration, frequency, schedule, and segment mix.
  */
 
 'use client';
@@ -8,7 +10,7 @@
 import { Podcast } from '@/lib/types/wizard';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Clock, Calendar, Radio } from 'lucide-react';
+import { Clock, Calendar, Radio, Settings, Layers } from 'lucide-react';
 import { DAY_OF_WEEK_OPTIONS } from '@/lib/types/wizard';
 
 interface PodcastConfigurationDisplayProps {
@@ -38,7 +40,7 @@ export function PodcastConfigurationDisplay({
 
   const getScheduleDisplay = () => {
     if (!podcast.publicationSchedule) {
-      return 'No schedule (Manual generation)';
+      return 'On demand';
     }
 
     const { dayOfWeek, timeOfDay } = podcast.publicationSchedule;
@@ -48,7 +50,7 @@ export function PodcastConfigurationDisplay({
     }
 
     if (podcast.episodeFrequency === 'weekly' && dayOfWeek !== undefined) {
-      return `Every ${getDayName(dayOfWeek)} at ${timeOfDay}`;
+      return `${getDayName(dayOfWeek)}s at ${timeOfDay}`;
     }
 
     return timeOfDay;
@@ -61,75 +63,74 @@ export function PodcastConfigurationDisplay({
     { key: 'includeOutro', label: 'Outro', enabled: podcast.segmentMix?.includeOutro ?? false },
   ];
 
+  const enabledSegments = segmentTypes.filter(s => s.enabled);
+
   return (
-    <Card data-testid="configuration-display">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Radio className="w-5 h-5" />
-          Episode Configuration
+    <Card data-testid="configuration-display" className="sonic-card border-border">
+      <CardHeader className="pb-4">
+        <CardTitle className="flex items-center gap-3">
+          <div className="p-2 rounded-lg bg-primary/10">
+            <Settings className="w-5 h-5 text-primary" />
+          </div>
+          <span className="text-display-sm">Configuration</span>
         </CardTitle>
       </CardHeader>
-      <CardContent className="space-y-4">
-        {/* Target Duration */}
-        <div className="flex items-start gap-3">
-          <Clock className="w-5 h-5 text-gray-500 dark:text-gray-400 mt-0.5" />
-          <div>
-            <p className="text-sm font-medium text-gray-900 dark:text-white">
-              Target Duration
+      <CardContent className="space-y-6">
+        {/* Configuration Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Target Duration */}
+          <div className="p-4 rounded-xl bg-secondary/30 border border-border">
+            <div className="flex items-center gap-3 mb-2">
+              <Clock className="w-4 h-4 text-primary" />
+              <span className="text-body-sm text-muted-foreground">Target Duration</span>
+            </div>
+            <p className="text-display-sm text-foreground">
+              {podcast.targetDurationMinutes} <span className="text-body-sm text-muted-foreground">minutes</span>
             </p>
-            <p className="text-sm text-gray-600 dark:text-gray-300">
-              {podcast.targetDurationMinutes} minutes
-            </p>
+          </div>
+
+          {/* Frequency */}
+          <div className="p-4 rounded-xl bg-secondary/30 border border-border">
+            <div className="flex items-center gap-3 mb-2">
+              <Calendar className="w-4 h-4 text-primary" />
+              <span className="text-body-sm text-muted-foreground">Frequency</span>
+            </div>
+            <p className="text-display-sm text-foreground">{getFrequencyDisplay()}</p>
           </div>
         </div>
 
-        {/* Frequency */}
-        <div className="flex items-start gap-3">
-          <Calendar className="w-5 h-5 text-gray-500 dark:text-gray-400 mt-0.5" />
-          <div>
-            <p className="text-sm font-medium text-gray-900 dark:text-white">
-              Publication Frequency
-            </p>
-            <p className="text-sm text-gray-600 dark:text-gray-300">
-              {getFrequencyDisplay()}
-            </p>
-          </div>
-        </div>
-
-        {/* Schedule */}
-        {podcast.publicationSchedule && (
-          <div className="flex items-start gap-3">
-            <Clock className="w-5 h-5 text-gray-500 dark:text-gray-400 mt-0.5" />
+        {/* Schedule Info */}
+        <div className="p-4 rounded-xl bg-primary/5 border border-primary/20">
+          <div className="flex items-center gap-3">
+            <div className="p-2 rounded-lg bg-primary/10">
+              <Radio className="w-4 h-4 text-primary" />
+            </div>
             <div>
-              <p className="text-sm font-medium text-gray-900 dark:text-white">
-                Publication Schedule
-              </p>
-              <p className="text-sm text-gray-600 dark:text-gray-300">
-                {getScheduleDisplay()}
-              </p>
+              <p className="text-body-sm text-muted-foreground">Publication Schedule</p>
+              <p className="text-body-md text-foreground font-medium">{getScheduleDisplay()}</p>
             </div>
           </div>
-        )}
+        </div>
 
         {/* Segment Mix */}
         <div>
-          <p className="text-sm font-medium text-gray-900 dark:text-white mb-2">
-            Segment Mix
-          </p>
+          <div className="flex items-center gap-2 mb-3">
+            <Layers className="w-4 h-4 text-primary" />
+            <span className="text-body-sm font-medium text-foreground">Segment Mix</span>
+          </div>
           <div className="flex flex-wrap gap-2">
-            {segmentTypes
-              .filter(segment => segment.enabled)
-              .map(segment => (
+            {enabledSegments.length > 0 ? (
+              enabledSegments.map(segment => (
                 <Badge
                   key={segment.key}
                   variant="secondary"
-                  className="bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200"
+                  className="px-3 py-1.5 bg-secondary text-secondary-foreground"
                 >
                   {segment.label}
                 </Badge>
-              ))}
-            {segmentTypes.every(s => !s.enabled) && (
-              <p className="text-sm text-gray-500 dark:text-gray-400">
+              ))
+            ) : (
+              <p className="text-body-sm text-muted-foreground">
                 No segments configured
               </p>
             )}

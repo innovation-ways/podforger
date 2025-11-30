@@ -27,33 +27,35 @@ export interface AuthResponse {
 
 export interface UserPreferencesSimple {
   theme: ThemeType;
-  email_on_episode_complete: boolean;
-  email_on_episode_error: boolean;
-  email_on_podcast_invite: boolean;
-  email_weekly_digest: boolean;
-  email_marketing: boolean;
+  emailOnEpisodeComplete: boolean;
+  emailOnEpisodeError: boolean;
+  emailOnPodcastInvite: boolean;
+  emailWeeklyDigest: boolean;
+  emailMarketing: boolean;
 }
 
 export interface User {
   id: number;
   email: string;
-  first_name: string | null;
-  last_name: string | null;
-  is_active: boolean;
-  is_superuser: boolean;
-  is_verified: boolean; // Email verification status
+  firstName: string | null;
+  lastName: string | null;
+  role: string;
+  isActive: boolean;
+  isSuperuser: boolean;
+  isVerified: boolean; // Email verification status
 
   // User details
   timezone: string;
   country: string | null;
-  preferred_language: string;
-  has_avatar: boolean;
+  preferredLanguage: string;
+  hasAvatar: boolean;
 
   // User preferences (included from backend)
   preferences: UserPreferencesSimple | null;
 
   // Timestamps
-  created_at: string;
+  createdDate: string;
+  updatedDate: string;
 }
 
 export interface UserUpdateRequest {

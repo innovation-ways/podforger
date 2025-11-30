@@ -393,8 +393,9 @@ async def get_user_schedules(
             return UserSchedulesListResponse(schedules=[], total=0)
 
         # Fetch all schedules for user's podcasts with podcast info
+        # Note: cover_image is binary, we select podcast_id to generate URL dynamically
         schedules_result = await session.execute(
-            select(ScheduledTask, Podcast.title, Podcast.cover_image_url)
+            select(ScheduledTask, Podcast.title, Podcast.podcast_id, Podcast.cover_image)
             .join(
                 Podcast,
                 ScheduledTask.payload_template["podcast_id"].astext.cast(type_=Podcast.podcast_id.type) == Podcast.podcast_id
@@ -409,10 +410,10 @@ async def get_user_schedules(
         for row in schedules_result.fetchall():
             schedule = row[0]
             podcast_title = row[1]
-            podcast_cover_url = row[2]
-
-            # Get podcast_id from payload_template
-            podcast_id = schedule.payload_template.get("podcast_id")
+            podcast_id = row[2]
+            cover_image = row[3]
+            # Generate cover URL dynamically - cover_image is binary, URL is dynamic endpoint
+            podcast_cover_url = f"/api/v1/podcasts/{podcast_id}/cover" if cover_image else None
 
             schedules.append(UserScheduleWithPodcast(
                 schedule_id=schedule.schedule_id,

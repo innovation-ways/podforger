@@ -1,13 +1,14 @@
 /**
  * ContentAreasDisplay Component
- * Displays selected content areas for a podcast
+ *
+ * Displays selected content areas for a podcast with Spotify-inspired design.
  */
 
 'use client';
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { FolderOpen, Cpu, TrendingUp, Flower, Home, HeartPulse, Briefcase } from 'lucide-react';
+import { FolderOpen, Cpu, TrendingUp, Flower, Home, HeartPulse, Briefcase, Tag } from 'lucide-react';
 import { Podcast } from '@/lib/types/wizard';
 import { MOCK_CONTENT_AREAS } from '@/lib/mock-data/podcasts-module';
 
@@ -35,19 +36,22 @@ export function ContentAreasDisplay({ podcast }: ContentAreasDisplayProps) {
   };
 
   return (
-    <Card data-testid="content-areas-display">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <FolderOpen className="w-5 h-5" />
-          Content Areas
+    <Card data-testid="content-areas-display" className="sonic-card border-border">
+      <CardHeader className="pb-4">
+        <CardTitle className="flex items-center gap-3">
+          <div className="p-2 rounded-lg bg-primary/10">
+            <Tag className="w-5 h-5 text-primary" />
+          </div>
+          <span className="text-display-sm">Content Areas</span>
+          <Badge variant="secondary" className="ml-auto">
+            {selectedContentAreas.length} selected
+          </Badge>
         </CardTitle>
       </CardHeader>
       <CardContent>
         {selectedContentAreas.length > 0 ? (
-          <div className="space-y-3">
-            <p className="text-sm text-gray-600 dark:text-gray-300 mb-3">
-              Selected {selectedContentAreas.length} of 5 content areas
-            </p>
+          <div className="space-y-4">
+            {/* Content area tags */}
             <div className="flex flex-wrap gap-2">
               {selectedContentAreas.map(contentArea => {
                 const Icon = getIcon(contentArea.iconName);
@@ -56,7 +60,7 @@ export function ContentAreasDisplay({ podcast }: ContentAreasDisplayProps) {
                     key={contentArea.contentAreaId}
                     data-testid="content-area-badge"
                     variant="secondary"
-                    className="flex items-center gap-2 px-3 py-1.5 bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200"
+                    className="flex items-center gap-2 px-4 py-2 bg-primary/10 text-primary border border-primary/20 hover:bg-primary/20 transition-colors"
                   >
                     <Icon className="w-4 h-4" />
                     {contentArea.name}
@@ -66,16 +70,22 @@ export function ContentAreasDisplay({ podcast }: ContentAreasDisplayProps) {
             </div>
 
             {/* Content area descriptions */}
-            <div className="mt-4 space-y-2">
+            <div className="space-y-3">
               {selectedContentAreas.map(contentArea => (
                 <div
                   key={contentArea.contentAreaId}
-                  className="text-sm p-2 bg-gray-50 dark:bg-gray-700 rounded"
+                  className="p-4 rounded-xl bg-secondary/30 border border-border hover:border-primary/30 transition-colors"
                 >
-                  <p className="font-medium text-gray-900 dark:text-white">
-                    {contentArea.name}
-                  </p>
-                  <p className="text-xs text-gray-600 dark:text-gray-300">
+                  <div className="flex items-center gap-3 mb-2">
+                    {(() => {
+                      const Icon = getIcon(contentArea.iconName);
+                      return <Icon className="w-4 h-4 text-primary" />;
+                    })()}
+                    <p className="font-medium text-foreground">
+                      {contentArea.name}
+                    </p>
+                  </div>
+                  <p className="text-body-sm text-muted-foreground">
                     {contentArea.description}
                   </p>
                 </div>
@@ -83,9 +93,12 @@ export function ContentAreasDisplay({ podcast }: ContentAreasDisplayProps) {
             </div>
           </div>
         ) : (
-          <p className="text-sm text-gray-500 dark:text-gray-400">
-            No content areas selected
-          </p>
+          <div className="text-center py-8">
+            <FolderOpen className="w-12 h-12 text-muted-foreground/50 mx-auto mb-3" />
+            <p className="text-body-sm text-muted-foreground">
+              No content areas selected
+            </p>
+          </div>
         )}
       </CardContent>
     </Card>

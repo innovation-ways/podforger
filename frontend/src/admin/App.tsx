@@ -56,9 +56,13 @@ export const AdminApp = () => {
   const [mounted, setMounted] = useState(false);
   const [preferencesLoaded, setPreferencesLoaded] = useState(false);
 
-  // Fetch user preferences from database and apply theme
+  // Fetch user preferences from database and apply theme ONLY on initial load
+  // User's manual theme changes during the session should persist (not revert to profile)
   useEffect(() => {
     const loadUserPreferences = async () => {
+      // Skip if already loaded - ensures we only apply profile theme once on login
+      if (preferencesLoaded) return;
+
       try {
         const token = localStorage.getItem('token');
         if (!token) {
@@ -77,6 +81,7 @@ export const AdminApp = () => {
         if (response.ok) {
           const preferences = await response.json();
           // Apply theme from database: 'light', 'dark', or 'system'
+          // Only on initial load - manual changes during session will persist
           if (preferences.theme) {
             setTheme(preferences.theme);
           }
@@ -89,7 +94,8 @@ export const AdminApp = () => {
     };
 
     loadUserPreferences();
-  }, [setTheme]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []); // Empty dependency - only run once on mount
 
   // Avoid hydration mismatch by waiting for client-side mount
   useEffect(() => {

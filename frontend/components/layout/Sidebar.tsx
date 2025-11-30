@@ -151,7 +151,7 @@ export function Sidebar({ className }: SidebarProps) {
     };
   }, [avatarInfo?.has_avatar, avatarInfo?.avatar_url, avatarInfo?.avatar_updated_date]);
 
-  const displayName = user?.first_name || user?.email?.split('@')[0] || 'User';
+  const displayName = user?.firstName || user?.email?.split('@')[0] || 'User';
 
   return (
     <aside

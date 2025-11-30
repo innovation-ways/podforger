@@ -278,7 +278,8 @@ async def get_user_schedules(
         for podcast in podcasts_result.scalars().all():
             podcast_info[podcast.podcast_id] = {
                 "title": podcast.title,
-                "cover_url": podcast.cover_image_url,
+                # Generate cover URL dynamically - cover_image is binary, URL is dynamic endpoint
+                "cover_url": f"/api/v1/podcasts/{podcast.podcast_id}/cover" if podcast.cover_image else None,
             }
 
     # Build response

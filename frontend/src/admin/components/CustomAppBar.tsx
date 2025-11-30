@@ -2,22 +2,26 @@
  * Custom AppBar for PodForger Admin
  *
  * Clean header with theme toggle, search, and user actions.
- * Refined styling with subtle interactions.
+ * Uses MUI AppBar directly for full control over rendered elements.
  */
 
 'use client';
 
-import { AppBar, TitlePortal, useTheme as useRATheme, Logout, UserMenu } from 'react-admin';
-import { useState, useCallback } from 'react';
+import { TitlePortal, Logout, UserMenu, useSidebarState } from 'react-admin';
+import { useCallback } from 'react';
+import { useTheme as useNextTheme } from 'next-themes';
 import {
+  AppBar as MuiAppBar,
+  Toolbar,
   Box,
   IconButton,
   Tooltip,
-  Typography,
   Chip,
   alpha,
   useTheme,
+  useMediaQuery,
 } from '@mui/material';
+import MenuIcon from '@mui/icons-material/Menu';
 import Brightness4Icon from '@mui/icons-material/DarkMode';
 import Brightness7Icon from '@mui/icons-material/LightMode';
 import RefreshIcon from '@mui/icons-material/Refresh';
@@ -25,19 +29,45 @@ import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import { tokens } from '../theme';
 
 /**
+ * Sidebar toggle button
+ */
+const SidebarToggleButton = () => {
+  const [open, setOpen] = useSidebarState();
+  const muiTheme = useTheme();
+  const isDark = muiTheme.palette.mode === 'dark';
+
+  return (
+    <IconButton
+      onClick={() => setOpen(!open)}
+      sx={{
+        color: isDark ? tokens.slate[400] : tokens.slate[600],
+        mr: 1,
+      }}
+      aria-label={open ? 'Close menu' : 'Open menu'}
+    >
+      <MenuIcon />
+    </IconButton>
+  );
+};
+
+/**
  * Custom theme toggle button with refined styling
+ * Uses next-themes for theme management to stay in sync with the app
  */
 const ThemeToggleButton = () => {
-  const [theme, setTheme] = useRATheme();
+  const { theme, setTheme, resolvedTheme } = useNextTheme();
   const muiTheme = useTheme();
   const isDark = muiTheme.palette.mode === 'dark';
 
   const handleToggle = useCallback(() => {
-    setTheme(theme === 'light' ? 'dark' : 'light');
-  }, [theme, setTheme]);
+    const currentTheme = resolvedTheme || theme;
+    setTheme(currentTheme === 'light' ? 'dark' : 'light');
+  }, [theme, resolvedTheme, setTheme]);
+
+  const currentTheme = resolvedTheme || theme;
 
   return (
-    <Tooltip title={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}>
+    <Tooltip title={`Switch to ${currentTheme === 'light' ? 'dark' : 'light'} mode`}>
       <IconButton
         onClick={handleToggle}
         sx={{
@@ -53,7 +83,7 @@ const ThemeToggleButton = () => {
         }}
         aria-label="Toggle theme"
       >
-        {theme === 'light' ? (
+        {currentTheme === 'light' ? (
           <Brightness4Icon sx={{ fontSize: 20 }} />
         ) : (
           <Brightness7Icon sx={{ fontSize: 20 }} />
@@ -174,65 +204,76 @@ const StatusIndicator = () => {
 };
 
 /**
- * Custom AppBar with refined styling
+ * Custom AppBar with full control - uses MUI AppBar directly
+ * No duplicate icons from react-admin defaults
  */
 export const CustomAppBar = () => {
   const muiTheme = useTheme();
   const isDark = muiTheme.palette.mode === 'dark';
+  const isSmall = useMediaQuery(muiTheme.breakpoints.down('sm'));
 
   return (
-    <AppBar
+    <MuiAppBar
+      position="fixed"
       sx={{
         backgroundColor: isDark ? tokens.slate[950] : '#ffffff',
         color: isDark ? tokens.slate[100] : tokens.slate[900],
         boxShadow: 'none',
         borderBottom: `1px solid ${isDark ? tokens.slate[800] : tokens.slate[200]}`,
-        '& .RaAppBar-toolbar': {
-          minHeight: 64,
-          px: 2,
-        },
+        zIndex: (theme) => theme.zIndex.drawer + 1,
       }}
     >
-      <TitlePortal />
-
-      {/* Spacer */}
-      <Box sx={{ flexGrow: 1 }} />
-
-      {/* Right side actions */}
-      <Box
+      <Toolbar
         sx={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 1.5,
+          minHeight: 64,
+          px: 2,
         }}
       >
-        <StatusIndicator />
+        {/* Sidebar toggle */}
+        <SidebarToggleButton />
 
+        {/* Title area - uses react-admin's TitlePortal */}
+        <TitlePortal />
+
+        {/* Spacer */}
+        <Box sx={{ flexGrow: 1 }} />
+
+        {/* Right side actions */}
         <Box
           sx={{
             display: 'flex',
             alignItems: 'center',
-            gap: 0.75,
-            ml: 1,
+            gap: 1.5,
           }}
         >
-          <MainAppLink />
-          <RefreshButton />
-          <ThemeToggleButton />
-        </Box>
+          {!isSmall && <StatusIndicator />}
 
-        <Box
-          sx={{
-            ml: 1,
-            pl: 1.5,
-            borderLeft: `1px solid ${isDark ? tokens.slate[800] : tokens.slate[200]}`,
-          }}
-        >
-          <UserMenu>
-            <Logout />
-          </UserMenu>
+          <Box
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 0.75,
+              ml: 1,
+            }}
+          >
+            <MainAppLink />
+            <RefreshButton />
+            <ThemeToggleButton />
+          </Box>
+
+          <Box
+            sx={{
+              ml: 1,
+              pl: 1.5,
+              borderLeft: `1px solid ${isDark ? tokens.slate[800] : tokens.slate[200]}`,
+            }}
+          >
+            <UserMenu>
+              <Logout />
+            </UserMenu>
+          </Box>
         </Box>
-      </Box>
-    </AppBar>
+      </Toolbar>
+    </MuiAppBar>
   );
 };
