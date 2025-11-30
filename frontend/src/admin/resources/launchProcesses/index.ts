@@ -4,3 +4,5 @@
  */
 
 export { LaunchProcessList } from './LaunchProcessList';
+export { UserPodcastSelectorDialog } from './UserPodcastSelectorDialog';
+export { RSSSourceSelectorDialog } from './RSSSourceSelectorDialog';

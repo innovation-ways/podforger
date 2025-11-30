@@ -43,9 +43,13 @@ export const TASK_STATUS_COLORS: Record<TaskStatus, string> = {
 export const TASK_TYPES = [
   'episode_generation',
   'rss_fetch',
+  'rss_fetch_all',
+  'rss_fetch_single',
   'classification',
   'topic_generation',
   'audio_generation',
+  'script_generation',
+  'segment_generation',
 ] as const;
 
 export type TaskType = typeof TASK_TYPES[number];

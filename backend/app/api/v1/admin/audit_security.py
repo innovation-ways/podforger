@@ -176,6 +176,7 @@ def format_security_event(incident: SecurityIncident) -> SecurityEventResponse:
 @router.get("/audit-logs", response_model=AuditLogListResponse)
 async def list_audit_logs(
     user_id: int | None = Query(None, description="Filter by user ID"),
+    email: str | None = Query(None, description="Filter by user email (partial match)"),
     action_type: str | None = Query(None, description="Filter by action type"),
     resource_type: str | None = Query(None, description="Filter by resource type"),
     resource_id: int | None = Query(None, description="Filter by resource ID"),
@@ -231,6 +232,8 @@ async def list_audit_logs(
     # Track filter usage
     if user_id is not None:
         audit_log_filter_usage_total.labels(filter_type="user_id").inc()
+    if email:
+        audit_log_filter_usage_total.labels(filter_type="email").inc()
     if action_type:
         audit_log_filter_usage_total.labels(filter_type="action_type").inc()
     if resource_type:
@@ -246,6 +249,7 @@ async def list_audit_logs(
         "audit_logs_list_requested",
         admin_id=admin.user_id,
         user_id_filter=user_id,
+        email_filter=email,
         action_type=action_type,
         resource_type=resource_type,
         page=page,
@@ -260,6 +264,10 @@ async def list_audit_logs(
 
     if user_id is not None:
         filters.append(AuditLog.user_id == user_id)
+
+    if email:
+        # Filter by email (case-insensitive partial match)
+        filters.append(User.email.ilike(f"%{email}%"))
 
     if action_type:
         filters.append(AuditLog.action_type == action_type)
@@ -283,8 +291,15 @@ async def list_audit_logs(
     if filters:
         query = query.where(and_(*filters))
 
-    # Get total count
-    count_query = select(func.count()).select_from(AuditLog)
+    # Get total count - need to include User join if email filter is used
+    if email:
+        count_query = (
+            select(func.count())
+            .select_from(AuditLog)
+            .outerjoin(User, AuditLog.user_id == User.id)
+        )
+    else:
+        count_query = select(func.count()).select_from(AuditLog)
     if filters:
         count_query = count_query.where(and_(*filters))
 

@@ -1,6 +1,6 @@
 /**
  * CasterList - Admin Casters List View
- * ✅ UPDATED: Enhanced with scrollable table, sorting, filtering
+ * ✅ UPDATED: Enhanced with scrollable table, ID column first, streamlined columns
  * Contract: api-contracts/v1/casters-api.yaml
  */
 
@@ -11,7 +11,6 @@ import {
   TextField,
   ChipField,
   EditButton,
-  SearchInput,
   SelectInput,
   TextInput,
   TopToolbar,
@@ -20,10 +19,11 @@ import {
   FilterButton,
   BooleanField,
   DateField,
-  FunctionField,
+  NumberField,
+  NumberInput,
+  ShowButton,
 } from 'react-admin';
 import { Box } from '@mui/material';
-import { VoicePreviewField } from './VoicePreviewField';
 
 /**
  * Hook to fix horizontal overflow on parent containers
@@ -31,49 +31,52 @@ import { VoicePreviewField } from './VoicePreviewField';
  */
 const useFixLayoutOverflow = () => {
   useEffect(() => {
-    // Use a small delay to ensure DOM is fully rendered
-    const applyOverflowFixes = () => {
-      // Target all potential overflow sources
-      const selectors = [
-        '.RaLayout-content',
-        '.RaLayout-contentWithSidebar',
-        '.RaLayout-root',
-        '.MuiBox-root',
-        'main',
-        '#main-content',
-      ];
+    // Apply overflow fixes to parent containers
+    const layoutContent = document.querySelector('.RaLayout-content') as HTMLElement;
+    const mainContent = document.querySelector('.RaLayout-contentWithSidebar') as HTMLElement;
+    const listMain = document.querySelector('.RaList-main') as HTMLElement;
+    const paper = listMain?.querySelector('.MuiPaper-root') as HTMLElement;
 
-      selectors.forEach(selector => {
-        const elements = document.querySelectorAll(selector) as NodeListOf<HTMLElement>;
-        elements.forEach(el => {
-          // Don't affect our ScrollableTableWrapper
-          if (!el.closest('[data-scrollable-table]')) {
-            el.style.overflowX = 'hidden';
-            el.style.maxWidth = '100%';
-          }
-        });
-      });
-
-      // Also target html and body to prevent page-level scroll
-      document.documentElement.style.overflowX = 'hidden';
-      document.body.style.overflowX = 'hidden';
-    };
-
-    // Apply immediately and after a short delay for dynamic content
-    applyOverflowFixes();
-    const timeoutId = setTimeout(applyOverflowFixes, 100);
+    if (layoutContent) {
+      layoutContent.style.maxWidth = '100%';
+      layoutContent.style.overflowX = 'hidden';
+    }
+    if (mainContent) {
+      mainContent.style.maxWidth = '100vw';
+      mainContent.style.overflowX = 'hidden';
+    }
+    // Constrain the list main container to enable table scrolling
+    if (listMain) {
+      listMain.style.maxWidth = '100%';
+      listMain.style.overflowX = 'auto';
+    }
+    if (paper) {
+      paper.style.maxWidth = '100%';
+    }
 
     // Cleanup on unmount
     return () => {
-      clearTimeout(timeoutId);
-      document.documentElement.style.overflowX = '';
-      document.body.style.overflowX = '';
+      if (layoutContent) {
+        layoutContent.style.maxWidth = '';
+        layoutContent.style.overflowX = '';
+      }
+      if (mainContent) {
+        mainContent.style.maxWidth = '';
+        mainContent.style.overflowX = '';
+      }
+      if (listMain) {
+        listMain.style.maxWidth = '';
+        listMain.style.overflowX = '';
+      }
+      if (paper) {
+        paper.style.maxWidth = '';
+      }
     };
   }, []);
 };
 
 /**
- * Filters for caster list - all fields are filterable
+ * Filters for caster list - streamlined filter options
  */
 const CasterFilters = [
   <TextInput
@@ -102,14 +105,14 @@ const CasterFilters = [
     ]}
   />,
   <TextInput
-    key="voiceFilename"
-    source="voiceFilename"
-    label="Voice File"
-  />,
-  <TextInput
     key="languageCode"
     source="languageCode"
     label="Language"
+  />,
+  <NumberInput
+    key="casterId"
+    source="casterId"
+    label="Caster ID"
   />,
 ];
 
@@ -125,19 +128,17 @@ const CasterListActions = () => (
 );
 
 /**
- * Scrollable table wrapper component
+ * Scrollable table wrapper component - aligned with PodcastList design
  */
 const ScrollableTableWrapper: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <Box
-    data-scrollable-table="true"
     sx={{
       width: '100%',
-      maxWidth: '100%',
       overflowX: 'auto',
       overflowY: 'visible',
-      // Ensure table inside uses minimum width
+      // Ensure table inside uses minimum width for proper scrolling
       '& table': {
-        minWidth: 1000,
+        minWidth: 900,
       },
       '& .MuiTableCell-root': {
         padding: '12px 16px',
@@ -147,19 +148,12 @@ const ScrollableTableWrapper: React.FC<{ children: React.ReactNode }> = ({ child
         fontWeight: 600,
         backgroundColor: 'background.paper',
       },
-      // Name column can wrap and has larger width
+      // Name column - wider and allows wrapping
       '& .column-casterName .MuiTableCell-root, & td.column-casterName': {
         whiteSpace: 'normal',
         wordBreak: 'break-word',
-        minWidth: 180,
-        maxWidth: 250,
-      },
-      // Bio column can wrap
-      '& .column-casterBio .MuiTableCell-root, & td.column-casterBio': {
-        whiteSpace: 'normal',
-        wordBreak: 'break-word',
-        minWidth: 200,
-        maxWidth: 300,
+        minWidth: 220,
+        maxWidth: 320,
       },
     }}
   >
@@ -169,6 +163,9 @@ const ScrollableTableWrapper: React.FC<{ children: React.ReactNode }> = ({ child
 
 /**
  * Main caster list component with enhanced table
+ * - ID column as first column
+ * - Wider Name column
+ * - Removed: Biography, Voice Preview, Voice File (available in details)
  */
 export const CasterList: React.FC = () => {
   // Fix layout overflow to enable table scrolling
@@ -178,30 +175,20 @@ export const CasterList: React.FC = () => {
     <List
       filters={CasterFilters}
       actions={<CasterListActions />}
-      sort={{ field: 'casterName', order: 'ASC' }}
+      sort={{ field: 'casterId', order: 'DESC' }}
       perPage={25}
       title="Casters"
     >
       <ScrollableTableWrapper>
-        <Datagrid rowClick="edit">
+        <Datagrid rowClick="show">
+          <NumberField
+            source="casterId"
+            label="ID"
+            sortable={true}
+          />
           <TextField
             source="casterName"
             label="Name"
-            sortable={true}
-          />
-          <FunctionField
-            source="casterBio"
-            label="Biography"
-            sortable={false}
-            render={(record: any) => {
-              const bio = record?.casterBio || '';
-              // Truncate long bios
-              return bio.length > 80 ? `${bio.substring(0, 80)}...` : bio;
-            }}
-          />
-          <TextField
-            source="voiceFilename"
-            label="Voice File"
             sortable={true}
           />
           <ChipField
@@ -219,10 +206,6 @@ export const CasterList: React.FC = () => {
             label="Language"
             sortable={true}
           />
-          <VoicePreviewField
-            source="voiceFilename"
-            label="Voice Preview"
-          />
           <DateField
             source="createdDate"
             label="Created"
@@ -232,8 +215,11 @@ export const CasterList: React.FC = () => {
               year: 'numeric',
               month: 'short',
               day: 'numeric',
+              hour: '2-digit',
+              minute: '2-digit',
             }}
           />
+          <ShowButton label="Details" />
           <EditButton />
         </Datagrid>
       </ScrollableTableWrapper>

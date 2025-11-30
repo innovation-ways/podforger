@@ -63,12 +63,41 @@ const addIdField = (resource: string, item: any) => {
   return item;
 };
 
-// Helper function to convert React-Admin 'id' sort field to resource-specific field
+// Sort field mapping for resources that need camelCase to snake_case conversion
+const sortFieldMap: Record<string, Record<string, string>> = {
+  'audit-logs': {
+    id: 'log_id',
+    createdAt: 'created_date',
+    actionType: 'action_type',
+    resourceType: 'resource_type',
+    resourceId: 'resource_id',
+    // Nested fields fall back to created_date since backend doesn't support them
+    'user.id': 'created_date',
+    'user.email': 'created_date',
+  },
+  'security-incidents': {
+    id: 'incident_id',
+    eventType: 'incident_type',
+    createdAt: 'detected_date',
+    resolvedAt: 'resolved_date',
+  },
+};
+
+// Helper function to convert React-Admin sort field to resource-specific field
 const convertSortField = (resource: string, field: string) => {
+  // Check resource-specific sort field mapping first
+  const resourceMapping = sortFieldMap[resource];
+  if (resourceMapping && resourceMapping[field]) {
+    return resourceMapping[field];
+  }
+
+  // Fallback to ID field mapping
   if (field === 'id') {
     return idFieldMap[resource] || 'id';
   }
-  return field;
+
+  // Convert camelCase to snake_case for consistency
+  return toSnakeCase(field);
 };
 
 // Helper function to convert camelCase to snake_case
@@ -91,17 +120,26 @@ const convertKeysToSnakeCase = (obj: Record<string, any>): Record<string, any> =
 // Resources that need snake_case conversion for create/update
 const snakeCaseResources = ['scheduled-tasks'];
 
+// Resources that need filter keys converted to snake_case
+const snakeCaseFilterResources = ['audit-logs', 'security-incidents'];
+
 export const dataProvider: DataProvider = {
   // GET /api/v1/admin/rss-sources?page=1&page_size=20
   getList: (resource, params) => {
     const { page = 1, perPage = 10 } = params.pagination || {};
     const { field = 'id', order = 'ASC' } = params.sort || {};
+
+    // Convert filters to snake_case for specific resources
+    const filters = snakeCaseFilterResources.includes(resource)
+      ? convertKeysToSnakeCase(params.filter || {})
+      : params.filter;
+
     const query = {
       page: page,
       page_size: perPage,
-      sortField: convertSortField(resource, field),
-      sortOrder: order,
-      ...params.filter,
+      sort_by: convertSortField(resource, field),
+      sort_order: order.toLowerCase(),
+      ...filters,
     };
     const url = `${apiUrl}/admin/${resource}?${queryString.stringify(query)}`;
 
@@ -132,13 +170,19 @@ export const dataProvider: DataProvider = {
   getManyReference: (resource, params) => {
     const { page = 1, perPage = 10 } = params.pagination || {};
     const { field = 'id', order = 'ASC' } = params.sort || {};
+
+    // Convert filters to snake_case for specific resources
+    const filters = snakeCaseFilterResources.includes(resource)
+      ? convertKeysToSnakeCase(params.filter || {})
+      : params.filter;
+
     const query = {
       page: page,
       page_size: perPage,
-      sortField: convertSortField(resource, field),
-      sortOrder: order,
+      sort_by: convertSortField(resource, field),
+      sort_order: order.toLowerCase(),
       [params.target]: params.id,
-      ...params.filter,
+      ...filters,
     };
     const url = `${apiUrl}/admin/${resource}?${queryString.stringify(query)}`;
 
