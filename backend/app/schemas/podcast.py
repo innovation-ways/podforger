@@ -79,11 +79,14 @@ class PodcastUpdate(BaseModel):
     content_area_ids: List[int] | None = Field(
         None, max_length=5, description="List of content area IDs (max 5)", alias="contentAreaIds"
     )
+    is_active: bool | None = Field(
+        None, description="Enable/disable automatic episode generation", alias="isActive"
+    )
 
     model_config = ConfigDict(
         populate_by_name=True,
         json_schema_extra={
-            "example": {"title": "Updated Podcast Title", "targetDurationMinutes": 30}
+            "example": {"title": "Updated Podcast Title", "targetDurationMinutes": 30, "isActive": True}
         },
     )
 

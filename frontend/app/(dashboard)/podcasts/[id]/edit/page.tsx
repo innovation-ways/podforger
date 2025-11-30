@@ -2,75 +2,364 @@
  * Podcast Edit Page (DD-F004 Phase 7)
  * Edits existing podcast using wizard components
  *
- * NOTE: This page reuses wizard components from the create flow.
- * Once wizard components are implemented in Phase 4-6, this page will:
- * 1. Fetch existing podcast data
- * 2. Pre-populate wizard with existing values
- * 3. Use same 5-step wizard as create flow
- * 4. Submit with "Update Podcast" instead of "Create Podcast"
- * 5. Redirect to detail page on success
+ * Reuses wizard step components from the create flow.
+ * Pre-populates with existing podcast data and updates on submit.
  */
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { useRouter, useParams } from 'next/navigation';
-import Link from 'next/link';
 import { usePodcast, useUpdatePodcast } from '@/lib/hooks/usePodcasts';
-import { WizardFormData } from '@/lib/types/wizard';
+import { WizardFormData, WizardStepNumber } from '@/lib/types/wizard';
+import { validateWizardStep } from '@/lib/validation/podcast-schemas';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, AlertCircle } from 'lucide-react';
+import { Progress } from '@/components/ui/progress';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@/components/ui/dialog';
+import { ArrowLeft, AlertCircle, Loader2 } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { BasicInfoStep } from '@/components/podcasts/wizard/BasicInfoStep';
+import { EpisodeConfigStep } from '@/components/podcasts/wizard/EpisodeConfigStep';
+import { CastersStep } from '@/components/podcasts/wizard/CastersStep';
+import { ContentAreasStep } from '@/components/podcasts/wizard/ContentAreasStep';
+import { ReviewStep } from '@/components/podcasts/wizard/ReviewStep';
+import { toast } from 'sonner';
+
+const STEP_TITLES: Record<WizardStepNumber, string> = {
+  1: 'Basic Info',
+  2: 'Episode Configuration',
+  3: 'Casters',
+  4: 'Content Areas',
+  5: 'Review & Save',
+};
 
 export default function PodcastEditPage() {
   const router = useRouter();
   const params = useParams();
   const podcastId = params?.id ? parseInt(params.id as string, 10) : undefined;
 
-  const { data: podcast, isLoading, error } = usePodcast(podcastId);
+  const { data: podcast, isLoading: isPodcastLoading, error } = usePodcast(podcastId);
   const updatePodcast = useUpdatePodcast(podcastId!);
 
-  // Initialize wizard data from existing podcast
-  const [wizardData, setWizardData] = useState<WizardFormData | null>(null);
+  const [currentStep, setCurrentStep] = useState<WizardStepNumber>(1);
+  const [showCancelDialog, setShowCancelDialog] = useState(false);
+  const [isInitialized, setIsInitialized] = useState(false);
+  const [formData, setFormData] = useState<WizardFormData>({
+    title: '',
+    description: '',
+    language: 'en',
+    targetDurationMinutes: 20,
+    segmentMix: {
+      includeIntro: true,
+      includeNews: true,
+      includeTopics: true,
+      includeOutro: true,
+    },
+    episodeFrequency: 'manual',
+    hostCasterId: undefined,
+    guestCasterIds: [],
+    contentAreaIds: [],
+  });
+  const [errors, setErrors] = useState<Record<string, string>>({});
 
+  // Initialize form data when podcast loads
   useEffect(() => {
-    if (podcast) {
-      // Pre-populate wizard with existing podcast data
-      setWizardData({
-        // Step 1: Basic Info
+    if (podcast && !isInitialized) {
+      // Parse segmentMix - handle both legacy and database formats
+      let parsedSegmentMix = {
+        includeIntro: true,
+        includeNews: true,
+        includeTopics: true,
+        includeOutro: true,
+      };
+
+      if (podcast.segmentMix) {
+        const mix = podcast.segmentMix as Record<string, unknown>;
+        // Legacy format check
+        if ('includeIntro' in mix) {
+          parsedSegmentMix = {
+            includeIntro: !!mix.includeIntro,
+            includeNews: !!mix.includeNews,
+            includeTopics: !!mix.includeTopics,
+            includeOutro: !!mix.includeOutro,
+          };
+        }
+        // Database format check
+        else if ('segments' in mix) {
+          const segments = mix.segments as Record<string, { included?: boolean }>;
+          parsedSegmentMix = {
+            includeIntro: !!segments?.intro?.included,
+            includeNews: !!segments?.news?.included,
+            includeTopics: !!segments?.topics?.included,
+            includeOutro: !!segments?.outro?.included,
+          };
+        }
+      }
+
+      setFormData({
         title: podcast.title,
         description: podcast.description,
         language: podcast.language,
         coverImageUrl: podcast.coverImageUrl,
-
-        // Step 2: Episode Config
         targetDurationMinutes: podcast.targetDurationMinutes,
-        segmentMix: podcast.segmentMix ?? {
-          includeIntro: true,
-          includeNews: true,
-          includeTopics: true,
-          includeOutro: true,
-        },
+        segmentMix: parsedSegmentMix,
         episodeFrequency: podcast.episodeFrequency,
         publicationSchedule: podcast.publicationSchedule ?? undefined,
-
-        // Step 3: Casters
         hostCasterId: podcast.hostCasterId ?? undefined,
         guestCasterIds: podcast.guestCasterIds,
-
-        // Step 4: Content Areas
         contentAreaIds: podcast.contentAreaIds,
       });
+      setIsInitialized(true);
     }
-  }, [podcast]);
+  }, [podcast, isInitialized]);
+
+  const handleFieldChange = useCallback((field: string, value: unknown) => {
+    setFormData((prev) => {
+      // Handle nested fields (e.g., "segmentMix.includeIntro", "publicationSchedule.timeOfDay")
+      if (field.includes('.')) {
+        const [parent, child] = field.split('.');
+        return {
+          ...prev,
+          [parent]: {
+            ...(prev[parent as keyof WizardFormData] as Record<string, unknown>),
+            [child]: value,
+          },
+        };
+      }
+
+      return { ...prev, [field]: value };
+    });
+
+    // Clear error for this field if it exists
+    setErrors((prev) => {
+      if (prev[field]) {
+        const newErrors = { ...prev };
+        delete newErrors[field];
+        return newErrors;
+      }
+      return prev;
+    });
+  }, []);
+
+  // Helper to get legacy segmentMix format for validation and step components
+  const getLegacySegmentMix = () => {
+    if ('includeIntro' in formData.segmentMix) {
+      return formData.segmentMix as {
+        includeIntro: boolean;
+        includeNews: boolean;
+        includeTopics: boolean;
+        includeOutro: boolean;
+      };
+    }
+    // Convert from SegmentMixConfiguration to legacy format
+    const config = formData.segmentMix as { segments?: { introSegment?: { enabled?: boolean }; newsSegment?: { enabled?: boolean }; topicSegments?: { enabled?: boolean }[]; outroSegment?: { enabled?: boolean } } };
+    return {
+      includeIntro: config.segments?.introSegment?.enabled ?? true,
+      includeNews: config.segments?.newsSegment?.enabled ?? true,
+      includeTopics: config.segments?.topicSegments?.[0]?.enabled ?? true,
+      includeOutro: config.segments?.outroSegment?.enabled ?? true,
+    };
+  };
+
+  // Helper to normalize episodeFrequency
+  const getNormalizedFrequency = (): 'daily' | 'weekly' | 'manual' => {
+    const freq = formData.episodeFrequency;
+    if (freq === 'daily' || freq === 'weekly' || freq === 'manual') {
+      return freq;
+    }
+    // Map weekly_custom to weekly
+    return 'weekly';
+  };
+
+  const validateCurrentStep = (): boolean => {
+    // Build validation data with legacy format
+    const validationData = {
+      ...formData,
+      segmentMix: getLegacySegmentMix(),
+      episodeFrequency: getNormalizedFrequency(),
+    };
+    const result = validateWizardStep(currentStep, validationData);
+    if (!result.success && result.errors) {
+      setErrors(result.errors);
+      return false;
+    }
+    setErrors({});
+    return true;
+  };
+
+  const handleNext = () => {
+    if (!validateCurrentStep()) {
+      toast.error('Please fix validation errors before continuing');
+      return;
+    }
+
+    if (currentStep < 5) {
+      setCurrentStep((currentStep + 1) as WizardStepNumber);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const handleBack = () => {
+    if (currentStep > 1) {
+      setCurrentStep((currentStep - 1) as WizardStepNumber);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const handleCancel = () => {
+    setShowCancelDialog(true);
+  };
+
+  const confirmCancel = () => {
+    router.push(`/podcasts/${podcastId}`);
+  };
+
+  const handleEditStep = (step: WizardStepNumber) => {
+    setCurrentStep(step);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  // Transform legacy segmentMix format to backend format
+  const transformSegmentMix = (legacyMix: typeof formData.segmentMix, totalDuration: number) => {
+    // If already in new format (has totalTargetDuration and segments), return as-is
+    if ('totalTargetDuration' in legacyMix && 'segments' in legacyMix) {
+      return legacyMix;
+    }
+
+    // Convert legacy format {includeIntro, includeNews, ...} to backend format
+    const legacy = legacyMix as {
+      includeIntro: boolean;
+      includeNews: boolean;
+      includeTopics: boolean;
+      includeOutro: boolean;
+    };
+
+    // Calculate time distribution
+    const overhead = 4; // intro (2) + outro (2)
+    const transitions = 3;
+    const contentTime = totalDuration - overhead - transitions;
+    const segmentsEnabled = [legacy.includeNews, legacy.includeTopics].filter(Boolean).length;
+    const timePerSegment = segmentsEnabled > 0 ? Math.floor(contentTime / segmentsEnabled) : 0;
+
+    return {
+      totalTargetDuration: totalDuration,
+      segments: {
+        introSegment: { enabled: true, targetMinutes: 2 },
+        outroSegment: { enabled: true, targetMinutes: 2 },
+        newsSegment: { enabled: legacy.includeNews, targetMinutes: legacy.includeNews ? timePerSegment : 0 },
+        topicSegments: [{ enabled: legacy.includeTopics, targetMinutes: legacy.includeTopics ? timePerSegment : 0 }],
+      },
+    };
+  };
+
+  const handleSubmit = async () => {
+    if (!validateCurrentStep()) {
+      toast.error('Please fix validation errors before saving');
+      return;
+    }
+
+    // Build update payload - only include fields that can be updated
+    // Transform segmentMix from legacy format to backend format
+    const updatePayload = {
+      title: formData.title,
+      description: formData.description,
+      language: formData.language,
+      coverImageUrl: formData.coverImageUrl,
+      targetDurationMinutes: formData.targetDurationMinutes,
+      segmentMix: transformSegmentMix(formData.segmentMix, formData.targetDurationMinutes),
+      episodeFrequency: formData.episodeFrequency,
+      publicationSchedule: formData.publicationSchedule,
+      hostCasterId: formData.hostCasterId,
+      guestCasterIds: formData.guestCasterIds,
+      contentAreaIds: formData.contentAreaIds,
+    };
+
+    updatePodcast.mutate(updatePayload as any, {
+      onSuccess: () => {
+        toast.success('Podcast updated successfully!');
+        router.push(`/podcasts/${podcastId}`);
+      },
+      onError: (err) => {
+        toast.error(`Failed to update podcast: ${err.message}`);
+      },
+    });
+  };
+
+  const renderStep = () => {
+    switch (currentStep) {
+      case 1:
+        return (
+          <BasicInfoStep
+            data={{
+              title: formData.title,
+              description: formData.description,
+              language: formData.language,
+              coverImageFile: undefined,
+              coverImagePreview: formData.coverImageUrl,
+            }}
+            onChange={handleFieldChange}
+            errors={errors}
+          />
+        );
+      case 2:
+        return (
+          <EpisodeConfigStep
+            data={{
+              targetDurationMinutes: formData.targetDurationMinutes,
+              segmentMix: getLegacySegmentMix(),
+              episodeFrequency: getNormalizedFrequency(),
+              publicationSchedule: formData.publicationSchedule,
+            }}
+            onChange={handleFieldChange}
+            errors={errors}
+          />
+        );
+      case 3:
+        return (
+          <CastersStep
+            data={{
+              hostCasterId: formData.hostCasterId,
+              guestCasterIds: formData.guestCasterIds || [],
+            }}
+            onChange={handleFieldChange}
+            errors={errors}
+          />
+        );
+      case 4:
+        return (
+          <ContentAreasStep
+            data={{
+              contentAreaIds: formData.contentAreaIds,
+            }}
+            onChange={handleFieldChange}
+            errors={errors}
+          />
+        );
+      case 5:
+        return <ReviewStep data={formData} onEditStep={handleEditStep} />;
+      default:
+        return null;
+    }
+  };
+
+  const progress = (currentStep / 5) * 100;
+  const isFirstStep = currentStep === 1;
+  const isLastStep = currentStep === 5;
 
   // Loading state
-  if (isLoading) {
+  if (isPodcastLoading || !isInitialized) {
     return (
-      <div data-testid="wizard-skeleton" className="container mx-auto py-8 px-4">
+      <div data-testid="wizard-skeleton" className="container max-w-4xl mx-auto py-8">
         <Skeleton className="h-8 w-48 mb-6" />
-        <Skeleton className="h-96 w-full" />
+        <Skeleton className="h-2 w-full mb-8" />
+        <Skeleton className="h-96 w-full rounded-lg" />
       </div>
     );
   }
@@ -78,16 +367,16 @@ export default function PodcastEditPage() {
   // Error state
   if (error || !podcast) {
     return (
-      <div className="container mx-auto py-8 px-4">
+      <div className="container max-w-4xl mx-auto py-8">
         <div
           data-testid="error-message"
-          className="flex flex-col items-center justify-center py-12 px-4 bg-red-50 dark:bg-red-900/20 rounded-lg"
+          className="flex flex-col items-center justify-center py-12 px-4 bg-destructive/10 rounded-lg border border-destructive/20"
         >
-          <AlertCircle className="w-16 h-16 text-red-600 dark:text-red-400 mb-4" />
-          <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
+          <AlertCircle className="w-16 h-16 text-destructive mb-4" />
+          <h2 className="text-2xl font-bold mb-2">
             Podcast not found
           </h2>
-          <p className="text-gray-600 dark:text-gray-300 mb-6 text-center">
+          <p className="text-muted-foreground mb-6 text-center">
             The podcast you're trying to edit doesn't exist or you don't have permission to edit it.
           </p>
           <Button
@@ -103,114 +392,97 @@ export default function PodcastEditPage() {
     );
   }
 
-  // Placeholder until wizard components are implemented
   return (
-    <div data-testid="podcast-wizard" className="container mx-auto py-8 px-4">
-      {/* Back button */}
-      <div className="mb-6">
-        <Link href={`/podcasts/${podcastId}`}>
-          <Button variant="ghost" size="sm" data-testid="cancel-button">
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            Cancel
-          </Button>
-        </Link>
+    <div data-testid="podcast-wizard" className="container max-w-4xl mx-auto py-8">
+      {/* Progress Indicator */}
+      <div className="mb-8" data-testid="wizard-progress">
+        <div className="flex justify-between items-center mb-2">
+          <h1 className="text-2xl font-bold">Edit Podcast</h1>
+          <span className="text-sm text-muted-foreground">
+            Step {currentStep} of 5: {STEP_TITLES[currentStep]}
+          </span>
+        </div>
+        <Progress value={progress} className="h-2" />
       </div>
 
-      <h1 className="text-3xl font-bold mb-6">Edit Podcast</h1>
+      {/* Step Content */}
+      <div
+        className="bg-card rounded-lg border p-6 mb-6 min-h-[400px]"
+        data-testid={`wizard-step-${currentStep}`}
+      >
+        {renderStep()}
+      </div>
 
-      {/* Wizard Progress Placeholder */}
-      <div data-testid="wizard-progress" className="mb-6">
-        <div className="flex items-center justify-between">
-          {['Basic Info', 'Episode Config', 'Casters', 'Content Areas', 'Review'].map(
-            (step, index) => (
-              <div
-                key={step}
-                data-testid="wizard-step"
-                className="flex items-center gap-2"
-              >
-                <div className="w-8 h-8 rounded-full bg-gray-200 dark:bg-gray-700 flex items-center justify-center">
-                  {index + 1}
-                </div>
-                <span className="text-sm text-gray-600 dark:text-gray-300">{step}</span>
-              </div>
-            )
+      {/* Navigation Buttons */}
+      <div className="flex justify-between">
+        <Button
+          variant="outline"
+          onClick={handleCancel}
+          data-testid="cancel-button"
+        >
+          Cancel
+        </Button>
+
+        <div className="flex gap-3">
+          {!isFirstStep && (
+            <Button
+              variant="outline"
+              onClick={handleBack}
+              data-testid="back-button"
+            >
+              Back
+            </Button>
+          )}
+
+          {isLastStep ? (
+            <Button
+              onClick={handleSubmit}
+              disabled={updatePodcast.isPending}
+              data-testid="submit-button"
+              className="bg-primary hover:bg-primary/90"
+            >
+              {updatePodcast.isPending ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Saving...
+                </>
+              ) : (
+                'Save Changes'
+              )}
+            </Button>
+          ) : (
+            <Button onClick={handleNext} data-testid="next-button">
+              Next
+            </Button>
           )}
         </div>
       </div>
 
-      {/* Wizard Content Placeholder */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Edit Implementation Pending</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <p className="text-gray-600 dark:text-gray-300">
-            This edit page will reuse the same 5-step wizard as the create flow (Phase 4-6).
-          </p>
-
-          <div className="p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
-            <h3 className="font-semibold text-blue-900 dark:text-blue-200 mb-2">
-              Current Podcast Data (Pre-loaded):
-            </h3>
-            <ul className="text-sm text-blue-800 dark:text-blue-300 space-y-1">
-              <li data-testid="title-input">• Title: {podcast.title}</li>
-              <li data-testid="description-input">• Description: {podcast.description}</li>
-              <li data-testid="language-select">• Language: {podcast.language}</li>
-              <li data-testid="duration-select">
-                • Duration: {podcast.targetDurationMinutes} minutes
-              </li>
-              <li>• Frequency: {podcast.episodeFrequency}</li>
-              <li>• Host Caster ID: {podcast.hostCasterId}</li>
-              <li>• Guest Caster IDs: {podcast.guestCasterIds.join(', ')}</li>
-              <li>• Content Area IDs: {podcast.contentAreaIds.join(', ')}</li>
-            </ul>
-          </div>
-
-          <div className="flex gap-2">
-            <Button data-testid="next-button" variant="default" disabled>
-              Next Step
-            </Button>
-            <Button data-testid="back-button" variant="outline" disabled>
-              Previous Step
+      {/* Cancel Confirmation Dialog */}
+      <Dialog open={showCancelDialog} onOpenChange={setShowCancelDialog}>
+        <DialogContent data-testid="cancel-dialog">
+          <DialogHeader>
+            <DialogTitle>Discard Changes?</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to cancel? Any unsaved changes will be lost.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setShowCancelDialog(false)}
+            >
+              No, Continue Editing
             </Button>
             <Button
-              data-testid="submit-button"
-              variant="default"
-              className="ml-auto"
-              disabled
+              variant="destructive"
+              onClick={confirmCancel}
             >
-              Update Podcast
+              Yes, Discard Changes
             </Button>
-          </div>
-
-          <div className="p-4 bg-yellow-50 dark:bg-yellow-900/20 rounded-lg">
-            <p className="text-sm text-yellow-800 dark:text-yellow-300">
-              <strong>Note:</strong> Once wizard components (BasicInfoStep, EpisodeConfigStep,
-              CastersStep, ContentAreasStep, ReviewStep) are implemented in Phase 4-6, this
-              page will automatically:
-            </p>
-            <ul className="text-sm text-yellow-800 dark:text-yellow-300 mt-2 space-y-1 list-disc list-inside">
-              <li>Pre-populate all fields with existing podcast data</li>
-              <li>Allow editing any field across all 5 wizard steps</li>
-              <li>Show "Update Podcast" button instead of "Create Podcast"</li>
-              <li>Validate changes before submission</li>
-              <li>Redirect to detail page on successful update</li>
-            </ul>
-          </div>
-
-          {/* Hidden test IDs for E2E tests */}
-          <div className="hidden">
-            <div data-testid="current-step">1</div>
-            <div data-testid="title-error"></div>
-            <div data-testid="review-title">{podcast.title}</div>
-            <div data-testid="review-duration">{podcast.targetDurationMinutes} minutes</div>
-            <div data-testid="review-host">Host: Caster {podcast.hostCasterId}</div>
-            <div data-testid="selected-count">
-              {podcast.contentAreaIds.length} of 5
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

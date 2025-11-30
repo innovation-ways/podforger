@@ -302,13 +302,22 @@ class PodcastService:
         # Add episode statistics for each podcast
         from app.models.episode import Episode
         for podcast in items:
-            # Count completed episodes
+            # Count completed episodes (total)
             stats_query = select(func.count(Episode.episode_id)).where(
                 Episode.podcast_id == podcast.podcast_id,
                 Episode.status == 'completed'
             )
             completed_result = await self.session.execute(stats_query)
             completed_count = completed_result.scalar() or 0
+
+            # Count public episodes (is_public = true AND status = completed)
+            public_query = select(func.count(Episode.episode_id)).where(
+                Episode.podcast_id == podcast.podcast_id,
+                Episode.status == 'completed',
+                Episode.is_public == True
+            )
+            public_result = await self.session.execute(public_query)
+            public_count = public_result.scalar() or 0
 
             # Get last completed episode date
             last_episode_query = select(Episode.completed_date).where(
@@ -321,7 +330,8 @@ class PodcastService:
             # Add episode_stats as a dynamic attribute
             podcast.episode_stats = {
                 'total': completed_count,
-                'published': completed_count,  # For now, completed = published
+                'published': public_count,  # Count of episodes with is_public=true
+                'publicCount': public_count,  # Alias for frontend compatibility
                 'draft': 0,
                 'generating': 0,
                 'last_generated_date': last_date.isoformat() if last_date else None
@@ -351,6 +361,7 @@ class PodcastService:
         episode_frequency: str | None = None,
         publication_schedule: dict | None = None,
         content_area_ids: list[int] | None = None,
+        is_active: bool | None = None,
     ) -> Podcast:
         """
         Update podcast with validation (enhanced for F058).
@@ -367,6 +378,7 @@ class PodcastService:
             episode_frequency: New frequency (daily, weekly, manual)
             publication_schedule: New schedule (validated by frequency)
             content_area_ids: New content area IDs (max 5)
+            is_active: Enable/disable automatic episode generation
 
         Returns:
             Updated Podcast
@@ -466,6 +478,15 @@ class PodcastService:
 
                 # Update relationship
                 podcast.content_areas = found_areas
+
+        # Handle is_active toggle
+        if is_active is not None:
+            podcast.is_active = is_active
+            logger.info(
+                "podcast_active_status_changed",
+                podcast_id=podcast_id,
+                is_active=is_active
+            )
 
         await self.session.commit()
 

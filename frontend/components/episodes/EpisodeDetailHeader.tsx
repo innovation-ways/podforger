@@ -1,11 +1,16 @@
 /**
  * Episode Detail Header Component
  * Displays episode number, title, status, and action buttons
+ *
+ * Back button navigation:
+ * - Default: Returns to episodes list page
+ * - With ?from=podcast: Returns to podcast detail page
  */
 
 'use client';
 
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { Download, Share2, ChevronLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -27,6 +32,7 @@ interface EpisodeDetailHeaderProps {
 }
 
 export function EpisodeDetailHeader({ episode, podcastId, podcastTitle }: EpisodeDetailHeaderProps) {
+  const searchParams = useSearchParams();
   const { mutate: retryEpisode, isLoading: isRetrying } = useMockRetryEpisode();
 
   const handleDownload = () => {
@@ -52,16 +58,27 @@ export function EpisodeDetailHeader({ episode, podcastId, podcastTitle }: Episod
   const backToPodcastId = podcastId || (episode as any).podcastId;
   const backToPodcastTitle = podcastTitle || episode.podcastTitle;
 
+  // Determine back navigation based on origin
+  // - ?from=podcast → Return to podcast detail page
+  // - Default → Return to episodes list page
+  const fromPodcast = searchParams.get('from') === 'podcast';
+  const backUrl = fromPodcast
+    ? `/podcasts/${backToPodcastId}`
+    : `/podcasts/${backToPodcastId}/episodes`;
+  const backLabel = fromPodcast
+    ? `Back to ${backToPodcastTitle || 'Podcast'}`
+    : 'Back to Episodes';
+
   return (
     <div data-testid="episode-detail-header" className="mb-8">
-      {/* Back to Podcast Link */}
+      {/* Back Link - navigates to episodes list or podcast detail based on origin */}
       {backToPodcastId && (
         <Link
-          href={`/dashboard/podcasts/${backToPodcastId}`}
+          href={backUrl}
           className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-primary transition-colors mb-4 group"
         >
           <ChevronLeft className="w-4 h-4 transition-transform group-hover:-translate-x-0.5" />
-          <span>Back to {backToPodcastTitle || 'Podcast'}</span>
+          <span>{backLabel}</span>
         </Link>
       )}
 

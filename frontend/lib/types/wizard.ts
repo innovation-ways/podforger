@@ -522,6 +522,7 @@ export interface PodcastUpdateRequest {
   hostId?: number;
   guestIds?: number[];
   contentAreaIds?: number[];
+  isActive?: boolean;
 }
 
 /**

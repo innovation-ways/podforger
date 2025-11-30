@@ -7,7 +7,7 @@
 
 'use client';
 
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -25,10 +25,15 @@ interface EpisodeNavigationProps {
 
 export function EpisodeNavigation({ episodeId, podcastId }: EpisodeNavigationProps) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { data: adjacentEpisodes, isLoading } = useAdjacentEpisodes(episodeId);
 
+  // Preserve the 'from' parameter when navigating between episodes
+  const fromParam = searchParams.get('from');
+  const queryString = fromParam ? `?from=${fromParam}` : '';
+
   const handleNavigate = (targetEpisodeId: number) => {
-    router.push(`/podcasts/${podcastId}/episodes/${targetEpisodeId}`);
+    router.push(`/podcasts/${podcastId}/episodes/${targetEpisodeId}${queryString}`);
   };
 
   // Don't render if still loading or no navigation available

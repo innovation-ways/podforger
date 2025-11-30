@@ -24,12 +24,30 @@ import {
   Play,
   Globe,
   Clock,
-  Power,
-  PowerOff
 } from 'lucide-react';
 
 // Default podcast cover image
 const DEFAULT_PODCAST_COVER = '/assets/default_podcast_logo.png';
+
+// Language code to full name mapping
+const LANGUAGE_NAMES: Record<string, string> = {
+  en: 'English',
+  es: 'Spanish',
+  fr: 'French',
+  de: 'German',
+  it: 'Italian',
+  pt: 'Portuguese',
+  ja: 'Japanese',
+  ko: 'Korean',
+  zh: 'Chinese',
+  nl: 'Dutch',
+  ru: 'Russian',
+  ar: 'Arabic',
+};
+
+const getLanguageName = (code: string): string => {
+  return LANGUAGE_NAMES[code.toLowerCase()] || code.toUpperCase();
+};
 
 interface PodcastDetailHeroProps {
   podcast: Podcast;
@@ -151,35 +169,10 @@ export function PodcastDetailHero({
                 {podcast.status === 'active' ? 'Active' : 'Archived'}
               </Badge>
 
-              {/* Active/Inactive Badge */}
-              <Badge
-                data-testid="active-badge"
-                variant="outline"
-                className={`
-                  px-3 py-1 text-sm font-medium
-                  ${isPodcastActive
-                    ? 'border-green-500/50 text-green-400'
-                    : 'border-red-500/50 text-red-400'
-                  }
-                `}
-              >
-                {isPodcastActive ? (
-                  <>
-                    <Power className="w-3 h-3 mr-1" />
-                    Enabled
-                  </>
-                ) : (
-                  <>
-                    <PowerOff className="w-3 h-3 mr-1" />
-                    Disabled
-                  </>
-                )}
-              </Badge>
-
               {/* Language */}
               <div className="flex items-center gap-1.5 text-muted-foreground">
                 <Globe className="w-4 h-4" />
-                <span className="text-body-sm">{podcast.language.toUpperCase()}</span>
+                <span className="text-body-sm">{getLanguageName(podcast.language)}</span>
               </div>
 
               {/* Duration */}

@@ -56,11 +56,31 @@ export function PodcastConfigurationDisplay({
     return timeOfDay;
   };
 
+  // Handle both legacy format (includeIntro) and database format (segments.intro.included)
+  const getSegmentEnabled = (segmentKey: string): boolean => {
+    const segmentMix = podcast.segmentMix as Record<string, unknown> | null;
+    if (!segmentMix) return false;
+
+    // Legacy format: includeIntro, includeNews, etc.
+    const legacyKey = `include${segmentKey.charAt(0).toUpperCase()}${segmentKey.slice(1)}`;
+    if (legacyKey in segmentMix) {
+      return !!segmentMix[legacyKey];
+    }
+
+    // Database format: segments.intro.included, segments.news.included, etc.
+    const segments = segmentMix.segments as Record<string, { included?: boolean }> | undefined;
+    if (segments && segments[segmentKey]) {
+      return !!segments[segmentKey].included;
+    }
+
+    return false;
+  };
+
   const segmentTypes = [
-    { key: 'includeIntro', label: 'Intro', enabled: podcast.segmentMix?.includeIntro ?? false },
-    { key: 'includeNews', label: 'News', enabled: podcast.segmentMix?.includeNews ?? false },
-    { key: 'includeTopics', label: 'Topics', enabled: podcast.segmentMix?.includeTopics ?? false },
-    { key: 'includeOutro', label: 'Outro', enabled: podcast.segmentMix?.includeOutro ?? false },
+    { key: 'intro', label: 'Intro', enabled: getSegmentEnabled('intro') },
+    { key: 'news', label: 'News', enabled: getSegmentEnabled('news') },
+    { key: 'topics', label: 'Topics', enabled: getSegmentEnabled('topics') },
+    { key: 'outro', label: 'Outro', enabled: getSegmentEnabled('outro') },
   ];
 
   const enabledSegments = segmentTypes.filter(s => s.enabled);

@@ -34,7 +34,8 @@ export default function PodcastDetailPage() {
 
   const [showArchiveDialog, setShowArchiveDialog] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
-  const [isTogglingActive, setIsTogglingActive] = useState(false);
+  const [showToggleDialog, setShowToggleDialog] = useState(false);
+  const [pendingActiveState, setPendingActiveState] = useState<boolean | null>(null);
 
   // Handle archive action
   const handleArchive = () => {
@@ -58,23 +59,36 @@ export default function PodcastDetailPage() {
   };
 
   // Handle toggle active/inactive (is_active field)
-  const handleToggleActive = async (isActive: boolean) => {
-    setIsTogglingActive(true);
-    try {
-      // Note: This will use the update endpoint to toggle is_active
-      // For now, we show the intent - the backend needs to support this field
-      toast.success(
-        isActive
-          ? 'Podcast enabled - will generate episodes'
-          : 'Podcast disabled - episode generation paused'
-      );
-      // TODO: When backend supports is_active toggle:
-      // await updatePodcast.mutateAsync({ isActive });
-    } catch (err) {
-      toast.error('Failed to update podcast status');
-    } finally {
-      setIsTogglingActive(false);
+  const handleToggleActive = (isActive: boolean) => {
+    // Show confirmation dialog for disabling (not for enabling)
+    if (!isActive) {
+      setPendingActiveState(isActive);
+      setShowToggleDialog(true);
+    } else {
+      // Enable directly without confirmation
+      confirmToggleActive(isActive);
     }
+  };
+
+  // Confirm toggle active status
+  const confirmToggleActive = (isActive: boolean) => {
+    updatePodcast.mutate(
+      { isActive },
+      {
+        onSuccess: () => {
+          setShowToggleDialog(false);
+          setPendingActiveState(null);
+          toast.success(
+            isActive
+              ? 'Podcast enabled - will generate episodes'
+              : 'Podcast disabled - episode generation paused'
+          );
+        },
+        onError: () => {
+          setPendingActiveState(null);
+        },
+      }
+    );
   };
 
   // Handle delete action
@@ -186,7 +200,7 @@ export default function PodcastDetailPage() {
         onActivate={handleActivate}
         onDelete={handleDelete}
         onToggleActive={handleToggleActive}
-        isToggling={isTogglingActive}
+        isToggling={updatePodcast.isPending}
       />
 
       {/* Content Grid */}
@@ -230,6 +244,23 @@ export default function PodcastDetailPage() {
         onCancel={() => setShowDeleteDialog(false)}
         variant="destructive"
         isLoading={deletePodcast.isPending}
+      />
+
+      {/* Toggle Active Confirmation Dialog */}
+      <ConfirmationDialog
+        open={showToggleDialog}
+        onOpenChange={setShowToggleDialog}
+        title="Disable Podcast"
+        description="Are you sure you want to disable this podcast? Automatic episode generation will be paused. You can re-enable it at any time."
+        confirmText="Disable"
+        cancelText="Cancel"
+        onConfirm={() => pendingActiveState !== null && confirmToggleActive(pendingActiveState)}
+        onCancel={() => {
+          setShowToggleDialog(false);
+          setPendingActiveState(null);
+        }}
+        variant="default"
+        isLoading={updatePodcast.isPending}
       />
     </div>
   );

@@ -62,8 +62,9 @@ export function PodcastDetailView({
   };
 
   const handleEpisodeClick = (episodeId: number) => {
-    // Navigate directly to the modern episode detail page
-    router.push(`/podcasts/${podcastId}/episodes/${episodeId}`);
+    // Navigate directly to the modern episode detail page with from=podcast
+    // so the back button returns to the podcast detail page
+    router.push(`/podcasts/${podcastId}/episodes/${episodeId}?from=podcast`);
   };
 
   return (

@@ -83,6 +83,43 @@ async def get_podcast_with_access_check(
     content_areas_list = [ContentAreaResponse.model_validate(ca) for ca in podcast.content_areas] if podcast.content_areas else []
     content_area_ids_list = [ca.content_area_id for ca in podcast.content_areas] if podcast.content_areas else []
 
+    # Calculate episode stats
+    from sqlalchemy import select, func
+    from app.models.episode import Episode
+
+    # Count completed episodes (total)
+    stats_query = select(func.count(Episode.episode_id)).where(
+        Episode.podcast_id == podcast_id,
+        Episode.status == 'completed'
+    )
+    completed_result = await session.execute(stats_query)
+    completed_count = completed_result.scalar() or 0
+
+    # Count public episodes (is_public = true AND status = completed)
+    public_query = select(func.count(Episode.episode_id)).where(
+        Episode.podcast_id == podcast_id,
+        Episode.status == 'completed',
+        Episode.is_public == True
+    )
+    public_result = await session.execute(public_query)
+    public_count = public_result.scalar() or 0
+
+    # Get last completed episode date
+    last_episode_query = select(Episode.completed_date).where(
+        Episode.podcast_id == podcast_id,
+        Episode.status == 'completed'
+    ).order_by(Episode.completed_date.desc()).limit(1)
+    last_date_result = await session.execute(last_episode_query)
+    last_date = last_date_result.scalar()
+
+    episode_stats = EpisodeStats(
+        total=completed_count,
+        published=public_count,
+        draft=0,
+        generating=0,
+        last_generated_date=last_date.isoformat() if last_date else None
+    )
+
     podcast_dict = {
         "podcast_id": podcast.podcast_id,
         "title": podcast.title,
@@ -96,6 +133,7 @@ async def get_podcast_with_access_check(
         "content_area_ids": content_area_ids_list,
         "is_active": podcast.is_active,
         "created_date": podcast.created_date,
+        "episode_stats": episode_stats,
     }
 
     logger.debug("podcast_dict_content_areas", content_areas_in_dict=len(podcast_dict["content_areas"]), content_area_names=[ca.name for ca in podcast_dict["content_areas"]])
@@ -293,6 +331,7 @@ async def update_podcast(
             eligible_host_casters=podcast_data.eligible_host_casters,
             eligible_guest_casters=podcast_data.eligible_guest_casters,
             content_area_ids=podcast_data.content_area_ids,
+            is_active=podcast_data.is_active,
         )
 
         logger.info("api_podcast_updated", podcast_id=podcast_id, user_id=current_user.user_id)
@@ -355,6 +394,7 @@ async def update_podcast_details(
             eligible_host_casters=podcast_data.eligible_host_casters,
             eligible_guest_casters=podcast_data.eligible_guest_casters,
             content_area_ids=podcast_data.content_area_ids,
+            is_active=podcast_data.is_active,
         )
 
         logger.info("api_podcast_details_updated", podcast_id=podcast_id, user_id=current_user.user_id)
