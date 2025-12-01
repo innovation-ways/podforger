@@ -1,77 +1,130 @@
 'use client';
 
 import { useAuth } from '@/lib/hooks/useAuth';
-import { Loader2, CreditCard, Mail, Calendar } from 'lucide-react';
+import { useTierData } from '@/hooks/useTierData';
+import { usePricing, useUpgradeTier } from '@/lib/hooks/usePricing';
+import { formatPrice, formatMinutes, formatPodcastLimit } from '@/lib/utils/pricing';
+import { Loader2, CreditCard, Mail, Calendar, Check, Sparkles } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useRouter } from 'next/navigation';
 
 export default function BillingPage() {
-  const { user, isLoading } = useAuth();
+  const router = useRouter();
+  const { user, isLoading: authLoading } = useAuth();
+  const { tierData, isLoading: tierLoading } = useTierData();
+  const { data: pricing, isLoading: pricingLoading } = usePricing();
+
+  const isLoading = authLoading || tierLoading || pricingLoading;
+
+  // Get current tier info from pricing data
+  const currentTierName = tierData?.tier ?? 'free';
+  const currentTier = pricing?.tiers.find(t => t.tierName === currentTierName);
+  const { tier: upgradeTier } = useUpgradeTier(currentTierName);
 
   if (isLoading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <Loader2 className="w-8 h-8 animate-spin text-purple-600" />
-      </div>
-    );
+    return <BillingPageSkeleton />;
   }
 
   return (
     <div className="px-6 py-8 space-y-6" data-testid="billing-page">
-        {/* Current Plan Section */}
-        <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-6 mb-6">
-          <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
-            <CreditCard className="w-5 h-5" />
-            Current Plan
-          </h2>
+      {/* Current Plan Section */}
+      <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-6 mb-6">
+        <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
+          <CreditCard className="w-5 h-5" />
+          Current Plan
+        </h2>
 
-          <div className="bg-gradient-to-r from-purple-50 to-blue-50 dark:from-purple-900/20 dark:to-blue-900/20 rounded-lg p-6 mb-6">
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <h3 className="text-2xl font-bold text-purple-600 dark:text-purple-400">
-                  Free Plan
-                </h3>
-                <p className="text-gray-600 dark:text-gray-400 mt-1">
-                  Currently active
-                </p>
-              </div>
-              <div className="text-right">
-                <p className="text-3xl font-bold">$0</p>
-                <p className="text-sm text-gray-600 dark:text-gray-400">
-                  per month
-                </p>
-              </div>
+        <div className="bg-gradient-to-r from-purple-50 to-blue-50 dark:from-purple-900/20 dark:to-blue-900/20 rounded-lg p-6 mb-6">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <h3 className="text-2xl font-bold text-purple-600 dark:text-purple-400">
+                {currentTier?.displayName ?? 'Free Plan'}
+              </h3>
+              <p className="text-gray-600 dark:text-gray-400 mt-1">
+                Currently active
+              </p>
             </div>
+            <div className="text-right">
+              <p className="text-3xl font-bold">
+                {formatPrice(currentTier?.pricing?.priceCents ?? 0)}
+              </p>
+              {currentTier?.pricing?.priceCents ? (
+                <p className="text-sm text-gray-600 dark:text-gray-400">
+                  per {currentTier.pricing.billingInterval}
+                </p>
+              ) : null}
+            </div>
+          </div>
 
+          {currentTier && (
             <div className="border-t border-gray-200 dark:border-gray-700 pt-4 mt-4">
               <h4 className="font-semibold mb-2">Plan includes:</h4>
               <ul className="space-y-2 text-sm text-gray-600 dark:text-gray-400">
                 <li className="flex items-start gap-2">
-                  <span className="text-green-600 dark:text-green-400 mt-0.5">
-                    ✓
-                  </span>
-                  <span>Basic podcast generation features</span>
+                  <Check className="w-4 h-4 text-green-600 dark:text-green-400 mt-0.5 shrink-0" />
+                  <span>{formatMinutes(currentTier.monthlyMinutesQuota)} of audio per month</span>
                 </li>
                 <li className="flex items-start gap-2">
-                  <span className="text-green-600 dark:text-green-400 mt-0.5">
-                    ✓
-                  </span>
-                  <span>Up to 5 podcasts per month</span>
+                  <Check className="w-4 h-4 text-green-600 dark:text-green-400 mt-0.5 shrink-0" />
+                  <span>{formatPodcastLimit(currentTier.maxPodcasts)}</span>
                 </li>
                 <li className="flex items-start gap-2">
-                  <span className="text-green-600 dark:text-green-400 mt-0.5">
-                    ✓
-                  </span>
-                  <span>Standard voice options</span>
+                  <Check className="w-4 h-4 text-green-600 dark:text-green-400 mt-0.5 shrink-0" />
+                  <span>{currentTier.maxEpisodeDurationMinutes}-minute max episode duration</span>
                 </li>
                 <li className="flex items-start gap-2">
-                  <span className="text-green-600 dark:text-green-400 mt-0.5">
-                    ✓
-                  </span>
-                  <span>Community support</span>
+                  <Check className="w-4 h-4 text-green-600 dark:text-green-400 mt-0.5 shrink-0" />
+                  <span>{currentTier.retentionDays} days audio retention</span>
                 </li>
+                {currentTier.features.canPublishPublicly && (
+                  <li className="flex items-start gap-2">
+                    <Check className="w-4 h-4 text-green-600 dark:text-green-400 mt-0.5 shrink-0" />
+                    <span>Public podcast publishing</span>
+                  </li>
+                )}
+                {currentTier.features.hasAnalytics && (
+                  <li className="flex items-start gap-2">
+                    <Check className="w-4 h-4 text-green-600 dark:text-green-400 mt-0.5 shrink-0" />
+                    <span>Advanced analytics</span>
+                  </li>
+                )}
               </ul>
             </div>
-          </div>
+          )}
+        </div>
 
+        {/* Upgrade Section - Show if upgrade tier available */}
+        {upgradeTier && (
+          <div className="bg-primary/5 rounded-lg p-4 border border-primary/20">
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="flex items-center gap-2 mb-1">
+                  <Sparkles className="w-5 h-5 text-primary" />
+                  <h4 className="font-semibold">Upgrade to {upgradeTier.displayName}</h4>
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  Get {formatMinutes(upgradeTier.monthlyMinutesQuota)}/month, {formatPodcastLimit(upgradeTier.maxPodcasts)}, and more
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="text-2xl font-bold">
+                  {formatPrice(upgradeTier.pricing?.priceCents)}
+                  <span className="text-sm font-normal text-muted-foreground">/mo</span>
+                </p>
+                <Button
+                  className="mt-2"
+                  onClick={() => router.push(`/pricing?upgrade=${upgradeTier.tierName}`)}
+                >
+                  Upgrade Now
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Notification for free tier users without upgrade available */}
+        {!upgradeTier && currentTierName === 'free' && (
           <div className="text-center">
             <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
               Want more features? Premium plans coming soon!
@@ -84,58 +137,94 @@ export default function BillingPage() {
               </p>
             </div>
           </div>
-        </div>
+        )}
+      </div>
 
-        {/* Billing Information - Placeholder */}
-        <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-6 mb-6">
-          <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
-            <Mail className="w-5 h-5" />
-            Billing Information
-          </h2>
+      {/* Billing Information */}
+      <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-6 mb-6">
+        <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
+          <Mail className="w-5 h-5" />
+          Billing Information
+        </h2>
 
-          <div className="space-y-4">
-            <div className="flex items-center justify-between py-3 border-b border-gray-200 dark:border-gray-700">
-              <div>
-                <p className="font-medium">Email for receipts</p>
-                <p className="text-sm text-gray-600 dark:text-gray-400">
-                  {user?.email}
-                </p>
-              </div>
-            </div>
-
-            <div className="bg-gray-50 dark:bg-gray-900 rounded-lg p-4">
+        <div className="space-y-4">
+          <div className="flex items-center justify-between py-3 border-b border-gray-200 dark:border-gray-700">
+            <div>
+              <p className="font-medium">Email for receipts</p>
               <p className="text-sm text-gray-600 dark:text-gray-400">
-                Payment method information will appear here once billing is
-                enabled for your account.
+                {user?.email}
               </p>
             </div>
           </div>
-        </div>
 
-        {/* Billing History - Placeholder */}
-        <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-6">
-          <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
-            <Calendar className="w-5 h-5" />
-            Billing History
-          </h2>
-
-          <div className="bg-gray-50 dark:bg-gray-900 rounded-lg p-8 text-center">
-            <Calendar className="w-12 h-12 mx-auto mb-3 text-gray-400" />
-            <p className="text-gray-600 dark:text-gray-400 mb-1">
-              No billing history yet
-            </p>
-            <p className="text-sm text-gray-500 dark:text-gray-500">
-              Your invoices and payment history will appear here
+          <div className="bg-gray-50 dark:bg-gray-900 rounded-lg p-4">
+            <p className="text-sm text-gray-600 dark:text-gray-400">
+              Payment method information will appear here once billing is
+              enabled for your account.
             </p>
           </div>
         </div>
+      </div>
 
-        {/* Footer Note */}
-        <div className="text-center">
-          <p className="text-sm text-muted-foreground">
-            Full billing features coming soon.
+      {/* Billing History */}
+      <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-6">
+        <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
+          <Calendar className="w-5 h-5" />
+          Billing History
+        </h2>
+
+        <div className="bg-gray-50 dark:bg-gray-900 rounded-lg p-8 text-center">
+          <Calendar className="w-12 h-12 mx-auto mb-3 text-gray-400" />
+          <p className="text-gray-600 dark:text-gray-400 mb-1">
+            No billing history yet
+          </p>
+          <p className="text-sm text-gray-500 dark:text-gray-500">
+            Your invoices and payment history will appear here
           </p>
         </div>
+      </div>
+
+      {/* Footer Note */}
+      <div className="text-center">
+        <p className="text-sm text-muted-foreground">
+          Full billing features coming soon.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Loading skeleton for billing page
+ */
+function BillingPageSkeleton() {
+  return (
+    <div className="px-6 py-8 space-y-6">
+      <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-6">
+        <div className="flex items-center gap-2 mb-4">
+          <Skeleton className="h-5 w-5" />
+          <Skeleton className="h-6 w-32" />
+        </div>
+        <div className="bg-gradient-to-r from-purple-50 to-blue-50 dark:from-purple-900/20 dark:to-blue-900/20 rounded-lg p-6">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <Skeleton className="h-8 w-32 mb-2" />
+              <Skeleton className="h-4 w-24" />
+            </div>
+            <div className="text-right">
+              <Skeleton className="h-10 w-16 mb-1" />
+              <Skeleton className="h-4 w-20" />
+            </div>
+          </div>
+          <Skeleton className="h-px w-full mb-4" />
+          <Skeleton className="h-4 w-24 mb-2" />
+          <div className="space-y-2">
+            {[1, 2, 3, 4].map(i => (
+              <Skeleton key={i} className="h-4 w-full max-w-xs" />
+            ))}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

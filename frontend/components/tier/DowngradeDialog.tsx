@@ -18,6 +18,8 @@ import { useRouter } from "next/navigation";
 import { useDowngradePreview } from "@/hooks/useTierData";
 import { apiClient } from "@/lib/api/client";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useProTier, useFreeTier } from "@/lib/hooks/usePricing";
+import { formatMinutes } from "@/lib/utils/pricing";
 
 interface DowngradeDialogProps {
   /**
@@ -52,6 +54,8 @@ interface DowngradeDialogProps {
 export function DowngradeDialog({ isOpen, onClose }: DowngradeDialogProps) {
   const router = useRouter();
   const [isConfirming, setIsConfirming] = useState(false);
+  const { tier: proTier } = useProTier();
+  const { tier: freeTier } = useFreeTier();
 
   // Fetch downgrade preview when dialog opens
   const { preview, isLoading } = useDowngradePreview("free", isOpen);
@@ -162,7 +166,7 @@ export function DowngradeDialog({ isOpen, onClose }: DowngradeDialogProps) {
               <li>• Advanced Analytics</li>
               <li>• YouTube Integration</li>
               <li>• RSS Feed Generation</li>
-              <li>• 240 minutes/month quota (reduced to 30 minutes)</li>
+              <li>• {proTier ? formatMinutes(proTier.monthlyMinutesQuota) : '240 minutes'}/month quota (reduced to {freeTier ? formatMinutes(freeTier.monthlyMinutesQuota) : '30 minutes'})</li>
               <li>• Unlimited podcasts (reduced to 3 max)</li>
             </ul>
           </div>

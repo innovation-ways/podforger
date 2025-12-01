@@ -65,15 +65,16 @@ def get_database_url() -> str:
     """
     Get test database URL.
 
+    SAFETY: This function ONLY reads TEST_DATABASE_URL.
+    It NEVER reads DATABASE_URL from environment to prevent
+    accidental operations on the main/production database.
+
     Priority:
-    1. DATABASE_URL environment variable (for Docker workers)
-    2. TEST_DATABASE_URL environment variable (for local testing)
-    3. Default from settings
+    1. TEST_DATABASE_URL environment variable
+    2. Default from settings (localhost:5433/podforger_test)
     """
-    # Check DATABASE_URL first (used by Docker workers)
-    if db_url := os.getenv("DATABASE_URL"):
-        return db_url
-    # Fallback to TEST_DATABASE_URL (for local testing)
+    # CRITICAL: NEVER read DATABASE_URL - only TEST_DATABASE_URL
+    # This prevents accidental destruction of main database
     return os.getenv("TEST_DATABASE_URL", settings.TEST_DATABASE_URL)
 
 

@@ -3,87 +3,38 @@
 import { useState } from 'react';
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
-import { Check, Sparkles, ArrowRight } from "lucide-react";
+import { Check, Sparkles, ArrowRight, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-
-interface PricingTier {
-  id: string;
-  name: string;
-  price: string;
-  period: string;
-  description: string;
-  features: string[];
-  cta_text: string;
-  cta_href: string;
-  highlighted?: boolean;
-}
-
-const PRICING_TIERS: PricingTier[] = [
-  {
-    id: "free",
-    name: "Starter",
-    price: "$0",
-    period: "forever",
-    description: "Perfect for trying out PodForger",
-    features: [
-      "1 podcast",
-      "5 episodes per month",
-      "2 AI casters",
-      "Basic voice options",
-      "Community support",
-    ],
-    cta_text: "Start Free",
-    cta_href: "/register",
-  },
-  {
-    id: "pro",
-    name: "Pro",
-    price: "$19",
-    period: "/month",
-    description: "For serious podcast creators",
-    features: [
-      "Unlimited podcasts",
-      "100 episodes per month",
-      "10 AI casters",
-      "Premium voice options",
-      "Custom RSS feeds",
-      "Priority support",
-      "Advanced analytics",
-    ],
-    cta_text: "Start Pro Trial",
-    cta_href: "/register?plan=pro",
-    highlighted: true,
-  },
-  {
-    id: "enterprise",
-    name: "Enterprise",
-    price: "Custom",
-    period: "pricing",
-    description: "For teams and organizations",
-    features: [
-      "Everything in Pro",
-      "Unlimited episodes",
-      "Unlimited AI casters",
-      "Custom voice cloning",
-      "White-label options",
-      "Dedicated support",
-      "SLA guarantee",
-      "API access",
-    ],
-    cta_text: "Contact Sales",
-    cta_href: "/contact",
-  },
-];
+import { usePricing } from "@/lib/hooks/usePricing";
+import {
+  formatPrice,
+  formatMinutes,
+  formatPodcastLimit,
+  formatEpisodeDuration,
+} from "@/lib/utils/pricing";
+import type { PricingTier } from "@/src/types/api/pricing.generated";
+import { Skeleton } from "@/components/ui/skeleton";
 
 interface PricingSectionProps {
   className?: string;
 }
 
+/**
+ * Pricing section for the landing page
+ *
+ * Displays dynamically loaded pricing tiers from the API
+ * with support for monthly/yearly billing toggle
+ */
 export function PricingSection({ className }: PricingSectionProps) {
   const [billingPeriod, setBillingPeriod] = useState<'monthly' | 'yearly'>('monthly');
+  const { data: pricing, isLoading, error } = usePricing();
 
   return (
-    <section className={cn("section-padding relative overflow-hidden", className)} id="pricing">
+    <section
+      className={cn("section-padding relative overflow-hidden", className)}
+      id="pricing"
+      data-testid="pricing-section"
+    >
       {/* Background */}
       <div className="absolute inset-0 bg-gradient-to-b from-transparent via-primary/5 to-transparent" />
 
@@ -128,17 +79,36 @@ export function PricingSection({ className }: PricingSectionProps) {
           </div>
         </div>
 
+        {/* Loading State */}
+        {isLoading && <PricingSkeleton />}
+
+        {/* Error State */}
+        {error && !isLoading && (
+          <div className="text-center py-12">
+            <p className="text-destructive mb-4">
+              Failed to load pricing. Please try again later.
+            </p>
+            <Button variant="outline" onClick={() => window.location.reload()}>
+              Retry
+            </Button>
+          </div>
+        )}
+
         {/* Pricing Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8">
-          {PRICING_TIERS.map((tier, index) => (
-            <PricingCard
-              key={tier.id}
-              tier={tier}
-              index={index}
-              billingPeriod={billingPeriod}
-            />
-          ))}
-        </div>
+        {pricing && !isLoading && (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8">
+            {pricing.tiers.map((tier, index) => (
+              <PricingCard
+                key={tier.tierName}
+                tier={tier}
+                index={index}
+                billingPeriod={billingPeriod}
+              />
+            ))}
+            {/* Enterprise card - static since not in API */}
+            <EnterpriseCard index={pricing.tiers.length} />
+          </div>
+        )}
 
         {/* Trust Badges */}
         <div className="mt-16 text-center">
@@ -160,23 +130,39 @@ interface PricingCardProps {
   billingPeriod: 'monthly' | 'yearly';
 }
 
+/**
+ * Individual pricing card component
+ * Displays tier information with dynamic pricing from API
+ */
 function PricingCard({ tier, index, billingPeriod }: PricingCardProps) {
-  const yearlyPrice = tier.price !== 'Custom' && tier.price !== '$0'
-    ? `$${Math.round(parseInt(tier.price.replace('$', '')) * 0.8)}`
-    : tier.price;
+  const priceCents = tier.pricing?.priceCents ?? 0;
 
-  const displayPrice = billingPeriod === 'yearly' && tier.price !== '$0' && tier.price !== 'Custom'
-    ? yearlyPrice
-    : tier.price;
+  // Calculate yearly price with 20% discount
+  const yearlyPriceCents = billingPeriod === 'yearly' && priceCents > 0
+    ? Math.round(priceCents * 0.8)
+    : priceCents;
+
+  const displayPrice = billingPeriod === 'yearly' ? yearlyPriceCents : priceCents;
+  const isFree = priceCents === 0;
+
+  // Generate feature list from tier data
+  const features = generateFeatureList(tier);
+
+  // Determine CTA href based on tier
+  const ctaHref = tier.tierName === 'free'
+    ? '/register'
+    : `/register?plan=${tier.tierName}`;
 
   return (
     <div
-      data-testid="pricing-card"
-      data-highlighted={tier.highlighted ? "true" : "false"}
+      data-testid={`pricing-card-${tier.tierName}`}
+      data-pricing-card="true"
+      data-highlighted={tier.isHighlighted ? "true" : "false"}
       className={cn(
+        "pricing-card",
         "relative p-8 rounded-2xl transition-all duration-500",
         "border flex flex-col",
-        tier.highlighted
+        tier.isHighlighted
           ? "bg-card border-primary/50 shadow-xl shadow-primary/10 scale-[1.02] z-10"
           : "bg-card/50 border-border/50 hover:border-primary/30",
         "hover:-translate-y-1"
@@ -186,7 +172,7 @@ function PricingCard({ tier, index, billingPeriod }: PricingCardProps) {
       }}
     >
       {/* Popular Badge */}
-      {tier.highlighted && (
+      {tier.isHighlighted && (
         <div className="absolute -top-4 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full bg-primary text-primary-foreground text-sm font-semibold flex items-center gap-1.5">
           <Sparkles className="w-4 h-4" />
           Most Popular
@@ -194,7 +180,7 @@ function PricingCard({ tier, index, billingPeriod }: PricingCardProps) {
       )}
 
       {/* Glow Effect for highlighted */}
-      {tier.highlighted && (
+      {tier.isHighlighted && (
         <div className="absolute inset-0 rounded-2xl bg-gradient-to-b from-primary/10 via-transparent to-transparent pointer-events-none" />
       )}
 
@@ -205,33 +191,37 @@ function PricingCard({ tier, index, billingPeriod }: PricingCardProps) {
           className="text-lg font-medium text-muted-foreground mb-4"
           style={{ fontFamily: 'var(--font-clash)' }}
         >
-          {tier.name}
+          {tier.displayName}
         </h3>
 
-        {/* Price */}
+        {/* Price - Dynamic from API */}
         <div className="mb-4">
-          <span className="text-5xl font-bold" style={{ fontFamily: 'var(--font-clash)' }}>
-            {displayPrice}
+          <span
+            className="text-5xl font-bold"
+            style={{ fontFamily: 'var(--font-clash)' }}
+            data-testid={`pricing-amount-${tier.tierName}`}
+          >
+            {formatPrice(displayPrice)}
           </span>
-          {tier.price !== 'Custom' && (
+          {!isFree && (
             <span className="text-muted-foreground ml-1">
-              {tier.period === 'forever' ? '' : billingPeriod === 'yearly' ? '/year' : '/month'}
+              {billingPeriod === 'yearly' ? '/year' : '/month'}
             </span>
           )}
         </div>
 
         {/* Description */}
         <p className="text-muted-foreground text-sm mb-8">
-          {tier.description}
+          {tier.description || `Perfect for ${tier.tierName} users`}
         </p>
 
-        {/* Features */}
+        {/* Features - Dynamic from API */}
         <ul className="space-y-4 mb-8">
-          {tier.features.map((feature, i) => (
+          {features.map((feature, i) => (
             <li key={i} className="flex items-start gap-3">
               <div className={cn(
                 "w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5",
-                tier.highlighted ? "bg-primary text-primary-foreground" : "bg-primary/10 text-primary"
+                tier.isHighlighted ? "bg-primary text-primary-foreground" : "bg-primary/10 text-primary"
               )}>
                 <Check className="w-3 h-3" />
               </div>
@@ -247,16 +237,147 @@ function PricingCard({ tier, index, billingPeriod }: PricingCardProps) {
         size="lg"
         className={cn(
           "w-full rounded-full h-12 group transition-all duration-300",
-          tier.highlighted
+          tier.isHighlighted
             ? "bg-primary text-primary-foreground hover:bg-primary/90 hover:glow-green"
             : "bg-secondary text-secondary-foreground hover:bg-primary hover:text-primary-foreground"
         )}
       >
-        <Link href={tier.cta_href} className="flex items-center justify-center gap-2">
-          {tier.cta_text}
+        <Link href={ctaHref} className="flex items-center justify-center gap-2">
+          {tier.ctaText}
           <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
         </Link>
       </Button>
+    </div>
+  );
+}
+
+/**
+ * Generate feature list from tier data
+ */
+function generateFeatureList(tier: PricingTier): string[] {
+  const features: string[] = [];
+
+  // Quota features
+  features.push(formatMinutes(tier.monthlyMinutesQuota));
+  features.push(formatPodcastLimit(tier.maxPodcasts));
+  features.push(formatEpisodeDuration(tier.maxEpisodeDurationMinutes));
+  features.push(`${tier.retentionDays} days audio retention`);
+
+  // Premium features
+  if (tier.features.canPublishPublicly) {
+    features.push('Public podcast publishing');
+  }
+  if (tier.features.hasAnalytics) {
+    features.push('Advanced analytics');
+  }
+  if (tier.features.hasYoutubeIntegration) {
+    features.push('YouTube integration');
+  }
+  if (tier.features.hasRssFeeds) {
+    features.push('Custom RSS feeds');
+  }
+
+  return features;
+}
+
+/**
+ * Enterprise card - static since not in API pricing response
+ */
+function EnterpriseCard({ index }: { index: number }) {
+  return (
+    <div
+      data-testid="pricing-card-enterprise"
+      data-pricing-card="true"
+      className={cn(
+        "pricing-card",
+        "relative p-8 rounded-2xl transition-all duration-500",
+        "border flex flex-col",
+        "bg-card/50 border-border/50 hover:border-primary/30",
+        "hover:-translate-y-1"
+      )}
+      style={{
+        animationDelay: `${index * 100}ms`,
+      }}
+    >
+      <div className="relative flex-1">
+        <h3
+          className="text-lg font-medium text-muted-foreground mb-4"
+          style={{ fontFamily: 'var(--font-clash)' }}
+        >
+          Enterprise
+        </h3>
+
+        <div className="mb-4">
+          <span className="text-5xl font-bold" style={{ fontFamily: 'var(--font-clash)' }}>
+            Custom
+          </span>
+          <span className="text-muted-foreground ml-1">pricing</span>
+        </div>
+
+        <p className="text-muted-foreground text-sm mb-8">
+          For teams and organizations
+        </p>
+
+        <ul className="space-y-4 mb-8">
+          {[
+            'Everything in Pro',
+            'Unlimited episodes',
+            'Unlimited AI casters',
+            'Custom voice cloning',
+            'White-label options',
+            'Dedicated support',
+            'SLA guarantee',
+            'API access',
+          ].map((feature, i) => (
+            <li key={i} className="flex items-start gap-3">
+              <div className="w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5 bg-primary/10 text-primary">
+                <Check className="w-3 h-3" />
+              </div>
+              <span className="text-sm">{feature}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <Button
+        asChild
+        size="lg"
+        className="w-full rounded-full h-12 group transition-all duration-300 bg-secondary text-secondary-foreground hover:bg-primary hover:text-primary-foreground"
+      >
+        <Link href="/contact" className="flex items-center justify-center gap-2">
+          Contact Sales
+          <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+        </Link>
+      </Button>
+    </div>
+  );
+}
+
+/**
+ * Loading skeleton for pricing cards
+ */
+function PricingSkeleton() {
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8">
+      {[1, 2, 3].map((i) => (
+        <div
+          key={i}
+          className="relative p-8 rounded-2xl border bg-card/50 border-border/50"
+        >
+          <Skeleton className="h-6 w-24 mb-4" />
+          <Skeleton className="h-12 w-32 mb-4" />
+          <Skeleton className="h-4 w-full mb-8" />
+          <div className="space-y-4 mb-8">
+            {[1, 2, 3, 4, 5].map((j) => (
+              <div key={j} className="flex items-center gap-3">
+                <Skeleton className="h-5 w-5 rounded-full" />
+                <Skeleton className="h-4 w-full" />
+              </div>
+            ))}
+          </div>
+          <Skeleton className="h-12 w-full rounded-full" />
+        </div>
+      ))}
     </div>
   );
 }
