@@ -49,7 +49,7 @@ INSERT INTO prompt_templates (
 Respond ONLY with valid JSON. No additional text.',
     '{"podcast_title": "string", "podcast_description": "string", "podcast_topics": "string", "article_title": "string", "article_published": "string", "article_content": "string"}'::json,
     1,
-    true
+    1
 ) ON CONFLICT (template_name) DO NOTHING;
 
 -- 2. Topic Generation
@@ -77,7 +77,7 @@ Respond in JSON format:
 }',
     '{"articles_text": "string"}'::json,
     1,
-    true
+    1
 ) ON CONFLICT (template_name) DO NOTHING;
 
 -- 3. Script Intro
@@ -112,7 +112,7 @@ STRICT REQUIREMENTS:
 - Match the personality traits of each speaker',
     '{"episode_title": "string", "caster_info": "string"}'::json,
     1,
-    true
+    1
 ) ON CONFLICT (template_name) DO NOTHING;
 
 -- 4. Script News
@@ -151,7 +151,7 @@ STRICT REQUIREMENTS:
 - Match the personality traits of each speaker',
     '{"target_duration": "int", "target_words": "int", "caster_info": "string", "articles_text": "string"}'::json,
     1,
-    true
+    1
 ) ON CONFLICT (template_name) DO NOTHING;
 
 -- 5. Script Topic
@@ -193,7 +193,7 @@ STRICT REQUIREMENTS:
 - Match the personality traits of each speaker',
     '{"topic_title": "string", "topic_description": "string", "caster_info": "string", "articles_text": "string", "target_words": "int"}'::json,
     1,
-    true
+    1
 ) ON CONFLICT (template_name) DO NOTHING;
 
 -- 6. Script Main Transition
@@ -227,7 +227,7 @@ STRICT REQUIREMENTS:
 - Match the personality traits of the speaker',
     '{"from_type": "string", "to_type": "string", "caster_info": "string"}'::json,
     1,
-    true
+    1
 ) ON CONFLICT (template_name) DO NOTHING;
 
 -- 7. Script Quick Transition
@@ -258,7 +258,7 @@ STRICT REQUIREMENTS:
 - Examples: "Next up...", "Moving on...", "Let''s talk about..."',
     '{"caster_info": "string"}'::json,
     1,
-    true
+    1
 ) ON CONFLICT (template_name) DO NOTHING;
 
 -- 8. Script Outro
@@ -294,7 +294,7 @@ STRICT REQUIREMENTS:
 - Match the personality traits of each speaker',
     '{"episode_title": "string", "caster_info": "string"}'::json,
     1,
-    true
+    1
 ) ON CONFLICT (template_name) DO NOTHING;
 
 -- ============================================================================

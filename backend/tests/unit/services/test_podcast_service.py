@@ -341,13 +341,18 @@ class TestPodcastRetrieval:
         ]
         podcasts_result.scalars.return_value.all.return_value = mock_podcasts
 
-        # Mock episode stats queries (completed count + last date for each podcast)
+        # Mock episode stats queries (completed count + public count + last date for each podcast)
         stats_results = []
         for _ in range(3):
             # Completed episodes count
             completed_result = MagicMock()
             completed_result.scalar.return_value = 0
             stats_results.append(completed_result)
+
+            # Public episodes count
+            public_result = MagicMock()
+            public_result.scalar.return_value = 0
+            stats_results.append(public_result)
 
             # Last episode date
             last_date_result = MagicMock()
@@ -384,13 +389,18 @@ class TestPodcastRetrieval:
         ]
         podcasts_result.scalars.return_value.all.return_value = mock_podcasts
 
-        # Mock episode stats queries (completed count + last date for each podcast)
+        # Mock episode stats queries (completed count + public count + last date for each podcast)
         stats_results = []
         for _ in range(2):
             # Completed episodes count
             completed_result = MagicMock()
             completed_result.scalar.return_value = 0
             stats_results.append(completed_result)
+
+            # Public episodes count
+            public_result = MagicMock()
+            public_result.scalar.return_value = 0
+            stats_results.append(public_result)
 
             # Last episode date
             last_date_result = MagicMock()
@@ -466,13 +476,18 @@ class TestPodcastRetrieval:
         ]
         podcasts_result.scalars.return_value.all.return_value = mock_podcasts
 
-        # Mock episode stats queries (completed count + last date for each podcast)
+        # Mock episode stats queries (completed count + public count + last date for each podcast)
         stats_results = []
         for _ in range(3):
             # Completed episodes count
             completed_result = MagicMock()
             completed_result.scalar.return_value = 0
             stats_results.append(completed_result)
+
+            # Public episodes count
+            public_result = MagicMock()
+            public_result.scalar.return_value = 0
+            stats_results.append(public_result)
 
             # Last episode date
             last_date_result = MagicMock()

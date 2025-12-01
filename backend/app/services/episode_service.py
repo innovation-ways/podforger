@@ -520,7 +520,7 @@ class EpisodeService:
             "status": episode.status,
             "script_content": episode.script_content,
             "audio_file_path": audio_file_path,
-            "audio_stream_url": audio_file_path,  # Use direct HTTP URL for browser audio playback
+            "audio_stream_url": f"/api/v1/episodes/{episode.episode_id}/audio" if episode.audio_file_path else None,
             "audio_duration_seconds": episode.audio_duration_seconds,
             "audio_file_size_bytes": episode.audio_file_size_bytes,
             "total_cost_usd": float(episode.total_cost_usd) if episode.total_cost_usd else 0.0,

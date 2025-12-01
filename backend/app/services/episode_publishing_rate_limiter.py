@@ -85,14 +85,12 @@ class EpisodePublishingRateLimiter:
                 incident_type="episode_publishing_rate_limit_exceeded",
                 severity="medium",
                 user_id=user_id,
-                ip_address=ip_address,
-                user_agent=user_agent,
-                details={
-                    "attempts_in_1m": count,
-                    "rate_limit": self.rate_limit,
-                    "action": "episode_publishing_blocked",
-                },
-                action_taken="Request blocked due to rate limit",
+                source_ip=ip_address,
+                description=(
+                    f"Episode publishing rate limit exceeded. "
+                    f"Attempts in last minute: {count}, limit: {self.rate_limit}. "
+                    f"User agent: {user_agent}. Action: Request blocked."
+                ),
             )
             self.db.add(incident)
             await self.db.commit()

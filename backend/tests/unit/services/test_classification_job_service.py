@@ -17,6 +17,42 @@ from app.models.classification import ClassificationJob, RSSArticleClassificatio
 from app.models.rss import RSSArticle
 
 
+def create_mock_session_for_job_service():
+    """
+    Create a properly configured mock session for ClassificationJobService tests.
+
+    This sets up the mock to:
+    1. Track the job object when added to session
+    2. Assign a job_id when refresh is called
+    3. Return the job object when execute().scalar_one() is called
+    """
+    mock_session = AsyncMock(spec=AsyncSession)
+
+    # Track the created job
+    created_job = {"job": None, "job_id_counter": 1}
+
+    # Capture job when added
+    original_add = mock_session.add
+    def add_side_effect(obj):
+        if isinstance(obj, ClassificationJob):
+            created_job["job"] = obj
+    mock_session.add = Mock(side_effect=add_side_effect)
+
+    # Set job_id when refresh is called
+    async def refresh_side_effect(obj):
+        if isinstance(obj, ClassificationJob) and obj.job_id is None:
+            obj.job_id = created_job["job_id_counter"]
+            created_job["job_id_counter"] += 1
+    mock_session.refresh = AsyncMock(side_effect=refresh_side_effect)
+
+    # Return job from execute().scalar_one()
+    mock_execute_result = MagicMock()
+    mock_execute_result.scalar_one = Mock(side_effect=lambda: created_job["job"])
+    mock_session.execute = AsyncMock(return_value=mock_execute_result)
+
+    return mock_session
+
+
 class TestClassificationJobServiceInit:
     """Test ClassificationJobService initialization."""
 
@@ -57,7 +93,7 @@ class TestCreateAndRunJob:
     async def test_create_and_run_job_success_all_relevant(self):
         """Should create job and process all articles successfully when all relevant."""
         # Arrange
-        mock_session = AsyncMock(spec=AsyncSession)
+        mock_session = create_mock_session_for_job_service()
         mock_classification_service = AsyncMock()
 
         # Mock successful classification responses - all relevant
@@ -116,7 +152,7 @@ class TestCreateAndRunJob:
     async def test_create_and_run_job_mixed_relevance(self):
         """Should correctly count relevant and irrelevant articles."""
         # Arrange
-        mock_session = AsyncMock(spec=AsyncSession)
+        mock_session = create_mock_session_for_job_service()
         mock_classification_service = AsyncMock()
 
         # Mock mixed classification results
@@ -172,7 +208,7 @@ class TestCreateAndRunJob:
     async def test_create_and_run_job_with_failures(self):
         """Should handle classification failures and mark job as failed."""
         # Arrange
-        mock_session = AsyncMock(spec=AsyncSession)
+        mock_session = create_mock_session_for_job_service()
         mock_classification_service = AsyncMock()
 
         # Mock responses with failures
@@ -220,7 +256,7 @@ class TestCreateAndRunJob:
     async def test_create_and_run_job_with_exceptions(self):
         """Should handle exceptions during classification and continue processing."""
         # Arrange
-        mock_session = AsyncMock(spec=AsyncSession)
+        mock_session = create_mock_session_for_job_service()
         mock_classification_service = AsyncMock()
 
         # Mock responses with exception
@@ -265,7 +301,7 @@ class TestCreateAndRunJob:
     async def test_create_and_run_job_all_failed(self):
         """Should handle scenario where all classifications fail."""
         # Arrange
-        mock_session = AsyncMock(spec=AsyncSession)
+        mock_session = create_mock_session_for_job_service()
         mock_classification_service = AsyncMock()
 
         # All articles fail
@@ -300,7 +336,7 @@ class TestCreateAndRunJob:
     async def test_create_and_run_job_empty_article_list(self):
         """Should handle empty article list gracefully."""
         # Arrange
-        mock_session = AsyncMock(spec=AsyncSession)
+        mock_session = create_mock_session_for_job_service()
         mock_classification_service = AsyncMock()
 
         service = ClassificationJobService(mock_session)
@@ -327,7 +363,7 @@ class TestCreateAndRunJob:
     async def test_create_and_run_job_manual_type(self):
         """Should support manual job type."""
         # Arrange
-        mock_session = AsyncMock(spec=AsyncSession)
+        mock_session = create_mock_session_for_job_service()
         mock_classification_service = AsyncMock()
 
         mock_classification_service.classify_article = AsyncMock(
@@ -358,7 +394,7 @@ class TestCreateAndRunJob:
     async def test_create_and_run_job_backfill_type(self):
         """Should support backfill job type."""
         # Arrange
-        mock_session = AsyncMock(spec=AsyncSession)
+        mock_session = create_mock_session_for_job_service()
         mock_classification_service = AsyncMock()
 
         mock_classification_service.classify_article = AsyncMock(
@@ -389,7 +425,7 @@ class TestCreateAndRunJob:
     async def test_create_and_run_job_cost_accumulation(self):
         """Should correctly accumulate costs from multiple classifications."""
         # Arrange
-        mock_session = AsyncMock(spec=AsyncSession)
+        mock_session = create_mock_session_for_job_service()
         mock_classification_service = AsyncMock()
 
         # Different costs for each classification
@@ -434,7 +470,7 @@ class TestCreateAndRunJob:
     async def test_create_and_run_job_missing_cost_in_response(self):
         """Should handle missing cost_eur in classification response."""
         # Arrange
-        mock_session = AsyncMock(spec=AsyncSession)
+        mock_session = create_mock_session_for_job_service()
         mock_classification_service = AsyncMock()
 
         # Response without cost_eur
@@ -464,7 +500,7 @@ class TestCreateAndRunJob:
     async def test_create_and_run_job_passes_job_id_to_classification(self):
         """Should pass job_id to classification service for tracking."""
         # Arrange
-        mock_session = AsyncMock(spec=AsyncSession)
+        mock_session = create_mock_session_for_job_service()
         mock_classification_service = AsyncMock()
 
         mock_classification_service.classify_article = AsyncMock(
@@ -497,7 +533,7 @@ class TestCreateAndRunJob:
     async def test_create_and_run_job_timing_fields(self):
         """Should set started_at and completed_at timestamps."""
         # Arrange
-        mock_session = AsyncMock(spec=AsyncSession)
+        mock_session = create_mock_session_for_job_service()
         mock_classification_service = AsyncMock()
 
         mock_classification_service.classify_article = AsyncMock(
@@ -801,7 +837,7 @@ class TestClassificationJobServiceEdgeCases:
     async def test_large_batch_processing(self):
         """Should handle large batches of articles efficiently."""
         # Arrange
-        mock_session = AsyncMock(spec=AsyncSession)
+        mock_session = create_mock_session_for_job_service()
         mock_classification_service = AsyncMock()
 
         # Simulate 100 successful classifications
@@ -836,7 +872,7 @@ class TestClassificationJobServiceEdgeCases:
     async def test_mixed_failure_modes(self):
         """Should handle mix of exceptions and failed status responses."""
         # Arrange
-        mock_session = AsyncMock(spec=AsyncSession)
+        mock_session = create_mock_session_for_job_service()
         mock_classification_service = AsyncMock()
 
         # Mix of success, exception, and failed status
@@ -872,7 +908,7 @@ class TestClassificationJobServiceEdgeCases:
     async def test_zero_cost_classifications(self):
         """Should handle classifications with zero cost (e.g., Ollama)."""
         # Arrange
-        mock_session = AsyncMock(spec=AsyncSession)
+        mock_session = create_mock_session_for_job_service()
         mock_classification_service = AsyncMock()
 
         # Ollama typically has zero cost

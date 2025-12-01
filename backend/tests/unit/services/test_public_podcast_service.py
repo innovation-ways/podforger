@@ -602,6 +602,10 @@ class TestGetPublicPodcastById:
         podcast_result = MagicMock()
         podcast_result.scalar_one_or_none.return_value = podcast
 
+        # Mock owner query
+        owner_result = MagicMock()
+        owner_result.scalar_one_or_none.return_value = "owner@example.com"
+
         # Mock episode count query
         episode_count_result = MagicMock()
         episode_count_result.scalar_one.return_value = 15
@@ -614,6 +618,7 @@ class TestGetPublicPodcastById:
 
         mock_session.execute.side_effect = [
             podcast_result,
+            owner_result,
             episode_count_result,
             last_episode_result,
         ]

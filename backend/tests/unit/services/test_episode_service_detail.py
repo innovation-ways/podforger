@@ -6,6 +6,7 @@ Follows TDD Red-Green-Refactor methodology.
 """
 
 import pytest
+import uuid
 from datetime import datetime, timezone
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.services.episode_service import EpisodeService
@@ -18,8 +19,10 @@ from app.models.topic import EpisodeArticle
 @pytest.fixture
 async def test_user(db_session: AsyncSession):
     """Create test user."""
+    # Use unique email per test to avoid duplicate key violations
+    unique_email = f"test_{uuid.uuid4().hex[:8]}@example.com"
     user = User(
-        email="test@example.com",
+        email=unique_email,
         first_name="Test",
         last_name="User",
         hashed_password="hashed_password"

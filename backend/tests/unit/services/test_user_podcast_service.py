@@ -541,7 +541,7 @@ class TestListCollaborators:
         # Assert
         assert len(result) == 3
         assert result[0]["user_id"] == 1
-        assert result[0]["email"] == "owner@example.com"
+        assert result[0]["username"] == "owner@example.com"
         assert result[0]["role"] == "owner"
 
     @pytest.mark.asyncio

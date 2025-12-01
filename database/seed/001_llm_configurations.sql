@@ -97,7 +97,7 @@ INSERT INTO llm_configurations (
     CURRENT_TIMESTAMP
 ) ON CONFLICT (config_name) DO NOTHING;
 
--- Topic Research - For Tavily search context processing
+-- Content Extraction - For article content processing
 INSERT INTO llm_configurations (
     config_name,
     provider_name,
@@ -112,11 +112,40 @@ INSERT INTO llm_configurations (
     is_active,
     created_date
 ) VALUES (
-    'Ollama Gemma3:12B - Topic Research',
+    'Ollama Gemma3:12B - Content Extraction',
     'ollama',
     'gemma3:12b',
-    'topic_research',
-    0.5,
+    'content_extraction',
+    0.3,
+    4096,
+    0.9,
+    0.0,
+    0.0,
+    1,
+    true,
+    CURRENT_TIMESTAMP
+) ON CONFLICT (config_name) DO NOTHING;
+
+-- Default fallback configuration
+INSERT INTO llm_configurations (
+    config_name,
+    provider_name,
+    model_name,
+    usage_context,
+    temperature,
+    max_tokens,
+    top_p,
+    cost_per_1k_input_tokens,
+    cost_per_1k_output_tokens,
+    priority,
+    is_active,
+    created_date
+) VALUES (
+    'Ollama Gemma3:12B - Default',
+    'ollama',
+    'gemma3:12b',
+    'default',
+    0.7,
     2048,
     0.9,
     0.0,

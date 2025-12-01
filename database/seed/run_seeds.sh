@@ -9,14 +9,22 @@
 #   ./run_seeds.sh --demo       # Run demo seeds only (100+)
 #   ./run_seeds.sh --file 001   # Run specific seed file
 #
-# Configuration:
-#   Reads database credentials from ../../.env (project root)
-#   Can be overridden with environment variables or --env flag
+# Environment Variables:
+#   PGHOST     - Database host (default: localhost)
+#   PGPORT     - Database port (default: 5432)
+#   PGDATABASE - Database name (default: podforger)
+#   PGUSER     - Database user (default: podforger)
+#   PGPASSWORD - Database password (reads from env or prompts)
 #
 # Examples:
-#   ./run_seeds.sh                    # Uses .env from project root
-#   ./run_seeds.sh --all              # Run all seeds
-#   ./run_seeds.sh --env /path/.env   # Use custom .env file
+#   # Run core seeds on local dev database
+#   ./run_seeds.sh
+#
+#   # Run all seeds with custom database
+#   PGDATABASE=podforger_dev ./run_seeds.sh --all
+#
+#   # Run via Docker
+#   docker exec -i podforger-postgres psql -U podforger < 001_llm_configurations.sql
 # ============================================================================
 
 set -e  # Exit on error
@@ -31,9 +39,23 @@ NC='\033[0m' # No Color
 # Script directory and project root
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
-
-# Default .env file location
 ENV_FILE="$PROJECT_ROOT/.env"
+
+# Load .env file if it exists
+if [ -f "$ENV_FILE" ]; then
+    echo -e "Loading config from: ${BLUE}$ENV_FILE${NC}"
+    # Export POSTGRES_* variables from .env
+    set -a
+    source <(grep -E '^POSTGRES_' "$ENV_FILE" | sed 's/\r$//')
+    set +a
+fi
+
+# Map POSTGRES_* to PG* variables (with fallbacks)
+PGHOST="${PGHOST:-${POSTGRES_HOST:-localhost}}"
+PGPORT="${PGPORT:-${POSTGRES_PORT:-5432}}"
+PGDATABASE="${PGDATABASE:-${POSTGRES_DB:-podforger}}"
+PGUSER="${PGUSER:-${POSTGRES_USER:-podforger}}"
+PGPASSWORD="${PGPASSWORD:-${POSTGRES_PASSWORD:-}}"
 
 # Parse arguments
 MODE="core"
@@ -58,10 +80,6 @@ while [[ $# -gt 0 ]]; do
             SPECIFIC_FILE="$2"
             shift 2
             ;;
-        --env)
-            ENV_FILE="$2"
-            shift 2
-            ;;
         --help|-h)
             echo "Usage: $0 [OPTIONS]"
             echo ""
@@ -70,13 +88,14 @@ while [[ $# -gt 0 ]]; do
             echo "  --all        Run all seeds (core + demo)"
             echo "  --demo       Run demo seeds only (100+)"
             echo "  --file NUM   Run specific seed file (e.g., --file 001)"
-            echo "  --env FILE   Use custom .env file (default: project root .env)"
             echo "  --help       Show this help message"
             echo ""
-            echo "Configuration:"
-            echo "  Reads from .env file: $ENV_FILE"
-            echo "  Expected variables: POSTGRES_HOST, POSTGRES_PORT, POSTGRES_DB,"
-            echo "                      POSTGRES_USER, POSTGRES_PASSWORD"
+            echo "Environment Variables:"
+            echo "  PGHOST       Database host (default: localhost)"
+            echo "  PGPORT       Database port (default: 5432)"
+            echo "  PGDATABASE   Database name (default: podforger)"
+            echo "  PGUSER       Database user (default: podforger)"
+            echo "  PGPASSWORD   Database password"
             exit 0
             ;;
         *)
@@ -85,57 +104,6 @@ while [[ $# -gt 0 ]]; do
             ;;
     esac
 done
-
-# ============================================================================
-# Load environment variables from .env file
-# ============================================================================
-load_env() {
-    local env_file="$1"
-
-    if [ ! -f "$env_file" ]; then
-        echo -e "${YELLOW}Warning: .env file not found at $env_file${NC}"
-        echo -e "${YELLOW}Using default/environment values${NC}"
-        return 1
-    fi
-
-    echo -e "Loading config from: ${BLUE}$env_file${NC}"
-
-    # Export variables from .env file (skip comments and empty lines)
-    while IFS='=' read -r key value || [ -n "$key" ]; do
-        # Skip comments and empty lines
-        [[ -z "$key" || "$key" =~ ^[[:space:]]*# ]] && continue
-
-        # Remove leading/trailing whitespace from key
-        key=$(echo "$key" | xargs)
-
-        # Skip if key is empty after trimming
-        [[ -z "$key" ]] && continue
-
-        # Remove surrounding quotes from value if present
-        value="${value%\"}"
-        value="${value#\"}"
-        value="${value%\'}"
-        value="${value#\'}"
-
-        # Only export POSTGRES_* variables
-        if [[ "$key" == POSTGRES_* ]]; then
-            export "$key=$value"
-        fi
-    done < "$env_file"
-
-    return 0
-}
-
-# Load .env file
-load_env "$ENV_FILE"
-
-# Map POSTGRES_* variables to PG* variables (psql standard)
-# Environment variables take precedence over .env file
-PGHOST="${PGHOST:-${POSTGRES_HOST:-localhost}}"
-PGPORT="${PGPORT:-${POSTGRES_PORT:-5432}}"
-PGDATABASE="${PGDATABASE:-${POSTGRES_DB:-podforger}}"
-PGUSER="${PGUSER:-${POSTGRES_USER:-podforger}}"
-PGPASSWORD="${PGPASSWORD:-${POSTGRES_PASSWORD:-}}"
 
 # Header
 echo -e "${BLUE}============================================================================${NC}"
@@ -148,13 +116,8 @@ echo ""
 # Check if psql is available
 if ! command -v psql &> /dev/null; then
     echo -e "${RED}Error: psql command not found. Please install PostgreSQL client.${NC}"
-    echo ""
-    echo "Alternatives:"
-    echo "  # Via Docker"
+    echo "Alternative: Run via Docker:"
     echo "  docker exec -i podforger-postgres psql -U podforger < seed_file.sql"
-    echo ""
-    echo "  # Install psql on Ubuntu/Debian"
-    echo "  sudo apt install postgresql-client"
     exit 1
 fi
 
@@ -179,19 +142,19 @@ get_seed_files() {
     case $MODE in
         core)
             # Core seeds: 001-099
-            find "$SCRIPT_DIR" -maxdepth 1 -name '0[0-9][0-9]_*.sql' | sort
+            find "$SCRIPT_DIR" -name '0[0-9][0-9]_*.sql' | sort
             ;;
         demo)
             # Demo seeds: 100+
-            find "$SCRIPT_DIR" -maxdepth 1 -name '1[0-9][0-9]_*.sql' | sort
+            find "$SCRIPT_DIR" -name '1[0-9][0-9]_*.sql' | sort
             ;;
         all)
             # All seeds
-            find "$SCRIPT_DIR" -maxdepth 1 -name '[0-9][0-9][0-9]_*.sql' | sort
+            find "$SCRIPT_DIR" -name '[0-9][0-9][0-9]_*.sql' | sort
             ;;
         specific)
             # Specific file
-            find "$SCRIPT_DIR" -maxdepth 1 -name "${SPECIFIC_FILE}*.sql" | sort
+            find "$SCRIPT_DIR" -name "${SPECIFIC_FILE}*.sql" | sort
             ;;
     esac
 }
@@ -211,11 +174,11 @@ echo ""
 
 # List files
 for file in $FILES; do
-    echo -e "  - $(basename "$file")"
+    echo -e "  - $(basename $file)"
 done
 echo ""
 
-# Confirm before running (only if interactive terminal)
+# Confirm before running
 if [ -t 0 ]; then
     read -p "Continue? [y/N] " -n 1 -r
     echo
@@ -235,9 +198,9 @@ FAIL_COUNT=0
 
 for file in $FILES; do
     if run_seed "$file"; then
-        ((SUCCESS_COUNT++))
+        SUCCESS_COUNT=$((SUCCESS_COUNT + 1))
     else
-        ((FAIL_COUNT++))
+        FAIL_COUNT=$((FAIL_COUNT + 1))
     fi
 done
 
