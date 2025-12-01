@@ -5,6 +5,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { AlertTriangle, TrendingUp, X } from "lucide-react";
 import { useTierData } from "@/hooks/useTierData";
+import { useProTier } from "@/lib/hooks/usePricing";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 
@@ -27,6 +28,7 @@ const DISMISS_KEY = "podforger_upgrade_banner_dismissed";
 export function UpgradeBanner() {
   const router = useRouter();
   const { tierData, isLoading, error } = useTierData();
+  const { tier: proTier } = useProTier();
   const [isDismissed, setIsDismissed] = useState(true); // Start hidden to prevent flash
   const [isAnimatingOut, setIsAnimatingOut] = useState(false);
 
@@ -117,7 +119,7 @@ export function UpgradeBanner() {
             </p>
           )}
           <p className="text-sm text-muted-foreground">
-            Upgrade to Pro for 240 minutes/month and unlimited podcasts.
+            Upgrade to Pro for {proTier?.monthlyMinutesQuota ?? 240} minutes/month and unlimited podcasts.
           </p>
         </div>
         <Button

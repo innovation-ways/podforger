@@ -18,7 +18,9 @@ sys.modules['prometheus_client'] = MagicMock()
 
 # Set environment variables before any imports
 os.environ.setdefault("SECRET_KEY", "test-secret-key-for-testing-only")
-os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://podforger:dev_password@localhost:5432/podforger_test")
+# SAFETY: Use TEST_DATABASE_URL with correct test port (5433), never main DB port (5432)
+os.environ.setdefault("TEST_DATABASE_URL", "postgresql+asyncpg://podforger:test@localhost:5433/podforger_test")
+os.environ.setdefault("DATABASE_URL", os.environ.get("TEST_DATABASE_URL", "postgresql+asyncpg://podforger:test@localhost:5433/podforger_test"))
 os.environ.setdefault("ENVIRONMENT", "test")
 
 

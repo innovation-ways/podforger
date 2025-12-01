@@ -494,6 +494,73 @@ async function setupMockRoutes(page: Page, state: TestState) {
     });
   });
 
+  // Mock pricing API (F051: Dynamic Pricing) - camelCase for frontend
+  const mockPricingTiers = [
+    {
+      tierName: 'free',
+      displayName: 'Free',
+      description: 'Perfect for trying out PodForger',
+      monthlyMinutesQuota: 60,
+      maxPodcasts: 3,
+      maxEpisodeDurationMinutes: 15,
+      retentionDays: 60,
+      features: {
+        canPublishPublicly: false,
+        hasAnalytics: false,
+        hasYoutubeIntegration: false,
+        hasRssFeeds: false,
+      },
+      pricing: null,
+      isHighlighted: false,
+      ctaText: 'Get Started Free',
+      sortOrder: 1,
+    },
+    {
+      tierName: 'pro',
+      displayName: 'Pro',
+      description: 'For serious podcasters',
+      monthlyMinutesQuota: 240,
+      maxPodcasts: null,
+      maxEpisodeDurationMinutes: 60,
+      retentionDays: 365,
+      features: {
+        canPublishPublicly: true,
+        hasAnalytics: true,
+        hasYoutubeIntegration: true,
+        hasRssFeeds: true,
+      },
+      pricing: {
+        priceCents: 1000,
+        currency: 'USD',
+        billingInterval: 'month',
+        stripePriceId: 'price_pro_monthly',
+      },
+      isHighlighted: true,
+      ctaText: 'Upgrade to Pro',
+      sortOrder: 2,
+    },
+  ];
+
+  await page.route(`${API_BASE_URL}/pricing*`, async (route) => {
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        tiers: mockPricingTiers,
+        currentUserTier: state.authenticatedUser ? 'free' : null,
+      }),
+    });
+  });
+
+  // Mock tiers endpoint (legacy, may still be used by some components)
+  await page.route(`${API_BASE_URL}/tiers*`, async (route) => {
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ tiers: mockPricingTiers }),
+    });
+  });
+
   // Mock schedules data (DD-F060)
   const mockSchedules = [
     {

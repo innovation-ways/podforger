@@ -14,12 +14,15 @@ import { useRouter } from "next/navigation";
 import { useQuotaExhaustedStore } from "@/lib/stores/quotaExhaustedStore";
 import { usePurchaseMinutesModal } from "@/lib/stores/purchaseMinutesStore";
 import { useQuotaData } from "@/lib/hooks/useQuotaData";
+import { useProTier } from "@/lib/hooks/usePricing";
+import { formatPrice, formatMinutes } from "@/lib/utils/pricing";
 
 export function QuotaExhaustedModal() {
   const router = useRouter();
   const { isOpen, close, context } = useQuotaExhaustedStore();
   const { openPurchaseModal } = usePurchaseMinutesModal();
   const { quotaData } = useQuotaData();
+  const { tier: proTier } = useProTier();
 
   const isFreeUser = quotaData?.tier === "free";
   const estimatedDuration = context?.estimated_duration || 0;
@@ -78,7 +81,7 @@ export function QuotaExhaustedModal() {
                   <div className="flex-1">
                     <p className="font-semibold">Upgrade to Pro</p>
                     <p className="text-sm text-muted-foreground">
-                      Get 240 minutes/month for $10/mo
+                      Get {proTier ? formatMinutes(proTier.monthlyMinutesQuota) : '240 minutes'}/month for {proTier?.pricing ? formatPrice(proTier.pricing.priceCents) : '$10'}/mo
                     </p>
                   </div>
                 </div>

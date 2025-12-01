@@ -85,8 +85,8 @@ test.describe("Landing Page", () => {
     // Verify section heading
     await expect(pricingSection.getByRole("heading", { name: /Simple, Transparent Pricing/i })).toBeVisible();
 
-    // Verify 3 pricing cards
-    const pricingCards = pricingSection.locator('[data-testid="pricing-card"]');
+    // Verify 3 pricing cards (Free, Pro from API + Enterprise static)
+    const pricingCards = pricingSection.locator('.pricing-card');
     await expect(pricingCards).toHaveCount(3);
 
     // Verify tier names within pricing cards to avoid strict mode violations
@@ -95,8 +95,8 @@ test.describe("Landing Page", () => {
     await expect(pricingCards.filter({ hasText: "Enterprise" }).first()).toBeVisible();
 
     // Verify Pro tier is highlighted
-    const proCard = pricingSection.locator('[data-testid="pricing-card"][data-highlighted="true"]');
-    await expect(proCard).toHaveClass(/border-purple-500/);
+    const proCard = pricingSection.locator('[data-testid="pricing-card-pro"][data-highlighted="true"]');
+    await expect(proCard).toHaveClass(/border-primary/);
     await expect(proCard.getByText("Most Popular")).toBeVisible();
   });
 

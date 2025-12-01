@@ -1,6 +1,6 @@
 "use client";
 
-import { useTiers } from "@/hooks/useTierData";
+import { usePricing } from "@/lib/hooks/usePricing";
 import {
   Card,
   CardContent,
@@ -14,7 +14,8 @@ import { Check, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useRouter } from "next/navigation";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { TierFeatures } from "@/lib/types/api/tiers.generated";
+import { formatPrice } from "@/lib/utils/pricing";
+import type { TierFeatures } from "@/src/types/api/pricing.generated";
 
 interface PricingTableProps {
   /**
@@ -33,7 +34,7 @@ interface PricingTableProps {
  */
 export function PricingTable({ isAuthenticated }: PricingTableProps) {
   const router = useRouter();
-  const { tiers, isLoading, error } = useTiers();
+  const { data: pricing, isLoading, error } = usePricing();
 
   const handleUpgrade = (tierName: string) => {
     if (!isAuthenticated) {
@@ -57,7 +58,7 @@ export function PricingTable({ isAuthenticated }: PricingTableProps) {
     );
   }
 
-  const tiersList = tiers?.tiers || [];
+  const tiersList = pricing?.tiers || [];
 
   return (
     <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
@@ -70,10 +71,11 @@ export function PricingTable({ isAuthenticated }: PricingTableProps) {
           <Card
             key={tier.tierName}
             className={`relative ${
-              isPro ? "border-primary shadow-lg scale-105" : ""
+              tier.isHighlighted ? "border-primary shadow-lg scale-105" : ""
             }`}
+            data-testid={`pricing-table-card-${tier.tierName}`}
           >
-            {isPro && (
+            {tier.isHighlighted && (
               <Badge className="absolute -top-3 left-1/2 -translate-x-1/2">
                 Most Popular
               </Badge>
@@ -85,10 +87,14 @@ export function PricingTable({ isAuthenticated }: PricingTableProps) {
               <div className="mt-4">
                 {isFree ? (
                   <div className="text-4xl font-bold">Free</div>
-                ) : isPro ? (
+                ) : tier.pricing ? (
                   <div>
-                    <span className="text-4xl font-bold">$10</span>
-                    <span className="text-muted-foreground">/month</span>
+                    <span className="text-4xl font-bold">
+                      {formatPrice(tier.pricing.priceCents)}
+                    </span>
+                    <span className="text-muted-foreground">
+                      /{tier.pricing.billingInterval === 'year' ? 'year' : 'month'}
+                    </span>
                   </div>
                 ) : (
                   <div className="text-muted-foreground">Coming Soon</div>
@@ -183,13 +189,13 @@ export function PricingTable({ isAuthenticated }: PricingTableProps) {
                 >
                   {isAuthenticated ? "Current Plan" : "Get Started Free"}
                 </Button>
-              ) : isPro ? (
+              ) : tier.pricing ? (
                 <Button
                   variant="default"
                   className="w-full"
-                  onClick={() => handleUpgrade("pro")}
+                  onClick={() => handleUpgrade(tier.tierName)}
                 >
-                  Upgrade to Pro
+                  {tier.ctaText}
                 </Button>
               ) : (
                 <Button variant="outline" className="w-full" disabled>

@@ -18,17 +18,15 @@ from sqlalchemy.pool import NullPool
 pytest_plugins = ["tests.conftest_reporting"]
 
 # Get test database URL
-# Priority: DATABASE_URL env var > TEST_DATABASE_URL env var > default
+# SAFETY: ONLY read TEST_DATABASE_URL - NEVER read DATABASE_URL from environment
+# This prevents accidental operations on the main/production database
 TEST_DATABASE_URL = os.getenv(
-    "DATABASE_URL",
-    os.getenv(
-        "TEST_DATABASE_URL",
-        "postgresql+asyncpg://podforger:test@localhost:5433/podforger_test"
-    )
+    "TEST_DATABASE_URL",
+    "postgresql+asyncpg://podforger:test@localhost:5433/podforger_test"
 )
 
-# CRITICAL: Set test database URL BEFORE importing any app code
-# This prevents Settings from loading the main database URL from .env
+# CRITICAL: Set DATABASE_URL for app code that reads it (e.g., alembic, Settings)
+# We write TEST_DATABASE_URL value TO DATABASE_URL, never the reverse
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
 
 # CRITICAL FIX 1: Force Settings to reload with test DATABASE_URL
