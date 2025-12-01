@@ -86,7 +86,7 @@ class TestSettingsDefaults:
         with patch.dict(os.environ, {"DATABASE_URL": "postgresql://test:test@localhost/test"}, clear=True):
             settings = Settings(_env_file=None)
 
-            assert settings.CORS_ORIGINS == "http://localhost:3000,http://localhost:8000"
+            assert settings.CORS_ORIGINS == "http://localhost:3000,http://127.0.0.1:3000,http://localhost:8000"
 
     def test_s3_defaults(self):
         """Test S3 storage defaults."""

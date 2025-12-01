@@ -405,27 +405,26 @@ class TestUserNotificationServiceDelete:
 
     @pytest.mark.asyncio
     async def test_delete_old_notifications(self, service, mock_session):
-        """Test deleting old notifications."""
-        # Arrange
-        old_notification = MagicMock(spec=UserNotification)
+        """Test deleting old notifications (bulk DELETE)."""
+        # Arrange - bulk DELETE returns rowcount directly
         mock_result = MagicMock()
-        mock_result.scalars.return_value.all.return_value = [old_notification]
+        mock_result.rowcount = 5
         mock_session.execute.return_value = mock_result
 
         # Act
         count = await service.delete_old_notifications(days=30)
 
         # Assert
-        assert count == 1
-        mock_session.delete.assert_called_once()
+        assert count == 5
+        mock_session.execute.assert_called_once()
         mock_session.commit.assert_called_once()
 
     @pytest.mark.asyncio
     async def test_delete_old_notifications_none_found(self, service, mock_session):
-        """Test deleting old notifications when none exist."""
-        # Arrange
+        """Test deleting old notifications when none exist (bulk DELETE)."""
+        # Arrange - bulk DELETE returns rowcount=0 when nothing deleted
         mock_result = MagicMock()
-        mock_result.scalars.return_value.all.return_value = []
+        mock_result.rowcount = 0
         mock_session.execute.return_value = mock_result
 
         # Act
@@ -433,3 +432,5 @@ class TestUserNotificationServiceDelete:
 
         # Assert
         assert count == 0
+        mock_session.execute.assert_called_once()
+        mock_session.commit.assert_called_once()

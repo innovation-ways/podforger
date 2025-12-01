@@ -5,20 +5,20 @@
 
 ## Coverage Summary
 
-| Module | Source Files | Test Files | Coverage | Priority |
-|--------|-------------|------------|----------|----------|
-| services/ | 63 | 34 | ~54% | HIGH |
-| services/llm_clients/ | 3 | 1 | ~33% | MEDIUM |
-| services/security/ | 1 | 1 | 100% | DONE |
+| Module                  | Source Files | Test Files | Coverage | Priority |
+|-------------------------|-------------|------------|----------|----------|
+| services/               | 63 | 34 | ~54% | HIGH |
+| services/llm_clients/   | 3 | 1 | ~33% | MEDIUM |
+| services/security/      | 1 | 1 | 100% | DONE |
 | services/tts_providers/ | 3 | 2 | ~67% | LOW |
-| auth/ | 8 | 3 | ~38% | HIGH |
-| core/ | 11 | 2 | ~18% | HIGH |
-| tasks/ | 7 | 3 | ~43% | MEDIUM |
-| schemas/ | 25 | 4 | ~16% | MEDIUM |
-| workers/ | 3 | 0 | 0% | HIGH |
-| models/ | 28 | 0 | 0% | LOW |
-| middleware/ | 2 | 0 | 0% | MEDIUM |
-| utils/ | 1 | 0 | 0% | LOW |
+| auth/                   | 8 | 3 | ~38% | HIGH |
+| core/                   | 11 | 2 | ~18% | HIGH |
+| tasks/                  | 7 | 3 | ~43% | MEDIUM |
+| schemas/                | 25 | 4 | ~16% | MEDIUM |
+| workers/                | 3 | 0 | 0% | HIGH |
+| models/                 | 28 | 0 | 0% | LOW |
+| middleware/             | 2 | 0 | 0% | MEDIUM |
+| utils/                  | 1 | 0 | 0% | LOW |
 
 ---
 

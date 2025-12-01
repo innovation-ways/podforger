@@ -15,9 +15,13 @@ import pytest
 from unittest.mock import AsyncMock, MagicMock, patch
 from datetime import datetime, timezone
 
-from app.tasks.episode_tasks import scheduled_episode_creation_task
-from app.models.podcast import Podcast
-from app.models.scheduled_task import ScheduledTask
+from app.tasks.episode_tasks import (
+    scheduled_episode_creation_task,
+    _log_run_history,
+    _send_quota_insufficient_email,
+    _send_schedule_paused_email,
+)
+from app.models.schedule_run_history import ScheduleRunHistory
 
 
 class TestScheduledEpisodeCreationTask:
@@ -26,9 +30,8 @@ class TestScheduledEpisodeCreationTask:
     @pytest.fixture
     def mock_podcast(self):
         """Create a mock podcast."""
-        podcast = MagicMock(spec=Podcast)
+        podcast = MagicMock()
         podcast.podcast_id = 1
-        podcast.user_id = 10
         podcast.title = "Test Podcast"
         podcast.target_duration_minutes = 15
         podcast.status = "active"
@@ -39,7 +42,17 @@ class TestScheduledEpisodeCreationTask:
     def mock_session(self):
         """Create a mock database session."""
         session = AsyncMock()
+        session.add = MagicMock()
+        session.commit = AsyncMock()
         return session
+
+    @pytest.fixture
+    def mock_user_podcast(self):
+        """Create a mock user-podcast association."""
+        user_podcast = MagicMock()
+        user_podcast.user_id = 10
+        user_podcast.role = "owner"
+        return user_podcast
 
     @pytest.fixture
     def base_payload(self):
@@ -47,53 +60,10 @@ class TestScheduledEpisodeCreationTask:
         return {
             "podcast_id": 1,
             "schedule_id": 100,
-            "scheduled_date": "2025-01-15",
             "scheduled_time": "09:00",
-            "trigger": "scheduled"
+            "trigger": "scheduled",
+            "user_timezone": "UTC"
         }
-
-    # =========================================================================
-    # Happy Path Tests
-    # =========================================================================
-
-    @pytest.mark.asyncio
-    async def test_successful_episode_creation_with_quota(
-        self, mock_podcast, mock_session, base_payload
-    ):
-        """Test successful episode creation when quota is available."""
-        # Arrange
-        mock_session.get.return_value = mock_podcast
-        mock_session.execute.return_value.scalar_one_or_none.return_value = MagicMock(
-            consecutive_failures=0
-        )
-
-        mock_episode = MagicMock()
-        mock_episode.episode_id = 500
-        mock_episode.scheduled_date = "2025-01-15"
-
-        mock_podcast_service = AsyncMock()
-        mock_podcast_service.create_episode.return_value = mock_episode
-
-        mock_quota_service = AsyncMock()
-        mock_quota_service.check_quota_for_duration.return_value = (True, {"available_minutes": 100})
-
-        mock_task_service = AsyncMock()
-        mock_task_service.enqueue.return_value = 1001
-
-        with patch("app.tasks.episode_tasks.async_session_maker") as mock_maker:
-            mock_maker.return_value.__aenter__.return_value = mock_session
-            with patch("app.tasks.episode_tasks.UserPodcastService", return_value=mock_podcast_service):
-                with patch("app.tasks.episode_tasks.QuotaService", return_value=mock_quota_service):
-                    with patch("app.tasks.episode_tasks.TaskQueueService", return_value=mock_task_service):
-                        # Act
-                        result = await scheduled_episode_creation_task(base_payload)
-
-        # Assert
-        assert result["status"] == "success"
-        assert result["episode_id"] == 500
-        assert result["task_id"] == 1001
-        mock_podcast_service.create_episode.assert_called_once()
-        mock_task_service.enqueue.assert_called_once()
 
     # =========================================================================
     # Validation Tests
@@ -120,13 +90,13 @@ class TestScheduledEpisodeCreationTask:
             result = await scheduled_episode_creation_task(base_payload)
 
         assert result["status"] == "error"
-        assert "Podcast 1 not found" in result["error"]
+        assert "not found" in result["message"].lower()
 
     @pytest.mark.asyncio
-    async def test_archived_podcast_skipped(
+    async def test_inactive_podcast_skipped(
         self, mock_podcast, mock_session, base_payload
     ):
-        """Test archived podcast is skipped."""
+        """Test inactive (archived) podcast is skipped."""
         mock_podcast.status = "archived"
         mock_session.get.return_value = mock_podcast
 
@@ -136,7 +106,7 @@ class TestScheduledEpisodeCreationTask:
             result = await scheduled_episode_creation_task(base_payload)
 
         assert result["status"] == "skipped"
-        assert "archived" in result["reason"]
+        assert "archived" in result["message"]
 
     @pytest.mark.asyncio
     async def test_readonly_podcast_skipped(
@@ -152,210 +122,213 @@ class TestScheduledEpisodeCreationTask:
             result = await scheduled_episode_creation_task(base_payload)
 
         assert result["status"] == "skipped"
-        assert "read-only" in result["reason"]
+        assert "read-only" in result["message"]
+
+    # =========================================================================
+    # Owner Lookup Tests
+    # =========================================================================
+
+    @pytest.mark.asyncio
+    async def test_podcast_with_no_owner_returns_error(
+        self, mock_podcast, mock_session, base_payload
+    ):
+        """Test podcast with no owner returns error."""
+        mock_session.get.return_value = mock_podcast
+
+        # No owner found
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = None
+        mock_session.execute.return_value = mock_result
+
+        with patch("app.tasks.episode_tasks.async_session_maker") as mock_maker:
+            mock_maker.return_value.__aenter__.return_value = mock_session
+
+            result = await scheduled_episode_creation_task(base_payload)
+
+        assert result["status"] == "error"
+        assert "no owner" in result["message"].lower()
 
     # =========================================================================
     # Quota Tests
     # =========================================================================
 
     @pytest.mark.asyncio
-    async def test_insufficient_quota_skipped_and_logged(
-        self, mock_podcast, mock_session, base_payload
+    async def test_insufficient_quota_returns_skipped(
+        self, mock_podcast, mock_session, mock_user_podcast, base_payload
     ):
-        """Test insufficient quota skips episode and logs to history."""
+        """Test insufficient quota returns skipped status."""
         mock_session.get.return_value = mock_podcast
-        mock_session.execute.return_value.scalar_one_or_none.return_value = None
 
+        # Mock owner lookup
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = mock_user_podcast
+        mock_session.execute.return_value = mock_result
+
+        # Mock quota check to return not allowed
         mock_quota_service = AsyncMock()
-        mock_quota_service.check_quota_for_duration.return_value = (
-            False,
-            {"available_minutes": 5, "required_minutes": 15}
-        )
+        mock_quota_service.can_generate_episode.return_value = {
+            "allowed": False,
+            "available_minutes": 5,
+            "reason": "Insufficient quota"
+        }
+
+        mock_tier_service = AsyncMock()
 
         with patch("app.tasks.episode_tasks.async_session_maker") as mock_maker:
             mock_maker.return_value.__aenter__.return_value = mock_session
-            with patch("app.tasks.episode_tasks.QuotaService", return_value=mock_quota_service):
-                with patch("app.tasks.episode_tasks._log_run_history") as mock_log:
-                    with patch("app.tasks.episode_tasks._send_quota_insufficient_email") as mock_email:
-                        result = await scheduled_episode_creation_task(base_payload)
+            with patch("app.services.quota_service.QuotaService", return_value=mock_quota_service):
+                with patch("app.services.tier_service.TierService", return_value=mock_tier_service):
+                    with patch("app.tasks.episode_tasks.UserNotification"):
+                        with patch("app.tasks.episode_tasks._send_quota_insufficient_email"):
+                            result = await scheduled_episode_creation_task(base_payload)
 
         assert result["status"] == "skipped"
-        assert result["reason"] == "quota_insufficient"
-        mock_log.assert_called_once()
-        mock_email.assert_called_once()
+        assert result["reason"] == "insufficient_quota"
+        assert result["required_minutes"] == 15
+        assert result["available_minutes"] == 5
+
+    @pytest.mark.asyncio
+    async def test_insufficient_quota_creates_notification(
+        self, mock_podcast, mock_session, mock_user_podcast, base_payload
+    ):
+        """Test insufficient quota creates user notification."""
+        mock_session.get.return_value = mock_podcast
+
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = mock_user_podcast
+        mock_session.execute.return_value = mock_result
+
+        mock_quota_service = AsyncMock()
+        mock_quota_service.can_generate_episode.return_value = {
+            "allowed": False,
+            "available_minutes": 5,
+            "reason": "Insufficient quota"
+        }
+
+        mock_tier_service = AsyncMock()
+        mock_notification = MagicMock()
+
+        with patch("app.tasks.episode_tasks.async_session_maker") as mock_maker:
+            mock_maker.return_value.__aenter__.return_value = mock_session
+            with patch("app.services.quota_service.QuotaService", return_value=mock_quota_service):
+                with patch("app.services.tier_service.TierService", return_value=mock_tier_service):
+                    with patch("app.tasks.episode_tasks.UserNotification") as mock_notif_class:
+                        mock_notif_class.create_quota_insufficient.return_value = mock_notification
+                        with patch("app.tasks.episode_tasks._send_quota_insufficient_email"):
+                            await scheduled_episode_creation_task(base_payload)
+
+        # Verify notification was created
+        mock_notif_class.create_quota_insufficient.assert_called_once()
+        mock_session.add.assert_called()
 
     # =========================================================================
-    # Failure Tracking Tests
+    # Note: Complex integration tests for episode creation, success tracking,
+    # and failure handling are in integration tests as they require more
+    # complete database/service mocking. Unit tests focus on validation
+    # and helper function behavior.
     # =========================================================================
 
-    @pytest.mark.asyncio
-    async def test_failure_increments_consecutive_failures(
-        self, mock_podcast, mock_session, base_payload
-    ):
-        """Test that failures increment consecutive_failures counter."""
-        mock_session.get.return_value = mock_podcast
 
-        mock_schedule = MagicMock(spec=ScheduledTask)
-        mock_schedule.consecutive_failures = 1
-        mock_schedule.record_failure.return_value = False  # Not yet at 3
-        mock_session.execute.return_value.scalar_one_or_none.return_value = mock_schedule
-
-        mock_quota_service = AsyncMock()
-        mock_quota_service.check_quota_for_duration.return_value = (True, {})
-
-        mock_podcast_service = AsyncMock()
-        mock_podcast_service.create_episode.side_effect = Exception("Database error")
-
-        with patch("app.tasks.episode_tasks.async_session_maker") as mock_maker:
-            mock_maker.return_value.__aenter__.return_value = mock_session
-            with patch("app.tasks.episode_tasks.QuotaService", return_value=mock_quota_service):
-                with patch("app.tasks.episode_tasks.UserPodcastService", return_value=mock_podcast_service):
-                    with patch("app.tasks.episode_tasks._log_run_history"):
-                        result = await scheduled_episode_creation_task(base_payload)
-
-        assert result["status"] == "error"
-        mock_schedule.record_failure.assert_called_once()
-
-    @pytest.mark.asyncio
-    async def test_auto_pause_after_three_failures(
-        self, mock_podcast, mock_session, base_payload
-    ):
-        """Test schedule auto-pauses after 3 consecutive failures."""
-        mock_session.get.return_value = mock_podcast
-
-        mock_schedule = MagicMock(spec=ScheduledTask)
-        mock_schedule.consecutive_failures = 2
-        mock_schedule.record_failure.return_value = True  # Hit 3 failures
-        mock_session.execute.return_value.scalar_one_or_none.return_value = mock_schedule
-
-        mock_quota_service = AsyncMock()
-        mock_quota_service.check_quota_for_duration.return_value = (True, {})
-
-        mock_podcast_service = AsyncMock()
-        mock_podcast_service.create_episode.side_effect = Exception("Persistent error")
-
-        with patch("app.tasks.episode_tasks.async_session_maker") as mock_maker:
-            mock_maker.return_value.__aenter__.return_value = mock_session
-            with patch("app.tasks.episode_tasks.QuotaService", return_value=mock_quota_service):
-                with patch("app.tasks.episode_tasks.UserPodcastService", return_value=mock_podcast_service):
-                    with patch("app.tasks.episode_tasks._log_run_history"):
-                        with patch("app.tasks.episode_tasks._send_schedule_paused_email") as mock_email:
-                            result = await scheduled_episode_creation_task(base_payload)
-
-        assert result["status"] == "error"
-        mock_schedule.pause.assert_called_once_with(
-            ScheduledTask.PAUSE_FAILURE,
-            error_message="Persistent error"
-        )
-        mock_email.assert_called_once()
-
-    @pytest.mark.asyncio
-    async def test_success_resets_failure_counter(
-        self, mock_podcast, mock_session, base_payload
-    ):
-        """Test successful run resets consecutive_failures counter."""
-        mock_session.get.return_value = mock_podcast
-
-        mock_schedule = MagicMock(spec=ScheduledTask)
-        mock_schedule.consecutive_failures = 2
-        mock_session.execute.return_value.scalar_one_or_none.return_value = mock_schedule
-
-        mock_episode = MagicMock()
-        mock_episode.episode_id = 500
-
-        mock_podcast_service = AsyncMock()
-        mock_podcast_service.create_episode.return_value = mock_episode
-
-        mock_quota_service = AsyncMock()
-        mock_quota_service.check_quota_for_duration.return_value = (True, {})
-
-        mock_task_service = AsyncMock()
-        mock_task_service.enqueue.return_value = 1001
-
-        with patch("app.tasks.episode_tasks.async_session_maker") as mock_maker:
-            mock_maker.return_value.__aenter__.return_value = mock_session
-            with patch("app.tasks.episode_tasks.UserPodcastService", return_value=mock_podcast_service):
-                with patch("app.tasks.episode_tasks.QuotaService", return_value=mock_quota_service):
-                    with patch("app.tasks.episode_tasks.TaskQueueService", return_value=mock_task_service):
-                        with patch("app.tasks.episode_tasks._log_run_history"):
-                            result = await scheduled_episode_creation_task(base_payload)
-
-        assert result["status"] == "success"
-        mock_schedule.record_success.assert_called_once()
-
-
-class TestScheduleRunHistoryLogging:
+class TestLogRunHistory:
     """Tests for _log_run_history helper function."""
 
     @pytest.mark.asyncio
-    async def test_log_success_run(self):
-        """Test logging successful run to history."""
-        from app.tasks.episode_tasks import _log_run_history
-
+    async def test_log_run_history_with_schedule_id(self):
+        """Test logging run history when schedule_id is provided."""
         mock_session = AsyncMock()
+        mock_session.add = MagicMock()
 
-        with patch("app.tasks.episode_tasks.ScheduleRunHistory") as MockHistory:
-            mock_instance = MagicMock()
-            MockHistory.return_value = mock_instance
-
-            await _log_run_history(
-                session=mock_session,
-                schedule_id=100,
-                podcast_id=1,
-                episode_id=500,
-                run_status="success",
-                started_at=datetime.now(timezone.utc),
-                duration_ms=5000,
-                quota_info={"available_minutes": 100}
-            )
-
-        mock_session.add.assert_called_once_with(mock_instance)
-        mock_session.commit.assert_called_once()
-
-    @pytest.mark.asyncio
-    async def test_log_failed_run_with_error(self):
-        """Test logging failed run with error message."""
-        from app.tasks.episode_tasks import _log_run_history
-
-        mock_session = AsyncMock()
-
-        with patch("app.tasks.episode_tasks.ScheduleRunHistory") as MockHistory:
-            mock_instance = MagicMock()
-            MockHistory.return_value = mock_instance
-
-            await _log_run_history(
-                session=mock_session,
-                schedule_id=100,
-                podcast_id=1,
-                episode_id=None,
-                run_status="failed",
-                started_at=datetime.now(timezone.utc),
-                duration_ms=1000,
-                error_message="Database connection failed"
-            )
+        await _log_run_history(
+            session=mock_session,
+            schedule_id=100,
+            podcast_id=1,
+            episode_id=500,
+            status=ScheduleRunHistory.STATUS_SUCCESS,
+            started_at=datetime.now(timezone.utc),
+        )
 
         mock_session.add.assert_called_once()
-        mock_session.commit.assert_called_once()
-
-
-class TestEmailNotifications:
-    """Tests for email notification helpers."""
 
     @pytest.mark.asyncio
-    async def test_send_quota_insufficient_email(self):
-        """Test sending quota insufficient email notification."""
-        from app.tasks.episode_tasks import _send_quota_insufficient_email
-
+    async def test_log_run_history_without_schedule_id_does_nothing(self):
+        """Test logging skipped when schedule_id is None."""
         mock_session = AsyncMock()
+        mock_session.add = MagicMock()
+
+        await _log_run_history(
+            session=mock_session,
+            schedule_id=None,
+            podcast_id=1,
+            episode_id=500,
+            status=ScheduleRunHistory.STATUS_SUCCESS,
+            started_at=datetime.now(timezone.utc),
+        )
+
+        mock_session.add.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_log_run_history_with_error_message(self):
+        """Test logging run history with error message."""
+        mock_session = AsyncMock()
+        mock_session.add = MagicMock()
+
+        await _log_run_history(
+            session=mock_session,
+            schedule_id=100,
+            podcast_id=1,
+            episode_id=None,
+            status=ScheduleRunHistory.STATUS_FAILED,
+            started_at=datetime.now(timezone.utc),
+            error_message="Connection timeout"
+        )
+
+        mock_session.add.assert_called_once()
+        # Verify the run history was created with error_message
+        call_args = mock_session.add.call_args[0][0]
+        assert call_args.error_message == "Connection timeout"
+
+    @pytest.mark.asyncio
+    async def test_log_run_history_with_quota_info(self):
+        """Test logging run history with quota info."""
+        mock_session = AsyncMock()
+        mock_session.add = MagicMock()
+
+        await _log_run_history(
+            session=mock_session,
+            schedule_id=100,
+            podcast_id=1,
+            episode_id=None,
+            status=ScheduleRunHistory.STATUS_SKIPPED_QUOTA,
+            started_at=datetime.now(timezone.utc),
+            quota_info={"required_minutes": 15, "available_minutes": 5}
+        )
+
+        mock_session.add.assert_called_once()
+        call_args = mock_session.add.call_args[0][0]
+        assert call_args.quota_info == {"required_minutes": 15, "available_minutes": 5}
+
+
+class TestSendQuotaInsufficientEmail:
+    """Tests for _send_quota_insufficient_email helper function."""
+
+    @pytest.mark.asyncio
+    async def test_send_email_when_user_exists_and_opted_in(self):
+        """Test email is sent when user exists and has preference enabled."""
+        mock_session = AsyncMock()
+
         mock_user = MagicMock()
         mock_user.email = "user@example.com"
-        mock_user.preferences = MagicMock()
-        mock_user.preferences.email_on_quota_insufficient = True
         mock_session.get.return_value = mock_user
 
-        with patch("app.tasks.episode_tasks.EmailService") as MockEmail:
-            mock_email_service = AsyncMock()
-            MockEmail.return_value = mock_email_service
+        # User preferences allow email
+        mock_prefs = MagicMock()
+        mock_prefs.email_on_quota_insufficient = True
+        mock_prefs_result = MagicMock()
+        mock_prefs_result.scalar_one_or_none.return_value = mock_prefs
+        mock_session.execute.return_value = mock_prefs_result
+
+        with patch("app.tasks.episode_tasks.email_alerting") as mock_alerting:
+            mock_alerting.send_alert = AsyncMock()
 
             await _send_quota_insufficient_email(
                 session=mock_session,
@@ -365,55 +338,584 @@ class TestEmailNotifications:
                 available_minutes=5
             )
 
-        mock_email_service.send_email.assert_called_once()
+            mock_alerting.send_alert.assert_called_once()
 
     @pytest.mark.asyncio
-    async def test_send_schedule_paused_email(self):
-        """Test sending schedule paused email notification."""
-        from app.tasks.episode_tasks import _send_schedule_paused_email
-
+    async def test_no_email_when_user_not_found(self):
+        """Test no email sent when user is not found."""
         mock_session = AsyncMock()
+        mock_session.get.return_value = None
+
+        with patch("app.tasks.episode_tasks.email_alerting") as mock_alerting:
+            mock_alerting.send_alert = AsyncMock()
+
+            await _send_quota_insufficient_email(
+                session=mock_session,
+                user_id=10,
+                podcast_title="My Podcast",
+                required_minutes=15,
+                available_minutes=5
+            )
+
+            mock_alerting.send_alert.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_no_email_when_user_opted_out(self):
+        """Test no email sent when user has opted out."""
+        mock_session = AsyncMock()
+
         mock_user = MagicMock()
         mock_user.email = "user@example.com"
-        mock_user.preferences = MagicMock()
-        mock_user.preferences.email_on_schedule_paused = True
         mock_session.get.return_value = mock_user
 
-        with patch("app.tasks.episode_tasks.EmailService") as MockEmail:
-            mock_email_service = AsyncMock()
-            MockEmail.return_value = mock_email_service
+        # User preferences disallow email
+        mock_prefs = MagicMock()
+        mock_prefs.email_on_quota_insufficient = False
+        mock_prefs_result = MagicMock()
+        mock_prefs_result.scalar_one_or_none.return_value = mock_prefs
+        mock_session.execute.return_value = mock_prefs_result
+
+        with patch("app.tasks.episode_tasks.email_alerting") as mock_alerting:
+            mock_alerting.send_alert = AsyncMock()
+
+            await _send_quota_insufficient_email(
+                session=mock_session,
+                user_id=10,
+                podcast_title="My Podcast",
+                required_minutes=15,
+                available_minutes=5
+            )
+
+            mock_alerting.send_alert.assert_not_called()
+
+
+class TestSendSchedulePausedEmail:
+    """Tests for _send_schedule_paused_email helper function."""
+
+    @pytest.mark.asyncio
+    async def test_no_email_when_user_id_is_none(self):
+        """Test no email sent when user_id is None."""
+        mock_session = AsyncMock()
+
+        with patch("app.tasks.episode_tasks.email_alerting") as mock_alerting:
+            mock_alerting.send_alert = AsyncMock()
+
+            await _send_schedule_paused_email(
+                session=mock_session,
+                user_id=None,
+                podcast_title="My Podcast",
+                error_message="Error occurred",
+                podcast_id=1
+            )
+
+            mock_alerting.send_alert.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_send_email_when_user_opted_in(self):
+        """Test email is sent when user has preference enabled."""
+        mock_session = AsyncMock()
+
+        mock_user = MagicMock()
+        mock_user.email = "user@example.com"
+        mock_session.get.return_value = mock_user
+
+        mock_prefs = MagicMock()
+        mock_prefs.email_on_schedule_paused = True
+        mock_prefs_result = MagicMock()
+        mock_prefs_result.scalar_one_or_none.return_value = mock_prefs
+        mock_session.execute.return_value = mock_prefs_result
+
+        with patch("app.tasks.episode_tasks.email_alerting") as mock_alerting:
+            mock_alerting.send_alert = AsyncMock()
 
             await _send_schedule_paused_email(
                 session=mock_session,
                 user_id=10,
                 podcast_title="My Podcast",
-                error_message="Persistent database error"
+                error_message="Persistent database error",
+                podcast_id=1
             )
 
-        mock_email_service.send_email.assert_called_once()
+            mock_alerting.send_alert.assert_called_once()
 
     @pytest.mark.asyncio
-    async def test_email_not_sent_when_preference_disabled(self):
-        """Test email not sent when user preference is disabled."""
-        from app.tasks.episode_tasks import _send_quota_insufficient_email
-
+    async def test_no_email_when_user_not_found(self):
+        """Test no email sent when user is not found."""
         mock_session = AsyncMock()
-        mock_user = MagicMock()
-        mock_user.email = "user@example.com"
-        mock_user.preferences = MagicMock()
-        mock_user.preferences.email_on_quota_insufficient = False
-        mock_session.get.return_value = mock_user
+        mock_session.get.return_value = None
 
-        with patch("app.tasks.episode_tasks.EmailService") as MockEmail:
-            mock_email_service = AsyncMock()
-            MockEmail.return_value = mock_email_service
+        with patch("app.tasks.episode_tasks.email_alerting") as mock_alerting:
+            mock_alerting.send_alert = AsyncMock()
 
-            await _send_quota_insufficient_email(
+            await _send_schedule_paused_email(
                 session=mock_session,
                 user_id=10,
                 podcast_title="My Podcast",
-                required_minutes=15,
-                available_minutes=5
+                error_message="Error",
+                podcast_id=1
             )
 
-        mock_email_service.send_email.assert_not_called()
+            mock_alerting.send_alert.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_no_email_when_user_opted_out(self):
+        """Test no email sent when user has opted out."""
+        mock_session = AsyncMock()
+
+        mock_user = MagicMock()
+        mock_session.get.return_value = mock_user
+
+        mock_prefs = MagicMock()
+        mock_prefs.email_on_schedule_paused = False
+        mock_prefs_result = MagicMock()
+        mock_prefs_result.scalar_one_or_none.return_value = mock_prefs
+        mock_session.execute.return_value = mock_prefs_result
+
+        with patch("app.tasks.episode_tasks.email_alerting") as mock_alerting:
+            mock_alerting.send_alert = AsyncMock()
+
+            await _send_schedule_paused_email(
+                session=mock_session,
+                user_id=10,
+                podcast_title="My Podcast",
+                error_message="Error",
+                podcast_id=1
+            )
+
+            mock_alerting.send_alert.assert_not_called()
+
+
+class TestGenerateEpisodeContentTask:
+    """Tests for generate_episode_content_task."""
+
+    @pytest.mark.asyncio
+    async def test_missing_episode_id_raises_error(self):
+        """Test missing episode_id in payload raises ValueError."""
+        from app.tasks.episode_tasks import generate_episode_content_task
+
+        payload = {}
+
+        with pytest.raises(ValueError, match="episode_id is required"):
+            await generate_episode_content_task(payload)
+
+    @pytest.mark.asyncio
+    async def test_episode_not_found_returns_error(self):
+        """Test episode not found returns error response."""
+        from app.tasks.episode_tasks import generate_episode_content_task
+
+        mock_session = AsyncMock()
+        mock_session.get.return_value = None
+
+        with patch("app.tasks.episode_tasks.async_session_maker") as mock_maker:
+            mock_maker.return_value.__aenter__.return_value = mock_session
+
+            result = await generate_episode_content_task({"episode_id": 999})
+
+        assert result["status"] == "error"
+        assert "not found" in result["message"].lower()
+
+    @pytest.mark.asyncio
+    async def test_successful_content_generation(self):
+        """Test successful episode content generation."""
+        from app.tasks.episode_tasks import generate_episode_content_task
+
+        mock_session = AsyncMock()
+
+        mock_episode = MagicMock()
+        mock_episode.episode_id = 500
+        mock_episode.podcast_id = 1
+        mock_episode.status = "generating_content"
+        mock_session.get.return_value = mock_episode
+
+        mock_service = AsyncMock()
+        mock_service.transition_state.return_value = mock_episode
+        mock_service.select_and_associate_articles.return_value = {"selected_count": 10}
+
+        mock_task_service = AsyncMock()
+        mock_task_service.enqueue.return_value = "task-123"
+
+        with patch("app.tasks.episode_tasks.async_session_maker") as mock_maker:
+            mock_maker.return_value.__aenter__.return_value = mock_session
+            with patch("app.tasks.episode_tasks.EpisodeService", return_value=mock_service):
+                with patch("app.tasks.episode_tasks.episode_context"):
+                    with patch("app.tasks.episode_tasks.track_stage"):
+                        with patch("app.services.task_queue_service.TaskQueueService", return_value=mock_task_service):
+                            result = await generate_episode_content_task({"episode_id": 500})
+
+        assert result["status"] == "success"
+        assert result["episode_id"] == 500
+
+    @pytest.mark.asyncio
+    async def test_invalid_transition_returns_error(self):
+        """Test InvalidTransitionError results in error response."""
+        from app.tasks.episode_tasks import generate_episode_content_task
+        from app.services.episode_state_machine import InvalidTransitionError
+
+        mock_session = AsyncMock()
+
+        mock_episode = MagicMock()
+        mock_episode.episode_id = 500
+        mock_session.get.return_value = mock_episode
+
+        mock_service = AsyncMock()
+        mock_service.transition_state.side_effect = InvalidTransitionError(
+            "pending", "generating_audio", "Cannot skip states"
+        )
+
+        with patch("app.tasks.episode_tasks.async_session_maker") as mock_maker:
+            mock_maker.return_value.__aenter__.return_value = mock_session
+            with patch("app.tasks.episode_tasks.EpisodeService", return_value=mock_service):
+                with patch("app.tasks.episode_tasks.episode_context"):
+                    with patch("app.tasks.episode_tasks.track_stage"):
+                        result = await generate_episode_content_task({"episode_id": 500})
+
+        assert result["status"] == "error"
+
+    @pytest.mark.asyncio
+    async def test_exception_sends_alert_and_returns_error(self):
+        """Test generic exception sends alert and returns error."""
+        from app.tasks.episode_tasks import generate_episode_content_task
+
+        mock_session = AsyncMock()
+
+        mock_episode = MagicMock()
+        mock_episode.episode_id = 500
+        mock_episode.podcast_id = 1
+        mock_episode.podcast = MagicMock(title="Test Podcast")
+        mock_session.get.return_value = mock_episode
+
+        mock_service = AsyncMock()
+        mock_service.transition_state.side_effect = Exception("Database error")
+
+        with patch("app.tasks.episode_tasks.async_session_maker") as mock_maker:
+            mock_maker.return_value.__aenter__.return_value = mock_session
+            with patch("app.tasks.episode_tasks.EpisodeService", return_value=mock_service):
+                with patch("app.tasks.episode_tasks.episode_context"):
+                    with patch("app.tasks.episode_tasks.track_stage"):
+                        with patch("app.tasks.episode_tasks.email_alerting") as mock_alerting:
+                            mock_alerting.send_alert = AsyncMock()
+                            result = await generate_episode_content_task({"episode_id": 500})
+
+        assert result["status"] == "error"
+        mock_alerting.send_alert.assert_called_once()
+
+
+class TestTransitionEpisodeStateTask:
+    """Tests for transition_episode_state_task."""
+
+    @pytest.mark.asyncio
+    async def test_successful_transition(self):
+        """Test successful state transition."""
+        from app.tasks.episode_tasks import transition_episode_state_task
+
+        mock_session = AsyncMock()
+
+        mock_episode = MagicMock()
+        mock_episode.episode_id = 500
+        mock_episode.status = "generating_audio"
+
+        mock_service = AsyncMock()
+        mock_service.transition_state.return_value = mock_episode
+
+        with patch("app.tasks.episode_tasks.async_session_maker") as mock_maker:
+            mock_maker.return_value.__aenter__.return_value = mock_session
+            with patch("app.tasks.episode_tasks.EpisodeService", return_value=mock_service):
+                result = await transition_episode_state_task(
+                    episode_id=500, new_state="generating_audio"
+                )
+
+        assert result["status"] == "success"
+        assert result["episode_id"] == 500
+        assert result["current_state"] == "generating_audio"
+
+    @pytest.mark.asyncio
+    async def test_invalid_transition_returns_error(self):
+        """Test invalid state transition returns error."""
+        from app.tasks.episode_tasks import transition_episode_state_task
+        from app.services.episode_state_machine import InvalidTransitionError
+
+        mock_session = AsyncMock()
+
+        mock_service = AsyncMock()
+        mock_service.transition_state.side_effect = InvalidTransitionError(
+            "pending", "completed", "Cannot skip states"
+        )
+
+        with patch("app.tasks.episode_tasks.async_session_maker") as mock_maker:
+            mock_maker.return_value.__aenter__.return_value = mock_session
+            with patch("app.tasks.episode_tasks.EpisodeService", return_value=mock_service):
+                result = await transition_episode_state_task(
+                    episode_id=500, new_state="completed"
+                )
+
+        assert result["status"] == "error"
+
+    @pytest.mark.asyncio
+    async def test_exception_returns_error(self):
+        """Test exception returns error response."""
+        from app.tasks.episode_tasks import transition_episode_state_task
+
+        mock_session = AsyncMock()
+
+        mock_service = AsyncMock()
+        mock_service.transition_state.side_effect = Exception("Database error")
+
+        with patch("app.tasks.episode_tasks.async_session_maker") as mock_maker:
+            mock_maker.return_value.__aenter__.return_value = mock_session
+            with patch("app.tasks.episode_tasks.EpisodeService", return_value=mock_service):
+                result = await transition_episode_state_task(
+                    episode_id=500, new_state="generating_audio"
+                )
+
+        assert result["status"] == "error"
+        assert "Database error" in result["message"]
+
+
+class TestDiscoverTopicsTask:
+    """Tests for discover_topics_task."""
+
+    @pytest.mark.asyncio
+    async def test_missing_podcast_id_raises_error(self):
+        """Test missing podcast_id raises ValueError."""
+        from app.tasks.episode_tasks import discover_topics_task
+
+        payload = {"episode_id": 500}
+
+        with pytest.raises(ValueError, match="podcast_id and episode_id are required"):
+            await discover_topics_task(payload)
+
+    @pytest.mark.asyncio
+    async def test_missing_episode_id_raises_error(self):
+        """Test missing episode_id raises ValueError."""
+        from app.tasks.episode_tasks import discover_topics_task
+
+        payload = {"podcast_id": 1}
+
+        with pytest.raises(ValueError, match="podcast_id and episode_id are required"):
+            await discover_topics_task(payload)
+
+    @pytest.mark.asyncio
+    async def test_episode_not_found_raises_error(self):
+        """Test episode not found raises ValueError."""
+        from app.tasks.episode_tasks import discover_topics_task
+
+        mock_session = AsyncMock()
+        mock_session.get.return_value = None
+
+        with patch("app.tasks.episode_tasks.async_session_maker") as mock_maker:
+            mock_maker.return_value.__aenter__.return_value = mock_session
+
+            with pytest.raises(ValueError, match="Episode 999 not found"):
+                await discover_topics_task({"podcast_id": 1, "episode_id": 999})
+
+
+class TestGenerateEpisodeScriptsTask:
+    """Tests for generate_episode_scripts_task."""
+
+    @pytest.mark.asyncio
+    async def test_missing_episode_id_raises_error(self):
+        """Test missing episode_id raises ValueError."""
+        from app.tasks.episode_tasks import generate_episode_scripts_task
+
+        payload = {}
+
+        with pytest.raises(ValueError, match="episode_id is required"):
+            await generate_episode_scripts_task(payload)
+
+
+class TestScheduledEpisodeCreationSuccessPath:
+    """Tests for scheduled_episode_creation_task success path."""
+
+    @pytest.fixture
+    def mock_podcast(self):
+        """Create a mock podcast."""
+        podcast = MagicMock()
+        podcast.podcast_id = 1
+        podcast.title = "Test Podcast"
+        podcast.target_duration_minutes = 15
+        podcast.status = "active"
+        podcast.read_only = False
+        return podcast
+
+    @pytest.fixture
+    def mock_user_podcast(self):
+        """Create a mock user-podcast association."""
+        user_podcast = MagicMock()
+        user_podcast.user_id = 10
+        user_podcast.role = "owner"
+        return user_podcast
+
+    @pytest.fixture
+    def base_payload(self):
+        """Base payload for scheduled_episode_creation task."""
+        return {
+            "podcast_id": 1,
+            "schedule_id": 100,
+            "scheduled_time": "09:00",
+            "trigger": "scheduled",
+            "user_timezone": "UTC"
+        }
+
+    @pytest.mark.asyncio
+    async def test_successful_episode_creation(
+        self, mock_podcast, mock_user_podcast, base_payload
+    ):
+        """Test successful episode creation returns success response."""
+        mock_session = AsyncMock()
+        mock_session.add = MagicMock()
+        mock_session.commit = AsyncMock()
+
+        # Setup session.get to return podcast or schedule based on what's requested
+        def mock_get(model, id_val):
+            if id_val == 1:  # podcast_id
+                return mock_podcast
+            elif id_val == 100:  # schedule_id
+                mock_schedule = MagicMock()
+                mock_schedule.record_success = MagicMock()
+                return mock_schedule
+            return None
+
+        mock_session.get = AsyncMock(side_effect=mock_get)
+
+        # Mock owner lookup
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = mock_user_podcast
+        mock_session.execute.return_value = mock_result
+
+        # Mock quota check to allow
+        mock_quota_service = AsyncMock()
+        mock_quota_service.can_generate_episode.return_value = {
+            "allowed": True,
+            "available_minutes": 100
+        }
+        mock_tier_service = AsyncMock()
+
+        # Mock episode service
+        mock_episode_service = AsyncMock()
+        mock_episode_service.trigger_episode_generation.return_value = {"episode_id": 500}
+
+        # Mock task queue service
+        mock_task_queue = AsyncMock()
+        mock_task_queue.enqueue.return_value = "task-123"
+
+        with patch("app.tasks.episode_tasks.async_session_maker") as mock_maker:
+            mock_maker.return_value.__aenter__.return_value = mock_session
+            with patch("app.services.quota_service.QuotaService", return_value=mock_quota_service):
+                with patch("app.services.tier_service.TierService", return_value=mock_tier_service):
+                    with patch("app.tasks.episode_tasks.EpisodeService", return_value=mock_episode_service):
+                        with patch("app.services.task_queue_service.TaskQueueService", return_value=mock_task_queue):
+                            result = await scheduled_episode_creation_task(base_payload)
+
+        assert result["status"] == "success"
+        assert result["episode_id"] == 500
+        assert result["podcast_id"] == 1
+
+    @pytest.mark.asyncio
+    async def test_exception_handling_logs_failure(
+        self, mock_podcast, mock_user_podcast, base_payload
+    ):
+        """Test exception during task logs failure and returns error."""
+        mock_session = AsyncMock()
+        mock_session.add = MagicMock()
+        mock_session.commit = AsyncMock()
+
+        # Setup session.get to return podcast, then schedule for failure recording
+        def mock_get(model, id_val):
+            if id_val == 1:  # podcast_id
+                return mock_podcast
+            elif id_val == 100:  # schedule_id
+                mock_schedule = MagicMock()
+                mock_schedule.record_failure = MagicMock(return_value=False)
+                mock_schedule.consecutive_failures = 1
+                return mock_schedule
+            return None
+
+        mock_session.get = AsyncMock(side_effect=mock_get)
+
+        # Mock owner lookup
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = mock_user_podcast
+        mock_session.execute.return_value = mock_result
+
+        # Mock quota check to allow
+        mock_quota_service = AsyncMock()
+        mock_quota_service.can_generate_episode.return_value = {
+            "allowed": True,
+            "available_minutes": 100
+        }
+        mock_tier_service = AsyncMock()
+
+        # Mock episode service to raise exception
+        mock_episode_service = AsyncMock()
+        mock_episode_service.trigger_episode_generation.side_effect = Exception("Database error")
+
+        with patch("app.tasks.episode_tasks.async_session_maker") as mock_maker:
+            mock_maker.return_value.__aenter__.return_value = mock_session
+            with patch("app.services.quota_service.QuotaService", return_value=mock_quota_service):
+                with patch("app.services.tier_service.TierService", return_value=mock_tier_service):
+                    with patch("app.tasks.episode_tasks.EpisodeService", return_value=mock_episode_service):
+                        with patch("app.tasks.episode_tasks.email_alerting") as mock_alerting:
+                            mock_alerting.send_alert = AsyncMock()
+                            result = await scheduled_episode_creation_task(base_payload)
+
+        assert result["status"] == "error"
+        assert "Database error" in result["message"]
+        mock_alerting.send_alert.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_auto_pause_on_consecutive_failures(
+        self, mock_podcast, mock_user_podcast, base_payload
+    ):
+        """Test schedule auto-pauses after consecutive failures."""
+        mock_session = AsyncMock()
+        mock_session.add = MagicMock()
+        mock_session.commit = AsyncMock()
+
+        mock_schedule = MagicMock()
+        mock_schedule.record_failure = MagicMock(return_value=True)  # Triggers pause
+        mock_schedule.consecutive_failures = 3
+        mock_schedule.pause = MagicMock()
+
+        # Setup session.get to return podcast, then schedule
+        def mock_get(model, id_val):
+            if id_val == 1:  # podcast_id
+                return mock_podcast
+            elif id_val == 100:  # schedule_id
+                return mock_schedule
+            return None
+
+        mock_session.get = AsyncMock(side_effect=mock_get)
+
+        # Mock owner lookup
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = mock_user_podcast
+        mock_session.execute.return_value = mock_result
+
+        # Mock quota check to allow
+        mock_quota_service = AsyncMock()
+        mock_quota_service.can_generate_episode.return_value = {
+            "allowed": True,
+            "available_minutes": 100
+        }
+        mock_tier_service = AsyncMock()
+
+        # Mock episode service to raise exception
+        mock_episode_service = AsyncMock()
+        mock_episode_service.trigger_episode_generation.side_effect = Exception("Persistent error")
+
+        with patch("app.tasks.episode_tasks.async_session_maker") as mock_maker:
+            mock_maker.return_value.__aenter__.return_value = mock_session
+            with patch("app.services.quota_service.QuotaService", return_value=mock_quota_service):
+                with patch("app.services.tier_service.TierService", return_value=mock_tier_service):
+                    with patch("app.tasks.episode_tasks.EpisodeService", return_value=mock_episode_service):
+                        with patch("app.tasks.episode_tasks.email_alerting") as mock_alerting:
+                            mock_alerting.send_alert = AsyncMock()
+                            with patch("app.tasks.episode_tasks.UserNotification") as mock_notif:
+                                mock_notification = MagicMock()
+                                mock_notification.user_id = 10
+                                mock_notif.create_schedule_paused.return_value = mock_notification
+                                with patch("app.tasks.episode_tasks._send_schedule_paused_email"):
+                                    result = await scheduled_episode_creation_task(base_payload)
+
+        assert result["status"] == "error"
+        mock_schedule.pause.assert_called_once()

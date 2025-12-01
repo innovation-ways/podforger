@@ -94,13 +94,8 @@ class EmailChangeService:
                 incident_type="email_change_to_existing",
                 severity="high",
                 user_id=user.user_id,
-                ip_address=None,  # Would be set by API endpoint
-                user_agent=None,  # Would be set by API endpoint
-                details={
-                    "attempted_email": new_email,
-                    "existing_user_id": existing_user.user_id,
-                },
-                action_taken="Email change request denied",
+                source_ip=None,  # Would be set by API endpoint
+                description=f"Attempted email change to existing address: {new_email} (user_id: {existing_user.user_id})",
             )
             self.db.add(incident)
             await self.db.commit()
@@ -341,14 +336,8 @@ class EmailChangeService:
             incident_type="email_change_cancelled",
             severity="low",
             user_id=user.user_id,
-            ip_address=None,  # Would be set by API endpoint
-            user_agent=None,  # Would be set by API endpoint
-            details={
-                "old_email": email_request.old_email,
-                "attempted_new_email": email_request.new_email,
-                "request_id": email_request.request_id,
-            },
-            action_taken="Email change cancelled by user",
+            source_ip=None,  # Would be set by API endpoint
+            description=f"Email change cancelled: {email_request.old_email} -> {email_request.new_email} (request_id: {email_request.request_id})",
         )
         self.db.add(incident)
 

@@ -1,0 +1,701 @@
+"""
+Unit tests for WebhookService.
+
+Tests Stripe webhook event processing for subscriptions, payments, and billing.
+"""
+
+import pytest
+from datetime import datetime
+from unittest.mock import AsyncMock, MagicMock, patch
+
+from app.services.webhook_service import WebhookService
+
+
+class TestWebhookServiceInit:
+    """Tests for WebhookService initialization."""
+
+    def test_init_creates_subscription_service(self):
+        """Test that __init__ creates SubscriptionService."""
+        with patch("app.services.webhook_service.SubscriptionService") as MockSub:
+            with patch("app.services.webhook_service.BillingService"):
+                service = WebhookService()
+
+                MockSub.assert_called_once()
+                assert service.subscription_service is not None
+
+    def test_init_creates_billing_service(self):
+        """Test that __init__ creates BillingService."""
+        with patch("app.services.webhook_service.SubscriptionService"):
+            with patch("app.services.webhook_service.BillingService") as MockBilling:
+                service = WebhookService()
+
+                MockBilling.assert_called_once()
+                assert service.billing_service is not None
+
+
+class TestHandleEvent:
+    """Tests for WebhookService.handle_event method."""
+
+    @pytest.fixture
+    def service(self):
+        """Create WebhookService with mocked dependencies."""
+        with patch("app.services.webhook_service.SubscriptionService"):
+            with patch("app.services.webhook_service.BillingService"):
+                return WebhookService()
+
+    @pytest.fixture
+    def mock_db(self):
+        """Create mock database session."""
+        return AsyncMock()
+
+    def _create_mock_event(self, event_type, event_id="evt_123", data_object=None):
+        """Helper to create mock Stripe event."""
+        event = MagicMock()
+        event.type = event_type
+        event.id = event_id
+        event.data = MagicMock()
+        event.data.object = data_object or MagicMock()
+        return event
+
+    @pytest.mark.asyncio
+    async def test_handle_subscription_created(self, service, mock_db):
+        """Test routing customer.subscription.created event."""
+        event = self._create_mock_event("customer.subscription.created")
+
+        with patch.object(
+            service, "handle_subscription_created", new_callable=AsyncMock
+        ) as mock_handler:
+            await service.handle_event(mock_db, event)
+
+            mock_handler.assert_called_once_with(mock_db, event)
+
+    @pytest.mark.asyncio
+    async def test_handle_subscription_updated(self, service, mock_db):
+        """Test routing customer.subscription.updated event."""
+        event = self._create_mock_event("customer.subscription.updated")
+
+        with patch.object(
+            service, "handle_subscription_updated", new_callable=AsyncMock
+        ) as mock_handler:
+            await service.handle_event(mock_db, event)
+
+            mock_handler.assert_called_once_with(mock_db, event)
+
+    @pytest.mark.asyncio
+    async def test_handle_subscription_deleted(self, service, mock_db):
+        """Test routing customer.subscription.deleted event."""
+        event = self._create_mock_event("customer.subscription.deleted")
+
+        with patch.object(
+            service, "handle_subscription_deleted", new_callable=AsyncMock
+        ) as mock_handler:
+            await service.handle_event(mock_db, event)
+
+            mock_handler.assert_called_once_with(mock_db, event)
+
+    @pytest.mark.asyncio
+    async def test_handle_payment_succeeded(self, service, mock_db):
+        """Test routing invoice.payment_succeeded event."""
+        event = self._create_mock_event("invoice.payment_succeeded")
+
+        with patch.object(
+            service, "handle_payment_succeeded", new_callable=AsyncMock
+        ) as mock_handler:
+            await service.handle_event(mock_db, event)
+
+            mock_handler.assert_called_once_with(mock_db, event)
+
+    @pytest.mark.asyncio
+    async def test_handle_payment_failed(self, service, mock_db):
+        """Test routing invoice.payment_failed event."""
+        event = self._create_mock_event("invoice.payment_failed")
+
+        with patch.object(
+            service, "handle_payment_failed", new_callable=AsyncMock
+        ) as mock_handler:
+            await service.handle_event(mock_db, event)
+
+            mock_handler.assert_called_once_with(mock_db, event)
+
+    @pytest.mark.asyncio
+    async def test_handle_trial_ending(self, service, mock_db):
+        """Test routing customer.subscription.trial_will_end event."""
+        event = self._create_mock_event("customer.subscription.trial_will_end")
+
+        with patch.object(
+            service, "handle_trial_ending", new_callable=AsyncMock
+        ) as mock_handler:
+            await service.handle_event(mock_db, event)
+
+            mock_handler.assert_called_once_with(mock_db, event)
+
+    @pytest.mark.asyncio
+    async def test_handle_payment_method_attached(self, service, mock_db):
+        """Test routing payment_method.attached event."""
+        event = self._create_mock_event("payment_method.attached")
+
+        with patch.object(
+            service, "handle_payment_method_attached", new_callable=AsyncMock
+        ) as mock_handler:
+            await service.handle_event(mock_db, event)
+
+            mock_handler.assert_called_once_with(mock_db, event)
+
+    @pytest.mark.asyncio
+    async def test_handle_payment_method_detached(self, service, mock_db):
+        """Test routing payment_method.detached event."""
+        event = self._create_mock_event("payment_method.detached")
+
+        with patch.object(
+            service, "handle_payment_method_detached", new_callable=AsyncMock
+        ) as mock_handler:
+            await service.handle_event(mock_db, event)
+
+            mock_handler.assert_called_once_with(mock_db, event)
+
+    @pytest.mark.asyncio
+    async def test_handle_unknown_event(self, service, mock_db):
+        """Test that unknown events are logged but not processed."""
+        event = self._create_mock_event("unknown.event.type")
+
+        # Should not raise, should just log
+        await service.handle_event(mock_db, event)
+
+
+class TestHandleSubscriptionCreated:
+    """Tests for WebhookService.handle_subscription_created method."""
+
+    @pytest.fixture
+    def service(self):
+        """Create WebhookService with mocked dependencies."""
+        with patch("app.services.webhook_service.SubscriptionService") as MockSub:
+            with patch("app.services.webhook_service.BillingService"):
+                svc = WebhookService()
+                svc.subscription_service = AsyncMock()
+                return svc
+
+    @pytest.fixture
+    def mock_db(self):
+        """Create mock database session."""
+        db = AsyncMock()
+        db.commit = AsyncMock()
+        return db
+
+    @pytest.mark.asyncio
+    async def test_subscription_created_existing(self, service, mock_db):
+        """Test subscription created updates existing subscription."""
+        mock_stripe_sub = MagicMock()
+        mock_stripe_sub.id = "sub_123"
+        mock_stripe_sub.status = "active"
+        mock_stripe_sub.current_period_start = 1704067200  # 2024-01-01
+        mock_stripe_sub.current_period_end = 1706745600  # 2024-02-01
+        mock_stripe_sub.cancel_at_period_end = False
+
+        event = MagicMock()
+        event.data.object = mock_stripe_sub
+
+        existing_sub = MagicMock()
+        service.subscription_service.get_subscription_by_stripe_id = AsyncMock(
+            return_value=existing_sub
+        )
+
+        await service.handle_subscription_created(mock_db, event)
+
+        service.subscription_service.update_subscription_from_stripe.assert_called_once()
+        mock_db.commit.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_subscription_created_not_found(self, service, mock_db):
+        """Test subscription created when not found in DB."""
+        mock_stripe_sub = MagicMock()
+        mock_stripe_sub.id = "sub_new"
+
+        event = MagicMock()
+        event.data.object = mock_stripe_sub
+
+        service.subscription_service.get_subscription_by_stripe_id = AsyncMock(
+            return_value=None
+        )
+
+        await service.handle_subscription_created(mock_db, event)
+
+        # Should log warning but not fail
+        mock_db.commit.assert_called_once()
+
+
+class TestHandleSubscriptionUpdated:
+    """Tests for WebhookService.handle_subscription_updated method."""
+
+    @pytest.fixture
+    def service(self):
+        """Create WebhookService with mocked dependencies."""
+        with patch("app.services.webhook_service.SubscriptionService"):
+            with patch("app.services.webhook_service.BillingService"):
+                svc = WebhookService()
+                svc.subscription_service = AsyncMock()
+                return svc
+
+    @pytest.fixture
+    def mock_db(self):
+        """Create mock database session."""
+        db = AsyncMock()
+        db.commit = AsyncMock()
+        return db
+
+    @pytest.mark.asyncio
+    async def test_subscription_updated_found(self, service, mock_db):
+        """Test subscription updated when found in DB."""
+        mock_stripe_sub = MagicMock()
+        mock_stripe_sub.id = "sub_123"
+        mock_stripe_sub.status = "active"
+        mock_stripe_sub.current_period_start = 1704067200
+        mock_stripe_sub.current_period_end = 1706745600
+        mock_stripe_sub.cancel_at_period_end = True
+        mock_stripe_sub.items = MagicMock()
+        mock_stripe_sub.items.data = [MagicMock(price=MagicMock(id="price_123"))]
+
+        event = MagicMock()
+        event.data.object = mock_stripe_sub
+
+        existing_sub = MagicMock()
+        existing_sub.tier = "pro"
+        existing_sub.plan_id = 1
+        service.subscription_service.get_subscription_by_stripe_id = AsyncMock(
+            return_value=existing_sub
+        )
+        service.subscription_service.get_plan_by_stripe_price_id = AsyncMock(
+            return_value=MagicMock(name="creator", plan_id=2)
+        )
+
+        await service.handle_subscription_updated(mock_db, event)
+
+        service.subscription_service.update_subscription_from_stripe.assert_called_once()
+        mock_db.commit.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_subscription_updated_not_found(self, service, mock_db):
+        """Test subscription updated when not found in DB."""
+        mock_stripe_sub = MagicMock()
+        mock_stripe_sub.id = "sub_missing"
+
+        event = MagicMock()
+        event.data.object = mock_stripe_sub
+
+        service.subscription_service.get_subscription_by_stripe_id = AsyncMock(
+            return_value=None
+        )
+
+        await service.handle_subscription_updated(mock_db, event)
+
+        # Should return early without error
+        service.subscription_service.update_subscription_from_stripe.assert_not_called()
+
+
+class TestHandleSubscriptionDeleted:
+    """Tests for WebhookService.handle_subscription_deleted method."""
+
+    @pytest.fixture
+    def service(self):
+        """Create WebhookService with mocked dependencies."""
+        with patch("app.services.webhook_service.SubscriptionService"):
+            with patch("app.services.webhook_service.BillingService"):
+                svc = WebhookService()
+                svc.subscription_service = AsyncMock()
+                return svc
+
+    @pytest.fixture
+    def mock_db(self):
+        """Create mock database session."""
+        db = AsyncMock()
+        db.commit = AsyncMock()
+        return db
+
+    @pytest.mark.asyncio
+    async def test_subscription_deleted_downgrades_to_free(self, service, mock_db):
+        """Test subscription deleted downgrades user to free tier."""
+        mock_stripe_sub = MagicMock()
+        mock_stripe_sub.id = "sub_123"
+
+        event = MagicMock()
+        event.data.object = mock_stripe_sub
+
+        existing_sub = MagicMock()
+        existing_sub.tier = "pro"
+        existing_sub.user_id = 42
+        service.subscription_service.get_subscription_by_stripe_id = AsyncMock(
+            return_value=existing_sub
+        )
+
+        with patch("app.services.tier_service.TierService") as MockTier:
+            with patch("app.services.downgrade_service.DowngradeService") as MockDowngrade:
+                mock_downgrade = AsyncMock()
+                mock_downgrade.execute_downgrade = AsyncMock(
+                    return_value={"marked_readonly": 0, "unpublished": 0}
+                )
+                MockDowngrade.return_value = mock_downgrade
+
+                await service.handle_subscription_deleted(mock_db, event)
+
+        service.subscription_service.downgrade_to_free.assert_called_once()
+        mock_db.commit.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_subscription_deleted_not_found(self, service, mock_db):
+        """Test subscription deleted when not found in DB."""
+        mock_stripe_sub = MagicMock()
+        mock_stripe_sub.id = "sub_missing"
+
+        event = MagicMock()
+        event.data.object = mock_stripe_sub
+
+        service.subscription_service.get_subscription_by_stripe_id = AsyncMock(
+            return_value=None
+        )
+
+        await service.handle_subscription_deleted(mock_db, event)
+
+        service.subscription_service.downgrade_to_free.assert_not_called()
+
+
+class TestHandlePaymentSucceeded:
+    """Tests for WebhookService.handle_payment_succeeded method."""
+
+    @pytest.fixture
+    def service(self):
+        """Create WebhookService with mocked dependencies."""
+        with patch("app.services.webhook_service.SubscriptionService"):
+            with patch("app.services.webhook_service.BillingService"):
+                svc = WebhookService()
+                svc.subscription_service = AsyncMock()
+                svc.billing_service = AsyncMock()
+                return svc
+
+    @pytest.fixture
+    def mock_db(self):
+        """Create mock database session."""
+        db = AsyncMock()
+        db.commit = AsyncMock()
+        return db
+
+    @pytest.mark.asyncio
+    async def test_payment_succeeded_creates_invoice(self, service, mock_db):
+        """Test payment succeeded creates invoice record."""
+        mock_invoice = MagicMock()
+        mock_invoice.id = "in_123"
+        mock_invoice.subscription = "sub_123"
+        mock_invoice.amount_paid = 1000
+        mock_invoice.subtotal = 1000
+        mock_invoice.tax = 0
+        mock_invoice.currency = "usd"
+        mock_invoice.period_start = 1704067200
+        mock_invoice.period_end = 1706745600
+        mock_invoice.status_transitions = MagicMock(paid_at=1704070800)
+
+        event = MagicMock()
+        event.data.object = mock_invoice
+
+        service.billing_service.get_invoice_by_stripe_id = AsyncMock(return_value=None)
+
+        existing_sub = MagicMock()
+        existing_sub.user_id = 42
+        existing_sub.subscription_id = 1
+        existing_sub.tier = "pro"
+        service.subscription_service.get_subscription_by_stripe_id = AsyncMock(
+            return_value=existing_sub
+        )
+
+        with patch("app.services.tier_service.TierService"):
+            with patch("app.services.usage_service.UsageService") as MockUsage:
+                mock_usage = AsyncMock()
+                MockUsage.return_value = mock_usage
+
+                await service.handle_payment_succeeded(mock_db, event)
+
+        service.billing_service.create_invoice_record.assert_called_once()
+        mock_db.commit.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_payment_succeeded_already_processed(self, service, mock_db):
+        """Test payment succeeded skips if already processed."""
+        mock_invoice = MagicMock()
+        mock_invoice.id = "in_existing"
+
+        event = MagicMock()
+        event.data.object = mock_invoice
+
+        service.billing_service.get_invoice_by_stripe_id = AsyncMock(
+            return_value=MagicMock()  # Already exists
+        )
+
+        await service.handle_payment_succeeded(mock_db, event)
+
+        service.billing_service.create_invoice_record.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_payment_succeeded_no_subscription(self, service, mock_db):
+        """Test payment succeeded when subscription not found."""
+        mock_invoice = MagicMock()
+        mock_invoice.id = "in_orphan"
+        mock_invoice.subscription = "sub_missing"
+
+        event = MagicMock()
+        event.data.object = mock_invoice
+
+        service.billing_service.get_invoice_by_stripe_id = AsyncMock(return_value=None)
+        service.subscription_service.get_subscription_by_stripe_id = AsyncMock(
+            return_value=None
+        )
+
+        await service.handle_payment_succeeded(mock_db, event)
+
+        service.billing_service.create_invoice_record.assert_not_called()
+
+
+class TestHandlePaymentFailed:
+    """Tests for WebhookService.handle_payment_failed method."""
+
+    @pytest.fixture
+    def service(self):
+        """Create WebhookService with mocked dependencies."""
+        with patch("app.services.webhook_service.SubscriptionService"):
+            with patch("app.services.webhook_service.BillingService"):
+                svc = WebhookService()
+                svc.subscription_service = AsyncMock()
+                return svc
+
+    @pytest.fixture
+    def mock_db(self):
+        """Create mock database session."""
+        db = AsyncMock()
+        db.commit = AsyncMock()
+        return db
+
+    @pytest.mark.asyncio
+    async def test_payment_failed_updates_status(self, service, mock_db):
+        """Test payment failed updates subscription status to past_due."""
+        mock_invoice = MagicMock()
+        mock_invoice.id = "in_failed"
+        mock_invoice.subscription = "sub_123"
+
+        event = MagicMock()
+        event.data.object = mock_invoice
+
+        existing_sub = MagicMock()
+        existing_sub.status = "active"
+        service.subscription_service.get_subscription_by_stripe_id = AsyncMock(
+            return_value=existing_sub
+        )
+
+        await service.handle_payment_failed(mock_db, event)
+
+        assert existing_sub.status == "past_due"
+        mock_db.commit.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_payment_failed_no_subscription(self, service, mock_db):
+        """Test payment failed when no subscription on invoice."""
+        mock_invoice = MagicMock()
+        mock_invoice.id = "in_no_sub"
+        mock_invoice.subscription = None
+
+        event = MagicMock()
+        event.data.object = mock_invoice
+
+        await service.handle_payment_failed(mock_db, event)
+
+        # Should return early without error
+        service.subscription_service.get_subscription_by_stripe_id.assert_not_called()
+
+
+class TestHandleTrialEnding:
+    """Tests for WebhookService.handle_trial_ending method."""
+
+    @pytest.fixture
+    def service(self):
+        """Create WebhookService with mocked dependencies."""
+        with patch("app.services.webhook_service.SubscriptionService"):
+            with patch("app.services.webhook_service.BillingService"):
+                svc = WebhookService()
+                svc.subscription_service = AsyncMock()
+                return svc
+
+    @pytest.fixture
+    def mock_db(self):
+        """Create mock database session."""
+        return AsyncMock()
+
+    @pytest.mark.asyncio
+    async def test_trial_ending_found(self, service, mock_db):
+        """Test trial ending logs when subscription found."""
+        mock_stripe_sub = MagicMock()
+        mock_stripe_sub.id = "sub_trial"
+
+        event = MagicMock()
+        event.data.object = mock_stripe_sub
+
+        service.subscription_service.get_subscription_by_stripe_id = AsyncMock(
+            return_value=MagicMock()
+        )
+
+        await service.handle_trial_ending(mock_db, event)
+
+        service.subscription_service.get_subscription_by_stripe_id.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_trial_ending_not_found(self, service, mock_db):
+        """Test trial ending when subscription not found."""
+        mock_stripe_sub = MagicMock()
+        mock_stripe_sub.id = "sub_missing"
+
+        event = MagicMock()
+        event.data.object = mock_stripe_sub
+
+        service.subscription_service.get_subscription_by_stripe_id = AsyncMock(
+            return_value=None
+        )
+
+        await service.handle_trial_ending(mock_db, event)
+
+
+class TestHandlePaymentMethodAttached:
+    """Tests for WebhookService.handle_payment_method_attached method."""
+
+    @pytest.fixture
+    def service(self):
+        """Create WebhookService with mocked dependencies."""
+        with patch("app.services.webhook_service.SubscriptionService"):
+            with patch("app.services.webhook_service.BillingService"):
+                svc = WebhookService()
+                svc.billing_service = AsyncMock()
+                return svc
+
+    @pytest.fixture
+    def mock_db(self):
+        """Create mock database session."""
+        db = AsyncMock()
+        db.execute = AsyncMock()
+        db.commit = AsyncMock()
+        return db
+
+    @pytest.mark.asyncio
+    async def test_payment_method_attached_creates_record(self, service, mock_db):
+        """Test payment method attached creates record."""
+        mock_pm = MagicMock()
+        mock_pm.id = "pm_123"
+        mock_pm.customer = "cus_123"
+        mock_pm.type = "card"
+        mock_pm.card = MagicMock(
+            brand="visa", last4="4242", exp_month=12, exp_year=2025
+        )
+
+        event = MagicMock()
+        event.data.object = mock_pm
+
+        service.billing_service.get_payment_method_by_stripe_id = AsyncMock(
+            return_value=None
+        )
+
+        # Mock finding subscription by customer
+        mock_sub = MagicMock()
+        mock_sub.user_id = 42
+        mock_sub.subscription_id = 1
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = mock_sub
+        mock_db.execute.return_value = mock_result
+
+        await service.handle_payment_method_attached(mock_db, event)
+
+        service.billing_service.create_payment_method_record.assert_called_once()
+        mock_db.commit.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_payment_method_attached_already_exists(self, service, mock_db):
+        """Test payment method attached skips if already exists."""
+        mock_pm = MagicMock()
+        mock_pm.id = "pm_existing"
+
+        event = MagicMock()
+        event.data.object = mock_pm
+
+        service.billing_service.get_payment_method_by_stripe_id = AsyncMock(
+            return_value=MagicMock()  # Already exists
+        )
+
+        await service.handle_payment_method_attached(mock_db, event)
+
+        service.billing_service.create_payment_method_record.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_payment_method_attached_no_customer(self, service, mock_db):
+        """Test payment method attached when not attached to customer."""
+        mock_pm = MagicMock()
+        mock_pm.id = "pm_orphan"
+        mock_pm.customer = None
+
+        event = MagicMock()
+        event.data.object = mock_pm
+
+        service.billing_service.get_payment_method_by_stripe_id = AsyncMock(
+            return_value=None
+        )
+
+        await service.handle_payment_method_attached(mock_db, event)
+
+        service.billing_service.create_payment_method_record.assert_not_called()
+
+
+class TestHandlePaymentMethodDetached:
+    """Tests for WebhookService.handle_payment_method_detached method."""
+
+    @pytest.fixture
+    def service(self):
+        """Create WebhookService with mocked dependencies."""
+        with patch("app.services.webhook_service.SubscriptionService"):
+            with patch("app.services.webhook_service.BillingService"):
+                svc = WebhookService()
+                svc.billing_service = AsyncMock()
+                return svc
+
+    @pytest.fixture
+    def mock_db(self):
+        """Create mock database session."""
+        db = AsyncMock()
+        db.delete = AsyncMock()
+        db.commit = AsyncMock()
+        return db
+
+    @pytest.mark.asyncio
+    async def test_payment_method_detached_deletes_record(self, service, mock_db):
+        """Test payment method detached deletes record."""
+        mock_pm = MagicMock()
+        mock_pm.id = "pm_123"
+
+        event = MagicMock()
+        event.data.object = mock_pm
+
+        existing_pm = MagicMock()
+        service.billing_service.get_payment_method_by_stripe_id = AsyncMock(
+            return_value=existing_pm
+        )
+
+        await service.handle_payment_method_detached(mock_db, event)
+
+        mock_db.delete.assert_called_once_with(existing_pm)
+        mock_db.commit.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_payment_method_detached_not_found(self, service, mock_db):
+        """Test payment method detached when not found in DB."""
+        mock_pm = MagicMock()
+        mock_pm.id = "pm_missing"
+
+        event = MagicMock()
+        event.data.object = mock_pm
+
+        service.billing_service.get_payment_method_by_stripe_id = AsyncMock(
+            return_value=None
+        )
+
+        await service.handle_payment_method_detached(mock_db, event)
+
+        mock_db.delete.assert_not_called()

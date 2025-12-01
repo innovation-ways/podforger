@@ -92,7 +92,7 @@ class CasterService:
             caster_name=caster_name,
             caster_bio=caster_bio,
             role=role,
-            voice_file=voice_filename,
+            voice_filename=voice_filename,
             language_code=language_code,
             personality_traits=str(personality_traits or {}),  # Store as Text
             expertise_areas=expertise_areas or [],
@@ -188,14 +188,14 @@ class CasterService:
         # Replace voice file if provided
         if voice_file is not None:
             # Delete old voice file
-            if caster.voice_file:
+            if caster.voice_filename:
                 try:
-                    await self.voice_service.delete_voice_file(caster.voice_file)
+                    await self.voice_service.delete_voice_file(caster.voice_filename)
                 except Exception as e:
                     logger.warning(
                         "old_voice_file_delete_failed",
                         caster_id=caster_id,
-                        voice_file=caster.voice_file,
+                        voice_file=caster.voice_filename,
                         error=str(e),
                     )
 
@@ -203,7 +203,7 @@ class CasterService:
             new_voice_filename = await self.voice_service.upload_voice_file(
                 voice_file, caster.caster_name
             )
-            caster.voice_file = new_voice_filename
+            caster.voice_filename = new_voice_filename
 
         await self.session.commit()
         await self.session.refresh(caster)

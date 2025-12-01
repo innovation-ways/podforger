@@ -77,14 +77,8 @@ class EmailVerificationRateLimiter:
                 incident_type="email_verification_rate_limit_exceeded",
                 severity="medium",
                 user_id=user_id,
-                ip_address=None,  # Would be set by API endpoint if available
-                user_agent=None,  # Would be set by API endpoint if available
-                details={
-                    "attempts_in_24h": count,
-                    "rate_limit": rate_limit,
-                    "action": "email_verification_blocked",
-                },
-                action_taken="Request blocked due to rate limit",
+                source_ip=None,  # Would be set by API endpoint if available
+                description=f"Email verification rate limit exceeded: {count} attempts in 24h (limit: {rate_limit})",
             )
             self.db.add(incident)
             await self.db.commit()
@@ -122,7 +116,7 @@ class EmailVerificationRateLimiter:
         query = select(func.count(EmailChangeRequest.request_id)).where(
             and_(
                 EmailChangeRequest.user_id == user_id,
-                EmailChangeRequest.created_at >= time_window,
+                EmailChangeRequest.requested_at >= time_window,
             )
         )
         result = await self.db.execute(query)
@@ -143,14 +137,8 @@ class EmailVerificationRateLimiter:
                 incident_type="email_change_rate_limit_exceeded",
                 severity="medium",
                 user_id=user_id,
-                ip_address=None,  # Would be set by API endpoint if available
-                user_agent=None,  # Would be set by API endpoint if available
-                details={
-                    "attempts_in_7d": count,
-                    "rate_limit": rate_limit,
-                    "action": "email_change_blocked",
-                },
-                action_taken="Request blocked due to rate limit",
+                source_ip=None,  # Would be set by API endpoint if available
+                description=f"Email change rate limit exceeded: {count} attempts in 7d (limit: {rate_limit})",
             )
             self.db.add(incident)
             await self.db.commit()
