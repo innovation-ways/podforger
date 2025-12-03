@@ -76,22 +76,22 @@ export const episodeConfigSchema = z.object({
 );
 
 /**
- * Step 3: Casters Schema
- */
-export const castersSchema = z.object({
-  hostCasterId: z.number().positive('Please select a host caster'),
-  guestCasterIds: z.array(z.number())
-    .max(3, 'Maximum 3 guest casters allowed')
-    .default([]),
-});
-
-/**
- * Step 4: Content Areas Schema
+ * Step 3: Content Areas Schema
  */
 export const contentAreasSchema = z.object({
   contentAreaIds: z.array(z.number())
     .min(1, 'Please select at least one content area')
-    .max(5, 'Maximum 5 content areas allowed'),
+    .max(3, 'Maximum 3 content areas allowed'),
+});
+
+/**
+ * Step 4: Casters Schema
+ */
+export const castersSchema = z.object({
+  hostCasterId: z.number().positive('Please select a host caster'),
+  guestCasterIds: z.array(z.number())
+    .max(10, 'Maximum 10 guest casters allowed')
+    .default([]),
 });
 
 /**
@@ -124,7 +124,7 @@ export const podcastCreateRequestSchema = z.object({
   }).optional(),
   hostCasterId: z.number().positive(),
   guestCasterIds: z.array(z.number()),
-  contentAreaIds: z.array(z.number()).min(1).max(5),
+  contentAreaIds: z.array(z.number()).min(1).max(3),
   status: z.enum(['active', 'archived']).default('active'),
 });
 
@@ -207,10 +207,10 @@ export function validateWizardStep(step: number, data: Partial<CompletePodcastFo
         episodeConfigSchema.parse(data);
         break;
       case 3:
-        castersSchema.parse(data);
+        contentAreasSchema.parse(data);
         break;
       case 4:
-        contentAreasSchema.parse(data);
+        castersSchema.parse(data);
         break;
       case 5:
         completePodcastSchema.parse(data);
@@ -250,9 +250,9 @@ export function getRequiredFieldsForStep(step: number): string[] {
     case 2:
       return ['targetDurationMinutes', 'segmentMix', 'episodeFrequency'];
     case 3:
-      return ['hostCasterId'];
-    case 4:
       return ['contentAreaIds'];
+    case 4:
+      return ['hostCasterId'];
     case 5:
       return []; // Review step doesn't add new required fields
     default:

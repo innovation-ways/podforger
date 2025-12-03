@@ -6,7 +6,7 @@
 -- Dependencies: None
 --
 -- DEMO CREDENTIALS:
---   Email: demo@podforger.local
+--   Email: demo@podforger.dev
 --   Password: demo123
 --
 -- WARNING: This creates a user with a known password!
@@ -30,7 +30,7 @@ INSERT INTO users (
     created_date,
     updated_date
 ) VALUES (
-    'demo@podforger.local',
+    'demo@podforger.dev',
     '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/X4.S6uCmKr4EYi8Wy',
     true,
     true,
@@ -62,7 +62,7 @@ INSERT INTO users (
     created_date,
     updated_date
 ) VALUES (
-    'admin@podforger.local',
+    'admin@podforger.dev',
     '$2b$12$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi',
     true,
     true,
@@ -90,17 +90,17 @@ SELECT
     is_verified,
     is_superuser
 FROM users
-WHERE email LIKE '%@podforger.local'
+WHERE email LIKE '%@podforger.dev'
 ORDER BY user_id;
 
 -- ============================================================================
 -- Demo Credentials Reference
 -- ============================================================================
 -- Demo User:
---   Email: demo@podforger.local
+--   Email: demo@podforger.dev
 --   Password: demo123
 --
 -- Admin User:
---   Email: admin@podforger.local
+--   Email: admin@podforger.dev
 --   Password: password
 -- ============================================================================

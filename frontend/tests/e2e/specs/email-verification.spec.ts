@@ -133,7 +133,7 @@ test.describe.skip("Email Change Flow", () => {
     await expect(page).toHaveURL(/\/dashboard/, { timeout: 10000 });
 
     // Navigate to account settings
-    await page.goto("/settings/account");
+    await page.goto("/dashboard/settings");
   });
 
   test("should display email change form", async ({ page }) => {

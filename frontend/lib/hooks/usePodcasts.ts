@@ -169,7 +169,8 @@ export function useDeletePodcast() {
   });
 }
 /**
- * Upload podcast cover image
+ * Upload podcast cover image (generic endpoint - returns URL)
+ * @deprecated Use useUploadPodcastCover instead for direct database storage
  */
 export function useUploadCoverImage() {
   return useMutation({
@@ -180,12 +181,12 @@ export function useUploadCoverImage() {
       // Note: apiClient doesn't work with FormData, so we use fetch directly
       const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
       const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
-      
+
       const headers: Record<string, string> = {};
       if (token) {
         headers['Authorization'] = `Bearer ${token}`;
       }
-      
+
       const response = await fetch(`${API_BASE_URL}${PODCAST_ENDPOINTS.UPLOAD_COVER}`, {
         method: 'POST',
         headers,
@@ -202,6 +203,54 @@ export function useUploadCoverImage() {
     },
     onError: (error: Error) => {
       toast.error(`Failed to upload image: ${error.message}`);
+    },
+  });
+}
+
+/**
+ * Upload podcast cover image directly to database (F058 endpoint)
+ * This stores the image as binary in the podcasts.cover_image column
+ */
+export function useUploadPodcastCover(podcastId: number) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (file: File): Promise<{ message: string }> => {
+      const formData = new FormData();
+      formData.append('file', file);
+
+      // Use the F058 endpoint that saves directly to database
+      // NEXT_PUBLIC_API_URL already includes /api/v1, so use base URL directly
+      const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
+      const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
+
+      const headers: Record<string, string> = {};
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+
+      const response = await fetch(`${API_BASE_URL}/podcasts/${podcastId}/cover`, {
+        method: 'POST',
+        headers,
+        body: formData,
+        credentials: 'include',
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.detail || 'Failed to upload cover image');
+      }
+
+      return response.json();
+    },
+    onSuccess: () => {
+      // Invalidate podcast query to refresh cover image
+      queryClient.invalidateQueries({ queryKey: ['podcasts', podcastId] });
+      queryClient.invalidateQueries({ queryKey: ['podcasts'] });
+      toast.success('Cover image uploaded successfully!');
+    },
+    onError: (error: Error) => {
+      toast.error(`Failed to upload cover image: ${error.message}`);
     },
   });
 }

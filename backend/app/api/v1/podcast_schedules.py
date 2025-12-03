@@ -256,7 +256,7 @@ async def list_podcast_schedules(
             ScheduledTask.task_type == "episode_generation",
             ScheduledTask.payload_template["podcast_id"].astext == str(podcast_id)
         )
-        .order_by(ScheduledTask.created_at.desc())
+        .order_by(ScheduledTask.created_date.desc())
     )
     schedules = result.scalars().all()
 

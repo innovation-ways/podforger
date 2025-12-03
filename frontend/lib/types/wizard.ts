@@ -613,7 +613,7 @@ export const DURATION_PRESETS = [
 export const WIZARD_STEPS = {
   BASIC_INFO: 1 as WizardStep,           // or 'basic-info'
   EPISODE_CONFIG: 2 as WizardStep,       // or 'episode-config'
-  CASTERS: 3 as WizardStep,              // or 'casters'
-  CONTENT_AREAS: 4 as WizardStep,        // or 'content-areas'
+  CONTENT_AREAS: 3 as WizardStep,        // or 'content-areas'
+  CASTERS: 4 as WizardStep,              // or 'casters'
   REVIEW: 5 as WizardStep,               // or 'review'
 } as const;

@@ -248,14 +248,40 @@ export function ReviewStep({ data, onEditStep }: ReviewStepProps) {
         </div>
       </Card>
 
-      {/* Section 3: Casters */}
+      {/* Section 3: Content Areas */}
+      <Card className="p-6">
+        <div className="flex items-start justify-between mb-4">
+          <h4 className="font-semibold">Content Areas</h4>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => onEditStep(3)}
+            data-testid="edit-content-areas"
+          >
+            <Edit className="w-4 h-4 mr-1" />
+            Edit
+          </Button>
+        </div>
+        <div>
+          <span className="text-sm text-muted-foreground">Selected Areas:</span>
+          <div className="flex flex-wrap gap-2 mt-2" data-testid="review-content-areas">
+            {selectedContentAreas.map((area: any) => (
+              <Badge key={area.contentAreaId} variant="secondary">
+                {area.name}
+              </Badge>
+            ))}
+          </div>
+        </div>
+      </Card>
+
+      {/* Section 4: Casters */}
       <Card className="p-6">
         <div className="flex items-start justify-between mb-4">
           <h4 className="font-semibold">Casters</h4>
           <Button
             variant="outline"
             size="sm"
-            onClick={() => onEditStep(3)}
+            onClick={() => onEditStep(4)}
             data-testid="edit-casters"
           >
             <Edit className="w-4 h-4 mr-1" />
@@ -281,32 +307,6 @@ export function ReviewStep({ data, onEditStep }: ReviewStepProps) {
               </div>
             </div>
           )}
-        </div>
-      </Card>
-
-      {/* Section 4: Content Areas */}
-      <Card className="p-6">
-        <div className="flex items-start justify-between mb-4">
-          <h4 className="font-semibold">Content Areas</h4>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => onEditStep(4)}
-            data-testid="edit-content-areas"
-          >
-            <Edit className="w-4 h-4 mr-1" />
-            Edit
-          </Button>
-        </div>
-        <div>
-          <span className="text-sm text-muted-foreground">Selected Areas:</span>
-          <div className="flex flex-wrap gap-2 mt-2" data-testid="review-content-areas">
-            {selectedContentAreas.map((area: any) => (
-              <Badge key={area.contentAreaId} variant="secondary">
-                {area.name}
-              </Badge>
-            ))}
-          </div>
         </div>
       </Card>
 

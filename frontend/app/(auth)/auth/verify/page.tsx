@@ -81,7 +81,7 @@ function VerifyEmailContent() {
           )}
 
           {status === 'error' && (
-            <Button onClick={() => router.push('/settings/account')} className="w-full">
+            <Button onClick={() => router.push('/dashboard/settings')} className="w-full">
               Go to Settings
             </Button>
           )}

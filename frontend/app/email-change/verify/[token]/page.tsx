@@ -78,7 +78,7 @@ export default function VerifyEmailChangePage() {
         </CardHeader>
 
         <CardContent className="text-center">
-          <Button onClick={() => router.push('/settings/account')} className="w-full">
+          <Button onClick={() => router.push('/dashboard/settings')} className="w-full">
             Go to Settings
           </Button>
         </CardContent>

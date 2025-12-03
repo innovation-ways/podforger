@@ -2,10 +2,10 @@
 
 **Purpose**: Central source of truth for all database objects in the PodForger system.
 
-**Last Updated**: 2025-11-27
-**Status**: ✅ Aligned with Alembic migrations (revision: f060_schedule_enhancement - DD-F060 Scheduling Enhancement)
+**Last Updated**: 2025-12-02
+**Status**: ✅ Aligned with Alembic migrations (revision: drop_casters_reference - Removed redundant casters_reference table)
 
-**Table Count**: 54 tables (excluding alembic_version) across 8 categories:
+**Table Count**: 53 tables (excluding alembic_version) across 8 categories:
 - Core Platform: 9 tables (podcasts, casters, casters_ref, content_areas, podcast_content_areas, content_area_rss_sources, scheduled_episodes, scheduled_tasks, **schedule_run_history**)
 - Configuration: 1 table (podforger_config)
 - Authentication & User Management: 8 tables (users, user_preferences, user_sessions, user_api_keys, user_roles, email_verification_events, email_change_requests, **user_notifications**)
@@ -133,43 +133,6 @@
 
 ---
 
-#### Table: `casters_reference`
-- **Type**: Table
-- **Description**: Global caster templates library for podcast creation (seeded with default voices)
-
-**Fields**:
-| Field              | Type                     | Nullable | Default           | Description                            |
-|--------------------|--------------------------|----------|-------------------|----------------------------------------|
-| caster_ref_id      | INTEGER (PK)             | NO       | auto              | Primary key                            |
-| caster_name        | VARCHAR(100)             | NO       | -                 | Template caster name                   |
-| voice_provider     | VARCHAR(50)              | NO       | -                 | Voice provider (e.g., 'edge-tts')      |
-| voice_model        | VARCHAR(100)             | YES      | NULL              | Voice model identifier                 |
-| voice_filename     | VARCHAR(255)             | YES      | NULL              | Voice file reference                   |
-| personality_traits | TEXT                     | YES      | NULL              | Personality description                |
-| speaking_style     | TEXT                     | YES      | NULL              | Speaking style characteristics         |
-| bio                | TEXT                     | YES      | NULL              | Caster biography/background            |
-| gender             | VARCHAR(20)              | YES      | NULL              | Gender identifier                      |
-| age_range          | VARCHAR(20)              | YES      | NULL              | Age range (e.g., '30-40')              |
-| accent             | VARCHAR(50)              | YES      | NULL              | Accent type (e.g., 'American Standard')|
-| language           | VARCHAR(10)              | NO       | -                 | Language code (ISO 639-1)              |
-| is_active          | BOOLEAN                  | NO       | true              | Active status                          |
-| created_at         | TIMESTAMP WITH TIME ZONE | NO       | CURRENT_TIMESTAMP | Creation timestamp                     |
-| updated_at         | TIMESTAMP WITH TIME ZONE | NO       | CURRENT_TIMESTAMP | Last update timestamp                  |
-
-**Indexes**:
-- PRIMARY KEY: `pk_casters_reference` on (caster_ref_id)
-- INDEX: `idx_casters_reference_name` on (caster_name)
-- INDEX: `idx_casters_reference_active` on (is_active)
-- INDEX: `idx_casters_reference_language` on (language)
-
-**Notes**:
-- ⚠️ **Global Template Library**: Contains pre-configured caster templates that users can browse
-- ⚠️ **Seed Data**: Comes with 20 default caster templates (see backend/scripts/seed_casters_reference.sql)
-- Users select from these templates when creating podcasts via frontend
-- Templates provide diverse voices across genders, ages, accents, and speaking styles
-
----
-
 #### Table: `casters_ref`
 - **Type**: Table
 - **Description**: Master caster templates for podcast wizard (DD-F004)
@@ -215,7 +178,7 @@
 - ⚠️ **Content Area Association**: Each caster is tied to a specific content area to help users find appropriate voices
 - ⚠️ **Binary Media Storage**: Avatars and voice samples stored directly in BYTEA columns
 - Model properties: `has_avatar` and `has_voice_sample` check for non-null binary data
-- Different from `casters_reference` (DD-17) - this is the wizard-specific template system
+- ⚠️ **Seed Data**: Seeded with default caster templates via `database/seed/002_casters_reference.sql`
 
 ---
 

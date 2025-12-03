@@ -86,7 +86,7 @@ export default function CancelEmailChangePage() {
 
           <div className="flex gap-2">
             <Button
-              onClick={() => router.push('/settings/account')}
+              onClick={() => router.push('/dashboard/settings')}
               className="flex-1"
             >
               Go to Settings
@@ -95,7 +95,7 @@ export default function CancelEmailChangePage() {
             {status === 'success' && (
               <Button
                 variant="outline"
-                onClick={() => router.push('/settings/security')}
+                onClick={() => router.push('/dashboard/settings')}
                 className="flex-1"
               >
                 Update Password

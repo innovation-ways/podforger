@@ -10,7 +10,6 @@ from app.core.database import Base
 # Core models
 from app.models.podcast import Podcast
 from app.models.caster import Caster, CasterRole
-from app.models.caster_reference import CasterReference
 from app.models.caster_ref import CasterRef
 from app.models.podforger_config import PodforgerConfig
 from app.models.episode import Episode, EpisodeSegment, EpisodeStatus, SegmentType
@@ -94,7 +93,6 @@ __all__ = [
     "Podcast",
     "Caster",
     "CasterRole",
-    "CasterReference",
     "CasterRef",
     "PodforgerConfig",
     "Episode",

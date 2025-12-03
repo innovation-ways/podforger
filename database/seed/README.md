@@ -24,10 +24,12 @@ These seeds are **required** for the system to function properly:
 | File | Purpose |
 |------|---------|
 | `001_llm_configurations.sql` | LLM model configurations (Ollama, OpenAI) |
-| `002_casters_reference.sql` | Global caster voice templates (20 voices) |
+| `001a_content_areas.sql` | Content area categories (required before casters) |
+| `002_casters_reference.sql` | Global caster voice templates (19 voices) |
 | `003_prompt_templates.sql` | LLM prompt templates (DD-18) |
 | `004_scheduled_tasks.sql` | Background task schedules |
 | `005_episode_status_mappings.sql` | Episode status display mappings (F056) |
+| `006_subscription_tiers.sql` | Subscription plans (Free/Pro) and tier feature gates |
 
 ### Demo Seeds (100+) - Optional
 
@@ -178,12 +180,14 @@ SELECT ... WHERE NOT EXISTS (SELECT 1 FROM table WHERE ...);
 Seeds are executed in **alphabetical order** by filename. The numeric prefix ensures correct dependency order:
 
 1. `001_*` - Base configurations (no dependencies)
-2. `002_*` - Reference data
-3. `003_*` - Templates
-4. `004_*` - Scheduled tasks
-5. `005_*` - Status mappings
-6. `100_*` - Demo users (depends on nothing)
-7. `101_*` - Demo podcasts (depends on 100_*)
+2. `001a_*` - Content areas (depends on migrations only)
+3. `002_*` - Reference data (casters_ref depends on content_areas)
+4. `003_*` - Templates
+5. `004_*` - Scheduled tasks
+6. `005_*` - Status mappings
+7. `006_*` - Subscription tiers (plans + features)
+8. `100_*` - Demo users (depends on nothing)
+9. `101_*` - Demo podcasts (depends on 100_*)
 
 ## Troubleshooting
 

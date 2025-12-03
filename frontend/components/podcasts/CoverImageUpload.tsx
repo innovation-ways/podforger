@@ -3,6 +3,7 @@
  *
  * Drag-and-drop image upload with crop tool
  * Features: File validation, crop modal, preview
+ * Stores image directly to database via F058 endpoint
  */
 
 'use client';
@@ -12,32 +13,26 @@ import { Upload, Image as ImageIcon, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import ReactCrop, { type Crop, centerCrop, makeAspectCrop } from 'react-image-crop';
-import { useUploadCoverImage } from '@/lib/hooks/usePodcasts';
+import { useUploadPodcastCover } from '@/lib/hooks/usePodcasts';
 import { toast } from 'sonner';
 import 'react-image-crop/dist/ReactCrop.css';
 
-interface CropParams {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
 interface CoverImageUploadProps {
+  podcastId: number;
   currentImageUrl?: string | null;
-  onUploadComplete?: (imageUrl: string) => void;
+  onUploadComplete?: () => void;
 }
 
-export function CoverImageUpload({ currentImageUrl, onUploadComplete }: CoverImageUploadProps) {
+export function CoverImageUpload({ podcastId, currentImageUrl, onUploadComplete }: CoverImageUploadProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [uploadedSuccessfully, setUploadedSuccessfully] = useState(false);
   const [showCropModal, setShowCropModal] = useState(false);
   const [crop, setCrop] = useState<Crop>();
   const [imageSrc, setImageSrc] = useState<string>('');
   const fileInputRef = useRef<HTMLInputElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
-  const uploadCoverImage = useUploadCoverImage();
+  const uploadCoverImage = useUploadPodcastCover(podcastId);
 
   // Validate file type and size
   const validateFile = (file: File): boolean => {
@@ -123,21 +118,21 @@ export function CoverImageUpload({ currentImageUrl, onUploadComplete }: CoverIma
     if (!selectedFile || !crop || !imageRef.current) return;
 
     try {
-      // Upload the image
-      const result = await uploadCoverImage.mutateAsync(selectedFile);
+      // Upload the image directly to database via F058 endpoint
+      await uploadCoverImage.mutateAsync(selectedFile);
 
       setShowCropModal(false);
-      setPreviewUrl(result.url);
+      setUploadedSuccessfully(true);
 
       // Notify parent component of successful upload
       if (onUploadComplete) {
-        onUploadComplete(result.url);
+        onUploadComplete();
       }
 
-      toast.success('Cover image uploaded successfully');
+      // Toast is handled by the mutation hook
     } catch (error) {
       console.error('Upload failed:', error);
-      toast.error('Failed to upload image. Please try again.');
+      // Error toast is handled by the mutation hook
     }
   };
 
@@ -150,7 +145,17 @@ export function CoverImageUpload({ currentImageUrl, onUploadComplete }: CoverIma
     }
   };
 
-  const displayImage = previewUrl || currentImageUrl;
+  // Build the cover image URL from the F058 API endpoint
+  const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+  // Add timestamp to bust cache when successfully uploaded
+  const cacheBuster = uploadedSuccessfully ? `?t=${Date.now()}` : '';
+  const coverImageUrl = `${API_BASE_URL}/api/v1/podcasts/${podcastId}/cover${cacheBuster}`;
+
+  // Determine what image to display:
+  // 1. If we just uploaded successfully, use the API endpoint with cache busting
+  // 2. If parent provided a currentImageUrl, use that (for existing covers)
+  // 3. If neither, no image to display yet (show upload prompt)
+  const displayImage = uploadedSuccessfully ? coverImageUrl : currentImageUrl;
 
   return (
     <div className="space-y-3">
@@ -160,34 +165,44 @@ export function CoverImageUpload({ currentImageUrl, onUploadComplete }: CoverIma
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
         className={`
-          relative border-2 border-dashed rounded-lg p-6 transition-colors
+          relative rounded-xl p-5 transition-all duration-300 cursor-pointer
           ${isDragging
-            ? 'border-purple-500 bg-purple-50 dark:bg-purple-900/20'
-            : 'border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600'
+            ? 'border-2 border-primary bg-primary/5 shadow-lg shadow-primary/10'
+            : 'border-2 border-dashed border-border/50 hover:border-primary/50 hover:bg-secondary/30'
           }
         `}
+        onClick={() => !displayImage && fileInputRef.current?.click()}
       >
         {displayImage ? (
           // Preview
-          <div className="flex items-center gap-4">
-            <img
-              src={displayImage}
-              alt="Cover preview"
-              className="w-24 h-24 rounded-lg object-cover"
-            />
-            <div className="flex-1">
-              <p className="text-sm font-medium text-slate-900 dark:text-white">
-                Current cover image
+          <div className="flex items-center gap-5">
+            <div className="relative group">
+              <img
+                src={displayImage}
+                alt="Cover preview"
+                className="w-24 h-24 rounded-xl object-cover shadow-lg ring-2 ring-border/50"
+              />
+              <div className="absolute inset-0 rounded-xl bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                <Upload className="w-6 h-6 text-white" />
+              </div>
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-semibold text-foreground">
+                Cover image uploaded
               </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Click browse or drag to change
+              <p className="text-xs text-muted-foreground mt-1">
+                Click the image or button to change
               </p>
             </div>
             <Button
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => fileInputRef.current?.click()}
+              onClick={(e) => {
+                e.stopPropagation();
+                fileInputRef.current?.click();
+              }}
+              className="rounded-xl border-border/50 hover:border-primary hover:bg-primary/5"
             >
               <Upload className="w-4 h-4 mr-2" />
               Change
@@ -195,19 +210,25 @@ export function CoverImageUpload({ currentImageUrl, onUploadComplete }: CoverIma
           </div>
         ) : (
           // Upload prompt
-          <div className="text-center">
-            <ImageIcon className="w-12 h-12 mx-auto mb-3 text-slate-400" />
-            <p className="text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Drag & drop image here
+          <div className="text-center py-4">
+            <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-primary/10 mb-4">
+              <ImageIcon className="w-7 h-7 text-primary" />
+            </div>
+            <p className="text-sm font-semibold text-foreground mb-1">
+              Drag & drop your cover art
             </p>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">
-              or click to browse
+            <p className="text-xs text-muted-foreground mb-4">
+              or click anywhere to browse files
             </p>
             <Button
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => fileInputRef.current?.click()}
+              onClick={(e) => {
+                e.stopPropagation();
+                fileInputRef.current?.click();
+              }}
+              className="rounded-xl border-border/50 hover:border-primary hover:bg-primary/5"
             >
               <Upload className="w-4 h-4 mr-2" />
               Browse Files
@@ -224,8 +245,8 @@ export function CoverImageUpload({ currentImageUrl, onUploadComplete }: CoverIma
         />
       </div>
 
-      <p className="text-xs text-slate-500 dark:text-slate-400">
-        Supported: JPG, PNG, WebP (max 5MB, recommended: 1024x1024)
+      <p className="text-xs text-muted-foreground">
+        Supported formats: JPG, PNG, WebP (max 5MB, recommended 1024x1024)
       </p>
 
       {/* Crop Modal */}

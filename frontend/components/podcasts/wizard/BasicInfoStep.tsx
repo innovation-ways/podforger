@@ -1,5 +1,6 @@
 /**
  * Step 1: Basic Info - Title, Description, Language, Cover Image
+ * Updated to restrict language selection to English only
  */
 
 'use client';
@@ -10,6 +11,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { CoverImageUpload } from './CoverImageUpload';
 import { LANGUAGE_OPTIONS } from '@/lib/types/wizard';
+import { toast } from 'sonner';
+import { Check } from 'lucide-react';
 
 interface BasicInfoStepProps {
   data: {
@@ -92,16 +95,44 @@ export function BasicInfoStep({ data, onChange, errors }: BasicInfoStepProps) {
         <Label htmlFor="language">
           Language <span className="text-red-500">*</span>
         </Label>
-        <Select value={data.language} onValueChange={(value) => onChange('language', value)}>
+        <Select
+          value={data.language}
+          onValueChange={(value) => {
+            if (value !== 'en') {
+              toast.info(
+                'Currently only English is supported. Register to our newsletter to know when other languages are available.',
+                { duration: 4000 }
+              );
+              onChange('language', 'en');
+            } else {
+              onChange('language', value);
+            }
+          }}
+        >
           <SelectTrigger id="language" data-testid="language-select">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {LANGUAGE_OPTIONS.map((option) => (
-              <SelectItem key={option.value} value={option.value}>
-                {option.label}
-              </SelectItem>
-            ))}
+            {LANGUAGE_OPTIONS.map((option) => {
+              const isUnavailable = option.value !== 'en';
+              return (
+                <SelectItem
+                  key={option.value}
+                  value={option.value}
+                  className={isUnavailable ? 'opacity-50' : ''}
+                >
+                  <span className="flex items-center gap-2">
+                    {option.label}
+                    {option.value === 'en' && (
+                      <Check className="h-4 w-4 text-green-500" />
+                    )}
+                    {isUnavailable && (
+                      <span className="text-xs text-muted-foreground">(coming soon)</span>
+                    )}
+                  </span>
+                </SelectItem>
+              );
+            })}
           </SelectContent>
         </Select>
         {errors.language && (

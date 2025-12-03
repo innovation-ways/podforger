@@ -37,18 +37,18 @@ export function VerificationBanner() {
     }
   }, []);
 
-  // Don't show if verified or dismissed
-  if (isVerified || isDismissed || !user) {
-    return null;
-  }
-
-  // Cooldown timer
+  // Cooldown timer - MUST be before any conditional returns to follow React hooks rules
   useEffect(() => {
     if (cooldownSeconds > 0) {
       const timer = setTimeout(() => setCooldownSeconds(cooldownSeconds - 1), 1000);
       return () => clearTimeout(timer);
     }
   }, [cooldownSeconds]);
+
+  // Don't show if verified or dismissed
+  if (isVerified || isDismissed || !user) {
+    return null;
+  }
 
   const handleResend = async () => {
     try {

@@ -149,9 +149,9 @@ export function ContentAreaChipSelector({
       </div>
 
       {/* Informational Note */}
-      <div className="p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
-        <p className="text-xs text-blue-900 dark:text-blue-100">
-          <strong>Note:</strong> Select up to {maxAreas} content areas for your podcast. These areas
+      <div className="p-4 bg-primary/5 rounded-xl border border-primary/20">
+        <p className="text-xs text-muted-foreground">
+          <strong className="text-foreground">Note:</strong> Select up to {maxAreas} content areas for your podcast. These areas
           determine which topics your podcast will cover. You can change this selection at any time.
         </p>
       </div>

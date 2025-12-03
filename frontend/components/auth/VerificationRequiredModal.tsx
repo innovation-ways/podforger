@@ -58,15 +58,17 @@ export function VerificationRequiredModal({
             <Mail className="h-5 w-5 text-orange-500" />
             Email Verification Required
           </DialogTitle>
-          <DialogDescription className="space-y-2 pt-2">
-            <p>
-              Please verify your email address before creating content.
-            </p>
-            {userEmail && (
-              <p className="text-sm">
-                We sent a verification email to <strong>{userEmail}</strong>
-              </p>
-            )}
+          <DialogDescription className="space-y-2 pt-2" asChild>
+            <div>
+              <span className="block">
+                Please verify your email address before creating content.
+              </span>
+              {userEmail && (
+                <span className="block text-sm">
+                  We sent a verification email to <strong>{userEmail}</strong>
+                </span>
+              )}
+            </div>
           </DialogDescription>
         </DialogHeader>
 
@@ -74,7 +76,7 @@ export function VerificationRequiredModal({
           <Button
             variant="outline"
             onClick={() => {
-              router.push('/settings/account');
+              router.push('/dashboard/settings');
               onClose();
             }}
             className="w-full sm:w-auto"

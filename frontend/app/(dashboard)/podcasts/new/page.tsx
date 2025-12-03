@@ -29,8 +29,8 @@ import { toast } from 'sonner';
 const STEP_TITLES: Record<WizardStepNumber, string> = {
   1: 'Basic Info',
   2: 'Episode Configuration',
-  3: 'Casters',
-  4: 'Content Areas',
+  3: 'Content Areas',
+  4: 'Casters',
   5: 'Review & Submit',
 };
 
@@ -140,9 +140,9 @@ export default function CreatePodcastPage() {
       case 2:
         return <EpisodeConfigStep data={formData as any} onChange={handleFieldChange} errors={errors} />;
       case 3:
-        return <CastersStep data={formData as any} onChange={handleFieldChange} errors={errors} />;
-      case 4:
         return <ContentAreasStep data={formData as any} onChange={handleFieldChange} errors={errors} />;
+      case 4:
+        return <CastersStep data={formData as any} onChange={handleFieldChange} errors={errors} />;
       case 5:
         return <ReviewStep data={formData as any} onEditStep={handleEditStep} />;
       default:

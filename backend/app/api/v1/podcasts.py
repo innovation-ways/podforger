@@ -15,6 +15,7 @@ from app.models.user import User
 from app.services.tier_service import TierService
 from app.services.quota_service import QuotaService
 from app.schemas.podcast import (
+    EpisodeStats,
     PodcastCreate,
     PodcastList,
     PodcastResponse,
@@ -120,6 +121,11 @@ async def get_podcast_with_access_check(
         last_generated_date=last_date.isoformat() if last_date else None
     )
 
+    # Generate cover image URL if podcast has cover image data
+    cover_image_url = None
+    if podcast.cover_image is not None:
+        cover_image_url = f"/api/v1/podcasts/{podcast.podcast_id}/cover"
+
     podcast_dict = {
         "podcast_id": podcast.podcast_id,
         "title": podcast.title,
@@ -134,6 +140,7 @@ async def get_podcast_with_access_check(
         "is_active": podcast.is_active,
         "created_date": podcast.created_date,
         "episode_stats": episode_stats,
+        "cover_image_url": cover_image_url,
     }
 
     logger.debug("podcast_dict_content_areas", content_areas_in_dict=len(podcast_dict["content_areas"]), content_area_names=[ca.name for ca in podcast_dict["content_areas"]])

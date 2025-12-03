@@ -10,7 +10,7 @@
 
 import { useState, useCallback, useEffect } from 'react';
 import { useRouter, useParams } from 'next/navigation';
-import { usePodcast, useUpdatePodcast } from '@/lib/hooks/usePodcasts';
+import { usePodcast, useUpdatePodcast, useUploadPodcastCover } from '@/lib/hooks/usePodcasts';
 import { WizardFormData, WizardStepNumber } from '@/lib/types/wizard';
 import { validateWizardStep } from '@/lib/validation/podcast-schemas';
 import { Button } from '@/components/ui/button';
@@ -35,9 +35,26 @@ import { toast } from 'sonner';
 const STEP_TITLES: Record<WizardStepNumber, string> = {
   1: 'Basic Info',
   2: 'Episode Configuration',
-  3: 'Casters',
-  4: 'Content Areas',
+  3: 'Content Areas',
+  4: 'Casters',
   5: 'Review & Save',
+};
+
+/**
+ * Convert relative API URL to absolute URL for displaying images
+ * Backend returns URLs like "/api/v1/podcasts/9/cover"
+ * Need to prepend the API base URL to get "http://localhost:8000/api/v1/podcasts/9/cover"
+ */
+const getAbsoluteCoverUrl = (relativeUrl: string | null | undefined): string | undefined => {
+  if (!relativeUrl) return undefined;
+  // If it's already absolute (starts with http), return as-is
+  if (relativeUrl.startsWith('http')) return relativeUrl;
+  // NEXT_PUBLIC_API_URL is "http://localhost:8000/api/v1"
+  // relativeUrl is "/api/v1/podcasts/9/cover"
+  // We need "http://localhost:8000" + "/api/v1/podcasts/9/cover"
+  const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
+  const baseUrl = API_BASE.replace(/\/api\/v1$/, '');
+  return `${baseUrl}${relativeUrl}`;
 };
 
 export default function PodcastEditPage() {
@@ -47,6 +64,10 @@ export default function PodcastEditPage() {
 
   const { data: podcast, isLoading: isPodcastLoading, error } = usePodcast(podcastId);
   const updatePodcast = useUpdatePodcast(podcastId!);
+  const uploadCoverImage = useUploadPodcastCover(podcastId!);
+
+  // Track cover image file separately (for upload)
+  const [coverImageFile, setCoverImageFile] = useState<File | undefined>(undefined);
 
   const [currentStep, setCurrentStep] = useState<WizardStepNumber>(1);
   const [showCancelDialog, setShowCancelDialog] = useState(false);
@@ -107,7 +128,7 @@ export default function PodcastEditPage() {
         title: podcast.title,
         description: podcast.description,
         language: podcast.language,
-        coverImageUrl: podcast.coverImageUrl,
+        coverImageUrl: getAbsoluteCoverUrl(podcast.coverImageUrl),
         targetDurationMinutes: podcast.targetDurationMinutes,
         segmentMix: parsedSegmentMix,
         episodeFrequency: podcast.episodeFrequency,
@@ -121,10 +142,19 @@ export default function PodcastEditPage() {
   }, [podcast, isInitialized]);
 
   const handleFieldChange = useCallback((field: string, value: unknown) => {
+    // Track cover image file separately for upload
+    if (field === 'coverImageFile') {
+      setCoverImageFile(value as File | undefined);
+      return;
+    }
+
+    // Map coverImagePreview to coverImageUrl (BasicInfoStep uses coverImagePreview, formData uses coverImageUrl)
+    const mappedField = field === 'coverImagePreview' ? 'coverImageUrl' : field;
+
     setFormData((prev) => {
       // Handle nested fields (e.g., "segmentMix.includeIntro", "publicationSchedule.timeOfDay")
-      if (field.includes('.')) {
-        const [parent, child] = field.split('.');
+      if (mappedField.includes('.')) {
+        const [parent, child] = mappedField.split('.');
         return {
           ...prev,
           [parent]: {
@@ -134,7 +164,7 @@ export default function PodcastEditPage() {
         };
       }
 
-      return { ...prev, [field]: value };
+      return { ...prev, [mappedField]: value };
     });
 
     // Clear error for this field if it exists
@@ -265,31 +295,41 @@ export default function PodcastEditPage() {
       return;
     }
 
-    // Build update payload - only include fields that can be updated
-    // Transform segmentMix from legacy format to backend format
-    const updatePayload = {
-      title: formData.title,
-      description: formData.description,
-      language: formData.language,
-      coverImageUrl: formData.coverImageUrl,
-      targetDurationMinutes: formData.targetDurationMinutes,
-      segmentMix: transformSegmentMix(formData.segmentMix, formData.targetDurationMinutes),
-      episodeFrequency: formData.episodeFrequency,
-      publicationSchedule: formData.publicationSchedule,
-      hostCasterId: formData.hostCasterId,
-      guestCasterIds: formData.guestCasterIds,
-      contentAreaIds: formData.contentAreaIds,
-    };
+    try {
+      // Upload cover image first if a new file was selected
+      if (coverImageFile) {
+        await uploadCoverImage.mutateAsync(coverImageFile);
+      }
 
-    updatePodcast.mutate(updatePayload as any, {
-      onSuccess: () => {
-        toast.success('Podcast updated successfully!');
-        router.push(`/podcasts/${podcastId}`);
-      },
-      onError: (err) => {
-        toast.error(`Failed to update podcast: ${err.message}`);
-      },
-    });
+      // Build update payload - only include fields that can be updated
+      // Transform segmentMix from legacy format to backend format
+      // Note: coverImageUrl is not included - cover image is uploaded separately
+      const updatePayload = {
+        title: formData.title,
+        description: formData.description,
+        language: formData.language,
+        targetDurationMinutes: formData.targetDurationMinutes,
+        segmentMix: transformSegmentMix(formData.segmentMix, formData.targetDurationMinutes),
+        episodeFrequency: formData.episodeFrequency,
+        publicationSchedule: formData.publicationSchedule,
+        hostCasterId: formData.hostCasterId,
+        guestCasterIds: formData.guestCasterIds,
+        contentAreaIds: formData.contentAreaIds,
+      };
+
+      updatePodcast.mutate(updatePayload as any, {
+        onSuccess: () => {
+          toast.success('Podcast updated successfully!');
+          router.push(`/podcasts/${podcastId}`);
+        },
+        onError: (err) => {
+          toast.error(`Failed to update podcast: ${err.message}`);
+        },
+      });
+    } catch (err) {
+      // Cover image upload failed - error toast already shown by hook
+      console.error('Failed to upload cover image:', err);
+    }
   };
 
   const renderStep = () => {
@@ -301,7 +341,7 @@ export default function PodcastEditPage() {
               title: formData.title,
               description: formData.description,
               language: formData.language,
-              coverImageFile: undefined,
+              coverImageFile: coverImageFile,
               coverImagePreview: formData.coverImageUrl,
             }}
             onChange={handleFieldChange}
@@ -323,10 +363,9 @@ export default function PodcastEditPage() {
         );
       case 3:
         return (
-          <CastersStep
+          <ContentAreasStep
             data={{
-              hostCasterId: formData.hostCasterId,
-              guestCasterIds: formData.guestCasterIds || [],
+              contentAreaIds: formData.contentAreaIds,
             }}
             onChange={handleFieldChange}
             errors={errors}
@@ -334,9 +373,11 @@ export default function PodcastEditPage() {
         );
       case 4:
         return (
-          <ContentAreasStep
+          <CastersStep
             data={{
-              contentAreaIds: formData.contentAreaIds,
+              hostCasterId: formData.hostCasterId,
+              guestCasterIds: formData.guestCasterIds || [],
+              contentAreaIds: formData.contentAreaIds || [],
             }}
             onChange={handleFieldChange}
             errors={errors}
@@ -437,11 +478,16 @@ export default function PodcastEditPage() {
           {isLastStep ? (
             <Button
               onClick={handleSubmit}
-              disabled={updatePodcast.isPending}
+              disabled={updatePodcast.isPending || uploadCoverImage.isPending}
               data-testid="submit-button"
               className="bg-primary hover:bg-primary/90"
             >
-              {updatePodcast.isPending ? (
+              {uploadCoverImage.isPending ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Uploading cover...
+                </>
+              ) : updatePodcast.isPending ? (
                 <>
                   <Loader2 className="w-4 h-4 mr-2 animate-spin" />
                   Saving...

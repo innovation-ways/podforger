@@ -36,18 +36,18 @@ export function ContentAreasStep({ data, onChange, errors }: ContentAreasStepPro
       onChange('contentAreaIds', data.contentAreaIds.filter(id => id !== contentAreaId));
     } else {
       // Add to selection (if not already at max)
-      if (data.contentAreaIds.length < 5) {
+      if (data.contentAreaIds.length < 3) {
         onChange('contentAreaIds', [...data.contentAreaIds, contentAreaId]);
       }
     }
   };
 
   const selectedCount = data.contentAreaIds.length;
-  const maxAreasReached = selectedCount >= 5;
+  const maxAreasReached = selectedCount >= 3;
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center py-12" data-testid="wizard-step-4">
+      <div className="flex items-center justify-center py-12" data-testid="wizard-step-3">
         <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
       </div>
     );
@@ -55,25 +55,25 @@ export function ContentAreasStep({ data, onChange, errors }: ContentAreasStepPro
 
   if (error) {
     return (
-      <div className="text-center py-12" data-testid="wizard-step-4">
+      <div className="text-center py-12" data-testid="wizard-step-3">
         <p className="text-red-500">Failed to load content areas. Please try again.</p>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6" data-testid="wizard-step-4">
+    <div className="space-y-6" data-testid="wizard-step-3">
       <div>
         <div className="flex items-center justify-between mb-3">
           <Label>
             Select Content Areas <span className="text-red-500">*</span>
           </Label>
           <span className="text-sm text-muted-foreground" data-testid="selection-counter">
-            Selected: {selectedCount}/5
+            Selected: {selectedCount}/3
           </span>
         </div>
         <p className="text-sm text-muted-foreground mb-6">
-          Choose 1-5 content areas for your podcast. These will determine the topics covered in your episodes.
+          Choose 1-3 content areas for your podcast. These will determine the topics covered in your episodes.
         </p>
 
         <div

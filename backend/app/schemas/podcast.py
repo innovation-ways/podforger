@@ -143,6 +143,9 @@ class PodcastResponse(BaseModel):
         serialization_alias="contentAreaIds",
     )
     is_active: bool = Field(..., description="Active status", serialization_alias="isActive")
+    cover_image_url: str | None = Field(
+        None, description="Cover image URL (API endpoint)", serialization_alias="coverImageUrl"
+    )
     created_date: datetime = Field(
         ..., description="Creation timestamp", serialization_alias="createdDate"
     )

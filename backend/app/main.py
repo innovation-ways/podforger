@@ -16,7 +16,7 @@ from app.middleware.cors_middleware import CustomCORSMiddleware
 from app.api.routes import auth, users
 from app.api import admin
 from app.api.error_handlers import duplicate_email_handler
-from app.api.v1 import audio, rss_sources, casters, llm_configs, podcasts, articles, episodes, topics, podcast_schedules, admin_schedules, public_podcasts, user_podcasts, caster_references, user_profile, content_areas, podcasts_f004, podcast_wizard, podcasts_f058, webhooks, billing, tiers, notifications, schedule_history, pricing
+from app.api.v1 import audio, rss_sources, casters, llm_configs, podcasts, articles, episodes, topics, podcast_schedules, admin_schedules, public_podcasts, user_podcasts, user_profile, content_areas, podcasts_f004, podcast_wizard, podcasts_f058, webhooks, billing, tiers, notifications, schedule_history, pricing
 from app.api.v1.admin import rss_sources as admin_rss, casters as admin_casters, llm_configs as admin_llm, users as admin_users, podcasts as admin_podcasts, episodes as admin_episodes, launch_processes, analytics as admin_analytics, dashboard as admin_dashboard, task_queue, audit_security, tiers as admin_tiers
 
 
@@ -83,10 +83,6 @@ app.include_router(auth.router)  # Auth uses /auth prefix (no /api/v1)
 app.include_router(users.router, prefix="/api/v1")  # Users uses /api/v1/users prefix
 app.include_router(audio.router, prefix="/api/v1")
 app.include_router(rss_sources.router)
-# IMPORTANT: caster_references must come BEFORE casters to prevent route conflicts
-# caster_references has static route (/references) which must be matched before
-# casters' /{caster_id} route (which would match "references" as a caster_id)
-app.include_router(caster_references.router)
 app.include_router(casters.router)
 app.include_router(llm_configs.router, prefix="/api/v1")
 
@@ -109,7 +105,6 @@ app.include_router(episodes.router, prefix="/api/v1")
 app.include_router(topics.router)
 app.include_router(user_podcasts.router)
 app.include_router(user_podcasts.dashboard_router)
-# NOTE: caster_references.router is registered earlier (before casters) to prevent route conflicts
 # NOTE: user_profile endpoints are now handled by routes/users.py under /api/v1/users/me/*
 # Removing duplicate registration to prevent routing conflicts (DD-17)
 # app.include_router(user_profile.router)
