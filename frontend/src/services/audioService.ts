@@ -1,3 +1,10 @@
+/**
+ * Audio Service
+ *
+ * F070: NextAuth.js Migration
+ * Authentication is handled via httpOnly session cookies.
+ */
+
 import type { components } from '@/src/types/api/audio.generated';
 
 type GenerateSegmentAudioResponse = components['schemas']['GenerateSegmentAudioResponse'];
@@ -11,13 +18,17 @@ const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v
 
 class AudioService {
   /**
-   * Get authentication headers
+   * Get request options with credentials
+   * Authentication is handled via httpOnly session cookie (F070)
    */
-  private getAuthHeaders(): HeadersInit {
-    const token = localStorage.getItem('token');
+  private getRequestOptions(method: string, body?: string): RequestInit {
     return {
-      'Content-Type': 'application/json',
-      ...(token && { Authorization: `Bearer ${token}` }),
+      method,
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      credentials: 'include', // Send httpOnly session cookie
+      ...(body && { body }),
     };
   }
 
@@ -36,10 +47,7 @@ class AudioService {
   async generateSegmentAudio(segmentId: number): Promise<GenerateSegmentAudioResponse> {
     const response = await fetch(
       `${API_BASE}/audio/segments/${segmentId}/generate`,
-      {
-        method: 'POST',
-        headers: this.getAuthHeaders(),
-      }
+      this.getRequestOptions('POST')
     );
 
     if (!response.ok) {
@@ -56,10 +64,7 @@ class AudioService {
   async generateEpisodeAudio(episodeId: number): Promise<GenerateEpisodeAudioResponse> {
     const response = await fetch(
       `${API_BASE}/audio/episodes/${episodeId}/generate`,
-      {
-        method: 'POST',
-        headers: this.getAuthHeaders(),
-      }
+      this.getRequestOptions('POST')
     );
 
     if (!response.ok) {
@@ -79,11 +84,7 @@ class AudioService {
   ): Promise<ConcatenateEpisodeResponse> {
     const response = await fetch(
       `${API_BASE}/audio/episodes/${episodeId}/concatenate`,
-      {
-        method: 'POST',
-        headers: this.getAuthHeaders(),
-        body: JSON.stringify(request),
-      }
+      this.getRequestOptions('POST', JSON.stringify(request))
     );
 
     if (!response.ok) {
@@ -100,10 +101,7 @@ class AudioService {
   async getEpisodeAudioStatus(episodeId: number): Promise<EpisodeAudioStatusResponse> {
     const response = await fetch(
       `${API_BASE}/audio/episodes/${episodeId}/status`,
-      {
-        method: 'GET',
-        headers: this.getAuthHeaders(),
-      }
+      this.getRequestOptions('GET')
     );
 
     if (!response.ok) {

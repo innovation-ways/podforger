@@ -1,9 +1,14 @@
 /**
  * Hook to fetch recent episodes with full data for audio playback
- * Uses /episodes/recent endpoint which returns RecentEpisodeItem with all necessary fields
+ *
+ * F070: NextAuth.js Migration
+ * Uses useSession() for authentication status instead of localStorage.
  */
 
+'use client';
+
 import { useQuery } from '@tanstack/react-query';
+import { useSession } from 'next-auth/react';
 import { apiClient } from '@/lib/api/client';
 import type { RecentEpisodeItem, RecentEpisodesResponse } from '@/lib/types/episode';
 
@@ -24,8 +29,9 @@ export interface UseRecentEpisodesResult {
  * @param limit - Number of episodes to fetch (default: 10)
  */
 export function useRecentEpisodes(limit: number = 10): UseRecentEpisodesResult {
-  // Check for auth token to determine if we should make the request
-  const hasToken = typeof window !== 'undefined' && !!localStorage.getItem('access_token');
+  // Use NextAuth session to determine if we should make the request (F070)
+  const { status } = useSession();
+  const isAuthenticated = status === 'authenticated';
 
   const query = useQuery({
     queryKey: ['episodes', 'recent', limit],
@@ -37,7 +43,7 @@ export function useRecentEpisodes(limit: number = 10): UseRecentEpisodesResult {
     },
     staleTime: 30000, // 30 seconds
     gcTime: 300000, // 5 minutes
-    enabled: hasToken, // Only run query when authenticated
+    enabled: isAuthenticated, // Only run query when authenticated (F070)
     retry: (failureCount, error) => {
       // Don't retry on 401/403 auth errors
       if (error instanceof Error && error.message.includes('Unauthorized')) {

@@ -5,6 +5,7 @@ import { QueryProvider } from '@/lib/providers/QueryProvider';
 import { ThemeSynchronizer } from '@/components/providers/ThemeSynchronizer';
 import { ConditionalHeader } from '@/components/layout/ConditionalHeader';
 import { Toaster } from 'sonner';
+import { AuthProviders } from './providers';
 
 export const metadata: Metadata = {
   title: 'PodForger - AI-Powered Podcast Studio',
@@ -41,29 +42,31 @@ export default function RootLayout({
           Skip to main content
         </a>
 
-        <ThemeProvider
-          attribute="class"
-          defaultTheme="dark"
-          enableSystem
-          disableTransitionOnChange={false}
-        >
-          <QueryProvider>
-            <ThemeSynchronizer />
-            <ConditionalHeader />
-            {children}
-            <Toaster
-              position="bottom-right"
-              toastOptions={{
-                className: 'glass',
-                style: {
-                  background: 'var(--card)',
-                  border: '1px solid var(--border)',
-                  color: 'var(--foreground)',
-                },
-              }}
-            />
-          </QueryProvider>
-        </ThemeProvider>
+        <AuthProviders>
+          <ThemeProvider
+            attribute="class"
+            defaultTheme="dark"
+            enableSystem
+            disableTransitionOnChange={false}
+          >
+            <QueryProvider>
+              <ThemeSynchronizer />
+              <ConditionalHeader />
+              {children}
+              <Toaster
+                position="bottom-right"
+                toastOptions={{
+                  className: 'glass',
+                  style: {
+                    background: 'var(--card)',
+                    border: '1px solid var(--border)',
+                    color: 'var(--foreground)',
+                  },
+                }}
+              />
+            </QueryProvider>
+          </ThemeProvider>
+        </AuthProviders>
       </body>
     </html>
   );

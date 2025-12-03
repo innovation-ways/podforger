@@ -65,18 +65,16 @@ export const LLMCostsAnalytics: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // F070: Authentication is handled via httpOnly session cookies
   const fetchData = async () => {
     setLoading(true);
     setError(null);
 
     try {
-      const token = localStorage.getItem('token');
       const response = await fetch(
         `/api/v1/admin/analytics/llm-costs?dateRange=${dateRange}`,
         {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
+          credentials: 'include', // Send httpOnly session cookie
         }
       );
 
@@ -99,13 +97,10 @@ export const LLMCostsAnalytics: React.FC = () => {
 
   const handleExport = async () => {
     try {
-      const token = localStorage.getItem('token');
       const response = await fetch(
         `/api/v1/admin/analytics/llm-costs?dateRange=${dateRange}&export=csv`,
         {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
+          credentials: 'include', // Send httpOnly session cookie
         }
       );
 

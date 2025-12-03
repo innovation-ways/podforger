@@ -26,16 +26,13 @@ export const AdminDashboard: React.FC = () => {
   const muiTheme = useTheme();
   const isDark = muiTheme.palette.mode === 'dark';
 
+  // F070: Authentication is handled via httpOnly session cookies
   const fetchDashboardStats = async () => {
     try {
       setLoading(true);
-      const token = localStorage.getItem('token');
       const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
       const response = await fetch(`${apiUrl}/admin/dashboard/stats`, {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
+        credentials: 'include', // Send httpOnly session cookie
       });
       if (!response.ok) throw new Error('Failed to fetch stats');
       const data = await response.json();

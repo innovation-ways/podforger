@@ -122,7 +122,7 @@ export function PublicHeader({ className }: PublicHeaderProps) {
                 data-testid="header-login-button"
                 className="text-muted-foreground hover:text-foreground hover:bg-white/5"
               >
-                <Link href="/login">Log In</Link>
+                <Link href="/auth/signin">Log In</Link>
               </Button>
               <Button
                 asChild
@@ -234,7 +234,7 @@ export function PublicHeader({ className }: PublicHeaderProps) {
               asChild
               data-testid="mobile-login-button"
             >
-              <Link href="/login">Log In</Link>
+              <Link href="/auth/signin">Log In</Link>
             </Button>
             <Button
               className="w-full h-14 text-lg rounded-full bg-primary text-primary-foreground hover:bg-primary/90 hover:glow-green transition-all duration-300"

@@ -2,13 +2,13 @@
 
 **Purpose**: Central source of truth for all database objects in the PodForger system.
 
-**Last Updated**: 2025-12-02
-**Status**: ✅ Aligned with Alembic migrations (revision: drop_casters_reference - Removed redundant casters_reference table)
+**Last Updated**: 2025-12-03
+**Status**: ✅ Aligned with Alembic migrations (F070 NextAuth migration pending implementation)
 
-**Table Count**: 53 tables (excluding alembic_version) across 8 categories:
+**Table Count**: 54 tables (excluding alembic_version) across 8 categories:
 - Core Platform: 9 tables (podcasts, casters, casters_ref, content_areas, podcast_content_areas, content_area_rss_sources, scheduled_episodes, scheduled_tasks, **schedule_run_history**)
 - Configuration: 1 table (podforger_config)
-- Authentication & User Management: 8 tables (users, user_preferences, user_sessions, user_api_keys, user_roles, email_verification_events, email_change_requests, **user_notifications**)
+- Authentication & User Management: 9 tables (users, user_preferences, user_sessions, **password_reset_tokens [F070]**, user_api_keys, user_roles, email_verification_events, email_change_requests, **user_notifications**)
 - Payment & Subscription: 7 tables (subscription_plans, tier_configurations, subscriptions, payment_methods, invoices, usage_records, stripe_webhook_events)
 - Task Processing & Queue: 2 tables
 - Audit & Security: 3 tables
@@ -1014,15 +1014,16 @@ idle/processing/error → offline (on shutdown or heartbeat timeout)
 |----------------------|--------------------------|----------|---------|-------------------------------------|
 | user_id              | INTEGER (PK)             | NO       | auto    | Primary key                         |
 | email                | VARCHAR(255)             | NO       | -       | User email (unique)                 |
-| hashed_password      | VARCHAR(255)             | NO       | -       | Hashed password                     |
+| hashed_password      | VARCHAR(255)             | YES      | NULL    | Hashed password (NULL for OAuth-only users) **[F070]** |
+| google_id            | VARCHAR(255)             | YES      | NULL    | Google OAuth subject ID (unique) **[F070]** |
 | first_name           | VARCHAR(100)             | YES      | NULL    | User first name                     |
 | last_name            | VARCHAR(100)             | YES      | NULL    | User last name                      |
 | role                 | VARCHAR(20)              | NO       | 'user'  | User role                           |
 | is_active            | BOOLEAN                  | NO       | true    | Active status                       |
 | is_verified          | BOOLEAN                  | NO       | false   | Email verification status           |
 | verification_token   | VARCHAR(255)             | YES      | NULL    | Email verification token            |
-| reset_token          | VARCHAR(255)             | YES      | NULL    | Password reset token                |
-| reset_token_exp      | TIMESTAMP WITH TIME ZONE | YES      | NULL    | Reset token expiration              |
+| reset_token          | VARCHAR(255)             | YES      | NULL    | Password reset token (DEPRECATED - use password_reset_tokens) |
+| reset_token_exp      | TIMESTAMP WITH TIME ZONE | YES      | NULL    | Reset token expiration (DEPRECATED) |
 | timezone             | VARCHAR(50)              | NO       | 'UTC'   | User timezone (IANA format)         |
 | country              | CHAR(2)                  | YES      | NULL    | Country code (ISO 3166-1 alpha-2)   |
 | preferred_language   | VARCHAR(10)              | NO       | 'en'    | Language code (ISO 639-1)           |
@@ -1036,6 +1037,7 @@ idle/processing/error → offline (on shutdown or heartbeat timeout)
 **Indexes**:
 - PRIMARY KEY: `pk_users` on (user_id)
 - UNIQUE INDEX: `ix_users_email` on (email)
+- UNIQUE INDEX: `ix_users_google_id` on (google_id) WHERE google_id IS NOT NULL **[F070]**
 
 **Constraints**:
 - CHECK: `ck_users_ck_user_email_format` - email LIKE '%_@_%.__%'
@@ -1044,6 +1046,7 @@ idle/processing/error → offline (on shutdown or heartbeat timeout)
 **Referenced By**:
 - `audit_logs` (user_id)
 - `llm_usage_logs` (user_id)
+- `password_reset_tokens` (user_id) **[F070]**
 - `security_incidents` (user_id, resolved_by)
 - `user_api_keys` (user_id)
 - `user_preferences` (user_id)
@@ -1116,26 +1119,67 @@ idle/processing/error → offline (on shutdown or heartbeat timeout)
 
 #### Table: `user_sessions`
 - **Type**: Table
-- **Description**: Active user sessions
+- **Description**: Active user sessions (supports both JWT and NextAuth.js cookie-based sessions)
 
 **Fields**:
-| Field         | Type                     | Nullable | Default | Description              |
-|---------------|--------------------------|----------|---------|--------------------------|
-| session_id    | INTEGER (PK)             | NO       | auto    | Primary key              |
-| user_id       | INTEGER (FK)             | NO       | -       | Foreign key to users     |
-| session_token | VARCHAR(255)             | NO       | -       | Session token (unique)   |
-| ip_address    | VARCHAR(45)              | YES      | NULL    | IP address               |
-| user_agent    | TEXT                     | YES      | NULL    | User agent string        |
-| created_date  | TIMESTAMP WITH TIME ZONE | NO       | now()   | Creation timestamp       |
-| expires_at    | TIMESTAMP WITH TIME ZONE | NO       | -       | Expiration timestamp     |
-| last_activity | TIMESTAMP WITH TIME ZONE | YES      | NULL    | Last activity timestamp  |
+| Field         | Type                     | Nullable | Default     | Description                                     |
+|---------------|--------------------------|----------|-------------|-------------------------------------------------|
+| session_id    | INTEGER (PK)             | NO       | auto        | Primary key                                     |
+| user_id       | INTEGER (FK)             | NO       | -           | Foreign key to users                            |
+| session_token | VARCHAR(255)             | NO       | -           | Session token (unique)                          |
+| session_type  | VARCHAR(20)              | NO       | 'nextauth'  | Session type: 'jwt' or 'nextauth' **[F070]**    |
+| csrf_token    | VARCHAR(255)             | YES      | NULL        | CSRF token for NextAuth sessions **[F070]**     |
+| ip_address    | VARCHAR(45)              | YES      | NULL        | IP address                                      |
+| user_agent    | TEXT                     | YES      | NULL        | User agent string                               |
+| created_date  | TIMESTAMP WITH TIME ZONE | NO       | now()       | Creation timestamp                              |
+| expires_at    | TIMESTAMP WITH TIME ZONE | NO       | -           | Expiration timestamp                            |
+| last_activity | TIMESTAMP WITH TIME ZONE | YES      | NULL        | Last activity timestamp                         |
 
 **Indexes**:
 - PRIMARY KEY: `pk_user_sessions` on (session_id)
 - UNIQUE: `uq_user_sessions_session_token` on (session_token)
+- INDEX: `ix_user_sessions_session_type` on (session_type) **[F070]**
+
+**Constraints**:
+- CHECK: `ck_user_sessions_type` - session_type IN ('jwt', 'nextauth') **[F070]**
 
 **Foreign Keys**:
 - user_id → users(user_id) ON DELETE CASCADE
+
+---
+
+#### Table: `password_reset_tokens`
+- **Type**: Table
+- **Description**: **[F070]** Secure password reset tokens with single-use enforcement
+
+**Fields**:
+| Field        | Type                     | Nullable | Default | Description                                    |
+|--------------|--------------------------|----------|---------|------------------------------------------------|
+| token_id     | INTEGER (PK)             | NO       | auto    | Primary key                                    |
+| user_id      | INTEGER (FK)             | NO       | -       | Foreign key to users                           |
+| token_hash   | VARCHAR(255)             | NO       | -       | Hashed reset token (bcrypt)                    |
+| expires_at   | TIMESTAMP WITH TIME ZONE | NO       | -       | Token expiration (1 hour from creation)        |
+| used_at      | TIMESTAMP WITH TIME ZONE | YES      | NULL    | When token was used (NULL = unused)            |
+| created_at   | TIMESTAMP WITH TIME ZONE | NO       | now()   | Creation timestamp                             |
+| ip_address   | VARCHAR(45)              | YES      | NULL    | IP address of request                          |
+
+**Indexes**:
+- PRIMARY KEY: `pk_password_reset_tokens` on (token_id)
+- INDEX: `ix_password_reset_tokens_user_id` on (user_id)
+- INDEX: `ix_password_reset_tokens_expires_at` on (expires_at)
+
+**Constraints**:
+- UNIQUE: One active (unused, non-expired) token per user at a time
+
+**Foreign Keys**:
+- user_id → users(user_id) ON DELETE CASCADE
+
+**Security Notes**:
+- Token is hashed using bcrypt (never stored in plaintext)
+- Tokens expire after 1 hour
+- Single-use: `used_at` is set when token is consumed
+- Old tokens are not deleted immediately (audit trail)
+- Cleanup job removes tokens older than 7 days
 
 ---
 

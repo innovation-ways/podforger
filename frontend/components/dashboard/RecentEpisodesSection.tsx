@@ -38,11 +38,11 @@ export function RecentEpisodesSection({ className }: RecentEpisodesSectionProps)
       }
       setCurrentlyPlayingId(null);
     } else {
-      // Play new episode - fetch with auth header and create blob URL
+      // Play new episode - fetch with credentials and create blob URL
+      // F070: Authentication is handled via httpOnly session cookie
       try {
-        const token = localStorage.getItem('access_token');
         const response = await fetch(episode.audioFileUrl, {
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
+          credentials: 'include', // Send httpOnly session cookie
         });
 
         if (!response.ok) {

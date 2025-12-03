@@ -114,6 +114,16 @@ class Settings(BaseSettings):
     STRIPE_PRO_PRICE_ID: Optional[str] = None
     STRIPE_INTEGRATION_ENABLED: bool = False
 
+    # NextAuth.js Configuration (F070)
+    # Shared secret with NextAuth.js for JWT validation
+    # MUST be identical to NEXTAUTH_SECRET in frontend/.env
+    NEXTAUTH_SECRET: str = "your-nextauth-secret-change-in-production-32chars"
+    NEXTAUTH_URL: str = "http://localhost:3000"
+
+    # Google OAuth Configuration (F070)
+    GOOGLE_CLIENT_ID: Optional[str] = None
+    GOOGLE_CLIENT_SECRET: Optional[str] = None
+
     @field_validator('BREVO_API_KEY')
     @classmethod
     def validate_brevo_key(cls, v: Optional[str], info) -> Optional[str]:

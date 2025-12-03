@@ -34,6 +34,7 @@ export function AuthenticatedHeader({ className }: AuthenticatedHeaderProps) {
   const [avatarBlobUrl, setAvatarBlobUrl] = useState<string | null>(null);
 
   // Fetch avatar as blob with authentication
+  // F070: Authentication is handled via httpOnly session cookies
   useEffect(() => {
     let isMounted = true;
     let blobUrl: string | null = null;
@@ -53,19 +54,13 @@ export function AuthenticatedHeader({ className }: AuthenticatedHeaderProps) {
       }
 
       try {
-        const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
-        if (!token) {
-          console.error('[Header Avatar] No auth token found');
-          return;
-        }
-
         const backendUrl = process.env.NEXT_PUBLIC_AUTH_URL || 'http://localhost:8000';
         const url = `${backendUrl}${avatarInfo.avatar_url}?t=${avatarInfo.avatar_updated_date || ''}`;
         console.log('[Header Avatar] Fetching from URL:', url);
 
+        // Authentication is handled via httpOnly session cookie (F070)
         const response = await fetch(url, {
-          headers: { 'Authorization': `Bearer ${token}` },
-          credentials: 'include'
+          credentials: 'include', // Send httpOnly session cookie
         });
 
         console.log('[Header Avatar] Response status:', response.status, response.statusText);

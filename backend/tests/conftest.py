@@ -1285,3 +1285,89 @@ def pytest_configure(config):
     config.addinivalue_line("markers", "e2e: End-to-end tests (requires full system)")
     config.addinivalue_line("markers", "slow: Slow tests (>5 seconds)")
     config.addinivalue_line("markers", "requires_db: Tests that require PostgreSQL database")
+
+
+# ============================================================================
+# F070 NextAuth.js Migration Fixtures
+# ============================================================================
+
+@pytest_asyncio.fixture
+async def google_user(session: AsyncSession):
+    """Create user with Google ID linked for OAuth testing."""
+    from app.models.user import User
+    from app.auth.password import hash_password
+    import uuid
+
+    unique_email = f"google_{uuid.uuid4().hex[:8]}@gmail.com"
+
+    user = User(
+        email=unique_email,
+        hashed_password=hash_password("GoogleUserPass123!"),
+        first_name="Google",
+        last_name="User",
+        is_active=True,
+        is_verified=True,
+        is_superuser=False,
+        google_id=f"google-user-id-{uuid.uuid4().hex[:12]}",
+    )
+    session.add(user)
+    await session.commit()
+    await session.refresh(user)
+    return user
+
+
+@pytest_asyncio.fixture
+async def reset_token(session: AsyncSession, regular_user):
+    """Create valid password reset token for testing."""
+    from datetime import datetime, timedelta, timezone
+    from app.models.password_reset_token import PasswordResetToken
+    import secrets
+
+    token = PasswordResetToken(
+        user_id=regular_user.id,
+        token=secrets.token_urlsafe(32),
+        expires_at=datetime.now(timezone.utc) + timedelta(hours=1),
+        used_at=None,
+    )
+    session.add(token)
+    await session.commit()
+    await session.refresh(token)
+    return token
+
+
+@pytest_asyncio.fixture
+async def expired_reset_token(session: AsyncSession, regular_user):
+    """Create expired password reset token for testing."""
+    from datetime import datetime, timedelta, timezone
+    from app.models.password_reset_token import PasswordResetToken
+    import secrets
+
+    token = PasswordResetToken(
+        user_id=regular_user.id,
+        token=secrets.token_urlsafe(32),
+        expires_at=datetime.now(timezone.utc) - timedelta(hours=1),  # Expired
+        used_at=None,
+    )
+    session.add(token)
+    await session.commit()
+    await session.refresh(token)
+    return token
+
+
+@pytest_asyncio.fixture
+async def used_reset_token(session: AsyncSession, regular_user):
+    """Create already-used password reset token for testing."""
+    from datetime import datetime, timedelta, timezone
+    from app.models.password_reset_token import PasswordResetToken
+    import secrets
+
+    token = PasswordResetToken(
+        user_id=regular_user.id,
+        token=secrets.token_urlsafe(32),
+        expires_at=datetime.now(timezone.utc) + timedelta(hours=1),
+        used_at=datetime.now(timezone.utc) - timedelta(minutes=30),  # Already used
+    )
+    session.add(token)
+    await session.commit()
+    await session.refresh(token)
+    return token

@@ -75,13 +75,13 @@ export const RSSSourceSelectorDialog: React.FC<RSSSourceSelectorDialogProps> = (
     }
   }, [open]);
 
+  // F070: Authentication is handled via httpOnly session cookies
   const loadSources = async () => {
     setLoading(true);
     try {
-      const response = await fetch('http://localhost:8000/api/v1/admin/launch-processes/rss-sources', {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`,
-        },
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
+      const response = await fetch(`${apiUrl}/admin/launch-processes/rss-sources`, {
+        credentials: 'include', // Send httpOnly session cookie
       });
       if (!response.ok) throw new Error('Failed to load RSS sources');
       const data = await response.json();

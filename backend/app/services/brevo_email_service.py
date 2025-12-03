@@ -145,6 +145,40 @@ class BrevoEmailService:
             source_ip=source_ip,
         )
 
+    async def send_password_reset_email(
+        self,
+        user_id: int,
+        email: str,
+        reset_url: str,
+        db: AsyncSession,
+        source_ip: str | None = None,
+    ) -> bool:
+        """
+        Send password reset email to user (F070).
+
+        Args:
+            user_id: User ID
+            email: Email address to send to
+            reset_url: Full password reset URL with token
+            db: Database session
+            source_ip: Request IP address (for logging)
+
+        Returns:
+            bool: True if email sent successfully, False otherwise
+        """
+        subject = "Reset your PodForger password"
+        html_content = self._get_password_reset_template(reset_url)
+
+        return await self._send_email(
+            user_id=user_id,
+            to_email=email,
+            subject=subject,
+            html_content=html_content,
+            event_type="password_reset_email_sent",
+            db=db,
+            source_ip=source_ip,
+        )
+
     async def send_quota_insufficient_email(
         self,
         user_id: int,
@@ -692,6 +726,79 @@ class BrevoEmailService:
         <p>© 2025 PodForger. All rights reserved.</p>
         <p>
             <a href="https://podforger.com/support" style="color: #667eea; text-decoration: none;">Contact Support</a>
+        </p>
+    </div>
+</body>
+</html>
+"""
+
+    def _get_password_reset_template(self, reset_url: str) -> str:
+        """
+        HTML template for password reset email (F070).
+
+        Args:
+            reset_url: Full URL with reset token
+
+        Returns:
+            HTML email content
+        """
+        # Escape user inputs to prevent XSS
+        safe_url = html.escape(reset_url)
+
+        return f"""
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reset Your Password</title>
+</head>
+<body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
+    <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 30px; text-align: center; border-radius: 8px 8px 0 0;">
+        <h1 style="color: white; margin: 0; font-size: 28px;">Reset Your Password</h1>
+    </div>
+
+    <div style="background: #f9f9f9; padding: 30px; border-radius: 0 0 8px 8px;">
+        <p style="font-size: 16px; margin-bottom: 20px;">
+            You recently requested to reset your password for your <strong>PodForger</strong> account.
+        </p>
+
+        <p style="font-size: 16px; margin-bottom: 20px;">
+            Click the button below to reset your password:
+        </p>
+
+        <div style="text-align: center; margin: 30px 0;">
+            <a href="{safe_url}"
+               style="display: inline-block; background: #667eea; color: white; padding: 14px 30px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 16px;">
+                Reset Password
+            </a>
+        </div>
+
+        <p style="font-size: 14px; color: #666; margin-top: 30px;">
+            If the button doesn't work, copy and paste this link into your browser:
+        </p>
+        <p style="font-size: 14px; color: #667eea; word-break: break-all;">
+            {safe_url}
+        </p>
+
+        <hr style="border: none; border-top: 1px solid #ddd; margin: 30px 0;">
+
+        <div style="background: #fff3cd; border-left: 4px solid #ffc107; padding: 15px; margin: 20px 0;">
+            <p style="margin: 0; font-size: 14px; color: #856404;">
+                <strong>Security Note:</strong> This password reset link will expire in <strong>1 hour</strong>.
+            </p>
+        </div>
+
+        <p style="font-size: 12px; color: #999;">
+            If you didn't request a password reset, you can safely ignore this email. Your password will remain unchanged.
+        </p>
+    </div>
+
+    <div style="text-align: center; margin-top: 20px; font-size: 12px; color: #999;">
+        <p>© 2025 PodForger. All rights reserved.</p>
+        <p>
+            <a href="https://podforger.com" style="color: #667eea; text-decoration: none;">Visit our website</a> |
+            <a href="https://podforger.com/support" style="color: #667eea; text-decoration: none;">Support</a>
         </p>
     </div>
 </body>

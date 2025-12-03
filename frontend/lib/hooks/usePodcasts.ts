@@ -179,19 +179,13 @@ export function useUploadCoverImage() {
       formData.append('file', file);
 
       // Note: apiClient doesn't work with FormData, so we use fetch directly
+      // Authentication is handled via httpOnly session cookie (F070)
       const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
-      const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
-
-      const headers: Record<string, string> = {};
-      if (token) {
-        headers['Authorization'] = `Bearer ${token}`;
-      }
 
       const response = await fetch(`${API_BASE_URL}${PODCAST_ENDPOINTS.UPLOAD_COVER}`, {
         method: 'POST',
-        headers,
         body: formData,
-        credentials: 'include', // Send authentication cookies
+        credentials: 'include', // Send httpOnly session cookie
       });
 
       if (!response.ok) {
@@ -220,20 +214,13 @@ export function useUploadPodcastCover(podcastId: number) {
       formData.append('file', file);
 
       // Use the F058 endpoint that saves directly to database
-      // NEXT_PUBLIC_API_URL already includes /api/v1, so use base URL directly
+      // Authentication is handled via httpOnly session cookie (F070)
       const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
-      const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
-
-      const headers: Record<string, string> = {};
-      if (token) {
-        headers['Authorization'] = `Bearer ${token}`;
-      }
 
       const response = await fetch(`${API_BASE_URL}/podcasts/${podcastId}/cover`, {
         method: 'POST',
-        headers,
         body: formData,
-        credentials: 'include',
+        credentials: 'include', // Send httpOnly session cookie
       });
 
       if (!response.ok) {

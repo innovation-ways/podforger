@@ -226,18 +226,20 @@ export const LaunchProcessList = () => {
   const [episodeDialogOpen, setEpisodeDialogOpen] = useState(false);
   const [generatingEpisode, setGeneratingEpisode] = useState(false);
 
+  // F070: Authentication is handled via httpOnly session cookies
   // Launch RSS Feed Retrieval
   const handleRSSFetch = async (sourceIds: number[] | null, sourceCount: number) => {
     setRssDialogOpen(false);
     setFetchingRSS(true);
 
     try {
-      const response = await fetch('http://localhost:8000/api/v1/admin/launch-processes/rss-fetch', {
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
+      const response = await fetch(`${apiUrl}/admin/launch-processes/rss-fetch`, {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`,
           'Content-Type': 'application/json',
         },
+        credentials: 'include', // Send httpOnly session cookie
         body: JSON.stringify({
           sourceIds: sourceIds,
         }),
@@ -266,12 +268,13 @@ export const LaunchProcessList = () => {
     setClassificationDialogOpen(false);
 
     try {
-      const response = await fetch('http://localhost:8000/api/v1/admin/launch-processes/classify', {
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
+      const response = await fetch(`${apiUrl}/admin/launch-processes/classify`, {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`,
           'Content-Type': 'application/json',
         },
+        credentials: 'include', // Send httpOnly session cookie
         body: JSON.stringify({
           podcastId: podcastId,
           limit: classLimit,
@@ -298,12 +301,13 @@ export const LaunchProcessList = () => {
     const today = new Date().toISOString().split('T')[0];
 
     try {
-      const response = await fetch('http://localhost:8000/api/v1/admin/launch-processes/generate-episode', {
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
+      const response = await fetch(`${apiUrl}/admin/launch-processes/generate-episode`, {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`,
           'Content-Type': 'application/json',
         },
+        credentials: 'include', // Send httpOnly session cookie
         body: JSON.stringify({
           podcastId: podcastId,
           date: today,

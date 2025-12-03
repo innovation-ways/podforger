@@ -195,15 +195,14 @@ const QuickActionsPanel: React.FC<QuickActionsPanelProps> = ({ onActionComplete 
   const [loadingPodcasts, setLoadingPodcasts] = useState(false);
 
   // Open RSS Fetch dialog and load sources
+  // F070: Authentication is handled via httpOnly session cookies
   const handleOpenRssDialog = async () => {
     setRssDialogOpen(true);
     setLoadingSources(true);
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
-      const response = await fetch('http://localhost:8000/api/v1/admin/launch-processes/rss-sources', {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-        },
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
+      const response = await fetch(`${apiUrl}/admin/launch-processes/rss-sources`, {
+        credentials: 'include', // Send httpOnly session cookie
       });
       if (!response.ok) throw new Error('Failed to load RSS sources');
       const data = await response.json();
@@ -225,13 +224,13 @@ const QuickActionsPanel: React.FC<QuickActionsPanelProps> = ({ onActionComplete 
 
     setLoading('rss-fetch');
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
-      const response = await fetch('http://localhost:8000/api/v1/admin/launch-processes/rss-fetch', {
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
+      const response = await fetch(`${apiUrl}/admin/launch-processes/rss-fetch`, {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json',
         },
+        credentials: 'include', // Send httpOnly session cookie
         body: JSON.stringify({
           sourceIds: fetchAll ? null : selectedSources,
         }),
@@ -264,11 +263,9 @@ const QuickActionsPanel: React.FC<QuickActionsPanelProps> = ({ onActionComplete 
     setClassDialogOpen(true);
     setLoadingPodcasts(true);
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
-      const response = await fetch('http://localhost:8000/api/v1/admin/launch-processes/podcasts', {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-        },
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
+      const response = await fetch(`${apiUrl}/admin/launch-processes/podcasts`, {
+        credentials: 'include', // Send httpOnly session cookie
       });
       if (!response.ok) throw new Error('Failed to load podcasts');
       const data = await response.json();
@@ -290,13 +287,13 @@ const QuickActionsPanel: React.FC<QuickActionsPanelProps> = ({ onActionComplete 
 
     setLoading('classification');
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
-      const response = await fetch('http://localhost:8000/api/v1/admin/launch-processes/classify', {
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
+      const response = await fetch(`${apiUrl}/admin/launch-processes/classify`, {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json',
         },
+        credentials: 'include', // Send httpOnly session cookie
         body: JSON.stringify({
           podcast_id: selectedPodcast,
           limit: classLimit,

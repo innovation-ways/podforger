@@ -1,7 +1,50 @@
+/**
+ * API Client
+ *
+ * F070: NextAuth.js Migration
+ *
+ * HTTP client for communicating with the FastAPI backend.
+ * Authentication is handled via NextAuth session with FastAPI access token.
+ *
+ * Flow:
+ * 1. NextAuth stores FastAPI access_token in session
+ * 2. apiClient fetches session via /api/auth/session endpoint
+ * 3. Access token is sent as Bearer token to FastAPI backend
+ *
+ * Note: We fetch session directly from /api/auth/session instead of using
+ * getSession() from next-auth/react because getSession() requires SessionProvider
+ * context which may not be available in all parts of the app (e.g., admin panel).
+ */
+
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
 // Auth endpoints are at root level, not under /api/v1
 const AUTH_BASE_URL = process.env.NEXT_PUBLIC_AUTH_URL || 'http://localhost:8000';
 
+/**
+ * Helper function to get NextAuth session via API endpoint
+ * This avoids the need for SessionProvider context
+ */
+async function getNextAuthSession(): Promise<{ accessToken?: string } | null> {
+  try {
+    const response = await fetch('/api/auth/session');
+    if (response.ok) {
+      const session = await response.json();
+      // Check if session has user data (empty session returns {})
+      if (session && session.user) {
+        return session;
+      }
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Custom API Error class
+ *
+ * Provides structured error information from API responses.
+ */
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -13,6 +56,23 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * API Client Function
+ *
+ * Makes HTTP requests to the backend API with automatic cookie-based authentication.
+ *
+ * Features:
+ * - Automatic session cookie handling via credentials: 'include'
+ * - No localStorage access (security improvement)
+ * - Structured error handling
+ * - JSON request/response handling
+ * - Support for form data uploads
+ *
+ * @param endpoint - API endpoint path (e.g., '/podcasts')
+ * @param options - Fetch request options
+ * @returns Parsed JSON response
+ * @throws ApiError on non-2xx responses
+ */
 export async function apiClient<T>(
   endpoint: string,
   options?: RequestInit
@@ -23,9 +83,6 @@ export async function apiClient<T>(
   const url = `${baseUrl}${endpoint}`;
 
   try {
-    // Get token from localStorage if available
-    const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
-
     // Build headers object from options
     const customHeaders = options?.headers || {};
     const headers: Record<string, string> = {};
@@ -45,24 +102,54 @@ export async function apiClient<T>(
 
     // Only set Content-Type if not already set and body is not FormData
     // For FormData, browser needs to set Content-Type with boundary automatically
-    const hasContentType = Object.keys(headers).some(key => key.toLowerCase() === 'content-type');
+    const hasContentType = Object.keys(headers).some(
+      (key) => key.toLowerCase() === 'content-type'
+    );
     const isFormData = options?.body instanceof FormData;
     if (!hasContentType && !isFormData) {
       headers['Content-Type'] = 'application/json';
     }
 
-    // Add Authorization header if token exists
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
+    // Get the access token from NextAuth session for FastAPI authentication
+    // This token was obtained during login and stored in the session
+    if (typeof window !== 'undefined') {
+      const session = await getNextAuthSession();
+      if (session?.accessToken) {
+        headers['Authorization'] = `Bearer ${session.accessToken}`;
+      }
     }
 
     const response = await fetch(url, {
       ...options,
       headers,
-      credentials: 'include', // Send cookies (JWT)
+      credentials: 'include', // Also include cookies for CORS
     });
 
     if (!response.ok) {
+      // Handle 401 Unauthorized - session expired or not authenticated
+      if (response.status === 401) {
+        // Only redirect to sign-in if not already on an auth page
+        // This prevents redirect loops when API calls fail on login/register pages
+        if (typeof window !== 'undefined') {
+          const currentPath = window.location.pathname;
+          const isAuthPage = currentPath.startsWith('/auth/') ||
+                            currentPath === '/login' ||
+                            currentPath === '/register' ||
+                            currentPath === '/reset-password' ||
+                            currentPath === '/forgot-password';
+
+          if (!isAuthPage) {
+            const callbackUrl = encodeURIComponent(currentPath);
+            window.location.href = `/auth/signin?callbackUrl=${callbackUrl}`;
+          }
+        }
+        throw new ApiError(
+          401,
+          'Unauthorized',
+          'Session expired. Please log in again.'
+        );
+      }
+
       const errorData = await response.json().catch(() => ({}));
 
       // Handle email verification required error (403 with email_not_verified)
@@ -88,7 +175,7 @@ export async function apiClient<T>(
       if (Array.isArray(errorData.detail)) {
         // Format validation errors
         errorMessage = errorData.detail
-          .map((err: any) => err.msg || err.message)
+          .map((err: { msg?: string; message?: string }) => err.msg || err.message)
           .join(', ');
       } else if (typeof errorData.detail === 'string') {
         errorMessage = errorData.detail;
@@ -96,11 +183,7 @@ export async function apiClient<T>(
         errorMessage = errorData.detail.message;
       }
 
-      throw new ApiError(
-        response.status,
-        response.statusText,
-        errorMessage
-      );
+      throw new ApiError(response.status, response.statusText, errorMessage);
     }
 
     // Handle empty responses (e.g., 204 No Content from logout endpoint)
@@ -111,7 +194,7 @@ export async function apiClient<T>(
 
     return response.json();
   } catch (error) {
-    // Handle network errors
+    // Re-throw ApiError instances
     if (error instanceof ApiError) {
       throw error;
     }

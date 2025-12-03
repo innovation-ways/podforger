@@ -1,6 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSession } from 'next-auth/react';
 import {
   getUserProfile,
   updateUserProfile,
@@ -30,10 +31,14 @@ export const userProfileKeys = {
 // ============================================================================
 
 export function useUserProfile() {
+  const { status } = useSession();
+  const isAuthenticated = status === 'authenticated';
+
   return useQuery({
     queryKey: userProfileKeys.profile,
     queryFn: getUserProfile,
     staleTime: 5 * 60 * 1000, // 5 minutes
+    enabled: isAuthenticated, // Only fetch when authenticated
   });
 }
 
@@ -54,11 +59,15 @@ export function useUpdateUserProfile() {
 // User Preferences
 // ============================================================================
 
-export function useUserPreferences() {
+export function useUserPreferences(shouldFetch: boolean = true) {
+  const { status } = useSession();
+  const isAuthenticated = status === 'authenticated';
+
   return useQuery({
     queryKey: userProfileKeys.preferences,
     queryFn: getUserPreferences,
     staleTime: 5 * 60 * 1000, // 5 minutes
+    enabled: isAuthenticated && shouldFetch, // Only fetch when authenticated AND explicitly requested
   });
 }
 
@@ -78,11 +87,15 @@ export function useUpdateUserPreferences() {
 // ============================================================================
 
 export function useAvatarInfo() {
+  const { status } = useSession();
+  const isAuthenticated = status === 'authenticated';
+
   return useQuery({
     queryKey: userProfileKeys.avatar,
     queryFn: getAvatarInfo,
     staleTime: 0, // Always refetch to ensure fresh avatar data
     gcTime: 0, // Don't cache avatar info to prevent stale data (was cacheTime in v4)
+    enabled: isAuthenticated, // Only fetch when authenticated
   });
 }
 

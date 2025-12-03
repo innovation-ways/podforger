@@ -1,20 +1,120 @@
 """
 API dependencies for authentication and authorization.
+
+F070 Update: Added NextAuth.js cookie-based authentication support.
+The get_current_user_nextauth and get_optional_current_user_nextauth
+dependencies read JWT from httpOnly cookies instead of Authorization headers.
 """
 
 from collections.abc import Callable
 
 from fastapi import Depends, HTTPException, Request, status
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-
-from typing import Optional
 
 from app.auth import current_active_user
 from app.core.database import get_db
 from app.models.user import User
-from app.services.user_podcast_service import UserPodcastService
 from app.services.tier_service import TierService
+from app.services.user_podcast_service import UserPodcastService
 
+# =============================================================================
+# NextAuth.js Cookie-Based Authentication (F070)
+# =============================================================================
+
+async def get_current_user_nextauth(
+    request: Request,
+    db: AsyncSession = Depends(get_db)
+) -> User:
+    """
+    Get current user from NextAuth.js session cookie.
+
+    This dependency reads the JWT from the 'podforger-session' httpOnly cookie
+    instead of the Authorization header. The JWT is validated using the
+    NEXTAUTH_SECRET shared between FastAPI and NextAuth.js.
+
+    Args:
+        request: FastAPI request object (to access cookies)
+        db: Database session
+
+    Returns:
+        User: Authenticated user object
+
+    Raises:
+        HTTPException: 401 if not authenticated or token invalid
+        HTTPException: 403 if user is inactive
+    """
+    from app.core.nextauth import get_session_cookie, validate_session_cookie
+
+    # Extract session cookie
+    cookie = get_session_cookie(request)
+    if not cookie:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Not authenticated. No session cookie found."
+        )
+
+    # Validate token and get payload
+    payload = validate_session_cookie(cookie)
+
+    # Get user ID from token
+    user_id = payload.get("sub")
+    if not user_id:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid session token: missing user identifier"
+        )
+
+    # Fetch user from database
+    result = await db.execute(
+        select(User).where(User.id == int(user_id))
+    )
+    user = result.scalar_one_or_none()
+
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User not found"
+        )
+
+    # Check if user is active
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="User account is inactive or disabled"
+        )
+
+    return user
+
+
+async def get_optional_current_user_nextauth(
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+) -> User | None:
+    """
+    Get current user from NextAuth.js session cookie if present, None otherwise.
+
+    Useful for endpoints that can work with or without authentication.
+    Does NOT raise exceptions for missing/invalid tokens.
+
+    Args:
+        request: FastAPI request object
+        db: Database session
+
+    Returns:
+        User object if authenticated, None otherwise
+    """
+    try:
+        return await get_current_user_nextauth(request, db)
+    except HTTPException:
+        return None
+    except Exception:
+        return None
+
+
+# =============================================================================
+# Legacy FastAPI-Users Authentication (backward compatibility)
+# =============================================================================
 
 async def get_current_user(user: User = Depends(current_active_user)) -> User:
     """
@@ -35,7 +135,7 @@ async def get_current_user(user: User = Depends(current_active_user)) -> User:
 async def get_optional_current_user(
     request: Request,
     db: AsyncSession = Depends(get_db),
-) -> Optional[User]:
+) -> User | None:
     """
     Dependency to get current user if authenticated, None otherwise.
 

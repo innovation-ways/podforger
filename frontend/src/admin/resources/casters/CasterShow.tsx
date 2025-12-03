@@ -84,6 +84,9 @@ const InfoRow: React.FC<{ label: string; value: React.ReactNode }> = ({ label, v
 
 /**
  * Voice preview button component
+ *
+ * F070: NextAuth.js Migration
+ * Authentication is handled via httpOnly session cookies.
  */
 const VoicePreviewButton: React.FC = () => {
   const record = useRecordContext();
@@ -95,12 +98,13 @@ const VoicePreviewButton: React.FC = () => {
 
     setPlaying(true);
     try {
+      // Authentication is handled via httpOnly session cookie (F070)
       const response = await fetch('/api/v1/admin/casters/preview-voice', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('token')}`,
         },
+        credentials: 'include', // Send httpOnly session cookie
         body: JSON.stringify({
           voiceFilename: record.voiceFilename,
           text: `Hello, I'm ${record.casterName}, and this is what I sound like.`

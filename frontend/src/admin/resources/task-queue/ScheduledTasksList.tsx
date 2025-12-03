@@ -149,6 +149,9 @@ const ListActions = () => (
 
 /**
  * Test execute button - uses direct fetch to POST endpoint
+ *
+ * F070: NextAuth.js Migration
+ * Authentication is handled via httpOnly session cookies.
  */
 const TestExecuteButton = ({ record }: { record?: ScheduledTask }) => {
   const refresh = useRefresh();
@@ -166,15 +169,15 @@ const TestExecuteButton = ({ record }: { record?: ScheduledTask }) => {
 
     setIsLoading(true);
     try {
-      const token = localStorage.getItem('token');
       const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
 
+      // Authentication is handled via httpOnly session cookie (F070)
       const response = await fetch(`${apiUrl}/admin/scheduled-tasks/${record.id}/test`, {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json',
         },
+        credentials: 'include', // Send httpOnly session cookie
       });
 
       if (!response.ok) {

@@ -39,6 +39,7 @@ export default function SettingsLayout({ children }: SettingsLayoutProps) {
     let isMounted = true;
     let blobUrl: string | null = null;
 
+    // F070: Authentication is handled via httpOnly session cookies
     async function fetchAvatarBlob() {
       if (!avatarInfo?.has_avatar || !avatarInfo.avatar_url) {
         if (blobUrl) {
@@ -49,19 +50,12 @@ export default function SettingsLayout({ children }: SettingsLayoutProps) {
       }
 
       try {
-        const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
-        if (!token) {
-          return;
-        }
-
         const backendUrl = process.env.NEXT_PUBLIC_AUTH_URL || 'http://localhost:8000';
         const url = `${backendUrl}${avatarInfo.avatar_url}?t=${avatarInfo.avatar_updated_date || ''}`;
 
+        // Authentication is handled via httpOnly session cookie (F070)
         const response = await fetch(url, {
-          headers: {
-            'Authorization': `Bearer ${token}`
-          },
-          credentials: 'include'
+          credentials: 'include', // Send httpOnly session cookie
         });
 
         if (!response.ok) {

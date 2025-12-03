@@ -77,21 +77,16 @@ export function SegmentDetailPanel({
     : scriptText;
 
   // Download segment audio
+  // F070: Authentication is handled via httpOnly session cookies
   const handleDownload = async () => {
     if (!segment.segmentId) return;
     const downloadUrl = getSegmentAudioUrl(episodeId, segment.segmentId);
 
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
-      const headers: Record<string, string> = {};
-      if (token) {
-        headers['Authorization'] = `Bearer ${token}`;
-      }
-
+      // Authentication is handled via httpOnly session cookie (F070)
       const response = await fetch(downloadUrl, {
         mode: 'cors',
-        credentials: 'include',
-        headers,
+        credentials: 'include', // Send httpOnly session cookie
       });
 
       if (!response.ok) {

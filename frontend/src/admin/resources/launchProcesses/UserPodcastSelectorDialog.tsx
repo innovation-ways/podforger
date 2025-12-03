@@ -105,13 +105,13 @@ export const UserPodcastSelectorDialog: React.FC<UserPodcastSelectorDialogProps>
     }
   }, [selectedUser]);
 
+  // F070: Authentication is handled via httpOnly session cookies
   const loadUsers = async () => {
     setLoadingUsers(true);
     try {
-      const response = await fetch('http://localhost:8000/api/v1/admin/launch-processes/users-with-podcasts', {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`,
-        },
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
+      const response = await fetch(`${apiUrl}/admin/launch-processes/users-with-podcasts`, {
+        credentials: 'include', // Send httpOnly session cookie
       });
       if (!response.ok) throw new Error('Failed to load users');
       const data = await response.json();
@@ -127,10 +127,9 @@ export const UserPodcastSelectorDialog: React.FC<UserPodcastSelectorDialogProps>
   const loadPodcasts = async (userId: number) => {
     setLoadingPodcasts(true);
     try {
-      const response = await fetch(`http://localhost:8000/api/v1/admin/launch-processes/users/${userId}/podcasts`, {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`,
-        },
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
+      const response = await fetch(`${apiUrl}/admin/launch-processes/users/${userId}/podcasts`, {
+        credentials: 'include', // Send httpOnly session cookie
       });
       if (!response.ok) throw new Error('Failed to load podcasts');
       const data = await response.json();

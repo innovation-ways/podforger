@@ -7,6 +7,9 @@ import { useRecordContext, useNotify } from 'react-admin';
 /**
  * ✅ UPDATED: Using camelCase field names from OpenAPI contract
  * Contract: api-contracts/v1/casters-api.yaml
+ *
+ * F070: NextAuth.js Migration
+ * Authentication is handled via httpOnly session cookies.
  */
 export const VoicePreviewField = ({ source }: { source: string; label?: string }) => {
   const record = useRecordContext();
@@ -19,12 +22,13 @@ export const VoicePreviewField = ({ source }: { source: string; label?: string }
     setPlaying(true);
     try {
       // Call backend API to generate and play sample
+      // Authentication is handled via httpOnly session cookie (F070)
       const response = await fetch('/api/v1/admin/casters/preview-voice', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('token')}`,
         },
+        credentials: 'include', // Send httpOnly session cookie
         body: JSON.stringify({
           voiceFilename: record[source],
           text: `Hello, I'm ${record.casterName}, and this is what I sound like.`

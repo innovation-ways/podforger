@@ -1,82 +1,163 @@
+/**
+ * Authentication Hook
+ *
+ * F070: NextAuth.js Migration
+ *
+ * This hook provides authentication state and methods using NextAuth.js.
+ * All authentication is handled via httpOnly session cookies - NO localStorage usage.
+ *
+ * Security: JWT tokens are stored in httpOnly cookies, eliminating XSS token theft.
+ */
+
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useSession,
+  signIn as nextAuthSignIn,
+  signOut as nextAuthSignOut,
+} from 'next-auth/react';
 import { useRouter } from 'next/navigation';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api/client';
 import { AUTH_ENDPOINTS, USER_ENDPOINTS } from '@/lib/api/endpoints';
 import type {
   RegisterRequest,
-  LoginRequest,
   ResetPasswordRequest,
-  AuthResponse,
   User,
   UserUpdateRequest,
 } from '@/lib/api/types';
 
-// Query key factory
-const authKeys = {
-  me: ['auth', 'me'] as const,
-};
+/**
+ * User type from NextAuth session
+ */
+export interface AuthUser {
+  id: string;
+  email: string;
+  name?: string | null;
+  firstName?: string | null;
+  lastName?: string | null;
+  tier: string;
+  isVerified: boolean;
+  isActive?: boolean;
+  isSuperuser?: boolean;
+  role: string;
+}
 
-// Get current user
+/**
+ * Sign-in result type
+ */
+export interface SignInResult {
+  ok: boolean;
+  error?: string;
+}
+
+/**
+ * Main authentication hook
+ *
+ * Provides:
+ * - Current user state from session
+ * - Authentication status
+ * - Loading state
+ * - Sign in/out methods
+ *
+ * @returns Authentication state and methods
+ */
 export function useAuth() {
-  const { data, isLoading, error } = useQuery({
-    queryKey: authKeys.me,
-    queryFn: async () => {
-      const token = localStorage.getItem('access_token');
-      if (!token) {
-        throw new Error('No token');
-      }
-      return apiClient<User>(AUTH_ENDPOINTS.ME);
-    },
-    retry: false,
-    staleTime: 5 * 60 * 1000, // 5 minutes
-  });
+  const { data: session, status } = useSession();
+  const router = useRouter();
+
+  /**
+   * Sign in with email and password
+   *
+   * @param email - User's email address
+   * @param password - User's password
+   * @returns Result indicating success or failure
+   */
+  const signIn = async (
+    email: string,
+    password: string
+  ): Promise<SignInResult> => {
+    const result = await nextAuthSignIn('credentials', {
+      email,
+      password,
+      redirect: false,
+    });
+
+    if (result?.error) {
+      return { ok: false, error: result.error };
+    }
+
+    if (result?.ok) {
+      router.push('/dashboard');
+      return { ok: true };
+    }
+
+    return { ok: false, error: 'Unknown error occurred' };
+  };
+
+  /**
+   * Sign in with Google OAuth
+   * Redirects to Google login page
+   */
+  const signInWithGoogle = async (): Promise<void> => {
+    await nextAuthSignIn('google', {
+      callbackUrl: '/dashboard',
+    });
+  };
+
+  /**
+   * Sign out the current user
+   * Clears session cookie and redirects to login
+   */
+  const signOut = async (): Promise<void> => {
+    await nextAuthSignOut({
+      redirect: false,
+    });
+    router.push('/auth/signin');
+  };
 
   return {
-    user: data,
-    isAuthenticated: !!data,
-    isLoading,
-    error,
+    user: session?.user as AuthUser | undefined,
+    isAuthenticated: !!session?.user,
+    isLoading: status === 'loading',
+    signIn,
+    signInWithGoogle,
+    signOut,
   };
 }
 
-// Register mutation
+/**
+ * Register mutation hook
+ *
+ * Creates a new user account and automatically signs them in.
+ */
 export function useRegister() {
   const router = useRouter();
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: async (data: RegisterRequest) => {
-      // Step 1: Register the user
+      // Step 1: Register the user via API
       const user = await apiClient<User>(AUTH_ENDPOINTS.REGISTER, {
         method: 'POST',
         body: JSON.stringify(data),
       });
 
-      // Step 2: Automatically login to get token
-      const formData = new URLSearchParams();
-      formData.append('username', data.email);
-      formData.append('password', data.password);
-
-      const authResponse = await apiClient<AuthResponse>(AUTH_ENDPOINTS.LOGIN, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded',
-        },
-        body: formData.toString(),
+      // Step 2: Sign in via NextAuth to create session cookie
+      const result = await nextAuthSignIn('credentials', {
+        email: data.email,
+        password: data.password,
+        redirect: false,
       });
 
-      // Store token
-      localStorage.setItem('access_token', authResponse.access_token);
+      if (result?.error) {
+        throw new Error('Registration succeeded but login failed');
+      }
 
-      // Return combined response with user and token
-      return { ...authResponse, user };
+      return user;
     },
-    onSuccess: (response) => {
-      // Set user in cache
-      queryClient.setQueryData(authKeys.me, response.user);
-      // Invalidate user-specific queries to refetch with new auth context
+    onSuccess: () => {
+      // Clear any cached queries
       queryClient.invalidateQueries({ queryKey: ['user', 'preferences'] });
       queryClient.invalidateQueries({ queryKey: ['user', 'profile'] });
       // Redirect to dashboard
@@ -85,37 +166,32 @@ export function useRegister() {
   });
 }
 
-// Login mutation
+/**
+ * Login mutation hook
+ *
+ * Signs in a user with email and password using NextAuth.
+ */
 export function useLogin() {
   const router = useRouter();
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (data: LoginRequest) => {
-      // FastAPI-Users expects form data, not JSON
-      const formData = new URLSearchParams();
-      formData.append('username', data.email);
-      formData.append('password', data.password);
-
-      const authResponse = await apiClient<AuthResponse>(AUTH_ENDPOINTS.LOGIN, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded',
-        },
-        body: formData.toString(),
+    mutationFn: async (data: { email: string; password: string }) => {
+      const result = await nextAuthSignIn('credentials', {
+        email: data.email,
+        password: data.password,
+        redirect: false,
       });
 
-      // Store token
-      localStorage.setItem('access_token', authResponse.access_token);
+      if (result?.error) {
+        throw new Error(result.error === 'CredentialsSignin'
+          ? 'Invalid email or password'
+          : result.error);
+      }
 
-      // Fetch user details
-      const user = await apiClient<User>(AUTH_ENDPOINTS.ME);
-
-      return { ...authResponse, user };
+      return result;
     },
-    onSuccess: (response) => {
-      queryClient.setQueryData(authKeys.me, response.user);
-      // Invalidate user-specific queries to refetch with new auth context
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['user', 'preferences'] });
       queryClient.invalidateQueries({ queryKey: ['user', 'profile'] });
       router.push('/dashboard');
@@ -123,27 +199,41 @@ export function useLogin() {
   });
 }
 
-// Logout mutation
+/**
+ * Logout mutation hook
+ *
+ * Signs out the current user and clears all cached data.
+ */
 export function useLogout() {
   const router = useRouter();
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: async () => {
+      // Call backend logout endpoint to invalidate server session
       await apiClient(AUTH_ENDPOINTS.LOGOUT, {
         method: 'POST',
+      }).catch(() => {
+        // Ignore errors from logout endpoint
       });
-      // Clear token
-      localStorage.removeItem('access_token');
+
+      // Sign out from NextAuth (clears session cookie)
+      await nextAuthSignOut({
+        redirect: false,
+      });
     },
     onSuccess: () => {
       queryClient.clear();
-      router.push('/login');
+      router.push('/auth/signin');
     },
   });
 }
 
-// Reset password mutation
+/**
+ * Reset password mutation hook
+ *
+ * Initiates password reset flow.
+ */
 export function useResetPassword() {
   return useMutation({
     mutationFn: (data: ResetPasswordRequest) =>
@@ -154,7 +244,11 @@ export function useResetPassword() {
   });
 }
 
-// Update user mutation
+/**
+ * Update user mutation hook
+ *
+ * Updates the current user's profile.
+ */
 export function useUpdateUser() {
   const queryClient = useQueryClient();
 
@@ -166,13 +260,15 @@ export function useUpdateUser() {
       });
     },
     onSuccess: (updatedUser) => {
-      // Update the user in cache
-      queryClient.setQueryData(authKeys.me, updatedUser);
+      // Note: Session will be refreshed on next useSession call
+      queryClient.invalidateQueries({ queryKey: ['auth', 'me'] });
     },
   });
 }
 
-// Resend verification email mutation
+/**
+ * Resend verification email mutation hook
+ */
 export function useResendVerificationEmail() {
   return useMutation({
     mutationFn: async () => {

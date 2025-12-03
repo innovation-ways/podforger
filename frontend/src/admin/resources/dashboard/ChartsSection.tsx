@@ -41,20 +41,19 @@ const ChartsSection: React.FC = () => {
     fetchChartData();
   }, []);
 
+  // F070: Authentication is handled via httpOnly session cookies
   const fetchChartData = async () => {
     try {
       setLoading(true);
-      const token = localStorage.getItem('token');
       const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
-      const headers = {
-        'Authorization': `Bearer ${token}`,
-        'Content-Type': 'application/json',
+      const fetchOptions = {
+        credentials: 'include' as RequestCredentials, // Send httpOnly session cookie
       };
 
       const [trendsRes, breakdownRes, growthRes] = await Promise.all([
-        fetch(`${apiUrl}/admin/dashboard/charts/episode-trends?days=30`, { headers }),
-        fetch(`${apiUrl}/admin/dashboard/charts/task-breakdown`, { headers }),
-        fetch(`${apiUrl}/admin/dashboard/charts/user-growth?days=30`, { headers }),
+        fetch(`${apiUrl}/admin/dashboard/charts/episode-trends?days=30`, fetchOptions),
+        fetch(`${apiUrl}/admin/dashboard/charts/task-breakdown`, fetchOptions),
+        fetch(`${apiUrl}/admin/dashboard/charts/user-growth?days=30`, fetchOptions),
       ]);
 
       if (!trendsRes.ok || !breakdownRes.ok || !growthRes.ok) {

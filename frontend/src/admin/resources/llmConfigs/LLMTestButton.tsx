@@ -2,6 +2,9 @@ import { Button } from '@mui/material';
 import { useRecordContext, useNotify } from 'react-admin';
 import { useState } from 'react';
 
+/**
+ * F070: Authentication is handled via httpOnly session cookies
+ */
 export const LLMTestButton = () => {
   const record = useRecordContext();
   const notify = useNotify();
@@ -14,9 +17,7 @@ export const LLMTestButton = () => {
     try {
       const response = await fetch(`/api/v1/admin/llm-configs/${record.id}/test`, {
         method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`,
-        },
+        credentials: 'include', // Send httpOnly session cookie
       });
 
       if (!response.ok) {

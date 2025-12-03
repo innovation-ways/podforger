@@ -1,6 +1,8 @@
 /**
  * React-Admin Data Provider
- * Maps React-Admin operations to PodForger API endpoints with JWT authentication
+ *
+ * F070: NextAuth.js Migration
+ * Uses NextAuth session with FastAPI access token for authentication.
  */
 
 import { DataProvider, fetchUtils } from 'react-admin';
@@ -14,16 +16,46 @@ interface HttpClientOptions {
   body?: string;
 }
 
-// Custom httpClient to add JWT token to requests
-const httpClient = (url: string, options: HttpClientOptions = {}) => {
+/**
+ * Helper function to get NextAuth session via API endpoint
+ * Note: We fetch directly from /api/auth/session instead of using getSession()
+ * because the Admin app is not wrapped with SessionProvider
+ */
+async function getNextAuthSession(): Promise<{ accessToken?: string } | null> {
+  try {
+    const response = await fetch('/api/auth/session');
+    if (response.ok) {
+      const session = await response.json();
+      // Check if session has user data (empty session returns {})
+      if (session && session.user) {
+        return session;
+      }
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Custom httpClient that uses Bearer token from NextAuth session
+ * Gets access token from session.accessToken (F070)
+ */
+const httpClient = async (url: string, options: HttpClientOptions = {}) => {
   if (!options.headers) {
     options.headers = new Headers({ Accept: 'application/json' });
   }
-  const token = localStorage.getItem('token');
-  if (token) {
-    options.headers.set('Authorization', `Bearer ${token}`);
+
+  // Get access token from NextAuth session via API endpoint
+  const session = await getNextAuthSession();
+  if (session?.accessToken) {
+    options.headers.set('Authorization', `Bearer ${session.accessToken}`);
   }
-  return fetchUtils.fetchJson(url, options);
+
+  return fetchUtils.fetchJson(url, {
+    ...options,
+    credentials: 'include',
+  });
 };
 
 // Wrapper for error handling

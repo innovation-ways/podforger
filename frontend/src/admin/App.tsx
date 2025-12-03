@@ -58,24 +58,31 @@ export const AdminApp = () => {
 
   // Fetch user preferences from database and apply theme ONLY on initial load
   // User's manual theme changes during the session should persist (not revert to profile)
+  // F070: Authentication via NextAuth session with Bearer token
   useEffect(() => {
     const loadUserPreferences = async () => {
       // Skip if already loaded - ensures we only apply profile theme once on login
       if (preferencesLoaded) return;
 
       try {
-        const token = localStorage.getItem('token');
-        if (!token) {
+        // Get access token from NextAuth session
+        const sessionResponse = await fetch('/api/auth/session');
+        const session = await sessionResponse.json();
+
+        if (!session?.accessToken) {
+          // No session, skip preferences load
           setPreferencesLoaded(true);
           return;
         }
 
         const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
+        // Use Bearer token for FastAPI authentication (F070)
         const response = await fetch(`${apiUrl}/users/me/preferences`, {
           headers: {
-            'Authorization': `Bearer ${token}`,
             'Content-Type': 'application/json',
+            'Authorization': `Bearer ${session.accessToken}`,
           },
+          credentials: 'include',
         });
 
         if (response.ok) {

@@ -15,7 +15,7 @@ export default function ResetPasswordPage() {
 
       <div className="text-center text-sm">
         Remember your password?{' '}
-        <Link href="/login" className="text-primary hover:underline">
+        <Link href="/auth/signin" className="text-primary hover:underline">
           Log in
         </Link>
       </div>

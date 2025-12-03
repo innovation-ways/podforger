@@ -130,24 +130,15 @@ export function WaveformAudioPlayer({
   };
 
   // Handle download - fetch audio via authenticated API endpoint
+  // F070: Authentication is handled via httpOnly session cookies
   const handleDownload = async () => {
     if (!downloadUrl) return;
 
     try {
-      // Get JWT token from localStorage (same as apiClient)
-      const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
-
-      // Build headers with Authorization if token exists
-      const headers: Record<string, string> = {};
-      if (token) {
-        headers['Authorization'] = `Bearer ${token}`;
-      }
-
-      // Fetch as blob with auth header for authenticated API endpoint
+      // Fetch as blob with httpOnly session cookie for authenticated API endpoint (F070)
       const response = await fetch(downloadUrl, {
         mode: 'cors',
-        credentials: 'include',
-        headers,
+        credentials: 'include', // Send httpOnly session cookie
       });
       if (!response.ok) {
         throw new Error(`Download failed: ${response.status}`);

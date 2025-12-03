@@ -48,6 +48,9 @@ class User(SQLAlchemyBaseUserTable[int], Base):
     last_name = Column(String(100), nullable=True)
     role = Column(String(20), nullable=False, server_default="user")
 
+    # OAuth Integration (F070)
+    google_id = Column(String(255), nullable=True, unique=True, index=True)
+
     # User Details
     timezone = Column(String(50), nullable=False, server_default="UTC")
     country = Column(CHAR(2), nullable=True)  # ISO 3166-1 alpha-2 codes

@@ -96,6 +96,7 @@ export function Sidebar({ className }: SidebarProps) {
   };
 
   // Fetch avatar as blob with authentication (required because avatar endpoint needs auth)
+  // F070: Authentication is handled via httpOnly session cookies
   useEffect(() => {
     let isMounted = true;
     let blobUrl: string | null = null;
@@ -110,19 +111,12 @@ export function Sidebar({ className }: SidebarProps) {
       }
 
       try {
-        const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
-        if (!token) {
-          return;
-        }
-
         const backendUrl = process.env.NEXT_PUBLIC_AUTH_URL || 'http://localhost:8000';
         const url = `${backendUrl}${avatarInfo.avatar_url}?t=${avatarInfo.avatar_updated_date || ''}`;
 
+        // Authentication is handled via httpOnly session cookie (F070)
         const response = await fetch(url, {
-          headers: {
-            'Authorization': `Bearer ${token}`
-          },
-          credentials: 'include'
+          credentials: 'include', // Send httpOnly session cookie
         });
 
         if (!response.ok) {
