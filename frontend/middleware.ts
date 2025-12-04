@@ -45,6 +45,7 @@ function isPublicPath(pathname: string): boolean {
     '/api/auth/', // NextAuth API routes - MUST be public
     '/api/auth', // Also match /api/auth without trailing slash
     '/api/test-auth', // Test auth endpoint (temporary debug)
+    '/api/podcasts/', // Podcast cover image proxy - handles own auth
     '/library', // Public podcast library
     '/_next/', // Next.js internals
     '/favicon', // Favicon

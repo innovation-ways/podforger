@@ -11,6 +11,7 @@ import { Podcast } from '@/lib/types/wizard';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Pencil, Archive, Trash2, RotateCcw, Settings, Calendar } from 'lucide-react';
+import { getCoverImageUrl } from '@/lib/utils/cover-image';
 
 interface PodcastDetailHeaderProps {
   podcast: Podcast;
@@ -35,13 +36,13 @@ export function PodcastDetailHeader({
       <div className="flex flex-col md:flex-row gap-6">
         {/* Cover Image */}
         <div className="flex-shrink-0">
-          {podcast.coverImageUrl ? (
-            <Image
-              src={podcast.coverImageUrl}
+          {getCoverImageUrl(podcast.coverImageUrl) ? (
+            <img
+              src={getCoverImageUrl(podcast.coverImageUrl)!}
               alt={podcast.title}
               width={200}
               height={200}
-              className="rounded-lg object-cover"
+              className="rounded-lg object-cover w-[200px] h-[200px]"
               data-testid="podcast-cover-image"
             />
           ) : (

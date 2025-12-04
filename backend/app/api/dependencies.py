@@ -12,7 +12,6 @@ from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth import current_active_user
 from app.core.database import get_db
 from app.models.user import User
 from app.services.tier_service import TierService
@@ -113,23 +112,116 @@ async def get_optional_current_user_nextauth(
 
 
 # =============================================================================
-# Legacy FastAPI-Users Authentication (backward compatibility)
+# Hybrid Authentication (NextAuth + Legacy FastAPI-Users)
 # =============================================================================
 
-async def get_current_user(user: User = Depends(current_active_user)) -> User:
+async def get_current_user(
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+) -> User:
     """
-    Dependency to get current authenticated user.
+    Hybrid authentication dependency supporting both NextAuth cookies and Bearer tokens.
+
+    This dependency first attempts NextAuth.js cookie-based authentication (F070),
+    then falls back to legacy FastAPI-Users Bearer token authentication for
+    backward compatibility with API clients.
 
     Args:
-        user: Current active user from fastapi-users
+        request: FastAPI request object (to access cookies and headers)
+        db: Database session
 
     Returns:
         User object
 
     Raises:
-        HTTPException: If user is not authenticated
+        HTTPException: 401 if not authenticated via any method
     """
-    return user
+    from app.core.nextauth import get_session_cookie, validate_session_cookie
+
+    # First, try NextAuth cookie authentication (F070)
+    cookie = get_session_cookie(request)
+    if cookie:
+        try:
+            payload = validate_session_cookie(cookie)
+            user_id = payload.get("sub")
+            if user_id:
+                result = await db.execute(
+                    select(User).where(User.id == int(user_id))
+                )
+                user = result.scalar_one_or_none()
+                if user and user.is_active:
+                    return user
+        except Exception:
+            # Cookie validation failed, try Bearer token next
+            pass
+
+    # Fall back to FastAPI-Users Bearer token authentication
+    import structlog
+    logger = structlog.get_logger()
+
+    try:
+        import jwt
+        from app.core.config import settings
+
+        # Extract Bearer token from Authorization header
+        auth_header = request.headers.get("Authorization", "")
+        logger.info("Bearer auth check", has_bearer=auth_header.startswith("Bearer "), auth_len=len(auth_header))
+
+        if auth_header.startswith("Bearer "):
+            token = auth_header[7:]
+            logger.info("Decoding Bearer token", token_len=len(token))
+
+            # Decode the JWT token using FastAPI-Users secret
+            # FastAPI-Users tokens have audience claim, so we need to specify it
+            payload = jwt.decode(
+                token,
+                settings.SECRET_KEY,
+                algorithms=[settings.JWT_ALGORITHM],
+                audience=["fastapi-users:auth"],
+                options={"verify_exp": True}
+            )
+            logger.info("Token decoded successfully", payload_keys=list(payload.keys()))
+
+            # FastAPI-Users stores user ID as string in 'sub', parse audience for user_id
+            # For FastAPI-Users, the format is "fastapi-users:xxx" where xxx is the user ID
+            user_id_claim = payload.get("sub")
+            logger.info("User ID claim", user_id_claim=user_id_claim)
+
+            if user_id_claim:
+                # Handle both formats: direct ID or "fastapi-users:ID"
+                if ":" in str(user_id_claim):
+                    user_id = user_id_claim.split(":")[-1]
+                else:
+                    user_id = user_id_claim
+
+                logger.info("Looking up user", user_id=user_id)
+
+                result = await db.execute(
+                    select(User).where(User.id == int(user_id))
+                )
+                user = result.scalar_one_or_none()
+                logger.info("User lookup result", found=user is not None, active=user.is_active if user else None)
+
+                if user and user.is_active:
+                    logger.info("Bearer auth SUCCESS", user_id=user.user_id, email=user.email)
+                    return user
+    except Exception as e:
+        logger.warning("Bearer token auth failed", error=str(e), error_type=type(e).__name__)
+
+    # Neither authentication method succeeded
+    import structlog
+    logger = structlog.get_logger()
+    auth_header = request.headers.get("Authorization", "")[:50] if request.headers.get("Authorization") else "None"
+    logger.warning(
+        "Authentication failed",
+        has_cookie=bool(cookie) if 'cookie' in dir() else False,
+        has_bearer=bool(auth_header.startswith("Bearer ")) if auth_header != "None" else False,
+        auth_header_preview=auth_header
+    )
+    raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Not authenticated. Please provide a valid session cookie or Bearer token."
+    )
 
 
 async def get_optional_current_user(
@@ -139,6 +231,7 @@ async def get_optional_current_user(
     """
     Dependency to get current user if authenticated, None otherwise.
 
+    Uses hybrid authentication supporting both NextAuth cookies AND Bearer tokens.
     Useful for endpoints that can work with or without authentication,
     like cover images that should be accessible for img tags.
 
@@ -149,13 +242,19 @@ async def get_optional_current_user(
     Returns:
         User object if authenticated, None otherwise
     """
-    from app.auth import fastapi_users
+    import structlog
+    logger = structlog.get_logger()
 
     try:
-        # Try to get the user from the cookie or bearer token
-        user = await fastapi_users.current_user(optional=True)(request)
+        # Use the hybrid get_current_user which checks both NextAuth cookies and Bearer tokens
+        user = await get_current_user(request, db)
+        logger.info("get_optional_current_user: SUCCESS", user_id=user.user_id, email=user.email)
         return user
-    except Exception:
+    except HTTPException as e:
+        logger.warning("get_optional_current_user: HTTPException", detail=str(e.detail))
+        return None
+    except Exception as e:
+        logger.warning("get_optional_current_user: Exception", error=str(e))
         return None
 
 

@@ -32,6 +32,7 @@ import { useUserProfile } from '@/lib/hooks/useUserProfile';
 import { podcastSchedules } from '@/lib/api/schedules';
 import type { Podcast } from '@/lib/types/wizard';
 import defaultPodcastLogo from '@/assets/default_podcast_logo.png';
+import { getCoverImageUrl } from '@/lib/utils/cover-image';
 
 interface CreateScheduleDialogProps {
   trigger?: React.ReactNode;
@@ -47,25 +48,6 @@ function getBrowserTimezone(): string {
   } catch {
     return 'UTC';
   }
-}
-
-/**
- * Get the full URL for a podcast cover image.
- * Converts relative API paths to absolute URLs pointing to the backend.
- */
-function getCoverImageUrl(coverImageUrl: string | undefined | null): string | null {
-  if (!coverImageUrl) {
-    return null;
-  }
-
-  // If it's already an absolute URL, return as-is
-  if (coverImageUrl.startsWith('http://') || coverImageUrl.startsWith('https://')) {
-    return coverImageUrl;
-  }
-
-  // For relative API paths, prepend the backend base URL
-  const backendBaseUrl = process.env.NEXT_PUBLIC_AUTH_URL || 'http://localhost:8000';
-  return `${backendBaseUrl}${coverImageUrl}`;
 }
 
 /**

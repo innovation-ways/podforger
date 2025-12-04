@@ -25,6 +25,7 @@ import {
   Globe,
   Clock,
 } from 'lucide-react';
+import { getCoverImageUrl } from '@/lib/utils/cover-image';
 
 // Default podcast cover image
 const DEFAULT_PODCAST_COVER = '/assets/default_podcast_logo.png';
@@ -70,9 +71,10 @@ export function PodcastDetailHero({
   const [imageError, setImageError] = useState(false);
 
   // Determine the cover image URL with fallback
-  const coverImageUrl = imageError || !podcast.coverImageUrl
+  const resolvedCoverUrl = getCoverImageUrl(podcast.coverImageUrl);
+  const coverImageUrl = imageError || !resolvedCoverUrl
     ? DEFAULT_PODCAST_COVER
-    : podcast.coverImageUrl;
+    : resolvedCoverUrl;
 
   // Check if podcast is active (for the new toggle)
   const isPodcastActive = podcast.isActive ?? true;

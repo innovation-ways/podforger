@@ -21,25 +21,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { AlertCircle } from 'lucide-react';
 import { usePodcasts } from '@/lib/hooks/usePodcasts';
 import { cn } from '@/lib/utils';
-
-/**
- * Get the full URL for a podcast cover image.
- * Converts relative API paths to absolute URLs pointing to the backend.
- */
-function getCoverImageUrl(coverImageUrl: string | undefined | null): string {
-  if (!coverImageUrl) {
-    return '/placeholder-podcast.png';
-  }
-
-  // If it's already an absolute URL, return as-is
-  if (coverImageUrl.startsWith('http://') || coverImageUrl.startsWith('https://')) {
-    return coverImageUrl;
-  }
-
-  // For relative API paths, prepend the backend base URL
-  const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL?.replace('/api/v1', '') || 'http://localhost:8000';
-  return `${apiBaseUrl}${coverImageUrl}`;
-}
+import { getCoverImageUrlWithFallback } from '@/lib/utils/cover-image';
 
 type FilterValue = 'all' | 'active' | 'archived';
 
@@ -200,7 +182,7 @@ export function PodcastListSidebar({
               {/* Thumbnail */}
               <div className="relative w-12 h-12 flex-shrink-0">
                 <Image
-                  src={getCoverImageUrl(podcast.coverImageUrl)}
+                  src={getCoverImageUrlWithFallback(podcast.coverImageUrl)}
                   alt={podcast.title}
                   fill
                   className="rounded-md object-cover"

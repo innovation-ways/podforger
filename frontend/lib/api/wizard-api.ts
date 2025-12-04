@@ -106,11 +106,10 @@ export const podcastsApi = {
   },
 
   /**
-   * Get cover image URL
+   * Get cover image URL using Next.js proxy route for authentication
    */
   getCoverImageUrl: (podcastId: number): string => {
-    const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
-    return `${baseUrl}/podcasts/${podcastId}/cover`;
+    return `/api/podcasts/${podcastId}/cover`;
   },
 };
 

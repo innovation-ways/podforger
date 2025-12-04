@@ -106,10 +106,10 @@ export function PodcastEditForm({ podcast, onSave, onCancel }: PodcastEditFormPr
   const { data: contentAreas, isLoading: isLoadingAreas } = useContentAreas();
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'success' | 'error'>('idle');
 
-  // Build the cover image URL from the F058 API endpoint if the podcast has a cover
-  const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+  // Build the cover image URL using the Next.js proxy route for authentication
+  // The proxy route forwards the session cookie to the backend
   const existingCoverUrl = podcast.coverImageUrl
-    ? `${API_BASE_URL}/api/v1/podcasts/${podcast.podcastId}/cover`
+    ? `/api/podcasts/${podcast.podcastId}/cover`
     : null;
 
   const form = useForm<PodcastEditFormData>({

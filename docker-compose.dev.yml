@@ -136,7 +136,8 @@ services:
 
       # CORS - Allow both localhost (browser) and container name (SSR)
       # Include 127.0.0.1 as browsers may use it instead of localhost
-      CORS_ORIGINS: "http://localhost:3000,http://127.0.0.1:3000,http://frontend:3000,http://localhost:8000,http://127.0.0.1:8000"
+      # Include 3002 for cases where port 3000 is busy
+      CORS_ORIGINS: "http://localhost:3000,http://localhost:3002,http://127.0.0.1:3000,http://127.0.0.1:3002,http://frontend:3000,http://localhost:8000,http://127.0.0.1:8000"
 
       # JWT
       SECRET_KEY: ${SECRET_KEY:-dev-secret-key-change-in-production}

@@ -86,14 +86,18 @@ async def get_podcast_cover(
     """
     Stream podcast cover image.
 
-    This endpoint uses optional authentication to allow img tags to load images
-    without requiring authentication headers. For private podcasts, only owners
+    This endpoint uses NextAuth authentication. For private podcasts, only owners
     can view the cover. For public podcasts, anyone can view the cover.
     If no custom cover exists, returns the default PodForger logo.
+
+    Note: Frontend should proxy this through Next.js API routes to ensure
+    cookies are sent correctly for cross-origin requests.
     """
     from app.api.dependencies import get_optional_current_user
 
     # Get optional user (may be None for unauthenticated requests)
+    # Uses hybrid authentication supporting both NextAuth cookies AND Bearer tokens
+    # This is needed because the frontend proxy sends Bearer token (not cookies)
     current_user = await get_optional_current_user(request, db)
 
     result = await db.execute(
@@ -512,7 +516,9 @@ async def build_podcast_response(db: AsyncSession, podcast: Podcast) -> PodcastR
     host_caster_id = podcast.eligible_host_casters[0] if podcast.eligible_host_casters else None
     guest_caster_ids = podcast.eligible_guest_casters or []
 
-    cover_image_url = f"/api/v1/podcasts/{podcast.podcast_id}/cover"
+    # Add cache-busting parameter using updated_at timestamp
+    cache_buster = int(podcast.updated_at.timestamp()) if podcast.updated_at else ""
+    cover_image_url = f"/api/v1/podcasts/{podcast.podcast_id}/cover?v={cache_buster}"
 
     # Get content area IDs - use eager loaded relationship if available to prevent N+1
     from sqlalchemy.orm import object_session

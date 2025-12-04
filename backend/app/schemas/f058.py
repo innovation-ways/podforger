@@ -168,6 +168,11 @@ class EnhancedPodcastDetailResponse(BaseModel):
         serialization_alias="contentAreas"
     )
     stats: PodcastStatsResponse
+    cover_image_url: Optional[str] = Field(
+        None,
+        serialization_alias="coverImageUrl",
+        description="Cover image URL (API endpoint)"
+    )
 
     model_config = ConfigDict(
         from_attributes=True,

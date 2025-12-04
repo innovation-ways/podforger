@@ -145,11 +145,11 @@ export function CoverImageUpload({ podcastId, currentImageUrl, onUploadComplete 
     }
   };
 
-  // Build the cover image URL from the F058 API endpoint
-  const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+  // Build the cover image URL using the Next.js proxy route for authentication
+  // The proxy route forwards the session cookie to the backend
   // Add timestamp to bust cache when successfully uploaded
   const cacheBuster = uploadedSuccessfully ? `?t=${Date.now()}` : '';
-  const coverImageUrl = `${API_BASE_URL}/api/v1/podcasts/${podcastId}/cover${cacheBuster}`;
+  const coverImageUrl = `/api/podcasts/${podcastId}/cover${cacheBuster}`;
 
   // Determine what image to display:
   // 1. If we just uploaded successfully, use the API endpoint with cache busting

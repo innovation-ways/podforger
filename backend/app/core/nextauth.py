@@ -74,12 +74,27 @@ def get_session_cookie(request: Request) -> str | None:
     """
     Extract NextAuth.js session cookie from request.
 
+    NextAuth.js uses different cookie names based on environment:
+    - Development (HTTP): 'next-auth.session-token'
+    - Production (HTTPS): '__Secure-next-auth.session-token'
+
     Args:
         request: FastAPI request object
 
     Returns:
         Session cookie value or None if not present
     """
+    # Try production cookie name first (HTTPS)
+    cookie = request.cookies.get("__Secure-next-auth.session-token")
+    if cookie:
+        return cookie
+
+    # Fall back to development cookie name (HTTP)
+    cookie = request.cookies.get("next-auth.session-token")
+    if cookie:
+        return cookie
+
+    # Legacy: Try old custom cookie name for backward compatibility
     return request.cookies.get("podforger-session")
 
 

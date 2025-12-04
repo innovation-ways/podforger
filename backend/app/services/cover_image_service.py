@@ -249,6 +249,16 @@ def crop_and_resize(
     # Save to bytes
     buffer = io.BytesIO()
     img_format = img.format or 'JPEG'
+
+    # Convert RGBA to RGB if saving as JPEG (JPEG doesn't support alpha channel)
+    if img_format == 'JPEG' and img.mode == 'RGBA':
+        # Create white background and paste the image onto it
+        background = Image.new('RGB', img.size, (255, 255, 255))
+        background.paste(img, mask=img.split()[3])  # Use alpha channel as mask
+        img = background
+    elif img_format == 'JPEG' and img.mode != 'RGB':
+        img = img.convert('RGB')
+
     if img_format == 'JPEG':
         img.save(buffer, format=img_format, quality=85, optimize=True)
     else:

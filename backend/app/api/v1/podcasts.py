@@ -122,9 +122,12 @@ async def get_podcast_with_access_check(
     )
 
     # Generate cover image URL if podcast has cover image data
+    # Include updated_at timestamp as cache-busting parameter
     cover_image_url = None
     if podcast.cover_image is not None:
-        cover_image_url = f"/api/v1/podcasts/{podcast.podcast_id}/cover"
+        # Use updated_at timestamp for cache busting (Unix timestamp)
+        cache_buster = int(podcast.updated_at.timestamp()) if podcast.updated_at else ""
+        cover_image_url = f"/api/v1/podcasts/{podcast.podcast_id}/cover?v={cache_buster}"
 
     podcast_dict = {
         "podcast_id": podcast.podcast_id,
@@ -262,7 +265,7 @@ async def list_podcasts(
         user_id=user_id, page=page, page_size=page_size, is_active=is_active
     )
 
-    # Convert items to PodcastResponse with episode stats
+    # Convert items to PodcastResponse with episode stats and cover image URL
     from app.schemas.podcast import EpisodeStats
 
     podcast_responses = []
@@ -272,9 +275,18 @@ async def list_podcasts(
         if hasattr(item, 'episode_stats'):
             logger.debug(f"Episode stats: {item.episode_stats}")
 
+        # Generate cover image URL if podcast has cover image data
+        # Include updated_at timestamp as cache-busting parameter
+        cover_image_url = None
+        if item.cover_image is not None:
+            # Use updated_at timestamp for cache busting (Unix timestamp)
+            cache_buster = int(item.updated_at.timestamp()) if item.updated_at else ""
+            cover_image_url = f"/api/v1/podcasts/{item.podcast_id}/cover?v={cache_buster}"
+
         podcast_dict = {
             **{k: v for k, v in item.__dict__.items() if not k.startswith('_')},
-            'episode_stats': EpisodeStats(**item.episode_stats) if hasattr(item, 'episode_stats') else None
+            'episode_stats': EpisodeStats(**item.episode_stats) if hasattr(item, 'episode_stats') else None,
+            'cover_image_url': cover_image_url,
         }
         podcast_responses.append(PodcastResponse.model_validate(podcast_dict))
 

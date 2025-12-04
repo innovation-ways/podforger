@@ -168,6 +168,26 @@ export function useDeletePodcast() {
     },
   });
 }
+
+/**
+ * Helper function to get NextAuth session and access token
+ * Duplicated from apiClient since we need it for FormData uploads
+ */
+async function getNextAuthSession(): Promise<{ accessToken?: string } | null> {
+  try {
+    const response = await fetch('/api/auth/session');
+    if (response.ok) {
+      const session = await response.json();
+      if (session && session.user) {
+        return session;
+      }
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Upload podcast cover image (generic endpoint - returns URL)
  * @deprecated Use useUploadPodcastCover instead for direct database storage
@@ -179,13 +199,20 @@ export function useUploadCoverImage() {
       formData.append('file', file);
 
       // Note: apiClient doesn't work with FormData, so we use fetch directly
-      // Authentication is handled via httpOnly session cookie (F070)
       const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
+
+      // Get the access token from NextAuth session for FastAPI authentication
+      const headers: Record<string, string> = {};
+      const session = await getNextAuthSession();
+      if (session?.accessToken) {
+        headers['Authorization'] = `Bearer ${session.accessToken}`;
+      }
 
       const response = await fetch(`${API_BASE_URL}${PODCAST_ENDPOINTS.UPLOAD_COVER}`, {
         method: 'POST',
+        headers,
         body: formData,
-        credentials: 'include', // Send httpOnly session cookie
+        credentials: 'include',
       });
 
       if (!response.ok) {
@@ -214,13 +241,21 @@ export function useUploadPodcastCover(podcastId: number) {
       formData.append('file', file);
 
       // Use the F058 endpoint that saves directly to database
-      // Authentication is handled via httpOnly session cookie (F070)
       const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
+
+      // Get the access token from NextAuth session for FastAPI authentication
+      // This is needed because apiClient doesn't support FormData uploads
+      const headers: Record<string, string> = {};
+      const session = await getNextAuthSession();
+      if (session?.accessToken) {
+        headers['Authorization'] = `Bearer ${session.accessToken}`;
+      }
 
       const response = await fetch(`${API_BASE_URL}/podcasts/${podcastId}/cover`, {
         method: 'POST',
+        headers,
         body: formData,
-        credentials: 'include', // Send httpOnly session cookie
+        credentials: 'include',
       });
 
       if (!response.ok) {

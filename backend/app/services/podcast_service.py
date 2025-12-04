@@ -738,9 +738,11 @@ class PodcastService:
             # Just resize to 1200x1200
             processed_bytes = crop_and_resize(image_bytes, target_size=(1200, 1200))
 
-        # Store in database
+        # Store in database and update timestamp for cache busting
+        from datetime import datetime, timezone
         podcast.cover_image = processed_bytes
         podcast.cover_image_content_type = content_type
+        podcast.updated_at = datetime.now(timezone.utc)
 
         await self.session.commit()
 

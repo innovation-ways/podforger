@@ -64,6 +64,15 @@ async def get_enhanced_podcast_detail(
 
         # Map to response schema
         podcast = detail["podcast"]
+
+        # Generate cover image URL if podcast has cover image data
+        # Include updated_at timestamp as cache-busting parameter
+        cover_image_url = None
+        if podcast.cover_image is not None:
+            # Use updated_at timestamp for cache busting (Unix timestamp)
+            cache_buster = int(podcast.updated_at.timestamp()) if podcast.updated_at else ""
+            cover_image_url = f"/api/v1/podcasts/{podcast.podcast_id}/cover?v={cache_buster}"
+
         return EnhancedPodcastDetailResponse(
             podcast_id=podcast.podcast_id,
             title=podcast.title,
@@ -79,7 +88,8 @@ async def get_enhanced_podcast_detail(
                 {"area_id": ca.area_id, "area_name": ca.area_name, "area_description": ca.area_description}
                 for ca in detail["content_areas"]
             ],
-            stats=detail["stats"]
+            stats=detail["stats"],
+            cover_image_url=cover_image_url
         )
     except ValueError as e:
         logger.warning("podcast_not_found", podcast_id=podcast_id, error=str(e))

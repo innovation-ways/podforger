@@ -16,22 +16,7 @@ import { podcastSchedules } from "@/lib/api/schedules";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { NoScheduledEpisodeEmptyState } from "./NoScheduledEpisodeEmptyState";
-
-/**
- * Get the full URL for a podcast cover image.
- */
-function getCoverImageUrl(coverImageUrl: string | undefined | null): string | null {
-  if (!coverImageUrl) {
-    return null;
-  }
-
-  if (coverImageUrl.startsWith("http://") || coverImageUrl.startsWith("https://")) {
-    return coverImageUrl;
-  }
-
-  const backendBaseUrl = process.env.NEXT_PUBLIC_AUTH_URL || "http://localhost:8000";
-  return `${backendBaseUrl}${coverImageUrl}`;
-}
+import { getCoverImageUrl } from "@/lib/utils/cover-image";
 
 /**
  * Display next scheduled podcast episode

@@ -11,25 +11,7 @@ import { Mic, Edit, Save, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import type { Podcast } from '@/lib/types/wizard';
-
-/**
- * Get the full URL for a podcast cover image.
- * Converts relative API paths to absolute URLs pointing to the backend.
- */
-function getCoverImageUrl(coverImageUrl: string | undefined | null): string | null {
-  if (!coverImageUrl) {
-    return null;
-  }
-
-  // If it's already an absolute URL, return as-is
-  if (coverImageUrl.startsWith('http://') || coverImageUrl.startsWith('https://')) {
-    return coverImageUrl;
-  }
-
-  // For relative API paths, prepend the backend base URL
-  const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL?.replace('/api/v1', '') || 'http://localhost:8000';
-  return `${apiBaseUrl}${coverImageUrl}`;
-}
+import { getCoverImageUrl } from '@/lib/utils/cover-image';
 
 interface PodcastHeaderProps {
   podcast: Podcast;

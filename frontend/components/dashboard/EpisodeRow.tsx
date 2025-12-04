@@ -10,26 +10,7 @@ import { EpisodeStatusBadge } from "@/components/shared/EpisodeStatusBadge";
 import { formatDuration } from "@/lib/utils/format";
 import defaultPodcastLogo from "@/assets/default_podcast_logo.png";
 import { cn } from "@/lib/utils";
-
-/**
- * Get the full URL for a podcast cover image.
- * Converts relative API paths to absolute URLs pointing to the backend.
- */
-function getCoverImageUrl(coverImageUrl: string | undefined | null): string | null {
-  if (!coverImageUrl) {
-    return null;
-  }
-
-  // If it's already an absolute URL, return as-is
-  if (coverImageUrl.startsWith('http://') || coverImageUrl.startsWith('https://')) {
-    return coverImageUrl;
-  }
-
-  // For relative API paths, prepend the backend base URL
-  // Use NEXT_PUBLIC_AUTH_URL (without /api/v1) or fallback to localhost:8000
-  const backendBaseUrl = process.env.NEXT_PUBLIC_AUTH_URL || 'http://localhost:8000';
-  return `${backendBaseUrl}${coverImageUrl}`;
-}
+import { getCoverImageUrl } from "@/lib/utils/cover-image";
 
 interface EpisodeRowProps {
   episode: {
