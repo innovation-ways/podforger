@@ -5,14 +5,15 @@ Global registry for task executors using decorator pattern.
 Allows tasks to be registered and retrieved by task_type.
 """
 
-from typing import Callable, Dict, Awaitable
+from collections.abc import Awaitable, Callable
+
 import structlog
 
 logger = structlog.get_logger(__name__)
 
 # Global task executor registry
 # Maps task_type -> async callable
-_TASK_REGISTRY: Dict[str, Callable[[dict], Awaitable[None]]] = {}
+_TASK_REGISTRY: dict[str, Callable[[dict], Awaitable[None]]] = {}
 
 
 def register_task(task_type: str) -> Callable:

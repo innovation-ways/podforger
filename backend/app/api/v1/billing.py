@@ -9,43 +9,39 @@ Provides REST API for:
 - Stripe Customer Portal
 """
 
-from typing import Optional
 import logging
 
+import stripe
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
-import stripe
 
-from app.core.database import get_db
-from app.core.config import settings
 from app.api.dependencies import get_current_user
+from app.core.database import get_db
 from app.models.user import User
-from app.models.billing import SubscriptionPlan
 from app.schemas.billing import (
-    SubscriptionPlanListResponse,
-    SubscriptionPlanResponse,
-    SubscriptionResponse,
-    SubscriptionCreateRequest,
-    SubscriptionCreateResponse,
-    SubscriptionCancelRequest,
-    SubscriptionCancelResponse,
-    SubscriptionReactivateResponse,
-    PaymentMethodListResponse,
-    PaymentMethodResponse,
-    PaymentMethodAddRequest,
-    PaymentMethodAddResponse,
-    PaymentMethodSetDefaultResponse,
     InvoiceListResponse,
     InvoiceResponse,
     MinutePurchaseRequest,
     MinutePurchaseResponse,
+    PaymentMethodAddRequest,
+    PaymentMethodAddResponse,
+    PaymentMethodListResponse,
+    PaymentMethodResponse,
+    PaymentMethodSetDefaultResponse,
     PortalSessionRequest,
     PortalSessionResponse,
-    UsageSummaryResponse,
+    SubscriptionCancelRequest,
+    SubscriptionCancelResponse,
+    SubscriptionCreateRequest,
+    SubscriptionCreateResponse,
+    SubscriptionPlanListResponse,
+    SubscriptionPlanResponse,
+    SubscriptionReactivateResponse,
+    SubscriptionResponse,
 )
+from app.services.billing_service import BillingService
 from app.services.stripe_service import StripeService
 from app.services.subscription_service import SubscriptionService
-from app.services.billing_service import BillingService
 
 logger = logging.getLogger(__name__)
 
@@ -482,7 +478,7 @@ async def set_default_payment_method(
 async def list_invoices(
     limit: int = Query(20, ge=1, le=100),
     offset: int = Query(0, ge=0),
-    status: Optional[str] = Query(None),
+    status: str | None = Query(None),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> InvoiceListResponse:

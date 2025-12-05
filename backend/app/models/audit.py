@@ -4,7 +4,7 @@ Audit and monitoring models.
 Represents audit logs, security incidents, and metrics.
 """
 
-from sqlalchemy import Column, Integer, String, Text, TIMESTAMP, ForeignKey, JSON, Float
+from sqlalchemy import JSON, TIMESTAMP, Column, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.sql import func
 
 from app.core.database import Base

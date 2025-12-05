@@ -7,10 +7,8 @@ FFmpeg-based audio processing for normalization, noise reduction, and compressio
 import subprocess
 import tempfile
 from pathlib import Path
-from typing import List, Optional
+
 import structlog
-import re
-import json
 
 from app.services.audio_storage_service import AudioStorageService
 from app.services.local_audio_storage_service import LocalAudioStorageService
@@ -32,7 +30,7 @@ class AudioProcessingService:
 
     def __init__(
         self,
-        storage_service: Optional[AudioStorageService | LocalAudioStorageService] = None,
+        storage_service: AudioStorageService | LocalAudioStorageService | None = None,
         target_lufs: float = -16.0,
         noise_floor_db: int = -25,
     ):
@@ -213,8 +211,8 @@ class AudioProcessingService:
 
     async def process_all_segments(
         self,
-        segment_s3_uris: List[str],
-    ) -> List[str]:
+        segment_s3_uris: list[str],
+    ) -> list[str]:
         """
         Process all segment audio files in batch
 

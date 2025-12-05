@@ -5,7 +5,6 @@ Handles streaming of segment audio files.
 """
 
 import os
-from typing import Tuple
 
 import structlog
 from sqlalchemy import select
@@ -34,7 +33,7 @@ class SegmentService:
         """
         self.session = session
 
-    async def get_segment_audio(self, segment_id: int) -> Tuple[bytes, str]:
+    async def get_segment_audio(self, segment_id: int) -> tuple[bytes, str]:
         """
         Get audio data for segment (F058).
 

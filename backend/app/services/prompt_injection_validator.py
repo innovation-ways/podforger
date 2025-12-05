@@ -5,8 +5,8 @@ Detects and prevents prompt injection attacks in article content.
 """
 
 import re
+
 import structlog
-from typing import List
 
 logger = structlog.get_logger(__name__)
 

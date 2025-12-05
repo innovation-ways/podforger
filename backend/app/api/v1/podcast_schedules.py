@@ -5,6 +5,8 @@ User-level podcast scheduling - users can create recurring episode generation
 schedules for their own podcasts only.
 """
 
+from datetime import UTC
+
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Path, status
 from sqlalchemy import select
@@ -561,10 +563,10 @@ async def trigger_podcast_schedule(
     schedule = await get_schedule_for_podcast(schedule_id, podcast_id, session)
 
     # Check rate limit: last_run should be more than 1 minute ago
-    from datetime import datetime, timezone, timedelta
+    from datetime import datetime, timedelta
 
     if schedule.last_run:
-        time_since_last_run = datetime.now(timezone.utc) - schedule.last_run
+        time_since_last_run = datetime.now(UTC) - schedule.last_run
         if time_since_last_run < timedelta(minutes=1):
             logger.warning(
                 "schedule_trigger_rate_limited",
@@ -596,7 +598,7 @@ async def trigger_podcast_schedule(
         )
 
         # Update last_run to enforce rate limiting
-        schedule.last_run = datetime.now(timezone.utc)
+        schedule.last_run = datetime.now(UTC)
         await session.commit()
 
         logger.info(

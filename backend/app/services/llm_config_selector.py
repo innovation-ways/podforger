@@ -4,9 +4,9 @@ LLM Configuration Selector.
 Selects LLM configuration based on usage context and priority.
 """
 
+
 import structlog
-from typing import Optional
-from sqlalchemy import select, and_
+from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.llm import LLMConfiguration
@@ -22,7 +22,7 @@ class LLMConfigSelector:
 
     async def select_config(
         self, usage_context: str, fallback_to_default: bool = True
-    ) -> Optional[LLMConfiguration]:
+    ) -> LLMConfiguration | None:
         """
         Select LLM configuration by usage context.
 

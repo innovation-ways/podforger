@@ -4,29 +4,30 @@ Episode Service - Lifecycle Management
 Manages episode creation, state transitions, and article associations.
 Integrates with state machine and article selection services.
 """
-from typing import Dict, List, Optional
-from datetime import datetime, timezone
-from sqlalchemy import select, func, and_
+from datetime import UTC, datetime
+
+import structlog
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.models import Episode, Podcast, EpisodeArticle, RSSArticleClassification
+
+from app.core.langfuse_client import langfuse_client
+from app.core.metrics import (
+    articles_selected,
+    episode_state_transition_failures,
+    episode_state_transitions,
+    episodes_completed,
+    episodes_created,
+    episodes_failed,
+)
+from app.models import Episode, EpisodeArticle, Podcast
 from app.schemas.episode import EpisodeSegmentResponse
+from app.services.article_selection_service import ArticleSelectionService
 from app.services.episode_state_machine import (
     EpisodeStateMachine,
+    EpisodeStatus,
     InvalidTransitionError,
-    EpisodeStatus
 )
-from app.services.article_selection_service import ArticleSelectionService
-from app.core.metrics import (
-    episode_state_transitions,
-    episode_state_transition_failures,
-    episodes_created,
-    episodes_completed,
-    episodes_failed,
-    articles_selected,
-)
-from app.core.langfuse_client import langfuse_client
 from app.services.storage_factory import create_storage_service
-import structlog
 
 logger = structlog.get_logger(__name__)
 
@@ -48,7 +49,7 @@ class EpisodeService:
         self.article_selector = ArticleSelectionService(session)
         self.storage = create_storage_service()
 
-    def _convert_audio_path_to_url(self, audio_path: Optional[str]) -> Optional[str]:
+    def _convert_audio_path_to_url(self, audio_path: str | None) -> str | None:
         """
         Convert audio file path to HTTP URL for browser playback.
 
@@ -77,8 +78,8 @@ class EpisodeService:
     async def create_episode(
         self,
         podcast_id: int,
-        title: Optional[str] = None,
-        description: Optional[str] = None
+        title: str | None = None,
+        description: str | None = None
     ) -> Episode:
         """
         Create new episode with auto-incremented episode number
@@ -100,8 +101,8 @@ class EpisodeService:
             title=title,
             description=description,
             status=EpisodeStatus.PENDING.value,
-            created_date=datetime.now(timezone.utc),
-            updated_at=datetime.now(timezone.utc)
+            created_date=datetime.now(UTC),
+            updated_at=datetime.now(UTC)
         )
 
         self.session.add(episode)
@@ -180,11 +181,11 @@ class EpisodeService:
 
         # Update episode state
         episode.status = new_state
-        episode.updated_at = datetime.now(timezone.utc)
+        episode.updated_at = datetime.now(UTC)
 
         # Set completed_date for completed state
         if new_state == EpisodeStatus.COMPLETED.value:
-            episode.completed_date = datetime.now(timezone.utc)
+            episode.completed_date = datetime.now(UTC)
             # Metrics: Track completed episodes
             episodes_completed.labels(podcast_id=str(episode.podcast_id)).inc()
         elif new_state == EpisodeStatus.FAILED.value:
@@ -226,9 +227,9 @@ class EpisodeService:
     async def select_and_associate_articles(
         self,
         episode_id: int,
-        target_count: Optional[int] = None,
+        target_count: int | None = None,
         min_confidence_score: int = 75
-    ) -> Dict:
+    ) -> dict:
         """
         Select articles and associate with episode
 
@@ -270,7 +271,7 @@ class EpisodeService:
             association = EpisodeArticle(
                 episode_id=episode_id,
                 article_id=article.article_id,
-                assigned_date=datetime.now(timezone.utc)
+                assigned_date=datetime.now(UTC)
             )
             self.session.add(association)
             article_ids.append(article.article_id)
@@ -295,7 +296,7 @@ class EpisodeService:
     async def get_episode_with_articles(
         self,
         episode_id: int
-    ) -> Optional[Dict]:
+    ) -> dict | None:
         """
         Retrieve episode with associated articles
 
@@ -318,7 +319,7 @@ class EpisodeService:
             "article_count": len(articles)
         }
 
-    async def get_episode_status(self, episode_id: int) -> Optional[str]:
+    async def get_episode_status(self, episode_id: int) -> str | None:
         """Get current episode status"""
         episode = await self.session.get(Episode, episode_id)
         return episode.status if episode else None
@@ -331,7 +332,7 @@ class EpisodeService:
 
         return self.state_machine.can_transition(episode.status, new_state)
 
-    async def get_allowed_transitions(self, episode_id: int) -> List[str]:
+    async def get_allowed_transitions(self, episode_id: int) -> list[str]:
         """Get list of allowed state transitions for episode"""
         episode = await self.session.get(Episode, episode_id)
         if not episode:
@@ -346,11 +347,11 @@ class EpisodeService:
         podcast_id: int,
         page: int = 1,
         per_page: int = 20,
-        status_filter: Optional[str] = None,
-        is_public_filter: Optional[bool] = None,
-        created_after: Optional[datetime] = None,
-        created_before: Optional[datetime] = None,
-    ) -> Dict:
+        status_filter: str | None = None,
+        is_public_filter: bool | None = None,
+        created_after: datetime | None = None,
+        created_before: datetime | None = None,
+    ) -> dict:
         """
         List episodes for a podcast with filtering and pagination.
 
@@ -435,7 +436,7 @@ class EpisodeService:
 
         return {"total": total, "page": page, "per_page": per_page, "items": items}
 
-    async def get_episode_detail(self, episode_id: int) -> Dict:
+    async def get_episode_detail(self, episode_id: int) -> dict:
         """
         Get detailed episode information with all relationships.
 
@@ -451,11 +452,10 @@ class EpisodeService:
         logger.info("getting_episode_detail", episode_id=episode_id)
 
         # Query with relationships
-        from sqlalchemy.orm import selectinload
         from app.models.episode import EpisodeSegment
         from app.models.podcast import Podcast
-        from app.models.topic import Topic, EpisodeTopic, EpisodeArticle
         from app.models.rss import RSSArticle, RSSSource
+        from app.models.topic import EpisodeArticle, EpisodeTopic, Topic
 
         query = (
             select(Episode, Podcast.title, Podcast.cover_image)
@@ -591,7 +591,7 @@ class EpisodeService:
 
         return response
 
-    async def trigger_episode_generation(self, podcast_id: int) -> Dict:
+    async def trigger_episode_generation(self, podcast_id: int) -> dict:
         """
         Trigger asynchronous episode generation for a podcast.
 
@@ -615,7 +615,7 @@ class EpisodeService:
             "status": episode.status,
         }
 
-    async def get_episode_status_detail(self, episode_id: int) -> Dict:
+    async def get_episode_status_detail(self, episode_id: int) -> dict:
         """
         Get episode generation status with progress tracking.
 
@@ -630,8 +630,8 @@ class EpisodeService:
         """
         logger.info("getting_episode_status", episode_id=episode_id)
 
+
         from app.models.episode import EpisodeSegment
-        from sqlalchemy.orm import selectinload
 
         # Get episode with segments
         query = (
@@ -666,7 +666,7 @@ class EpisodeService:
             "progress_percent": progress_percent,
         }
 
-    async def retry_episode(self, episode_id: int) -> Dict:
+    async def retry_episode(self, episode_id: int) -> dict:
         """
         Retry failed episode generation.
 
@@ -693,7 +693,7 @@ class EpisodeService:
 
         # Reset status to pending
         episode.status = "pending"
-        episode.updated_at = datetime.now(timezone.utc)
+        episode.updated_at = datetime.now(UTC)
         await self.session.commit()
 
         logger.info("episode_retried", episode_id=episode_id)
@@ -710,7 +710,7 @@ class EpisodeService:
         Raises:
             ValueError: If episode not found.
         """
-        from datetime import datetime, timezone
+        from datetime import datetime
 
         logger.info("deleting_episode", episode_id=episode_id)
 
@@ -723,14 +723,14 @@ class EpisodeService:
 
         # Soft delete (F058)
         episode.is_active = False
-        episode.archived_at = datetime.now(timezone.utc)
+        episode.archived_at = datetime.now(UTC)
 
         await self.session.flush()  # Ensure changes are written before commit
         await self.session.commit()
 
         logger.info("episode_soft_deleted", episode_id=episode_id, archived_at=episode.archived_at)
 
-    async def calculate_episode_statistics(self, episode_id: int) -> Dict:
+    async def calculate_episode_statistics(self, episode_id: int) -> dict:
         """
         Calculate episode statistics from segments.
 
@@ -745,8 +745,9 @@ class EpisodeService:
         """
         logger.info("calculating_episode_statistics", episode_id=episode_id)
 
-        from app.models.episode import EpisodeSegment
         from decimal import Decimal
+
+        from app.models.episode import EpisodeSegment
 
         # Get segments
         result = await self.session.execute(
@@ -917,7 +918,7 @@ class EpisodeService:
         self,
         user_id: int,
         limit: int = 5
-    ) -> Dict:
+    ) -> dict:
         """
         Get recent episodes for user across all their podcasts.
 
@@ -1029,11 +1030,11 @@ class EpisodeService:
         user_id: int,
         page: int = 1,
         per_page: int = 20,
-        podcast_id: Optional[int] = None,
-        status: Optional[str] = None,
-        date_from: Optional[str] = None,
-        date_to: Optional[str] = None
-    ) -> Dict:
+        podcast_id: int | None = None,
+        status: str | None = None,
+        date_from: str | None = None,
+        date_to: str | None = None
+    ) -> dict:
         """
         Get all episodes for user with filtering and pagination.
 
@@ -1052,8 +1053,9 @@ class EpisodeService:
         Raises:
             ValueError: If filters are invalid
         """
-        from app.models.episode_status_mapping import EpisodeStatusMapping
         from datetime import date as date_type
+
+        from app.models.episode_status_mapping import EpisodeStatusMapping
 
         logger.info(
             "getting_filtered_episodes",
@@ -1288,9 +1290,10 @@ class EpisodeService:
         Raises:
             ValueError: If episode not found
         """
-        from datetime import datetime, timedelta, timezone
-        import jwt
         import os
+        from datetime import datetime, timedelta
+
+        import jwt
 
         # Verify episode exists
         result = await self.session.execute(
@@ -1302,7 +1305,7 @@ class EpisodeService:
             raise ValueError(f"Episode {episode_id} not found")
 
         # Create JWT payload
-        expiry = datetime.now(timezone.utc) + timedelta(hours=expires_hours)
+        expiry = datetime.now(UTC) + timedelta(hours=expires_hours)
         payload = {
             "episode_id": episode_id,
             "type": "episode_share",

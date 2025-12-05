@@ -5,8 +5,8 @@ Helper functions for casters_ref table operations.
 Used by the podcast wizard API for caster selection.
 """
 
-from typing import List, Tuple
-from sqlalchemy import select, func
+
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.caster_ref import CasterRef
@@ -15,8 +15,8 @@ from app.schemas.podcast_wizard import CasterReferenceResponse
 
 async def get_casters_by_content_areas(
     db: AsyncSession,
-    content_area_slugs: List[str]
-) -> List[CasterRef]:
+    content_area_slugs: list[str]
+) -> list[CasterRef]:
     """
     Get caster references filtered by content areas.
 
@@ -36,7 +36,7 @@ async def get_casters_by_content_areas(
     return result.scalars().all()
 
 
-async def get_all_active_casters(db: AsyncSession) -> List[CasterRef]:
+async def get_all_active_casters(db: AsyncSession) -> list[CasterRef]:
     """
     Get all active caster references.
 
@@ -107,7 +107,7 @@ async def get_caster_ref_by_id(db: AsyncSession, caster_ref_id: int) -> CasterRe
     return result.scalar_one_or_none()
 
 
-async def get_caster_avatar(db: AsyncSession, caster_ref_id: int) -> Tuple[bytes, str]:
+async def get_caster_avatar(db: AsyncSession, caster_ref_id: int) -> tuple[bytes, str]:
     """
     Get caster avatar binary data.
 
@@ -132,7 +132,7 @@ async def get_caster_avatar(db: AsyncSession, caster_ref_id: int) -> Tuple[bytes
     return caster.avatar, caster.avatar_content_type
 
 
-async def get_caster_voice_sample(db: AsyncSession, caster_ref_id: int) -> Tuple[bytes, str]:
+async def get_caster_voice_sample(db: AsyncSession, caster_ref_id: int) -> tuple[bytes, str]:
     """
     Get caster voice sample binary data.
 
@@ -157,7 +157,7 @@ async def get_caster_voice_sample(db: AsyncSession, caster_ref_id: int) -> Tuple
     return caster.voice_sample, caster.voice_sample_content_type
 
 
-async def validate_casters_exist(db: AsyncSession, caster_ids: List[int]) -> bool:
+async def validate_casters_exist(db: AsyncSession, caster_ids: list[int]) -> bool:
     """
     Validate that all caster reference IDs exist and are active.
 

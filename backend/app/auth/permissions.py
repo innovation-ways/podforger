@@ -1,33 +1,40 @@
 """Permission dependency functions for RBAC."""
 from typing import Annotated
-from fastapi import Depends, HTTPException, status
+
+from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.models.user import User
-from app.auth import current_active_user
 from app.services.rbac_service import RBACService, Role
 
 
 async def require_admin(
-    user: Annotated[User, Depends(current_active_user)],
+    request: Request,
     session: Annotated[AsyncSession, Depends(get_db)]
 ) -> User:
     """
     Require user to have admin role.
 
+    Uses NextAuth.js cookie-based authentication (F071).
+
     Args:
-        user: Current active user
+        request: FastAPI request object (to access cookies)
         session: Database session
 
     Returns:
         User if they have admin role
 
     Raises:
-        HTTPException: 403 if user is not admin
+        HTTPException: 401 if not authenticated, 403 if user is not admin
     """
     import structlog
+
+    from app.api.dependencies import get_current_user
     logger = structlog.get_logger()
+
+    # Get user from NextAuth cookie
+    user = await get_current_user(request, session)
 
     logger.info(
         "admin_check",
@@ -53,23 +60,30 @@ async def require_admin(
 
 async def require_podcast_access(
     podcast_id: int,
-    user: Annotated[User, Depends(current_active_user)],
+    request: Request,
     session: Annotated[AsyncSession, Depends(get_db)]
 ) -> User:
     """
     Require user to have access to podcast.
 
+    Uses NextAuth.js cookie-based authentication (F071).
+
     Args:
         podcast_id: Podcast ID to check access for
-        user: Current active user
+        request: FastAPI request object (to access cookies)
         session: Database session
 
     Returns:
         User if they have access
 
     Raises:
-        HTTPException: 403 if user doesn't have access
+        HTTPException: 401 if not authenticated, 403 if user doesn't have access
     """
+    from app.api.dependencies import get_current_user
+
+    # Get user from NextAuth cookie
+    user = await get_current_user(request, session)
+
     rbac = RBACService(session)
 
     if not await rbac.can_manage_podcast(user.user_id, podcast_id):

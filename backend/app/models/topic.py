@@ -5,15 +5,15 @@ Represents topics discovered from articles and assigned to episodes.
 """
 
 from sqlalchemy import (
+    TIMESTAMP,
+    Boolean,
+    CheckConstraint,
     Column,
+    ForeignKey,
     Integer,
     String,
     Text,
-    TIMESTAMP,
-    ForeignKey,
     UniqueConstraint,
-    Boolean,
-    CheckConstraint,
 )
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func

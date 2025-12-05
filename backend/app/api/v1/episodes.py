@@ -5,55 +5,54 @@ Provides REST API for episode lifecycle management including listing,
 detail retrieval, generation, status polling, retry, and deletion.
 """
 
-from typing import Optional
-from datetime import datetime
 import base64
+from datetime import datetime
 
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi import status as http_status
-from fastapi.responses import FileResponse
+from sqlalchemy import and_, select
+from sqlalchemy import func as sql_func
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, and_, func as sql_func
-from sqlalchemy.orm import joinedload, selectinload
+from sqlalchemy.orm import selectinload
 
-from app.api.dependencies import get_current_user, require_verified_email, get_tier_service
+from app.api.dependencies import get_current_user, get_tier_service, require_verified_email
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.feature_gates import check_episode_quota
-from app.models.user import User
-from app.models.episode import Episode
-from app.models.podcast import Podcast
+from app.dependencies.audit import AuditLogger, get_audit_logger
 from app.models.content_area import ContentArea, PodcastContentArea
+from app.models.episode import Episode, EpisodeStatus
+from app.models.podcast import Podcast
+from app.models.user import User
 from app.schemas.episode import (
+    AdjacentEpisodeInfo,
+    # Episode Detail Redesign: Navigation schemas
+    AdjacentEpisodesResponse,
+    ContentAreaItem,
+    CreatorInfo,
     EpisodeDetailResponse,
+    EpisodeFilteredListResponse,
     EpisodeGenerationRequest,
     EpisodeGenerationResponse,
     EpisodeListResponse,
+    # F025: Public/Private Episode Publishing
+    EpisodePublishResponse,
     EpisodeRetryResponse,
     EpisodeStatisticsResponse,
     EpisodeStatusResponse,
-    # F056: Recent Episodes Module schemas
-    RecentEpisodesResponse,
-    EpisodeFilteredListResponse,
-    # F025: Public/Private Episode Publishing
-    EpisodePublishResponse,
+    PodcastInfo,
+    PublicEpisodeItem,
     # F026: Public Library Browsing Page
     PublicEpisodeListResponse,
-    PublicEpisodeItem,
-    ContentAreaItem,
-    PodcastInfo,
-    CreatorInfo,
-    # Episode Detail Redesign: Navigation schemas
-    AdjacentEpisodesResponse,
-    AdjacentEpisodeInfo,
+    # F056: Recent Episodes Module schemas
+    RecentEpisodesResponse,
 )
 from app.services.audio_file_service import AudioFileService
+from app.services.episode_publishing_rate_limiter import EpisodePublishingRateLimiter
 from app.services.episode_service import EpisodeService
 from app.services.tier_service import TierService
-from app.services.episode_publishing_rate_limiter import EpisodePublishingRateLimiter
-from app.dependencies.audit import get_audit_logger, AuditLogger
-from app.models.episode import EpisodeStatus
+
 # NOTE: Metrics temporarily commented out due to duplicate registration issue
 # from app.core.episode_metrics import (
 #     episode_list_requests,
@@ -83,8 +82,8 @@ async def list_episodes(
     podcast_id: int,
     page: int = Query(1, ge=1, description="Page number"),
     per_page: int = Query(20, ge=1, le=100, description="Results per page"),
-    status: Optional[EpisodeStatus] = Query(None, description="Filter by status"),
-    is_public: Optional[bool] = Query(None, description="Filter by public/private status"),
+    status: EpisodeStatus | None = Query(None, description="Filter by status"),
+    is_public: bool | None = Query(None, description="Filter by public/private status"),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
     audit: AuditLogger = Depends(get_audit_logger),
@@ -157,7 +156,7 @@ async def list_episodes(
     description="Get paginated list of public episodes with filtering by content area. Accessible to all registered users.",
 )
 async def list_public_episodes(
-    content_area: Optional[str] = Query(
+    content_area: str | None = Query(
         None,
         description="Filter by content area slug (e.g., 'technology')"
     ),
@@ -517,8 +516,8 @@ async def get_episode_casters(
     This endpoint is used by the frontend to populate caster information
     in the segment timeline and caster popup details.
     """
-    from app.models.episode import EpisodeSegment
     from app.models.caster import Caster
+    from app.models.episode import EpisodeSegment
 
     logger.info("get_episode_casters_request", episode_id=episode_id, user_id=current_user.user_id)
 
@@ -703,8 +702,9 @@ async def trigger_episode_generation(
 
     # F048: Check quota before generation
     # Get podcast to determine requested duration
-    from app.models.podcast import Podcast
     from sqlalchemy import select
+
+    from app.models.podcast import Podcast
 
     stmt = select(Podcast).where(Podcast.podcast_id == request.podcast_id)
     result_podcast = await db.execute(stmt)
@@ -1079,10 +1079,10 @@ async def get_episode_statistics(
 async def get_all_episodes(
     page: int = Query(1, ge=1, description="Page number"),
     per_page: int = Query(20, ge=1, le=100, description="Results per page"),
-    podcast_id: Optional[int] = Query(None, description="Filter by podcast ID"),
-    status: Optional[str] = Query(None, description="Filter by episode status"),
-    date_from: Optional[str] = Query(None, regex=r'^\d{4}-\d{2}-\d{2}$', description="Filter from date (YYYY-MM-DD)"),
-    date_to: Optional[str] = Query(None, regex=r'^\d{4}-\d{2}-\d{2}$', description="Filter to date (YYYY-MM-DD)"),
+    podcast_id: int | None = Query(None, description="Filter by podcast ID"),
+    status: str | None = Query(None, description="Filter by episode status"),
+    date_from: str | None = Query(None, regex=r'^\d{4}-\d{2}-\d{2}$', description="Filter from date (YYYY-MM-DD)"),
+    date_to: str | None = Query(None, regex=r'^\d{4}-\d{2}-\d{2}$', description="Filter to date (YYYY-MM-DD)"),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> EpisodeFilteredListResponse:
@@ -1158,6 +1158,7 @@ async def stream_episode_audio(
 
     # Get episode raw audio file path from database (not the transformed URL)
     from sqlalchemy import select
+
     from app.models.episode import Episode
 
     query = select(Episode.audio_file_path).where(Episode.episode_id == episode_id)

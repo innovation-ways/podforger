@@ -6,8 +6,8 @@ admin endpoints. Enforces data integrity at API boundary.
 """
 
 from datetime import datetime
-from typing import Optional, List
-from pydantic import BaseModel, Field, field_validator, ConfigDict
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class EpisodeCreateRequest(BaseModel):
@@ -20,14 +20,14 @@ class EpisodeCreateRequest(BaseModel):
         gt=0,
         example=123
     )
-    episode_number: Optional[int] = Field(
+    episode_number: int | None = Field(
         None,
         alias="episodeNumber",
         description="Episode number (auto-assigned if not provided)",
         gt=0,
         example=42
     )
-    title: Optional[str] = Field(
+    title: str | None = Field(
         None,
         description="Episode title",
         max_length=200,
@@ -55,16 +55,16 @@ class EpisodeCreateRequest(BaseModel):
 class EpisodeUpdateRequest(BaseModel):
     """Request schema for updating episode metadata"""
 
-    title: Optional[str] = Field(
+    title: str | None = Field(
         None,
         description="Episode title",
         max_length=200
     )
-    description: Optional[str] = Field(
+    description: str | None = Field(
         None,
         description="Episode description"
     )
-    status: Optional[str] = Field(
+    status: str | None = Field(
         None,
         description="New status (use state transition endpoint for workflow changes)"
     )
@@ -89,7 +89,7 @@ class StateTransitionRequest(BaseModel):
                 "generating_audio|processing_audio|concatenating_audio|"
                 "completed|failed|cancelled|archived)$"
     )
-    reason: Optional[str] = Field(
+    reason: str | None = Field(
         None,
         description="Reason for manual state transition",
         max_length=500,
@@ -123,7 +123,7 @@ class StateTransitionRequest(BaseModel):
 class BulkStateUpdateRequest(BaseModel):
     """Request schema for bulk state updates"""
 
-    episode_ids: List[int] = Field(
+    episode_ids: list[int] = Field(
         ...,
         alias="episodeIds",
         description="List of episode IDs to update",
@@ -137,7 +137,7 @@ class BulkStateUpdateRequest(BaseModel):
         description="Target state for all episodes",
         pattern="^(cancelled|archived|pending|failed)$"
     )
-    reason: Optional[str] = Field(
+    reason: str | None = Field(
         None,
         description="Reason for bulk state change",
         max_length=500,
@@ -146,7 +146,7 @@ class BulkStateUpdateRequest(BaseModel):
 
     @field_validator('episode_ids')
     @classmethod
-    def validate_episode_ids(cls, v: List[int]) -> List[int]:
+    def validate_episode_ids(cls, v: list[int]) -> list[int]:
         """Validate all IDs are positive integers"""
         if not all(id > 0 for id in v):
             raise ValueError("All episode IDs must be positive integers")
@@ -181,7 +181,7 @@ class BulkStateUpdateRequest(BaseModel):
 class BulkDeleteRequest(BaseModel):
     """Request schema for bulk delete operations"""
 
-    episode_ids: List[int] = Field(
+    episode_ids: list[int] = Field(
         ...,
         alias="episodeIds",
         description="List of episode IDs to delete",
@@ -191,7 +191,7 @@ class BulkDeleteRequest(BaseModel):
 
     @field_validator('episode_ids')
     @classmethod
-    def validate_episode_ids(cls, v: List[int]) -> List[int]:
+    def validate_episode_ids(cls, v: list[int]) -> list[int]:
         """Validate all IDs are positive and unique"""
         if not all(id > 0 for id in v):
             raise ValueError("All episode IDs must be positive integers")
@@ -215,12 +215,12 @@ class EpisodeResponse(BaseModel):
     id: int = Field(..., validation_alias="episode_id", description="Episode ID")
     podcast_id: int = Field(..., serialization_alias="podcastId", description="Parent podcast ID")
     episode_number: int = Field(..., serialization_alias="episodeNumber", description="Episode number")
-    title: Optional[str] = Field(None, description="Episode title")
-    description: Optional[str] = Field(None, description="Episode description")
+    title: str | None = Field(None, description="Episode title")
+    description: str | None = Field(None, description="Episode description")
     status: str = Field(..., description="Current episode status")
-    audio_file_path: Optional[str] = Field(None, serialization_alias="audioFilePath", description="Path to final audio file")
-    duration_seconds: Optional[int] = Field(None, validation_alias="audio_duration_seconds", serialization_alias="durationSeconds", description="Audio duration in seconds")
-    file_size_bytes: Optional[int] = Field(None, validation_alias="audio_file_size_bytes", serialization_alias="fileSizeBytes", description="Audio file size in bytes")
+    audio_file_path: str | None = Field(None, serialization_alias="audioFilePath", description="Path to final audio file")
+    duration_seconds: int | None = Field(None, validation_alias="audio_duration_seconds", serialization_alias="durationSeconds", description="Audio duration in seconds")
+    file_size_bytes: int | None = Field(None, validation_alias="audio_file_size_bytes", serialization_alias="fileSizeBytes", description="Audio file size in bytes")
     created_at: datetime = Field(..., validation_alias="created_date", serialization_alias="createdAt", description="Creation timestamp")
     updated_at: datetime = Field(..., serialization_alias="updatedAt", description="Last update timestamp")
 
@@ -248,7 +248,7 @@ class EpisodeResponse(BaseModel):
 class EpisodeListResponse(BaseModel):
     """Response schema for episode list with pagination"""
 
-    data: List[EpisodeResponse] = Field(..., description="List of episodes")
+    data: list[EpisodeResponse] = Field(..., description="List of episodes")
     total: int = Field(..., description="Total episode count")
     page: int = Field(..., description="Current page number (0-indexed)")
     page_size: int = Field(..., serialization_alias="pageSize", description="Items per page")
@@ -270,7 +270,7 @@ class BulkOperationResponse(BaseModel):
 
     success: bool = Field(..., description="Operation success status")
     affected_count: int = Field(..., serialization_alias="affectedCount", description="Number of episodes affected")
-    episode_ids: List[int] = Field(..., serialization_alias="episodeIds", description="IDs of affected episodes")
+    episode_ids: list[int] = Field(..., serialization_alias="episodeIds", description="IDs of affected episodes")
 
     model_config = ConfigDict(
         json_schema_extra={
@@ -288,7 +288,7 @@ class StateTransitionResponse(BaseModel):
 
     episode: EpisodeResponse = Field(..., description="Updated episode data")
     previous_state: str = Field(..., serialization_alias="previousState", description="State before transition")
-    transition_reason: Optional[str] = Field(None, serialization_alias="transitionReason", description="Reason for transition")
+    transition_reason: str | None = Field(None, serialization_alias="transitionReason", description="Reason for transition")
 
     model_config = ConfigDict(
         json_schema_extra={

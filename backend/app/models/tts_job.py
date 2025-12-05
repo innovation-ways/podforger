@@ -7,18 +7,17 @@ and polled by worker until status='completed' or 'failed'.
 """
 
 from datetime import datetime
-from typing import Optional
 
 from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
     Column,
+    Float,
+    ForeignKey,
+    Index,
     Integer,
     String,
     Text,
-    Float,
-    BigInteger,
-    ForeignKey,
-    CheckConstraint,
-    Index,
 )
 from sqlalchemy.dialects.postgresql import JSONB, TIMESTAMP
 from sqlalchemy.orm import relationship
@@ -169,7 +168,7 @@ class TTSJob(Base):
     def mark_as_failed(
         self,
         error_message: str,
-        error_details: Optional[dict] = None,
+        error_details: dict | None = None,
     ) -> bool:
         """
         Mark job as failed and determine if retry is allowed.

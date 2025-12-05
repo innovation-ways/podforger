@@ -4,12 +4,11 @@ User Notification Model (DD-F060)
 In-app notifications for schedule events and system alerts.
 """
 
-from datetime import datetime
-from typing import Optional, Dict, Any
+from typing import Any
 
-from sqlalchemy import Column, Integer, String, Text, Boolean, DateTime, ForeignKey
-from sqlalchemy.sql import func
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import relationship
+from sqlalchemy.sql import func
 
 from app.core.database import Base
 
@@ -117,7 +116,7 @@ class UserNotification(Base):
             f"read={self.is_read})>"
         )
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary representation."""
         return {
             "notification_id": self.notification_id,
@@ -264,9 +263,9 @@ class UserNotification(Base):
         user_id: int,
         title: str,
         message: str,
-        action_url: Optional[str] = None,
-        related_entity_type: Optional[str] = None,
-        related_entity_id: Optional[int] = None
+        action_url: str | None = None,
+        related_entity_type: str | None = None,
+        related_entity_id: int | None = None
     ) -> "UserNotification":
         """
         Factory method to create general informational notification (DD-F060).

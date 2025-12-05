@@ -4,13 +4,13 @@ Schedule Run History Model (DD-F060)
 Tracks execution history for scheduled tasks with 30-day retention.
 """
 
-from datetime import datetime, timezone
-from typing import Optional, Dict, Any
+from datetime import UTC, datetime
+from typing import Any
 
-from sqlalchemy import Column, Integer, String, Text, DateTime, ForeignKey
+from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship
+from sqlalchemy.sql import func
 
 from app.core.database import Base
 
@@ -127,7 +127,7 @@ class ScheduleRunHistory(Base):
             f"status='{self.run_status}')>"
         )
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary representation."""
         return {
             "run_id": self.run_id,
@@ -156,8 +156,8 @@ class ScheduleRunHistory(Base):
     def complete(
         self,
         status: str,
-        error_message: Optional[str] = None,
-        episode_id: Optional[int] = None
+        error_message: str | None = None,
+        episode_id: int | None = None
     ) -> None:
         """
         Mark run as complete.
@@ -167,7 +167,7 @@ class ScheduleRunHistory(Base):
             error_message: Error message if failed
             episode_id: Created episode ID if successful
         """
-        self.completed_at = datetime.now(timezone.utc)
+        self.completed_at = datetime.now(UTC)
         self.run_status = status
         self.error_message = error_message
         self.episode_id = episode_id

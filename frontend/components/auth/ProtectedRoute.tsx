@@ -1,7 +1,5 @@
 'use client';
 
-import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/hooks/useAuth';
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner';
 
@@ -9,17 +7,20 @@ interface ProtectedRouteProps {
   children: React.ReactNode;
 }
 
+/**
+ * Protected Route Component
+ *
+ * F071 FIX: Removed aggressive client-side redirect that was causing login loops.
+ * Now trusts server-side middleware for authentication protection.
+ *
+ * Middleware already blocks unauthenticated users, so if this component renders,
+ * the user IS authenticated. We just need to wait for the session to hydrate on
+ * the client side before showing the UI.
+ */
 export function ProtectedRoute({ children }: ProtectedRouteProps) {
-  const { isAuthenticated, isLoading } = useAuth();
-  const router = useRouter();
+  const { isLoading } = useAuth();
 
-  useEffect(() => {
-    if (!isLoading && !isAuthenticated) {
-      router.push('/auth/signin');
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isLoading, isAuthenticated]);
-
+  // Show loading spinner while session hydrates from the cookie
   if (isLoading) {
     return (
       <div className="flex h-screen items-center justify-center">
@@ -28,9 +29,7 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
     );
   }
 
-  if (!isAuthenticated) {
-    return null;
-  }
-
+  // Session has hydrated, render the protected content
+  // Note: If user wasn't authenticated, middleware would have redirected before this
   return <>{children}</>;
 }

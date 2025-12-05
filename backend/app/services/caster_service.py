@@ -4,7 +4,7 @@ Caster Service for managing podcast casters (hosts/guests).
 Handles CRUD operations with voice file management and personality traits.
 """
 
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import structlog
 from fastapi import UploadFile
@@ -48,8 +48,8 @@ class CasterService:
         role: str,
         voice_file: UploadFile,
         language_code: str = "en",
-        personality_traits: Optional[dict] = None,
-        expertise_areas: Optional[List[str]] = None,
+        personality_traits: dict | None = None,
+        expertise_areas: list[str] | None = None,
     ) -> Caster:
         """
         Create caster with voice file upload.
@@ -113,7 +113,7 @@ class CasterService:
 
         return caster
 
-    async def get_caster(self, caster_id: int) -> Optional[Caster]:
+    async def get_caster(self, caster_id: int) -> Caster | None:
         """
         Get caster by ID.
 
@@ -129,13 +129,13 @@ class CasterService:
     async def update_caster(
         self,
         caster_id: int,
-        caster_name: Optional[str] = None,
-        caster_bio: Optional[str] = None,
-        role: Optional[str] = None,
-        voice_file: Optional[UploadFile] = None,
-        language_code: Optional[str] = None,
-        personality_traits: Optional[dict] = None,
-        expertise_areas: Optional[List[str]] = None,
+        caster_name: str | None = None,
+        caster_bio: str | None = None,
+        role: str | None = None,
+        voice_file: UploadFile | None = None,
+        language_code: str | None = None,
+        personality_traits: dict | None = None,
+        expertise_areas: list[str] | None = None,
     ) -> Caster:
         """
         Update caster with optional voice file replacement.
@@ -236,10 +236,10 @@ class CasterService:
         self,
         page: int = 1,
         page_size: int = 20,
-        is_active: Optional[bool] = None,
-        role: Optional[str] = None,
-        language_code: Optional[str] = None,
-    ) -> Dict[str, Any]:
+        is_active: bool | None = None,
+        role: str | None = None,
+        language_code: str | None = None,
+    ) -> dict[str, Any]:
         """
         List casters with pagination and filtering.
 

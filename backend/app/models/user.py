@@ -7,10 +7,19 @@ Integrated with FastAPI-Users for authentication flows.
 
 import enum
 
-from sqlalchemy import Column, Integer, String, Boolean, TIMESTAMP, CheckConstraint, LargeBinary, CHAR
-from sqlalchemy.sql import func
-from sqlalchemy.orm import relationship
 from fastapi_users.db import SQLAlchemyBaseUserTable
+from sqlalchemy import (
+    CHAR,
+    TIMESTAMP,
+    Boolean,
+    CheckConstraint,
+    Column,
+    Integer,
+    LargeBinary,
+    String,
+)
+from sqlalchemy.orm import relationship
+from sqlalchemy.sql import func
 
 from app.core.database import Base
 

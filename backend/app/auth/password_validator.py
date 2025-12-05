@@ -3,7 +3,6 @@
 Enforces password complexity requirements for security.
 """
 import re
-from typing import Optional, Tuple
 
 
 class PasswordValidator:
@@ -17,7 +16,7 @@ class PasswordValidator:
         (r'[!@#$%^&*(),.?":{}|<>]', "special character")
     ]
 
-    def validate(self, password: str) -> Tuple[bool, Optional[str]]:
+    def validate(self, password: str) -> tuple[bool, str | None]:
         """
         Validate password strength.
 

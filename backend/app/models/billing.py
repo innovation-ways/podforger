@@ -11,8 +11,6 @@ This module contains SQLAlchemy models for:
 - StripeWebhookEvent: Webhook event audit log
 """
 
-from datetime import datetime
-from typing import Optional
 
 import sqlalchemy as sa
 from sqlalchemy import (
@@ -21,10 +19,10 @@ from sqlalchemy import (
     Column,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
-    Index,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship

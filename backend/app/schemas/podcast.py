@@ -5,9 +5,8 @@ Request and response schemas with validation for podcast operations.
 """
 
 from datetime import datetime
-from typing import List
 
-from pydantic import BaseModel, Field, field_validator, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.schemas.content_area import ContentAreaResponse
 
@@ -76,7 +75,7 @@ class PodcastUpdate(BaseModel):
     eligible_guest_casters: list[int] | None = Field(
         None, description="List of eligible guest caster IDs", alias="eligibleGuestCasters"
     )
-    content_area_ids: List[int] | None = Field(
+    content_area_ids: list[int] | None = Field(
         None, max_length=5, description="List of content area IDs (max 5)", alias="contentAreaIds"
     )
     is_active: bool | None = Field(
@@ -132,12 +131,12 @@ class PodcastResponse(BaseModel):
         description="List of eligible guest caster IDs",
         serialization_alias="eligibleGuestCasters",
     )
-    content_areas: List[ContentAreaResponse] = Field(
+    content_areas: list[ContentAreaResponse] = Field(
         default_factory=list,
         description="List of content areas for this podcast",
         serialization_alias="contentAreas",
     )
-    content_area_ids: List[int] = Field(
+    content_area_ids: list[int] = Field(
         default_factory=list,
         description="List of content area IDs (for frontend convenience)",
         serialization_alias="contentAreaIds",

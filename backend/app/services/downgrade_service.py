@@ -7,9 +7,10 @@ Handles:
 - Sending downgrade notifications
 """
 
-from typing import Dict, Any, List
-from sqlalchemy.ext.asyncio import AsyncSession
+from typing import Any
+
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.podcast import Podcast
 from app.services.tier_service import TierService
@@ -41,7 +42,7 @@ class DowngradeService:
         user_id: int,
         from_tier: str,
         to_tier: str
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """
         Execute downgrade side effects when user moves from higher to lower tier.
 
@@ -134,7 +135,7 @@ class DowngradeService:
         self,
         user_id: int,
         target_tier: str
-    ) -> List[Dict[str, Any]]:
+    ) -> list[dict[str, Any]]:
         """
         Preview which podcasts would be affected by downgrade.
 

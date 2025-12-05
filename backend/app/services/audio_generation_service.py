@@ -7,19 +7,20 @@ Handles segment-by-segment TTS audio generation with multi-speaker support.
 import asyncio
 import os
 import re
-from typing import List, Optional, Callable, Dict
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
-import structlog
+from collections.abc import Callable
 
+import structlog
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.caster import Caster
 from app.models.episode import Episode, EpisodeSegment
 from app.models.podcast import Podcast
-from app.models.caster import Caster
-from app.services.vibevoice_client import VibeVoiceClient
 from app.services.audio_storage_service import AudioStorageService
 from app.services.local_audio_storage_service import LocalAudioStorageService
 from app.services.storage_factory import create_storage_service
-from app.utils.audio_paths import get_segment_audio_path, ensure_directory_exists
+from app.services.vibevoice_client import VibeVoiceClient
+from app.utils.audio_paths import ensure_directory_exists, get_segment_audio_path
 
 logger = structlog.get_logger(__name__)
 
@@ -38,8 +39,8 @@ class AudioGenerationService:
     def __init__(
         self,
         db_session: AsyncSession,
-        tts_client: Optional[VibeVoiceClient] = None,
-        storage_service: Optional[AudioStorageService | LocalAudioStorageService] = None,
+        tts_client: VibeVoiceClient | None = None,
+        storage_service: AudioStorageService | LocalAudioStorageService | None = None,
         max_concurrent: int = 3,
     ):
         """
@@ -60,7 +61,7 @@ class AudioGenerationService:
     async def generate_segment_audio_async(
         self,
         segment_id: int,
-        progress_callback: Optional[Callable[[int, int], None]] = None,
+        progress_callback: Callable[[int, int], None] | None = None,
     ) -> str:
         """
         Generate audio for a single segment using async job pattern (DD-16).
@@ -206,7 +207,6 @@ class AudioGenerationService:
                 final_uri = s3_uri
             else:
                 # Using local storage - move file to standardized location
-                import shutil
                 from pathlib import Path
 
                 # Get source path (remove file:// prefix if present)
@@ -304,7 +304,7 @@ class AudioGenerationService:
         self,
         segment_id: int,
         max_retries: int = 3,
-        progress_callback: Optional[Callable[[int, int], None]] = None,
+        progress_callback: Callable[[int, int], None] | None = None,
     ) -> str:
         """
         Generate audio for a single segment (LEGACY - synchronous pattern).
@@ -440,8 +440,8 @@ class AudioGenerationService:
     async def generate_all_segments(
         self,
         episode_id: int,
-        progress_callback: Optional[Callable[[int, int], None]] = None,
-    ) -> List[str]:
+        progress_callback: Callable[[int, int], None] | None = None,
+    ) -> list[str]:
         """
         Generate audio for all episode segments in parallel
 
@@ -508,8 +508,8 @@ class AudioGenerationService:
     async def _parse_multi_speaker_script(
         self,
         script_text: str,
-        participating_casters: List[int],
-    ) -> Dict[int, str]:
+        participating_casters: list[int],
+    ) -> dict[int, str]:
         """
         Parse multi-speaker script into caster-specific text
 
@@ -524,7 +524,7 @@ class AudioGenerationService:
         Returns:
             Dictionary mapping caster_id to their text
         """
-        caster_scripts: Dict[int, List[str]] = {cid: [] for cid in participating_casters}
+        caster_scripts: dict[int, list[str]] = {cid: [] for cid in participating_casters}
 
         # Parse script line by line
         for line in script_text.split("\n"):
@@ -551,7 +551,7 @@ class AudioGenerationService:
 
     async def _merge_audio_parts(
         self,
-        audio_parts: List[bytes],
+        audio_parts: list[bytes],
     ) -> bytes:
         """
         Merge multiple audio parts into single audio file using FFmpeg amerge filter
@@ -568,8 +568,8 @@ class AudioGenerationService:
         Raises:
             RuntimeError: If FFmpeg fails to merge audio
         """
-        import tempfile
         import subprocess
+        import tempfile
         from pathlib import Path
 
         # Write each audio part to temp file

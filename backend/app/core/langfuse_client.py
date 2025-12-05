@@ -3,11 +3,12 @@ Langfuse Client for LLM Observability
 
 Provides tracing and monitoring for LLM operations and article selection decisions.
 """
-from typing import Optional, Dict, Any, List
-from contextlib import asynccontextmanager
-from langfuse import Langfuse
-from app.core.config import settings
+from typing import Any
+
 import structlog
+from langfuse import Langfuse
+
+from app.core.config import settings
 
 logger = structlog.get_logger(__name__)
 
@@ -20,7 +21,7 @@ class LangfuseClient:
     """
 
     def __init__(self):
-        self._client: Optional[Langfuse] = None
+        self._client: Langfuse | None = None
         self._enabled = bool(
             settings.LANGFUSE_PUBLIC_KEY and
             settings.LANGFUSE_SECRET_KEY
@@ -59,9 +60,9 @@ class LangfuseClient:
     def create_trace(
         self,
         name: str,
-        user_id: Optional[str] = None,
-        metadata: Optional[Dict[str, Any]] = None,
-        tags: Optional[List[str]] = None,
+        user_id: str | None = None,
+        metadata: dict[str, Any] | None = None,
+        tags: list[str] | None = None,
     ):
         """
         Create new trace for operation tracking
@@ -98,10 +99,10 @@ class LangfuseClient:
         podcast_id: int,
         selected_count: int,
         candidate_count: int,
-        selection_criteria: Dict[str, Any],
-        selected_articles: List[Dict[str, Any]],
-        trace_id: Optional[str] = None,
-    ) -> Optional[str]:
+        selection_criteria: dict[str, Any],
+        selected_articles: list[dict[str, Any]],
+        trace_id: str | None = None,
+    ) -> str | None:
         """
         Log article selection decision with full context
 
@@ -158,8 +159,8 @@ class LangfuseClient:
         to_state: str,
         podcast_id: int,
         success: bool,
-        error: Optional[str] = None,
-    ) -> Optional[str]:
+        error: str | None = None,
+    ) -> str | None:
         """
         Log episode state transition
 

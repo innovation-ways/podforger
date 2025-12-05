@@ -8,14 +8,13 @@ Handles:
 """
 
 import logging
-import structlog
 from datetime import datetime, timedelta
-from typing import List, Tuple
+
+import structlog
+from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, and_
 
 from app.models.billing import UsageRecord
-from app.models.user import User
 from app.services.notification_service import NotificationService
 
 logger_struct = structlog.get_logger()
@@ -173,7 +172,7 @@ class ExpirationService:
             "total_users_notified": len(user_expirations)
         }
 
-    async def _get_expired_records(self) -> List[UsageRecord]:
+    async def _get_expired_records(self) -> list[UsageRecord]:
         """
         Get all expired a la carte records.
 
@@ -190,7 +189,7 @@ class ExpirationService:
         result = await self.db.execute(stmt)
         return list(result.scalars().all())
 
-    async def _get_expiring_records(self) -> List[Tuple[int, int, datetime]]:
+    async def _get_expiring_records(self) -> list[tuple[int, int, datetime]]:
         """
         Get records expiring in next 7 days.
 

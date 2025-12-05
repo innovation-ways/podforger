@@ -5,15 +5,15 @@ Represents audio generation jobs, audio files, and publishing.
 """
 
 from sqlalchemy import (
+    JSON,
+    TIMESTAMP,
+    BigInteger,
+    CheckConstraint,
     Column,
+    ForeignKey,
     Integer,
     String,
     Text,
-    TIMESTAMP,
-    ForeignKey,
-    BigInteger,
-    JSON,
-    CheckConstraint,
 )
 from sqlalchemy.sql import func
 

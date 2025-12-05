@@ -5,13 +5,13 @@ Service layer for publicly accessible podcast browsing and search.
 No authentication required - exposes only public podcasts.
 """
 
-from sqlalchemy import select, func, or_
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.podcast import Podcast
-from app.models.user import User
 from app.models.associations import UserPodcast
 from app.models.episode import Episode
+from app.models.podcast import Podcast
+from app.models.user import User
 
 
 class PublicPodcastService:

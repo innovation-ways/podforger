@@ -5,14 +5,15 @@ Provides FastAPI dependencies to protect API endpoints with tier requirements,
 feature requirements, and quota checks.
 """
 
-from typing import Callable
-from fastapi import HTTPException, Depends
+from collections.abc import Callable
+
+from fastapi import Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.models.user import User
-from app.services.tier_service import TierService
 from app.services.quota_service import QuotaService
+from app.services.tier_service import TierService
 
 
 def require_tier(minimum_tier: str) -> Callable:

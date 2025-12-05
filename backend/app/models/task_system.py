@@ -4,7 +4,7 @@ Task system models.
 Represents task queue and scheduled tasks.
 """
 
-from sqlalchemy import Column, Integer, String, Text, TIMESTAMP, CheckConstraint, JSON
+from sqlalchemy import JSON, TIMESTAMP, CheckConstraint, Column, Integer, String, Text
 from sqlalchemy.sql import func
 
 from app.core.database import Base

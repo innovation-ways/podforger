@@ -5,7 +5,8 @@ Manages PodForger configuration storage and retrieval.
 """
 
 import json
-from typing import Any, List, Optional
+from typing import Any
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -67,7 +68,7 @@ class ConfigService:
         config_key: str,
         config_value: str,
         value_type: str = "string",
-        description: Optional[str] = None,
+        description: str | None = None,
         is_editable: bool = True
     ) -> PodforgerConfig:
         """
@@ -128,7 +129,7 @@ class ConfigService:
 
         return config
 
-    async def get_all_config(self, module: Optional[str] = None) -> List[PodforgerConfig]:
+    async def get_all_config(self, module: str | None = None) -> list[PodforgerConfig]:
         """
         Get all configuration values.
 
@@ -235,7 +236,7 @@ async def set_config_value(
     config_key: str,
     config_value: str,
     value_type: str = "string",
-    description: Optional[str] = None,
+    description: str | None = None,
     is_editable: bool = True
 ) -> PodforgerConfig:
     """
@@ -261,8 +262,8 @@ async def set_config_value(
 
 async def get_all_config(
     db: AsyncSession,
-    module: Optional[str] = None
-) -> List[PodforgerConfig]:
+    module: str | None = None
+) -> list[PodforgerConfig]:
     """
     Standalone function to get all config values.
 

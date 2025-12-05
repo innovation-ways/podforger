@@ -1,20 +1,28 @@
 """User management API routes."""
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, status
-from fastapi.responses import Response
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
-from sqlalchemy.orm import selectinload
 from datetime import datetime
 from io import BytesIO
-from PIL import Image
 
-from app.auth import fastapi_users, current_active_user
-from app.schemas.user import UserRead, UserUpdate, UserPreferencesRead, AvatarUploadResponse, AvatarInfoResponse
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
+from fastapi.responses import Response
+from PIL import Image
+from pydantic import BaseModel, EmailStr
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from app.api.dependencies import get_current_user
+from app.core.database import get_db
 from app.models.user import User
 from app.models.user_preference import UserPreference
-from app.core.database import get_db
+from app.schemas.scheduled_task import UserScheduleListResponse, UserScheduleWithPodcastResponse
+from app.schemas.user import (
+    AvatarInfoResponse,
+    AvatarUploadResponse,
+    UserPreferencesRead,
+    UserRead,
+    UserUpdate,
+)
 from app.services.email_change_service import EmailChangeService
-from pydantic import BaseModel, EmailStr
 
 router = APIRouter(prefix="/users", tags=["Users"])
 
@@ -27,14 +35,14 @@ router = APIRouter(prefix="/users", tags=["Users"])
 
 @router.get("/me", response_model=UserRead)
 async def get_current_user_with_preferences(
-    user: User = Depends(current_active_user),
-    db: AsyncSession = Depends(get_db)
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
 ):
     """
     Get current user with preferences included.
 
-    This endpoint overrides the FastAPI-Users default /users/me
-    to include user preferences in the response.
+    This endpoint uses NextAuth.js cookie-based authentication.
     """
     # Load user with preferences relationship
     stmt = (
@@ -50,13 +58,15 @@ async def get_current_user_with_preferences(
 
 @router.get("/me/profile", response_model=UserRead)
 async def get_user_profile(
-    user: User = Depends(current_active_user),
-    db: AsyncSession = Depends(get_db)
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
 ):
     """
     Get current user profile with all details and preferences.
 
     This endpoint is used by the settings page to fetch complete user data.
+    Uses NextAuth.js cookie-based authentication.
     """
     # Load user with preferences relationship
     stmt = (
@@ -73,13 +83,15 @@ async def get_user_profile(
 @router.patch("/me/profile", response_model=UserRead)
 async def update_user_profile(
     updates: UserUpdate,
-    user: User = Depends(current_active_user),
-    db: AsyncSession = Depends(get_db)
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
 ):
     """
     Update current user profile.
 
     This endpoint is used by the settings page to update user information.
+    Uses NextAuth.js cookie-based authentication.
     """
     # Update only provided fields
     update_data = updates.model_dump(exclude_unset=True)
@@ -115,10 +127,11 @@ class UserPreferencesUpdate(BaseModel):
 
 @router.get("/me/preferences", response_model=UserPreferencesRead)
 async def get_user_preferences(
-    user: User = Depends(current_active_user),
-    db: AsyncSession = Depends(get_db)
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
 ):
-    """Get current user's preferences."""
+    """Get current user's preferences. Uses NextAuth.js cookie-based authentication."""
     stmt = select(UserPreference).where(UserPreference.user_id == user.id)
     result = await db.execute(stmt)
     preferences = result.scalar_one_or_none()
@@ -144,10 +157,11 @@ async def get_user_preferences(
 @router.patch("/me/preferences", response_model=UserPreferencesRead)
 async def update_user_preferences(
     updates: UserPreferencesUpdate,
-    user: User = Depends(current_active_user),
-    db: AsyncSession = Depends(get_db)
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
 ):
-    """Update current user's preferences."""
+    """Update current user's preferences. Uses NextAuth.js cookie-based authentication."""
     stmt = select(UserPreference).where(UserPreference.user_id == user.id)
     result = await db.execute(stmt)
     preferences = result.scalar_one_or_none()
@@ -170,17 +184,20 @@ async def update_user_preferences(
 
 @router.get("/me/activity")
 async def get_user_activity(
-    user: User = Depends(current_active_user),
-    db: AsyncSession = Depends(get_db)
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
 ):
     """
     Get current user's activity statistics.
 
     Returns basic activity metrics for the authenticated user.
+    Uses NextAuth.js cookie-based authentication.
     """
-    from sqlalchemy import select, func
-    from app.models.podcast import Podcast
+    from sqlalchemy import func, select
+
     from app.models.episode import Episode
+    from app.models.podcast import Podcast
 
     # Get podcast count
     podcast_count_stmt = select(func.count(Podcast.podcast_id)).where(Podcast.user_id == user.id)
@@ -207,13 +224,12 @@ async def get_user_activity(
 # User Schedules Endpoint (DD-F060)
 # ============================================================================
 
-from app.schemas.scheduled_task import UserScheduleListResponse, UserScheduleWithPodcastResponse
-
 
 @router.get("/me/schedules", response_model=UserScheduleListResponse)
 async def get_user_schedules(
-    user: User = Depends(current_active_user),
-    db: AsyncSession = Depends(get_db)
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
 ):
     """
     Get all schedules across all user's podcasts (DD-F060).
@@ -222,11 +238,13 @@ async def get_user_schedules(
     for all podcasts owned by the user in a single efficient query.
 
     Returns schedules with associated podcast info (title, cover URL).
+    Uses NextAuth.js cookie-based authentication.
     """
     from sqlalchemy import select
+
+    from app.models.associations import UserPodcast
     from app.models.podcast import Podcast
     from app.models.scheduled_task import ScheduledTask
-    from app.models.associations import UserPodcast
 
     # Get all podcast IDs owned by user
     owned_podcasts_stmt = (
@@ -245,8 +263,6 @@ async def get_user_schedules(
     # Get all episode_generation schedules for user's podcasts
     # Schedules store podcast_id in payload_template JSON
     # We need to filter by payload_template->>'podcast_id' IN (owned_podcast_ids)
-    from sqlalchemy import cast, String
-    from sqlalchemy.dialects.postgresql import JSONB
 
     schedules_stmt = (
         select(ScheduledTask)
@@ -269,7 +285,7 @@ async def get_user_schedules(
     # Get podcast info for each schedule
     podcast_info = {}
     if user_schedules:
-        podcast_ids = list(set(pid for _, pid in user_schedules))
+        podcast_ids = list({pid for _, pid in user_schedules})
         podcasts_stmt = (
             select(Podcast)
             .where(Podcast.podcast_id.in_(podcast_ids))
@@ -320,14 +336,16 @@ async def get_user_schedules(
 @router.post("/me/avatar", response_model=AvatarUploadResponse)
 async def upload_avatar(
     file: UploadFile = File(...),
-    user: User = Depends(current_active_user),
-    db: AsyncSession = Depends(get_db)
+    request: Request = None,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
 ):
     """
     Upload user avatar image.
 
     Accepts image files (JPEG, PNG, WebP, GIF) up to 5MB.
     Resizes to 512x512 pixels automatically.
+    Uses NextAuth.js cookie-based authentication.
     """
     # Validate file type
     if not file.content_type or not file.content_type.startswith('image/'):
@@ -375,19 +393,21 @@ async def upload_avatar(
         )
 
     except Exception as e:
-        raise HTTPException(status_code=400, detail=f"Failed to process image: {str(e)}")
+        raise HTTPException(status_code=400, detail=f"Failed to process image: {str(e)}") from e
 
 
 @router.get("/me/avatar")
 async def get_avatar(
-    user: User = Depends(current_active_user),
-    db: AsyncSession = Depends(get_db)
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
 ):
     """
     Get user avatar image.
 
     Returns the avatar image with appropriate MIME type.
     Returns 404 if user has no avatar.
+    Uses NextAuth.js cookie-based authentication.
     """
     # Load user with avatar data
     stmt = select(User).where(User.id == user.id)
@@ -409,13 +429,15 @@ async def get_avatar(
 
 @router.get("/me/avatar/info", response_model=AvatarInfoResponse)
 async def get_avatar_info(
-    user: User = Depends(current_active_user),
-    db: AsyncSession = Depends(get_db)
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
 ):
     """
     Get avatar metadata without downloading the image.
 
     Returns has_avatar, avatar_url, and last updated timestamp.
+    Uses NextAuth.js cookie-based authentication.
     """
     # Load user
     stmt = select(User).where(User.id == user.id)
@@ -424,20 +446,22 @@ async def get_avatar_info(
 
     return AvatarInfoResponse(
         has_avatar=user_data.has_avatar,
-        avatar_url=f"/api/v1/users/me/avatar" if user_data.has_avatar else None,
+        avatar_url="/api/v1/users/me/avatar" if user_data.has_avatar else None,
         avatar_updated_date=user_data.avatar_updated_date
     )
 
 
 @router.delete("/me/avatar")
 async def delete_avatar(
-    user: User = Depends(current_active_user),
-    db: AsyncSession = Depends(get_db)
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
 ):
     """
     Delete user avatar.
 
     Removes the avatar image from the database.
+    Uses NextAuth.js cookie-based authentication.
     """
     if not user.avatar_data:
         raise HTTPException(status_code=404, detail="User has no avatar to delete")
@@ -465,35 +489,39 @@ class EmailChangeRequest(BaseModel):
 
 @router.post("/me/change-email")
 async def request_email_change(
-    request: EmailChangeRequest,
-    user: User = Depends(current_active_user),
+    email_request: EmailChangeRequest,
+    request: Request,
     db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
 ):
     """
     Request an email change for the current user.
 
     Args:
-        request: New email address
-        user: Current authenticated user
+        email_request: New email address
+        request: FastAPI request object
         db: Database session
+        user: Current authenticated user
 
     Returns:
         Success message with new email address
 
     Raises:
         HTTPException: If validation fails or rate limit exceeded
+
+    Uses NextAuth.js cookie-based authentication.
     """
     email_service = EmailChangeService(db)
 
     try:
-        email_request = await email_service.request_email_change(
+        await email_service.request_email_change(
             user=user,
-            new_email=request.new_email,
+            new_email=email_request.new_email,
         )
 
         return {
             "message": "Verification emails sent",
-            "new_email": request.new_email,
+            "new_email": email_request.new_email,
         }
     except HTTPException:
         raise
@@ -501,7 +529,7 @@ async def request_email_change(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to process email change request: {str(e)}",
-        )
+        ) from e
 
 
 @router.get("/email-change/verify/{token}")
@@ -537,7 +565,7 @@ async def verify_email_change(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to verify email change: {str(e)}",
-        )
+        ) from e
 
 
 @router.get("/email-change/cancel/{token}")
@@ -578,13 +606,4 @@ async def cancel_email_change(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to cancel email change: {str(e)}",
-        )
-
-
-# ============================================================================
-# FastAPI-Users Default Routes
-# ============================================================================
-# Include remaining FastAPI-Users routes (except /me which we overrode above)
-router.include_router(
-    fastapi_users.get_users_router(UserRead, UserUpdate),
-)
+        ) from e

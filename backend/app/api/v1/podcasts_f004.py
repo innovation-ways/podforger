@@ -4,29 +4,29 @@ Enhanced podcast management API endpoints for DD-F004.
 Includes content areas, cover image upload, and status management.
 """
 
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, status, Query
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
-from typing import List, Optional
-from app.core.database import get_db
-from app.models.podcast import Podcast
-from app.models.content_area import PodcastContentArea
-from app.models.user import User
-from app.schemas.podcast_f004 import (
-    PodcastCreateRequest,
-    PodcastUpdateRequest,
-    PodcastResponseF004,
-    PodcastDetailResponse,
-    PodcastStatusUpdate,
-    CoverImageUploadResponse,
-    EpisodeStats
-)
-from app.api.dependencies import get_current_user
-from sqlalchemy import select, delete, func
-import sqlalchemy as sa
-import os
 import uuid
 from pathlib import Path
+
+import sqlalchemy as sa
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+from sqlalchemy import delete, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from app.api.dependencies import get_current_user
+from app.core.database import get_db
+from app.models.content_area import PodcastContentArea
+from app.models.podcast import Podcast
+from app.models.user import User
+from app.schemas.podcast_f004 import (
+    CoverImageUploadResponse,
+    EpisodeStats,
+    PodcastCreateRequest,
+    PodcastDetailResponse,
+    PodcastResponseF004,
+    PodcastStatusUpdate,
+    PodcastUpdateRequest,
+)
 
 router = APIRouter(
     prefix="/podcasts",
@@ -162,9 +162,9 @@ async def create_podcast(
     return podcast
 
 
-@router.get("", response_model=List[PodcastResponseF004])
+@router.get("", response_model=list[PodcastResponseF004])
 async def get_podcasts(
-    status: Optional[str] = Query(None, description="Filter by status (active/archived)"),
+    status: str | None = Query(None, description="Filter by status (active/archived)"),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):

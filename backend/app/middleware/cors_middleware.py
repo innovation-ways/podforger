@@ -4,13 +4,11 @@ Custom CORS middleware for PodForger.
 Provides more permissive CORS handling where OPTIONS requests always succeed
 but only authorized origins receive the allow-origin header.
 """
-from typing import Callable
+from collections.abc import Callable
+
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
-from starlette.datastructures import Headers, MutableHeaders
-
-from app.core.config import settings
 
 
 class CustomCORSMiddleware(BaseHTTPMiddleware):

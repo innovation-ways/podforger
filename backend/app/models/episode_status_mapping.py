@@ -5,7 +5,7 @@ Maps internal database episode status values to user-friendly display statuses
 with icons and colors for frontend presentation.
 """
 
-from sqlalchemy import Column, Integer, String, Text, TIMESTAMP
+from sqlalchemy import TIMESTAMP, Column, Integer, String, Text
 from sqlalchemy.sql import func
 
 from app.core.database import Base

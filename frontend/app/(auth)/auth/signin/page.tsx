@@ -1,17 +1,18 @@
 /**
  * Custom Sign-In Page
  *
- * F070: NextAuth.js Migration
+ * F071: NextAuth Authentication Cleanup
  *
  * Provides email/password and Google OAuth sign-in options.
  * Uses NextAuth.js signIn function for authentication.
+ * Implements role-based redirect (admin → /admin, user → /dashboard).
  */
 
 'use client';
 
 import { useState, Suspense } from 'react';
-import { useSearchParams } from 'next/navigation';
-import { signIn } from 'next-auth/react';
+import { useSearchParams, useRouter } from 'next/navigation';
+import { signIn, getSession } from 'next-auth/react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -25,6 +26,7 @@ import { Loader2, AlertCircle } from 'lucide-react';
  * Handles the sign-in form logic and UI
  */
 function SignInForm() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const rawCallbackUrl = searchParams.get('callbackUrl');
   // Prevent redirect loops - if callbackUrl is an auth page, redirect to dashboard instead
@@ -66,21 +68,33 @@ function SignInForm() {
     setFormError(null);
 
     try {
+      // F071 FIX: Use redirect: false and manually navigate after session is ready
       const result = await signIn('credentials', {
         email,
         password,
-        redirect: false,
-        callbackUrl,
+        redirect: false, // Don't use NextAuth redirect - handle it ourselves
       });
 
       if (result?.error) {
         setFormError(getErrorMessage(result.error) || 'Invalid email or password');
         setIsLoading(false);
       } else if (result?.ok) {
-        // Redirect to callback URL
+        // Success! Wait for session to be fully established
+        console.log('[SignIn] Login successful, waiting for session...');
+
+        // Force session check to ensure cookie is set
+        const session = await getSession();
+        console.log('[SignIn] Session confirmed:', session?.user?.email);
+
+        // Small delay to ensure cookie is propagated
+        await new Promise(resolve => setTimeout(resolve, 500));
+        console.log('[SignIn] Performing full page navigation to:', callbackUrl);
+
+        // Use full page navigation to ensure middleware sees the session cookie
         window.location.href = callbackUrl;
       }
     } catch (err) {
+      console.error('[SignIn] Error:', err);
       setFormError('An unexpected error occurred. Please try again.');
       setIsLoading(false);
     }

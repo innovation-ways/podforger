@@ -4,9 +4,8 @@ Custom error handlers for API responses.
 Provides consistent error handling across the application.
 """
 from fastapi import Request, status
-from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
-from sqlalchemy.exc import IntegrityError
+from fastapi.responses import JSONResponse
 
 
 async def duplicate_email_handler(request: Request, exc: Exception) -> JSONResponse:

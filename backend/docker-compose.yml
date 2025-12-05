@@ -97,6 +97,11 @@ services:
       ALERT_TO_EMAIL: ${ALERT_TO_EMAIL:-admin@podforger.local}
       DASHBOARD_BASE_URL: ${DASHBOARD_BASE_URL:-http://localhost:3000}
 
+      # Brevo Email Service
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      BREVO_FROM_EMAIL: ${BREVO_FROM_EMAIL:-noreply@podforger.com}
+      BREVO_FROM_NAME: ${BREVO_FROM_NAME:-PodForger}
+
       # Celery/Redis (optional - for scheduled tasks)
       CELERY_BROKER_URL: ${CELERY_BROKER_URL:-redis://redis:6379/0}
       CELERY_RESULT_BACKEND: ${CELERY_RESULT_BACKEND:-redis://redis:6379/1}

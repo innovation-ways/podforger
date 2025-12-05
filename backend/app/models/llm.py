@@ -6,7 +6,17 @@ Represents LLM configurations and usage logging.
 
 import enum
 
-from sqlalchemy import Column, Integer, String, Float, Boolean, TIMESTAMP, Text, CheckConstraint, JSON, Index
+from sqlalchemy import (
+    JSON,
+    TIMESTAMP,
+    Boolean,
+    CheckConstraint,
+    Column,
+    Float,
+    Index,
+    Integer,
+    String,
+)
 from sqlalchemy.sql import func
 
 from app.core.database import Base

@@ -26,15 +26,37 @@ export const AdminDashboard: React.FC = () => {
   const muiTheme = useTheme();
   const isDark = muiTheme.palette.mode === 'dark';
 
-  // F070: Authentication is handled via httpOnly session cookies
+  // F071 FIX: Get access token from NextAuth session and send as Bearer token
   const fetchDashboardStats = async () => {
     try {
       setLoading(true);
       const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
+
+      // Get access token from NextAuth session
+      const sessionRes = await fetch('/api/auth/session');
+      if (!sessionRes.ok) {
+        throw new Error('Session fetch failed');
+      }
+
+      const session = await sessionRes.json();
+      const accessToken = session?.accessToken;
+
+      if (!accessToken) {
+        throw new Error('No access token available');
+      }
+
       const response = await fetch(`${apiUrl}/admin/dashboard/stats`, {
-        credentials: 'include', // Send httpOnly session cookie
+        credentials: 'include',
+        headers: {
+          'Authorization': `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
       });
-      if (!response.ok) throw new Error('Failed to fetch stats');
+
+      if (!response.ok) {
+        throw new Error(`Failed to fetch stats: ${response.status}`);
+      }
+
       const data = await response.json();
       setStats(data);
     } catch (error) {

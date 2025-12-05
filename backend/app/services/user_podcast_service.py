@@ -5,7 +5,7 @@ Service layer for user-specific podcast operations including privacy settings,
 collaborator management, and statistics.
 """
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import structlog
 from sqlalchemy import and_, func, select
@@ -526,7 +526,7 @@ class UserPodcastService:
             period_start, and period_end
         """
         # Calculate first day of current month (UTC)
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         period_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
 
         # Single query for all aggregates

@@ -5,32 +5,30 @@ Request/response models for cover images, voice samples, segments, and sharing.
 """
 
 from datetime import datetime
-from typing import List, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
-
 
 # ========== Cover Image Schemas ==========
 
 class CoverImageUploadRequest(BaseModel):
     """Request schema for cover image upload with optional crop"""
 
-    crop_x: Optional[int] = Field(
+    crop_x: int | None = Field(
         None,
         alias="cropX",
         description="X coordinate of crop area (pixels)"
     )
-    crop_y: Optional[int] = Field(
+    crop_y: int | None = Field(
         None,
         alias="cropY",
         description="Y coordinate of crop area (pixels)"
     )
-    crop_width: Optional[int] = Field(
+    crop_width: int | None = Field(
         None,
         alias="cropWidth",
         description="Width of crop area (pixels)"
     )
-    crop_height: Optional[int] = Field(
+    crop_height: int | None = Field(
         None,
         alias="cropHeight",
         description="Height of crop area (pixels)"
@@ -54,12 +52,12 @@ class CoverImageUploadRequest(BaseModel):
 class PodcastScheduleUpdate(BaseModel):
     """Publication schedule configuration"""
 
-    time_of_day: Optional[str] = Field(
+    time_of_day: str | None = Field(
         None,
         alias="timeOfDay",
         description="Time in HH:MM format"
     )
-    day_of_week: Optional[str] = Field(
+    day_of_week: str | None = Field(
         None,
         alias="dayOfWeek",
         description="Day of week (monday-sunday)"
@@ -79,18 +77,18 @@ class PodcastScheduleUpdate(BaseModel):
 class PodcastUpdateRequest(BaseModel):
     """Request schema for podcast updates (F058)"""
 
-    title: Optional[str] = Field(None, max_length=200)
-    description: Optional[str] = None
-    episode_frequency: Optional[str] = Field(
+    title: str | None = Field(None, max_length=200)
+    description: str | None = None
+    episode_frequency: str | None = Field(
         None,
         alias="episodeFrequency",
         description="daily, weekly, or manual"
     )
-    publication_schedule: Optional[dict] = Field(
+    publication_schedule: dict | None = Field(
         None,
         alias="publicationSchedule"
     )
-    content_area_ids: Optional[List[int]] = Field(
+    content_area_ids: list[int] | None = Field(
         None,
         alias="contentAreaIds",
         max_length=5,
@@ -126,7 +124,7 @@ class ContentAreaResponse(BaseModel):
 
     area_id: int = Field(..., serialization_alias="areaId")
     area_name: str = Field(..., serialization_alias="areaName")
-    area_description: Optional[str] = Field(
+    area_description: str | None = Field(
         None,
         serialization_alias="areaDescription"
     )
@@ -138,7 +136,7 @@ class PodcastStatsResponse(BaseModel):
     """Podcast statistics"""
 
     episode_count: int = Field(..., serialization_alias="episodeCount")
-    last_episode_date: Optional[datetime] = Field(
+    last_episode_date: datetime | None = Field(
         None,
         serialization_alias="lastEpisodeDate"
     )
@@ -155,20 +153,20 @@ class EnhancedPodcastDetailResponse(BaseModel):
 
     podcast_id: int = Field(..., serialization_alias="podcastId")
     title: str
-    description: Optional[str]
+    description: str | None
     language_code: str = Field(..., serialization_alias="languageCode")
     episode_frequency: str = Field(..., serialization_alias="episodeFrequency")
-    publication_schedule: Optional[dict] = Field(
+    publication_schedule: dict | None = Field(
         None,
         serialization_alias="publicationSchedule"
     )
-    casters: List[CasterResponse]
-    content_areas: List[ContentAreaResponse] = Field(
+    casters: list[CasterResponse]
+    content_areas: list[ContentAreaResponse] = Field(
         ...,
         serialization_alias="contentAreas"
     )
     stats: PodcastStatsResponse
-    cover_image_url: Optional[str] = Field(
+    cover_image_url: str | None = Field(
         None,
         serialization_alias="coverImageUrl",
         description="Cover image URL (API endpoint)"
@@ -201,11 +199,11 @@ class SegmentResponse(BaseModel):
     segment_order: int = Field(..., serialization_alias="segmentOrder")
     segment_type: str = Field(..., serialization_alias="segmentType")
     script_text: str = Field(..., serialization_alias="scriptText")
-    audio_file_path: Optional[str] = Field(
+    audio_file_path: str | None = Field(
         None,
         serialization_alias="audioFilePath"
     )
-    audio_duration_seconds: Optional[int] = Field(
+    audio_duration_seconds: int | None = Field(
         None,
         serialization_alias="audioDurationSeconds"
     )
@@ -228,8 +226,8 @@ class SegmentResponse(BaseModel):
 class EpisodeMetadataUpdateRequest(BaseModel):
     """Request schema for episode metadata updates"""
 
-    title: Optional[str] = Field(None, max_length=200)
-    description: Optional[str] = None
+    title: str | None = Field(None, max_length=200)
+    description: str | None = None
 
     model_config = ConfigDict(
         populate_by_name=True,

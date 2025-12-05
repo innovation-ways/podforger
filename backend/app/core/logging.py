@@ -7,7 +7,7 @@ Supports both development (human-readable) and production (JSON) formats.
 
 import logging
 import sys
-from typing import List, Any
+from typing import Any
 
 import structlog
 
@@ -55,7 +55,7 @@ def configure_logging(environment: str = "development", stream: Any = None) -> N
     output_stream = stream if stream is not None else sys.stdout
 
     # Shared processors for both structlog and stdlib logging
-    shared_processors: List[Any] = [
+    shared_processors: list[Any] = [
         # Merge context variables (request_id, episode_id, etc.)
         structlog.contextvars.merge_contextvars,
 

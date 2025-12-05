@@ -6,13 +6,11 @@ Integrated with existing task queue system.
 """
 
 import structlog
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from app.core.config import settings
 from app.core.database import async_session_maker
+from app.services.audio_concatenation_service import AudioConcatenationService
 from app.services.audio_generation_service import AudioGenerationService
 from app.services.audio_processing_service import AudioProcessingService
-from app.services.audio_concatenation_service import AudioConcatenationService
 from app.tasks.registry import register_task
 
 logger = structlog.get_logger(__name__)
@@ -119,6 +117,7 @@ async def execute_episode_processing(episode_id: int, job_id: str) -> None:
 
     async with async_session_maker() as session:
         from sqlalchemy import select
+
         from app.models.episode import EpisodeSegment
 
         # Fetch all completed segments
@@ -256,12 +255,13 @@ async def execute_full_episode_audio_pipeline(payload: dict) -> None:
 
         # Step 4: Transition episode to completed state and track consumption
         async with async_session_maker() as session:
+            from sqlalchemy.orm import selectinload
+
+            from app.models.episode import Episode
             from app.services.episode_service import EpisodeService
             from app.services.episode_state_machine import EpisodeStatus
-            from app.services.usage_service import UsageService
             from app.services.tier_service import TierService
-            from app.models.episode import Episode
-            from sqlalchemy.orm import selectinload
+            from app.services.usage_service import UsageService
 
             episode_service = EpisodeService(session)
             await episode_service.transition_state(

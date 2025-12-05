@@ -6,8 +6,10 @@ These can be used for testing and as templates for real tasks.
 """
 
 import asyncio
-from app.tasks.registry import register_task
+
 import structlog
+
+from app.tasks.registry import register_task
 
 logger = structlog.get_logger(__name__)
 

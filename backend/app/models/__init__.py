@@ -6,20 +6,14 @@ Imports all SQLAlchemy models for registration with Base metadata.
 
 # Base class
 from app.core.database import Base
-
-# Core models
-from app.models.podcast import Podcast
 from app.models.caster import Caster, CasterRole
 from app.models.caster_ref import CasterRef
-from app.models.podforger_config import PodforgerConfig
+
+# Classification models
+from app.models.classification import ClassificationJob, RSSArticleClassification
+from app.models.content_area import ContentArea, ContentAreaRSSSource, PodcastContentArea
 from app.models.episode import Episode, EpisodeSegment, EpisodeStatus, SegmentType
 from app.models.episode_status_mapping import EpisodeStatusMapping
-from app.models.user import User
-from app.models.user_preference import UserPreference
-from app.models.content_area import ContentArea, PodcastContentArea, ContentAreaRSSSource
-
-# RSS models
-from app.models.rss import RSSSource, RSSArticle, RSSFetchJob
 
 # LLM models
 from app.models.llm import LLMConfiguration
@@ -30,61 +24,67 @@ from app.models.llm_extended import (
     TopicSearchResult,
 )
 
-# Classification models
-from app.models.classification import ClassificationJob, RSSArticleClassification
+# Core models
+from app.models.podcast import Podcast
+from app.models.podforger_config import PodforgerConfig
+
+# RSS models
+from app.models.rss import RSSArticle, RSSFetchJob, RSSSource
+from app.models.user import User
+from app.models.user_preference import UserPreference
+
 # Alias for compatibility
 ClassifiedArticle = RSSArticleClassification
 
 # Topic models
-from app.models.topic import Topic, EpisodeTopic, PodcastTopic, EpisodeArticle
-
 # Association models
 from app.models.associations import (
-    PodcastRSSSource,
     EpisodeSegmentCaster,
+    MinutePurchase,
+    PodcastConfig,
+    PodcastRSSArticle,
+    PodcastRSSSource,
     ScheduledEpisode,
-    UserRole,
-    UserSession,
     UserAPIKey,
     UserPodcast,
+    UserRole,
+    UserSession,
     UserSubscription,
-    MinutePurchase,
-    PodcastRSSArticle,
-    PodcastConfig,
 )
 
-# Task system models
-from app.models.task_queue import TaskQueue, TaskStatus
-from app.models.scheduled_task import ScheduledTask
-from app.models.schedule_run_history import ScheduleRunHistory
-
-# Notification models (DD-F060)
-from app.models.user_notification import UserNotification
+# Audio models
+from app.models.audio import AudioFile, AudioGenerationJob, EpisodePublishingJob
 
 # Audit & monitoring models
-from app.models.audit import AuditLog, SecurityIncident, Metric
+from app.models.audit import AuditLog, Metric, SecurityIncident
+
+# Billing models (F047, F048)
+from app.models.billing import (
+    Invoice,
+    PaymentMethod,
+    StripeWebhookEvent,
+    Subscription,
+    SubscriptionPlan,
+    TierConfiguration,
+    UsageRecord,
+)
+from app.models.email_change_request import EmailChangeRequest
 
 # Email verification models
 from app.models.email_verification_event import EmailVerificationEvent
-from app.models.email_change_request import EmailChangeRequest
+from app.models.schedule_run_history import ScheduleRunHistory
+from app.models.scheduled_task import ScheduledTask
 
-# Audio models
-from app.models.audio import AudioGenerationJob, AudioFile, EpisodePublishingJob
+# Task system models
+from app.models.task_queue import TaskQueue, TaskStatus
+from app.models.topic import EpisodeArticle, EpisodeTopic, PodcastTopic, Topic
 
 # TTS models
 from app.models.tts_job import TTSJob
 from app.models.tts_worker import TTSWorker
 
-# Billing models (F047, F048)
-from app.models.billing import (
-    SubscriptionPlan,
-    TierConfiguration,
-    Subscription,
-    PaymentMethod,
-    Invoice,
-    UsageRecord,
-    StripeWebhookEvent,
-)
+# Notification models (DD-F060)
+from app.models.user_notification import UserNotification
 
 __all__ = [
     # Base

@@ -7,19 +7,19 @@ Provides endpoints for manually triggering:
 - Episode generation (for specific podcast and date)
 """
 
-from typing import Optional, List
-import structlog
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
-from pydantic import BaseModel, Field
 from datetime import date as date_type
 
-from app.core.database import get_db
-from app.models.user import User
-from app.models.rss import RSSSource
-from app.models.podcast import Podcast
+import structlog
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.auth.permissions import require_admin
+from app.core.database import get_db
+from app.models.podcast import Podcast
+from app.models.rss import RSSSource
+from app.models.user import User
 from app.services.task_queue_service import TaskQueueService
 
 logger = structlog.get_logger()
@@ -34,7 +34,7 @@ router = APIRouter(
 # Request/Response Schemas
 class RSSFetchRequest(BaseModel):
     """Request schema for RSS feed retrieval."""
-    source_ids: Optional[List[int]] = Field(
+    source_ids: list[int] | None = Field(
         None,
         validation_alias="sourceIds",
         description="List of RSS source IDs to fetch (None = all active sources)"
@@ -44,14 +44,14 @@ class RSSFetchRequest(BaseModel):
 class RSSFetchResponse(BaseModel):
     """Response schema for RSS feed retrieval."""
     message: str
-    task_ids: List[int] = Field(..., serialization_alias="taskIds")
+    task_ids: list[int] = Field(..., serialization_alias="taskIds")
     source_count: int = Field(..., serialization_alias="sourceCount")
 
 
 class ClassificationRequest(BaseModel):
     """Request schema for article classification."""
     podcast_id: int = Field(..., validation_alias="podcastId", description="Podcast ID to classify articles for")
-    limit: Optional[int] = Field(100, description="Maximum number of articles to classify", ge=1, le=1000)
+    limit: int | None = Field(100, description="Maximum number of articles to classify", ge=1, le=1000)
 
 
 class ClassificationResponse(BaseModel):
@@ -107,7 +107,7 @@ class PodcastWithEpisodeCount(BaseModel):
     is_active: bool = Field(..., serialization_alias="isActive")
 
 
-@router.get("/rss-sources", response_model=List[RSSSourceInfo])
+@router.get("/rss-sources", response_model=list[RSSSourceInfo])
 async def list_active_rss_sources(
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
@@ -131,7 +131,7 @@ async def list_active_rss_sources(
     ]
 
 
-@router.get("/podcasts", response_model=List[PodcastInfo])
+@router.get("/podcasts", response_model=list[PodcastInfo])
 async def list_active_podcasts(
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
@@ -154,7 +154,7 @@ async def list_active_podcasts(
     ]
 
 
-@router.get("/users-with-podcasts", response_model=List[UserWithPodcastsInfo])
+@router.get("/users-with-podcasts", response_model=list[UserWithPodcastsInfo])
 async def list_users_with_active_podcasts(
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
@@ -200,7 +200,7 @@ async def list_users_with_active_podcasts(
     ]
 
 
-@router.get("/users/{user_id}/podcasts", response_model=List[PodcastWithEpisodeCount])
+@router.get("/users/{user_id}/podcasts", response_model=list[PodcastWithEpisodeCount])
 async def list_user_podcasts_with_episode_count(
     user_id: int,
     session: AsyncSession = Depends(get_db),
@@ -208,6 +208,7 @@ async def list_user_podcasts_with_episode_count(
 ):
     """List active podcasts for a specific user with episode counts."""
     from sqlalchemy import func as sql_func
+
     from app.models.episode import Episode
 
     # Verify user exists

@@ -58,31 +58,32 @@ export const AdminApp = () => {
 
   // Fetch user preferences from database and apply theme ONLY on initial load
   // User's manual theme changes during the session should persist (not revert to profile)
-  // F070: Authentication via NextAuth session with Bearer token
+  // F071: Authentication via NextAuth session with cookies
   useEffect(() => {
     const loadUserPreferences = async () => {
       // Skip if already loaded - ensures we only apply profile theme once on login
       if (preferencesLoaded) return;
 
       try {
-        // Get access token from NextAuth session
+        // Check if user has session
         const sessionResponse = await fetch('/api/auth/session');
         const session = await sessionResponse.json();
 
-        if (!session?.accessToken) {
+        if (!session?.user) {
           // No session, skip preferences load
           setPreferencesLoaded(true);
           return;
         }
 
-        const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
-        // Use Bearer token for FastAPI authentication (F070)
-        const response = await fetch(`${apiUrl}/users/me/preferences`, {
+        // F071: Use API proxy for admin requests (cookies sent automatically)
+        // TODO: Re-enable when /api/admin/users/me/preferences endpoint is implemented
+        // Temporarily disabled to prevent 401 errors that trigger auth redirects
+        /*
+        const response = await fetch('/api/admin/users/me/preferences', {
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': `Bearer ${session.accessToken}`,
           },
-          credentials: 'include',
+          credentials: 'include', // Cookies sent automatically
         });
 
         if (response.ok) {
@@ -93,6 +94,7 @@ export const AdminApp = () => {
             setTheme(preferences.theme);
           }
         }
+        */
       } catch (error) {
         console.error('Failed to load user preferences:', error);
       } finally {

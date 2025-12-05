@@ -4,12 +4,13 @@ Classification Task Executors.
 Task implementations for article classification.
 """
 
-from app.tasks.registry import register_task
+from structlog import get_logger
+
 from app.core.database import async_session_maker
-from app.services.llm_config_selector import LLMConfigSelector
 from app.services.article_classification_service import ArticleClassificationService
 from app.services.classification_job_service import ClassificationJobService
-from structlog import get_logger
+from app.services.llm_config_selector import LLMConfigSelector
+from app.tasks.registry import register_task
 
 logger = get_logger(__name__)
 

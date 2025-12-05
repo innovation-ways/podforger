@@ -4,7 +4,7 @@ Prometheus metrics for Episode Management API.
 Tracks episode operations, API performance, and business metrics.
 """
 
-from prometheus_client import Counter, Histogram, Gauge
+from prometheus_client import Counter, Gauge, Histogram
 
 # Episode operation counters
 episode_list_requests = Counter(

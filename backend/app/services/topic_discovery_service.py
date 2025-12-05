@@ -4,22 +4,22 @@ Topic Discovery Service
 LLM-based topic discovery, clustering, and selection from classified articles.
 """
 
-import structlog
-from typing import Optional, Any
-from datetime import datetime
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, and_, case
+from typing import Any
 
-from app.models.topic import Topic
+import structlog
+from sqlalchemy import case, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.langfuse_client import langfuse_client
 from app.models.classification import RSSArticleClassification
-from app.models.rss import RSSArticle
 from app.models.llm import LLMConfiguration
-from app.services.llm_config_selector import LLMConfigSelector
-from app.services.prompt_template_service import PromptTemplateService
+from app.models.rss import RSSArticle
+from app.models.topic import Topic
+from app.services.llm_clients.anthropic_client import AnthropicClient
 from app.services.llm_clients.ollama_client import OllamaClient
 from app.services.llm_clients.openai_client import OpenAIClient
-from app.services.llm_clients.anthropic_client import AnthropicClient
-from app.core.langfuse_client import langfuse_client
+from app.services.llm_config_selector import LLMConfigSelector
+from app.services.prompt_template_service import PromptTemplateService
 
 logger = structlog.get_logger(__name__)
 

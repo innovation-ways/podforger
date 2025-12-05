@@ -1,8 +1,8 @@
 """User preferences Pydantic schemas for API."""
-from typing import Optional, Literal
-from pydantic import BaseModel, Field, ConfigDict
 from datetime import datetime
+from typing import Literal
 
+from pydantic import BaseModel, ConfigDict, Field
 
 ThemeType = Literal["light", "dark", "system"]
 
@@ -37,14 +37,14 @@ class UserPreferencesUpdate(BaseModel):
     """
 
     # Display preferences
-    theme: Optional[ThemeType] = None
+    theme: ThemeType | None = None
 
     # Email notification preferences
-    email_on_episode_complete: Optional[bool] = Field(None, alias="emailOnEpisodeComplete")
-    email_on_episode_error: Optional[bool] = Field(None, alias="emailOnEpisodeError")
-    email_on_podcast_invite: Optional[bool] = Field(None, alias="emailOnPodcastInvite")
-    email_weekly_digest: Optional[bool] = Field(None, alias="emailWeeklyDigest")
-    email_marketing: Optional[bool] = Field(None, alias="emailMarketing")
+    email_on_episode_complete: bool | None = Field(None, alias="emailOnEpisodeComplete")
+    email_on_episode_error: bool | None = Field(None, alias="emailOnEpisodeError")
+    email_on_podcast_invite: bool | None = Field(None, alias="emailOnPodcastInvite")
+    email_weekly_digest: bool | None = Field(None, alias="emailWeeklyDigest")
+    email_marketing: bool | None = Field(None, alias="emailMarketing")
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -83,7 +83,7 @@ class AvatarInfoResponse(BaseModel):
     """Response schema for avatar information."""
 
     has_avatar: bool = Field(..., alias="hasAvatar", serialization_alias="hasAvatar")
-    avatar_url: Optional[str] = Field(None, alias="avatarUrl", serialization_alias="avatarUrl")
-    avatar_updated_date: Optional[datetime] = Field(None, alias="avatarUpdatedDate", serialization_alias="avatarUpdatedDate")
+    avatar_url: str | None = Field(None, alias="avatarUrl", serialization_alias="avatarUrl")
+    avatar_updated_date: datetime | None = Field(None, alias="avatarUpdatedDate", serialization_alias="avatarUpdatedDate")
 
     model_config = ConfigDict(populate_by_name=True)

@@ -6,7 +6,7 @@ Provides:
 - Scheduled task management (full CRUD + test execute)
 """
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import structlog
 from croniter import croniter
@@ -215,14 +215,14 @@ async def cancel_task(
 
             # Update task status
             task.status = "cancelled"
-            task.completed_at = datetime.now(timezone.utc)
+            task.completed_at = datetime.now(UTC)
 
             # Add cancellation reason to result
             if request and request.reason:
                 task.result = task.result or {}
                 task.result["cancellation_reason"] = request.reason
                 task.result["cancelled_by"] = admin.email
-                task.result["cancelled_at"] = datetime.now(timezone.utc).isoformat()
+                task.result["cancelled_at"] = datetime.now(UTC).isoformat()
 
             await session.commit()
 
@@ -386,7 +386,7 @@ async def create_scheduled_task(
             next_run = None
             if request.is_active:
                 try:
-                    cron = croniter(request.cron_expression, datetime.now(timezone.utc))
+                    cron = croniter(request.cron_expression, datetime.now(UTC))
                     next_run = cron.get_next(datetime)
                 except Exception as e:
                     logger.error("create_scheduled_task_cron_error", error=str(e))
@@ -567,12 +567,12 @@ async def update_scheduled_task(
             task.payload_template = request.payload
             task.is_active = request.is_active
             task.description = request.description
-            task.updated_date = datetime.now(timezone.utc)
+            task.updated_date = datetime.now(UTC)
 
             # Recalculate next_run if active
             if request.is_active:
                 try:
-                    cron = croniter(request.cron_expression, datetime.now(timezone.utc))
+                    cron = croniter(request.cron_expression, datetime.now(UTC))
                     task.next_run = cron.get_next(datetime)
                 except Exception as e:
                     scheduled_task_operations.labels(operation_type="update", success="false").inc()

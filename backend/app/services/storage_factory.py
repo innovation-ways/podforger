@@ -4,8 +4,8 @@ Storage Service Factory
 Creates appropriate storage service based on configuration.
 """
 
+
 import structlog
-from typing import Union
 
 from app.core.config import settings
 from app.services.audio_storage_service import AudioStorageService
@@ -14,7 +14,7 @@ from app.services.local_audio_storage_service import LocalAudioStorageService
 logger = structlog.get_logger(__name__)
 
 
-def create_storage_service() -> Union[AudioStorageService, LocalAudioStorageService]:
+def create_storage_service() -> AudioStorageService | LocalAudioStorageService:
     """
     Create storage service based on STORAGE_MODE configuration.
 

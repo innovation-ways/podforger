@@ -3,10 +3,11 @@ Celery Application Configuration
 
 Provides async task queue for episode generation and background processing.
 """
+import structlog
 from celery import Celery
 from celery.schedules import crontab
+
 from app.core.config import settings
-import structlog
 
 logger = structlog.get_logger(__name__)
 

@@ -4,12 +4,13 @@ Content Extractor Service.
 Handles full article content extraction using Playwright and readability-lxml.
 """
 
-from typing import Optional
-from playwright.async_api import async_playwright, TimeoutError as PlaywrightTimeout
+
+from playwright.async_api import TimeoutError as PlaywrightTimeout
+from playwright.async_api import async_playwright
 from readability import Document
 from structlog import get_logger
 
-from app.services.security.url_validator import validate_url_safe, SSRFValidationError
+from app.services.security.url_validator import validate_url_safe
 
 logger = get_logger(__name__)
 
@@ -41,7 +42,7 @@ class ContentExtractor:
             "+https://podforger.com/bot)"
         )
 
-    async def extract_content(self, url: str) -> Optional[dict[str, any]]:
+    async def extract_content(self, url: str) -> dict[str, any] | None:
         """
         Extract full article content from URL.
 

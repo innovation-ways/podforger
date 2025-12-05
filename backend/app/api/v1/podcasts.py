@@ -12,8 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.dependencies import get_current_user, require_verified_email
 from app.core.database import get_db
 from app.models.user import User
-from app.services.tier_service import TierService
-from app.services.quota_service import QuotaService
+from app.schemas.content_area import ContentAreaResponse
 from app.schemas.podcast import (
     EpisodeStats,
     PodcastCreate,
@@ -24,8 +23,9 @@ from app.schemas.podcast import (
     UserPodcastCreate,
     UserPodcastResponse,
 )
-from app.schemas.content_area import ContentAreaResponse
 from app.services.podcast_service import PodcastService
+from app.services.quota_service import QuotaService
+from app.services.tier_service import TierService
 
 logger = structlog.get_logger()
 
@@ -85,7 +85,8 @@ async def get_podcast_with_access_check(
     content_area_ids_list = [ca.content_area_id for ca in podcast.content_areas] if podcast.content_areas else []
 
     # Calculate episode stats
-    from sqlalchemy import select, func
+    from sqlalchemy import func, select
+
     from app.models.episode import Episode
 
     # Count completed episodes (total)
@@ -596,11 +597,12 @@ async def classify_articles(
     Returns:
         Dict with classification results including counts and costs
     """
-    from sqlalchemy import select, and_, exists
-    from app.models.rss import RSSArticle
-    from app.models.classification import RSSArticleClassification, ClassificationJob
-    from app.models.llm import LLMConfiguration
+    from sqlalchemy import and_, exists, select
+
     from app.models.associations import PodcastRSSSource
+    from app.models.classification import ClassificationJob, RSSArticleClassification
+    from app.models.llm import LLMConfiguration
+    from app.models.rss import RSSArticle
     from app.services.article_classification_service import ArticleClassificationService
 
     logger.info(

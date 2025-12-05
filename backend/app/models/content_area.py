@@ -5,10 +5,10 @@ Content areas provide a user-friendly abstraction over RSS sources,
 allowing users to select broad topic areas for their podcasts.
 """
 
-from sqlalchemy import Column, Integer, String, Text, Boolean, TIMESTAMP
+import sqlalchemy as sa
+from sqlalchemy import TIMESTAMP, Boolean, Column, Integer, String, Text
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
-import sqlalchemy as sa
 
 from app.core.database import Base
 

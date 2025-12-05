@@ -5,7 +5,6 @@ Creates TTS provider instances based on configuration.
 Enables runtime provider switching without code changes.
 """
 
-from typing import Optional
 import structlog
 
 from app.services.tts_providers.base import TTSProvider, TTSProviderError

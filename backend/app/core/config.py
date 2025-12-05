@@ -4,7 +4,6 @@ Application configuration management.
 Uses Pydantic Settings for type-safe environment variable handling.
 """
 
-from typing import Optional
 
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -40,14 +39,14 @@ class Settings(BaseSettings):
 
     # Langfuse (Observability)
     LANGFUSE_URL: str = "http://localhost:3000"
-    LANGFUSE_PUBLIC_KEY: Optional[str] = None
-    LANGFUSE_SECRET_KEY: Optional[str] = None
+    LANGFUSE_PUBLIC_KEY: str | None = None
+    LANGFUSE_SECRET_KEY: str | None = None
 
     # OpenAI (Fallback LLM)
-    OPENAI_API_KEY: Optional[str] = None
+    OPENAI_API_KEY: str | None = None
 
     # Anthropic (Fallback LLM)
-    ANTHROPIC_API_KEY: Optional[str] = None
+    ANTHROPIC_API_KEY: str | None = None
 
     # Task Queue (Celery with Redis)
     CELERY_BROKER_URL: str = "redis://localhost:6379/0"
@@ -71,8 +70,8 @@ class Settings(BaseSettings):
         return [origin.strip() for origin in self.CORS_ORIGINS.split(",")]
 
     # S3 Configuration (for voice file storage)
-    AWS_ACCESS_KEY_ID: Optional[str] = None
-    AWS_SECRET_ACCESS_KEY: Optional[str] = None
+    AWS_ACCESS_KEY_ID: str | None = None
+    AWS_SECRET_ACCESS_KEY: str | None = None
     AWS_REGION: str = "us-east-1"
     S3_BUCKET_NAME: str = "podforger-voices"
     S3_VOICE_PREFIX: str = "voices/"
@@ -87,7 +86,7 @@ class Settings(BaseSettings):
     # Set to "s3" for production (uses S3/MinIO)
     STORAGE_MODE: str = "local"
     LOCAL_STORAGE_PATH: str = "/output"
-    LOCAL_STORAGE_BASE_URL: Optional[str] = None  # Set to HTTP URL if serving files via web server
+    LOCAL_STORAGE_BASE_URL: str | None = None  # Set to HTTP URL if serving files via web server
 
     # Upload Limits
     MAX_VOICE_FILE_SIZE_MB: float = 10.0
@@ -96,7 +95,7 @@ class Settings(BaseSettings):
     UPLOAD_DIR: str = "./uploads"  # Base directory for all uploads (relative to project root)
 
     # Brevo Email Service (F021)
-    BREVO_API_KEY: Optional[str] = None
+    BREVO_API_KEY: str | None = None
     BREVO_FROM_EMAIL: str = "noreply@podforger.com"
     BREVO_FROM_NAME: str = "PodForger"
 
@@ -108,10 +107,10 @@ class Settings(BaseSettings):
     RTF_SCHEDULE_VALUE: float = 1.0
 
     # Stripe Payment Integration (F047)
-    STRIPE_SECRET_KEY: Optional[str] = None
-    STRIPE_PUBLISHABLE_KEY: Optional[str] = None
-    STRIPE_WEBHOOK_SECRET: Optional[str] = None
-    STRIPE_PRO_PRICE_ID: Optional[str] = None
+    STRIPE_SECRET_KEY: str | None = None
+    STRIPE_PUBLISHABLE_KEY: str | None = None
+    STRIPE_WEBHOOK_SECRET: str | None = None
+    STRIPE_PRO_PRICE_ID: str | None = None
     STRIPE_INTEGRATION_ENABLED: bool = False
 
     # NextAuth.js Configuration (F070)
@@ -121,12 +120,12 @@ class Settings(BaseSettings):
     NEXTAUTH_URL: str = "http://localhost:3000"
 
     # Google OAuth Configuration (F070)
-    GOOGLE_CLIENT_ID: Optional[str] = None
-    GOOGLE_CLIENT_SECRET: Optional[str] = None
+    GOOGLE_CLIENT_ID: str | None = None
+    GOOGLE_CLIENT_SECRET: str | None = None
 
     @field_validator('BREVO_API_KEY')
     @classmethod
-    def validate_brevo_key(cls, v: Optional[str], info) -> Optional[str]:
+    def validate_brevo_key(cls, v: str | None, info) -> str | None:
         """Ensure BREVO_API_KEY is set in production environment."""
         # Access environment from info.data
         environment = info.data.get('ENVIRONMENT', 'development')
@@ -140,7 +139,7 @@ class Settings(BaseSettings):
 
     @field_validator('STRIPE_SECRET_KEY')
     @classmethod
-    def validate_stripe_key(cls, v: Optional[str], info) -> Optional[str]:
+    def validate_stripe_key(cls, v: str | None, info) -> str | None:
         """Ensure Stripe keys are set if integration is enabled."""
         stripe_enabled = info.data.get('STRIPE_INTEGRATION_ENABLED', False)
 

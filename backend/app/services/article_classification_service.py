@@ -5,21 +5,22 @@ LLM-based article classification with Langfuse tracking and cost calculation.
 """
 
 import json
-import structlog
-from typing import Dict, Any, Optional
-from sqlalchemy import select, and_
-from sqlalchemy.ext.asyncio import AsyncSession
-from langfuse import Langfuse
+from typing import Any
 
-from app.models.rss import RSSArticle
-from app.models.podcast import Podcast
-from app.models.llm import LLMConfiguration
+import structlog
+from langfuse import Langfuse
+from sqlalchemy import and_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.models.classification import RSSArticleClassification
-from app.services.prompt_injection_validator import PromptInjectionValidator
-from app.services.prompt_template_service import PromptTemplateService
+from app.models.llm import LLMConfiguration
+from app.models.podcast import Podcast
+from app.models.rss import RSSArticle
+from app.services.llm_clients.anthropic_client import AnthropicClient
 from app.services.llm_clients.ollama_client import OllamaClient
 from app.services.llm_clients.openai_client import OpenAIClient
-from app.services.llm_clients.anthropic_client import AnthropicClient
+from app.services.prompt_injection_validator import PromptInjectionValidator
+from app.services.prompt_template_service import PromptTemplateService
 
 logger = structlog.get_logger(__name__)
 
@@ -30,8 +31,8 @@ class ArticleClassificationService:
     def __init__(
         self,
         session: AsyncSession,
-        llm_client: Optional[Any] = None,
-        langfuse_client: Optional[Langfuse] = None,
+        llm_client: Any | None = None,
+        langfuse_client: Langfuse | None = None,
     ) -> None:
         self.session = session
         self.llm_client = llm_client
@@ -52,8 +53,8 @@ class ArticleClassificationService:
         article_id: int,
         podcast_id: int,
         llm_config_id: int,
-        job_id: Optional[int] = None,
-    ) -> Dict[str, Any]:
+        job_id: int | None = None,
+    ) -> dict[str, Any]:
         """
         Classify single article for podcast relevance.
 

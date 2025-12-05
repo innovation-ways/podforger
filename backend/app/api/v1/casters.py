@@ -5,12 +5,11 @@ Provides REST API for managing podcast casters (hosts/guests) with voice file up
 """
 
 from datetime import datetime
-from typing import Optional
 
 import structlog
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
-from fastapi.responses import Response, RedirectResponse
-from pydantic import BaseModel, Field, ConfigDict
+from fastapi.responses import RedirectResponse, Response
+from pydantic import BaseModel, ConfigDict
 from pydantic.alias_generators import to_camel
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -35,14 +34,14 @@ class CasterResponse(BaseModel):
     caster_name: str
     caster_bio: str
     role: str
-    voice_file: Optional[str] = None
-    voice_provider: Optional[str] = None
-    voice_filename: Optional[str] = None
+    voice_file: str | None = None
+    voice_provider: str | None = None
+    voice_filename: str | None = None
     voice_speed: int
     voice_pitch: int
     language_code: str
-    personality_traits: Optional[str] = None
-    expertise_areas: Optional[list[str]] = None
+    personality_traits: str | None = None
+    expertise_areas: list[str] | None = None
     is_active: bool
     created_date: datetime
 
@@ -76,8 +75,8 @@ async def create_caster(
     role: str = Form(..., description="Caster role: 'host' or 'guest'"),
     voice_file: UploadFile = File(..., description="Voice file (WAV format, max 10MB)"),
     language_code: str = Form(default="en", description="Language code (2-letter ISO 639-1)"),
-    personality_traits: Optional[str] = Form(None, description="Personality traits (JSON string)"),
-    expertise_areas: Optional[str] = Form(None, description="Expertise areas (comma-separated)"),
+    personality_traits: str | None = Form(None, description="Personality traits (JSON string)"),
+    expertise_areas: str | None = Form(None, description="Expertise areas (comma-separated)"),
     session: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_role(["system_admin", "podcast_owner"])),
 ) -> CasterResponse:
@@ -192,6 +191,7 @@ async def get_caster_avatar(
     """
     from sqlalchemy import select
     from sqlalchemy.orm import selectinload
+
     from app.models.caster import Caster
 
     # Query caster with caster_ref relationship loaded
@@ -246,13 +246,13 @@ async def get_caster_avatar(
 )
 async def update_caster(
     caster_id: int,
-    caster_name: Optional[str] = Form(None, min_length=1, max_length=200),
-    caster_bio: Optional[str] = Form(None),
-    role: Optional[str] = Form(None, description="'host' or 'guest'"),
-    voice_file: Optional[UploadFile] = File(None, description="New voice file (WAV, max 10MB)"),
-    language_code: Optional[str] = Form(None, description="2-letter ISO 639-1 code"),
-    personality_traits: Optional[str] = Form(None, description="Personality traits (JSON string)"),
-    expertise_areas: Optional[str] = Form(None, description="Expertise areas (comma-separated)"),
+    caster_name: str | None = Form(None, min_length=1, max_length=200),
+    caster_bio: str | None = Form(None),
+    role: str | None = Form(None, description="'host' or 'guest'"),
+    voice_file: UploadFile | None = File(None, description="New voice file (WAV, max 10MB)"),
+    language_code: str | None = Form(None, description="2-letter ISO 639-1 code"),
+    personality_traits: str | None = Form(None, description="Personality traits (JSON string)"),
+    expertise_areas: str | None = Form(None, description="Expertise areas (comma-separated)"),
     session: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_role(["system_admin", "podcast_owner"])),
 ) -> CasterResponse:
@@ -355,9 +355,9 @@ async def delete_caster(
 async def list_casters(
     page: int = 1,
     page_size: int = 20,
-    is_active: Optional[bool] = None,
-    role: Optional[str] = None,
-    language_code: Optional[str] = None,
+    is_active: bool | None = None,
+    role: str | None = None,
+    language_code: str | None = None,
     session: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> CasterList:

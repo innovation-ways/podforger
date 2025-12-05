@@ -1,13 +1,14 @@
 /**
  * React-Admin Data Provider
  *
- * F070: NextAuth.js Migration
- * Uses NextAuth session with FastAPI access token for authentication.
+ * F071: NextAuth Authentication with Bearer Token
+ * Gets access token from NextAuth session and sends as Bearer token to backend.
  */
 
 import { DataProvider, fetchUtils } from 'react-admin';
 import queryString from 'query-string';
 
+// F071 FIX: Use direct backend URL with Bearer token authentication
 const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
 
 interface HttpClientOptions {
@@ -17,16 +18,13 @@ interface HttpClientOptions {
 }
 
 /**
- * Helper function to get NextAuth session via API endpoint
- * Note: We fetch directly from /api/auth/session instead of using getSession()
- * because the Admin app is not wrapped with SessionProvider
+ * Helper to get NextAuth session with access token
  */
-async function getNextAuthSession(): Promise<{ accessToken?: string } | null> {
+async function getSession(): Promise<{ accessToken?: string } | null> {
   try {
     const response = await fetch('/api/auth/session');
     if (response.ok) {
       const session = await response.json();
-      // Check if session has user data (empty session returns {})
       if (session && session.user) {
         return session;
       }
@@ -38,23 +36,24 @@ async function getNextAuthSession(): Promise<{ accessToken?: string } | null> {
 }
 
 /**
- * Custom httpClient that uses Bearer token from NextAuth session
- * Gets access token from session.accessToken (F070)
+ * Custom httpClient for admin requests.
+ *
+ * F071 FIX: Get access token from NextAuth session and send as Bearer token.
  */
 const httpClient = async (url: string, options: HttpClientOptions = {}) => {
   if (!options.headers) {
     options.headers = new Headers({ Accept: 'application/json' });
   }
 
-  // Get access token from NextAuth session via API endpoint
-  const session = await getNextAuthSession();
+  // F071 FIX: Get access token from NextAuth session
+  const session = await getSession();
   if (session?.accessToken) {
     options.headers.set('Authorization', `Bearer ${session.accessToken}`);
   }
 
   return fetchUtils.fetchJson(url, {
     ...options,
-    credentials: 'include',
+    credentials: 'include', // Also include cookies for CORS
   });
 };
 

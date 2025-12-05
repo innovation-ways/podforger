@@ -6,8 +6,8 @@ Authenticated user podcast operations including privacy, collaborators, and stat
 
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_current_user
 from app.core.database import get_db
@@ -162,7 +162,7 @@ async def add_collaborator(
         collabs = await service.list_collaborators(current_user.user_id, podcast_id)
         collab_data = next(c for c in collabs if c["user_id"] == collab.user_id)
         return Collaborator.model_validate(collab_data)
-    except IntegrityError as e:
+    except IntegrityError:
         await session.rollback()
         raise HTTPException(
             status_code=409,
@@ -314,9 +314,9 @@ async def get_monthly_stats(
 # Centralized Schedule Endpoint (DD-F060)
 # ============================================================================
 
-from pydantic import BaseModel, Field
 from datetime import datetime
-from typing import Optional
+
+from pydantic import BaseModel, Field
 
 
 class UserScheduleWithPodcast(BaseModel):
@@ -326,23 +326,23 @@ class UserScheduleWithPodcast(BaseModel):
     schedule_id: int = Field(..., description="Schedule ID")
     task_type: str = Field(..., description="Task type")
     cron_expression: str = Field(..., description="Cron expression")
-    description: Optional[str] = Field(None, description="Schedule description")
+    description: str | None = Field(None, description="Schedule description")
     is_active: bool = Field(..., description="Whether schedule is active")
-    next_run: Optional[datetime] = Field(None, description="Next scheduled run")
-    last_run: Optional[datetime] = Field(None, description="Last run time")
+    next_run: datetime | None = Field(None, description="Next scheduled run")
+    last_run: datetime | None = Field(None, description="Last run time")
     run_count: int = Field(0, description="Total run count")
-    created_at: Optional[datetime] = Field(None, description="Schedule creation time")
+    created_at: datetime | None = Field(None, description="Schedule creation time")
 
     # DD-F060 enhanced fields
-    pause_reason: Optional[str] = Field(None, description="Pause reason if paused")
-    last_error_message: Optional[str] = Field(None, description="Last error message")
+    pause_reason: str | None = Field(None, description="Pause reason if paused")
+    last_error_message: str | None = Field(None, description="Last error message")
     consecutive_failures: int = Field(0, description="Consecutive failure count")
-    user_timezone: Optional[str] = Field(None, description="User timezone")
+    user_timezone: str | None = Field(None, description="User timezone")
 
     # Associated podcast info
     podcast_id: int = Field(..., description="Podcast ID")
     podcast_title: str = Field(..., description="Podcast title")
-    podcast_cover_url: Optional[str] = Field(None, description="Podcast cover image URL")
+    podcast_cover_url: str | None = Field(None, description="Podcast cover image URL")
 
     model_config = {"from_attributes": True}
 
@@ -374,11 +374,11 @@ async def get_user_schedules(
     current_user: User = Depends(get_current_user),
 ) -> UserSchedulesListResponse:
     """Get all schedules for user's podcasts in a single query."""
-    from sqlalchemy import select
-    from sqlalchemy.orm import joinedload
-    from app.models.scheduled_task import ScheduledTask
-    from app.models.podcast import Podcast
     from app.models.user_podcast import UserPodcast
+    from sqlalchemy import select
+
+    from app.models.podcast import Podcast
+    from app.models.scheduled_task import ScheduledTask
 
     try:
         # Get all podcast IDs owned by user

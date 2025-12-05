@@ -5,16 +5,16 @@ Handles RSS fetch job execution including parsing, content extraction,
 deduplication, and metrics tracking.
 """
 
-from datetime import datetime, timezone
-from typing import Optional
-from sqlalchemy.ext.asyncio import AsyncSession
+from datetime import UTC, datetime
+
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
 from structlog import get_logger
 
-from app.models.rss import RSSSource, RSSArticle, RSSFetchJob
-from app.services.rss_parser import RSSParser
+from app.models.rss import RSSArticle, RSSFetchJob, RSSSource
 from app.services.content_extractor import ContentExtractor
+from app.services.rss_parser import RSSParser
 
 logger = get_logger(__name__)
 
@@ -30,8 +30,8 @@ class FetchJobService:
     def __init__(
         self,
         session: AsyncSession,
-        parser: Optional[RSSParser] = None,
-        extractor: Optional[ContentExtractor] = None
+        parser: RSSParser | None = None,
+        extractor: ContentExtractor | None = None
     ) -> None:
         """
         Initialize fetch job service.
@@ -70,7 +70,7 @@ class FetchJobService:
         job = RSSFetchJob(
             source_id=source_id,
             status="running",
-            started_at=datetime.now(timezone.utc),
+            started_at=datetime.now(UTC),
             articles_fetched=0,
             articles_new=0,
             articles_duplicate=0,
@@ -138,11 +138,11 @@ class FetchJobService:
                     logger.info("progress_checkpoint", job_id=job.job_id, progress=f"{idx}/{len(feed_data.get('entries', []))}")
 
             # Update source last_fetched_date
-            source.last_fetched_date = datetime.now(timezone.utc)
+            source.last_fetched_date = datetime.now(UTC)
 
             # Mark job as completed
             job.status = "completed"
-            job.completed_at = datetime.now(timezone.utc)
+            job.completed_at = datetime.now(UTC)
 
             await self.session.commit()
             await self.session.refresh(job)
@@ -162,7 +162,7 @@ class FetchJobService:
 
             # Mark job as failed
             job.status = "failed"
-            job.completed_at = datetime.now(timezone.utc)
+            job.completed_at = datetime.now(UTC)
             job.error_message = str(e)
 
             await self.session.commit()
@@ -170,7 +170,7 @@ class FetchJobService:
 
             raise
 
-    async def _get_source(self, source_id: int) -> Optional[RSSSource]:
+    async def _get_source(self, source_id: int) -> RSSSource | None:
         """Get RSS source by ID."""
         result = await self.session.execute(
             select(RSSSource).where(RSSSource.rss_id == source_id)
@@ -203,7 +203,7 @@ class FetchJobService:
             content=content_data["content"],
             author=entry.get("author", ""),
             published_date=entry["published_date"],
-            fetched_date=datetime.now(timezone.utc)
+            fetched_date=datetime.now(UTC)
         )
 
         self.session.add(article)

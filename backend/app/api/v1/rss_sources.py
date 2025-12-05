@@ -5,16 +5,15 @@ Provides REST API for managing RSS feed sources with RBAC protection.
 """
 
 from datetime import datetime
-from typing import Optional
 
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, Field, ConfigDict, HttpUrl
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_current_user, require_role
 from app.core.database import get_db
-from app.core.metrics import rss_source_operations_total, rss_source_fetch_triggered_total
+from app.core.metrics import rss_source_fetch_triggered_total, rss_source_operations_total
 from app.models.user import User
 from app.services.rss_source_service import RSSSourceService
 
@@ -47,8 +46,8 @@ class RSSSourceCreate(BaseModel):
         description="RSS feed URL (http/https only)",
         validation_alias="feedUrl",
     )
-    description: Optional[str] = Field(None, description="RSS source description")
-    category: Optional[str] = Field(None, max_length=100, description="Content category")
+    description: str | None = Field(None, description="RSS source description")
+    category: str | None = Field(None, max_length=100, description="Content category")
     fetch_interval_minutes: int = Field(
         default=60,
         ge=15,
@@ -87,27 +86,27 @@ class RSSSourceUpdate(BaseModel):
     - isActive → is_active
     """
 
-    rss_name: Optional[str] = Field(
+    rss_name: str | None = Field(
         None,
         min_length=1,
         max_length=200,
         alias="name",
         validation_alias="name",
     )
-    feed_url: Optional[HttpUrl] = Field(
+    feed_url: HttpUrl | None = Field(
         None,
         description="RSS feed URL (http/https only)",
         validation_alias="feedUrl",
     )
-    description: Optional[str] = None
-    category: Optional[str] = Field(None, max_length=100)
-    fetch_interval_minutes: Optional[int] = Field(
+    description: str | None = None
+    category: str | None = Field(None, max_length=100)
+    fetch_interval_minutes: int | None = Field(
         None,
         ge=15,
         le=1440,
         validation_alias="fetchIntervalMinutes",
     )
-    is_active: Optional[bool] = Field(
+    is_active: bool | None = Field(
         None,
         validation_alias="isActive",
     )
@@ -142,11 +141,11 @@ class RSSSourceResponse(BaseModel):
     rss_id: int = Field(..., alias="id", serialization_alias="id")
     rss_name: str = Field(..., alias="name", serialization_alias="name")
     feed_url: str = Field(..., serialization_alias="feedUrl")
-    description: Optional[str] = None
-    category: Optional[str] = None
+    description: str | None = None
+    category: str | None = None
     fetch_interval_minutes: int = Field(..., serialization_alias="fetchIntervalMinutes")
     is_active: bool = Field(..., serialization_alias="isActive")
-    last_fetched_date: Optional[datetime] = Field(
+    last_fetched_date: datetime | None = Field(
         None,
         alias="last_fetched_at",
         serialization_alias="lastFetchedAt",
@@ -319,7 +318,7 @@ async def delete_rss_source(
 async def list_rss_sources(
     page: int = 1,
     page_size: int = 20,
-    is_active: Optional[bool] = None,
+    is_active: bool | None = None,
     session: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> RSSSourceList:

@@ -8,8 +8,9 @@ This seed file is IDEMPOTENT - safe to run multiple times.
 """
 
 import json
-from sqlalchemy.ext.asyncio import AsyncSession
+
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 
 async def seed_prompts(db_session: AsyncSession) -> None:

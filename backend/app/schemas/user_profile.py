@@ -6,7 +6,7 @@ Request/response schemas for user profile management operations.
 
 from datetime import datetime
 
-from pydantic import BaseModel, EmailStr, Field, ConfigDict
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
 class UserProfile(BaseModel):

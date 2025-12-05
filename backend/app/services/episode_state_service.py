@@ -5,14 +5,13 @@ Provides state transition validation logic and state machine enforcement.
 Separates business logic from API layer for better testability.
 """
 
-from typing import Dict, List, Set
 
 
 class EpisodeStateService:
     """Service for episode state machine logic"""
 
     # Valid state transitions mapping
-    VALID_TRANSITIONS: Dict[str, List[str]] = {
+    VALID_TRANSITIONS: dict[str, list[str]] = {
         "pending": [
             # Admin can skip steps for manual override
             "generating_content", "generating_topics", "writing_script",
@@ -32,17 +31,17 @@ class EpisodeStateService:
     }
 
     # All valid episode states
-    VALID_STATES: Set[str] = {
+    VALID_STATES: set[str] = {
         "pending", "generating_content", "generating_topics",
         "writing_script", "generating_audio", "processing_audio",
         "concatenating_audio", "completed", "failed", "cancelled", "archived"
     }
 
     # States allowed for bulk operations (safe to batch update)
-    BULK_SAFE_STATES: Set[str] = {"cancelled", "archived", "pending", "failed"}
+    BULK_SAFE_STATES: set[str] = {"cancelled", "archived", "pending", "failed"}
 
     # Terminal states (no further transitions)
-    TERMINAL_STATES: Set[str] = {"cancelled", "archived"}
+    TERMINAL_STATES: set[str] = {"cancelled", "archived"}
 
     @classmethod
     def validate_transition(cls, current_state: str, new_state: str) -> None:
@@ -83,7 +82,7 @@ class EpisodeStateService:
         return state in cls.BULK_SAFE_STATES
 
     @classmethod
-    def get_next_states(cls, current_state: str) -> List[str]:
+    def get_next_states(cls, current_state: str) -> list[str]:
         """Get list of valid next states from current state"""
         if current_state not in cls.VALID_STATES:
             raise ValueError(f"Invalid state: {current_state}")

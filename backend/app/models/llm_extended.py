@@ -4,7 +4,7 @@ Extended LLM models.
 Represents LLM usage logs, prompt templates, and topic research.
 """
 
-from sqlalchemy import Column, Integer, String, Text, TIMESTAMP, ForeignKey, NUMERIC, JSON
+from sqlalchemy import JSON, NUMERIC, TIMESTAMP, Column, ForeignKey, Integer, String, Text
 from sqlalchemy.sql import func
 
 from app.core.database import Base

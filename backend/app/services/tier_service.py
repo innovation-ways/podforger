@@ -8,9 +8,10 @@ Handles:
 """
 
 from datetime import datetime
-from typing import Optional, Dict, Any, List
-from sqlalchemy.ext.asyncio import AsyncSession
+from typing import Any
+
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.billing import Subscription, TierConfiguration
 
@@ -64,7 +65,7 @@ class TierService:
         else:
             return "free"  # Default tier
 
-    async def get_tier_config(self, tier_name: str) -> Optional[TierConfiguration]:
+    async def get_tier_config(self, tier_name: str) -> TierConfiguration | None:
         """
         Fetch tier configuration for a given tier.
 
@@ -130,7 +131,7 @@ class TierService:
         tier_config = await self.get_user_tier_config(user_id)
         return getattr(tier_config, feature, False)
 
-    async def get_all_tiers(self) -> List[TierConfiguration]:
+    async def get_all_tiers(self) -> list[TierConfiguration]:
         """
         Get all active tier configurations for pricing page.
 
@@ -146,7 +147,7 @@ class TierService:
         result = await self.db.execute(stmt)
         return list(result.scalars().all())
 
-    async def get_tier_comparison(self) -> Dict[str, Any]:
+    async def get_tier_comparison(self) -> dict[str, Any]:
         """
         Get tier comparison data for pricing page.
 

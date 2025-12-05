@@ -4,20 +4,20 @@ Webhook endpoints for external service integrations.
 This module handles incoming webhooks from external services like Brevo and Stripe.
 """
 
-from datetime import datetime
 import logging
+from datetime import datetime
 
+import stripe
 import structlog
-from fastapi import APIRouter, Depends, Request, Response, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-import stripe
 
-from app.core.database import get_db
+from app.auth.permissions import require_admin
 from app.core.config import settings
+from app.core.database import get_db
 from app.models.billing import StripeWebhookEvent
 from app.models.user import User
-from app.auth.permissions import require_admin
 from app.services.brevo_email_service import BrevoEmailService
 from app.services.stripe_service import StripeService
 from app.services.webhook_service import WebhookService

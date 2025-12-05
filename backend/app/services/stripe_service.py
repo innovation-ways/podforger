@@ -10,11 +10,10 @@ Handles all direct interactions with the Stripe API including:
 - Customer Portal session creation
 """
 
-from typing import Optional
 import logging
 
 import stripe
-from stripe import Customer, Subscription, PaymentMethod, Invoice, Event
+from stripe import Customer, Event, Invoice, PaymentMethod, Subscription
 from stripe.billing_portal import Session as PortalSession
 
 from app.core.config import settings
@@ -30,7 +29,7 @@ class StripeService:
     Initializes Stripe API key on instantiation.
     """
 
-    def __init__(self, api_key: Optional[str] = None):
+    def __init__(self, api_key: str | None = None):
         """
         Initialize Stripe service with API key.
 
@@ -48,7 +47,7 @@ class StripeService:
         email: str,
         name: str,
         user_id: int,
-        stripe_customer_id: Optional[str] = None,
+        stripe_customer_id: str | None = None,
     ) -> Customer:
         """
         Get existing Stripe customer or create new one.

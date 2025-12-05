@@ -3,17 +3,17 @@ Admin API endpoints for LLM Configuration management.
 React-Admin CRUD interface for LLM provider configurations.
 """
 
-from typing import Optional
+
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func
 
-from app.core.database import get_db
-from app.models.user import User
-from app.models.llm import LLMConfiguration
 from app.auth.permissions import require_admin
-from app.schemas.llm_config import LLMConfigCreate, LLMConfigUpdate, LLMConfigResponse
+from app.core.database import get_db
+from app.models.llm import LLMConfiguration
+from app.models.user import User
+from app.schemas.llm_config import LLMConfigCreate, LLMConfigResponse, LLMConfigUpdate
 
 logger = structlog.get_logger()
 
@@ -31,8 +31,8 @@ async def list_llm_configs(
     limit: int = Query(10, ge=1, le=100),
     sort_field: str = Query("priority"),
     sort_order: str = Query("DESC"),
-    provider: Optional[str] = Query(None),
-    enabled: Optional[bool] = Query(None),
+    provider: str | None = Query(None),
+    enabled: bool | None = Query(None),
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
 ):

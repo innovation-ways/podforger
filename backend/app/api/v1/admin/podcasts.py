@@ -10,7 +10,7 @@ Implements full CRUD operations with:
 - Authorization (admin-only)
 """
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -544,7 +544,7 @@ async def delete_podcast(
 
     try:
         # Soft delete (set archived_at)
-        podcast.archived_at = datetime.now(timezone.utc)
+        podcast.archived_at = datetime.now(UTC)
 
         # Delete scheduled tasks
         await session.execute(
@@ -753,7 +753,7 @@ async def bulk_delete_podcasts(
         result = await session.execute(
             update(Podcast)
             .where(Podcast.podcast_id.in_(podcast_ids))
-            .values(archived_at=datetime.now(timezone.utc))
+            .values(archived_at=datetime.now(UTC))
         )
 
         # Delete scheduled tasks

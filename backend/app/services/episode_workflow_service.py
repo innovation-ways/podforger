@@ -4,23 +4,22 @@ Episode Workflow Service
 Orchestrates complete episode generation workflow from topic discovery to script generation.
 """
 
-import structlog
-from typing import Optional
 from datetime import datetime
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, and_
 
+import structlog
+from sqlalchemy import and_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.caster import Caster
+from app.models.classification import RSSArticleClassification
 from app.models.episode import Episode, EpisodeSegment
 from app.models.podcast import Podcast
-from app.models.caster import Caster
-from app.models.topic import Topic, EpisodeTopic
-from app.models.classification import RSSArticleClassification
 from app.models.rss import RSSArticle
-from app.core.langfuse_client import langfuse_client
-from app.services.topic_discovery_service import TopicDiscoveryService
-from app.services.script_generation_service import ScriptGenerationService
-from app.services.caster_matching_service import CasterMatchingService
+from app.models.topic import EpisodeTopic, Topic
 from app.services.article_selection_service import ArticleSelectionService
+from app.services.caster_matching_service import CasterMatchingService
+from app.services.script_generation_service import ScriptGenerationService
+from app.services.topic_discovery_service import TopicDiscoveryService
 
 logger = structlog.get_logger(__name__)
 

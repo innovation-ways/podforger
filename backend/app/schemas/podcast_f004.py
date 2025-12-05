@@ -4,9 +4,11 @@ Enhanced podcast schemas for DD-F004 implementation.
 Includes content areas, cover image, and additional fields.
 """
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
-from typing import Optional, List, Dict, Any
 from datetime import datetime
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
 from app.schemas.content_area import ContentAreaResponse
 
 
@@ -20,27 +22,27 @@ class SegmentMix(BaseModel):
 
 class PublicationSchedule(BaseModel):
     """Schema for podcast publication schedule."""
-    day_of_week: Optional[int] = Field(None, ge=0, le=6)  # 0=Monday, 6=Sunday
+    day_of_week: int | None = Field(None, ge=0, le=6)  # 0=Monday, 6=Sunday
     time_of_day: str = Field(default="09:00")  # HH:MM format
 
 
 class PodcastBase(BaseModel):
     """Base schema for podcasts."""
     title: str = Field(..., max_length=200)
-    description: Optional[str] = None
+    description: str | None = None
     language: str = Field(default="en", max_length=10)
     target_duration_minutes: int = Field(default=20, ge=5, le=120)
 
 
 class PodcastCreateRequest(PodcastBase):
     """Request schema for creating a podcast."""
-    cover_image_url: Optional[str] = Field(None, max_length=500)
-    segment_mix: Optional[SegmentMix] = Field(default_factory=SegmentMix)
+    cover_image_url: str | None = Field(None, max_length=500)
+    segment_mix: SegmentMix | None = Field(default_factory=SegmentMix)
     episode_frequency: str = Field(default="weekly")  # daily, weekly, manual
-    publication_schedule: Optional[PublicationSchedule] = None
-    host_caster_id: Optional[int] = None
-    guest_caster_ids: List[int] = Field(default_factory=list)
-    content_area_ids: List[int] = Field(..., min_length=1, max_length=5)
+    publication_schedule: PublicationSchedule | None = None
+    host_caster_id: int | None = None
+    guest_caster_ids: list[int] = Field(default_factory=list)
+    content_area_ids: list[int] = Field(..., min_length=1, max_length=5)
     status: str = Field(default="active")
 
     @field_validator('episode_frequency')
@@ -60,17 +62,17 @@ class PodcastCreateRequest(PodcastBase):
 
 class PodcastUpdateRequest(BaseModel):
     """Request schema for updating a podcast."""
-    title: Optional[str] = Field(None, max_length=200)
-    description: Optional[str] = None
-    language: Optional[str] = Field(None, max_length=10)
-    cover_image_url: Optional[str] = Field(None, max_length=500)
-    target_duration_minutes: Optional[int] = Field(None, ge=5, le=120)
-    segment_mix: Optional[Dict[str, Any]] = None
-    episode_frequency: Optional[str] = None
-    publication_schedule: Optional[Dict[str, Any]] = None
-    host_caster_id: Optional[int] = None
-    guest_caster_ids: Optional[List[int]] = None
-    content_area_ids: Optional[List[int]] = Field(None, min_length=1, max_length=5)
+    title: str | None = Field(None, max_length=200)
+    description: str | None = None
+    language: str | None = Field(None, max_length=10)
+    cover_image_url: str | None = Field(None, max_length=500)
+    target_duration_minutes: int | None = Field(None, ge=5, le=120)
+    segment_mix: dict[str, Any] | None = None
+    episode_frequency: str | None = None
+    publication_schedule: dict[str, Any] | None = None
+    host_caster_id: int | None = None
+    guest_caster_ids: list[int] | None = None
+    content_area_ids: list[int] | None = Field(None, min_length=1, max_length=5)
 
     @field_validator('episode_frequency')
     @classmethod
@@ -103,17 +105,17 @@ class EpisodeStats(BaseModel):
 class PodcastResponseF004(PodcastBase):
     """Response schema for podcasts with DD-F004 fields."""
     podcast_id: int
-    user_id: Optional[int] = None
-    cover_image_url: Optional[str] = None
+    user_id: int | None = None
+    cover_image_url: str | None = None
     status: str
-    segment_mix: Optional[Dict[str, Any]] = None
-    episode_frequency: Optional[str] = None
-    publication_schedule: Optional[Dict[str, Any]] = None
-    host_caster_id: Optional[int] = None
-    guest_caster_ids: Optional[List[int]] = Field(default_factory=list)
-    content_areas: List[ContentAreaResponse] = Field(default_factory=list)
+    segment_mix: dict[str, Any] | None = None
+    episode_frequency: str | None = None
+    publication_schedule: dict[str, Any] | None = None
+    host_caster_id: int | None = None
+    guest_caster_ids: list[int] | None = Field(default_factory=list)
+    content_areas: list[ContentAreaResponse] = Field(default_factory=list)
     created_date: datetime
-    archived_at: Optional[datetime] = None
+    archived_at: datetime | None = None
 
     model_config = ConfigDict(from_attributes=True)
 

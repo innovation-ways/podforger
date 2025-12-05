@@ -7,18 +7,17 @@ Enhanced with user details, preferences, and avatar support.
 
 from datetime import datetime
 from io import BytesIO
-from typing import Optional, Tuple
 
-from sqlalchemy import select, func
+from PIL import Image
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
-from PIL import Image
 
+from app.models.associations import UserPodcast
+from app.models.episode import Episode
+from app.models.podcast import Podcast
 from app.models.user import User
 from app.models.user_preference import UserPreference
-from app.models.associations import UserPodcast
-from app.models.podcast import Podcast
-from app.models.episode import Episode
 
 
 class UserProfileService:
@@ -399,7 +398,7 @@ class UserProfileService:
             "avatar_updated_date": user.avatar_updated_date,
         }
 
-    async def get_avatar(self, user_id: int) -> Optional[Tuple[bytes, str]]:
+    async def get_avatar(self, user_id: int) -> tuple[bytes, str] | None:
         """Get user avatar data.
 
         Args:

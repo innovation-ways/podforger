@@ -6,9 +6,8 @@ Handles cover image validation, encoding/decoding, and placeholder generation.
 
 import base64
 import io
-import os
 from pathlib import Path
-from typing import Tuple
+
 from PIL import Image
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -100,7 +99,7 @@ def encode_image_to_base64(image_bytes: bytes, content_type: str) -> str:
     return data_url
 
 
-def decode_base64_image(data_url: str) -> Tuple[bytes, str]:
+def decode_base64_image(data_url: str) -> tuple[bytes, str]:
     """
     Decode base64 data URL to image bytes.
 
@@ -130,7 +129,7 @@ def decode_base64_image(data_url: str) -> Tuple[bytes, str]:
         raise ValueError(f"Failed to decode data URL: {str(e)}")
 
 
-def generate_placeholder_image() -> Tuple[bytes, str]:
+def generate_placeholder_image() -> tuple[bytes, str]:
     """
     Generate placeholder cover image.
 
@@ -148,7 +147,7 @@ def generate_placeholder_image() -> Tuple[bytes, str]:
     return image_bytes, "image/png"
 
 
-def get_default_podcast_logo() -> Tuple[bytes, str]:
+def get_default_podcast_logo() -> tuple[bytes, str]:
     """
     Get the default podcast logo image.
 

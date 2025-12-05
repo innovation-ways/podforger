@@ -5,23 +5,21 @@ Represents podcast episodes and their audio segments.
 """
 
 import enum
-from decimal import Decimal
 
 from sqlalchemy import (
+    ARRAY,
+    DECIMAL,
+    NUMERIC,
+    TIMESTAMP,
+    BigInteger,
+    Boolean,
+    CheckConstraint,
     Column,
+    ForeignKey,
     Integer,
     String,
     Text,
-    TIMESTAMP,
-    ForeignKey,
-    Enum,
-    DECIMAL,
-    BigInteger,
     UniqueConstraint,
-    ARRAY,
-    NUMERIC,
-    CheckConstraint,
-    Boolean,
 )
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func

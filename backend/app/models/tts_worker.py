@@ -6,16 +6,14 @@ Enables distributed worker management and stuck worker detection.
 """
 
 from datetime import datetime
-from typing import Optional
 
 from sqlalchemy import (
+    CheckConstraint,
     Column,
+    ForeignKey,
+    Index,
     Integer,
     String,
-    Float,
-    ForeignKey,
-    CheckConstraint,
-    Index,
 )
 from sqlalchemy.dialects.postgresql import TIMESTAMP
 from sqlalchemy.orm import relationship
@@ -138,7 +136,7 @@ class TTSWorker(Base):
         return self.last_heartbeat >= heartbeat_threshold
 
     @property
-    def gpu_utilization_percent(self) -> Optional[float]:
+    def gpu_utilization_percent(self) -> float | None:
         """
         Calculate GPU memory utilization percentage
 
@@ -155,7 +153,7 @@ class TTSWorker(Base):
         return self.jobs_completed + self.jobs_failed
 
     @property
-    def success_rate_percent(self) -> Optional[float]:
+    def success_rate_percent(self) -> float | None:
         """
         Calculate job success rate percentage
 

@@ -6,7 +6,7 @@ and admin quota management.
 """
 
 from datetime import datetime
-from typing import Optional
+
 from pydantic import BaseModel, Field
 
 
@@ -17,7 +17,7 @@ class QuotaCheckResponse(BaseModel):
     will_use_alacarte: bool = Field(..., description="Whether a la carte minutes will be used")
     remaining_monthly_minutes: int = Field(..., description="Remaining monthly quota minutes")
     remaining_alacarte_minutes: int = Field(..., description="Remaining a la carte minutes")
-    reason: Optional[str] = Field(None, description="Error reason if not allowed")
+    reason: str | None = Field(None, description="Error reason if not allowed")
 
     class Config:
         json_schema_extra = {
@@ -73,7 +73,7 @@ class ManualGrantRequest(BaseModel):
 
     minutes: int = Field(..., ge=1, le=10000, description="Minutes to grant")
     reason: str = Field(..., min_length=10, max_length=500, description="Admin reason for grant")
-    expires_at: Optional[datetime] = Field(None, description="Expiration date (null = monthly quota type)")
+    expires_at: datetime | None = Field(None, description="Expiration date (null = monthly quota type)")
 
     class Config:
         json_schema_extra = {
@@ -92,7 +92,7 @@ class ManualGrantResponse(BaseModel):
     user_id: int = Field(..., description="User ID")
     minutes: int = Field(..., description="Minutes granted")
     record_type: str = Field(..., description="Record type (manual_grant)")
-    expires_at: Optional[datetime] = Field(..., description="Expiration date")
+    expires_at: datetime | None = Field(..., description="Expiration date")
     granted_by: str = Field(..., description="Admin email who granted")
     reason: str = Field(..., description="Admin reason")
 
@@ -151,7 +151,7 @@ class ConsumptionHistoryRecord(BaseModel):
     """Single consumption history record."""
 
     usage_record_id: int
-    episode_id: Optional[int]
+    episode_id: int | None
     minutes: int
     description: str
     created_at: datetime

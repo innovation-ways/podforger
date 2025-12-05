@@ -7,11 +7,10 @@ recent activity feed, quick actions, and chart data endpoints.
 Created for DD-F005 Phase 1 - Admin Dashboard implementation.
 """
 
-from pydantic import BaseModel, Field, ConfigDict
-from pydantic.alias_generators import to_camel
-from typing import Optional
 from datetime import datetime
 
+from pydantic import BaseModel, ConfigDict, Field
+from pydantic.alias_generators import to_camel
 
 # Dashboard Stats Schemas
 
@@ -59,10 +58,10 @@ class ActivityEntry(BaseModel):
     user_email: str = Field(..., description="User email")
     user_name: str = Field(..., description="User full name")
     action_type: str = Field(..., description="Action type performed")
-    resource_type: Optional[str] = Field(None, description="Resource type affected")
-    resource_id: Optional[int] = Field(None, description="Resource ID")
-    details: Optional[dict] = Field(None, description="Additional action details")
-    ip_address: Optional[str] = Field(None, description="IP address")
+    resource_type: str | None = Field(None, description="Resource type affected")
+    resource_id: int | None = Field(None, description="Resource ID")
+    details: dict | None = Field(None, description="Additional action details")
+    ip_address: str | None = Field(None, description="IP address")
     created_at: datetime = Field(..., description="Timestamp of action")
 
     model_config = ConfigDict(from_attributes=True, populate_by_name=True, alias_generator=to_camel)
@@ -85,7 +84,7 @@ class QuickActionResponse(BaseModel):
     """Quick action execution response."""
 
     success: bool = Field(..., description="Whether action was successful")
-    task_id: Optional[int] = Field(None, description="Task queue ID for tracking (if applicable)")
+    task_id: int | None = Field(None, description="Task queue ID for tracking (if applicable)")
     message: str = Field(..., description="Response message")
 
     model_config = ConfigDict(from_attributes=True, populate_by_name=True, alias_generator=to_camel)

@@ -6,18 +6,52 @@ This is the main application file that initializes FastAPI and configures middle
 
 from contextlib import asynccontextmanager
 from pathlib import Path
+
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import IntegrityError
 
-from app.core.config import settings
-from app.middleware.request_tracing import RequestTracingMiddleware
-from app.middleware.cors_middleware import CustomCORSMiddleware
-from app.api.routes import auth, users
 from app.api import admin
 from app.api.error_handlers import duplicate_email_handler
-from app.api.v1 import audio, rss_sources, casters, llm_configs, podcasts, articles, episodes, topics, podcast_schedules, admin_schedules, public_podcasts, user_podcasts, user_profile, content_areas, podcasts_f004, podcast_wizard, podcasts_f058, webhooks, billing, tiers, notifications, schedule_history, pricing
-from app.api.v1.admin import rss_sources as admin_rss, casters as admin_casters, llm_configs as admin_llm, users as admin_users, podcasts as admin_podcasts, episodes as admin_episodes, launch_processes, analytics as admin_analytics, dashboard as admin_dashboard, task_queue, audit_security, tiers as admin_tiers
+from app.api.routes import auth, users
+from app.api.v1 import (
+    admin_schedules,
+    articles,
+    audio,
+    billing,
+    casters,
+    content_areas,
+    episodes,
+    llm_configs,
+    notifications,
+    podcast_schedules,
+    podcast_wizard,
+    podcasts,
+    podcasts_f004,
+    podcasts_f058,
+    pricing,
+    public_podcasts,
+    quota,
+    rss_sources,
+    schedule_history,
+    tiers,
+    topics,
+    user_podcasts,
+    webhooks,
+)
+from app.api.v1.admin import analytics as admin_analytics
+from app.api.v1.admin import audit_security, launch_processes, task_queue
+from app.api.v1.admin import casters as admin_casters
+from app.api.v1.admin import dashboard as admin_dashboard
+from app.api.v1.admin import episodes as admin_episodes
+from app.api.v1.admin import llm_configs as admin_llm
+from app.api.v1.admin import podcasts as admin_podcasts
+from app.api.v1.admin import rss_sources as admin_rss
+from app.api.v1.admin import tiers as admin_tiers
+from app.api.v1.admin import users as admin_users
+from app.core.config import settings
+from app.middleware.cors_middleware import CustomCORSMiddleware
+from app.middleware.request_tracing import RequestTracingMiddleware
 
 
 @asynccontextmanager
@@ -115,6 +149,7 @@ app.include_router(webhooks.router)  # Webhook endpoints for external integratio
 app.include_router(billing.router, prefix="/api/v1")  # F047: Billing and subscription endpoints
 app.include_router(tiers.router, prefix="/api/v1")  # F048: Tier comparison and user tier info
 app.include_router(pricing.router, prefix="/api/v1")  # F051: Dynamic pricing endpoint
+app.include_router(quota.router)  # F048: User quota and balance endpoints (router has prefix)
 app.include_router(notifications.router, prefix="/api/v1")  # DD-F060: User notifications
 app.include_router(schedule_history.router, prefix="/api/v1")  # DD-F060: Schedule run history
 
@@ -140,8 +175,8 @@ app.include_router(admin_tiers.router)  # F048: Admin tier management (routes in
 # Audio files are stored in /output directory and served at /audio path
 audio_output_path = Path(settings.LOCAL_STORAGE_PATH)
 if audio_output_path.exists():
-    from starlette.middleware.cors import CORSMiddleware as StarletteCORS
     from starlette.applications import Starlette
+    from starlette.middleware.cors import CORSMiddleware as StarletteCORS
 
     # Create a sub-app for static files with its own CORS middleware
     static_app = Starlette()
@@ -172,8 +207,8 @@ async def health_check() -> dict[str, str]:
 @app.get("/metrics")
 async def metrics():
     """Metrics endpoint for Prometheus scraping."""
-    from prometheus_client import generate_latest, CONTENT_TYPE_LATEST
     from fastapi.responses import Response
+    from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
     # Generate Prometheus metrics in text format
     metrics_output = generate_latest()

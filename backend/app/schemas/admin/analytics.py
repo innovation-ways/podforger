@@ -8,7 +8,8 @@ These schemas define request and response structures for:
 - User activity analytics
 """
 
-from datetime import date as Date, datetime
+from datetime import date as Date
+from datetime import datetime
 from decimal import Decimal
 from enum import Enum
 

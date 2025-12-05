@@ -5,9 +5,11 @@ Stores secure, single-use, time-limited tokens for password reset functionality.
 Part of F070: NextAuth.js Migration.
 """
 
-from sqlalchemy import Column, Integer, String, ForeignKey, TIMESTAMP
-from sqlalchemy.sql import func
+from datetime import UTC
+
+from sqlalchemy import TIMESTAMP, Column, ForeignKey, Integer, String
 from sqlalchemy.orm import relationship
+from sqlalchemy.sql import func
 
 from app.core.database import Base
 
@@ -61,5 +63,5 @@ class PasswordResetToken(Base):
     @property
     def is_expired(self) -> bool:
         """Check if token has expired."""
-        from datetime import datetime, timezone
-        return datetime.now(timezone.utc) > self.expires_at
+        from datetime import datetime
+        return datetime.now(UTC) > self.expires_at

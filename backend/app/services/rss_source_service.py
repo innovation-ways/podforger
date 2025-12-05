@@ -4,11 +4,11 @@ RSS Source Service for managing RSS feed sources.
 Handles CRUD operations, URL validation, and manual fetch triggering.
 """
 
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import structlog
 import validators
-from sqlalchemy import and_, func, select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.rss import RSSSource
@@ -43,7 +43,7 @@ class RSSSourceService:
         self,
         rss_name: str,
         feed_url: str,
-        rss_areas: Optional[List[str]] = None,
+        rss_areas: list[str] | None = None,
         fetch_interval_minutes: int = 60,
     ) -> RSSSource:
         """
@@ -102,7 +102,7 @@ class RSSSourceService:
 
         return rss_source
 
-    async def get_rss_source(self, rss_id: int) -> Optional[RSSSource]:
+    async def get_rss_source(self, rss_id: int) -> RSSSource | None:
         """
         Get RSS source by ID.
 
@@ -118,10 +118,10 @@ class RSSSourceService:
     async def update_rss_source(
         self,
         rss_id: int,
-        rss_name: Optional[str] = None,
-        feed_url: Optional[str] = None,
-        rss_areas: Optional[List[str]] = None,
-        fetch_interval_minutes: Optional[int] = None,
+        rss_name: str | None = None,
+        feed_url: str | None = None,
+        rss_areas: list[str] | None = None,
+        fetch_interval_minutes: int | None = None,
     ) -> RSSSource:
         """
         Update RSS source with validation.
@@ -188,8 +188,8 @@ class RSSSourceService:
         logger.info("rss_source_deleted", rss_id=rss_id)
 
     async def list_rss_sources(
-        self, page: int = 1, page_size: int = 20, is_active: Optional[bool] = None
-    ) -> Dict[str, Any]:
+        self, page: int = 1, page_size: int = 20, is_active: bool | None = None
+    ) -> dict[str, Any]:
         """
         List RSS sources with pagination.
 
@@ -239,7 +239,7 @@ class RSSSourceService:
             "page_size": page_size,
         }
 
-    async def trigger_manual_fetch(self, rss_id: int) -> Dict[str, Any]:
+    async def trigger_manual_fetch(self, rss_id: int) -> dict[str, Any]:
         """
         Trigger manual RSS fetch (creates task).
 

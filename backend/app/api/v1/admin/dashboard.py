@@ -13,7 +13,6 @@ from datetime import datetime, timedelta
 from typing import Annotated
 
 import structlog
-from app.models.audit import AuditLog
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -25,6 +24,7 @@ from app.core.metrics import (
     admin_dashboard_latency_seconds,
     admin_dashboard_requests_total,
 )
+from app.models.audit import AuditLog
 from app.models.episode import Episode
 from app.models.podcast import Podcast
 from app.models.task_queue import TaskQueue

@@ -3,20 +3,20 @@ Admin API endpoints for Caster management.
 React-Admin CRUD interface for podcast casters (hosts/guests).
 """
 
-from typing import Optional
+
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func, or_
 
-from app.core.database import get_db
-from app.models.user import User
-from app.models.caster import Caster
-from app.auth.permissions import require_admin
-from app.services.prompt_injection_validator import PromptInjectionValidator
 # Import schemas from existing casters API
 from app.api.v1.casters import CasterResponse
+from app.auth.permissions import require_admin
+from app.core.database import get_db
+from app.models.caster import Caster
+from app.models.user import User
 from app.schemas.caster import CasterCreateRequest, CasterUpdateRequest
+from app.services.prompt_injection_validator import PromptInjectionValidator
 
 logger = structlog.get_logger()
 
@@ -40,19 +40,19 @@ async def list_casters(
     page: int = Query(1, ge=1),
     limit: int = Query(10, ge=1, le=100),
     # Accept both camelCase and snake_case for sorting
-    sortField: Optional[str] = Query(None, alias="sortField"),
-    sort_field: Optional[str] = Query(None),
-    sortOrder: Optional[str] = Query(None, alias="sortOrder"),
-    sort_order: Optional[str] = Query(None),
-    q: Optional[str] = Query(None, description="Search query"),
-    role: Optional[str] = Query(None),
+    sortField: str | None = Query(None, alias="sortField"),
+    sort_field: str | None = Query(None),
+    sortOrder: str | None = Query(None, alias="sortOrder"),
+    sort_order: str | None = Query(None),
+    q: str | None = Query(None, description="Search query"),
+    role: str | None = Query(None),
     # Accept both camelCase and snake_case for filters
-    isActive: Optional[str] = Query(None, alias="isActive"),
-    is_active: Optional[bool] = Query(None),
-    voiceFilename: Optional[str] = Query(None, alias="voiceFilename"),
-    voice_filename: Optional[str] = Query(None),
-    languageCode: Optional[str] = Query(None, alias="languageCode"),
-    language_code: Optional[str] = Query(None),
+    isActive: str | None = Query(None, alias="isActive"),
+    is_active: bool | None = Query(None),
+    voiceFilename: str | None = Query(None, alias="voiceFilename"),
+    voice_filename: str | None = Query(None),
+    languageCode: str | None = Query(None, alias="languageCode"),
+    language_code: str | None = Query(None),
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
 ):

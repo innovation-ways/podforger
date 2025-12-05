@@ -5,10 +5,11 @@ Service for loading and caching LLM prompt templates from the database.
 Implements in-memory caching per service instance to avoid repeated queries.
 """
 
+from typing import Any
+
 import structlog
-from typing import Dict, Any
-from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.llm_extended import PromptTemplate
 
@@ -43,14 +44,14 @@ class PromptTemplateService:
             db_session: SQLAlchemy async session
         """
         self.db = db_session
-        self._cache: Dict[str, PromptTemplate] = {}
+        self._cache: dict[str, PromptTemplate] = {}
         self._cache_hits = 0
         self._cache_misses = 0
 
     async def get_prompt(
         self,
         template_name: str,
-        variables: Dict[str, Any],
+        variables: dict[str, Any],
         include_system_prompt: bool = False,
     ) -> str:
         """
@@ -179,7 +180,7 @@ class PromptTemplateService:
         self._cache_misses = 0
         logger.info("prompt_cache_cleared", templates_cleared=cache_size)
 
-    def get_cache_stats(self) -> Dict[str, int]:
+    def get_cache_stats(self) -> dict[str, int]:
         """
         Get cache statistics.
 

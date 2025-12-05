@@ -4,12 +4,13 @@ Scheduled Task Model
 Cron-style recurring task configuration for automated task execution.
 """
 
-from datetime import datetime, timezone
-from typing import Optional, List, TYPE_CHECKING
-from sqlalchemy import Column, Integer, String, Boolean, Text, DateTime
+from datetime import UTC, datetime
+from typing import TYPE_CHECKING
+
+from sqlalchemy import Boolean, Column, DateTime, Integer, String, Text
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.sql import func
 from sqlalchemy.orm import Mapped, relationship
+from sqlalchemy.sql import func
 
 from app.core.database import Base
 
@@ -131,7 +132,7 @@ class ScheduledTask(Base):
     )
 
     # Relationships
-    run_history: Mapped[List["ScheduleRunHistory"]] = relationship(
+    run_history: Mapped[list["ScheduleRunHistory"]] = relationship(
         "ScheduleRunHistory",
         back_populates="scheduled_task",
         cascade="all, delete-orphan",
@@ -174,7 +175,7 @@ class ScheduledTask(Base):
             return False
         if self.next_run is None:
             return False
-        return self.next_run <= datetime.now(timezone.utc)
+        return self.next_run <= datetime.now(UTC)
 
     @property
     def status_summary(self) -> str:
@@ -194,7 +195,7 @@ class ScheduledTask(Base):
         """Check if schedule is paused (inactive with a pause reason)."""
         return not self.is_active and self.pause_reason is not None
 
-    def pause(self, reason: str, error_message: Optional[str] = None) -> None:
+    def pause(self, reason: str, error_message: str | None = None) -> None:
         """
         Pause the schedule with a reason.
 

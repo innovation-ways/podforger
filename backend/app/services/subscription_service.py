@@ -9,16 +9,14 @@ Handles subscription management including:
 - Subscription status updates
 """
 
-from datetime import datetime, timedelta
-from typing import Optional
 import logging
+from datetime import datetime, timedelta
 
-from sqlalchemy import select, func
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.models.billing import Subscription, SubscriptionPlan, UsageRecord
-from app.models.user import User
 
 logger = logging.getLogger(__name__)
 
@@ -34,7 +32,7 @@ class SubscriptionService:
         self,
         db: AsyncSession,
         user_id: int,
-    ) -> Optional[Subscription]:
+    ) -> Subscription | None:
         """
         Get user's current subscription with plan details.
 
@@ -57,7 +55,7 @@ class SubscriptionService:
         self,
         db: AsyncSession,
         stripe_subscription_id: str,
-    ) -> Optional[Subscription]:
+    ) -> Subscription | None:
         """
         Get subscription by Stripe subscription ID.
 
@@ -80,7 +78,7 @@ class SubscriptionService:
         self,
         db: AsyncSession,
         plan_id: int,
-    ) -> Optional[SubscriptionPlan]:
+    ) -> SubscriptionPlan | None:
         """
         Get subscription plan by ID.
 
@@ -97,7 +95,7 @@ class SubscriptionService:
         self,
         db: AsyncSession,
         name: str,
-    ) -> Optional[SubscriptionPlan]:
+    ) -> SubscriptionPlan | None:
         """
         Get subscription plan by name (e.g., 'free', 'pro').
 
@@ -116,7 +114,7 @@ class SubscriptionService:
         self,
         db: AsyncSession,
         stripe_price_id: str,
-    ) -> Optional[SubscriptionPlan]:
+    ) -> SubscriptionPlan | None:
         """
         Get subscription plan by Stripe price ID.
 

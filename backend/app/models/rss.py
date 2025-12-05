@@ -5,16 +5,16 @@ Represents RSS sources, articles, and fetch jobs.
 """
 
 from sqlalchemy import (
+    ARRAY,
+    TIMESTAMP,
+    Boolean,
+    CheckConstraint,
     Column,
+    ForeignKey,
     Integer,
     String,
     Text,
-    Boolean,
-    TIMESTAMP,
-    ForeignKey,
     UniqueConstraint,
-    ARRAY,
-    CheckConstraint,
 )
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func

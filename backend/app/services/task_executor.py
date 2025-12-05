@@ -6,14 +6,14 @@ Implements concurrency control, timeout enforcement, and error handling.
 """
 
 import asyncio
-from datetime import datetime, timezone
-from typing import Optional
+from datetime import UTC, datetime
+
+import structlog
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.task_queue import TaskQueue
 from app.services.task_queue_service import TaskQueueService
 from app.tasks.registry import get_task_executor
-from app.models.task_queue import TaskQueue
-import structlog
 
 logger = structlog.get_logger(__name__)
 
@@ -35,7 +35,7 @@ class TaskExecutor:
         max_concurrent: int = 5,
         poll_interval_seconds: float = 1.0,
         task_timeout: int = 3600,  # Default 1 hour for long-running tasks like episode generation
-        worker_id: Optional[str] = None,
+        worker_id: str | None = None,
     ) -> None:
         """
         Initialize task executor.
@@ -56,7 +56,7 @@ class TaskExecutor:
         self.queue_service = TaskQueueService(session)
         self._semaphore = asyncio.Semaphore(max_concurrent)
         self._is_running = False
-        self._last_activity: Optional[datetime] = None
+        self._last_activity: datetime | None = None
         self._shutdown_event = asyncio.Event()
         self._active_tasks: set[asyncio.Task] = set()
 
@@ -213,7 +213,7 @@ class TaskExecutor:
                     duration_seconds=task.duration_seconds,
                 )
 
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 error_msg = f"Task execution timed out after {self.task_timeout} seconds"
                 logger.error(
                     "task_execution_timeout",
@@ -244,9 +244,9 @@ class TaskExecutor:
         finally:
             # Always release semaphore
             self._semaphore.release()
-            self._last_activity = datetime.now(timezone.utc)
+            self._last_activity = datetime.now(UTC)
 
-    async def wait_for_active_tasks(self, timeout: Optional[float] = None) -> None:
+    async def wait_for_active_tasks(self, timeout: float | None = None) -> None:
         """
         Wait for all active tasks to complete.
 
@@ -263,7 +263,7 @@ class TaskExecutor:
                 asyncio.gather(*self._active_tasks, return_exceptions=True),
                 timeout=timeout
             )
-        except asyncio.TimeoutError:
+        except TimeoutError:
             logger.warning(
                 "wait_for_active_tasks_timeout",
                 worker_id=self.worker_id,

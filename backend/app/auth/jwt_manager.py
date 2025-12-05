@@ -3,8 +3,10 @@
 Handles access and refresh token creation with expiration.
 """
 from datetime import datetime, timedelta
-from typing import Dict, Any
+from typing import Any
+
 from jose import JWTError, jwt
+
 from app.core.config import settings
 
 
@@ -80,7 +82,7 @@ class JWTManager:
         token = jwt.encode(payload, self.secret_key, algorithm=self.ALGORITHM)
         return token
 
-    def verify_token(self, token: str) -> Dict[str, Any]:
+    def verify_token(self, token: str) -> dict[str, Any]:
         """
         Verify and decode JWT token.
 

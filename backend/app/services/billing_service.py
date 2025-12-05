@@ -4,15 +4,13 @@ Billing service for invoices, payments, and refunds.
 Handles invoice management, a la carte minute purchases, and refund calculations.
 """
 
-from datetime import datetime, timedelta
-from typing import Optional
 import logging
+from datetime import datetime, timedelta
 
-from sqlalchemy import select, func
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
 
-from app.models.billing import Invoice, UsageRecord, PaymentMethod, Subscription
+from app.models.billing import Invoice, PaymentMethod, Subscription, UsageRecord
 from app.services.subscription_service import SubscriptionService
 
 logger = logging.getLogger(__name__)
@@ -30,7 +28,7 @@ class BillingService:
         self,
         db: AsyncSession,
         user_id: int,
-        subscription_id: Optional[int],
+        subscription_id: int | None,
         stripe_invoice_id: str,
         invoice_type: str,
         amount_total_cents: int,
@@ -38,9 +36,9 @@ class BillingService:
         amount_tax_cents: int = 0,
         currency: str = "USD",
         status: str = "open",
-        period_start: Optional[datetime] = None,
-        period_end: Optional[datetime] = None,
-        paid_at: Optional[datetime] = None,
+        period_start: datetime | None = None,
+        period_end: datetime | None = None,
+        paid_at: datetime | None = None,
     ) -> Invoice:
         """
         Create invoice record in database.
@@ -89,7 +87,7 @@ class BillingService:
         self,
         db: AsyncSession,
         invoice_id: int,
-    ) -> Optional[Invoice]:
+    ) -> Invoice | None:
         """
         Get invoice by ID.
 
@@ -106,7 +104,7 @@ class BillingService:
         self,
         db: AsyncSession,
         stripe_invoice_id: str,
-    ) -> Optional[Invoice]:
+    ) -> Invoice | None:
         """
         Get invoice by Stripe invoice ID.
 
@@ -125,7 +123,7 @@ class BillingService:
         self,
         db: AsyncSession,
         user_id: int,
-        status: Optional[str] = None,
+        status: str | None = None,
         limit: int = 20,
         offset: int = 0,
     ) -> tuple[list[Invoice], int]:
@@ -262,13 +260,13 @@ class BillingService:
         self,
         db: AsyncSession,
         user_id: int,
-        subscription_id: Optional[int],
+        subscription_id: int | None,
         stripe_payment_method_id: str,
         payment_type: str,
-        card_brand: Optional[str] = None,
-        card_last4: Optional[str] = None,
-        card_exp_month: Optional[int] = None,
-        card_exp_year: Optional[int] = None,
+        card_brand: str | None = None,
+        card_last4: str | None = None,
+        card_exp_month: int | None = None,
+        card_exp_year: int | None = None,
         is_default: bool = False,
     ) -> PaymentMethod:
         """
@@ -312,7 +310,7 @@ class BillingService:
         self,
         db: AsyncSession,
         payment_method_id: int,
-    ) -> Optional[PaymentMethod]:
+    ) -> PaymentMethod | None:
         """
         Get payment method by ID.
 
@@ -329,7 +327,7 @@ class BillingService:
         self,
         db: AsyncSession,
         stripe_payment_method_id: str,
-    ) -> Optional[PaymentMethod]:
+    ) -> PaymentMethod | None:
         """
         Get payment method by Stripe payment method ID.
 

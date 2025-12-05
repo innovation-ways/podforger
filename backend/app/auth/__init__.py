@@ -1,25 +1,11 @@
-"""Authentication and authorization module."""
-from fastapi_users import FastAPIUsers
+"""
+Authentication module.
 
-from app.models.user import User
-from app.auth.backend import auth_backend
-from app.auth.dependencies import get_user_manager
+F071: All authentication now handled via NextAuth.js cookies.
+- app.api.dependencies.get_current_user - Cookie-based auth dependency
+- app.core.nextauth - JWT validation from session cookie
 
-# FastAPI-Users instance
-fastapi_users = FastAPIUsers[User, int](
-    get_user_manager,
-    [auth_backend]
-)
+Legacy FastAPI-Users authentication has been removed.
+"""
 
-# Current user dependencies
-current_active_user = fastapi_users.current_user(active=True)
-current_verified_user = fastapi_users.current_user(active=True, verified=True)
-current_superuser = fastapi_users.current_user(active=True, superuser=True)
-
-__all__ = [
-    "fastapi_users",
-    "auth_backend",
-    "current_active_user",
-    "current_verified_user",
-    "current_superuser"
-]
+__all__: list[str] = []

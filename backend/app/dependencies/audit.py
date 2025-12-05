@@ -4,13 +4,12 @@ Audit Logging Dependencies
 Provides FastAPI dependencies for automatic audit trail logging in API endpoints.
 """
 
-from typing import Optional, Callable, Any
-from fastapi import Request, Depends
+import structlog
+from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.services.audit_service import AuditService
-import structlog
 
 logger = structlog.get_logger(__name__)
 
@@ -60,7 +59,7 @@ class AuditLogger:
         self.ip_address = self._get_client_ip()
         self.user_agent = request.headers.get("user-agent")
 
-    def _get_client_ip(self) -> Optional[str]:
+    def _get_client_ip(self) -> str | None:
         """
         Extract client IP address from request.
 
@@ -85,10 +84,10 @@ class AuditLogger:
     async def log_success(
         self,
         action_type: str,
-        user_id: Optional[int] = None,
-        resource_type: Optional[str] = None,
-        resource_id: Optional[int] = None,
-        action_details: Optional[dict] = None,
+        user_id: int | None = None,
+        resource_type: str | None = None,
+        resource_id: int | None = None,
+        action_details: dict | None = None,
     ) -> int:
         """
         Log successful action to audit trail.
@@ -119,10 +118,10 @@ class AuditLogger:
         self,
         action_type: str,
         error_message: str,
-        user_id: Optional[int] = None,
-        resource_type: Optional[str] = None,
-        resource_id: Optional[int] = None,
-        action_details: Optional[dict] = None,
+        user_id: int | None = None,
+        resource_type: str | None = None,
+        resource_id: int | None = None,
+        action_details: dict | None = None,
     ) -> int:
         """
         Log failed action to audit trail.
@@ -153,9 +152,9 @@ class AuditLogger:
     async def log_access_denied(
         self,
         action_type: str,
-        user_id: Optional[int] = None,
-        resource_type: Optional[str] = None,
-        resource_id: Optional[int] = None,
+        user_id: int | None = None,
+        resource_type: str | None = None,
+        resource_id: int | None = None,
         reason: str = "Insufficient permissions",
     ) -> int:
         """

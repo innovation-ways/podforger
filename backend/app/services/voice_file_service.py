@@ -6,7 +6,6 @@ Handles WAV file validation, S3 upload, and file cleanup.
 
 import os
 import time
-from typing import BinaryIO
 
 import boto3
 import structlog
@@ -14,10 +13,10 @@ from botocore.exceptions import ClientError
 from fastapi import UploadFile
 
 from app.core.metrics import (
-    voice_file_uploads_total,
-    voice_file_upload_duration_seconds,
-    voice_file_size_bytes,
     voice_file_deletes_total,
+    voice_file_size_bytes,
+    voice_file_upload_duration_seconds,
+    voice_file_uploads_total,
 )
 
 logger = structlog.get_logger()

@@ -5,11 +5,12 @@ Provides email notifications for critical system events such as episode generati
 """
 
 import os
-from enum import Enum
-from typing import Optional, Dict, Any
 from dataclasses import dataclass, field
-from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
+from email.mime.text import MIMEText
+from enum import Enum
+from typing import Any
+
 import aiosmtplib
 import structlog
 
@@ -27,13 +28,13 @@ class AlertLevel(Enum):
 @dataclass
 class AlertContext:
     """Context information for alerts"""
-    episode_id: Optional[int] = None
-    podcast_id: Optional[int] = None
-    podcast_title: Optional[str] = None
-    episode_title: Optional[str] = None
-    error_message: Optional[str] = None
-    failed_stage: Optional[str] = None
-    additional_context: Dict[str, Any] = field(default_factory=dict)
+    episode_id: int | None = None
+    podcast_id: int | None = None
+    podcast_title: str | None = None
+    episode_title: str | None = None
+    error_message: str | None = None
+    failed_stage: str | None = None
+    additional_context: dict[str, Any] = field(default_factory=dict)
 
 
 class EmailAlertingService:
@@ -46,13 +47,13 @@ class EmailAlertingService:
 
     def __init__(
         self,
-        enabled: Optional[bool] = None,
-        smtp_host: Optional[str] = None,
-        smtp_port: Optional[int] = None,
-        smtp_username: Optional[str] = None,
-        smtp_password: Optional[str] = None,
-        from_email: Optional[str] = None,
-        to_email: Optional[str] = None,
+        enabled: bool | None = None,
+        smtp_host: str | None = None,
+        smtp_port: int | None = None,
+        smtp_username: str | None = None,
+        smtp_password: str | None = None,
+        from_email: str | None = None,
+        to_email: str | None = None,
     ):
         """
         Initialize Email Alerting Service.

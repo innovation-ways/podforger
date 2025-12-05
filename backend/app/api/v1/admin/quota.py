@@ -6,22 +6,21 @@ Admin-only endpoints for manual quota grants and usage analytics.
 
 import structlog
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func
 
-from app.api.dependencies import get_current_user
 from app.auth.permissions import require_admin
 from app.core.database import get_db
+from app.models.billing import UsageRecord
 from app.models.user import User
-from app.models.billing import UsageRecord, Subscription, TierConfiguration
 from app.schemas.quota import (
     ManualGrantRequest,
     ManualGrantResponse,
-    UsageAnalyticsResponse,
     TopConsumer,
+    UsageAnalyticsResponse,
 )
-from app.services.usage_service import UsageService
 from app.services.tier_service import TierService
+from app.services.usage_service import UsageService
 
 logger = structlog.get_logger()
 

@@ -2,11 +2,11 @@
 Episode Pydantic schemas for API request/response validation.
 """
 
-from pydantic import BaseModel, ConfigDict, Field
-from typing import Optional, List
-from datetime import datetime
 from datetime import date as date_type
+from datetime import datetime
 from decimal import Decimal
+
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class EpisodeGenerateRequest(BaseModel):
@@ -34,14 +34,14 @@ class EpisodeResponse(BaseModel):
     episode_id: int = Field(..., serialization_alias="episodeId")
     podcast_id: int = Field(..., serialization_alias="podcastId")
     title: str
-    description: Optional[str]
+    description: str | None
     date: date_type
     status: str
-    duration_seconds: Optional[int] = Field(None, serialization_alias="durationSeconds")
-    audio_file_path: Optional[str] = Field(None, serialization_alias="audioFilePath")
-    script_generated_at: Optional[datetime] = Field(None, serialization_alias="scriptGeneratedAt")
-    audio_generated_at: Optional[datetime] = Field(None, serialization_alias="audioGeneratedAt")
-    error_message: Optional[str] = Field(None, serialization_alias="errorMessage")
+    duration_seconds: int | None = Field(None, serialization_alias="durationSeconds")
+    audio_file_path: str | None = Field(None, serialization_alias="audioFilePath")
+    script_generated_at: datetime | None = Field(None, serialization_alias="scriptGeneratedAt")
+    audio_generated_at: datetime | None = Field(None, serialization_alias="audioGeneratedAt")
+    error_message: str | None = Field(None, serialization_alias="errorMessage")
     created_at: datetime = Field(..., serialization_alias="createdAt")
     updated_at: datetime = Field(..., serialization_alias="updatedAt")
 
@@ -53,16 +53,16 @@ class EpisodeSegmentResponse(BaseModel):
 
     segment_id: int = Field(..., serialization_alias="segmentId")
     episode_id: int = Field(..., serialization_alias="episodeId")
-    topic_id: Optional[int] = Field(None, serialization_alias="topicId")
+    topic_id: int | None = Field(None, serialization_alias="topicId")
     segment_type: str = Field(..., serialization_alias="segmentType")
     segment_order: int = Field(..., serialization_alias="segmentOrder")
-    script_text: Optional[str] = Field(None, serialization_alias="scriptText")
-    participating_casters: List[int] = Field(..., serialization_alias="participatingCasters")
-    audio_file_path: Optional[str] = Field(None, serialization_alias="audioFilePath")
-    duration_seconds: Optional[int] = Field(None, serialization_alias="durationSeconds")
+    script_text: str | None = Field(None, serialization_alias="scriptText")
+    participating_casters: list[int] = Field(..., serialization_alias="participatingCasters")
+    audio_file_path: str | None = Field(None, serialization_alias="audioFilePath")
+    duration_seconds: int | None = Field(None, serialization_alias="durationSeconds")
     status: str
-    llm_config_id: Optional[int] = Field(None, serialization_alias="llmConfigId")
-    llm_cost: Optional[Decimal] = Field(None, serialization_alias="llmCost")
+    llm_config_id: int | None = Field(None, serialization_alias="llmConfigId")
+    llm_cost: Decimal | None = Field(None, serialization_alias="llmCost")
     created_at: datetime = Field(..., serialization_alias="createdAt")
     updated_at: datetime = Field(..., serialization_alias="updatedAt")
 
@@ -77,17 +77,17 @@ class EpisodeListItem(BaseModel):
     episode_id: int = Field(..., serialization_alias="episodeId")
     podcast_id: int = Field(..., serialization_alias="podcastId")
     episode_number: int = Field(..., serialization_alias="episodeNumber")
-    title: Optional[str] = None
-    description: Optional[str] = None
+    title: str | None = None
+    description: str | None = None
     status: str
-    audio_file_path: Optional[str] = Field(None, serialization_alias="audioFilePath")
-    audio_duration_seconds: Optional[int] = Field(None, serialization_alias="audioDurationSeconds")
+    audio_file_path: str | None = Field(None, serialization_alias="audioFilePath")
+    audio_duration_seconds: int | None = Field(None, serialization_alias="audioDurationSeconds")
     total_cost_usd: float = Field(..., serialization_alias="totalCostUsd")
-    created_date: Optional[str] = Field(None, serialization_alias="createdDate")
-    completed_date: Optional[str] = Field(None, serialization_alias="completedDate")
+    created_date: str | None = Field(None, serialization_alias="createdDate")
+    completed_date: str | None = Field(None, serialization_alias="completedDate")
     # F025: Public/Private Episode Publishing
     is_public: bool = Field(False, serialization_alias="isPublic")
-    published_at: Optional[datetime] = Field(None, serialization_alias="publishedAt")
+    published_at: datetime | None = Field(None, serialization_alias="publishedAt")
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -98,7 +98,7 @@ class EpisodeListResponse(BaseModel):
     total: int
     page: int
     per_page: int = Field(..., serialization_alias="perPage")
-    items: List[EpisodeListItem]
+    items: list[EpisodeListItem]
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -107,7 +107,7 @@ class EpisodeArticleResponse(BaseModel):
     """Episode article association information."""
 
     article_id: int = Field(..., serialization_alias="articleId")
-    assigned_date: Optional[str] = Field(None, serialization_alias="assignedDate")
+    assigned_date: str | None = Field(None, serialization_alias="assignedDate")
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -117,25 +117,25 @@ class EpisodeDetailResponse(BaseModel):
 
     episode_id: int = Field(..., serialization_alias="episodeId")
     podcast_id: int = Field(..., serialization_alias="podcastId")
-    podcast_title: Optional[str] = Field(None, serialization_alias="podcastTitle")
+    podcast_title: str | None = Field(None, serialization_alias="podcastTitle")
     episode_number: int = Field(..., serialization_alias="episodeNumber")
-    title: Optional[str] = None
-    description: Optional[str] = None
+    title: str | None = None
+    description: str | None = None
     status: str
-    script_content: Optional[str] = Field(None, serialization_alias="scriptContent")
-    audio_file_path: Optional[str] = Field(None, serialization_alias="audioFilePath")
-    audio_stream_url: Optional[str] = Field(None, serialization_alias="audioStreamUrl")
-    audio_duration_seconds: Optional[int] = Field(None, serialization_alias="audioDurationSeconds")
-    audio_file_size_bytes: Optional[int] = Field(None, serialization_alias="audioFileSizeBytes")
+    script_content: str | None = Field(None, serialization_alias="scriptContent")
+    audio_file_path: str | None = Field(None, serialization_alias="audioFilePath")
+    audio_stream_url: str | None = Field(None, serialization_alias="audioStreamUrl")
+    audio_duration_seconds: int | None = Field(None, serialization_alias="audioDurationSeconds")
+    audio_file_size_bytes: int | None = Field(None, serialization_alias="audioFileSizeBytes")
     total_cost_usd: float = Field(..., serialization_alias="totalCostUsd")
-    created_date: Optional[str] = Field(None, serialization_alias="createdDate")
-    completed_date: Optional[str] = Field(None, serialization_alias="completedDate")
-    published_date: Optional[str] = Field(None, serialization_alias="publishedDate")
+    created_date: str | None = Field(None, serialization_alias="createdDate")
+    completed_date: str | None = Field(None, serialization_alias="completedDate")
+    published_date: str | None = Field(None, serialization_alias="publishedDate")
     # F025: Public/Private Episode Publishing
     is_public: bool = Field(False, serialization_alias="isPublic")
-    published_at: Optional[datetime] = Field(None, serialization_alias="publishedAt")
-    segments: List[EpisodeSegmentResponse]
-    articles: List[EpisodeArticleResponse]
+    published_at: datetime | None = Field(None, serialization_alias="publishedAt")
+    segments: list[EpisodeSegmentResponse]
+    articles: list[EpisodeArticleResponse]
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -198,23 +198,23 @@ class RecentEpisodeItem(BaseModel):
     episode_id: int = Field(..., serialization_alias="episodeId")
     podcast_id: int = Field(..., serialization_alias="podcastId")
     podcast_title: str = Field(..., serialization_alias="podcastTitle")
-    podcast_cover_url: Optional[str] = Field(None, serialization_alias="podcastCoverUrl")
+    podcast_cover_url: str | None = Field(None, serialization_alias="podcastCoverUrl")
     episode_number: int = Field(..., serialization_alias="episodeNumber")
-    title: Optional[str] = None
-    description: Optional[str] = None
+    title: str | None = None
+    description: str | None = None
     status: str
     display_status: str = Field(..., serialization_alias="displayStatus")
-    status_icon: Optional[str] = Field(None, serialization_alias="statusIcon")
-    status_color: Optional[str] = Field(None, serialization_alias="statusColor")
-    audio_file_path: Optional[str] = Field(None, serialization_alias="audioFilePath")
-    audio_duration_seconds: Optional[int] = Field(None, serialization_alias="audioDurationSeconds")
+    status_icon: str | None = Field(None, serialization_alias="statusIcon")
+    status_color: str | None = Field(None, serialization_alias="statusColor")
+    audio_file_path: str | None = Field(None, serialization_alias="audioFilePath")
+    audio_duration_seconds: int | None = Field(None, serialization_alias="audioDurationSeconds")
     total_cost_usd: float = Field(0.0, serialization_alias="totalCostUsd")
-    created_date: Optional[str] = Field(None, serialization_alias="createdDate")
-    completed_date: Optional[str] = Field(None, serialization_alias="completedDate")
-    published_date: Optional[str] = Field(None, serialization_alias="publishedDate")
+    created_date: str | None = Field(None, serialization_alias="createdDate")
+    completed_date: str | None = Field(None, serialization_alias="completedDate")
+    published_date: str | None = Field(None, serialization_alias="publishedDate")
     # F025: Public/Private Episode Publishing
     is_public: bool = Field(False, serialization_alias="isPublic")
-    published_at: Optional[datetime] = Field(None, serialization_alias="publishedAt")
+    published_at: datetime | None = Field(None, serialization_alias="publishedAt")
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -223,7 +223,7 @@ class RecentEpisodesResponse(BaseModel):
     """Response for recent episodes endpoint."""
 
     total: int
-    items: List[RecentEpisodeItem]
+    items: list[RecentEpisodeItem]
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -234,7 +234,7 @@ class EpisodeFilteredListResponse(BaseModel):
     total: int
     page: int
     per_page: int = Field(..., serialization_alias="perPage")
-    items: List[RecentEpisodeItem]  # Reuse same schema as recent episodes
+    items: list[RecentEpisodeItem]  # Reuse same schema as recent episodes
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -255,7 +255,7 @@ class EpisodePublishResponse(BaseModel):
 
     episode_id: int = Field(..., serialization_alias="episodeId")
     is_public: bool = Field(..., serialization_alias="isPublic")
-    published_at: Optional[datetime] = Field(None, serialization_alias="publishedAt")
+    published_at: datetime | None = Field(None, serialization_alias="publishedAt")
     message: str
 
     model_config = ConfigDict(from_attributes=True)
@@ -276,8 +276,8 @@ class PodcastInfo(BaseModel):
     """Nested podcast information for public episode."""
     podcast_id: int = Field(..., serialization_alias="podcastId")
     title: str
-    cover_image_url: Optional[str] = Field(None, serialization_alias="coverImageUrl")
-    content_areas: List[ContentAreaItem] = Field(default_factory=list, serialization_alias="contentAreas")
+    cover_image_url: str | None = Field(None, serialization_alias="coverImageUrl")
+    content_areas: list[ContentAreaItem] = Field(default_factory=list, serialization_alias="contentAreas")
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -299,12 +299,12 @@ class PublicEpisodeItem(BaseModel):
     episode_id: int = Field(..., serialization_alias="episodeId")
     podcast_id: int = Field(..., serialization_alias="podcastId")
     episode_number: int = Field(..., serialization_alias="episodeNumber")
-    title: Optional[str] = None
-    description: Optional[str] = None
+    title: str | None = None
+    description: str | None = None
     status: str
-    audio_file_path: Optional[str] = Field(None, serialization_alias="audioFilePath")
-    audio_duration_seconds: Optional[int] = Field(None, serialization_alias="audioDurationSeconds")
-    published_date: Optional[datetime] = Field(None, serialization_alias="publishedDate")
+    audio_file_path: str | None = Field(None, serialization_alias="audioFilePath")
+    audio_duration_seconds: int | None = Field(None, serialization_alias="audioDurationSeconds")
+    published_date: datetime | None = Field(None, serialization_alias="publishedDate")
 
     # Nested data
     podcast: PodcastInfo
@@ -316,7 +316,7 @@ class PublicEpisodeItem(BaseModel):
 class PublicEpisodeListResponse(BaseModel):
     """Paginated response for public episodes list."""
 
-    items: List[PublicEpisodeItem]
+    items: list[PublicEpisodeItem]
     total: int = Field(..., description="Total number of episodes matching filter")
     page: int = Field(..., description="Current page number (1-based)")
     per_page: int = Field(..., serialization_alias="perPage", description="Episodes per page")
@@ -334,7 +334,7 @@ class AdjacentEpisodeInfo(BaseModel):
 
     episode_id: int = Field(..., serialization_alias="episodeId")
     episode_number: int = Field(..., serialization_alias="episodeNumber")
-    title: Optional[str] = None
+    title: str | None = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -342,8 +342,8 @@ class AdjacentEpisodeInfo(BaseModel):
 class AdjacentEpisodesResponse(BaseModel):
     """Response for adjacent episodes navigation endpoint."""
 
-    previous: Optional[AdjacentEpisodeInfo] = None
-    next: Optional[AdjacentEpisodeInfo] = Field(None, serialization_alias="next")
+    previous: AdjacentEpisodeInfo | None = None
+    next: AdjacentEpisodeInfo | None = Field(None, serialization_alias="next")
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -355,11 +355,11 @@ class SegmentCasterInfo(BaseModel):
 
     caster_id: int = Field(..., serialization_alias="casterId")
     caster_name: str = Field(..., serialization_alias="casterName")
-    caster_bio: Optional[str] = Field(None, serialization_alias="casterBio")
+    caster_bio: str | None = Field(None, serialization_alias="casterBio")
     role: str  # 'host' or 'guest'
-    personality_traits: Optional[str] = Field(None, serialization_alias="personalityTraits")
-    expertise_areas: Optional[List[str]] = Field(None, serialization_alias="expertiseAreas")
-    avatar_url: Optional[str] = Field(None, serialization_alias="avatarUrl")
+    personality_traits: str | None = Field(None, serialization_alias="personalityTraits")
+    expertise_areas: list[str] | None = Field(None, serialization_alias="expertiseAreas")
+    avatar_url: str | None = Field(None, serialization_alias="avatarUrl")
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -369,20 +369,20 @@ class EpisodeSegmentDetailResponse(BaseModel):
 
     segment_id: int = Field(..., serialization_alias="segmentId")
     episode_id: int = Field(..., serialization_alias="episodeId")
-    topic_id: Optional[int] = Field(None, serialization_alias="topicId")
+    topic_id: int | None = Field(None, serialization_alias="topicId")
     segment_type: str = Field(..., serialization_alias="segmentType")
     segment_order: int = Field(..., serialization_alias="segmentOrder")
-    script_text: Optional[str] = Field(None, serialization_alias="scriptText")
-    participating_casters: List[int] = Field(..., serialization_alias="participatingCasters")
-    audio_file_path: Optional[str] = Field(None, serialization_alias="audioFilePath")
-    audio_stream_url: Optional[str] = Field(None, serialization_alias="audioStreamUrl")
-    duration_seconds: Optional[int] = Field(None, serialization_alias="durationSeconds")
+    script_text: str | None = Field(None, serialization_alias="scriptText")
+    participating_casters: list[int] = Field(..., serialization_alias="participatingCasters")
+    audio_file_path: str | None = Field(None, serialization_alias="audioFilePath")
+    audio_stream_url: str | None = Field(None, serialization_alias="audioStreamUrl")
+    duration_seconds: int | None = Field(None, serialization_alias="durationSeconds")
     start_time_seconds: int = Field(0, serialization_alias="startTimeSeconds")
     status: str
-    llm_config_id: Optional[int] = Field(None, serialization_alias="llmConfigId")
-    llm_cost: Optional[Decimal] = Field(None, serialization_alias="llmCost")
+    llm_config_id: int | None = Field(None, serialization_alias="llmConfigId")
+    llm_cost: Decimal | None = Field(None, serialization_alias="llmCost")
     created_at: datetime = Field(..., serialization_alias="createdAt")
     updated_at: datetime = Field(..., serialization_alias="updatedAt")
-    casters: List[SegmentCasterInfo] = Field(default_factory=list)
+    casters: list[SegmentCasterInfo] = Field(default_factory=list)
 
     model_config = ConfigDict(from_attributes=True)

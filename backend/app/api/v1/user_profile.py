@@ -5,28 +5,25 @@ Authenticated endpoints for user profile viewing and updating.
 Enhanced with user details, preferences, and avatar support.
 """
 
+
 import structlog
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Response
-from fastapi.responses import StreamingResponse
+from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
-from io import BytesIO
 
 from app.api.dependencies import get_current_user
 from app.core.database import get_db
 from app.models.user import User
+from app.schemas.user_preference import (
+    AvatarInfoResponse,
+    AvatarUploadResponse,
+    UserPreferencesRead,
+    UserPreferencesReplace,
+    UserPreferencesUpdate,
+)
 from app.schemas.user_profile import (
-    NotificationPreferences,
-    NotificationPreferencesUpdate,
     UserActivityStats,
     UserProfile,
     UserProfileUpdate,
-)
-from app.schemas.user_preference import (
-    UserPreferencesRead,
-    UserPreferencesUpdate,
-    UserPreferencesReplace,
-    AvatarUploadResponse,
-    AvatarInfoResponse,
 )
 from app.services.user_profile_service import UserProfileService
 

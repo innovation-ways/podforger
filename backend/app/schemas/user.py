@@ -1,10 +1,8 @@
 """User Pydantic schemas for API."""
-from typing import Optional
-from pydantic import BaseModel, EmailStr, Field, field_validator, ConfigDict
 import re
 from datetime import datetime
 
-from app.models.user import UserRole
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
 class UserPreferencesRead(BaseModel):
@@ -25,8 +23,8 @@ class UserRead(BaseModel):
 
     user_id: int = Field(..., alias="id")
     email: EmailStr
-    first_name: Optional[str] = Field(None, alias="firstName")
-    last_name: Optional[str] = Field(None, alias="lastName")
+    first_name: str | None = Field(None, alias="firstName")
+    last_name: str | None = Field(None, alias="lastName")
     role: str
     is_active: bool = Field(..., alias="isActive")
     is_verified: bool = Field(..., alias="isVerified")
@@ -34,14 +32,14 @@ class UserRead(BaseModel):
 
     # User details
     timezone: str = Field(default="UTC")
-    country: Optional[str] = None
+    country: str | None = None
     preferred_language: str = Field(default="en", alias="preferredLanguage")
 
     # Avatar info (computed fields, not direct database fields)
     has_avatar: bool = Field(default=False, alias="hasAvatar")
 
     # User preferences
-    preferences: Optional[UserPreferencesRead] = None
+    preferences: UserPreferencesRead | None = None
 
     # Timestamps
     created_date: datetime = Field(..., alias="createdDate")
@@ -55,8 +53,8 @@ class UserCreate(BaseModel):
 
     email: EmailStr
     password: str = Field(..., min_length=12, max_length=128)
-    first_name: Optional[str] = Field(None, max_length=100, alias="firstName")
-    last_name: Optional[str] = Field(None, max_length=100, alias="lastName")
+    first_name: str | None = Field(None, max_length=100, alias="firstName")
+    last_name: str | None = Field(None, max_length=100, alias="lastName")
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -104,21 +102,21 @@ class UserCreate(BaseModel):
 class UserUpdate(BaseModel):
     """User update schema."""
 
-    password: Optional[str] = Field(None, min_length=12, max_length=128)
-    email: Optional[EmailStr] = None
-    first_name: Optional[str] = Field(None, max_length=100, alias="firstName")
-    last_name: Optional[str] = Field(None, max_length=100, alias="lastName")
+    password: str | None = Field(None, min_length=12, max_length=128)
+    email: EmailStr | None = None
+    first_name: str | None = Field(None, max_length=100, alias="firstName")
+    last_name: str | None = Field(None, max_length=100, alias="lastName")
 
     # User details
-    timezone: Optional[str] = Field(None, max_length=50)
-    country: Optional[str] = Field(None, min_length=2, max_length=2)  # ISO 3166-1 alpha-2
-    preferred_language: Optional[str] = Field(None, max_length=10, alias="preferredLanguage")  # ISO 639-1
+    timezone: str | None = Field(None, max_length=50)
+    country: str | None = Field(None, min_length=2, max_length=2)  # ISO 3166-1 alpha-2
+    preferred_language: str | None = Field(None, max_length=10, alias="preferredLanguage")  # ISO 639-1
 
     model_config = ConfigDict(populate_by_name=True)
 
     @field_validator("country")
     @classmethod
-    def validate_country_code(cls, v: Optional[str]) -> Optional[str]:
+    def validate_country_code(cls, v: str | None) -> str | None:
         """Validate country code is uppercase 2-letter ISO code."""
         if v is None:
             return v
@@ -128,7 +126,7 @@ class UserUpdate(BaseModel):
 
     @field_validator("preferred_language")
     @classmethod
-    def validate_language_code(cls, v: Optional[str]) -> Optional[str]:
+    def validate_language_code(cls, v: str | None) -> str | None:
         """Validate language code format."""
         if v is None:
             return v
@@ -140,7 +138,7 @@ class UserUpdate(BaseModel):
 
     @field_validator("password")
     @classmethod
-    def validate_password_strength(cls, v: Optional[str]) -> Optional[str]:
+    def validate_password_strength(cls, v: str | None) -> str | None:
         """Validate password if provided."""
         if v is None:
             return v
@@ -210,5 +208,5 @@ class AvatarInfoResponse(BaseModel):
     """Avatar info response schema."""
 
     has_avatar: bool
-    avatar_url: Optional[str] = None
-    avatar_updated_date: Optional[datetime] = None
+    avatar_url: str | None = None
+    avatar_updated_date: datetime | None = None

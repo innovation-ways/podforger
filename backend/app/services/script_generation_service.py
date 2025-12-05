@@ -4,22 +4,22 @@ Script Generation Service
 LLM-based script generation for all episode segment types with multi-caster dialogue.
 """
 
+from typing import Any
+
 import structlog
-from typing import Optional, Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.episode import Episode, EpisodeSegment, SegmentType
 from app.models.caster import Caster
-from app.models.topic import Topic
 from app.models.classification import RSSArticleClassification
-from app.models.rss import RSSArticle
+from app.models.episode import Episode, EpisodeSegment, SegmentType
 from app.models.llm import LLMConfiguration
-from app.core.langfuse_client import langfuse_client
-from app.services.llm_config_selector import LLMConfigSelector
-from app.services.prompt_template_service import PromptTemplateService
+from app.models.rss import RSSArticle
+from app.models.topic import Topic
+from app.services.llm_clients.anthropic_client import AnthropicClient
 from app.services.llm_clients.ollama_client import OllamaClient
 from app.services.llm_clients.openai_client import OpenAIClient
-from app.services.llm_clients.anthropic_client import AnthropicClient
+from app.services.llm_config_selector import LLMConfigSelector
+from app.services.prompt_template_service import PromptTemplateService
 
 logger = structlog.get_logger(__name__)
 
@@ -419,12 +419,12 @@ class ScriptGenerationService:
                 if topic_title:
                     fallback_script = f"Speaker 1: Today we're diving into {topic_title}. This is a fascinating subject that has been making waves in recent months. Let's explore what makes this topic so important and why you should care about it. We'll break down the key concepts and share practical insights you can apply right away."
                 else:
-                    fallback_script = f"Speaker 1: Welcome to today's episode! We have some fascinating topics to discuss with you. Let's dive right in and explore what's been happening in the world of technology and innovation. Stay tuned as we unpack the latest developments and share our insights on the trends shaping our future."
+                    fallback_script = "Speaker 1: Welcome to today's episode! We have some fascinating topics to discuss with you. Let's dive right in and explore what's been happening in the world of technology and innovation. Stay tuned as we unpack the latest developments and share our insights on the trends shaping our future."
             else:
                 if topic_title:
                     fallback_script = f"Speaker 1: Welcome everyone! Today we're exploring {topic_title}. Speaker 2: This is such an important topic! I'm excited to dive into the details with you. Speaker 1: Absolutely! Let's break down what makes this significant and share some key insights. Speaker 2: And we'll make sure to cover the practical implications too."
                 else:
-                    fallback_script = f"Speaker 1: Welcome everyone to today's show! Speaker 2: Thanks for joining us! We're excited to share some incredible stories and insights with you today. Speaker 1: Absolutely! We've got a packed episode covering the latest developments in our field. Speaker 2: Let's get started and see what's been making waves recently."
+                    fallback_script = "Speaker 1: Welcome everyone to today's show! Speaker 2: Thanks for joining us! We're excited to share some incredible stories and insights with you today. Speaker 1: Absolutely! We've got a packed episode covering the latest developments in our field. Speaker 2: Let's get started and see what's been making waves recently."
 
             return {
                 "script": fallback_script,

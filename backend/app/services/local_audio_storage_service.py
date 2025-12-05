@@ -5,13 +5,12 @@ Development-only storage service that saves audio files to local /output directo
 Compatible with AudioStorageService interface for easy switching to S3 in production.
 """
 
-from pathlib import Path
-from typing import Optional
-import structlog
-import subprocess
 import json
 import re
-import shutil
+import subprocess
+from pathlib import Path
+
+import structlog
 
 logger = structlog.get_logger(__name__)
 
@@ -31,7 +30,7 @@ class LocalAudioStorageService:
     def __init__(
         self,
         base_path: str = "/output",
-        base_url: Optional[str] = None,
+        base_url: str | None = None,
     ):
         """
         Initialize local audio storage service

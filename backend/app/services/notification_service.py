@@ -8,15 +8,14 @@ Handles:
 """
 
 import logging
+from datetime import datetime
+
 import structlog
-from datetime import datetime, timedelta
-from typing import Optional
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
 
 from app.models.user import User
-from app.services.usage_service import UsageService
 from app.services.tier_service import TierService
+from app.services.usage_service import UsageService
 
 logger_struct = structlog.get_logger()
 logger = logging.getLogger(__name__)

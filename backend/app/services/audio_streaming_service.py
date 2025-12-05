@@ -5,10 +5,10 @@ Serves local audio files via HTTP with range request support for seeking.
 """
 
 from pathlib import Path
-from typing import Optional, Tuple
+
+import structlog
 from fastapi import HTTPException, Request, status
 from fastapi.responses import StreamingResponse
-import structlog
 
 logger = structlog.get_logger(__name__)
 
@@ -78,7 +78,7 @@ class AudioStreamingService:
             )
             raise ValueError(f"Path traversal detected or invalid path: {file_uri}")
 
-    def _parse_range_header(self, range_header: str, file_size: int) -> Tuple[int, int]:
+    def _parse_range_header(self, range_header: str, file_size: int) -> tuple[int, int]:
         """
         Parse HTTP Range header and return (start, end) byte positions.
 
@@ -122,7 +122,7 @@ class AudioStreamingService:
     async def stream_audio_file(
         self,
         file_uri: str,
-        request: Optional[Request] = None
+        request: Request | None = None
     ) -> StreamingResponse:
         """
         Stream audio file with range request support for seeking.

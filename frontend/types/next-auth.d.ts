@@ -1,7 +1,7 @@
 /**
  * NextAuth.js TypeScript Type Declarations
  *
- * F070: NextAuth.js Migration
+ * F071: NextAuth Authentication Cleanup
  *
  * Extends NextAuth.js default types with PodForger-specific user properties.
  * These types are used throughout the application for type-safe session access.
@@ -29,11 +29,11 @@ declare module 'next-auth' {
       /** Whether user account is active */
       isActive?: boolean;
       /** Whether user is a superuser */
-      isSuperuser?: boolean;
+      isSuperuser: boolean;
       /** User role (user, admin, superadmin) */
       role: string;
     } & DefaultSession['user'];
-    /** FastAPI backend access token for API calls */
+    /** F071 FIX: FastAPI JWT access token for backend API authentication */
     accessToken?: string;
   }
 
@@ -52,10 +52,10 @@ declare module 'next-auth' {
     /** Whether user account is active */
     isActive?: boolean;
     /** Whether user is a superuser */
-    isSuperuser?: boolean;
+    isSuperuser: boolean;
     /** User role */
     role: string;
-    /** FastAPI backend access token */
+    /** F071 FIX: FastAPI JWT access token for backend API authentication */
     accessToken?: string;
   }
 }
@@ -78,10 +78,10 @@ declare module 'next-auth/jwt' {
     /** Whether user account is active */
     isActive?: boolean;
     /** Whether user is a superuser */
-    isSuperuser?: boolean;
+    isSuperuser: boolean;
     /** User role */
     role: string;
-    /** FastAPI backend access token */
+    /** F071 FIX: FastAPI JWT access token for backend API authentication */
     accessToken?: string;
   }
 }

@@ -4,14 +4,14 @@ Caster Matching Service
 Personality-based role assignment for multi-speaker dynamics.
 """
 
+
 import structlog
-from typing import Optional
+from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, and_
 
 from app.models.caster import Caster, CasterRole
-from app.models.topic import Topic
 from app.models.episode import SegmentType
+from app.models.topic import Topic
 
 logger = structlog.get_logger(__name__)
 
@@ -26,7 +26,7 @@ class CasterMatchingService:
         self,
         podcast_id: int,
         segment_type: SegmentType,
-        topic: Optional[Topic] = None,
+        topic: Topic | None = None,
     ) -> list[Caster]:
         """
         Match casters to segment type based on roles and personalities.
@@ -109,7 +109,7 @@ class CasterMatchingService:
             return selected
 
     async def _score_caster_for_segment(
-        self, caster: Caster, segment_type: SegmentType, topic: Optional[Topic]
+        self, caster: Caster, segment_type: SegmentType, topic: Topic | None
     ) -> float:
         """
         Score caster suitability for segment.

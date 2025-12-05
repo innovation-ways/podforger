@@ -5,20 +5,19 @@ Represents article classification jobs and results.
 """
 
 from sqlalchemy import (
+    TIMESTAMP,
+    Boolean,
+    CheckConstraint,
     Column,
+    Float,
+    ForeignKey,
     Integer,
     String,
     Text,
-    Boolean,
-    Float,
-    ARRAY,
-    TIMESTAMP,
-    ForeignKey,
     UniqueConstraint,
-    CheckConstraint,
 )
-from sqlalchemy.sql import func
 from sqlalchemy.dialects.postgresql import ARRAY as PG_ARRAY
+from sqlalchemy.sql import func
 
 from app.core.database import Base
 

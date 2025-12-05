@@ -8,11 +8,11 @@ and enqueueing tasks when they're due to run.
 import asyncio
 import signal
 import sys
-from typing import Optional
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+
+import structlog
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import sessionmaker
-import structlog
 
 from app.core.config import settings
 from app.services.task_scheduler import TaskScheduler
@@ -36,7 +36,7 @@ class SchedulerDaemon:
         self,
         daemon_id: str = "scheduler-daemon",
         poll_interval: float = 60.0,
-        database_url: Optional[str] = None,
+        database_url: str | None = None,
     ):
         """
         Initialize scheduler daemon.
@@ -103,7 +103,7 @@ class SchedulerDaemon:
                     scheduler = TaskScheduler(session)
 
                     # Get current time
-                    now = datetime.now(timezone.utc)
+                    now = datetime.now(UTC)
 
                     # Process all due scheduled tasks
                     due_count = await scheduler.process_due_schedules(now)

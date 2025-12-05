@@ -8,18 +8,18 @@ in episode generation.
 
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func
 
 from app.api.dependencies import get_current_user
 from app.core.database import get_db
-from app.models.user import User
 from app.models.topic import Topic
+from app.models.user import User
 from app.schemas.topic import (
     TopicCreate,
-    TopicUpdate,
-    TopicResponse,
     TopicListResponse,
+    TopicResponse,
+    TopicUpdate,
 )
 from app.services.podcast_service import PodcastService
 

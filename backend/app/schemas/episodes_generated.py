@@ -7,17 +7,15 @@ from __future__ import annotations
 from datetime import date as date_aliased
 from decimal import Decimal
 from enum import Enum
-from typing import Optional
 
 from pydantic import AnyUrl, AwareDatetime, BaseModel, ConfigDict, Field
-from pydantic.alias_generators import to_camel
 
 
 class ErrorResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     detail: str = Field(..., description='Error message')
-    code: Optional[str] = Field(None, description='Error code')
+    code: str | None = Field(None, description='Error code')
 
 
 class EpisodeGenerationRequest(BaseModel):
@@ -29,35 +27,35 @@ class EpisodeGenerationRequest(BaseModel):
 class EpisodeGenerationResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    episodeId: Optional[int] = Field(None, description='Created episode ID')
-    podcastId: Optional[int] = Field(None, description='Podcast ID')
-    episodeNumber: Optional[int] = Field(None, description='Episode number')
-    status: Optional[str] = Field(None, description='Current status', examples=['pending'])
+    episodeId: int | None = Field(None, description='Created episode ID')
+    podcastId: int | None = Field(None, description='Podcast ID')
+    episodeNumber: int | None = Field(None, description='Episode number')
+    status: str | None = Field(None, description='Current status', examples=['pending'])
 
 
 class EpisodeListItem(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    episodeId: Optional[int] = None
-    podcastId: Optional[int] = None
-    episodeNumber: Optional[int] = None
-    title: Optional[str] = None
-    description: Optional[str] = None
-    status: Optional[str] = None
-    audioFilePath: Optional[str] = None
-    audioDurationSeconds: Optional[int] = None
-    totalCostUsd: Optional[float] = None
-    createdDate: Optional[AwareDatetime] = None
-    completedDate: Optional[AwareDatetime] = None
+    episodeId: int | None = None
+    podcastId: int | None = None
+    episodeNumber: int | None = None
+    title: str | None = None
+    description: str | None = None
+    status: str | None = None
+    audioFilePath: str | None = None
+    audioDurationSeconds: int | None = None
+    totalCostUsd: float | None = None
+    createdDate: AwareDatetime | None = None
+    completedDate: AwareDatetime | None = None
 
 
 class EpisodeListResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    total: Optional[int] = Field(None, description='Total count of episodes')
-    page: Optional[int] = Field(None, description='Current page number')
-    perPage: Optional[int] = Field(None, description='Results per page')
-    items: Optional[list[EpisodeListItem]] = None
+    total: int | None = Field(None, description='Total count of episodes')
+    page: int | None = Field(None, description='Current page number')
+    perPage: int | None = Field(None, description='Results per page')
+    items: list[EpisodeListItem] | None = None
 
 
 class SegmentType(Enum):
@@ -72,32 +70,32 @@ class SegmentType(Enum):
 class EpisodeSegmentResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    segmentId: Optional[int] = None
-    episodeId: Optional[int] = None
-    topicId: Optional[int] = None
-    segmentType: Optional[SegmentType] = None
-    segmentOrder: Optional[int] = None
-    scriptText: Optional[str] = None
-    participatingCasters: Optional[list[int]] = None
-    audioFilePath: Optional[str] = None
-    audioStreamUrl: Optional[str] = Field(
+    segmentId: int | None = None
+    episodeId: int | None = None
+    topicId: int | None = None
+    segmentType: SegmentType | None = None
+    segmentOrder: int | None = None
+    scriptText: str | None = None
+    participatingCasters: list[int] | None = None
+    audioFilePath: str | None = None
+    audioStreamUrl: str | None = Field(
         None,
         description='URL for streaming segment audio',
         examples=['/api/v1/episodes/456/segments/1001/audio'],
     )
-    durationSeconds: Optional[int] = None
-    status: Optional[str] = None
-    llmConfigId: Optional[int] = None
-    llmCost: Optional[Decimal] = None
-    createdAt: Optional[AwareDatetime] = None
-    updatedAt: Optional[AwareDatetime] = None
+    durationSeconds: int | None = None
+    status: str | None = None
+    llmConfigId: int | None = None
+    llmCost: Decimal | None = None
+    createdAt: AwareDatetime | None = None
+    updatedAt: AwareDatetime | None = None
 
 
 class RssSource(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    sourceId: Optional[int] = Field(None, description='RSS source ID', examples=[42])
-    sourceName: Optional[str] = Field(None, description='RSS source name', examples=['TechCrunch'])
+    sourceId: int | None = Field(None, description='RSS source ID', examples=[42])
+    sourceName: str | None = Field(None, description='RSS source name', examples=['TechCrunch'])
 
 
 class UsedInSegment(Enum):
@@ -119,21 +117,21 @@ class EpisodeArticleResponse(BaseModel):
     url: AnyUrl = Field(
         ..., description='Article URL', examples=['https://example.com/article/123']
     )
-    summary: Optional[str] = Field(
+    summary: str | None = Field(
         None,
         description='Article summary or excerpt',
         examples=['Researchers develop new AI model that can detect diseases earlier...'],
     )
-    publishedAt: Optional[AwareDatetime] = Field(
+    publishedAt: AwareDatetime | None = Field(
         None, description='Article publication date', examples=['2025-11-15T08:30:00Z']
     )
-    rssSource: Optional[RssSource] = Field(None, description='RSS source information')
-    usedInSegment: Optional[UsedInSegment] = Field(
+    rssSource: RssSource | None = Field(None, description='RSS source information')
+    usedInSegment: UsedInSegment | None = Field(
         None,
         description='Segment type where article was used (intro, news, topic, outro)',
         examples=['topic'],
     )
-    assignedDate: Optional[AwareDatetime] = Field(
+    assignedDate: AwareDatetime | None = Field(
         None, description='When article was assigned to episode', examples=['2025-11-15T10:00:00Z']
     )
 
@@ -162,12 +160,12 @@ class ResearchSource(BaseModel):
         description='Research source title',
         examples=['Novel Approaches to AI-Powered Diagnosis'],
     )
-    description: Optional[str] = Field(
+    description: str | None = Field(
         None,
         description='Research source description or summary',
         examples=['Comprehensive study on machine learning applications in medical imaging'],
     )
-    retrievedAt: Optional[AwareDatetime] = Field(
+    retrievedAt: AwareDatetime | None = Field(
         None,
         description='When the research source was retrieved',
         examples=['2025-11-14T09:15:00Z'],
@@ -180,7 +178,7 @@ class EpisodeTopicResponse(BaseModel):
     topicId: int = Field(..., description='Unique topic identifier', examples=[456])
     podcastId: int = Field(..., description='Parent podcast ID', examples=[123])
     title: str = Field(..., description='Topic title', examples=['AI in Healthcare'])
-    description: Optional[str] = Field(
+    description: str | None = Field(
         None,
         description='Detailed topic description',
         examples=['Recent breakthroughs in medical AI'],
@@ -193,7 +191,7 @@ class EpisodeTopicResponse(BaseModel):
     isUsed: bool = Field(
         ..., description='Whether topic has been used in an episode', examples=[True]
     )
-    usedInEpisodeId: Optional[int] = Field(
+    usedInEpisodeId: int | None = Field(
         None, description='Episode ID if topic was used', examples=[456]
     )
     status: Status = Field(
@@ -201,7 +199,7 @@ class EpisodeTopicResponse(BaseModel):
         description='Topic status (active=available, used=in episode, archived=deleted)',
         examples=['used'],
     )
-    relevanceScore: Optional[int] = Field(
+    relevanceScore: int | None = Field(
         None, description='Topic relevance score (0-100)', examples=[85], ge=0, le=100
     )
     sourceArticleCount: int = Field(
@@ -218,95 +216,95 @@ class EpisodeTopicResponse(BaseModel):
 class EpisodeDetailResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    episodeId: Optional[int] = None
-    podcastId: Optional[int] = None
-    podcastTitle: Optional[str] = None
-    podcastCoverUrl: Optional[str] = Field(
+    episodeId: int | None = None
+    podcastId: int | None = None
+    podcastTitle: str | None = None
+    podcastCoverUrl: str | None = Field(
         None, description='URL to podcast cover image', examples=['/api/v1/podcasts/123/cover']
     )
-    episodeNumber: Optional[int] = None
-    title: Optional[str] = None
-    description: Optional[str] = None
-    status: Optional[str] = None
-    scriptContent: Optional[str] = None
-    audioFilePath: Optional[str] = None
-    audioStreamUrl: Optional[str] = Field(
+    episodeNumber: int | None = None
+    title: str | None = None
+    description: str | None = None
+    status: str | None = None
+    scriptContent: str | None = None
+    audioFilePath: str | None = None
+    audioStreamUrl: str | None = Field(
         None, description='URL for streaming episode audio', examples=['/api/v1/episodes/456/audio']
     )
-    audioDurationSeconds: Optional[int] = None
-    audioFileSizeBytes: Optional[int] = None
-    totalCostUsd: Optional[float] = None
-    createdDate: Optional[AwareDatetime] = None
-    completedDate: Optional[AwareDatetime] = None
-    publishedDate: Optional[AwareDatetime] = None
-    segments: Optional[list[EpisodeSegmentResponse]] = None
-    topics: Optional[list[EpisodeTopicResponse]] = Field(
+    audioDurationSeconds: int | None = None
+    audioFileSizeBytes: int | None = None
+    totalCostUsd: float | None = None
+    createdDate: AwareDatetime | None = None
+    completedDate: AwareDatetime | None = None
+    publishedDate: AwareDatetime | None = None
+    segments: list[EpisodeSegmentResponse] | None = None
+    topics: list[EpisodeTopicResponse] | None = Field(
         None, description='Topics discussed in this episode with research sources'
     )
-    articles: Optional[list[EpisodeArticleResponse]] = None
+    articles: list[EpisodeArticleResponse] | None = None
 
 
 class EpisodeStatusResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    episodeId: Optional[int] = None
-    status: Optional[str] = None
-    totalSegments: Optional[int] = None
-    completedSegments: Optional[int] = None
-    progressPercent: Optional[int] = Field(None, ge=0, le=100)
+    episodeId: int | None = None
+    status: str | None = None
+    totalSegments: int | None = None
+    completedSegments: int | None = None
+    progressPercent: int | None = Field(None, ge=0, le=100)
 
 
 class EpisodeRetryResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    episodeId: Optional[int] = None
-    status: Optional[str] = None
+    episodeId: int | None = None
+    status: str | None = None
 
 
 class EpisodeStatisticsResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    totalSegments: Optional[int] = None
-    totalDurationSeconds: Optional[int] = None
-    totalCostUsd: Optional[float] = None
+    totalSegments: int | None = None
+    totalDurationSeconds: int | None = None
+    totalCostUsd: float | None = None
 
 
 class RecentEpisodeItem(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    episodeId: Optional[int] = None
-    podcastId: Optional[int] = None
-    podcastTitle: Optional[str] = None
-    podcastCoverUrl: Optional[str] = None
-    episodeNumber: Optional[int] = None
-    title: Optional[str] = None
-    description: Optional[str] = None
-    status: Optional[str] = None
-    displayStatus: Optional[str] = Field(None, description='Human-readable status for UI')
-    statusIcon: Optional[str] = None
-    statusColor: Optional[str] = None
-    audioFilePath: Optional[str] = None
-    audioDurationSeconds: Optional[int] = None
-    totalCostUsd: Optional[float] = None
-    createdDate: Optional[AwareDatetime] = None
-    completedDate: Optional[AwareDatetime] = None
-    publishedDate: Optional[AwareDatetime] = None
+    episodeId: int | None = None
+    podcastId: int | None = None
+    podcastTitle: str | None = None
+    podcastCoverUrl: str | None = None
+    episodeNumber: int | None = None
+    title: str | None = None
+    description: str | None = None
+    status: str | None = None
+    displayStatus: str | None = Field(None, description='Human-readable status for UI')
+    statusIcon: str | None = None
+    statusColor: str | None = None
+    audioFilePath: str | None = None
+    audioDurationSeconds: int | None = None
+    totalCostUsd: float | None = None
+    createdDate: AwareDatetime | None = None
+    completedDate: AwareDatetime | None = None
+    publishedDate: AwareDatetime | None = None
 
 
 class RecentEpisodesResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    total: Optional[int] = None
-    items: Optional[list[RecentEpisodeItem]] = None
+    total: int | None = None
+    items: list[RecentEpisodeItem] | None = None
 
 
 class EpisodeFilteredListResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    total: Optional[int] = None
-    page: Optional[int] = None
-    perPage: Optional[int] = None
-    items: Optional[list[RecentEpisodeItem]] = None
+    total: int | None = None
+    page: int | None = None
+    perPage: int | None = None
+    items: list[RecentEpisodeItem] | None = None
 
 
 class Status1(Enum):
@@ -320,21 +318,21 @@ class AdminEpisodeCreateRequest(BaseModel):
     podcastId: int = Field(
         ..., description='Podcast ID to create episode for', examples=[123], ge=1
     )
-    episodeNumber: Optional[int] = Field(
+    episodeNumber: int | None = Field(
         None, description='Episode number (auto-assigned if not provided)', examples=[42], ge=1
     )
-    title: Optional[str] = Field(
+    title: str | None = Field(
         None, description='Episode title', examples=['Tech News - November 7, 2025'], max_length=200
     )
-    status: Optional[Status1] = Field('pending', description='Initial episode status')
+    status: Status1 | None = Field('pending', description='Initial episode status')
 
 
 class AdminEpisodeUpdateRequest(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    title: Optional[str] = Field(None, description='Episode title', max_length=200)
-    description: Optional[str] = Field(None, description='Episode description')
-    status: Optional[str] = Field(
+    title: str | None = Field(None, description='Episode title', max_length=200)
+    description: str | None = Field(None, description='Episode description')
+    status: str | None = Field(
         None, description='New status (use state transition endpoint for workflow changes)'
     )
 
@@ -357,7 +355,7 @@ class StateTransitionRequest(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     newState: NewState = Field(..., description='Target state to transition to')
-    reason: Optional[str] = Field(
+    reason: str | None = Field(
         None,
         description='Reason for manual state transition',
         examples=['Manually restarting due to infrastructure issue'],
@@ -383,7 +381,7 @@ class BulkStateUpdateRequest(BaseModel):
         min_length=1,
     )
     newState: NewState1 = Field(..., description='Target state for all episodes')
-    reason: Optional[str] = Field(
+    reason: str | None = Field(
         None,
         description='Reason for bulk state change',
         examples=['Archiving old episodes after content review'],
@@ -406,71 +404,71 @@ class BulkDeleteRequest(BaseModel):
 class AdminEpisodeResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    id: Optional[int] = Field(None, description='Episode ID')
-    podcastId: Optional[int] = Field(None, description='Parent podcast ID')
-    episodeNumber: Optional[int] = Field(None, description='Episode number')
-    title: Optional[str] = Field(None, description='Episode title')
-    description: Optional[str] = Field(None, description='Episode description')
-    status: Optional[str] = Field(None, description='Current episode status')
-    audioFilePath: Optional[str] = Field(None, description='Path to final audio file')
-    durationSeconds: Optional[int] = Field(None, description='Audio duration in seconds')
-    fileSizeBytes: Optional[int] = Field(None, description='Audio file size in bytes')
-    createdAt: Optional[AwareDatetime] = Field(None, description='Creation timestamp')
-    updatedAt: Optional[AwareDatetime] = Field(None, description='Last update timestamp')
+    id: int | None = Field(None, description='Episode ID')
+    podcastId: int | None = Field(None, description='Parent podcast ID')
+    episodeNumber: int | None = Field(None, description='Episode number')
+    title: str | None = Field(None, description='Episode title')
+    description: str | None = Field(None, description='Episode description')
+    status: str | None = Field(None, description='Current episode status')
+    audioFilePath: str | None = Field(None, description='Path to final audio file')
+    durationSeconds: int | None = Field(None, description='Audio duration in seconds')
+    fileSizeBytes: int | None = Field(None, description='Audio file size in bytes')
+    createdAt: AwareDatetime | None = Field(None, description='Creation timestamp')
+    updatedAt: AwareDatetime | None = Field(None, description='Last update timestamp')
 
 
 class AdminEpisodeListItem(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    id: Optional[int] = None
-    episodeId: Optional[int] = None
-    podcastId: Optional[int] = None
-    episodeNumber: Optional[int] = None
-    title: Optional[str] = None
-    description: Optional[str] = None
-    status: Optional[str] = None
-    audioFilePath: Optional[str] = None
-    durationSeconds: Optional[int] = None
-    fileSizeBytes: Optional[int] = None
-    createdAt: Optional[AwareDatetime] = None
-    updatedAt: Optional[AwareDatetime] = None
+    id: int | None = None
+    episodeId: int | None = None
+    podcastId: int | None = None
+    episodeNumber: int | None = None
+    title: str | None = None
+    description: str | None = None
+    status: str | None = None
+    audioFilePath: str | None = None
+    durationSeconds: int | None = None
+    fileSizeBytes: int | None = None
+    createdAt: AwareDatetime | None = None
+    updatedAt: AwareDatetime | None = None
 
 
 class AdminEpisodeDetailResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    id: Optional[int] = None
-    episodeId: Optional[int] = None
-    podcastId: Optional[int] = None
-    episodeNumber: Optional[int] = None
-    title: Optional[str] = None
-    description: Optional[str] = None
-    status: Optional[str] = None
-    scriptContent: Optional[str] = None
-    audioFilePath: Optional[str] = None
-    durationSeconds: Optional[int] = None
-    fileSizeBytes: Optional[int] = None
-    totalCostUsd: Optional[float] = None
-    createdAt: Optional[AwareDatetime] = None
-    updatedAt: Optional[AwareDatetime] = None
-    completedAt: Optional[AwareDatetime] = None
-    publishedAt: Optional[AwareDatetime] = None
+    id: int | None = None
+    episodeId: int | None = None
+    podcastId: int | None = None
+    episodeNumber: int | None = None
+    title: str | None = None
+    description: str | None = None
+    status: str | None = None
+    scriptContent: str | None = None
+    audioFilePath: str | None = None
+    durationSeconds: int | None = None
+    fileSizeBytes: int | None = None
+    totalCostUsd: float | None = None
+    createdAt: AwareDatetime | None = None
+    updatedAt: AwareDatetime | None = None
+    completedAt: AwareDatetime | None = None
+    publishedAt: AwareDatetime | None = None
 
 
 class StateTransitionResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    episode: Optional[AdminEpisodeResponse] = None
-    previousState: Optional[str] = Field(None, description='State before transition')
-    transitionReason: Optional[str] = Field(None, description='Reason for transition')
+    episode: AdminEpisodeResponse | None = None
+    previousState: str | None = Field(None, description='State before transition')
+    transitionReason: str | None = Field(None, description='Reason for transition')
 
 
 class BulkOperationResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    success: Optional[bool] = Field(None, description='Operation success status')
-    affectedCount: Optional[int] = Field(None, description='Number of episodes affected')
-    episodeIds: Optional[list[int]] = Field(None, description='IDs of affected episodes')
+    success: bool | None = Field(None, description='Operation success status')
+    affectedCount: int | None = Field(None, description='Number of episodes affected')
+    episodeIds: list[int] | None = Field(None, description='IDs of affected episodes')
 
 
 class LegacyEpisodeGenerateRequest(BaseModel):
@@ -482,24 +480,24 @@ class LegacyEpisodeGenerateRequest(BaseModel):
 class LegacyEpisodeResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    episodeId: Optional[int] = None
-    podcastId: Optional[int] = None
-    title: Optional[str] = None
-    description: Optional[str] = None
-    date: Optional[date_aliased] = None
-    status: Optional[str] = None
-    durationSeconds: Optional[int] = None
-    audioFilePath: Optional[str] = None
-    scriptGeneratedAt: Optional[AwareDatetime] = None
-    audioGeneratedAt: Optional[AwareDatetime] = None
-    errorMessage: Optional[str] = None
-    createdAt: Optional[AwareDatetime] = None
-    updatedAt: Optional[AwareDatetime] = None
+    episodeId: int | None = None
+    podcastId: int | None = None
+    title: str | None = None
+    description: str | None = None
+    date: date_aliased | None = None
+    status: str | None = None
+    durationSeconds: int | None = None
+    audioFilePath: str | None = None
+    scriptGeneratedAt: AwareDatetime | None = None
+    audioGeneratedAt: AwareDatetime | None = None
+    errorMessage: str | None = None
+    createdAt: AwareDatetime | None = None
+    updatedAt: AwareDatetime | None = None
 
 
 class EpisodeRegenerateRequest(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    regenerateTopics: Optional[bool] = Field(False, description='Regenerate topics')
-    regenerateScripts: Optional[bool] = Field(True, description='Regenerate scripts')
-    regenerateAudio: Optional[bool] = Field(False, description='Regenerate audio')
+    regenerateTopics: bool | None = Field(False, description='Regenerate topics')
+    regenerateScripts: bool | None = Field(True, description='Regenerate scripts')
+    regenerateAudio: bool | None = Field(False, description='Regenerate audio')

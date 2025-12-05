@@ -1,10 +1,10 @@
 """Role-Based Access Control (RBAC) service."""
 from enum import Enum
-from typing import Optional
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.user import User, UserRole as UserRoleEnum
+from app.models.user import User
 
 
 class Role(str, Enum):

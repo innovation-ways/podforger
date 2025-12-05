@@ -41,13 +41,31 @@ const ChartsSection: React.FC = () => {
     fetchChartData();
   }, []);
 
-  // F070: Authentication is handled via httpOnly session cookies
+  // F071 FIX: Get access token from NextAuth session and send as Bearer token
   const fetchChartData = async () => {
     try {
       setLoading(true);
       const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
-      const fetchOptions = {
-        credentials: 'include' as RequestCredentials, // Send httpOnly session cookie
+
+      // Get access token from NextAuth session
+      const sessionRes = await fetch('/api/auth/session');
+      if (!sessionRes.ok) {
+        throw new Error('Session fetch failed');
+      }
+
+      const session = await sessionRes.json();
+      const accessToken = session?.accessToken;
+
+      if (!accessToken) {
+        throw new Error('No access token available');
+      }
+
+      const fetchOptions: RequestInit = {
+        credentials: 'include' as RequestCredentials,
+        headers: {
+          'Authorization': `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
       };
 
       const [trendsRes, breakdownRes, growthRes] = await Promise.all([

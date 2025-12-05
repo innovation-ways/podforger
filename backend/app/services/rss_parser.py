@@ -4,13 +4,14 @@ RSS Parser Service.
 Handles RSS and Atom feed parsing using feedparser.
 """
 
-from datetime import datetime, timezone
-from typing import Optional, Any
+from datetime import UTC, datetime
+from typing import Any
+
 import feedparser
 import httpx
 from structlog import get_logger
 
-from app.services.security.url_validator import validate_url_safe, SSRFValidationError
+from app.services.security.url_validator import validate_url_safe
 
 logger = get_logger(__name__)
 
@@ -23,7 +24,7 @@ class RSSParser:
     extracting article metadata for storage.
     """
 
-    def __init__(self, http_client: Optional[httpx.AsyncClient] = None) -> None:
+    def __init__(self, http_client: httpx.AsyncClient | None = None) -> None:
         """
         Initialize RSS parser.
 
@@ -163,10 +164,9 @@ class RSSParser:
         # Try published_parsed first (struct_time format)
         if hasattr(entry, "published_parsed") and entry.published_parsed:
             try:
-                from time import struct_time
                 import time
                 timestamp = time.mktime(entry.published_parsed)
-                return datetime.fromtimestamp(timestamp, tz=timezone.utc)
+                return datetime.fromtimestamp(timestamp, tz=UTC)
             except (ValueError, TypeError):
                 pass
 
@@ -175,9 +175,9 @@ class RSSParser:
             try:
                 import time
                 timestamp = time.mktime(entry.updated_parsed)
-                return datetime.fromtimestamp(timestamp, tz=timezone.utc)
+                return datetime.fromtimestamp(timestamp, tz=UTC)
             except (ValueError, TypeError):
                 pass
 
         # Default to current time
-        return datetime.now(timezone.utc)
+        return datetime.now(UTC)

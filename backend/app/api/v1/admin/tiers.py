@@ -7,20 +7,21 @@ Admin-only endpoints:
 """
 
 from datetime import datetime, timedelta
+
 # UUID import removed - using integer IDs now
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.database import get_db
 from app.auth.permissions import require_admin
-from app.models.user import User
+from app.core.database import get_db
 from app.models.billing import Subscription, SubscriptionPlan
+from app.models.user import User
 from app.schemas.admin import (
+    ExtendSubscriptionRequest,
+    ExtendSubscriptionResponse,
     GrantProRequest,
     GrantProResponse,
-    ExtendSubscriptionRequest,
-    ExtendSubscriptionResponse
 )
 
 router = APIRouter(tags=["admin-tiers"], prefix="/api/v1/admin")

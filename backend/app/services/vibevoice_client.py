@@ -6,9 +6,10 @@ Supports both legacy synchronous pattern and new async job pattern (DD-16).
 """
 
 import asyncio
-import httpx
-from typing import Optional, Callable
+from collections.abc import Callable
 from pathlib import Path
+
+import httpx
 import structlog
 
 logger = structlog.get_logger(__name__)
@@ -72,7 +73,7 @@ class VibeVoiceClient:
         text: str,
         voice_file: str,
         language: str = "en",
-        progress_callback: Optional[Callable[[int], None]] = None,
+        progress_callback: Callable[[int], None] | None = None,
     ) -> bytes:
         """
         Generate audio from text using voice cloning
@@ -191,7 +192,7 @@ class VibeVoiceClient:
                             )
                             raise APIError(error_msg)
 
-            except httpx.TimeoutException as e:
+            except httpx.TimeoutException:
                 # Retry on timeout
                 if attempt < self.max_retries - 1:
                     backoff_seconds = 2 ** attempt
@@ -234,7 +235,7 @@ class VibeVoiceClient:
         text: str,
         voice_files: list[str],
         language: str = "en",
-        progress_callback: Optional[Callable[[int], None]] = None,
+        progress_callback: Callable[[int], None] | None = None,
     ) -> bytes:
         """
         Generate audio from multi-speaker text using voice cloning
@@ -347,7 +348,7 @@ class VibeVoiceClient:
                             )
                             raise APIError(error_msg)
 
-            except httpx.TimeoutException as e:
+            except httpx.TimeoutException:
                 # Retry on timeout
                 if attempt < self.max_retries - 1:
                     backoff_seconds = 2 ** attempt
@@ -460,7 +461,7 @@ class VibeVoiceClient:
                     )
                     raise APIError(f"Job submission failed: {error_msg}")
 
-        except httpx.TimeoutException as e:
+        except httpx.TimeoutException:
             logger.error("tts_job_submission_timeout", segment_id=segment_id)
             raise
         except APIError:
@@ -514,7 +515,7 @@ class VibeVoiceClient:
     async def wait_for_tts_job_completion(
         self,
         job_id: int,
-        progress_callback: Optional[Callable[[int], None]] = None,
+        progress_callback: Callable[[int], None] | None = None,
     ) -> str:
         """
         Wait for TTS job to complete by polling (DD-16 async pattern).
@@ -633,7 +634,7 @@ class VibeVoiceClient:
                     )
                     raise APIError(error_msg)
 
-        except httpx.TimeoutException as e:
+        except httpx.TimeoutException:
             logger.error("tts_job_retry_timeout", job_id=job_id, timeout=self.timeout)
             raise
 

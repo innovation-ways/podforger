@@ -9,7 +9,7 @@ Provides CRUD operations and validation for LLM configurations with:
 - Cost tracking
 """
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 import structlog
@@ -314,7 +314,7 @@ class LLMConfigService:
         if cost_per_1k_output_tokens is not None:
             config.cost_per_1k_output_tokens = cost_per_1k_output_tokens
 
-        config.updated_date = datetime.now(timezone.utc)
+        config.updated_date = datetime.now(UTC)
 
         # Capture usage_context before commit to avoid lazy-load issues in exception handler
         current_usage_context = config.usage_context
@@ -361,7 +361,7 @@ class LLMConfigService:
             raise ValueError(f"LLM configuration {llm_config_id} not found")
 
         config.is_active = False
-        config.updated_date = datetime.now(timezone.utc)
+        config.updated_date = datetime.now(UTC)
         await self.session.commit()
 
         logger.info("llm_config_deleted", llm_config_id=llm_config_id)

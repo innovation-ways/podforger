@@ -8,20 +8,19 @@ Implements graceful shutdown and error handling with retry logic.
 import asyncio
 import signal
 import sys
-from typing import Optional, Dict, Callable, Awaitable
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
-from sqlalchemy.orm import sessionmaker, configure_mappers
-import structlog
 
-from app.core.config import settings
-from app.services.task_queue_service import TaskQueueService
-from app.models.task_queue import TaskQueue, TaskStatus
+import structlog
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.orm import configure_mappers, sessionmaker
 
 # Import ALL models to ensure proper mapper configuration
 import app.models  # noqa: F401
 
 # Import tasks to register them in the task registry
 import app.tasks  # noqa: F401
+from app.core.config import settings
+from app.models.task_queue import TaskQueue
+from app.services.task_queue_service import TaskQueueService
 
 # Configure SQLAlchemy mappers explicitly
 configure_mappers()
@@ -46,7 +45,7 @@ class QueueWorker:
         worker_id: str,
         poll_interval: float = 1.0,
         max_concurrent_tasks: int = 5,
-        database_url: Optional[str] = None,
+        database_url: str | None = None,
     ):
         """
         Initialize queue worker.
@@ -61,7 +60,7 @@ class QueueWorker:
         self.poll_interval = poll_interval
         self.max_concurrent_tasks = max_concurrent_tasks
         self.should_stop = False
-        self.running_tasks: Dict[int, asyncio.Task] = {}
+        self.running_tasks: dict[int, asyncio.Task] = {}
 
         # Database setup
         db_url = database_url or settings.DATABASE_URL
@@ -71,7 +70,7 @@ class QueueWorker:
         )
 
         # Task services
-        self.task_queue_service: Optional[TaskQueueService] = None
+        self.task_queue_service: TaskQueueService | None = None
 
         logger.info(
             "queue_worker_initialized",
@@ -225,7 +224,7 @@ class QueueWorker:
                         task_type=task_type,
                     )
 
-                except asyncio.TimeoutError:
+                except TimeoutError:
                     error_msg = f"Task execution timed out after {task_timeout} seconds"
                     logger.error(
                         "task_execution_timeout",
@@ -317,7 +316,7 @@ class QueueWorker:
                     wait_all_tasks(),
                     timeout=30.0,
                 )
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 logger.warning(
                     "queue_worker_shutdown_timeout",
                     worker_id=self.worker_id,

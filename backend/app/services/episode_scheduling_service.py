@@ -10,14 +10,14 @@ DD-F060 Enhancements:
 - Uses scheduled_episode_creation task instead of episode_generation
 - Schedule lifecycle tracking with history
 """
-from typing import List, Optional
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, and_
+
 import structlog
+from sqlalchemy import and_, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.scheduled_task import ScheduledTask
-from app.services.task_scheduler import TaskScheduler
 from app.services.config_service import get_config_value
+from app.services.task_scheduler import TaskScheduler
 
 logger = structlog.get_logger(__name__)
 
@@ -56,10 +56,10 @@ class EpisodeSchedulingService:
         self,
         podcast_id: int,
         episode_frequency: str,
-        publication_schedule: Optional[dict],
+        publication_schedule: dict | None,
         target_duration_minutes: int = 15,
         user_timezone: str = "UTC"
-    ) -> List[int]:
+    ) -> list[int]:
         """
         Create scheduled tasks for podcast episode generation.
 
@@ -196,10 +196,10 @@ class EpisodeSchedulingService:
         self,
         podcast_id: int,
         episode_frequency: str,
-        publication_schedule: Optional[dict],
+        publication_schedule: dict | None,
         target_duration_minutes: int = 15,
         user_timezone: str = "UTC"
-    ) -> List[int]:
+    ) -> list[int]:
         """
         Update podcast episode schedules (delete old, create new).
 

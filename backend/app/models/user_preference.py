@@ -4,9 +4,9 @@ User preferences model.
 Stores user-specific preferences for UI, notifications, and other settings.
 """
 
-from sqlalchemy import Column, Integer, String, Boolean, TIMESTAMP, ForeignKey, CheckConstraint
-from sqlalchemy.sql import func
+from sqlalchemy import TIMESTAMP, Boolean, CheckConstraint, Column, ForeignKey, Integer, String
 from sqlalchemy.orm import relationship
+from sqlalchemy.sql import func
 
 from app.core.database import Base
 

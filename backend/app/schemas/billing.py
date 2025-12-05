@@ -5,10 +5,8 @@ Request and response models for F047 Stripe integration.
 """
 
 from datetime import datetime
-from typing import Optional
 
-from pydantic import BaseModel, Field, field_validator, ConfigDict
-
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 # ===================================================================
 # Subscription Plan Schemas
@@ -19,7 +17,7 @@ class SubscriptionPlanResponse(BaseModel):
     plan_id: int
     name: str
     display_name: str
-    description: Optional[str] = None
+    description: str | None = None
     price_cents: int
     currency: str
     monthly_minutes: int
@@ -41,9 +39,9 @@ class TierConfigurationBase(BaseModel):
     """Base tier configuration schema with shared fields."""
     tier_name: str = Field(..., min_length=1, max_length=50, description="Tier identifier (e.g., 'free', 'pro')")
     display_name: str = Field(..., min_length=1, max_length=100, description="Human-readable tier name")
-    description: Optional[str] = Field(None, description="Tier description for marketing")
+    description: str | None = Field(None, description="Tier description for marketing")
     monthly_minutes_quota: int = Field(..., ge=0, description="Monthly audio generation minutes")
-    max_podcasts: Optional[int] = Field(None, ge=1, description="Max podcasts (NULL = unlimited)")
+    max_podcasts: int | None = Field(None, ge=1, description="Max podcasts (NULL = unlimited)")
     max_episode_duration_minutes: int = Field(..., ge=1, description="Max single episode duration")
     retention_days: int = Field(..., ge=1, description="Episode retention period")
     can_publish_publicly: bool = Field(default=False, description="Feature gate: Public publishing")
@@ -67,23 +65,23 @@ class TierConfigurationCreate(TierConfigurationBase):
 
 class TierConfigurationUpdate(BaseModel):
     """Schema for updating tier configuration (admin only)."""
-    tier_name: Optional[str] = Field(None, min_length=1, max_length=50)
-    display_name: Optional[str] = Field(None, min_length=1, max_length=100)
-    description: Optional[str] = None
-    monthly_minutes_quota: Optional[int] = Field(None, ge=0)
-    max_podcasts: Optional[int] = Field(None, ge=1)
-    max_episode_duration_minutes: Optional[int] = Field(None, ge=1)
-    retention_days: Optional[int] = Field(None, ge=1)
-    can_publish_publicly: Optional[bool] = None
-    has_analytics: Optional[bool] = None
-    has_youtube_integration: Optional[bool] = None
-    has_rss_feeds: Optional[bool] = None
-    is_active: Optional[bool] = None
-    sort_order: Optional[int] = Field(None, ge=0)
+    tier_name: str | None = Field(None, min_length=1, max_length=50)
+    display_name: str | None = Field(None, min_length=1, max_length=100)
+    description: str | None = None
+    monthly_minutes_quota: int | None = Field(None, ge=0)
+    max_podcasts: int | None = Field(None, ge=1)
+    max_episode_duration_minutes: int | None = Field(None, ge=1)
+    retention_days: int | None = Field(None, ge=1)
+    can_publish_publicly: bool | None = None
+    has_analytics: bool | None = None
+    has_youtube_integration: bool | None = None
+    has_rss_feeds: bool | None = None
+    is_active: bool | None = None
+    sort_order: int | None = Field(None, ge=0)
 
     @field_validator("tier_name")
     @classmethod
-    def tier_name_lowercase(cls, v: Optional[str]) -> Optional[str]:
+    def tier_name_lowercase(cls, v: str | None) -> str | None:
         """Ensure tier name is lowercase."""
         return v.lower() if v else None
 
@@ -107,7 +105,7 @@ class UserTierResponse(BaseModel):
     tier_name: str
     display_name: str
     monthly_minutes_quota: int
-    max_podcasts: Optional[int]
+    max_podcasts: int | None
     max_episode_duration_minutes: int
     retention_days: int
     can_publish_publicly: bool
@@ -123,7 +121,7 @@ class UserTierFeaturesResponse(BaseModel):
         ...,
         description="Feature access map (e.g., {'can_publish_publicly': true, 'has_analytics': true})"
     )
-    quotas: dict[str, Optional[int]] = Field(
+    quotas: dict[str, int | None] = Field(
         ...,
         description="Quota limits (e.g., {'monthly_minutes': 240, 'max_podcasts': null})"
     )
@@ -143,9 +141,9 @@ class SubscriptionResponse(BaseModel):
     current_period_start: datetime
     current_period_end: datetime
     cancel_at_period_end: bool
-    canceled_at: Optional[datetime] = None
+    canceled_at: datetime | None = None
     effective_price_cents: int
-    stripe_subscription_id: Optional[str] = None
+    stripe_subscription_id: str | None = None
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
@@ -171,14 +169,14 @@ class SubscriptionCreateResponse(BaseModel):
     tier: str
     current_period_start: datetime
     current_period_end: datetime
-    stripe_subscription_id: Optional[str] = None
+    stripe_subscription_id: str | None = None
 
     model_config = ConfigDict(from_attributes=True)
 
 
 class SubscriptionCancelRequest(BaseModel):
     """Request to cancel subscription."""
-    reason: Optional[str] = Field(None, description="Cancellation reason (optional)")
+    reason: str | None = Field(None, description="Cancellation reason (optional)")
 
 
 class SubscriptionCancelResponse(BaseModel):
@@ -206,10 +204,10 @@ class PaymentMethodResponse(BaseModel):
     """Payment method details (safe for display)."""
     payment_method_id: int
     payment_type: str
-    card_brand: Optional[str] = None
-    card_last4: Optional[str] = None
-    card_exp_month: Optional[int] = None
-    card_exp_year: Optional[int] = None
+    card_brand: str | None = None
+    card_last4: str | None = None
+    card_exp_month: int | None = None
+    card_exp_year: int | None = None
     is_default: bool
     created_at: datetime
 
@@ -237,8 +235,8 @@ class PaymentMethodAddResponse(BaseModel):
     """Response after adding payment method."""
     payment_method_id: int
     stripe_payment_method_id: str
-    card_brand: Optional[str]
-    card_last4: Optional[str]
+    card_brand: str | None
+    card_last4: str | None
 
 
 class PaymentMethodSetDefaultResponse(BaseModel):
@@ -261,9 +259,9 @@ class InvoiceResponse(BaseModel):
     amount_tax_cents: int
     currency: str
     status: str
-    period_start: Optional[datetime] = None
-    period_end: Optional[datetime] = None
-    paid_at: Optional[datetime] = None
+    period_start: datetime | None = None
+    period_end: datetime | None = None
+    paid_at: datetime | None = None
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
@@ -315,8 +313,8 @@ class UsageRecordResponse(BaseModel):
     usage_record_id: int
     record_type: str
     minutes: int
-    description: Optional[str] = None
-    expires_at: Optional[datetime] = None
+    description: str | None = None
+    expires_at: datetime | None = None
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
@@ -355,10 +353,10 @@ class StripeWebhookEventResponse(BaseModel):
     webhook_event_id: int
     stripe_event_id: str
     event_type: str
-    api_version: Optional[str]
+    api_version: str | None
     processed: bool
-    processing_error: Optional[str] = None
-    processed_at: Optional[datetime] = None
+    processing_error: str | None = None
+    processed_at: datetime | None = None
     received_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
@@ -386,7 +384,7 @@ class SubscriptionAdjustmentRequest(BaseModel):
     """Admin request to manually adjust subscription."""
     user_id: int
     action: str = Field(..., description="Action: 'upgrade', 'downgrade', 'cancel', 'extend'")
-    plan_id: Optional[int] = None
+    plan_id: int | None = None
     reason: str = Field(..., description="Reason for adjustment")
 
 
@@ -405,5 +403,5 @@ class SubscriptionAdjustmentResponse(BaseModel):
 class StripeErrorResponse(BaseModel):
     """Standardized error response for Stripe-related errors."""
     detail: str
-    error_code: Optional[str] = None
-    stripe_error: Optional[dict] = None
+    error_code: str | None = None
+    stripe_error: dict | None = None

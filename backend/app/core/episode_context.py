@@ -6,13 +6,12 @@ episode_id binding to structlog context variables.
 """
 
 from contextlib import asynccontextmanager
-from typing import Optional
 
 import structlog
 
 
 @asynccontextmanager
-async def episode_context(episode_id: int, segment_id: Optional[int] = None):
+async def episode_context(episode_id: int, segment_id: int | None = None):
     """
     Async context manager for episode-scoped logging.
 

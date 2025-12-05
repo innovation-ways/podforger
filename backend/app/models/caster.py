@@ -6,8 +6,20 @@ Represents podcast hosts and guests with voice profiles.
 
 import ast
 import enum
-from typing import Dict, Any
-from sqlalchemy import Column, Integer, String, Text, Boolean, TIMESTAMP, ARRAY, CheckConstraint, ForeignKey, LargeBinary
+from typing import Any
+
+from sqlalchemy import (
+    ARRAY,
+    TIMESTAMP,
+    Boolean,
+    CheckConstraint,
+    Column,
+    ForeignKey,
+    Integer,
+    LargeBinary,
+    String,
+    Text,
+)
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
@@ -82,7 +94,7 @@ class Caster(Base):
     )
 
     @property
-    def personality_traits_dict(self) -> Dict[str, Any]:
+    def personality_traits_dict(self) -> dict[str, Any]:
         """
         Get personality traits as dictionary.
 

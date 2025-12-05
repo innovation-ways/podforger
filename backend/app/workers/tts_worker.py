@@ -10,21 +10,20 @@ Implements:
 """
 
 import asyncio
+import os
 import signal
 import sys
-import os
-from datetime import datetime, timedelta
-from typing import Optional
-from sqlalchemy import select, update, and_
+from datetime import datetime
+
+import structlog
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import sessionmaker
-import structlog
-import psutil
 
 from app.core.config import settings
 from app.models.tts_job import TTSJob
 from app.models.tts_worker import TTSWorker as TTSWorkerModel
-from app.services.tts_providers import TTSProvider, TTSProviderFactory, TTSProviderError
+from app.services.tts_providers import TTSProvider, TTSProviderError, TTSProviderFactory
 
 logger = structlog.get_logger(__name__)
 
@@ -59,7 +58,7 @@ class TTSWorker:
         heartbeat_interval: float = 30.0,
         max_validation_attempts: int = 3,
         max_retry_delay: float = 300.0,
-        database_url: Optional[str] = None,
+        database_url: str | None = None,
     ):
         """
         Initialize TTS worker
@@ -78,7 +77,7 @@ class TTSWorker:
         self.max_validation_attempts = max_validation_attempts
         self.max_retry_delay = max_retry_delay
         self.should_stop = False
-        self.current_job_id: Optional[int] = None
+        self.current_job_id: int | None = None
 
         # Database setup
         db_url = database_url or settings.DATABASE_URL
@@ -88,7 +87,7 @@ class TTSWorker:
         )
 
         # Background tasks
-        self.heartbeat_task: Optional[asyncio.Task] = None
+        self.heartbeat_task: asyncio.Task | None = None
 
         logger.info(
             "tts_worker_initialized",
@@ -267,7 +266,7 @@ class TTSWorker:
 
         logger.info("tts_worker_loop_stopped", worker_id=self.worker_id)
 
-    async def _poll_for_job(self, session: AsyncSession) -> Optional[TTSJob]:
+    async def _poll_for_job(self, session: AsyncSession) -> TTSJob | None:
         """
         Poll for next pending job using priority queue
 

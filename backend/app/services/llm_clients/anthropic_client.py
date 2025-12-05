@@ -5,8 +5,9 @@ Client for Anthropic Claude API.
 """
 
 import os
+from typing import Any
+
 import structlog
-from typing import List, Dict, Any
 from anthropic import AsyncAnthropic
 
 logger = structlog.get_logger(__name__)
@@ -29,11 +30,11 @@ class AnthropicClient:
 
     async def chat_completion(
         self,
-        messages: List[Dict[str, str]],
+        messages: list[dict[str, str]],
         temperature: float = 0.3,
         max_tokens: int = 2500,
         response_format: str = "json",
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """
         Call Anthropic chat completion API.
 
@@ -56,7 +57,7 @@ class AnthropicClient:
             else:
                 user_messages.append(msg)
 
-        kwargs: Dict[str, Any] = {
+        kwargs: dict[str, Any] = {
             "model": self.model_name,
             "messages": user_messages,
             "temperature": temperature,

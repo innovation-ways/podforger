@@ -4,50 +4,61 @@ Podcast Creation Wizard API (DD-F004 Phase 3).
 Implements all 13 REST API endpoints with authentication and authorization.
 """
 
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, status, Query, Response, Request
-from fastapi.responses import StreamingResponse
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func
-from sqlalchemy.orm import selectinload
-from typing import List, Optional
 from io import BytesIO
 
-from app.core.database import get_db
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+    UploadFile,
+    status,
+)
+from fastapi.responses import StreamingResponse
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
 from app.api.dependencies import get_current_user
-from app.models.user import User
-from app.models.podcast import Podcast
+from app.core.database import get_db
 from app.models.associations import UserPodcast
 from app.models.caster import Caster
-from app.models.caster_ref import CasterRef
 from app.models.content_area import ContentArea, PodcastContentArea
+from app.models.podcast import Podcast
+from app.models.user import User
 from app.schemas.podcast_wizard import (
-    CoverImageUploadResponse,
-    PodcastCreateRequest,
-    PodcastUpdateRequest,
-    PodcastResponse,
-    PodcastListResponse,
-    PodcastPublishRequest,
     CasterReferenceResponse,
     ContentAreaResponse,
+    CoverImageUploadResponse,
+    PodcastCreateRequest,
+    PodcastListResponse,
+    PodcastPublishRequest,
+    PodcastResponse,
+    PodcastUpdateRequest,
 )
-from app.services.cover_image_service import (
-    validate_cover_image,
-    encode_image_to_base64,
-    decode_base64_image,
-    generate_placeholder_image,
-    get_default_podcast_logo,
-)
-from app.services.episode_scheduling_service import EpisodeSchedulingService
 from app.services.caster_reference_service import (
-    get_casters_by_content_areas,
-    get_all_active_casters,
     build_caster_response,
+    get_all_active_casters,
     get_caster_ref_by_id,
-    get_caster_avatar as get_caster_avatar_bytes,
-    get_caster_voice_sample as get_caster_voice_sample_bytes,
+    get_casters_by_content_areas,
     validate_casters_exist,
 )
-
+from app.services.caster_reference_service import (
+    get_caster_avatar as get_caster_avatar_bytes,
+)
+from app.services.caster_reference_service import (
+    get_caster_voice_sample as get_caster_voice_sample_bytes,
+)
+from app.services.cover_image_service import (
+    decode_base64_image,
+    encode_image_to_base64,
+    get_default_podcast_logo,
+    validate_cover_image,
+)
+from app.services.episode_scheduling_service import EpisodeSchedulingService
 
 router = APIRouter(prefix="/podcasts", tags=["podcast-wizard"])
 
@@ -246,8 +257,8 @@ async def create_podcast(
 async def list_podcasts(
     page: int = Query(1, ge=1),
     pageSize: int = Query(20, ge=1, le=100),
-    status: Optional[str] = Query(None, pattern="^(active|archived)$"),
-    isPublic: Optional[bool] = None,
+    status: str | None = Query(None, pattern="^(active|archived)$"),
+    isPublic: bool | None = None,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
@@ -286,7 +297,7 @@ async def list_podcasts(
 
 # ========== Content Area Endpoints ==========
 
-@router.get("/content-areas", response_model=List[ContentAreaResponse])
+@router.get("/content-areas", response_model=list[ContentAreaResponse])
 async def list_content_areas(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
@@ -304,9 +315,9 @@ async def list_content_areas(
 
 # ========== Caster Reference Endpoints ==========
 
-@router.get("/casters/references", response_model=List[CasterReferenceResponse])
+@router.get("/casters/references", response_model=list[CasterReferenceResponse])
 async def list_caster_references(
-    contentAreaSlugs: Optional[List[str]] = Query(None),
+    contentAreaSlugs: list[str] | None = Query(None),
     db: AsyncSession = Depends(get_db)
 ):
     """List caster references, optionally filtered by content areas (PUBLIC endpoint)"""
@@ -521,7 +532,6 @@ async def build_podcast_response(db: AsyncSession, podcast: Podcast) -> PodcastR
     cover_image_url = f"/api/v1/podcasts/{podcast.podcast_id}/cover?v={cache_buster}"
 
     # Get content area IDs - use eager loaded relationship if available to prevent N+1
-    from sqlalchemy.orm import object_session
     from sqlalchemy.inspection import inspect
 
     # Check if content_areas relationship is already loaded
@@ -588,7 +598,7 @@ async def create_podcast_casters(
     db: AsyncSession,
     podcast: Podcast,
     host_ref_id: int,
-    guest_ref_ids: List[int]
+    guest_ref_ids: list[int]
 ) -> None:
     """Create Caster instances for podcast from caster references"""
     # Create host caster

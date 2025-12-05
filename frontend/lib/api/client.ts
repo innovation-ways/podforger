@@ -128,8 +128,10 @@ export async function apiClient<T>(
     if (!response.ok) {
       // Handle 401 Unauthorized - session expired or not authenticated
       if (response.status === 401) {
-        // Only redirect to sign-in if not already on an auth page
-        // This prevents redirect loops when API calls fail on login/register pages
+        // F071 FIX: Don't redirect on 401 for protected pages during session hydration
+        // Middleware already verified authentication, so 401 during initial load is just
+        // a timing issue where API client session hasn't hydrated yet.
+        // Only redirect if we're on an auth page OR if this is a legitimate session expiry.
         if (typeof window !== 'undefined') {
           const currentPath = window.location.pathname;
           const isAuthPage = currentPath.startsWith('/auth/') ||
@@ -138,7 +140,14 @@ export async function apiClient<T>(
                             currentPath === '/reset-password' ||
                             currentPath === '/forgot-password';
 
-          if (!isAuthPage) {
+          // Don't redirect on protected pages - middleware handles auth
+          // This prevents redirect loops during session hydration
+          const isProtectedPage = currentPath.startsWith('/dashboard') ||
+                                  currentPath.startsWith('/podcasts') ||
+                                  currentPath.startsWith('/usage') ||
+                                  currentPath.startsWith('/admin');
+
+          if (!isAuthPage && !isProtectedPage) {
             const callbackUrl = encodeURIComponent(currentPath);
             window.location.href = `/auth/signin?callbackUrl=${callbackUrl}`;
           }
@@ -198,8 +207,20 @@ export async function apiClient<T>(
     if (error instanceof ApiError) {
       throw error;
     }
-    // Network or fetch error
-    console.error('API Client Error:', { url, error });
+    // Network or fetch error - only log if not a typical fetch failure during initial load
+    // TanStack Query will retry these automatically, so we don't need to spam the console
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    const isNetworkError = errorMessage.includes('Failed to fetch') || errorMessage.includes('NetworkError');
+
+    if (!isNetworkError) {
+      console.error('API Client Error:', {
+        url,
+        error: errorMessage,
+        errorType: error?.constructor?.name,
+        stack: error instanceof Error ? error.stack : undefined
+      });
+    }
+
     throw new Error(
       `Failed to connect to server. Please check if the API is running at ${baseUrl}`
     );

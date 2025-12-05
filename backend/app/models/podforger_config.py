@@ -4,7 +4,7 @@ PodforgerConfig model (DD-F004 Phase 1).
 Stores system-wide configuration settings for the podcast wizard.
 """
 
-from sqlalchemy import Column, Integer, String, Text, Boolean, TIMESTAMP, CheckConstraint
+from sqlalchemy import TIMESTAMP, Boolean, CheckConstraint, Column, Integer, String, Text
 from sqlalchemy.sql import func
 
 from app.core.database import Base

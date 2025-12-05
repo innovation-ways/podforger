@@ -5,9 +5,10 @@ All schemas use camelCase aliases for API responses/requests.
 Implements 4-rule segment mix validation.
 """
 
-from pydantic import BaseModel, Field, field_validator, model_validator
-from typing import Optional, List, Dict, Any
 from datetime import datetime
+from typing import Any
+
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 class SegmentConfig(BaseModel):
@@ -21,8 +22,8 @@ class SegmentConfig(BaseModel):
     """
 
     included: bool = Field(..., alias="included")
-    estimatedMinutes: Optional[int] = Field(None, alias="estimatedMinutes", ge=0, le=10)
-    targetMinutes: Optional[int] = Field(None, alias="targetMinutes", ge=0, le=120)
+    estimatedMinutes: int | None = Field(None, alias="estimatedMinutes", ge=0, le=10)
+    targetMinutes: int | None = Field(None, alias="targetMinutes", ge=0, le=120)
 
     model_config = {
         "populate_by_name": True,  # Accept both camelCase and snake_case
@@ -42,7 +43,7 @@ class SegmentMix(BaseModel):
     """
 
     totalDurationMinutes: int = Field(..., alias="totalDurationMinutes", ge=5, le=120)
-    segments: Dict[str, SegmentConfig] = Field(..., alias="segments")
+    segments: dict[str, SegmentConfig] = Field(..., alias="segments")
 
     model_config = {
         "populate_by_name": True,
@@ -106,9 +107,9 @@ class PublicationSchedule(BaseModel):
     """
 
     timeOfDay: str = Field(..., alias="timeOfDay", pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
-    dayOfWeek: Optional[int] = Field(None, alias="dayOfWeek", ge=1, le=7)
-    days: Optional[List[int]] = Field(None, alias="days")
-    dayOfMonth: Optional[int] = Field(None, alias="dayOfMonth", ge=1, le=31)
+    dayOfWeek: int | None = Field(None, alias="dayOfWeek", ge=1, le=7)
+    days: list[int] | None = Field(None, alias="days")
+    dayOfMonth: int | None = Field(None, alias="dayOfMonth", ge=1, le=31)
 
     model_config = {
         "populate_by_name": True,
@@ -131,14 +132,14 @@ class PodcastCreateRequest(BaseModel):
     title: str = Field(..., alias="title", min_length=1, max_length=200)
     description: str = Field(..., alias="description", min_length=1)
     language: str = Field(..., alias="language", min_length=2, max_length=10)
-    coverImageData: Optional[str] = Field(None, alias="coverImageData")
+    coverImageData: str | None = Field(None, alias="coverImageData")
     targetDurationMinutes: int = Field(..., alias="targetDurationMinutes", ge=5, le=120)
     segmentMix: SegmentMix = Field(..., alias="segmentMix")
     episodeFrequency: str = Field(..., alias="episodeFrequency")
-    publicationSchedule: Optional[PublicationSchedule] = Field(None, alias="publicationSchedule")
+    publicationSchedule: PublicationSchedule | None = Field(None, alias="publicationSchedule")
     hostCasterId: int = Field(..., alias="hostCasterId", ge=1)
-    guestCasterIds: List[int] = Field(default_factory=list, alias="guestCasterIds")
-    contentAreaIds: List[int] = Field(..., alias="contentAreaIds", min_length=1, max_length=5)
+    guestCasterIds: list[int] = Field(default_factory=list, alias="guestCasterIds")
+    contentAreaIds: list[int] = Field(..., alias="contentAreaIds", min_length=1, max_length=5)
 
     model_config = {
         "populate_by_name": True,
@@ -194,17 +195,17 @@ class PodcastCreateRequest(BaseModel):
 class PodcastUpdateRequest(BaseModel):
     """Request schema for updating a podcast (partial updates)"""
 
-    title: Optional[str] = Field(None, alias="title", min_length=1, max_length=200)
-    description: Optional[str] = Field(None, alias="description")
-    language: Optional[str] = Field(None, alias="language", min_length=2, max_length=10)
-    coverImageData: Optional[str] = Field(None, alias="coverImageData")
-    targetDurationMinutes: Optional[int] = Field(None, alias="targetDurationMinutes", ge=5, le=120)
-    segmentMix: Optional[SegmentMix] = Field(None, alias="segmentMix")
-    episodeFrequency: Optional[str] = Field(None, alias="episodeFrequency")
-    publicationSchedule: Optional[PublicationSchedule] = Field(None, alias="publicationSchedule")
-    hostCasterId: Optional[int] = Field(None, alias="hostCasterId", ge=1)
-    guestCasterIds: Optional[List[int]] = Field(None, alias="guestCasterIds")
-    contentAreaIds: Optional[List[int]] = Field(None, alias="contentAreaIds", min_length=1, max_length=5)
+    title: str | None = Field(None, alias="title", min_length=1, max_length=200)
+    description: str | None = Field(None, alias="description")
+    language: str | None = Field(None, alias="language", min_length=2, max_length=10)
+    coverImageData: str | None = Field(None, alias="coverImageData")
+    targetDurationMinutes: int | None = Field(None, alias="targetDurationMinutes", ge=5, le=120)
+    segmentMix: SegmentMix | None = Field(None, alias="segmentMix")
+    episodeFrequency: str | None = Field(None, alias="episodeFrequency")
+    publicationSchedule: PublicationSchedule | None = Field(None, alias="publicationSchedule")
+    hostCasterId: int | None = Field(None, alias="hostCasterId", ge=1)
+    guestCasterIds: list[int] | None = Field(None, alias="guestCasterIds")
+    contentAreaIds: list[int] | None = Field(None, alias="contentAreaIds", min_length=1, max_length=5)
 
     model_config = {
         "populate_by_name": True,
@@ -238,7 +239,7 @@ class EpisodeStats(BaseModel):
     published: int = Field(0, description="Number of published episodes")
     draft: int = Field(0, description="Number of draft episodes")
     generating: int = Field(0, description="Number of generating episodes")
-    lastGeneratedDate: Optional[str] = Field(None, alias="lastGeneratedDate")
+    lastGeneratedDate: str | None = Field(None, alias="lastGeneratedDate")
 
     model_config = {
         "populate_by_name": True,
@@ -251,22 +252,22 @@ class PodcastResponse(BaseModel):
     podcastId: int = Field(..., alias="podcastId")
     userId: int = Field(..., alias="userId")
     title: str = Field(..., alias="title")
-    description: Optional[str] = Field(None, alias="description")
+    description: str | None = Field(None, alias="description")
     language: str = Field(..., alias="language")
-    coverImageUrl: Optional[str] = Field(None, alias="coverImageUrl")
+    coverImageUrl: str | None = Field(None, alias="coverImageUrl")
     status: str = Field(..., alias="status")
     isPublic: bool = Field(..., alias="isPublic")
     targetDurationMinutes: int = Field(..., alias="targetDurationMinutes")
-    segmentMix: Optional[Dict[str, Any]] = Field(None, alias="segmentMix")
+    segmentMix: dict[str, Any] | None = Field(None, alias="segmentMix")
     episodeFrequency: str = Field(..., alias="episodeFrequency")
-    publicationSchedule: Optional[Dict[str, Any]] = Field(None, alias="publicationSchedule")
-    hostCasterId: Optional[int] = Field(None, alias="hostCasterId")
-    guestCasterIds: List[int] = Field(default_factory=list, alias="guestCasterIds")
-    contentAreaIds: List[int] = Field(default_factory=list, alias="contentAreaIds")
-    episodeStats: Optional[EpisodeStats] = Field(None, alias="episodeStats")
+    publicationSchedule: dict[str, Any] | None = Field(None, alias="publicationSchedule")
+    hostCasterId: int | None = Field(None, alias="hostCasterId")
+    guestCasterIds: list[int] = Field(default_factory=list, alias="guestCasterIds")
+    contentAreaIds: list[int] = Field(default_factory=list, alias="contentAreaIds")
+    episodeStats: EpisodeStats | None = Field(None, alias="episodeStats")
     isActive: bool = Field(..., alias="isActive")
     createdDate: datetime = Field(..., alias="createdDate")
-    archivedAt: Optional[datetime] = Field(None, alias="archivedAt")
+    archivedAt: datetime | None = Field(None, alias="archivedAt")
 
     model_config = {
         "populate_by_name": True,
@@ -277,7 +278,7 @@ class PodcastResponse(BaseModel):
 class PodcastListResponse(BaseModel):
     """Response schema for paginated podcast list"""
 
-    items: List[PodcastResponse] = Field(..., alias="items")
+    items: list[PodcastResponse] = Field(..., alias="items")
     totalCount: int = Field(..., alias="totalCount")
     page: int = Field(..., alias="page")
     pageSize: int = Field(..., alias="pageSize")
@@ -295,15 +296,15 @@ class CasterReferenceResponse(BaseModel):
     contentAreaSlug: str = Field(..., alias="contentAreaSlug")
     casterName: str = Field(..., alias="casterName")
     casterBio: str = Field(..., alias="casterBio")
-    personalityTraits: Optional[str] = Field(None, alias="personalityTraits")
-    expertiseAreas: Optional[List[str]] = Field(None, alias="expertiseAreas")
+    personalityTraits: str | None = Field(None, alias="personalityTraits")
+    expertiseAreas: list[str] | None = Field(None, alias="expertiseAreas")
     voiceFilename: str = Field(..., alias="voiceFilename")
     languageCode: str = Field(..., alias="languageCode")
     isActive: bool = Field(..., alias="isActive")
     hasAvatar: bool = Field(..., alias="hasAvatar")
     hasVoiceSample: bool = Field(..., alias="hasVoiceSample")
-    avatarUrl: Optional[str] = Field(None, alias="avatarUrl")
-    voiceSampleUrl: Optional[str] = Field(None, alias="voiceSampleUrl")
+    avatarUrl: str | None = Field(None, alias="avatarUrl")
+    voiceSampleUrl: str | None = Field(None, alias="voiceSampleUrl")
 
     model_config = {
         "populate_by_name": True,
@@ -317,8 +318,8 @@ class ContentAreaResponse(BaseModel):
     content_area_id: int = Field(..., alias="contentAreaId", serialization_alias="contentAreaId")
     name: str = Field(...)
     slug: str = Field(...)
-    description: Optional[str] = Field(None)
-    icon_name: Optional[str] = Field(None, alias="iconName", serialization_alias="iconName")
+    description: str | None = Field(None)
+    icon_name: str | None = Field(None, alias="iconName", serialization_alias="iconName")
     display_order: int = Field(..., alias="displayOrder", serialization_alias="displayOrder")
     is_active: bool = Field(..., alias="isActive", serialization_alias="isActive")
 
@@ -341,7 +342,7 @@ class CoverImageUploadResponse(BaseModel):
 
 
 # Helper function for validation
-def validate_segment_mix(segment_mix: SegmentMix, default_overhead: int = 3) -> List[str]:
+def validate_segment_mix(segment_mix: SegmentMix, default_overhead: int = 3) -> list[str]:
     """
     Validate segment mix and return list of error messages.
 

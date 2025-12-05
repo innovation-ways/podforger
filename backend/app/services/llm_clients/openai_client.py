@@ -5,8 +5,9 @@ Client for OpenAI API.
 """
 
 import os
+from typing import Any
+
 import structlog
-from typing import List, Dict, Any
 from openai import AsyncOpenAI
 
 logger = structlog.get_logger(__name__)
@@ -29,11 +30,11 @@ class OpenAIClient:
 
     async def chat_completion(
         self,
-        messages: List[Dict[str, str]],
+        messages: list[dict[str, str]],
         temperature: float = 0.3,
         max_tokens: int = 2500,
         response_format: str = "json",
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """
         Call OpenAI chat completion API.
 
@@ -46,7 +47,7 @@ class OpenAIClient:
         Returns:
             Dict with 'content', 'tokens_input', 'tokens_output'
         """
-        kwargs: Dict[str, Any] = {
+        kwargs: dict[str, Any] = {
             "model": self.model_name,
             "messages": messages,
             "temperature": temperature,

@@ -38,86 +38,46 @@ export const authOptions: NextAuthOptions = {
         password: { label: 'Password', type: 'password' },
       },
       async authorize(credentials) {
-        console.log('[Auth] authorize() called with credentials:', JSON.stringify(credentials, null, 2));
-
         if (!credentials?.email || !credentials?.password) {
-          console.log('[Auth] Missing credentials - email:', credentials?.email, 'password:', credentials?.password ? '[REDACTED]' : undefined);
           return null;
         }
 
         try {
           // Call FastAPI backend to validate credentials
           const loginUrl = `${BACKEND_AUTH_URL}/auth/jwt/login`;
-          console.log('[Auth] Calling login URL:', loginUrl);
-          console.log('[Auth] Email being sent:', credentials.email);
 
-          let response;
-          try {
-            response = await fetch(
-              loginUrl,
-              {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                body: new URLSearchParams({
-                  username: credentials.email,
-                  password: credentials.password,
-                }),
-              }
-            );
-          } catch (fetchError) {
-            console.error('[Auth] Fetch error:', fetchError);
-            return null;
-          }
-
-          console.log('[Auth] Login response status:', response.status);
+          const response = await fetch(
+            loginUrl,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+              body: new URLSearchParams({
+                username: credentials.email,
+                password: credentials.password,
+              }),
+            }
+          );
 
           if (!response.ok) {
-            // Invalid credentials
-            const errorText = await response.text();
-            console.log('[Auth] Login failed with status:', response.status, 'body:', errorText);
             return null;
           }
 
           const authData = await response.json();
-          console.log('[Auth] Got access token');
 
-          // Fetch user details using the token
-          const userUrl = `${BACKEND_API_URL}/users/me`;
-          console.log('[Auth] Fetching user from:', userUrl);
-
-          const userResponse = await fetch(
-            userUrl,
-            {
-              headers: {
-                Authorization: `Bearer ${authData.access_token}`,
-              },
-            }
-          );
-
-          console.log('[Auth] User response status:', userResponse.status);
-
-          if (!userResponse.ok) {
-            console.log('[Auth] User fetch failed with status:', userResponse.status);
-            return null;
-          }
-
-          const user = await userResponse.json();
-          console.log('[Auth] Got user:', user.email);
-
-          // Return user object for NextAuth session
-          // Note: API returns camelCase fields (firstName, lastName, isVerified)
-          // IMPORTANT: Include accessToken so it can be used for API calls
+          // F071 FIX: Backend now returns user data + access_token
+          // Store access_token in user object so it can be added to JWT
           return {
-            id: String(user.id),
-            email: user.email,
-            name: `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email,
-            tier: user.tier || 'free',
-            isVerified: user.isVerified ?? false,
-            role: user.role || 'user',
-            accessToken: authData.access_token,
+            id: String(authData.id),
+            email: authData.email,
+            name: authData.email,
+            tier: 'free',
+            isVerified: authData.is_verified ?? false,
+            role: authData.role || 'user',
+            isSuperuser: authData.is_superuser ?? false,
+            accessToken: authData.access_token, // Store for API authentication
           };
         } catch (error) {
-          console.error('[Auth] Credentials authorize error:', error);
+          console.error('Authentication error:', error);
           return null;
         }
       },
@@ -190,9 +150,11 @@ export const authOptions: NextAuthOptions = {
         token.tier = user.tier;
         token.isVerified = user.isVerified;
         token.role = user.role;
-        // Store the FastAPI access token for API calls
+        token.isSuperuser = user.isSuperuser;
+        // F071 FIX: Store accessToken for backend API authentication
         token.accessToken = user.accessToken;
       }
+
       return token;
     },
 
@@ -201,15 +163,20 @@ export const authOptions: NextAuthOptions = {
      * Called whenever session is checked
      */
     async session({ session, token }) {
-      // Add custom fields to session from token
-      if (session.user) {
-        session.user.id = token.id as string;
-        session.user.tier = token.tier as string;
-        session.user.isVerified = token.isVerified as boolean;
-        session.user.role = token.role as string;
-        // Include the FastAPI access token for API calls
-        session.accessToken = token.accessToken as string;
-      }
+      // Populate session user from token
+      session.user = {
+        id: token.id as string,
+        name: token.name as string,
+        email: token.email as string,
+        tier: token.tier as string,
+        isVerified: token.isVerified as boolean,
+        role: token.role as string,
+        isSuperuser: token.isSuperuser as boolean,
+      };
+
+      // F071 FIX: Include accessToken for backend API authentication
+      session.accessToken = token.accessToken as string;
+
       return session;
     },
 
@@ -256,23 +223,10 @@ export const authOptions: NextAuthOptions = {
   },
 
   /**
-   * Events
-   * Log authentication events for debugging/auditing
-   */
-  events: {
-    async signIn({ user, account }) {
-      console.log(`[Auth] User ${user.email} signed in via ${account?.provider}`);
-    },
-    async signOut({ token }) {
-      console.log(`[Auth] User signed out`);
-    },
-  },
-
-  /**
    * Debug Mode
-   * Enable in development for detailed logging
+   * Disabled for production - enable only when troubleshooting auth issues
    */
-  debug: process.env.NODE_ENV === 'development',
+  debug: false,
 };
 
 const handler = NextAuth(authOptions);

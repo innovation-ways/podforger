@@ -4,12 +4,13 @@ Classification Job Service.
 Manages batch classification jobs and metrics tracking.
 """
 
-import structlog
 from datetime import datetime
-from typing import List, Any, Optional
+from typing import Any
+
+import structlog
+from langfuse import Langfuse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from langfuse import Langfuse
 
 from app.models.classification import ClassificationJob, RSSArticleClassification
 from app.models.rss import RSSArticle
@@ -24,8 +25,8 @@ class ClassificationJobService:
     def __init__(
         self,
         session: AsyncSession,
-        llm_client: Optional[Any] = None,
-        langfuse_client: Optional[Langfuse] = None,
+        llm_client: Any | None = None,
+        langfuse_client: Langfuse | None = None,
     ) -> None:
         self.session = session
         self.classification_service = ArticleClassificationService(
@@ -35,7 +36,7 @@ class ClassificationJobService:
     async def create_and_run_job(
         self,
         podcast_id: int,
-        article_ids: List[int],
+        article_ids: list[int],
         llm_config_id: int,
         job_type: str = "scheduled",
     ) -> ClassificationJob:
@@ -143,7 +144,7 @@ class ClassificationJobService:
 
     async def get_unclassified_articles(
         self, podcast_id: int, limit: int = 100
-    ) -> List[int]:
+    ) -> list[int]:
         """
         Get article IDs that haven't been classified for this podcast.
 

@@ -1,15 +1,15 @@
 """FastAPI-Users User Manager implementation."""
-from typing import Optional
 from datetime import datetime
+
+import structlog
 from fastapi import Request
 from fastapi_users import BaseUserManager, IntegerIDMixin
 from fastapi_users.password import PasswordHelper
-import structlog
 
+from app.auth.password import pwd_context
+from app.core.config import settings
 from app.models.user import User
 from app.models.user_preference import UserPreference
-from app.core.config import settings
-from app.auth.password import pwd_context
 
 logger = structlog.get_logger(__name__)
 
@@ -31,7 +31,7 @@ class UserManager(IntegerIDMixin, BaseUserManager[User, int]):
         self.password_helper = PasswordHelper(pwd_context)
 
     async def on_after_register(
-        self, user: User, request: Optional[Request] = None
+        self, user: User, request: Request | None = None
     ) -> None:
         """
         Called after successful user registration.
@@ -44,6 +44,7 @@ class UserManager(IntegerIDMixin, BaseUserManager[User, int]):
             request: HTTP request (if available)
         """
         from sqlalchemy import select
+
         from app.models.user_preference import UserPreference as UserPreferenceModel
 
         # Check if preferences already exist (idempotent)
@@ -77,7 +78,7 @@ class UserManager(IntegerIDMixin, BaseUserManager[User, int]):
     async def on_after_login(
         self,
         user: User,
-        request: Optional[Request] = None,
+        request: Request | None = None,
         response = None
     ) -> None:
         """
@@ -100,7 +101,7 @@ class UserManager(IntegerIDMixin, BaseUserManager[User, int]):
         )
 
     async def on_after_forgot_password(
-        self, user: User, token: str, request: Optional[Request] = None
+        self, user: User, token: str, request: Request | None = None
     ) -> None:
         """
         Called after password reset is requested.
@@ -119,7 +120,7 @@ class UserManager(IntegerIDMixin, BaseUserManager[User, int]):
         # In production, integrate with email service
 
     async def on_after_request_verify(
-        self, user: User, token: str, request: Optional[Request] = None
+        self, user: User, token: str, request: Request | None = None
     ) -> None:
         """
         Called after email verification is requested.
@@ -138,7 +139,7 @@ class UserManager(IntegerIDMixin, BaseUserManager[User, int]):
         # In production, integrate with email service
 
     async def on_after_reset_password(
-        self, user: User, request: Optional[Request] = None
+        self, user: User, request: Request | None = None
     ) -> None:
         """
         Called after successful password reset.
@@ -154,7 +155,7 @@ class UserManager(IntegerIDMixin, BaseUserManager[User, int]):
         )
 
     async def forgot_password(
-        self, user: User, request: Optional[Request] = None
+        self, user: User, request: Request | None = None
     ) -> str:
         """
         Generate a password reset token for a user.
@@ -170,8 +171,8 @@ class UserManager(IntegerIDMixin, BaseUserManager[User, int]):
             str: JWT reset token
         """
         # Generate token using parent class token generation
+
         from fastapi_users.jwt import generate_jwt
-        from datetime import timedelta
 
         token_data = {
             "sub": str(user.id),
@@ -190,7 +191,7 @@ class UserManager(IntegerIDMixin, BaseUserManager[User, int]):
 
         return token
 
-    async def authenticate(self, credentials) -> Optional[User]:
+    async def authenticate(self, credentials) -> User | None:
         """
         Authenticate user with username (email) and password.
 

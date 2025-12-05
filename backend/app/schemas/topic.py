@@ -2,9 +2,9 @@
 Topic Pydantic schemas for API request/response validation.
 """
 
-from pydantic import BaseModel, Field, ConfigDict, AliasChoices
-from typing import Optional
-from datetime import datetime, date
+from datetime import date, datetime
+
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
 
 class TopicCreate(BaseModel):
@@ -15,7 +15,7 @@ class TopicCreate(BaseModel):
     """
 
     title: str = Field(..., min_length=5, max_length=300, description="Topic title")
-    description: Optional[str] = Field(None, max_length=2000, description="Topic description")
+    description: str | None = Field(None, max_length=2000, description="Topic description")
 
     model_config = {
         "json_schema_extra": {
@@ -41,9 +41,9 @@ class TopicUpdate(BaseModel):
     Can update title, description, or status. Used to archive topics or modify details.
     """
 
-    title: Optional[str] = Field(None, min_length=5, max_length=300, description="Topic title")
-    description: Optional[str] = Field(None, max_length=2000, description="Topic description")
-    status: Optional[str] = Field(None, description="Topic status: 'active', 'used', or 'archived'")
+    title: str | None = Field(None, min_length=5, max_length=300, description="Topic title")
+    description: str | None = Field(None, max_length=2000, description="Topic description")
+    status: str | None = Field(None, description="Topic status: 'active', 'used', or 'archived'")
 
     model_config = {
         "json_schema_extra": {
@@ -69,7 +69,7 @@ class TopicResponse(BaseModel):
         serialization_alias="topicTitle",
         description="Topic title"
     )
-    description: Optional[str] = Field(
+    description: str | None = Field(
         None,
         validation_alias=AliasChoices("description", "topic_description"),
         serialization_alias="topicDescription",
@@ -87,7 +87,7 @@ class TopicResponse(BaseModel):
         alias="isUsed",
         description="Whether topic has been used in an episode"
     )
-    used_in_episode_id: Optional[int] = Field(
+    used_in_episode_id: int | None = Field(
         None,
         alias="usedInEpisodeId",
         description="Episode ID if used"
@@ -95,7 +95,7 @@ class TopicResponse(BaseModel):
     status: str = Field(..., description="Status: 'active', 'used', or 'archived'")
 
     # Stats - Add camelCase aliases
-    relevance_score: Optional[int] = Field(
+    relevance_score: int | None = Field(
         None,
         alias="relevanceScore",
         description="Relevance score (0-100)"

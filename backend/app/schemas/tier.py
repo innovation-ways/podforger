@@ -5,10 +5,10 @@ Includes request/response models for tier comparison, user tier info,
 and downgrade previews.
 """
 
-from pydantic import BaseModel, Field, ConfigDict
-from pydantic.alias_generators import to_camel
-from typing import Optional, List
 from datetime import datetime
+
+from pydantic import BaseModel, ConfigDict
+from pydantic.alias_generators import to_camel
 
 
 class TierFeatures(BaseModel):
@@ -34,9 +34,9 @@ class TierDetails(BaseModel):
 
     tier_name: str
     display_name: str
-    description: Optional[str] = None
+    description: str | None = None
     monthly_minutes_quota: int
-    max_podcasts: Optional[int] = None
+    max_podcasts: int | None = None
     max_episode_duration_minutes: int
     retention_days: int
     features: TierFeatures
@@ -49,7 +49,7 @@ class TierComparisonResponse(BaseModel):
         populate_by_name=True
     )
 
-    tiers: List[TierDetails]
+    tiers: list[TierDetails]
 
 
 class PodcastQuota(BaseModel):
@@ -60,7 +60,7 @@ class PodcastQuota(BaseModel):
     )
 
     current: int
-    max: Optional[int] = None
+    max: int | None = None
 
 
 class MonthlyMinutesQuota(BaseModel):
@@ -128,5 +128,5 @@ class DowngradePreviewResponse(BaseModel):
 
     current_tier: str
     target_tier: str
-    affected_podcasts: List[AffectedPodcast]
+    affected_podcasts: list[AffectedPodcast]
     total_affected: int

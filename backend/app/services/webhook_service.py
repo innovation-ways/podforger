@@ -7,15 +7,14 @@ Handles all Stripe webhook events including:
 - Payment method changes
 """
 
-from datetime import datetime
 import logging
+from datetime import datetime
 
-from sqlalchemy.ext.asyncio import AsyncSession
 import stripe
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.billing import StripeWebhookEvent
-from app.services.subscription_service import SubscriptionService
 from app.services.billing_service import BillingService
+from app.services.subscription_service import SubscriptionService
 
 logger = logging.getLogger(__name__)
 
@@ -184,8 +183,8 @@ class WebhookService:
         await self.subscription_service.downgrade_to_free(db, subscription)
 
         # Execute F048 downgrade side effects (mark podcasts readonly, unpublish)
-        from app.services.tier_service import TierService
         from app.services.downgrade_service import DowngradeService
+        from app.services.tier_service import TierService
 
         tier_service = TierService(db)
         # Note: notification_service is None - notifications deferred to separate implementation
@@ -384,6 +383,7 @@ class WebhookService:
 
         # Find subscription by customer ID
         from sqlalchemy import select
+
         from app.models.billing import Subscription
         stmt = select(Subscription).where(Subscription.stripe_customer_id == stripe_pm.customer)
         result = await db.execute(stmt)

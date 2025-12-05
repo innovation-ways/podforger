@@ -4,7 +4,8 @@ Prometheus metrics for admin API endpoints.
 Tracks episode CRUD operations, state transitions, and performance metrics.
 """
 
-from prometheus_client import Counter, Histogram, REGISTRY
+from prometheus_client import REGISTRY, Counter, Histogram
+
 
 def _get_or_create_counter(name, description, labelnames):
     """Get existing counter or create new one if it doesn't exist."""

@@ -4,7 +4,7 @@ Email Verification Event model.
 Tracks all email verification attempts, deliveries, and outcomes for audit and abuse detection.
 """
 
-from sqlalchemy import Column, Integer, String, Text, TIMESTAMP, ForeignKey, CheckConstraint, Index
+from sqlalchemy import TIMESTAMP, CheckConstraint, Column, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.sql import func
 

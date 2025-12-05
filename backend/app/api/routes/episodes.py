@@ -4,25 +4,23 @@ Episodes API endpoints
 Endpoints for episode generation and script management.
 """
 
-from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
-from typing import List
-from datetime import date
 
-from app.core.database import get_db
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.api.dependencies import get_current_user
-from app.models.user import User
+from app.core.database import get_db
 from app.models.episode import Episode, EpisodeSegment
 from app.models.podcast import Podcast
+from app.models.user import User
 from app.schemas.episode import (
     EpisodeGenerateRequest,
+    EpisodeRegenerateRequest,
     EpisodeResponse,
     EpisodeSegmentResponse,
-    EpisodeRegenerateRequest,
 )
 from app.services.episode_workflow_service import EpisodeWorkflowService
-from app.tasks.episode_tasks import generate_episode_task
 
 router = APIRouter(prefix="/episodes", tags=["episodes"])
 
@@ -85,7 +83,7 @@ async def _run_episode_generation(episode_id: int, db: AsyncSession):
     workflow_service = EpisodeWorkflowService(db)
     try:
         await workflow_service.generate_complete_episode(episode_id, target_topic_count=3)
-    except Exception as e:
+    except Exception:
         # Error logging handled in workflow service
         pass
 
@@ -109,7 +107,7 @@ async def get_episode(
     return EpisodeResponse.from_orm(episode)
 
 
-@router.get("/{episode_id}/segments", response_model=List[EpisodeSegmentResponse])
+@router.get("/{episode_id}/segments", response_model=list[EpisodeSegmentResponse])
 async def get_episode_segments(
     episode_id: int,
     current_user: User = Depends(get_current_user),
@@ -185,12 +183,12 @@ async def _run_episode_regeneration(
         await workflow_service.regenerate_episode_scripts(
             episode_id, regenerate_topics=regenerate_topics
         )
-    except Exception as e:
+    except Exception:
         # Error logging handled in workflow service
         pass
 
 
-@router.get("/podcast/{podcast_id}", response_model=List[EpisodeResponse])
+@router.get("/podcast/{podcast_id}", response_model=list[EpisodeResponse])
 async def list_podcast_episodes(
     podcast_id: int,
     limit: int = 20,

@@ -7,8 +7,9 @@ Failed tasks automatically retry with exponential backoff.
 """
 
 import enum
-from datetime import datetime, timezone
-from sqlalchemy import Column, Integer, String, Text, DateTime, CheckConstraint, Index
+from datetime import UTC, datetime
+
+from sqlalchemy import CheckConstraint, Column, DateTime, Index, Integer, String, Text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.sql import func
 
@@ -179,7 +180,7 @@ class TaskQueue(Base):
         """Check if task is scheduled for future execution"""
         if self.scheduled_for is None:
             return False
-        return self.scheduled_for > datetime.now(timezone.utc)
+        return self.scheduled_for > datetime.now(UTC)
 
     # Aliases for test compatibility
     @property

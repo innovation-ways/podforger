@@ -10,11 +10,12 @@ Handles:
 """
 
 from datetime import datetime, timedelta
-from typing import Dict, Any, Optional
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func, or_
+from typing import Any
 
-from app.models.billing import UsageRecord, Subscription
+from sqlalchemy import func, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.billing import Subscription, UsageRecord
 from app.services.tier_service import TierService
 
 
@@ -117,7 +118,7 @@ class UsageService:
 
         return int(alacarte_balance)
 
-    async def get_quota_balance(self, user_id: int) -> Dict[str, Any]:
+    async def get_quota_balance(self, user_id: int) -> dict[str, Any]:
         """
         Get user's complete quota balance (monthly + a la carte).
 
@@ -183,8 +184,8 @@ class UsageService:
         user_id: int,
         episode_id: int,
         minutes: float,
-        description: Optional[str] = None,
-        episode_number: Optional[int] = None
+        description: str | None = None,
+        episode_number: int | None = None
     ) -> UsageRecord:
         """
         Record episode generation consumption.
@@ -237,7 +238,7 @@ class UsageService:
         self,
         user_id: int,
         tier_name: str,
-        description: Optional[str] = None
+        description: str | None = None
     ) -> UsageRecord:
         """
         Grant monthly quota (called from webhook handler).
@@ -281,7 +282,7 @@ class UsageService:
         user_id: int,
         minutes: int,
         reason: str,
-        expires_at: Optional[datetime] = None
+        expires_at: datetime | None = None
     ) -> UsageRecord:
         """
         Grant manual minutes (admin tool).
@@ -308,7 +309,7 @@ class UsageService:
 
         return usage_record
 
-    async def get_expiring_minutes(self, user_id: int, days: int = 30) -> Dict[str, Any]:
+    async def get_expiring_minutes(self, user_id: int, days: int = 30) -> dict[str, Any]:
         """
         Get user's a la carte minutes expiring within specified days.
 

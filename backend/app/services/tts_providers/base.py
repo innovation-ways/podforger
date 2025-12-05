@@ -6,7 +6,7 @@ Enables seamless switching between VibeVoice, ElevenLabs, OpenAI, and Azure.
 """
 
 from abc import ABC, abstractmethod
-from typing import Optional, Callable
+from collections.abc import Callable
 from dataclasses import dataclass
 
 
@@ -29,7 +29,7 @@ class TTSJobResult:
     audio_data: bytes
     duration_seconds: float
     file_size_bytes: int
-    provider_metadata: Optional[dict] = None
+    provider_metadata: dict | None = None
 
 
 class TTSProvider(ABC):
@@ -66,7 +66,7 @@ class TTSProvider(ABC):
         voice_files: list[str],
         language: str = "en",
         num_speakers: int = 1,
-        progress_callback: Optional[Callable[[int], None]] = None,
+        progress_callback: Callable[[int], None] | None = None,
     ) -> TTSJobResult:
         """
         Generate audio from text using voice cloning
@@ -91,7 +91,7 @@ class TTSProvider(ABC):
     async def validate_audio(
         self,
         audio_data: bytes,
-        expected_duration_seconds: Optional[float] = None,
+        expected_duration_seconds: float | None = None,
     ) -> bool:
         """
         Validate generated audio quality

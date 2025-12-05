@@ -4,10 +4,20 @@ Podcast model.
 Represents podcast configuration and metadata.
 """
 
-from sqlalchemy import Column, Integer, String, Text, Boolean, TIMESTAMP, ARRAY, ForeignKey, LargeBinary
+from sqlalchemy import (
+    ARRAY,
+    TIMESTAMP,
+    Boolean,
+    Column,
+    ForeignKey,
+    Integer,
+    LargeBinary,
+    String,
+    Text,
+)
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
-from sqlalchemy.dialects.postgresql import JSONB
 
 from app.core.database import Base
 

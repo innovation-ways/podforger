@@ -5,7 +5,6 @@ Generates time-limited, secure S3 presigned URLs for episode and segment audio
 downloads. URLs expire after 24 hours for security.
 """
 
-from typing import Tuple
 
 import boto3
 import structlog
@@ -90,7 +89,7 @@ class AudioFileService:
             logger.error("s3_presigned_url_generation_failed", audio_path=audio_path, error=str(e))
             raise
 
-    def parse_s3_path(self, s3_path: str) -> Tuple[str, str]:
+    def parse_s3_path(self, s3_path: str) -> tuple[str, str]:
         """Parse S3 bucket and key from s3:// path.
 
         Args:

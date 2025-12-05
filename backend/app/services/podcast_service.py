@@ -13,6 +13,7 @@ Features:
 - Statistics (episode count, last episode date, duration)
 """
 
+from datetime import UTC
 from typing import Any
 
 import structlog
@@ -739,10 +740,10 @@ class PodcastService:
             processed_bytes = crop_and_resize(image_bytes, target_size=(1200, 1200))
 
         # Store in database and update timestamp for cache busting
-        from datetime import datetime, timezone
+        from datetime import datetime
         podcast.cover_image = processed_bytes
         podcast.cover_image_content_type = content_type
-        podcast.updated_at = datetime.now(timezone.utc)
+        podcast.updated_at = datetime.now(UTC)
 
         await self.session.commit()
 
@@ -807,7 +808,7 @@ class PodcastService:
             ValueError: Podcast not found
         """
         from sqlalchemy.orm import selectinload
-        from app.models.content_area import ContentArea
+
 
         # Load podcast with eager loading
         result = await self.session.execute(

@@ -7,21 +7,22 @@ Selects articles for episodes based on:
 - Diversity (varied topics)
 - Deduplication (exclude already used articles)
 """
-from typing import List, Optional
-from datetime import datetime, timedelta, timezone
-from sqlalchemy import select, and_, not_, exists
-from sqlalchemy.ext.asyncio import AsyncSession
-from app.models import RSSArticleClassification, RSSArticle, EpisodeArticle
-from app.core.metrics import (
-    article_selection_duration,
-    article_composite_score,
-    article_relevance_score,
-    article_freshness_score,
-    article_diversity_score,
-)
-from app.core.langfuse_client import langfuse_client
-import structlog
 import time
+from datetime import UTC, datetime, timedelta
+
+import structlog
+from sqlalchemy import and_, exists, not_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.langfuse_client import langfuse_client
+from app.core.metrics import (
+    article_composite_score,
+    article_diversity_score,
+    article_freshness_score,
+    article_relevance_score,
+    article_selection_duration,
+)
+from app.models import EpisodeArticle, RSSArticle, RSSArticleClassification
 
 logger = structlog.get_logger(__name__)
 
@@ -50,7 +51,7 @@ class ArticleSelectionService:
         min_confidence_score: int = 75,
         max_age_days: int = 7,
         diversity_weight: float = 0.2
-    ) -> List[RSSArticleClassification]:
+    ) -> list[RSSArticleClassification]:
         """
         Select articles for episode with composite scoring
 
@@ -67,7 +68,7 @@ class ArticleSelectionService:
         # Metrics: Track duration
         start_time = time.time()
 
-        cutoff_date = datetime.now(timezone.utc) - timedelta(days=max_age_days)
+        cutoff_date = datetime.now(UTC) - timedelta(days=max_age_days)
 
         # Get classified articles excluding already used ones
         query = (
@@ -197,7 +198,7 @@ class ArticleSelectionService:
         if not article_obj:
             return 0.0
 
-        age_hours = (datetime.now(timezone.utc) - article_obj.published_date).total_seconds() / 3600
+        age_hours = (datetime.now(UTC) - article_obj.published_date).total_seconds() / 3600
         max_age_hours = max_age_days * 24
         freshness_score = max(0, 100 - (age_hours / max_age_hours * 100))
 
@@ -253,7 +254,7 @@ class ArticleSelectionService:
 
         return max(1, count)  # At least 1 article
 
-    async def get_episode_articles(self, episode_id: int) -> List[RSSArticleClassification]:
+    async def get_episode_articles(self, episode_id: int) -> list[RSSArticleClassification]:
         """Get articles associated with episode"""
         query = (
             select(RSSArticleClassification)
@@ -267,11 +268,11 @@ class ArticleSelectionService:
     async def select_articles(
         self,
         podcast_id: int,
-        target_date: Optional[str] = None,
+        target_date: str | None = None,
         min_articles: int = 5,
         max_articles: int = 20,
         **kwargs
-    ) -> List[RSSArticleClassification]:
+    ) -> list[RSSArticleClassification]:
         """
         Alias method for backward compatibility.
 

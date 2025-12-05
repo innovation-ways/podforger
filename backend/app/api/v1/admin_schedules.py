@@ -9,21 +9,20 @@ Admin-level system scheduling - administrators can create schedules for:
 Requires admin role for all operations.
 """
 
-from typing import Optional
 
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
-from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.database import get_db
-from app.models.user import User
-from app.models.scheduled_task import ScheduledTask
 from app.auth.permissions import require_admin
+from app.core.database import get_db
+from app.models.scheduled_task import ScheduledTask
+from app.models.user import User
 from app.schemas.scheduled_task import (
     AdminScheduleCreateRequest,
-    AdminScheduleUpdateRequest,
     AdminScheduleResponse,
+    AdminScheduleUpdateRequest,
 )
 from app.services.task_scheduler import TaskScheduler
 
@@ -140,7 +139,7 @@ async def create_admin_schedule(
     """
 )
 async def list_admin_schedules(
-    task_type: Optional[str] = Query(None, description="Filter by task type"),
+    task_type: str | None = Query(None, description="Filter by task type"),
     active_only: bool = Query(False, description="Show only active schedules"),
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),

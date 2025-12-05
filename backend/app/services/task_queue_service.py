@@ -5,14 +5,13 @@ Service for managing task queue operations: enqueue, dequeue, status updates.
 Implements priority-based task scheduling with exponential backoff for retries.
 """
 
-from datetime import datetime, timedelta, timezone
-from typing import Optional
+from datetime import UTC, datetime, timedelta
+
+import structlog
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, update, func
-from sqlalchemy.dialects.postgresql import insert
 
 from app.models.task_queue import TaskQueue, TaskStatus
-import structlog
 
 logger = structlog.get_logger(__name__)
 
@@ -43,7 +42,7 @@ class TaskQueueService:
         payload: dict,
         priority: int = 5,
         max_retries: int = 3,
-        scheduled_at: Optional[datetime] = None,
+        scheduled_at: datetime | None = None,
     ) -> int:
         """
         Enqueue a task for execution.
@@ -67,7 +66,7 @@ class TaskQueueService:
 
         # Set default scheduled_at to now if not provided
         if scheduled_at is None:
-            scheduled_at = datetime.now(timezone.utc)
+            scheduled_at = datetime.now(UTC)
 
         # Create task
         task = TaskQueue(
@@ -94,7 +93,7 @@ class TaskQueueService:
 
         return task.task_id
 
-    async def dequeue(self) -> Optional[TaskQueue]:
+    async def dequeue(self) -> TaskQueue | None:
         """
         Dequeue the next pending task for execution.
 
@@ -114,7 +113,7 @@ class TaskQueueService:
             .where(TaskQueue.status == TaskStatus.PENDING.value)
             .where(
                 (TaskQueue.scheduled_for.is_(None)) |
-                (TaskQueue.scheduled_for <= datetime.now(timezone.utc))
+                (TaskQueue.scheduled_for <= datetime.now(UTC))
             )
             .order_by(TaskQueue.priority.asc(), TaskQueue.scheduled_for.asc())
             .limit(1)
@@ -129,7 +128,7 @@ class TaskQueueService:
 
         # Mark as running
         task.status = TaskStatus.RUNNING.value
-        task.started_at = datetime.now(timezone.utc)
+        task.started_at = datetime.now(UTC)
 
         await self.session.commit()
         await self.session.refresh(task)
@@ -155,7 +154,7 @@ class TaskQueueService:
             .where(TaskQueue.task_id == task_id)
             .values(
                 status=TaskStatus.COMPLETED.value,
-                completed_at=datetime.now(timezone.utc),
+                completed_at=datetime.now(UTC),
             )
         )
         await self.session.commit()
@@ -186,7 +185,7 @@ class TaskQueueService:
         if task.retry_count >= task.max_retries:
             # Permanent failure
             task.status = TaskStatus.FAILED.value
-            task.completed_at = datetime.now(timezone.utc)
+            task.completed_at = datetime.now(UTC)
 
             logger.error(
                 "task_failed_permanently",
@@ -199,7 +198,7 @@ class TaskQueueService:
             # Schedule retry with exponential backoff
             backoff_seconds = 2 ** task.retry_count
             task.status = TaskStatus.PENDING.value
-            task.scheduled_for = datetime.now(timezone.utc) + timedelta(seconds=backoff_seconds)
+            task.scheduled_for = datetime.now(UTC) + timedelta(seconds=backoff_seconds)
             task.started_at = None  # Reset started_at for retry
 
             logger.warning(
@@ -235,13 +234,13 @@ class TaskQueueService:
             return False
 
         task.status = TaskStatus.CANCELLED.value
-        task.completed_at = datetime.now(timezone.utc)
+        task.completed_at = datetime.now(UTC)
         await self.session.commit()
 
         logger.info("task_cancelled", task_id=task_id)
         return True
 
-    async def get_task_status(self, task_id: int) -> Optional[str]:
+    async def get_task_status(self, task_id: int) -> str | None:
         """
         Get current status of a task.
 
@@ -297,7 +296,7 @@ class TaskQueueService:
         Returns:
             Number of tasks reset
         """
-        stale_threshold = datetime.now(timezone.utc) - timedelta(minutes=stale_timeout_minutes)
+        stale_threshold = datetime.now(UTC) - timedelta(minutes=stale_timeout_minutes)
 
         result = await self.session.execute(
             update(TaskQueue)
@@ -306,7 +305,7 @@ class TaskQueueService:
             .values(
                 status=TaskStatus.PENDING.value,
                 started_at=None,
-                scheduled_for=datetime.now(timezone.utc),
+                scheduled_for=datetime.now(UTC),
             )
             .returning(TaskQueue.task_id)
         )

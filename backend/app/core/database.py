@@ -7,6 +7,7 @@ Provides async SQLAlchemy engine and session factory for the application.
 from collections.abc import AsyncGenerator
 
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+
 try:
     from sqlalchemy.ext.asyncio import async_sessionmaker
 except ImportError:

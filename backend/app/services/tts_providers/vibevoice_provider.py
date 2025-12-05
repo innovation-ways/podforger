@@ -4,14 +4,14 @@ VibeVoice TTS Provider Implementation (DD-F007 Phase 3)
 Wraps the VibeVoice client with the standard TTS provider interface.
 """
 
-import wave
 import io
-import struct
-from typing import Optional, Callable
+import wave
+from collections.abc import Callable
+
 import structlog
 
-from app.services.tts_providers.base import TTSProvider, TTSProviderError, TTSJobResult
-from app.services.vibevoice_client import VibeVoiceClient, APIError
+from app.services.tts_providers.base import TTSJobResult, TTSProvider, TTSProviderError
+from app.services.vibevoice_client import APIError, VibeVoiceClient
 
 logger = structlog.get_logger(__name__)
 
@@ -78,7 +78,7 @@ class VibeVoiceProvider(TTSProvider):
         voice_files: list[str],
         language: str = "en",
         num_speakers: int = 1,
-        progress_callback: Optional[Callable[[int], None]] = None,
+        progress_callback: Callable[[int], None] | None = None,
     ) -> TTSJobResult:
         """
         Generate audio using VibeVoice TTS
@@ -161,7 +161,7 @@ class VibeVoiceProvider(TTSProvider):
     async def validate_audio(
         self,
         audio_data: bytes,
-        expected_duration_seconds: Optional[float] = None,
+        expected_duration_seconds: float | None = None,
     ) -> bool:
         """
         Validate generated audio quality

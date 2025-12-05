@@ -4,11 +4,12 @@ Cleanup Task Executors (DD-F060).
 Task implementations for data retention and cleanup operations.
 """
 
-from app.tasks.registry import register_task
-from app.core.database import async_session_maker
-from app.services.user_notification_service import UserNotificationService
-from app.services.schedule_run_history_service import ScheduleRunHistoryService
 from structlog import get_logger
+
+from app.core.database import async_session_maker
+from app.services.schedule_run_history_service import ScheduleRunHistoryService
+from app.services.user_notification_service import UserNotificationService
+from app.tasks.registry import register_task
 
 logger = get_logger(__name__)
 

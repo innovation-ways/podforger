@@ -6,10 +6,12 @@ Provides public endpoint for combined tier configuration and pricing data.
 
 
 from fastapi import APIRouter, Depends
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_optional_current_user
 from app.core.database import get_db
+from app.models.billing import Subscription
 from app.models.user import User
 from app.schemas.pricing import PricingResponse
 from app.services.pricing_service import pricing_service
@@ -56,14 +58,15 @@ async def get_pricing(
     """
     user_tier = None
     if current_user:
-        # Get user's current tier from their subscription or default to 'free'
-        # Note: subscription relationship may not be loaded, so we check safely
-        if (
-            hasattr(current_user, 'subscription')
-            and current_user.subscription is not None
-            and hasattr(current_user.subscription, 'tier')
-        ):
-            user_tier = current_user.subscription.tier
+        # Query subscription separately to avoid lazy-loading issues
+        # This prevents MissingGreenlet errors when accessing relationships
+        result = await db.execute(
+            select(Subscription).where(Subscription.user_id == current_user.user_id)
+        )
+        subscription = result.scalar_one_or_none()
+
+        if subscription and subscription.tier:
+            user_tier = subscription.tier
         else:
             user_tier = "free"
 

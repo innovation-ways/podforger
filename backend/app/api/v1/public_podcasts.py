@@ -5,8 +5,9 @@ Provides REST API for publicly accessible podcast browsing and search.
 NO AUTHENTICATION REQUIRED - all endpoints are public.
 """
 
-import structlog
 from typing import Literal
+
+import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,7 +15,6 @@ from app.core.database import get_db
 from app.schemas.public_podcast import (
     PublicPodcastDetail,
     PublicPodcastListResponse,
-    PublicPodcastSearchParams,
     PublicPodcastSummary,
 )
 from app.services.public_podcast_service import PublicPodcastService

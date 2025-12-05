@@ -8,7 +8,7 @@ before making external HTTP requests.
 import ipaddress
 import socket
 from urllib.parse import urlparse
-from typing import Optional
+
 import structlog
 
 logger = structlog.get_logger(__name__)
@@ -164,7 +164,7 @@ def validate_url_safe(url: str, allow_private: bool = False) -> None:
         raise SSRFValidationError(f"URL validation failed: {str(e)}")
 
 
-def validate_url_safe_or_none(url: str, allow_private: bool = False) -> Optional[str]:
+def validate_url_safe_or_none(url: str, allow_private: bool = False) -> str | None:
     """
     Validate URL and return it if safe, None if unsafe
 

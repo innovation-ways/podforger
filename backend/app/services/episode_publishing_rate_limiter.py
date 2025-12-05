@@ -5,11 +5,10 @@ This module provides rate limiting for episode publish/unpublish operations
 to prevent abuse and ensure system stability.
 """
 
-from datetime import datetime, timedelta, timezone
-from typing import Optional
+from datetime import UTC, datetime, timedelta
 
 import structlog
-from sqlalchemy import and_, func, select, text
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.audit import SecurityIncident
@@ -35,8 +34,8 @@ class EpisodePublishingRateLimiter:
     async def check_publishing_rate_limit(
         self,
         user_id: int,
-        ip_address: Optional[str] = None,
-        user_agent: Optional[str] = None,
+        ip_address: str | None = None,
+        user_agent: str | None = None,
     ) -> bool:
         """
         Check if user is within episode publishing rate limit.
@@ -52,7 +51,7 @@ class EpisodePublishingRateLimiter:
         Logs to security_incidents table if rate limit is exceeded.
         """
         # Calculate time window (last minute)
-        time_window = datetime.now(timezone.utc) - timedelta(minutes=self.time_window_minutes)
+        time_window = datetime.now(UTC) - timedelta(minutes=self.time_window_minutes)
 
         # Count publishing actions in the time window using audit_logs table
         # We count both publish and unpublish actions

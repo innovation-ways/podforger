@@ -4,19 +4,19 @@ React-Admin CRUD interface for RSS feed sources.
 """
 
 from datetime import datetime
-from typing import Optional
+
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func, or_
 
-from app.core.database import get_db
-from app.models.user import User
-from app.models.rss import RSSSource
-from app.auth.permissions import require_admin
-from app.services.prompt_injection_validator import PromptInjectionValidator
 # Import schemas from existing rss_sources API
-from app.api.v1.rss_sources import RSSSourceCreate, RSSSourceUpdate, RSSSourceResponse
+from app.api.v1.rss_sources import RSSSourceCreate, RSSSourceResponse, RSSSourceUpdate
+from app.auth.permissions import require_admin
+from app.core.database import get_db
+from app.models.rss import RSSSource
+from app.models.user import User
+from app.services.prompt_injection_validator import PromptInjectionValidator
 
 logger = structlog.get_logger()
 
@@ -57,19 +57,19 @@ async def list_rss_sources(
     limit: int = Query(10, ge=1, le=1000),
     sort_field: str = Query("created_date", alias="sortField"),
     sort_order: str = Query("DESC", alias="sortOrder"),
-    q: Optional[str] = Query(None, description="Search query"),
-    is_active: Optional[bool] = Query(None, alias="isActive", description="Filter by active status"),
-    category: Optional[str] = Query(None, description="Filter by category"),
-    fetch_interval_minutes: Optional[int] = Query(
+    q: str | None = Query(None, description="Search query"),
+    is_active: bool | None = Query(None, alias="isActive", description="Filter by active status"),
+    category: str | None = Query(None, description="Filter by category"),
+    fetch_interval_minutes: int | None = Query(
         None, alias="fetchIntervalMinutes", description="Filter by fetch interval"
     ),
-    last_fetched_after: Optional[datetime] = Query(
+    last_fetched_after: datetime | None = Query(
         None, alias="lastFetchedAfter", description="Filter by last fetched after date"
     ),
-    last_fetched_from: Optional[datetime] = Query(
+    last_fetched_from: datetime | None = Query(
         None, alias="lastFetchedFrom", description="Filter by last fetched from date"
     ),
-    last_fetched_to: Optional[datetime] = Query(
+    last_fetched_to: datetime | None = Query(
         None, alias="lastFetchedTo", description="Filter by last fetched to date"
     ),
     session: AsyncSession = Depends(get_db),

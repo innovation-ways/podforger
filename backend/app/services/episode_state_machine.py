@@ -3,8 +3,8 @@ Episode State Machine with Transition Validation
 
 Manages episode lifecycle through 11 states with strict validation rules.
 """
-from typing import Dict, List, Set
 from enum import Enum
+
 import structlog
 
 logger = structlog.get_logger(__name__)
@@ -43,7 +43,7 @@ class EpisodeStateMachine:
     """
 
     # Valid state transitions: current_state → [allowed_next_states]
-    TRANSITIONS: Dict[EpisodeStatus, Set[EpisodeStatus]] = {
+    TRANSITIONS: dict[EpisodeStatus, set[EpisodeStatus]] = {
         EpisodeStatus.PENDING: {
             EpisodeStatus.GENERATING_CONTENT,
             EpisodeStatus.FAILED
@@ -86,7 +86,7 @@ class EpisodeStateMachine:
     }
 
     def __init__(self):
-        self.transition_history: List[str] = []
+        self.transition_history: list[str] = []
 
     def can_transition(self, current_state: str, new_state: str) -> bool:
         """
@@ -148,7 +148,7 @@ class EpisodeStateMachine:
         )
         return new_state
 
-    def get_allowed_transitions(self, current_state: str) -> List[str]:
+    def get_allowed_transitions(self, current_state: str) -> list[str]:
         """Get list of allowed transitions from current state"""
         try:
             current = EpisodeStatus(current_state)

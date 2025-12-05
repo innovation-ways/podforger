@@ -5,25 +5,25 @@ Public endpoints for quota checking and usage tracking.
 """
 
 import structlog
-from fastapi import APIRouter, Depends, Query, HTTPException
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_current_user
 from app.core.database import get_db
 from app.models.user import User
 from app.schemas.quota import (
+    BillingPeriodInfo,
+    ConsumptionHistoryRecord,
+    ConsumptionHistoryResponse,
+    ExpiringMinute,
+    ExpiringMinutesResponse,
+    QuotaBalanceResponse,
     QuotaCheckResponse,
     UsageSummaryResponse,
-    BillingPeriodInfo,
-    ConsumptionHistoryResponse,
-    ConsumptionHistoryRecord,
-    QuotaBalanceResponse,
-    ExpiringMinutesResponse,
-    ExpiringMinute,
 )
-from app.services.usage_service import UsageService
 from app.services.quota_service import QuotaService
 from app.services.tier_service import TierService
+from app.services.usage_service import UsageService
 
 logger = structlog.get_logger()
 
@@ -154,7 +154,8 @@ async def get_consumption_history(
         - 200: History returned
         - 401: Unauthorized
     """
-    from sqlalchemy import select, func
+    from sqlalchemy import func, select
+
     from app.models.billing import UsageRecord
 
     # Get total count

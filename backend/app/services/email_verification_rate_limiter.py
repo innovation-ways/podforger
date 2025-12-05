@@ -5,8 +5,7 @@ This module provides rate limiting for email verification and email change reque
 to prevent abuse and ensure system stability.
 """
 
-from datetime import datetime, timedelta, timezone
-from typing import Optional
+from datetime import UTC, datetime, timedelta
 
 import structlog
 from sqlalchemy import and_, func, select
@@ -47,10 +46,14 @@ class EmailVerificationRateLimiter:
         """
         # Get rate limit from config (default: 5 per day)
         limit_key = "email_verification_rate_limit_per_day"
-        rate_limit = await self.config_service.get_int(limit_key, 5)
+        rate_limit = await self.config_service.get_config_value(
+            module="security",
+            config_key=limit_key,
+            default=5
+        )
 
         # Calculate time window (last 24 hours)
-        time_window = datetime.now(timezone.utc) - timedelta(hours=24)
+        time_window = datetime.now(UTC) - timedelta(hours=24)
 
         # Count verification events in the time window
         query = select(func.count(EmailVerificationEvent.event_id)).where(
@@ -107,10 +110,14 @@ class EmailVerificationRateLimiter:
         """
         # Get rate limit from config (default: 3 per week)
         limit_key = "email_change_rate_limit_per_week"
-        rate_limit = await self.config_service.get_int(limit_key, 3)
+        rate_limit = await self.config_service.get_config_value(
+            module="security",
+            config_key=limit_key,
+            default=3
+        )
 
         # Calculate time window (last 7 days)
-        time_window = datetime.now(timezone.utc) - timedelta(days=7)
+        time_window = datetime.now(UTC) - timedelta(days=7)
 
         # Count email change requests in the time window
         query = select(func.count(EmailChangeRequest.request_id)).where(

@@ -37,7 +37,6 @@ from app.core.metrics import (
 )
 from app.models.audit import AuditLog, SecurityIncident
 from app.models.user import User
-from app.services.prompt_injection_validator import PromptInjectionValidator
 from app.schemas.admin.audit_security import (
     AuditLogExportRequest,
     AuditLogListResponse,
@@ -47,6 +46,7 @@ from app.schemas.admin.audit_security import (
     SecurityEventResolveRequest,
     SecurityEventResponse,
 )
+from app.services.prompt_injection_validator import PromptInjectionValidator
 
 router = APIRouter(prefix="/api/v1/admin", tags=["admin-audit-security"])
 logger = structlog.get_logger()

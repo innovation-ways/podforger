@@ -4,9 +4,10 @@ Ollama LLM Client.
 Client for local Ollama LLM API.
 """
 
+from typing import Any
+
 import httpx
 import structlog
-from typing import List, Dict, Any
 
 logger = structlog.get_logger(__name__)
 
@@ -21,11 +22,11 @@ class OllamaClient:
 
     async def chat_completion(
         self,
-        messages: List[Dict[str, str]],
+        messages: list[dict[str, str]],
         temperature: float = 0.3,
         max_tokens: int = 2500,
         response_format: str = "json",
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """
         Call Ollama chat completion API.
 
@@ -40,7 +41,7 @@ class OllamaClient:
         """
         url = f"{self.api_endpoint}/api/chat"
 
-        payload: Dict[str, Any] = {
+        payload: dict[str, Any] = {
             "model": self.model_name,
             "messages": messages,
             "stream": False,

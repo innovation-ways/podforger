@@ -30,7 +30,7 @@ async def list_users_simple(
     Returns basic information about users.
     For full CRUD operations, use /api/v1/admin/users endpoint.
     """
-    from sqlalchemy import select, func
+    from sqlalchemy import func, select
 
     # Get total user count
     count_query = select(func.count(User.id))

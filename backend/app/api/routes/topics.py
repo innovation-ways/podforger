@@ -4,21 +4,21 @@ Topics API endpoints
 Endpoints for managing podcast topics and topic discovery.
 """
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, and_, func
-from typing import Optional
 
-from app.core.database import get_db
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.api.dependencies import get_current_user
-from app.models.user import User
-from app.models.topic import Topic
+from app.core.database import get_db
 from app.models.podcast import Podcast
+from app.models.topic import Topic
+from app.models.user import User
 from app.schemas.topic import (
     TopicCreate,
+    TopicListResponse,
     TopicResponse,
     TopicUpdate,
-    TopicListResponse,
 )
 
 router = APIRouter(tags=["topics"])
@@ -112,8 +112,8 @@ async def create_manual_topic(
 )
 async def list_podcast_topics(
     podcast_id: int,
-    status: Optional[str] = Query(None, description="Filter by status: active, used, archived"),
-    source: Optional[str] = Query(None, description="Filter by source: manual, llm, search"),
+    status: str | None = Query(None, description="Filter by status: active, used, archived"),
+    source: str | None = Query(None, description="Filter by source: manual, llm, search"),
     page: int = Query(1, ge=1, description="Page number (1-indexed)"),
     page_size: int = Query(20, ge=1, le=100, description="Items per page"),
     current_user: User = Depends(get_current_user),

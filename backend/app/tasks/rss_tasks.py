@@ -4,10 +4,11 @@ RSS Task Executors.
 Task implementations for RSS feed fetching and processing.
 """
 
-from app.tasks.registry import register_task
+from structlog import get_logger
+
 from app.core.database import async_session_maker
 from app.services.fetch_job_service import FetchJobService
-from structlog import get_logger
+from app.tasks.registry import register_task
 
 logger = get_logger(__name__)
 
@@ -54,8 +55,9 @@ async def rss_fetch_all_task(payload: dict) -> None:
     Payload:
         limit (int, optional): Maximum number of sources to fetch (for testing)
     """
-    from app.models.rss import RSSSource
     from sqlalchemy import select
+
+    from app.models.rss import RSSSource
 
     limit = payload.get("limit")
 

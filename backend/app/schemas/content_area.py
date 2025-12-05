@@ -2,9 +2,9 @@
 Content area schemas for API requests and responses.
 """
 
-from pydantic import BaseModel, ConfigDict, Field
-from typing import Optional
 from datetime import datetime
+
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class ContentAreaBase(BaseModel):
@@ -12,9 +12,9 @@ class ContentAreaBase(BaseModel):
 
     name: str = Field(..., max_length=100)
     slug: str = Field(..., max_length=100)
-    description: Optional[str] = None
+    description: str | None = None
 
-    icon_name: Optional[str] = Field(
+    icon_name: str | None = Field(
         None,
         max_length=50,
         alias="iconName"

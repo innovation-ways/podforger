@@ -4,7 +4,7 @@ Email Change Request model.
 Manages secure email change workflow with double verification (verify new + notify old).
 """
 
-from sqlalchemy import Column, Integer, String, TIMESTAMP, ForeignKey, CheckConstraint, Index
+from sqlalchemy import TIMESTAMP, CheckConstraint, Column, ForeignKey, Index, Integer, String
 from sqlalchemy.sql import func, text
 
 from app.core.database import Base

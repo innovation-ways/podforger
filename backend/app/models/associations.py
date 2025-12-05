@@ -4,9 +4,20 @@ Association and relationship tables.
 Junction tables for many-to-many relationships.
 """
 
-from sqlalchemy import Column, Integer, ForeignKey, UniqueConstraint, String, TIMESTAMP, Text, Boolean, DECIMAL, Float, CheckConstraint
+from sqlalchemy import (
+    DECIMAL,
+    TIMESTAMP,
+    Boolean,
+    CheckConstraint,
+    Column,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.sql import func
-from sqlalchemy.dialects.postgresql import JSONB
 
 from app.core.database import Base
 

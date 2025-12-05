@@ -5,8 +5,8 @@ Validates scripts for text-to-speech synthesis compatibility.
 """
 
 import re
+
 import structlog
-from typing import Optional
 
 logger = structlog.get_logger(__name__)
 

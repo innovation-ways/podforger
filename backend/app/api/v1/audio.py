@@ -5,26 +5,21 @@ FastAPI routes for audio generation, processing, and concatenation operations.
 """
 
 import time
-from pathlib import Path
-from typing import Optional
-from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks, Request, status
-from fastapi.responses import StreamingResponse
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
-from pydantic import BaseModel, Field
+
 import structlog
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.database import get_session
 from app.models.episode import Episode, EpisodeSegment
 from app.services.audio_streaming_service import AudioStreamingService
-from app.services.audio_generation_service import AudioGenerationService
-from app.services.audio_processing_service import AudioProcessingService
-from app.services.audio_concatenation_service import AudioConcatenationService
 from app.tasks.audio_tasks import (
-    execute_segment_audio_generation,
     execute_episode_audio_generation,
     execute_episode_concatenation,
+    execute_segment_audio_generation,
 )
 
 logger = structlog.get_logger(__name__)
@@ -79,18 +74,18 @@ class SegmentAudioStatus(BaseModel):
     segment_type: str
     segment_order: int
     status: str
-    audio_file_path: Optional[str]
-    duration_seconds: Optional[int]
-    error_message: Optional[str]
+    audio_file_path: str | None
+    duration_seconds: int | None
+    error_message: str | None
 
 
 class EpisodeAudioStatusResponse(BaseModel):
     """Response schema for episode audio status"""
     episode_id: int
     status: str
-    audio_file_path: Optional[str]
-    total_duration_seconds: Optional[int]
-    final_audio_url: Optional[str]
+    audio_file_path: str | None
+    total_duration_seconds: int | None
+    final_audio_url: str | None
     segments: list[SegmentAudioStatus]
 
 

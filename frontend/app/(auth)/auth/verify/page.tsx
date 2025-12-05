@@ -9,6 +9,7 @@
 
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { useSession } from 'next-auth/react';
 import { CheckCircle, XCircle, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -16,6 +17,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 function VerifyEmailContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { update } = useSession();
   const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading');
 
   useEffect(() => {
@@ -26,21 +28,35 @@ function VerifyEmailContent() {
       return;
     }
 
-    // Token verification handled by FastAPI-Users backend
-    // This page is just for displaying the result
-    // Backend will redirect to this page with success/error query param
+    // Call backend to verify the token
+    const verifyToken = async () => {
+      try {
+        const response = await fetch(`http://localhost:8000/auth/verify-email?token=${token}`, {
+          method: 'GET',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+        });
 
-    const result = searchParams?.get('result');
-    if (result === 'success') {
-      setStatus('success');
-    } else if (result === 'error') {
-      setStatus('error');
-    } else {
-      // If no result param, assume we're still waiting or it's success
-      // (FastAPI-Users might redirect without params)
-      setStatus('success');
-    }
-  }, [searchParams]);
+        if (response.ok) {
+          setStatus('success');
+          // Update the session to reflect the verified status
+          await update();
+          // Redirect to dashboard after 2 seconds to avoid token reuse errors
+          setTimeout(() => {
+            router.push('/dashboard');
+          }, 2000);
+        } else {
+          setStatus('error');
+        }
+      } catch (error) {
+        console.error('Verification error:', error);
+        setStatus('error');
+      }
+    };
+
+    verifyToken();
+  }, [searchParams, update, router]);
 
   return (
     <div className="container max-w-md mx-auto mt-20">
@@ -58,7 +74,7 @@ function VerifyEmailContent() {
             <>
               <CheckCircle className="h-12 w-12 mx-auto mb-4 text-green-500" />
               <CardTitle>Email Verified Successfully!</CardTitle>
-              <CardDescription>You can now create podcasts and episodes</CardDescription>
+              <CardDescription>Redirecting to dashboard...</CardDescription>
             </>
           )}
 
@@ -74,15 +90,9 @@ function VerifyEmailContent() {
         </CardHeader>
 
         <CardContent className="text-center">
-          {status === 'success' && (
+          {status === 'error' && (
             <Button onClick={() => router.push('/dashboard')} className="w-full">
               Go to Dashboard
-            </Button>
-          )}
-
-          {status === 'error' && (
-            <Button onClick={() => router.push('/dashboard/settings')} className="w-full">
-              Go to Settings
             </Button>
           )}
         </CardContent>

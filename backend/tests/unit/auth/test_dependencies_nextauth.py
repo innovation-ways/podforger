@@ -2,7 +2,7 @@
 Unit tests for NextAuth.js-based get_current_user dependency.
 
 Tests for the updated authentication dependency that reads JWT from cookies.
-Part of F070: NextAuth.js Migration.
+Part of F071: NextAuth Authentication Cleanup - Pure NextAuth.js implementation.
 
 Usage:
     pytest backend/tests/unit/auth/test_dependencies_nextauth.py -v
@@ -14,8 +14,8 @@ from datetime import datetime, timedelta, timezone
 from fastapi import HTTPException
 
 
-class TestGetCurrentUserNextAuth:
-    """Tests for NextAuth.js-based get_current_user dependency."""
+class TestGetCurrentUser:
+    """Tests for NextAuth.js-based get_current_user dependency (F071 update)."""
 
     @pytest.mark.asyncio
     async def test_valid_session_cookie_returns_user(self):
@@ -52,8 +52,8 @@ class TestGetCurrentUserNextAuth:
         with patch("app.core.nextauth.settings") as mock_settings:
             mock_settings.NEXTAUTH_SECRET = secret
 
-            from app.api.dependencies import get_current_user_nextauth
-            user = await get_current_user_nextauth(mock_request, mock_db)
+            from app.api.dependencies import get_current_user
+            user = await get_current_user(mock_request, mock_db)
 
         assert user.id == 123
         assert user.email == "user@example.com"
@@ -66,9 +66,9 @@ class TestGetCurrentUserNextAuth:
 
         mock_db = AsyncMock()
 
-        from app.api.dependencies import get_current_user_nextauth
+        from app.api.dependencies import get_current_user
         with pytest.raises(HTTPException) as exc_info:
-            await get_current_user_nextauth(mock_request, mock_db)
+            await get_current_user(mock_request, mock_db)
 
         assert exc_info.value.status_code == 401
         assert "not authenticated" in exc_info.value.detail.lower()
@@ -84,9 +84,9 @@ class TestGetCurrentUserNextAuth:
         with patch("app.core.nextauth.settings") as mock_settings:
             mock_settings.NEXTAUTH_SECRET = "test-secret-key-at-least-32-chars-long"
 
-            from app.api.dependencies import get_current_user_nextauth
+            from app.api.dependencies import get_current_user
             with pytest.raises(HTTPException) as exc_info:
-                await get_current_user_nextauth(mock_request, mock_db)
+                await get_current_user(mock_request, mock_db)
 
         assert exc_info.value.status_code == 401
 
@@ -110,9 +110,9 @@ class TestGetCurrentUserNextAuth:
         with patch("app.core.nextauth.settings") as mock_settings:
             mock_settings.NEXTAUTH_SECRET = secret
 
-            from app.api.dependencies import get_current_user_nextauth
+            from app.api.dependencies import get_current_user
             with pytest.raises(HTTPException) as exc_info:
-                await get_current_user_nextauth(mock_request, mock_db)
+                await get_current_user(mock_request, mock_db)
 
         assert exc_info.value.status_code == 401
         assert "expired" in exc_info.value.detail.lower()
@@ -140,9 +140,9 @@ class TestGetCurrentUserNextAuth:
         with patch("app.core.nextauth.settings") as mock_settings:
             mock_settings.NEXTAUTH_SECRET = secret
 
-            from app.api.dependencies import get_current_user_nextauth
+            from app.api.dependencies import get_current_user
             with pytest.raises(HTTPException) as exc_info:
-                await get_current_user_nextauth(mock_request, mock_db)
+                await get_current_user(mock_request, mock_db)
 
         assert exc_info.value.status_code == 401
         assert "not found" in exc_info.value.detail.lower()
@@ -178,15 +178,15 @@ class TestGetCurrentUserNextAuth:
         with patch("app.core.nextauth.settings") as mock_settings:
             mock_settings.NEXTAUTH_SECRET = secret
 
-            from app.api.dependencies import get_current_user_nextauth
+            from app.api.dependencies import get_current_user
             with pytest.raises(HTTPException) as exc_info:
-                await get_current_user_nextauth(mock_request, mock_db)
+                await get_current_user(mock_request, mock_db)
 
         assert exc_info.value.status_code == 403
         assert "inactive" in exc_info.value.detail.lower() or "disabled" in exc_info.value.detail.lower()
 
 
-class TestGetOptionalCurrentUserNextAuth:
+class TestGetOptionalCurrentUser:
     """Tests for optional user dependency (returns None if not authenticated)."""
 
     @pytest.mark.asyncio
@@ -217,8 +217,8 @@ class TestGetOptionalCurrentUserNextAuth:
         with patch("app.core.nextauth.settings") as mock_settings:
             mock_settings.NEXTAUTH_SECRET = secret
 
-            from app.api.dependencies import get_optional_current_user_nextauth
-            user = await get_optional_current_user_nextauth(mock_request, mock_db)
+            from app.api.dependencies import get_optional_current_user
+            user = await get_optional_current_user(mock_request, mock_db)
 
         assert user is not None
         assert user.id == 123
@@ -231,8 +231,8 @@ class TestGetOptionalCurrentUserNextAuth:
 
         mock_db = AsyncMock()
 
-        from app.api.dependencies import get_optional_current_user_nextauth
-        user = await get_optional_current_user_nextauth(mock_request, mock_db)
+        from app.api.dependencies import get_optional_current_user
+        user = await get_optional_current_user(mock_request, mock_db)
 
         assert user is None
 
@@ -247,7 +247,7 @@ class TestGetOptionalCurrentUserNextAuth:
         with patch("app.core.nextauth.settings") as mock_settings:
             mock_settings.NEXTAUTH_SECRET = "test-secret-key-at-least-32-chars-long"
 
-            from app.api.dependencies import get_optional_current_user_nextauth
-            user = await get_optional_current_user_nextauth(mock_request, mock_db)
+            from app.api.dependencies import get_optional_current_user
+            user = await get_optional_current_user(mock_request, mock_db)
 
         assert user is None

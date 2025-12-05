@@ -70,8 +70,11 @@ export async function middleware(req: NextRequest) {
     secret: process.env.NEXTAUTH_SECRET,
   });
 
+  console.log('[Middleware]', pathname, 'token:', token ? `exists (role: ${token.role})` : 'null');
+
   // If no token and trying to access protected route, redirect to signin
   if (!token) {
+    console.log('[Middleware] No token, redirecting to signin');
     const signInUrl = new URL('/auth/signin', req.url);
     signInUrl.searchParams.set('callbackUrl', pathname);
     return NextResponse.redirect(signInUrl);
@@ -80,9 +83,11 @@ export async function middleware(req: NextRequest) {
   // Check for admin routes - require admin role
   const isAdminRoute = pathname.startsWith('/admin');
   if (isAdminRoute && token.role !== 'admin' && token.role !== 'superadmin') {
+    console.log('[Middleware] Admin route but no admin role, redirecting to dashboard');
     return NextResponse.redirect(new URL('/dashboard', req.url));
   }
 
+  console.log('[Middleware] Allowing access to', pathname);
   return NextResponse.next();
 }
 

@@ -4,13 +4,14 @@ Content areas API endpoints.
 Provides endpoints for listing and retrieving content areas.
 """
 
+
 from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from typing import List, Optional
+
 from app.core.database import get_db
 from app.models.content_area import ContentArea
 from app.schemas.content_area import ContentAreaResponse
-from sqlalchemy import select
 
 router = APIRouter(
     prefix="/admin/content-areas",
@@ -19,9 +20,9 @@ router = APIRouter(
 )
 
 
-@router.get("", response_model=List[ContentAreaResponse])
+@router.get("", response_model=list[ContentAreaResponse])
 async def get_content_areas(
-    ids: Optional[List[int]] = Query(None),
+    ids: list[int] | None = Query(None),
     db: AsyncSession = Depends(get_db)
 ):
     """

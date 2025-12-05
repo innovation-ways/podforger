@@ -4,14 +4,14 @@ Audio Storage Service
 S3-compatible storage for podcast audio files with CDN URL generation.
 """
 
-import boto3
-from botocore.exceptions import ClientError
-from pathlib import Path
-from typing import Optional
-import structlog
-import subprocess
 import json
 import re
+import subprocess
+from pathlib import Path
+
+import boto3
+import structlog
+from botocore.exceptions import ClientError
 
 logger = structlog.get_logger(__name__)
 
@@ -30,9 +30,9 @@ class AudioStorageService:
     def __init__(
         self,
         bucket: str,
-        endpoint_url: Optional[str] = None,
+        endpoint_url: str | None = None,
         region: str = "us-east-1",
-        cdn_base_url: Optional[str] = None,
+        cdn_base_url: str | None = None,
     ):
         """
         Initialize audio storage service

@@ -5,12 +5,13 @@ Provides database audit trail functionality for compliance and forensics.
 Logs user actions, system events, and resource operations.
 """
 
-from typing import Optional, List, Dict, Any
-from datetime import datetime
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import text
-import structlog
 import json
+from datetime import datetime
+from typing import Any
+
+import structlog
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = structlog.get_logger(__name__)
 
@@ -36,13 +37,13 @@ class AuditService:
         self,
         action_type: str,
         success: bool,
-        user_id: Optional[int] = None,
-        resource_type: Optional[str] = None,
-        resource_id: Optional[int] = None,
-        action_details: Optional[Dict[str, Any]] = None,
-        ip_address: Optional[str] = None,
-        user_agent: Optional[str] = None,
-        error_message: Optional[str] = None,
+        user_id: int | None = None,
+        resource_type: str | None = None,
+        resource_id: int | None = None,
+        action_details: dict[str, Any] | None = None,
+        ip_address: str | None = None,
+        user_agent: str | None = None,
+        error_message: str | None = None,
     ) -> int:
         """
         Log an audit entry for user or system action.
@@ -125,15 +126,15 @@ class AuditService:
 
     async def get_audit_logs(
         self,
-        user_id: Optional[int] = None,
-        resource_type: Optional[str] = None,
-        resource_id: Optional[int] = None,
-        action_type: Optional[str] = None,
-        start_date: Optional[datetime] = None,
-        end_date: Optional[datetime] = None,
+        user_id: int | None = None,
+        resource_type: str | None = None,
+        resource_id: int | None = None,
+        action_type: str | None = None,
+        start_date: datetime | None = None,
+        end_date: datetime | None = None,
         limit: int = 100,
         offset: int = 0,
-    ) -> List[Dict[str, Any]]:
+    ) -> list[dict[str, Any]]:
         """
         Retrieve audit logs with optional filtering.
 

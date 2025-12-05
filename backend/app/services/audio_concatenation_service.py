@@ -4,21 +4,21 @@ Audio Concatenation Service
 Concatenates episode segments with crossfade transitions into final episode audio.
 """
 
+import shutil
 import subprocess
 import tempfile
-import shutil
 from pathlib import Path
-from typing import List, Optional
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+
 import structlog
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.episode import Episode, EpisodeSegment
 from app.models.podcast import Podcast
 from app.services.audio_storage_service import AudioStorageService
 from app.services.local_audio_storage_service import LocalAudioStorageService
 from app.services.storage_factory import create_storage_service
-from app.utils.audio_paths import get_episode_audio_path, ensure_directory_exists
+from app.utils.audio_paths import ensure_directory_exists, get_episode_audio_path
 
 logger = structlog.get_logger(__name__)
 
@@ -43,7 +43,7 @@ class AudioConcatenationService:
         self,
         db_session: AsyncSession,
         crossfade_ms: int = 500,
-        storage_service: Optional[AudioStorageService | LocalAudioStorageService] = None,
+        storage_service: AudioStorageService | LocalAudioStorageService | None = None,
     ):
         """
         Initialize audio concatenation service
@@ -217,7 +217,7 @@ class AudioConcatenationService:
 
     async def _concatenate_with_crossfades(
         self,
-        audio_uris: List[str],
+        audio_uris: list[str],
         crossfade_ms: int = 500,
     ) -> bytes:
         """

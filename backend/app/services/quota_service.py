@@ -9,13 +9,14 @@ Handles:
 """
 
 from datetime import datetime, timedelta
-from typing import Dict, Any
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func
+from typing import Any
 
-from app.models.podcast import Podcast
-from app.models.episode import Episode
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.models.billing import Subscription
+from app.models.episode import Episode
+from app.models.podcast import Podcast
 from app.services.tier_service import TierService
 
 
@@ -36,7 +37,7 @@ class QuotaService:
         from app.services.usage_service import UsageService
         self.usage_service = UsageService(db, tier_service)
 
-    async def can_create_podcast(self, user_id: int) -> Dict[str, Any]:
+    async def can_create_podcast(self, user_id: int) -> dict[str, Any]:
         """
         Check if user can create a new podcast.
 
@@ -90,7 +91,7 @@ class QuotaService:
         self,
         user_id: int,
         requested_duration_minutes: int
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """
         Check if user can generate an episode of requested duration.
 
@@ -204,7 +205,7 @@ class QuotaService:
         """
         return await self.usage_service.get_monthly_usage(user_id)
 
-    async def check_single_episode_limit(self, user_id: int) -> Dict[str, Any]:
+    async def check_single_episode_limit(self, user_id: int) -> dict[str, Any]:
         """
         Check if user can start a new episode generation (single episode limit).
 
@@ -263,7 +264,7 @@ class QuotaService:
             "processing_count": processing_count,
         }
 
-    async def get_quota_summary(self, user_id: int) -> Dict[str, Any]:
+    async def get_quota_summary(self, user_id: int) -> dict[str, Any]:
         """
         Get user's current quota usage summary.
 
