@@ -40,11 +40,10 @@ function VerifyEmailContent() {
 
         if (response.ok) {
           setStatus('success');
-          // Update the session to reflect the verified status
-          await update();
-          // Redirect to dashboard after 2 seconds to avoid token reuse errors
+          // Force a full page reload to refresh the session
+          // This ensures the dashboard sees the updated is_verified status
           setTimeout(() => {
-            router.push('/dashboard');
+            window.location.href = '/dashboard';
           }, 2000);
         } else {
           setStatus('error');

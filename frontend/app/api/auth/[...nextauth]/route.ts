@@ -161,18 +161,59 @@ export const authOptions: NextAuthOptions = {
     /**
      * Session Callback
      * Called whenever session is checked
+     *
+     * IMPORTANT: Fetches fresh user data from backend to ensure
+     * session reflects latest state (e.g., email verification status)
      */
     async session({ session, token }) {
-      // Populate session user from token
-      session.user = {
-        id: token.id as string,
-        name: token.name as string,
-        email: token.email as string,
-        tier: token.tier as string,
-        isVerified: token.isVerified as boolean,
-        role: token.role as string,
-        isSuperuser: token.isSuperuser as boolean,
-      };
+      // Fetch fresh user data from backend to ensure session is up-to-date
+      // This is especially important for is_verified status which can change
+      // after login (e.g., when user clicks email verification link)
+      try {
+        const response = await fetch(`${BACKEND_AUTH_URL}/auth/session`, {
+          headers: {
+            'Authorization': `Bearer ${token.accessToken}`,
+            'Content-Type': 'application/json',
+          },
+        });
+
+        if (response.ok) {
+          const backendUser = await response.json();
+          // Use fresh data from backend
+          session.user = {
+            id: String(backendUser.user_id),
+            name: backendUser.name,
+            email: backendUser.email,
+            tier: backendUser.tier,
+            isVerified: backendUser.is_verified, // ← Fresh from database
+            role: backendUser.role,
+            isSuperuser: backendUser.role === 'admin',
+          };
+        } else {
+          // Fallback to token data if backend call fails
+          session.user = {
+            id: token.id as string,
+            name: token.name as string,
+            email: token.email as string,
+            tier: token.tier as string,
+            isVerified: token.isVerified as boolean,
+            role: token.role as string,
+            isSuperuser: token.isSuperuser as boolean,
+          };
+        }
+      } catch (error) {
+        console.error('Failed to fetch fresh session data from backend:', error);
+        // Fallback to token data on error
+        session.user = {
+          id: token.id as string,
+          name: token.name as string,
+          email: token.email as string,
+          tier: token.tier as string,
+          isVerified: token.isVerified as boolean,
+          role: token.role as string,
+          isSuperuser: token.isSuperuser as boolean,
+        };
+      }
 
       // F071 FIX: Include accessToken for backend API authentication
       session.accessToken = token.accessToken as string;
