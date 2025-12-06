@@ -105,13 +105,13 @@ export const UserPodcastSelectorDialog: React.FC<UserPodcastSelectorDialogProps>
     }
   }, [selectedUser]);
 
-  // F070: Authentication is handled via httpOnly session cookies
+  // F071: Use Next.js API proxy for authenticated admin requests
+  // The proxy validates NextAuth session and forwards cookies to backend
   const loadUsers = async () => {
     setLoadingUsers(true);
     try {
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
-      const response = await fetch(`${apiUrl}/admin/launch-processes/users-with-podcasts`, {
-        credentials: 'include', // Send httpOnly session cookie
+      const response = await fetch('/api/admin/launch-processes/users-with-podcasts', {
+        credentials: 'include',
       });
       if (!response.ok) throw new Error('Failed to load users');
       const data = await response.json();
@@ -127,9 +127,8 @@ export const UserPodcastSelectorDialog: React.FC<UserPodcastSelectorDialogProps>
   const loadPodcasts = async (userId: number) => {
     setLoadingPodcasts(true);
     try {
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
-      const response = await fetch(`${apiUrl}/admin/launch-processes/users/${userId}/podcasts`, {
-        credentials: 'include', // Send httpOnly session cookie
+      const response = await fetch(`/api/admin/launch-processes/users/${userId}/podcasts`, {
+        credentials: 'include',
       });
       if (!response.ok) throw new Error('Failed to load podcasts');
       const data = await response.json();

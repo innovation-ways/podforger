@@ -2,10 +2,11 @@
 
 **Purpose**: Master planning document tracking all features, milestones, and implementation progress
 
-**Last Updated**: 2025-11-18 (Comprehensive codebase verification completed)
+**Last Updated**: 2025-12-06 (F081 Credit Consumption Priority bug fix added)
 **Status**: Active Implementation Phase - Near Production Ready
 **Current Phase**: Phases 1-4 Substantially Complete
-**Recent Milestone**: **Phase 1: 100% Complete (40/40)** | **Phase 2: 90% Complete (27/30)** | **Phase 4: 88% Complete (14/16)** - TTS fully functional, Stripe integration complete, generating production episodes
+**Recent Milestone**: **Phase 1: 100% Complete (40/40)** | **Phase 2: 90% Complete (27/30)** | **Phase 4: 88% Complete (14/21)** - TTS fully functional, Stripe integration complete, generating production episodes
+**Active Bug Fix**: 🔴 F081 - Credit Consumption Priority (critical billing accuracy issue)
 
 ---
 
@@ -335,6 +336,19 @@
 | 4.4.2   | Billing Portal Components        | L          | ⚠️ PARTIAL     | Basic UI exists, needs polish |
 | 4.4.3   | Settings Integration             | M          | ✅ COMPLETED   | Quota widgets, upgrade prompts |
 | 4.4.4   | E2E Testing (Playwright)         | M          | ⏸️ NOT STARTED | Billing E2E tests queued |
+| **4.5 - F081: Credit Consumption Priority** | | | | |
+| 4.5.1   | Database Migration (consumption_records) | S | ⏸️ NOT STARTED | New table for source tracking |
+| 4.5.2   | ConsumptionRecord Model          | S          | ⏸️ NOT STARTED | Track monthly vs alacarte |
+| 4.5.3   | UsageService Fix                 | M          | ⏸️ NOT STARTED | Fix get_alacarte_balance, track_consumption |
+| 4.5.4   | Unit Tests (>=90% coverage)      | M          | ⏸️ NOT STARTED | Model + service tests |
+| 4.5.5   | Integration Tests (>=80%)        | M          | ⏸️ NOT STARTED | Full consumption flow tests |
+
+**F081 Bug Fix Details**:
+- **Priority**: 🔴 CRITICAL - Billing accuracy issue
+- **Issue**: A-la-carte purchased minutes never consumed; balance calculation broken
+- **Fix**: Monthly credits used FIRST, a-la-carte used ONLY after monthly exhausted
+- **Design Doc**: `docs/design/DD-F081-Credit-Consumption-Priority.md`
+- **Prompts**: `docs/prompts/F081-*.md`
 
 ### Phase 5: Polish & Launch ⚠️ PARTIALLY COMPLETE (6/10 - 60%)
 

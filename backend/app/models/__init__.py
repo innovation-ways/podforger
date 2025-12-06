@@ -86,6 +86,9 @@ from app.models.tts_worker import TTSWorker
 # Notification models (DD-F060)
 from app.models.user_notification import UserNotification
 
+# Feedback models (F080)
+from app.models.feedback_submission import FeedbackSubmission
+
 __all__ = [
     # Base
     "Base",
@@ -143,6 +146,8 @@ __all__ = [
     "ScheduleRunHistory",
     # Notifications (DD-F060)
     "UserNotification",
+    # Feedback (F080)
+    "FeedbackSubmission",
     # Audit
     "AuditLog",
     "SecurityIncident",

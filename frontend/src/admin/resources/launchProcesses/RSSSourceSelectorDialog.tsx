@@ -75,13 +75,13 @@ export const RSSSourceSelectorDialog: React.FC<RSSSourceSelectorDialogProps> = (
     }
   }, [open]);
 
-  // F070: Authentication is handled via httpOnly session cookies
+  // F071: Use Next.js API proxy for authenticated admin requests
+  // The proxy validates NextAuth session and forwards cookies to backend
   const loadSources = async () => {
     setLoading(true);
     try {
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
-      const response = await fetch(`${apiUrl}/admin/launch-processes/rss-sources`, {
-        credentials: 'include', // Send httpOnly session cookie
+      const response = await fetch('/api/admin/launch-processes/rss-sources', {
+        credentials: 'include',
       });
       if (!response.ok) throw new Error('Failed to load RSS sources');
       const data = await response.json();
