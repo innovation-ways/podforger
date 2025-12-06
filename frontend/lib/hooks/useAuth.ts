@@ -15,6 +15,7 @@ import {
   useSession,
   signIn as nextAuthSignIn,
   signOut as nextAuthSignOut,
+  getSession,
 } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -132,7 +133,6 @@ export function useAuth() {
  * Creates a new user account and automatically signs them in.
  */
 export function useRegister() {
-  const router = useRouter();
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -154,14 +154,26 @@ export function useRegister() {
         throw new Error('Registration succeeded but login failed');
       }
 
+      // Step 3: Wait for session to be fully established (F071 FIX)
+      // This matches the signin page behavior
+      console.log('[Register] Login successful, waiting for session...');
+      const session = await getSession();
+      console.log('[Register] Session confirmed:', session?.user?.email);
+
+      // Small delay to ensure cookie is propagated
+      await new Promise(resolve => setTimeout(resolve, 500));
+
       return user;
     },
     onSuccess: () => {
       // Clear any cached queries
       queryClient.invalidateQueries({ queryKey: ['user', 'preferences'] });
       queryClient.invalidateQueries({ queryKey: ['user', 'profile'] });
-      // Redirect to dashboard
-      router.push('/dashboard');
+
+      // F071 FIX: Use full page navigation to ensure middleware sees the session cookie
+      // This matches the signin page behavior - router.push doesn't work reliably
+      console.log('[Register] Performing full page navigation to: /dashboard');
+      window.location.href = '/dashboard';
     },
   });
 }
