@@ -282,6 +282,14 @@ class UsageRecord(Base):
     invoice = relationship("Invoice", foreign_keys=[invoice_id])
     episode = relationship("Episode", foreign_keys=[episode_id])
 
+    # F081: Consumption source breakdown
+    consumption_breakdown = relationship(
+        "ConsumptionRecord",
+        foreign_keys="ConsumptionRecord.usage_record_id",
+        back_populates="usage_record",
+        cascade="all, delete-orphan"
+    )
+
     # Check constraints and indexes (F049 optimized)
     __table_args__ = (
         CheckConstraint(

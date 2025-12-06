@@ -5,11 +5,11 @@
 **Last Updated**: 2025-12-03
 **Status**: ✅ Aligned with Alembic migrations (F070 NextAuth migration pending implementation)
 
-**Table Count**: 55 tables (excluding alembic_version) across 8 categories:
+**Table Count**: 56 tables (excluding alembic_version) across 8 categories:
 - Core Platform: 9 tables (podcasts, casters, casters_ref, content_areas, podcast_content_areas, content_area_rss_sources, scheduled_episodes, scheduled_tasks, **schedule_run_history**)
 - Configuration: 1 table (podforger_config)
 - Authentication & User Management: 10 tables (users, user_preferences, user_sessions, **password_reset_tokens [F070]**, user_api_keys, user_roles, email_verification_events, email_change_requests, **user_notifications**, **feedback_submissions [F080]**)
-- Payment & Subscription: 7 tables (subscription_plans, tier_configurations, subscriptions, payment_methods, invoices, usage_records, stripe_webhook_events)
+- Payment & Subscription: 8 tables (subscription_plans, tier_configurations, subscriptions, payment_methods, invoices, usage_records, **consumption_records [F081]**, stripe_webhook_events)
 - Task Processing & Queue: 2 tables
 - Audit & Security: 3 tables
 - RSS & Content: 5 tables
@@ -1788,9 +1788,11 @@ idle/processing/error → offline (on shutdown or heartbeat timeout)
 - `monthly_quota` - Monthly subscription quota grant (never expires)
 - `expired` - Purchased minutes that expired (marked by daily cron)
 
-**Consumption Order** (F049 logic):
+**Consumption Order** (F049 logic, F081 implementation):
 1. Monthly quota first
 2. Oldest a la carte purchases (FIFO)
+
+**Note**: See `consumption_records` table for F081 source tracking implementation.
 
 **Indexes**:
 - PRIMARY KEY: (usage_record_id)
@@ -1817,6 +1819,68 @@ WHERE user_id = $1
   AND record_type IN ('purchase', 'monthly_quota', 'consumption')
   AND (expires_at IS NULL OR expires_at > NOW());
 ```
+
+---
+
+#### Table: `consumption_records` [F081]
+- **Type**: Table
+- **Description**: Tracks consumption source breakdown (monthly vs a-la-carte) for F081 Credit Consumption Priority System
+
+**Fields**:
+| Field | Type | Nullable | Default | Description |
+|-------|------|----------|---------|-------------|
+| consumption_record_id | INTEGER (PK) | NO | autoincrement | Primary key |
+| usage_record_id | INTEGER (FK) | NO | - | Parent consumption record in usage_records |
+| source_type | VARCHAR(20) | NO | - | Credit source: 'monthly' or 'alacarte' |
+| source_usage_record_id | INTEGER (FK) | YES | NULL | For alacarte: FK to the purchase record being consumed (FIFO tracking) |
+| minutes | INTEGER | NO | - | Positive: amount consumed from this source |
+| created_at | TIMESTAMP WITH TIME ZONE | NO | now() | Creation timestamp |
+
+**Source Types**:
+- `monthly` - Consumed from monthly subscription quota (source_usage_record_id = NULL)
+- `alacarte` - Consumed from a-la-carte purchase (source_usage_record_id links to purchase)
+
+**Consumption Logic (F081)**:
+1. Each `usage_records` consumption entry may have 1-2 `consumption_records`
+2. Monthly consumption is used first (up to remaining quota)
+3. A-la-carte consumption uses oldest purchases first (FIFO)
+4. Split consumption creates 2 records (1 monthly + 1+ alacarte)
+
+**Indexes**:
+- PRIMARY KEY: (consumption_record_id)
+- INDEX: `idx_consumption_records_usage` on (usage_record_id) - Parent lookup
+- INDEX: `idx_consumption_records_source` on (source_type) - Type filtering
+- INDEX: `idx_consumption_records_source_usage` on (source_usage_record_id) - FIFO balance calculation
+
+**Constraints**:
+- CHECK: `ck_consumption_records_valid_source_type` - source_type IN ('monthly', 'alacarte')
+- CHECK: `ck_consumption_records_positive_minutes` - minutes > 0
+
+**Foreign Keys**:
+- usage_record_id → usage_records(usage_record_id) ON DELETE CASCADE
+- source_usage_record_id → usage_records(usage_record_id) ON DELETE SET NULL
+
+**Balance Calculation Example**:
+```sql
+-- A-la-carte balance = purchases - alacarte consumption
+SELECT
+  COALESCE(SUM(ur.minutes), 0) - (
+    SELECT COALESCE(SUM(cr.minutes), 0)
+    FROM consumption_records cr
+    JOIN usage_records ur2 ON cr.usage_record_id = ur2.usage_record_id
+    WHERE ur2.user_id = $1 AND cr.source_type = 'alacarte'
+  )
+FROM usage_records ur
+WHERE ur.user_id = $1
+  AND ur.record_type IN ('purchase', 'manual_grant')
+  AND (ur.expires_at IS NULL OR ur.expires_at > NOW());
+```
+
+**Notes**:
+- Created by F081 to fix critical bug where a-la-carte minutes were never consumed
+- Monthly consumption has `source_usage_record_id = NULL`
+- A-la-carte consumption links to specific purchase for FIFO tracking
+- Pre-F081 consumption (without consumption_records) treated as monthly-only
 
 ---
 
