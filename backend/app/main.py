@@ -22,6 +22,7 @@ from app.api.v1 import (
     casters,
     content_areas,
     episodes,
+    feedback,
     llm_configs,
     notifications,
     podcast_schedules,
@@ -44,6 +45,7 @@ from app.api.v1.admin import audit_security, launch_processes, task_queue
 from app.api.v1.admin import casters as admin_casters
 from app.api.v1.admin import dashboard as admin_dashboard
 from app.api.v1.admin import episodes as admin_episodes
+from app.api.v1.admin import feedback as admin_feedback
 from app.api.v1.admin import llm_configs as admin_llm
 from app.api.v1.admin import podcasts as admin_podcasts
 from app.api.v1.admin import rss_sources as admin_rss
@@ -152,6 +154,7 @@ app.include_router(pricing.router, prefix="/api/v1")  # F051: Dynamic pricing en
 app.include_router(quota.router)  # F048: User quota and balance endpoints (router has prefix)
 app.include_router(notifications.router, prefix="/api/v1")  # DD-F060: User notifications
 app.include_router(schedule_history.router, prefix="/api/v1")  # DD-F060: Schedule run history
+app.include_router(feedback.router, prefix="/api/v1")  # F080: User feedback and communication
 
 # Simple admin routers (for authorization testing)
 app.include_router(admin.router)  # Simple admin endpoints at /admin prefix
@@ -169,6 +172,7 @@ app.include_router(admin_analytics.router, prefix="/api/v1")
 app.include_router(task_queue.router)
 app.include_router(audit_security.router)
 app.include_router(admin_tiers.router)  # F048: Admin tier management (routes include prefix)
+app.include_router(admin_feedback.router)  # F080: Admin feedback management (routes include prefix)
 
 # Mount static files for audio playback with CORS support
 # This allows frontend to access audio files via HTTP URLs

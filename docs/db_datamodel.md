@@ -5,10 +5,10 @@
 **Last Updated**: 2025-12-03
 **Status**: ✅ Aligned with Alembic migrations (F070 NextAuth migration pending implementation)
 
-**Table Count**: 54 tables (excluding alembic_version) across 8 categories:
+**Table Count**: 55 tables (excluding alembic_version) across 8 categories:
 - Core Platform: 9 tables (podcasts, casters, casters_ref, content_areas, podcast_content_areas, content_area_rss_sources, scheduled_episodes, scheduled_tasks, **schedule_run_history**)
 - Configuration: 1 table (podforger_config)
-- Authentication & User Management: 9 tables (users, user_preferences, user_sessions, **password_reset_tokens [F070]**, user_api_keys, user_roles, email_verification_events, email_change_requests, **user_notifications**)
+- Authentication & User Management: 10 tables (users, user_preferences, user_sessions, **password_reset_tokens [F070]**, user_api_keys, user_roles, email_verification_events, email_change_requests, **user_notifications**, **feedback_submissions [F080]**)
 - Payment & Subscription: 7 tables (subscription_plans, tier_configurations, subscriptions, payment_methods, invoices, usage_records, stripe_webhook_events)
 - Task Processing & Queue: 2 tables
 - Audit & Security: 3 tables
@@ -1114,6 +1114,48 @@ idle/processing/error → offline (on shutdown or heartbeat timeout)
 
 **Foreign Keys**:
 - user_id → users(user_id) ON DELETE CASCADE
+
+---
+
+#### Table: `feedback_submissions`
+- **Type**: Table
+- **Description**: **[F080]** User feedback, newsletter signups, waitlist joins, and issue reports. Supports both authenticated and anonymous submissions with rate limiting.
+
+**Fields**:
+| Field            | Type                     | Nullable | Default | Description                                           |
+|------------------|--------------------------|----------|---------|-------------------------------------------------------|
+| feedback_id      | INTEGER (PK)             | NO       | auto    | Primary key                                           |
+| user_id          | INTEGER (FK)             | YES      | NULL    | Foreign key to users (NULL for anonymous submissions) |
+| feedback_type    | VARCHAR(50)              | NO       | -       | Type: feedback, newsletter, waitlist, contact, issue  |
+| email            | VARCHAR(255)             | NO       | -       | Contact email address                                 |
+| subject          | VARCHAR(500)             | YES      | NULL    | Optional subject line                                 |
+| message          | TEXT                     | NO       | -       | Feedback message content                              |
+| product_interest | VARCHAR(100)             | YES      | NULL    | Product interest for waitlist (e.g., 'creator_tier')  |
+| status           | VARCHAR(20)              | NO       | 'new'   | Workflow status: new, in_review, responded, resolved, archived, spam |
+| admin_notes      | TEXT                     | YES      | NULL    | Admin notes and comments                              |
+| ip_address       | VARCHAR(45)              | NO       | -       | Client IP address (supports IPv6)                     |
+| user_agent       | VARCHAR(500)             | YES      | NULL    | Browser user agent string                             |
+| source_page      | VARCHAR(500)             | YES      | NULL    | Page URL where feedback was submitted                 |
+| created_date     | TIMESTAMP WITH TIME ZONE | NO       | now()   | Submission timestamp                                  |
+| updated_date     | TIMESTAMP WITH TIME ZONE | NO       | now()   | Last update timestamp                                 |
+
+**Indexes**:
+- PRIMARY KEY: `pk_feedback_submissions` on (feedback_id)
+- INDEX: `idx_feedback_user_id` on (user_id)
+- INDEX: `idx_feedback_status` on (status)
+- INDEX: `idx_feedback_type` on (feedback_type)
+- INDEX: `idx_feedback_email` on (email)
+- INDEX: `idx_feedback_created` on (created_date)
+- INDEX: `idx_feedback_rate_limit` on (ip_address, created_date)
+
+**Constraints**:
+- CHECK: `ck_feedback_status` - status IN ('new', 'in_review', 'responded', 'resolved', 'archived', 'spam')
+
+**Foreign Keys**:
+- user_id → users(user_id) ON DELETE SET NULL
+
+**Rate Limiting**:
+- 5 submissions per hour per user_id (authenticated) or ip_address (anonymous)
 
 ---
 

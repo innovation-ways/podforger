@@ -18,7 +18,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Loader2, AlertCircle } from 'lucide-react';
+import { Loader2, AlertCircle, CheckCircle } from 'lucide-react';
 
 /**
  * Sign-In Form Component
@@ -33,6 +33,7 @@ function SignInForm() {
   const isAuthPath = rawCallbackUrl?.startsWith('/auth/') || rawCallbackUrl?.startsWith('/login') || rawCallbackUrl?.startsWith('/register');
   const callbackUrl = (rawCallbackUrl && !isAuthPath) ? rawCallbackUrl : '/dashboard';
   const errorParam = searchParams.get('error');
+  const verifiedParam = searchParams.get('verified');
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -122,6 +123,16 @@ function SignInForm() {
           Sign in to continue to your studio
         </p>
       </div>
+
+      {/* Success Alert - Email Verified */}
+      {verifiedParam === 'true' && (
+        <Alert className="mb-6 border-green-500/50 bg-green-500/10">
+          <CheckCircle className="h-4 w-4 text-green-500" />
+          <AlertDescription className="text-green-700 dark:text-green-400">
+            Your email has been verified! Please sign in to continue.
+          </AlertDescription>
+        </Alert>
+      )}
 
       {/* Error Alert */}
       {displayError && (

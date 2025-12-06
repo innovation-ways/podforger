@@ -116,12 +116,16 @@ async def register(
     db: AsyncSession = Depends(get_db),
 ):
     """
-    Register a new user.
+    Register a new user and send verification email.
 
     Returns 400 if email already exists.
     Used by NextAuth.js for email/password registration.
+    Automatically sends verification email upon successful registration.
     """
     from app.auth.password import hash_password
+
+    import structlog
+    logger = structlog.get_logger(__name__)
 
     # Check if user already exists
     result = await db.execute(
@@ -143,6 +147,9 @@ async def register(
         first_name = name_parts[0]
         last_name = name_parts[1] if len(name_parts) > 1 else None
 
+    # Generate verification token
+    verification_token = str(uuid.uuid4())
+
     # Create new user
     try:
         new_user = User(
@@ -152,12 +159,62 @@ async def register(
             hashed_password=hash_password(user_create.password),
             is_verified=False,
             is_active=True,
+            verification_token=verification_token,
         )
         db.add(new_user)
         await db.commit()
         await db.refresh(new_user)
 
-        return UserRead.model_validate(new_user)
+        # Capture request metadata for logging
+        source_ip = request.client.host if request.client else None
+        user_agent = request.headers.get("user-agent") if request.headers else None
+
+        # Send verification email (non-blocking - don't fail registration if email fails)
+        # The BrevoEmailService handles event logging internally with success/failure status
+        try:
+            email_service = BrevoEmailService()
+            verification_url = f"{settings.FRONTEND_URL}/auth/verify?token={verification_token}"
+            await email_service.send_verification_email(
+                user_id=new_user.id,
+                email=new_user.email,
+                verification_url=verification_url,
+                db=db,
+                source_ip=source_ip,
+                user_agent=user_agent,
+            )
+            logger.info(
+                "verification_email_sent_on_registration",
+                user_id=new_user.id,
+                email=new_user.email,
+            )
+        except Exception as email_error:
+            # Log error but don't fail registration
+            logger.error(
+                "verification_email_failed_on_registration",
+                user_id=new_user.id,
+                email=new_user.email,
+                error=str(email_error),
+            )
+
+        # Build response dict explicitly to avoid lazy-loading preferences relationship
+        # New users don't have preferences yet, so we set it to None
+        return UserRead(
+            id=new_user.id,
+            email=new_user.email,
+            firstName=new_user.first_name,
+            lastName=new_user.last_name,
+            role=new_user.role,
+            isActive=new_user.is_active,
+            isVerified=new_user.is_verified,
+            isSuperuser=new_user.is_superuser,
+            timezone=new_user.timezone or "UTC",
+            country=new_user.country,
+            preferredLanguage=new_user.preferred_language or "en",
+            hasAvatar=False,  # New users don't have avatars
+            preferences=None,  # New users don't have preferences yet
+            createdDate=new_user.created_date,
+            updatedDate=new_user.updated_date,
+        )
 
     except IntegrityError as e:
         await db.rollback()

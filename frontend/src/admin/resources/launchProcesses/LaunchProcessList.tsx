@@ -226,20 +226,21 @@ export const LaunchProcessList = () => {
   const [episodeDialogOpen, setEpisodeDialogOpen] = useState(false);
   const [generatingEpisode, setGeneratingEpisode] = useState(false);
 
-  // F070: Authentication is handled via httpOnly session cookies
+  // F071: Use Next.js API proxy for authenticated admin requests
+  // The proxy validates NextAuth session and forwards cookies to backend
+
   // Launch RSS Feed Retrieval
   const handleRSSFetch = async (sourceIds: number[] | null, sourceCount: number) => {
     setRssDialogOpen(false);
     setFetchingRSS(true);
 
     try {
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
-      const response = await fetch(`${apiUrl}/admin/launch-processes/rss-fetch`, {
+      const response = await fetch('/api/admin/launch-processes/rss-fetch', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        credentials: 'include', // Send httpOnly session cookie
+        credentials: 'include',
         body: JSON.stringify({
           sourceIds: sourceIds,
         }),
@@ -268,13 +269,12 @@ export const LaunchProcessList = () => {
     setClassificationDialogOpen(false);
 
     try {
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
-      const response = await fetch(`${apiUrl}/admin/launch-processes/classify`, {
+      const response = await fetch('/api/admin/launch-processes/classify', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        credentials: 'include', // Send httpOnly session cookie
+        credentials: 'include',
         body: JSON.stringify({
           podcastId: podcastId,
           limit: classLimit,
@@ -301,13 +301,12 @@ export const LaunchProcessList = () => {
     const today = new Date().toISOString().split('T')[0];
 
     try {
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
-      const response = await fetch(`${apiUrl}/admin/launch-processes/generate-episode`, {
+      const response = await fetch('/api/admin/launch-processes/generate-episode', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        credentials: 'include', // Send httpOnly session cookie
+        credentials: 'include',
         body: JSON.stringify({
           podcastId: podcastId,
           date: today,

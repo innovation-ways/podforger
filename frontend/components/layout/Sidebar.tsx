@@ -16,12 +16,14 @@ import {
   Headphones,
   TrendingUp,
   LogOut,
+  MessageSquare,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { useAuth, useLogout } from '@/lib/hooks/useAuth';
 import { useAvatarInfo } from '@/lib/hooks/useUserProfile';
 import { useMonthlyStats } from '@/lib/hooks/useMonthlyStats';
+import { FeedbackButton } from '@/components/feedback';
 
 interface SidebarProps {
   className?: string;
@@ -293,6 +295,27 @@ export function Sidebar({ className }: SidebarProps) {
               </div>
             )}
           </Link>
+        </div>
+
+        {/* Feedback Button */}
+        <div className={cn(
+          "px-3 pb-2",
+          collapsed && "px-2"
+        )}>
+          <FeedbackButton
+            variant="ghost"
+            size={collapsed ? "icon" : "default"}
+            className={cn(
+              'w-full justify-start gap-3 px-3 py-2.5',
+              'text-muted-foreground hover:text-foreground hover:bg-sidebar-accent',
+              collapsed && 'justify-center px-2'
+            )}
+          >
+            <MessageSquare className="w-5 h-5 shrink-0" />
+            {!collapsed && (
+              <span className="text-sm font-medium">Send Feedback</span>
+            )}
+          </FeedbackButton>
         </div>
 
         {/* Logout Button */}

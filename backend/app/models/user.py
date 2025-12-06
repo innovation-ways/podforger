@@ -104,6 +104,14 @@ class User(SQLAlchemyBaseUserTable[int], Base):
         order_by="desc(UserNotification.created_date)"
     )
 
+    # Feedback relationships (F080)
+    feedback_submissions = relationship(
+        "FeedbackSubmission",
+        back_populates="user",
+        cascade="all, delete-orphan",
+        order_by="desc(FeedbackSubmission.created_date)"
+    )
+
     # Constraints
     __table_args__ = (
         CheckConstraint("role IN ('user', 'admin')", name="ck_user_role"),

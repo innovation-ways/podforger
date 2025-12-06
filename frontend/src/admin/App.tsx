@@ -36,6 +36,7 @@ import { AuditLogList, AuditLogShow, SecurityEventList } from './resources/audit
 import { TaskQueueList, TaskQueueShow } from './resources/task-queue';
 import { ScheduledTasksList, ScheduledTasksCreate, ScheduledTasksEdit, ScheduledTasksShow } from './resources/task-queue';
 import { AdminDashboard } from './resources/dashboard';
+import { FeedbackList, FeedbackShow, FeedbackEdit } from './resources/feedback';
 
 // Icons
 import RssIcon from '@mui/icons-material/RssFeed';
@@ -50,6 +51,7 @@ import DescriptionIcon from '@mui/icons-material/Description';
 import QueueIcon from '@mui/icons-material/Queue';
 import ScheduleIcon from '@mui/icons-material/Schedule';
 import CategoryIcon from '@mui/icons-material/Category';
+import FeedbackIcon from '@mui/icons-material/Feedback';
 
 export const AdminApp = () => {
   const { theme: currentTheme, resolvedTheme, setTheme } = useTheme();
@@ -224,6 +226,14 @@ export const AdminApp = () => {
         name="content-areas"
         icon={CategoryIcon}
         options={{ label: 'Content Areas' }}
+      />
+      <Resource
+        name="feedback"
+        list={FeedbackList}
+        show={FeedbackShow}
+        edit={FeedbackEdit}
+        icon={FeedbackIcon}
+        options={{ label: 'Feedback' }}
       />
       </Admin>
     </CacheProvider>

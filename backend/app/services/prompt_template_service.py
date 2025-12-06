@@ -5,6 +5,7 @@ Service for loading and caching LLM prompt templates from the database.
 Implements in-memory caching per service instance to avoid repeated queries.
 """
 
+from dataclasses import dataclass
 from typing import Any
 
 import structlog
@@ -14,6 +15,23 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.llm_extended import PromptTemplate
 
 logger = structlog.get_logger(__name__)
+
+
+@dataclass
+class CachedTemplate:
+    """
+    Plain Python object for caching template data.
+
+    Avoids SQLAlchemy lazy-loading issues when cached templates
+    are accessed outside the original async session context.
+    """
+    template_id: int
+    template_name: str
+    system_prompt: str | None
+    user_prompt_template: str
+    variables: dict[str, Any] | None
+    version: int
+    is_active: int
 
 
 class PromptTemplateService:
@@ -44,7 +62,7 @@ class PromptTemplateService:
             db_session: SQLAlchemy async session
         """
         self.db = db_session
-        self._cache: dict[str, PromptTemplate] = {}
+        self._cache: dict[str, CachedTemplate] = {}
         self._cache_hits = 0
         self._cache_misses = 0
 
@@ -135,15 +153,15 @@ class PromptTemplateService:
 
         return "\n\n".join(prompt_parts)
 
-    async def _load_template(self, template_name: str) -> PromptTemplate:
+    async def _load_template(self, template_name: str) -> CachedTemplate:
         """
-        Load template from database.
+        Load template from database and convert to cacheable object.
 
         Args:
             template_name: Unique template identifier
 
         Returns:
-            PromptTemplate instance
+            CachedTemplate instance (plain Python dataclass)
 
         Raises:
             ValueError: If template not found
@@ -166,7 +184,17 @@ class PromptTemplateService:
             version=template.version,
         )
 
-        return template
+        # Convert SQLAlchemy model to plain dataclass to avoid
+        # lazy-loading issues when accessed from cache later
+        return CachedTemplate(
+            template_id=template.template_id,
+            template_name=template.template_name,
+            system_prompt=template.system_prompt,
+            user_prompt_template=template.user_prompt_template,
+            variables=template.variables,
+            version=template.version,
+            is_active=template.is_active,
+        )
 
     def clear_cache(self) -> None:
         """

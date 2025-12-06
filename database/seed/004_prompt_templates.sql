@@ -31,13 +31,13 @@ INSERT INTO prompt_templates (
 **Task**: Determine if this article is relevant to the podcast''s topics and would be valuable content for an episode.
 
 **Output Format** (JSON):
-{
+{{
     "is_relevant": true/false,
     "confidence_score": 0-100,
     "reasoning": "Brief explanation of decision",
     "extracted_topics": ["topic1", "topic2", ...],
     "sentiment_score": 0-100
-}
+}}
 
 **Guidelines**:
 - is_relevant: true if article aligns with podcast topics, false otherwise
@@ -71,10 +71,10 @@ Generate a compelling topic with:
 2. A brief description (1-2 sentences) explaining what this topic covers
 
 Respond in JSON format:
-{
+{{
     "title": "Topic Title Here",
     "description": "Brief description here"
-}',
+}}',
     '{"articles_text": "string"}'::json,
     1,
     1
