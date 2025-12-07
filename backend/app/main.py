@@ -35,6 +35,7 @@ from app.api.v1 import (
     quota,
     rss_sources,
     schedule_history,
+    subscriptions,
     tiers,
     topics,
     user_podcasts,
@@ -155,6 +156,7 @@ app.include_router(quota.router)  # F048: User quota and balance endpoints (rout
 app.include_router(notifications.router, prefix="/api/v1")  # DD-F060: User notifications
 app.include_router(schedule_history.router, prefix="/api/v1")  # DD-F060: Schedule run history
 app.include_router(feedback.router, prefix="/api/v1")  # F080: User feedback and communication
+app.include_router(subscriptions.router, prefix="/api/v1")  # F083: Public library subscriptions
 
 # Simple admin routers (for authorization testing)
 app.include_router(admin.router)  # Simple admin endpoints at /admin prefix

@@ -1,19 +1,37 @@
 'use client';
 
+import { useState } from 'react';
 import { useAuth } from '@/lib/hooks/useAuth';
 import { useTierData } from '@/hooks/useTierData';
 import { usePricing, useUpgradeTier } from '@/lib/hooks/usePricing';
-import { formatPrice, formatMinutes, formatPodcastLimit } from '@/lib/utils/pricing';
-import { Loader2, CreditCard, Mail, Calendar, Check, Sparkles } from 'lucide-react';
+import { formatPrice, formatMinutes, formatPodcastLimit, formatCurrency } from '@/lib/utils/pricing';
+import { Loader2, CreditCard, Mail, Calendar, Check, Sparkles, ArrowRight, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useRouter } from 'next/navigation';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { apiClient } from '@/lib/api/client';
+
+/**
+ * F082: Switch interval API response type
+ */
+interface SwitchIntervalResponse {
+  success: boolean;
+  message: string;
+  effectiveDate: string;
+  proratedAmountCents?: number;
+  newPriceCents: number;
+  newInterval: 'month' | 'year';
+}
 
 export default function BillingPage() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { user, isLoading: authLoading } = useAuth();
   const { tierData, isLoading: tierLoading } = useTierData();
   const { data: pricing, isLoading: pricingLoading } = usePricing();
+  const [isSwitching, setIsSwitching] = useState(false);
 
   const isLoading = authLoading || tierLoading || pricingLoading;
 
@@ -21,6 +39,45 @@ export default function BillingPage() {
   const currentTierName = tierData?.tier ?? 'free';
   const currentTier = pricing?.tiers.find(t => t.tierName === currentTierName);
   const { tier: upgradeTier } = useUpgradeTier(currentTierName);
+
+  // F082: Determine current billing interval and switch options
+  const currentBillingInterval = currentTier?.pricing?.billingInterval ?? 'month';
+  const isAnnual = currentBillingInterval === 'year';
+  const hasAnnualOption = currentTier?.annualPricing !== null;
+  const hasPlanGroupId = currentTier?.pricing?.planGroupId !== null;
+  const canSwitchToAnnual = !isAnnual && hasAnnualOption && hasPlanGroupId;
+  const canSwitchToMonthly = isAnnual && hasPlanGroupId;
+  const isFree = currentTierName === 'free';
+
+  // F082: Mutation for switching billing interval
+  const switchIntervalMutation = useMutation<SwitchIntervalResponse, Error, 'month' | 'year'>({
+    mutationFn: async (targetInterval) => {
+      return apiClient<SwitchIntervalResponse>('/subscriptions/switch-interval', {
+        method: 'POST',
+        body: JSON.stringify({ targetInterval }),
+      });
+    },
+    onSuccess: () => {
+      // Invalidate related queries to refresh data
+      queryClient.invalidateQueries({ queryKey: ['pricing'] });
+      queryClient.invalidateQueries({ queryKey: ['tierData'] });
+    },
+  });
+
+  const handleSwitchInterval = async (targetInterval: 'month' | 'year') => {
+    const message = targetInterval === 'year'
+      ? 'Switch to annual billing? You will receive a prorated credit for your remaining monthly period.'
+      : 'Schedule switch to monthly billing? The change will take effect at the end of your current annual period.';
+
+    if (!confirm(message)) return;
+
+    setIsSwitching(true);
+    try {
+      await switchIntervalMutation.mutateAsync(targetInterval);
+    } finally {
+      setIsSwitching(false);
+    }
+  };
 
   if (isLoading) {
     return <BillingPageSkeleton />;
@@ -38,9 +95,17 @@ export default function BillingPage() {
         <div className="bg-gradient-to-r from-purple-50 to-blue-50 dark:from-purple-900/20 dark:to-blue-900/20 rounded-lg p-6 mb-6">
           <div className="flex items-center justify-between mb-4">
             <div>
-              <h3 className="text-2xl font-bold text-purple-600 dark:text-purple-400">
-                {currentTier?.displayName ?? 'Free Plan'}
-              </h3>
+              <div className="flex items-center gap-2">
+                <h3 className="text-2xl font-bold text-purple-600 dark:text-purple-400">
+                  {currentTier?.displayName ?? 'Free Plan'}
+                </h3>
+                {/* F082: Billing interval badge */}
+                {currentTier?.pricing && (
+                  <Badge variant={isAnnual ? 'default' : 'outline'}>
+                    {isAnnual ? 'Annual' : 'Monthly'}
+                  </Badge>
+                )}
+              </div>
               <p className="text-gray-600 dark:text-gray-400 mt-1">
                 Currently active
               </p>
@@ -117,6 +182,86 @@ export default function BillingPage() {
                   onClick={() => router.push(`/pricing?upgrade=${upgradeTier.tierName}`)}
                 >
                   Upgrade Now
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* F082: Switch to Annual Billing */}
+        {canSwitchToAnnual && currentTier?.annualPricing && (
+          <div className="bg-green-50 dark:bg-green-900/20 rounded-lg p-4 border border-green-200 dark:border-green-800">
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="flex items-center gap-2 mb-1">
+                  <ArrowRight className="w-5 h-5 text-green-600 dark:text-green-400" />
+                  <h4 className="font-semibold">Switch to Annual Billing</h4>
+                  <Badge variant="secondary" className="bg-green-100 text-green-800 dark:bg-green-800 dark:text-green-100">
+                    Save {currentTier.annualPricing.savingsPercent}%
+                  </Badge>
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  Pay {formatCurrency(currentTier.annualPricing.priceCents)}/year instead of {formatCurrency((currentTier.pricing?.priceCents ?? 0) * 12)}/year
+                </p>
+                <p className="text-sm text-green-600 dark:text-green-400 mt-1">
+                  Save {formatCurrency(currentTier.annualPricing.savingsCents)} per year
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="text-2xl font-bold text-green-600 dark:text-green-400">
+                  {formatCurrency(currentTier.annualPricing.monthlyCostCents)}
+                  <span className="text-sm font-normal">/mo</span>
+                </p>
+                <p className="text-xs text-muted-foreground mb-2">billed annually</p>
+                <Button
+                  onClick={() => handleSwitchInterval('year')}
+                  disabled={isSwitching}
+                  className="bg-green-600 hover:bg-green-700 text-white"
+                >
+                  {isSwitching ? (
+                    <>
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      Switching...
+                    </>
+                  ) : (
+                    'Switch to Annual'
+                  )}
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* F082: Switch to Monthly Billing (scheduled) */}
+        {canSwitchToMonthly && currentTier?.pricing && (
+          <div className="bg-gray-50 dark:bg-gray-900 rounded-lg p-4 border border-gray-200 dark:border-gray-700">
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="flex items-center gap-2 mb-1">
+                  <Clock className="w-5 h-5 text-muted-foreground" />
+                  <h4 className="font-semibold">Switch to Monthly Billing</h4>
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  Change will take effect at the end of your current annual period.
+                </p>
+                <p className="text-sm text-muted-foreground mt-1">
+                  Monthly rate: {formatCurrency(currentTier.pricing.priceCents)}/mo
+                </p>
+              </div>
+              <div className="text-right">
+                <Button
+                  variant="outline"
+                  onClick={() => handleSwitchInterval('month')}
+                  disabled={isSwitching}
+                >
+                  {isSwitching ? (
+                    <>
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      Scheduling...
+                    </>
+                  ) : (
+                    'Schedule Switch'
+                  )}
                 </Button>
               </div>
             </div>

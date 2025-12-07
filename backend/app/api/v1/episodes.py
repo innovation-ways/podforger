@@ -1555,3 +1555,253 @@ async def unpublish_episode(
         published_at=None,
         message="Episode unpublished successfully"
     )
+
+
+# F083: Public Library Subscriptions - Episode View/Play Tracking
+
+@router.post(
+    "/{episode_id}/view",
+    status_code=http_status.HTTP_201_CREATED,
+    summary="Record episode view",
+    description="Record an episode view for tracking purposes",
+    responses={
+        201: {"description": "View recorded successfully"},
+        200: {"description": "View count incremented (already viewed)"},
+        404: {"description": "Episode not found"},
+    },
+)
+async def record_episode_view(
+    episode_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Record an episode view.
+
+    Creates a new view record or increments existing view count.
+    Does NOT increment play counts (use /play for that).
+    """
+    from app.services.episode_view_service import EpisodeViewService
+
+    logger.info("record_view_request", episode_id=episode_id, user_id=current_user.user_id)
+
+    service = EpisodeViewService(db)
+
+    try:
+        view = await service.record_view(
+            user_id=current_user.user_id,
+            episode_id=episode_id,
+        )
+    except ValueError as e:
+        logger.warning("view_failed", episode_id=episode_id, error=str(e))
+        raise HTTPException(
+            status_code=http_status.HTTP_404_NOT_FOUND,
+            detail=str(e),
+        )
+
+    # Return 201 for new views, 200 for existing
+    status_code = 201 if view.view_count == 1 else 200
+
+    return {
+        "viewId": view.view_id,
+        "episodeId": view.episode_id,
+        "podcastId": view.podcast_id,
+        "viewCount": view.view_count,
+        "firstViewedAt": view.first_viewed_at,
+        "lastViewedAt": view.last_viewed_at,
+    }
+
+
+@router.post(
+    "/{episode_id}/play",
+    status_code=http_status.HTTP_201_CREATED,
+    summary="Record episode play",
+    description="Record an episode play, incrementing play counts",
+    responses={
+        201: {"description": "Play recorded successfully"},
+        404: {"description": "Episode not found"},
+    },
+)
+async def record_episode_play(
+    episode_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Record an episode play.
+
+    Records view AND atomically increments play counts on episode and podcast.
+    """
+    from app.services.episode_view_service import EpisodeViewService
+
+    logger.info("record_play_request", episode_id=episode_id, user_id=current_user.user_id)
+
+    service = EpisodeViewService(db)
+
+    try:
+        view = await service.record_play(
+            user_id=current_user.user_id,
+            episode_id=episode_id,
+        )
+    except ValueError as e:
+        logger.warning("play_failed", episode_id=episode_id, error=str(e))
+        raise HTTPException(
+            status_code=http_status.HTTP_404_NOT_FOUND,
+            detail=str(e),
+        )
+
+    return {
+        "viewId": view.view_id,
+        "episodeId": view.episode_id,
+        "podcastId": view.podcast_id,
+        "viewCount": view.view_count,
+    }
+
+
+@router.patch(
+    "/{episode_id}/playback",
+    summary="Update playback position",
+    description="Update playback position for resume functionality",
+    responses={
+        200: {"description": "Position updated successfully"},
+        404: {"description": "No view record exists for this episode"},
+    },
+)
+async def update_playback_position(
+    episode_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    position_seconds: int = Query(..., alias="positionSeconds", ge=0),
+):
+    """
+    Update playback position for an episode.
+
+    Used for resume functionality. Requires an existing view record.
+    """
+    from app.services.episode_view_service import EpisodeViewService
+
+    logger.info(
+        "update_playback_request",
+        episode_id=episode_id,
+        user_id=current_user.user_id,
+        position_seconds=position_seconds,
+    )
+
+    service = EpisodeViewService(db)
+    success = await service.update_playback_position(
+        user_id=current_user.user_id,
+        episode_id=episode_id,
+        position_seconds=position_seconds,
+    )
+
+    if not success:
+        raise HTTPException(
+            status_code=http_status.HTTP_404_NOT_FOUND,
+            detail="No view record exists for this episode. View the episode first.",
+        )
+
+    return {"success": True}
+
+
+@router.post(
+    "/{episode_id}/completed",
+    summary="Mark episode as completed",
+    description="Mark an episode as completed for tracking",
+    responses={
+        200: {"description": "Episode marked as completed"},
+        404: {"description": "No view record exists for this episode"},
+    },
+)
+async def mark_episode_completed(
+    episode_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Mark an episode as completed.
+
+    Requires an existing view record.
+    """
+    from app.services.episode_view_service import EpisodeViewService
+
+    logger.info("mark_completed_request", episode_id=episode_id, user_id=current_user.user_id)
+
+    service = EpisodeViewService(db)
+    success = await service.mark_completed(
+        user_id=current_user.user_id,
+        episode_id=episode_id,
+    )
+
+    if not success:
+        raise HTTPException(
+            status_code=http_status.HTTP_404_NOT_FOUND,
+            detail="No view record exists for this episode. View the episode first.",
+        )
+
+    return {"success": True}
+
+
+# NOTE: These endpoints MUST be defined BEFORE /{episode_id} routes
+# They are placed at the end but FastAPI will match them correctly due to specificity
+
+@router.get(
+    "/continue-watching",
+    summary="Get episodes to continue watching",
+    description="Get in-progress episodes for resume functionality",
+)
+async def get_continue_watching(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    limit: int = Query(10, ge=1, le=50),
+):
+    """
+    Get episodes the user has started but not completed.
+
+    Returns episodes with playback progress for resume functionality.
+    """
+    from app.services.episode_view_service import EpisodeViewService
+
+    logger.info("get_continue_watching_request", user_id=current_user.user_id, limit=limit)
+
+    service = EpisodeViewService(db)
+    items = await service.get_continue_watching(
+        user_id=current_user.user_id,
+        limit=limit,
+    )
+
+    return {"items": items}
+
+
+@router.get(
+    "/history",
+    summary="Get episode view history",
+    description="Get user's episode view history with pagination",
+)
+async def get_view_history(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    page: int = Query(1, ge=1),
+    per_page: int = Query(20, ge=1, le=100, alias="perPage"),
+):
+    """
+    Get user's episode view history.
+
+    Returns paginated list of viewed episodes with playback details.
+    """
+    from app.services.episode_view_service import EpisodeViewService
+
+    logger.info(
+        "get_view_history_request",
+        user_id=current_user.user_id,
+        page=page,
+        per_page=per_page,
+    )
+
+    service = EpisodeViewService(db)
+    result = await service.get_view_history(
+        user_id=current_user.user_id,
+        page=page,
+        per_page=per_page,
+    )
+
+    return result

@@ -91,6 +91,34 @@ WHERE NOT EXISTS (
     WHERE task_type = 'cleanup_temp_files'
 );
 
+-- F082: Monthly Quota Grant for Annual Subscribers - Daily at 00:10 UTC
+-- Grants monthly minutes to annual subscribers on their anniversary date
+INSERT INTO scheduled_tasks (
+    task_type,
+    payload_template,
+    cron_expression,
+    is_active,
+    description,
+    next_run,
+    run_count,
+    created_date,
+    updated_date
+)
+SELECT
+    'grant_monthly_quota',
+    '{}'::jsonb,
+    '10 0 * * *',
+    true,
+    'Grant monthly minutes to annual subscribers on their anniversary',
+    date_trunc('day', CURRENT_TIMESTAMP) + INTERVAL '1 day' + INTERVAL '10 minutes',
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+WHERE NOT EXISTS (
+    SELECT 1 FROM scheduled_tasks
+    WHERE task_type = 'grant_monthly_quota'
+);
+
 -- ============================================================================
 -- Verification Query
 -- ============================================================================

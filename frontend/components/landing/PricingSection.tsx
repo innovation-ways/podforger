@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
 import { Check, Sparkles, ArrowRight, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -11,7 +12,9 @@ import {
   formatMinutes,
   formatPodcastLimit,
   formatEpisodeDuration,
+  formatCurrency,
 } from "@/lib/utils/pricing";
+import { BillingIntervalToggle } from "@/components/pricing";
 import type { PricingTier } from "@/src/types/api/pricing.generated";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -23,11 +26,20 @@ interface PricingSectionProps {
  * Pricing section for the landing page
  *
  * Displays dynamically loaded pricing tiers from the API
- * with support for monthly/yearly billing toggle
+ * with support for monthly/annual billing toggle
+ *
+ * F082: Updated to use API-provided annual pricing
  */
 export function PricingSection({ className }: PricingSectionProps) {
-  const [billingPeriod, setBillingPeriod] = useState<'monthly' | 'yearly'>('monthly');
+  const [billingInterval, setBillingInterval] = useState<'month' | 'year'>('month');
   const { data: pricing, isLoading, error } = usePricing();
+
+  // Calculate max savings percent from API data for toggle badge
+  const maxSavingsPercent = pricing?.tiers.reduce((max, tier) => {
+    return tier.annualPricing?.savingsPercent
+      ? Math.max(max, tier.annualPricing.savingsPercent)
+      : max;
+  }, 0) ?? 0;
 
   return (
     <section
@@ -49,34 +61,12 @@ export function PricingSection({ className }: PricingSectionProps) {
             Choose the plan that fits your needs. No hidden fees.
           </p>
 
-          {/* Billing Toggle */}
-          <div className="inline-flex items-center gap-4 p-1.5 rounded-full glass">
-            <button
-              onClick={() => setBillingPeriod('monthly')}
-              className={cn(
-                "px-5 py-2 rounded-full text-sm font-medium transition-all duration-300",
-                billingPeriod === 'monthly'
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              Monthly
-            </button>
-            <button
-              onClick={() => setBillingPeriod('yearly')}
-              className={cn(
-                "px-5 py-2 rounded-full text-sm font-medium transition-all duration-300 relative",
-                billingPeriod === 'yearly'
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              Yearly
-              <span className="absolute -top-3 -right-3 px-2 py-0.5 text-[10px] font-bold bg-primary text-primary-foreground rounded-full">
-                -20%
-              </span>
-            </button>
-          </div>
+          {/* F082: Billing Interval Toggle */}
+          <BillingIntervalToggle
+            onIntervalChange={setBillingInterval}
+            savingsPercent={maxSavingsPercent}
+            defaultInterval="month"
+          />
         </div>
 
         {/* Loading State */}
@@ -102,7 +92,7 @@ export function PricingSection({ className }: PricingSectionProps) {
                 key={tier.tierName}
                 tier={tier}
                 index={index}
-                billingPeriod={billingPeriod}
+                billingInterval={billingInterval}
               />
             ))}
             {/* Enterprise card - static since not in API */}
@@ -127,31 +117,49 @@ export function PricingSection({ className }: PricingSectionProps) {
 interface PricingCardProps {
   tier: PricingTier;
   index: number;
-  billingPeriod: 'monthly' | 'yearly';
+  billingInterval: 'month' | 'year';
 }
 
 /**
  * Individual pricing card component
  * Displays tier information with dynamic pricing from API
+ *
+ * F082: Updated to use API-provided annual pricing
  */
-function PricingCard({ tier, index, billingPeriod }: PricingCardProps) {
-  const priceCents = tier.pricing?.priceCents ?? 0;
+function PricingCard({ tier, index, billingInterval }: PricingCardProps) {
+  const monthlyPriceCents = tier.pricing?.priceCents ?? 0;
+  const isFree = monthlyPriceCents === 0;
+  const isAnnual = billingInterval === 'year';
+  const hasAnnualPricing = tier.annualPricing !== null;
 
-  // Calculate yearly price with 20% discount
-  const yearlyPriceCents = billingPeriod === 'yearly' && priceCents > 0
-    ? Math.round(priceCents * 0.8)
-    : priceCents;
-
-  const displayPrice = billingPeriod === 'yearly' ? yearlyPriceCents : priceCents;
-  const isFree = priceCents === 0;
+  // Determine which price to display based on billing interval
+  // For annual: show monthly equivalent (e.g., "$8.33/mo billed annually")
+  // For monthly: show regular monthly price
+  const displayPricing = isAnnual && hasAnnualPricing
+    ? {
+        amount: tier.annualPricing!.monthlyCostCents,
+        label: '/mo',
+        sublabel: 'billed annually',
+        totalAnnual: tier.annualPricing!.priceCents,
+        savingsCents: tier.annualPricing!.savingsCents,
+      }
+    : {
+        amount: monthlyPriceCents,
+        label: '/mo',
+        sublabel: null,
+        totalAnnual: null,
+        savingsCents: null,
+      };
 
   // Generate feature list from tier data
   const features = generateFeatureList(tier);
 
-  // Determine CTA href based on tier
+  // Determine CTA href based on tier and billing interval
   const ctaHref = tier.tierName === 'free'
     ? '/register'
-    : `/register?plan=${tier.tierName}`;
+    : isAnnual && hasAnnualPricing
+      ? `/register?plan=${tier.tierName}&interval=year`
+      : `/register?plan=${tier.tierName}`;
 
   return (
     <div
@@ -201,14 +209,32 @@ function PricingCard({ tier, index, billingPeriod }: PricingCardProps) {
             style={{ fontFamily: 'var(--font-clash)' }}
             data-testid={`pricing-amount-${tier.tierName}`}
           >
-            {formatPrice(displayPrice)}
+            {isFree ? 'Free' : formatCurrency(displayPricing.amount)}
           </span>
           {!isFree && (
             <span className="text-muted-foreground ml-1">
-              {billingPeriod === 'yearly' ? '/year' : '/month'}
+              {displayPricing.label}
             </span>
           )}
         </div>
+
+        {/* F082: Annual billing sublabel with total */}
+        {displayPricing.sublabel && displayPricing.totalAnnual && (
+          <p className="text-sm text-muted-foreground -mt-2 mb-2">
+            {displayPricing.sublabel} ({formatCurrency(displayPricing.totalAnnual)}/year)
+          </p>
+        )}
+
+        {/* F082: Savings badge for annual pricing */}
+        {displayPricing.savingsCents && displayPricing.savingsCents > 0 && (
+          <Badge
+            variant="outline"
+            className="text-green-600 border-green-600 dark:text-green-400 dark:border-green-400 mb-4"
+            data-testid={`pricing-savings-${tier.tierName}`}
+          >
+            Save {formatCurrency(displayPricing.savingsCents)}/year
+          </Badge>
+        )}
 
         {/* Description */}
         <p className="text-muted-foreground text-sm mb-8">

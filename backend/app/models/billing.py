@@ -37,6 +37,8 @@ class SubscriptionPlan(Base):
 
     Defines pricing, features, and Stripe product mapping for each tier.
     Expected volume: 2-10 rows (low cardinality, cached in application).
+
+    F082: Added plan_group_id to link monthly/annual variants of the same tier.
     """
     __tablename__ = "subscription_plans"
 
@@ -54,6 +56,10 @@ class SubscriptionPlan(Base):
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
     updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
 
+    # F082: Plan grouping for monthly/annual variants
+    # NULL for standalone plans (e.g., free tier)
+    plan_group_id = Column(Integer, nullable=True)
+
     # Relationships
     subscriptions = relationship("Subscription", back_populates="plan")
 
@@ -65,6 +71,9 @@ class SubscriptionPlan(Base):
         CheckConstraint("billing_interval IN ('month', 'year')", name="valid_interval"),
         Index("idx_subscription_plans_name", "name"),
         Index("idx_subscription_plans_active", "is_active"),
+        # F082: Partial index for efficient grouping queries
+        Index("idx_subscription_plans_group", "plan_group_id",
+              postgresql_where=sa.text("plan_group_id IS NOT NULL")),
     )
 
     def __repr__(self) -> str:
@@ -281,6 +290,14 @@ class UsageRecord(Base):
     user = relationship("User", back_populates="usage_records")
     invoice = relationship("Invoice", foreign_keys=[invoice_id])
     episode = relationship("Episode", foreign_keys=[episode_id])
+
+    # F081: Consumption source breakdown
+    consumption_breakdown = relationship(
+        "ConsumptionRecord",
+        foreign_keys="ConsumptionRecord.usage_record_id",
+        back_populates="usage_record",
+        cascade="all, delete-orphan"
+    )
 
     # Check constraints and indexes (F049 optimized)
     __table_args__ = (

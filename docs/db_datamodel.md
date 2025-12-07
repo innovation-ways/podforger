@@ -5,11 +5,11 @@
 **Last Updated**: 2025-12-03
 **Status**: ✅ Aligned with Alembic migrations (F070 NextAuth migration pending implementation)
 
-**Table Count**: 55 tables (excluding alembic_version) across 8 categories:
+**Table Count**: 58 tables (excluding alembic_version) across 8 categories:
 - Core Platform: 9 tables (podcasts, casters, casters_ref, content_areas, podcast_content_areas, content_area_rss_sources, scheduled_episodes, scheduled_tasks, **schedule_run_history**)
 - Configuration: 1 table (podforger_config)
-- Authentication & User Management: 10 tables (users, user_preferences, user_sessions, **password_reset_tokens [F070]**, user_api_keys, user_roles, email_verification_events, email_change_requests, **user_notifications**, **feedback_submissions [F080]**)
-- Payment & Subscription: 7 tables (subscription_plans, tier_configurations, subscriptions, payment_methods, invoices, usage_records, stripe_webhook_events)
+- Authentication & User Management: 12 tables (users, user_preferences, user_sessions, **password_reset_tokens [F070]**, user_api_keys, user_roles, email_verification_events, email_change_requests, **user_notifications**, **feedback_submissions [F080]**, **user_podcast_subscriptions [F083]**, **user_episode_views [F083]**)
+- Payment & Subscription: 8 tables (subscription_plans, tier_configurations, subscriptions, payment_methods, invoices, usage_records, **consumption_records [F081]**, stripe_webhook_events)
 - Task Processing & Queue: 2 tables
 - Audit & Security: 3 tables
 - RSS & Content: 5 tables
@@ -63,12 +63,15 @@
 | created_date            | TIMESTAMP WITH TIME ZONE | NO       | now()             | Creation timestamp                          |
 | archived_at             | TIMESTAMP WITH TIME ZONE | YES      | NULL              | Archive timestamp (DD-F004)                 |
 | read_only               | BOOLEAN                  | NO       | false             | **[F048]** Read-only flag for tier downgrade |
+| subscriber_count        | INTEGER                  | NO       | 0                 | **[F083]** Denormalized subscriber count for performance |
+| total_play_count        | INTEGER                  | NO       | 0                 | **[F083]** Denormalized total play count across episodes |
 
 **Indexes**:
 - PRIMARY KEY: `pk_podcasts` on (podcast_id)
 - INDEX: `idx_podcasts_is_public` on (is_public)
 - INDEX: `idx_podcasts_user_id` on (user_id)
 - INDEX: `idx_podcasts_read_only` on (read_only) WHERE read_only = TRUE **[F048]**
+- INDEX: `idx_podcasts_subscriber_count` on (subscriber_count) WHERE is_public = TRUE **[F083]**
 
 **Constraints**:
 - CHECK: `ck_podcasts_episode_frequency` - episode_frequency IN ('daily', 'weekly', 'weekly_custom', 'monthly', 'manual')
@@ -289,6 +292,7 @@
 | archived_at            | TIMESTAMP WITH TIME ZONE | YES      | NULL              | Soft delete timestamp (F058)  |
 | is_public              | BOOLEAN                  | NO       | false             | **[F025]** Public visibility control. `true` = publicly accessible by all authenticated users, `false` = only owner can access |
 | published_at           | TIMESTAMP WITH TIME ZONE | YES      | NULL              | **[F025]** Timestamp when episode was first published publicly. Set when `is_public` changes from `false` to `true`, reset to `NULL` when unpublished |
+| play_count             | INTEGER                  | NO       | 0                 | **[F083]** Denormalized play count for performance |
 
 **Indexes**:
 - PRIMARY KEY: `pk_episodes` on (episode_id)
@@ -296,6 +300,7 @@
 - INDEX: `idx_episodes_is_active` on (is_active) -- F058: Efficient filtering of active episodes
 - INDEX: `idx_episodes_is_public_published_at` on (is_public, published_at DESC) WHERE is_public = true -- **[F025]** Partial index for efficient public episode queries
 - INDEX: `idx_episodes_podcast_public` on (podcast_id, is_public, published_at DESC) WHERE is_public = true -- **[F025]** Partial index for podcast's public episodes
+- INDEX: `idx_episodes_play_count` on (play_count DESC) WHERE is_public = true -- **[F083]** For top episodes sorting
 
 **Constraints**:
 - CHECK: `ck_episodes_ck_episode_status` - status IN ('pending', 'script_generation', 'audio_generation', 'completed', 'failed', 'generating_content', 'generating_topics', 'writing_script', 'generating_audio', 'processing_audio', 'concatenating_audio')
@@ -1159,6 +1164,76 @@ idle/processing/error → offline (on shutdown or heartbeat timeout)
 
 ---
 
+#### Table: `user_podcast_subscriptions`
+- **Type**: Table
+- **Description**: **[F083]** User subscriptions to public podcasts for the library feature
+
+**Fields**:
+| Field                | Type                     | Nullable | Default | Description                                        |
+|----------------------|--------------------------|----------|---------|----------------------------------------------------|
+| subscription_id      | INTEGER (PK)             | NO       | auto    | Primary key                                        |
+| user_id              | INTEGER (FK)             | NO       | -       | Foreign key to users                               |
+| podcast_id           | INTEGER (FK)             | NO       | -       | Foreign key to podcasts                            |
+| subscribed_at        | TIMESTAMP WITH TIME ZONE | NO       | now()   | Subscription timestamp                             |
+| is_active            | BOOLEAN                  | NO       | true    | Active subscription (false = soft unsubscribed)    |
+| last_viewed_at       | TIMESTAMP WITH TIME ZONE | YES      | NULL    | Last time user viewed subscription feed            |
+| notification_enabled | BOOLEAN                  | NO       | true    | Whether to notify on new episodes                  |
+
+**Indexes**:
+- PRIMARY KEY: `pk_user_podcast_subscriptions` on (subscription_id)
+- UNIQUE: `uq_user_podcast_subscription` on (user_id, podcast_id)
+- INDEX: `idx_subscriptions_user_id` on (user_id)
+- INDEX: `idx_subscriptions_podcast_id` on (podcast_id)
+- INDEX: `idx_subscriptions_active` on (user_id, is_active) WHERE is_active = true
+
+**Foreign Keys**:
+- user_id → users(user_id) ON DELETE CASCADE
+- podcast_id → podcasts(podcast_id) ON DELETE CASCADE
+
+**Business Rules**:
+- Users cannot subscribe to their own podcasts
+- Users cannot subscribe to private podcasts
+- Subscriber count on podcasts table is atomically incremented/decremented
+
+---
+
+#### Table: `user_episode_views`
+- **Type**: Table
+- **Description**: **[F083]** Tracks user episode views for play counts and resume functionality
+
+**Fields**:
+| Field                     | Type                     | Nullable | Default | Description                                |
+|---------------------------|--------------------------|----------|---------|--------------------------------------------|
+| view_id                   | INTEGER (PK)             | NO       | auto    | Primary key                                |
+| user_id                   | INTEGER (FK)             | NO       | -       | Foreign key to users                       |
+| episode_id                | INTEGER (FK)             | NO       | -       | Foreign key to episodes                    |
+| podcast_id                | INTEGER (FK)             | NO       | -       | Foreign key to podcasts (denormalized)     |
+| first_viewed_at           | TIMESTAMP WITH TIME ZONE | NO       | now()   | First view timestamp                       |
+| last_viewed_at            | TIMESTAMP WITH TIME ZONE | NO       | now()   | Most recent view timestamp                 |
+| view_count                | INTEGER                  | NO       | 1       | Number of times episode was viewed         |
+| playback_position_seconds | INTEGER                  | YES      | NULL    | Last playback position for resume          |
+| completed                 | BOOLEAN                  | NO       | false   | Whether user completed the episode         |
+
+**Indexes**:
+- PRIMARY KEY: `pk_user_episode_views` on (view_id)
+- UNIQUE: `uq_user_episode_view` on (user_id, episode_id)
+- INDEX: `idx_views_user_id` on (user_id)
+- INDEX: `idx_views_episode_id` on (episode_id)
+- INDEX: `idx_views_podcast_id` on (podcast_id)
+- INDEX: `idx_views_continue_watching` on (user_id, completed) WHERE completed = false AND playback_position_seconds > 0
+
+**Foreign Keys**:
+- user_id → users(user_id) ON DELETE CASCADE
+- episode_id → episodes(episode_id) ON DELETE CASCADE
+- podcast_id → podcasts(podcast_id) ON DELETE CASCADE
+
+**Business Rules**:
+- Play counts on episodes and podcasts are atomically incremented when recording plays
+- Playback position enables resume functionality
+- View history supports "Continue Watching" feature
+
+---
+
 #### Table: `user_sessions`
 - **Type**: Table
 - **Description**: Active user sessions (supports both JWT and NextAuth.js cookie-based sessions)
@@ -1525,8 +1600,8 @@ idle/processing/error → offline (on shutdown or heartbeat timeout)
 | Field | Type | Nullable | Default | Description |
 |-------|------|----------|---------|-------------|
 | plan_id | INTEGER (PK) | NO | gen_random_uuid() | Primary key |
-| name | VARCHAR(50) | NO | - | Plan identifier: 'free', 'pro' (unique) |
-| display_name | VARCHAR(100) | NO | - | User-facing name: 'Free Tier', 'Pro Tier' |
+| name | VARCHAR(50) | NO | - | Plan identifier: 'free', 'pro_monthly', 'pro_annual' (unique) |
+| display_name | VARCHAR(100) | NO | - | User-facing name: 'Free Tier', 'Pro (Monthly)', 'Pro (Annual)' |
 | description | TEXT | YES | NULL | Plan description for marketing |
 | price_cents | INTEGER | NO | 0 | Price in cents (2000 = $20.00) |
 | currency | VARCHAR(3) | NO | 'USD' | ISO 4217 currency code |
@@ -1534,18 +1609,21 @@ idle/processing/error → offline (on shutdown or heartbeat timeout)
 | monthly_minutes | INTEGER | NO | 0 | TTS minutes quota per month |
 | stripe_price_id | VARCHAR(255) | YES | NULL | Stripe Price API ID ('price_xxxxx') |
 | stripe_product_id | VARCHAR(255) | YES | NULL | Stripe Product API ID ('prod_xxxxx') |
+| plan_group_id | INTEGER | YES | NULL | **[F082]** Links monthly/annual variants (e.g., pro_monthly + pro_annual share group_id=1) |
 | is_active | BOOLEAN | NO | true | Soft delete flag (allows historical references) |
 | created_at | TIMESTAMP WITH TIME ZONE | NO | now() | Creation timestamp |
 | updated_at | TIMESTAMP WITH TIME ZONE | NO | now() | Last update timestamp |
 
 **Seed Data**:
-- Free Tier: $0/month, 10 minutes
-- Pro Tier: $20/month, 60 minutes
+- Free Tier: $0/month, 10 minutes (plan_group_id=NULL)
+- Pro Monthly: $10/month, 240 minutes (plan_group_id=1)
+- Pro Annual: $100/year, 240 minutes/month (plan_group_id=1) **[F082]**
 
 **Indexes**:
 - PRIMARY KEY: (plan_id)
 - INDEX: `idx_subscription_plans_name` on (name)
 - INDEX: `idx_subscription_plans_active` on (is_active)
+- INDEX: `idx_subscription_plans_group` on (plan_group_id) WHERE plan_group_id IS NOT NULL **[F082]**
 
 **Constraints**:
 - CHECK: `price_non_negative` - price_cents >= 0
@@ -1560,6 +1638,10 @@ idle/processing/error → offline (on shutdown or heartbeat timeout)
 **Notes**:
 - Grandfathering: Create NEW plan row for price changes, keep old plan for existing users
 - Stripe IDs populated when plans created in Stripe dashboard
+- **[F082]** Plan Grouping: Monthly and annual variants share the same `plan_group_id` to enable:
+  - Billing interval switching (monthly ↔ annual)
+  - Pricing page annual savings display (17% discount)
+  - Monthly quota grants for annual subscribers on anniversary date
 
 ---
 
@@ -1788,9 +1870,11 @@ idle/processing/error → offline (on shutdown or heartbeat timeout)
 - `monthly_quota` - Monthly subscription quota grant (never expires)
 - `expired` - Purchased minutes that expired (marked by daily cron)
 
-**Consumption Order** (F049 logic):
+**Consumption Order** (F049 logic, F081 implementation):
 1. Monthly quota first
 2. Oldest a la carte purchases (FIFO)
+
+**Note**: See `consumption_records` table for F081 source tracking implementation.
 
 **Indexes**:
 - PRIMARY KEY: (usage_record_id)
@@ -1817,6 +1901,68 @@ WHERE user_id = $1
   AND record_type IN ('purchase', 'monthly_quota', 'consumption')
   AND (expires_at IS NULL OR expires_at > NOW());
 ```
+
+---
+
+#### Table: `consumption_records` [F081]
+- **Type**: Table
+- **Description**: Tracks consumption source breakdown (monthly vs a-la-carte) for F081 Credit Consumption Priority System
+
+**Fields**:
+| Field | Type | Nullable | Default | Description |
+|-------|------|----------|---------|-------------|
+| consumption_record_id | INTEGER (PK) | NO | autoincrement | Primary key |
+| usage_record_id | INTEGER (FK) | NO | - | Parent consumption record in usage_records |
+| source_type | VARCHAR(20) | NO | - | Credit source: 'monthly' or 'alacarte' |
+| source_usage_record_id | INTEGER (FK) | YES | NULL | For alacarte: FK to the purchase record being consumed (FIFO tracking) |
+| minutes | INTEGER | NO | - | Positive: amount consumed from this source |
+| created_at | TIMESTAMP WITH TIME ZONE | NO | now() | Creation timestamp |
+
+**Source Types**:
+- `monthly` - Consumed from monthly subscription quota (source_usage_record_id = NULL)
+- `alacarte` - Consumed from a-la-carte purchase (source_usage_record_id links to purchase)
+
+**Consumption Logic (F081)**:
+1. Each `usage_records` consumption entry may have 1-2 `consumption_records`
+2. Monthly consumption is used first (up to remaining quota)
+3. A-la-carte consumption uses oldest purchases first (FIFO)
+4. Split consumption creates 2 records (1 monthly + 1+ alacarte)
+
+**Indexes**:
+- PRIMARY KEY: (consumption_record_id)
+- INDEX: `idx_consumption_records_usage` on (usage_record_id) - Parent lookup
+- INDEX: `idx_consumption_records_source` on (source_type) - Type filtering
+- INDEX: `idx_consumption_records_source_usage` on (source_usage_record_id) - FIFO balance calculation
+
+**Constraints**:
+- CHECK: `ck_consumption_records_valid_source_type` - source_type IN ('monthly', 'alacarte')
+- CHECK: `ck_consumption_records_positive_minutes` - minutes > 0
+
+**Foreign Keys**:
+- usage_record_id → usage_records(usage_record_id) ON DELETE CASCADE
+- source_usage_record_id → usage_records(usage_record_id) ON DELETE SET NULL
+
+**Balance Calculation Example**:
+```sql
+-- A-la-carte balance = purchases - alacarte consumption
+SELECT
+  COALESCE(SUM(ur.minutes), 0) - (
+    SELECT COALESCE(SUM(cr.minutes), 0)
+    FROM consumption_records cr
+    JOIN usage_records ur2 ON cr.usage_record_id = ur2.usage_record_id
+    WHERE ur2.user_id = $1 AND cr.source_type = 'alacarte'
+  )
+FROM usage_records ur
+WHERE ur.user_id = $1
+  AND ur.record_type IN ('purchase', 'manual_grant')
+  AND (ur.expires_at IS NULL OR ur.expires_at > NOW());
+```
+
+**Notes**:
+- Created by F081 to fix critical bug where a-la-carte minutes were never consumed
+- Monthly consumption has `source_usage_record_id = NULL`
+- A-la-carte consumption links to specific purchase for FIFO tracking
+- Pre-F081 consumption (without consumption_records) treated as monthly-only
 
 ---
 

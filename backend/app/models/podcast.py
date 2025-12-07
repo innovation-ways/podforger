@@ -79,6 +79,20 @@ class Podcast(Base):
     # Status
     is_active = Column(Boolean, nullable=False, server_default="true")
 
+    # F083: Public Library Stats (denormalized for performance)
+    subscriber_count = Column(
+        Integer,
+        nullable=False,
+        server_default="0",
+        comment="Number of users subscribed to this podcast",
+    )
+    total_play_count = Column(
+        Integer,
+        nullable=False,
+        server_default="0",
+        comment="Total plays across all episodes",
+    )
+
     # Timestamps
     created_date = Column(
         TIMESTAMP(timezone=True), nullable=False, server_default=func.now()
@@ -99,6 +113,18 @@ class Podcast(Base):
         "ContentArea",
         secondary="podcast_content_areas",
         back_populates="podcasts"
+    )
+
+    # F083: Public Library Subscription relationships
+    subscribers = relationship(
+        "UserPodcastSubscription",
+        back_populates="podcast",
+        cascade="all, delete-orphan",
+    )
+    episode_views = relationship(
+        "UserEpisodeView",
+        back_populates="podcast",
+        cascade="all, delete-orphan",
     )
 
     def __repr__(self) -> str:

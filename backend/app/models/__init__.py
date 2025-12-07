@@ -89,6 +89,13 @@ from app.models.user_notification import UserNotification
 # Feedback models (F080)
 from app.models.feedback_submission import FeedbackSubmission
 
+# Consumption tracking (F081)
+from app.models.consumption_record import ConsumptionRecord
+
+# Public Library Subscriptions (F083)
+from app.models.user_podcast_subscription import UserPodcastSubscription
+from app.models.user_episode_view import UserEpisodeView
+
 __all__ = [
     # Base
     "Base",
@@ -148,6 +155,11 @@ __all__ = [
     "UserNotification",
     # Feedback (F080)
     "FeedbackSubmission",
+    # Consumption Tracking (F081)
+    "ConsumptionRecord",
+    # Public Library Subscriptions (F083)
+    "UserPodcastSubscription",
+    "UserEpisodeView",
     # Audit
     "AuditLog",
     "SecurityIncident",

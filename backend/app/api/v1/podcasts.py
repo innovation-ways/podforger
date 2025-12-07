@@ -787,3 +787,248 @@ async def get_podcast_count(
     result = await service.get_podcast_count(user.user_id)
 
     return PodcastCountResponse(**result)
+
+
+# F083: Public Library Subscriptions - Owner Stats Endpoints
+
+@router.get(
+    "/my-public/stats",
+    summary="Get stats for all my public podcasts",
+    description="Get aggregate statistics for all public podcasts owned by user (Pro tier)",
+)
+async def get_my_public_podcasts_stats(
+    session: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Get statistics for all public podcasts owned by user.
+
+    Pro tier feature that shows aggregate stats across all
+    user's public podcasts including subscriber counts and play counts.
+    """
+    from app.services.podcast_stats_service import PodcastStatsService
+
+    logger.info("get_my_public_podcasts_stats_request", user_id=current_user.user_id)
+
+    stats_service = PodcastStatsService(session)
+    result = await stats_service.get_my_public_podcasts_stats(user_id=current_user.user_id)
+
+    return {
+        "items": result["items"],
+        "totalSubscribers": result["total_subscribers"],
+        "totalPlays": result["total_plays"],
+    }
+
+
+@router.get(
+    "/{podcast_id}/owner-stats",
+    summary="Get detailed podcast stats (owner only)",
+    description="Get detailed statistics including subscriber count and play counts. Owner only.",
+)
+async def get_podcast_owner_stats(
+    podcast_id: int,
+    session: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Get detailed podcast statistics for owners.
+
+    Returns subscriber count, play counts, episode count, and average plays.
+    Owner only endpoint.
+    """
+    from app.services.podcast_stats_service import PodcastStatsService
+
+    logger.info(
+        "get_podcast_owner_stats_request",
+        podcast_id=podcast_id,
+        user_id=current_user.user_id,
+    )
+
+    stats_service = PodcastStatsService(session)
+
+    try:
+        result = await stats_service.get_podcast_stats(
+            podcast_id=podcast_id,
+            user_id=current_user.user_id,
+        )
+    except ValueError as e:
+        error_msg = str(e).lower()
+        if "not found" in error_msg:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+        if "access denied" in error_msg:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e))
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+    return {
+        "podcastId": result["podcast_id"],
+        "subscriberCount": result["subscriber_count"],
+        "totalPlayCount": result["total_play_count"],
+        "episodeCount": result["episode_count"],
+        "averagePlaysPerEpisode": result["average_plays_per_episode"],
+    }
+
+
+@router.get(
+    "/{podcast_id}/episodes/stats",
+    summary="Get episode stats for podcast (owner only)",
+    description="Get play statistics for all episodes in a podcast. Owner only.",
+)
+async def get_podcast_episode_stats(
+    podcast_id: int,
+    session: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Get play statistics for all episodes in a podcast.
+
+    Returns episode list with play counts, ordered by episode number.
+    Owner only endpoint.
+    """
+    from app.services.podcast_stats_service import PodcastStatsService
+
+    logger.info(
+        "get_podcast_episode_stats_request",
+        podcast_id=podcast_id,
+        user_id=current_user.user_id,
+    )
+
+    stats_service = PodcastStatsService(session)
+
+    try:
+        result = await stats_service.get_episode_stats(
+            podcast_id=podcast_id,
+            user_id=current_user.user_id,
+        )
+    except ValueError as e:
+        error_msg = str(e).lower()
+        if "not found" in error_msg:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+        if "access denied" in error_msg:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e))
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+    return {
+        "podcastId": result["podcast_id"],
+        "episodes": [
+            {
+                "episodeId": ep["episode_id"],
+                "episodeNumber": ep["episode_number"],
+                "title": ep["title"],
+                "playCount": ep["play_count"],
+                "publishedAt": ep["published_at"],
+                "audioDurationSeconds": ep["audio_duration_seconds"],
+            }
+            for ep in result["episodes"]
+        ],
+    }
+
+
+@router.get(
+    "/{podcast_id}/subscriber-growth",
+    summary="Get subscriber growth data (owner only)",
+    description="Get daily subscriber growth data for a podcast. Owner only.",
+)
+async def get_subscriber_growth(
+    podcast_id: int,
+    session: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    days: int = Query(30, ge=1, le=365),
+):
+    """
+    Get subscriber growth data over time.
+
+    Returns daily new subscriber counts for the specified period.
+    Owner only endpoint.
+    """
+    from app.services.podcast_stats_service import PodcastStatsService
+
+    logger.info(
+        "get_subscriber_growth_request",
+        podcast_id=podcast_id,
+        user_id=current_user.user_id,
+        days=days,
+    )
+
+    stats_service = PodcastStatsService(session)
+
+    try:
+        result = await stats_service.get_subscriber_growth(
+            podcast_id=podcast_id,
+            user_id=current_user.user_id,
+            days=days,
+        )
+    except ValueError as e:
+        error_msg = str(e).lower()
+        if "not found" in error_msg:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+        if "access denied" in error_msg:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e))
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+    return {
+        "podcastId": result["podcast_id"],
+        "startDate": result["start_date"],
+        "endDate": result["end_date"],
+        "days": result["days"],
+        "data": [
+            {"date": item["date"], "newSubscribers": item["new_subscribers"]}
+            for item in result["data"]
+        ],
+    }
+
+
+@router.get(
+    "/{podcast_id}/top-episodes",
+    summary="Get top episodes by play count (owner only)",
+    description="Get top episodes sorted by play count. Owner only.",
+)
+async def get_top_episodes(
+    podcast_id: int,
+    session: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    limit: int = Query(10, ge=1, le=50),
+):
+    """
+    Get top episodes by play count.
+
+    Returns episodes sorted by play count descending.
+    Owner only endpoint.
+    """
+    from app.services.podcast_stats_service import PodcastStatsService
+
+    logger.info(
+        "get_top_episodes_request",
+        podcast_id=podcast_id,
+        user_id=current_user.user_id,
+        limit=limit,
+    )
+
+    stats_service = PodcastStatsService(session)
+
+    try:
+        result = await stats_service.get_top_episodes(
+            podcast_id=podcast_id,
+            user_id=current_user.user_id,
+            limit=limit,
+        )
+    except ValueError as e:
+        error_msg = str(e).lower()
+        if "not found" in error_msg:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+        if "access denied" in error_msg:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e))
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+    return {
+        "podcastId": result["podcast_id"],
+        "episodes": [
+            {
+                "episodeId": ep["episode_id"],
+                "episodeNumber": ep["episode_number"],
+                "title": ep["title"],
+                "playCount": ep["play_count"],
+                "publishedAt": ep["published_at"],
+            }
+            for ep in result["episodes"]
+        ],
+    }
