@@ -88,6 +88,14 @@ class Episode(Base):
     # Cost Tracking
     total_cost_usd = Column(DECIMAL(10, 4), nullable=False, server_default="0.0000")
 
+    # F083: Play count tracking (denormalized for performance)
+    play_count = Column(
+        Integer,
+        nullable=False,
+        server_default="0",
+        comment="Number of times this episode has been played",
+    )
+
     # Timestamps
     created_date = Column(
         TIMESTAMP(timezone=True), nullable=False, server_default=func.now()
@@ -127,6 +135,13 @@ class Episode(Base):
         "Topic",
         secondary="episode_topics",
         viewonly=True,
+    )
+
+    # F083: Episode view tracking relationship
+    views = relationship(
+        "UserEpisodeView",
+        back_populates="episode",
+        cascade="all, delete-orphan",
     )
 
     def __repr__(self) -> str:

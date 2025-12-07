@@ -38,6 +38,8 @@ from app.schemas.billing import (
     SubscriptionPlanResponse,
     SubscriptionReactivateResponse,
     SubscriptionResponse,
+    SwitchIntervalRequest,
+    SwitchIntervalResponse,
 )
 from app.services.billing_service import BillingService
 from app.services.stripe_service import StripeService
@@ -307,6 +309,54 @@ async def reactivate_subscription(
 
     except stripe.error.StripeError as e:
         logger.error(f"Stripe reactivate error: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Stripe API error",
+        )
+
+
+@router.post("/subscriptions/switch-interval", response_model=SwitchIntervalResponse)
+async def switch_billing_interval(
+    request: SwitchIntervalRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> SwitchIntervalResponse:
+    """
+    Switch between monthly and annual billing (F082).
+
+    **Business Rules:**
+    - Monthly → Annual: Immediate with proration (credit remaining days)
+    - Annual → Monthly: Scheduled for period end (no mid-year changes)
+
+    **Request Body:**
+    - target_interval: "month" or "year"
+
+    **Response:**
+    - success: Whether switch was initiated
+    - message: Human-readable status
+    - effective_date: When change takes effect
+    - prorated_amount_cents: Proration credit (negative = credit to user)
+    - new_price_cents: New plan price
+    - new_interval: "month" or "year"
+    """
+    try:
+        result = await subscription_service.switch_billing_interval(
+            db=db,
+            user_id=current_user.user_id,
+            target_interval=request.target_interval,
+        )
+
+        await db.commit()
+
+        return SwitchIntervalResponse(**result)
+
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e),
+        )
+    except stripe.error.StripeError as e:
+        logger.error(f"Stripe switch interval error: {e}")
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="Stripe API error",

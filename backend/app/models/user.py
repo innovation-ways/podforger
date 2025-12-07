@@ -112,6 +112,18 @@ class User(SQLAlchemyBaseUserTable[int], Base):
         order_by="desc(FeedbackSubmission.created_date)"
     )
 
+    # F083: Public Library Subscription relationships
+    podcast_subscriptions = relationship(
+        "UserPodcastSubscription",
+        back_populates="user",
+        cascade="all, delete-orphan",
+    )
+    episode_views = relationship(
+        "UserEpisodeView",
+        back_populates="user",
+        cascade="all, delete-orphan",
+    )
+
     # Constraints
     __table_args__ = (
         CheckConstraint("role IN ('user', 'admin')", name="ck_user_role"),

@@ -3,6 +3,8 @@ Pydantic schemas for pricing API (F051 - Dynamic Pricing System).
 
 Provides combined tier configuration and subscription pricing data.
 All schemas use camelCase serialization for frontend compatibility.
+
+F082: Added AnnualPricingInfo for annual subscription variants.
 """
 
 
@@ -15,6 +17,7 @@ class PricingInfo(BaseModel):
     Subscription pricing information from subscription_plans table.
 
     Contains pricing details including Stripe integration IDs.
+    F082: Added plan_group_id for monthly/annual variant linking.
     """
 
     model_config = ConfigDict(
@@ -27,6 +30,30 @@ class PricingInfo(BaseModel):
     currency: str = "USD"
     billing_interval: str = "month"  # 'month' or 'year'
     stripe_price_id: str | None = None
+    plan_group_id: int | None = None  # F082: Groups monthly/annual variants
+
+
+class AnnualPricingInfo(BaseModel):
+    """
+    Annual pricing variant with savings calculation (F082).
+
+    Contains annual pricing details with calculated savings vs monthly.
+    """
+
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        populate_by_name=True,
+        from_attributes=True
+    )
+
+    price_cents: int
+    currency: str = "USD"
+    billing_interval: str = "year"
+    stripe_price_id: str | None = None
+    plan_group_id: int
+    monthly_cost_cents: int  # price_cents / 12 (rounded)
+    savings_percent: int  # e.g., 17 for 17% savings
+    savings_cents: int  # e.g., 2000 for $20 savings
 
 
 class TierFeatures(BaseModel):
@@ -53,6 +80,7 @@ class PricingTier(BaseModel):
     Combined tier configuration with pricing information.
 
     Merges data from tier_configurations and subscription_plans tables.
+    F082: Added annual_pricing for annual subscription variants.
     """
 
     model_config = ConfigDict(
@@ -70,6 +98,7 @@ class PricingTier(BaseModel):
     retention_days: int
     features: TierFeatures
     pricing: PricingInfo | None = None  # None for tiers without paid plans
+    annual_pricing: AnnualPricingInfo | None = None  # F082: Annual variant
     is_highlighted: bool = False
     cta_text: str
     sort_order: int

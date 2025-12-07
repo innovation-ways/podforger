@@ -10,6 +10,7 @@ from app.tasks import (
     cleanup_tasks,  # noqa: F401 - DD-F060 notification cleanup
     episode_tasks,  # noqa: F401
     rss_tasks,  # noqa: F401
+    subscription_tasks,  # noqa: F401 - F082 monthly quota grants
 )
 from app.tasks.registry import get_task_executor, list_registered_tasks, register_task
 

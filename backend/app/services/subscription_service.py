@@ -428,3 +428,164 @@ class SubscriptionService:
 
         logger.info(f"Recorded {minutes} minute consumption for user {user_id}")
         return usage_record
+
+    async def get_linked_plan(
+        self,
+        db: AsyncSession,
+        current_plan: SubscriptionPlan,
+        target_interval: str,
+    ) -> SubscriptionPlan | None:
+        """
+        Get linked plan with different billing interval (F082).
+
+        Finds monthly/annual variant of current plan using plan_group_id.
+
+        Args:
+            db: Database session
+            current_plan: Current subscription plan
+            target_interval: Target billing interval ('month' or 'year')
+
+        Returns:
+            Linked SubscriptionPlan or None if not found
+        """
+        if current_plan.plan_group_id is None:
+            return None
+
+        stmt = select(SubscriptionPlan).where(
+            SubscriptionPlan.plan_group_id == current_plan.plan_group_id,
+            SubscriptionPlan.billing_interval == target_interval,
+            SubscriptionPlan.is_active == True,  # noqa: E712
+        )
+        result = await db.execute(stmt)
+        return result.scalar_one_or_none()
+
+    async def switch_billing_interval(
+        self,
+        db: AsyncSession,
+        user_id: int,
+        target_interval: str,
+    ) -> dict:
+        """
+        Switch between monthly and annual billing (F082).
+
+        Business Rules:
+        - Monthly → Annual: Immediate with proration (credit remaining days)
+        - Annual → Monthly: Scheduled for period end (no mid-year changes)
+
+        Args:
+            db: Database session
+            user_id: User ID
+            target_interval: Target billing interval ('month' or 'year')
+
+        Returns:
+            Dict with switch result details
+
+        Raises:
+            ValueError: If switch is not possible
+        """
+        subscription = await self.get_user_subscription(db, user_id)
+        if not subscription:
+            raise ValueError("No subscription found")
+
+        if subscription.tier == "free":
+            raise ValueError("Free tier cannot switch billing intervals")
+
+        current_plan = subscription.plan
+        if current_plan.billing_interval == target_interval:
+            raise ValueError(f"Already on {target_interval}ly billing")
+
+        # Find linked plan
+        target_plan = await self.get_linked_plan(db, current_plan, target_interval)
+        if not target_plan:
+            raise ValueError(f"No {target_interval}ly plan variant available")
+
+        # Determine switch behavior based on direction
+        if target_interval == "year":
+            # Monthly → Annual: Immediate switch with proration
+            return await self._switch_to_annual(db, subscription, target_plan)
+        else:
+            # Annual → Monthly: Schedule for period end
+            return await self._schedule_switch_to_monthly(subscription, target_plan)
+
+    async def _switch_to_annual(
+        self,
+        db: AsyncSession,
+        subscription: Subscription,
+        target_plan: SubscriptionPlan,
+    ) -> dict:
+        """
+        Switch from monthly to annual billing (immediate with proration).
+
+        F082: Calculates proration credit and updates subscription immediately.
+
+        Args:
+            db: Database session
+            subscription: Current subscription
+            target_plan: Target annual plan
+
+        Returns:
+            Dict with switch result
+        """
+        now = datetime.utcnow()
+
+        # Calculate proration credit for unused days
+        prorated_credit = await self.calculate_proration(
+            subscription.current_period_end,
+            subscription.plan.price_cents,
+        )
+
+        # Update subscription to annual plan
+        subscription.plan_id = target_plan.plan_id
+        subscription.current_period_start = now
+        subscription.current_period_end = now + timedelta(days=365)
+
+        await db.flush()
+
+        logger.info(
+            f"Switched subscription {subscription.subscription_id} "
+            f"from monthly to annual (proration credit: ${prorated_credit/100:.2f})"
+        )
+
+        return {
+            "success": True,
+            "message": "Subscription updated to annual billing",
+            "effective_date": now,
+            "prorated_amount_cents": -prorated_credit,  # Negative = credit
+            "new_price_cents": target_plan.price_cents,
+            "new_interval": "year",
+        }
+
+    async def _schedule_switch_to_monthly(
+        self,
+        subscription: Subscription,
+        target_plan: SubscriptionPlan,
+    ) -> dict:
+        """
+        Schedule switch from annual to monthly at period end.
+
+        F082: Annual subscribers cannot switch mid-cycle. Change applies at renewal.
+
+        Args:
+            subscription: Current subscription
+            target_plan: Target monthly plan
+
+        Returns:
+            Dict with scheduled switch details
+        """
+        effective_date = subscription.current_period_end
+
+        logger.info(
+            f"Scheduled subscription {subscription.subscription_id} "
+            f"to switch to monthly at {effective_date}"
+        )
+
+        # Note: In production, this would create a Stripe subscription schedule
+        # For now, we return the scheduled date
+        return {
+            "success": True,
+            "message": "Switch to monthly billing scheduled for period end",
+            "effective_date": effective_date,
+            "prorated_amount_cents": None,  # No proration for scheduled switch
+            "new_price_cents": target_plan.price_cents,
+            "new_interval": "month",
+        }

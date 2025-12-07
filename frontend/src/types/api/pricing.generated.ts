@@ -2,6 +2,7 @@
  * TypeScript types for F051 Dynamic Pricing API
  *
  * Generated from OpenAPI contract in docs/design/DD-F051-Dynamic-Pricing.md
+ * Updated for F082 Annual Subscriptions
  * These types match the backend Pydantic schemas with camelCase serialization
  */
 
@@ -17,6 +18,30 @@ export interface PricingInfo {
   billingInterval: 'month' | 'year';
   /** Stripe Price ID for checkout (null for free tier) */
   stripePriceId: string | null;
+  /** F082: Group ID linking monthly/annual variants (null for standalone plans) */
+  planGroupId: number | null;
+}
+
+/**
+ * F082: Annual pricing information with savings calculations
+ */
+export interface AnnualPricingInfo {
+  /** Annual price in cents (e.g., 10000 = $100.00) */
+  priceCents: number;
+  /** ISO 4217 currency code */
+  currency: string;
+  /** Billing frequency (always 'year' for annual) */
+  billingInterval: 'year';
+  /** Stripe Price ID for annual checkout */
+  stripePriceId: string | null;
+  /** Group ID linking to monthly variant */
+  planGroupId: number;
+  /** Monthly equivalent cost in cents (annual/12) */
+  monthlyCostCents: number;
+  /** Percentage saved vs monthly billing */
+  savingsPercent: number;
+  /** Total savings in cents (monthly*12 - annual) */
+  savingsCents: number;
 }
 
 /**
@@ -55,6 +80,8 @@ export interface PricingTier {
   features: TierFeatures;
   /** Pricing information (null for tiers without paid plans) */
   pricing: PricingInfo | null;
+  /** F082: Annual pricing variant (null if no annual option) */
+  annualPricing: AnnualPricingInfo | null;
   /** UI hint - highlight this tier */
   isHighlighted: boolean;
   /** Call-to-action button text */

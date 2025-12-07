@@ -3,6 +3,8 @@
  *
  * Provides formatting functions for prices, billing intervals,
  * and tier quotas from the pricing API
+ *
+ * F082: Added annual pricing calculation utilities
  */
 
 /**
@@ -131,4 +133,116 @@ export function formatPriceWithInterval(
   const intervalStr = formatBillingInterval(interval);
 
   return `${price}${intervalStr}`;
+}
+
+// ============================================================================
+// F082: Annual Pricing Utilities
+// ============================================================================
+
+/**
+ * Calculate monthly equivalent for annual price
+ *
+ * @param annualCents - Annual price in cents
+ * @returns Monthly equivalent in cents (rounded)
+ *
+ * @example
+ * calculateMonthlyEquivalent(10000) // 833 ($8.33/mo for $100/yr)
+ * calculateMonthlyEquivalent(12000) // 1000 ($10/mo for $120/yr)
+ */
+export function calculateMonthlyEquivalent(annualCents: number): number {
+  return Math.round(annualCents / 12);
+}
+
+/**
+ * Calculate savings between monthly and annual billing
+ *
+ * @param monthlyPriceCents - Monthly price in cents
+ * @param annualPriceCents - Annual price in cents
+ * @returns Object with percent and cents saved
+ *
+ * @example
+ * calculateSavings(1000, 10000) // { percent: 17, cents: 2000 }
+ * // $10/mo × 12 = $120/yr, annual = $100, saves $20 (17%)
+ */
+export function calculateSavings(
+  monthlyPriceCents: number,
+  annualPriceCents: number
+): { percent: number; cents: number } {
+  if (monthlyPriceCents <= 0) {
+    return { percent: 0, cents: 0 };
+  }
+
+  const yearlyIfMonthly = monthlyPriceCents * 12;
+  const savingsCents = yearlyIfMonthly - annualPriceCents;
+  const savingsPercent = Math.round((savingsCents / yearlyIfMonthly) * 100);
+
+  return {
+    percent: Math.max(0, savingsPercent),
+    cents: Math.max(0, savingsCents),
+  };
+}
+
+/**
+ * Format currency with optional decimal handling
+ * Similar to formatPrice but always returns currency format (never "Free")
+ *
+ * @param cents - Amount in cents
+ * @param currency - Currency code (default: USD)
+ * @returns Formatted currency string (e.g., "$10", "$8.33")
+ *
+ * @example
+ * formatCurrency(1000) // "$10"
+ * formatCurrency(833) // "$8.33"
+ * formatCurrency(0) // "$0"
+ */
+export function formatCurrency(
+  cents: number,
+  currency: string = 'USD'
+): string {
+  const hasDecimals = cents % 100 !== 0;
+
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency,
+    minimumFractionDigits: hasDecimals ? 2 : 0,
+    maximumFractionDigits: 2,
+  }).format(cents / 100);
+}
+
+/**
+ * Format annual price display with monthly equivalent
+ *
+ * @param annualCents - Annual price in cents
+ * @param currency - Currency code (default: USD)
+ * @returns Formatted string showing monthly equivalent
+ *
+ * @example
+ * formatAnnualAsMonthly(10000) // "$8.33/mo"
+ */
+export function formatAnnualAsMonthly(
+  annualCents: number,
+  currency: string = 'USD'
+): string {
+  const monthlyEquivalent = calculateMonthlyEquivalent(annualCents);
+  return `${formatCurrency(monthlyEquivalent, currency)}/mo`;
+}
+
+/**
+ * Format savings display
+ *
+ * @param savingsCents - Savings amount in cents
+ * @param currency - Currency code (default: USD)
+ * @returns Formatted savings string
+ *
+ * @example
+ * formatSavings(2000) // "Save $20/year"
+ */
+export function formatSavings(
+  savingsCents: number,
+  currency: string = 'USD'
+): string {
+  if (savingsCents <= 0) {
+    return '';
+  }
+  return `Save ${formatCurrency(savingsCents, currency)}/year`;
 }

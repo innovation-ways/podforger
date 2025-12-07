@@ -38,8 +38,12 @@ import {
   type CasterInfo,
 } from '@/lib/types/episode';
 import { getSegmentAudioUrl } from '@/lib/api/episodes';
+import { useRecordPlay } from '@/lib/hooks/useSubscriptions';
 import { SegmentDetailPanel } from './SegmentDetailPanel';
 import { EpisodeNavigation } from './EpisodeNavigation';
+
+/** Minimum playback time (seconds) before recording a play */
+const PLAY_TRACKING_THRESHOLD = 30;
 
 interface SegmentWithTiming extends EpisodeSegmentResponse {
   startTimeSeconds: number;
@@ -81,7 +85,15 @@ export function UnifiedAudioPlayer({
   const [activeSegmentIndex, setActiveSegmentIndex] = useState<number | null>(null);
   const [isPinned, setIsPinned] = useState(false); // When user clicks a segment, pin it
 
+  // Play tracking state (F083)
+  const [playTracked, setPlayTracked] = useState(false);
+  const totalPlayTimeRef = useRef(0);
+  const lastTimeUpdateRef = useRef(0);
+
   const audioRef = useRef<HTMLAudioElement>(null);
+
+  // Play tracking mutation (F083)
+  const recordPlayMutation = useRecordPlay();
 
   // Calculate segment timings (cumulative start times)
   const segmentsWithTiming = useMemo((): SegmentWithTiming[] => {
@@ -150,7 +162,25 @@ export function UnifiedAudioPlayer({
 
   const handleTimeUpdate = () => {
     if (audioRef.current) {
-      setCurrentTime(audioRef.current.currentTime);
+      const newTime = audioRef.current.currentTime;
+      setCurrentTime(newTime);
+
+      // F083: Track total playback time for play recording
+      // Only track forward progress (not seeking backward or paused time)
+      if (isPlaying && !playTracked) {
+        const timeDelta = newTime - lastTimeUpdateRef.current;
+        // Only count positive, small deltas (normal playback, not seeking)
+        if (timeDelta > 0 && timeDelta < 2) {
+          totalPlayTimeRef.current += timeDelta;
+
+          // Record play after 30 seconds of total listening
+          if (totalPlayTimeRef.current >= PLAY_TRACKING_THRESHOLD) {
+            setPlayTracked(true);
+            recordPlayMutation.mutate(episodeId);
+          }
+        }
+      }
+      lastTimeUpdateRef.current = newTime;
     }
   };
 

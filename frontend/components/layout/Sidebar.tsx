@@ -23,6 +23,7 @@ import { cn } from '@/lib/utils';
 import { useAuth, useLogout } from '@/lib/hooks/useAuth';
 import { useAvatarInfo } from '@/lib/hooks/useUserProfile';
 import { useMonthlyStats } from '@/lib/hooks/useMonthlyStats';
+import { useUnreadCount } from '@/lib/hooks/useSubscriptions';
 import { FeedbackButton } from '@/components/feedback';
 
 interface SidebarProps {
@@ -35,6 +36,8 @@ interface NavItem {
   label: string;
   disabled?: boolean;
   onClick?: (e: React.MouseEvent) => void;
+  /** Show red notification dot (8px) */
+  hasNotification?: boolean;
 }
 
 const MAIN_NAV_ITEMS: NavItem[] = [
@@ -62,14 +65,9 @@ const SECONDARY_NAV_ITEMS: NavItem[] = [
     label: 'Create Podcast',
   },
   {
-    href: '#',
+    href: '/library',
     icon: Library,
     label: 'Library',
-    disabled: true,
-    onClick: (e) => {
-      e.preventDefault();
-      toast.info('Podcast Library coming soon!');
-    },
   },
 ];
 
@@ -80,6 +78,8 @@ export function Sidebar({ className }: SidebarProps) {
   const { user } = useAuth();
   const { data: avatarInfo } = useAvatarInfo();
   const { data: monthlyStats, isLoading: statsLoading } = useMonthlyStats();
+  const { data: unreadData } = useUnreadCount();
+  const unreadCount = unreadData?.unreadCount ?? 0;
   const logout = useLogout();
   const [avatarBlobUrl, setAvatarBlobUrl] = useState<string | null>(null);
 
@@ -211,7 +211,11 @@ export function Sidebar({ className }: SidebarProps) {
             {SECONDARY_NAV_ITEMS.map((item) => (
               <NavItem
                 key={item.href}
-                item={item}
+                item={{
+                  ...item,
+                  // Add red dot notification to Library when there are unread episodes
+                  hasNotification: item.href === '/library' && unreadCount > 0,
+                }}
                 pathname={pathname}
                 collapsed={collapsed}
               />
@@ -416,10 +420,20 @@ function NavItem({ item, pathname, collapsed }: NavItemProps) {
           <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-primary rounded-r-full" />
         )}
 
-        <Icon className={cn(
-          "w-5 h-5 shrink-0 transition-transform duration-200",
-          !collapsed && "group-hover:scale-110"
-        )} />
+        {/* Icon with notification dot */}
+        <div className="relative">
+          <Icon className={cn(
+            "w-5 h-5 shrink-0 transition-transform duration-200",
+            !collapsed && "group-hover:scale-110"
+          )} />
+          {/* Red notification dot (8px as per spec) */}
+          {item.hasNotification && (
+            <span
+              className="absolute -top-1 -right-1 h-2 w-2 rounded-full bg-red-500"
+              aria-label="New episodes available"
+            />
+          )}
+        </div>
 
         {!collapsed && (
           <span className="text-sm font-medium">

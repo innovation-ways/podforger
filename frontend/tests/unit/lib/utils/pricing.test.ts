@@ -3,6 +3,8 @@
  *
  * Tests for formatting prices, billing intervals, and tier quotas
  * from the F051 Dynamic Pricing API
+ *
+ * F082: Added tests for annual pricing utilities
  */
 
 import { describe, it, expect } from 'vitest';
@@ -13,6 +15,11 @@ import {
   formatPodcastLimit,
   formatEpisodeDuration,
   formatPriceWithInterval,
+  calculateMonthlyEquivalent,
+  calculateSavings,
+  formatCurrency,
+  formatAnnualAsMonthly,
+  formatSavings,
 } from '@/lib/utils/pricing';
 
 describe('Pricing Utility Functions', () => {
@@ -125,6 +132,135 @@ describe('Pricing Utility Functions', () => {
 
     it('should format yearly price', () => {
       expect(formatPriceWithInterval(9900, 'year')).toBe('$99/yr');
+    });
+  });
+
+  // ============================================================================
+  // F082: Annual Pricing Utilities Tests
+  // ============================================================================
+
+  describe('calculateMonthlyEquivalent', () => {
+    it('should divide annual by 12 evenly', () => {
+      expect(calculateMonthlyEquivalent(12000)).toBe(1000);
+    });
+
+    it('should round monthly equivalent for non-even division', () => {
+      // $100/year = $8.33/month = 833 cents
+      expect(calculateMonthlyEquivalent(10000)).toBe(833);
+    });
+
+    it('should handle zero', () => {
+      expect(calculateMonthlyEquivalent(0)).toBe(0);
+    });
+
+    it('should handle small amounts', () => {
+      expect(calculateMonthlyEquivalent(12)).toBe(1);
+    });
+
+    it('should round correctly for edge cases', () => {
+      // 2400 / 12 = 200
+      expect(calculateMonthlyEquivalent(2400)).toBe(200);
+      // 2500 / 12 = 208.33... rounds to 208
+      expect(calculateMonthlyEquivalent(2500)).toBe(208);
+    });
+  });
+
+  describe('calculateSavings', () => {
+    it('should calculate 17% savings correctly', () => {
+      // $10/mo × 12 = $120/yr, annual = $100, saves $20 (17%)
+      const result = calculateSavings(1000, 10000);
+      expect(result.percent).toBe(17);
+      expect(result.cents).toBe(2000);
+    });
+
+    it('should calculate 20% savings correctly', () => {
+      // $10/mo × 12 = $120/yr, annual = $96, saves $24 (20%)
+      const result = calculateSavings(1000, 9600);
+      expect(result.percent).toBe(20);
+      expect(result.cents).toBe(2400);
+    });
+
+    it('should return zero savings for free tier', () => {
+      const result = calculateSavings(0, 0);
+      expect(result.percent).toBe(0);
+      expect(result.cents).toBe(0);
+    });
+
+    it('should handle equal monthly and annual costs', () => {
+      // No savings if annual = monthly * 12
+      const result = calculateSavings(1000, 12000);
+      expect(result.percent).toBe(0);
+      expect(result.cents).toBe(0);
+    });
+
+    it('should cap negative savings at zero', () => {
+      // If annual is more expensive (shouldn't happen but handle gracefully)
+      const result = calculateSavings(1000, 15000);
+      expect(result.percent).toBe(0);
+      expect(result.cents).toBe(0);
+    });
+  });
+
+  describe('formatCurrency', () => {
+    it('should format whole dollars without decimals', () => {
+      expect(formatCurrency(1000)).toBe('$10');
+    });
+
+    it('should format cents with decimals', () => {
+      expect(formatCurrency(1099)).toBe('$10.99');
+      expect(formatCurrency(833)).toBe('$8.33');
+    });
+
+    it('should handle zero', () => {
+      expect(formatCurrency(0)).toBe('$0');
+    });
+
+    it('should format large amounts', () => {
+      expect(formatCurrency(10000)).toBe('$100');
+      expect(formatCurrency(99900)).toBe('$999');
+    });
+
+    it('should format small amounts with cents', () => {
+      expect(formatCurrency(99)).toBe('$0.99');
+      expect(formatCurrency(1)).toBe('$0.01');
+    });
+  });
+
+  describe('formatAnnualAsMonthly', () => {
+    it('should format annual price as monthly equivalent', () => {
+      // $100/year = $8.33/month
+      expect(formatAnnualAsMonthly(10000)).toBe('$8.33/mo');
+    });
+
+    it('should handle even division', () => {
+      // $120/year = $10/month
+      expect(formatAnnualAsMonthly(12000)).toBe('$10/mo');
+    });
+
+    it('should handle zero', () => {
+      expect(formatAnnualAsMonthly(0)).toBe('$0/mo');
+    });
+  });
+
+  describe('formatSavings', () => {
+    it('should format savings amount', () => {
+      expect(formatSavings(2000)).toBe('Save $20/year');
+    });
+
+    it('should return empty string for zero savings', () => {
+      expect(formatSavings(0)).toBe('');
+    });
+
+    it('should return empty string for negative savings', () => {
+      expect(formatSavings(-100)).toBe('');
+    });
+
+    it('should format small savings', () => {
+      expect(formatSavings(500)).toBe('Save $5/year');
+    });
+
+    it('should format savings with cents', () => {
+      expect(formatSavings(1050)).toBe('Save $10.50/year');
     });
   });
 });

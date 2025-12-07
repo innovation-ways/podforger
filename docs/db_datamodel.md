@@ -5,10 +5,10 @@
 **Last Updated**: 2025-12-03
 **Status**: ✅ Aligned with Alembic migrations (F070 NextAuth migration pending implementation)
 
-**Table Count**: 56 tables (excluding alembic_version) across 8 categories:
+**Table Count**: 58 tables (excluding alembic_version) across 8 categories:
 - Core Platform: 9 tables (podcasts, casters, casters_ref, content_areas, podcast_content_areas, content_area_rss_sources, scheduled_episodes, scheduled_tasks, **schedule_run_history**)
 - Configuration: 1 table (podforger_config)
-- Authentication & User Management: 10 tables (users, user_preferences, user_sessions, **password_reset_tokens [F070]**, user_api_keys, user_roles, email_verification_events, email_change_requests, **user_notifications**, **feedback_submissions [F080]**)
+- Authentication & User Management: 12 tables (users, user_preferences, user_sessions, **password_reset_tokens [F070]**, user_api_keys, user_roles, email_verification_events, email_change_requests, **user_notifications**, **feedback_submissions [F080]**, **user_podcast_subscriptions [F083]**, **user_episode_views [F083]**)
 - Payment & Subscription: 8 tables (subscription_plans, tier_configurations, subscriptions, payment_methods, invoices, usage_records, **consumption_records [F081]**, stripe_webhook_events)
 - Task Processing & Queue: 2 tables
 - Audit & Security: 3 tables
@@ -63,12 +63,15 @@
 | created_date            | TIMESTAMP WITH TIME ZONE | NO       | now()             | Creation timestamp                          |
 | archived_at             | TIMESTAMP WITH TIME ZONE | YES      | NULL              | Archive timestamp (DD-F004)                 |
 | read_only               | BOOLEAN                  | NO       | false             | **[F048]** Read-only flag for tier downgrade |
+| subscriber_count        | INTEGER                  | NO       | 0                 | **[F083]** Denormalized subscriber count for performance |
+| total_play_count        | INTEGER                  | NO       | 0                 | **[F083]** Denormalized total play count across episodes |
 
 **Indexes**:
 - PRIMARY KEY: `pk_podcasts` on (podcast_id)
 - INDEX: `idx_podcasts_is_public` on (is_public)
 - INDEX: `idx_podcasts_user_id` on (user_id)
 - INDEX: `idx_podcasts_read_only` on (read_only) WHERE read_only = TRUE **[F048]**
+- INDEX: `idx_podcasts_subscriber_count` on (subscriber_count) WHERE is_public = TRUE **[F083]**
 
 **Constraints**:
 - CHECK: `ck_podcasts_episode_frequency` - episode_frequency IN ('daily', 'weekly', 'weekly_custom', 'monthly', 'manual')
@@ -289,6 +292,7 @@
 | archived_at            | TIMESTAMP WITH TIME ZONE | YES      | NULL              | Soft delete timestamp (F058)  |
 | is_public              | BOOLEAN                  | NO       | false             | **[F025]** Public visibility control. `true` = publicly accessible by all authenticated users, `false` = only owner can access |
 | published_at           | TIMESTAMP WITH TIME ZONE | YES      | NULL              | **[F025]** Timestamp when episode was first published publicly. Set when `is_public` changes from `false` to `true`, reset to `NULL` when unpublished |
+| play_count             | INTEGER                  | NO       | 0                 | **[F083]** Denormalized play count for performance |
 
 **Indexes**:
 - PRIMARY KEY: `pk_episodes` on (episode_id)
@@ -296,6 +300,7 @@
 - INDEX: `idx_episodes_is_active` on (is_active) -- F058: Efficient filtering of active episodes
 - INDEX: `idx_episodes_is_public_published_at` on (is_public, published_at DESC) WHERE is_public = true -- **[F025]** Partial index for efficient public episode queries
 - INDEX: `idx_episodes_podcast_public` on (podcast_id, is_public, published_at DESC) WHERE is_public = true -- **[F025]** Partial index for podcast's public episodes
+- INDEX: `idx_episodes_play_count` on (play_count DESC) WHERE is_public = true -- **[F083]** For top episodes sorting
 
 **Constraints**:
 - CHECK: `ck_episodes_ck_episode_status` - status IN ('pending', 'script_generation', 'audio_generation', 'completed', 'failed', 'generating_content', 'generating_topics', 'writing_script', 'generating_audio', 'processing_audio', 'concatenating_audio')
@@ -1159,6 +1164,76 @@ idle/processing/error → offline (on shutdown or heartbeat timeout)
 
 ---
 
+#### Table: `user_podcast_subscriptions`
+- **Type**: Table
+- **Description**: **[F083]** User subscriptions to public podcasts for the library feature
+
+**Fields**:
+| Field                | Type                     | Nullable | Default | Description                                        |
+|----------------------|--------------------------|----------|---------|----------------------------------------------------|
+| subscription_id      | INTEGER (PK)             | NO       | auto    | Primary key                                        |
+| user_id              | INTEGER (FK)             | NO       | -       | Foreign key to users                               |
+| podcast_id           | INTEGER (FK)             | NO       | -       | Foreign key to podcasts                            |
+| subscribed_at        | TIMESTAMP WITH TIME ZONE | NO       | now()   | Subscription timestamp                             |
+| is_active            | BOOLEAN                  | NO       | true    | Active subscription (false = soft unsubscribed)    |
+| last_viewed_at       | TIMESTAMP WITH TIME ZONE | YES      | NULL    | Last time user viewed subscription feed            |
+| notification_enabled | BOOLEAN                  | NO       | true    | Whether to notify on new episodes                  |
+
+**Indexes**:
+- PRIMARY KEY: `pk_user_podcast_subscriptions` on (subscription_id)
+- UNIQUE: `uq_user_podcast_subscription` on (user_id, podcast_id)
+- INDEX: `idx_subscriptions_user_id` on (user_id)
+- INDEX: `idx_subscriptions_podcast_id` on (podcast_id)
+- INDEX: `idx_subscriptions_active` on (user_id, is_active) WHERE is_active = true
+
+**Foreign Keys**:
+- user_id → users(user_id) ON DELETE CASCADE
+- podcast_id → podcasts(podcast_id) ON DELETE CASCADE
+
+**Business Rules**:
+- Users cannot subscribe to their own podcasts
+- Users cannot subscribe to private podcasts
+- Subscriber count on podcasts table is atomically incremented/decremented
+
+---
+
+#### Table: `user_episode_views`
+- **Type**: Table
+- **Description**: **[F083]** Tracks user episode views for play counts and resume functionality
+
+**Fields**:
+| Field                     | Type                     | Nullable | Default | Description                                |
+|---------------------------|--------------------------|----------|---------|--------------------------------------------|
+| view_id                   | INTEGER (PK)             | NO       | auto    | Primary key                                |
+| user_id                   | INTEGER (FK)             | NO       | -       | Foreign key to users                       |
+| episode_id                | INTEGER (FK)             | NO       | -       | Foreign key to episodes                    |
+| podcast_id                | INTEGER (FK)             | NO       | -       | Foreign key to podcasts (denormalized)     |
+| first_viewed_at           | TIMESTAMP WITH TIME ZONE | NO       | now()   | First view timestamp                       |
+| last_viewed_at            | TIMESTAMP WITH TIME ZONE | NO       | now()   | Most recent view timestamp                 |
+| view_count                | INTEGER                  | NO       | 1       | Number of times episode was viewed         |
+| playback_position_seconds | INTEGER                  | YES      | NULL    | Last playback position for resume          |
+| completed                 | BOOLEAN                  | NO       | false   | Whether user completed the episode         |
+
+**Indexes**:
+- PRIMARY KEY: `pk_user_episode_views` on (view_id)
+- UNIQUE: `uq_user_episode_view` on (user_id, episode_id)
+- INDEX: `idx_views_user_id` on (user_id)
+- INDEX: `idx_views_episode_id` on (episode_id)
+- INDEX: `idx_views_podcast_id` on (podcast_id)
+- INDEX: `idx_views_continue_watching` on (user_id, completed) WHERE completed = false AND playback_position_seconds > 0
+
+**Foreign Keys**:
+- user_id → users(user_id) ON DELETE CASCADE
+- episode_id → episodes(episode_id) ON DELETE CASCADE
+- podcast_id → podcasts(podcast_id) ON DELETE CASCADE
+
+**Business Rules**:
+- Play counts on episodes and podcasts are atomically incremented when recording plays
+- Playback position enables resume functionality
+- View history supports "Continue Watching" feature
+
+---
+
 #### Table: `user_sessions`
 - **Type**: Table
 - **Description**: Active user sessions (supports both JWT and NextAuth.js cookie-based sessions)
@@ -1525,8 +1600,8 @@ idle/processing/error → offline (on shutdown or heartbeat timeout)
 | Field | Type | Nullable | Default | Description |
 |-------|------|----------|---------|-------------|
 | plan_id | INTEGER (PK) | NO | gen_random_uuid() | Primary key |
-| name | VARCHAR(50) | NO | - | Plan identifier: 'free', 'pro' (unique) |
-| display_name | VARCHAR(100) | NO | - | User-facing name: 'Free Tier', 'Pro Tier' |
+| name | VARCHAR(50) | NO | - | Plan identifier: 'free', 'pro_monthly', 'pro_annual' (unique) |
+| display_name | VARCHAR(100) | NO | - | User-facing name: 'Free Tier', 'Pro (Monthly)', 'Pro (Annual)' |
 | description | TEXT | YES | NULL | Plan description for marketing |
 | price_cents | INTEGER | NO | 0 | Price in cents (2000 = $20.00) |
 | currency | VARCHAR(3) | NO | 'USD' | ISO 4217 currency code |
@@ -1534,18 +1609,21 @@ idle/processing/error → offline (on shutdown or heartbeat timeout)
 | monthly_minutes | INTEGER | NO | 0 | TTS minutes quota per month |
 | stripe_price_id | VARCHAR(255) | YES | NULL | Stripe Price API ID ('price_xxxxx') |
 | stripe_product_id | VARCHAR(255) | YES | NULL | Stripe Product API ID ('prod_xxxxx') |
+| plan_group_id | INTEGER | YES | NULL | **[F082]** Links monthly/annual variants (e.g., pro_monthly + pro_annual share group_id=1) |
 | is_active | BOOLEAN | NO | true | Soft delete flag (allows historical references) |
 | created_at | TIMESTAMP WITH TIME ZONE | NO | now() | Creation timestamp |
 | updated_at | TIMESTAMP WITH TIME ZONE | NO | now() | Last update timestamp |
 
 **Seed Data**:
-- Free Tier: $0/month, 10 minutes
-- Pro Tier: $20/month, 60 minutes
+- Free Tier: $0/month, 10 minutes (plan_group_id=NULL)
+- Pro Monthly: $10/month, 240 minutes (plan_group_id=1)
+- Pro Annual: $100/year, 240 minutes/month (plan_group_id=1) **[F082]**
 
 **Indexes**:
 - PRIMARY KEY: (plan_id)
 - INDEX: `idx_subscription_plans_name` on (name)
 - INDEX: `idx_subscription_plans_active` on (is_active)
+- INDEX: `idx_subscription_plans_group` on (plan_group_id) WHERE plan_group_id IS NOT NULL **[F082]**
 
 **Constraints**:
 - CHECK: `price_non_negative` - price_cents >= 0
@@ -1560,6 +1638,10 @@ idle/processing/error → offline (on shutdown or heartbeat timeout)
 **Notes**:
 - Grandfathering: Create NEW plan row for price changes, keep old plan for existing users
 - Stripe IDs populated when plans created in Stripe dashboard
+- **[F082]** Plan Grouping: Monthly and annual variants share the same `plan_group_id` to enable:
+  - Billing interval switching (monthly ↔ annual)
+  - Pricing page annual savings display (17% discount)
+  - Monthly quota grants for annual subscribers on anniversary date
 
 ---
 

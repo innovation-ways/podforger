@@ -196,6 +196,32 @@ class SubscriptionReactivateResponse(BaseModel):
     current_period_end: datetime
 
 
+# F082: Switch Interval Schemas
+class SwitchIntervalRequest(BaseModel):
+    """Request to switch billing interval (F082)."""
+    target_interval: str = Field(
+        ...,
+        description="Target billing interval: 'month' or 'year'"
+    )
+
+    @field_validator('target_interval')
+    @classmethod
+    def validate_interval(cls, v: str) -> str:
+        if v not in ('month', 'year'):
+            raise ValueError("Invalid interval. Must be 'month' or 'year'")
+        return v
+
+
+class SwitchIntervalResponse(BaseModel):
+    """Response for interval switch (F082)."""
+    success: bool
+    message: str
+    effective_date: datetime
+    prorated_amount_cents: int | None = None
+    new_price_cents: int
+    new_interval: str
+
+
 # ===================================================================
 # Payment Method Schemas
 # ===================================================================
