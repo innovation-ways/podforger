@@ -1,15 +1,19 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useAuth } from '@/lib/hooks/useAuth';
 import { useTierData } from '@/hooks/useTierData';
 import { usePricing, useUpgradeTier } from '@/lib/hooks/usePricing';
 import { formatPrice, formatMinutes, formatPodcastLimit, formatCurrency } from '@/lib/utils/pricing';
-import { Loader2, CreditCard, Mail, Calendar, Check, Sparkles, ArrowRight, Clock } from 'lucide-react';
+import { Loader2, CreditCard, Mail, Calendar, Check, Sparkles, ArrowRight, Clock, Coins, ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useRouter } from 'next/navigation';
+import { PackageSelector } from '@/components/billing/PackageSelector';
+import { billingApi } from '@/lib/api/billing';
+import { toast } from 'sonner';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api/client';
 
@@ -27,11 +31,44 @@ interface SwitchIntervalResponse {
 
 export default function BillingPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const { user, isLoading: authLoading } = useAuth();
   const { tierData, isLoading: tierLoading } = useTierData();
   const { data: pricing, isLoading: pricingLoading } = usePricing();
   const [isSwitching, setIsSwitching] = useState(false);
+
+  // F084: Handle Stripe redirect params
+  useEffect(() => {
+    if (searchParams.get('success') === 'true') {
+      toast.success('Purchase successful!', {
+        description: 'Your minutes have been added to your account.',
+      });
+      // Clean up URL params
+      router.replace('/dashboard/settings/billing');
+    }
+    if (searchParams.get('cancelled') === 'true') {
+      toast.info('Purchase cancelled', {
+        description: 'No charges were made.',
+      });
+      // Clean up URL params
+      router.replace('/dashboard/settings/billing');
+    }
+  }, [searchParams, router]);
+
+  // F084: Portal session mutation
+  const portalMutation = useMutation({
+    mutationFn: () =>
+      billingApi.createPortalSession({
+        return_url: window.location.href,
+      }),
+    onSuccess: (data) => {
+      window.location.href = data.url;
+    },
+    onError: () => {
+      toast.error('Failed to open billing portal');
+    },
+  });
 
   const isLoading = authLoading || tierLoading || pricingLoading;
 
@@ -285,6 +322,46 @@ export default function BillingPage() {
         )}
       </div>
 
+      {/* F084: Buy Additional Minutes Section */}
+      <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-6 mb-6">
+        <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
+          <Coins className="w-5 h-5" />
+          Buy Additional Minutes
+        </h2>
+        <p className="text-muted-foreground mb-6">
+          Need more audio minutes? Purchase a package below. Minutes are valid
+          for 12 months and never expire as long as your account is active.
+        </p>
+
+        <PackageSelector />
+      </div>
+
+      {/* Billing Management */}
+      <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-6 mb-6">
+        <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
+          <CreditCard className="w-5 h-5" />
+          Billing Management
+        </h2>
+        <p className="text-muted-foreground mb-4">
+          Manage your payment methods, view invoices, and update billing
+          information through our secure billing portal.
+        </p>
+
+        <Button
+          variant="outline"
+          onClick={() => portalMutation.mutate()}
+          disabled={portalMutation.isPending}
+          className="flex items-center gap-2"
+        >
+          {portalMutation.isPending ? (
+            <Loader2 className="w-4 h-4 animate-spin" />
+          ) : (
+            <ExternalLink className="w-4 h-4" />
+          )}
+          Manage Billing
+        </Button>
+      </div>
+
       {/* Billing Information */}
       <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-6 mb-6">
         <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
@@ -300,13 +377,6 @@ export default function BillingPage() {
                 {user?.email}
               </p>
             </div>
-          </div>
-
-          <div className="bg-gray-50 dark:bg-gray-900 rounded-lg p-4">
-            <p className="text-sm text-gray-600 dark:text-gray-400">
-              Payment method information will appear here once billing is
-              enabled for your account.
-            </p>
           </div>
         </div>
       </div>
@@ -332,7 +402,7 @@ export default function BillingPage() {
       {/* Footer Note */}
       <div className="text-center">
         <p className="text-sm text-muted-foreground">
-          Full billing features coming soon.
+          Questions about billing? Contact us at support@podforger.com
         </p>
       </div>
     </div>

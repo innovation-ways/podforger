@@ -51,6 +51,7 @@ class WebhookService:
             "customer.subscription.trial_will_end": self.handle_trial_ending,
             "payment_method.attached": self.handle_payment_method_attached,
             "payment_method.detached": self.handle_payment_method_detached,
+            "checkout.session.completed": self.handle_checkout_session_completed,
         }
 
         handler = handlers.get(event.type)
@@ -436,3 +437,95 @@ class WebhookService:
             logger.info(f"Processed payment method detached: {stripe_pm.id}")
         else:
             logger.warning(f"Payment method not found for detachment: {stripe_pm.id}")
+
+    async def handle_checkout_session_completed(
+        self,
+        db: AsyncSession,
+        event: stripe.Event,
+    ) -> None:
+        """
+        Handle checkout.session.completed event (F084).
+
+        Processes minute package purchases from Stripe Checkout.
+
+        Args:
+            db: Database session
+            event: Stripe Event object
+        """
+        session = event.data.object
+
+        # Only process one-time payments (not subscriptions)
+        if session.mode != "payment":
+            logger.info(f"Skipping checkout session {session.id}: mode={session.mode} (not a package purchase)")
+            return
+
+        # Only process paid sessions
+        if session.payment_status != "paid":
+            logger.info(f"Skipping checkout session {session.id}: payment_status={session.payment_status}")
+            return
+
+        # Extract metadata for minute package purchase
+        metadata = session.metadata or {}
+        purchase_type = metadata.get("purchase_type")
+
+        # Only process minute package purchases
+        if purchase_type != "minute_package":
+            logger.info(f"Skipping checkout session {session.id}: purchase_type={purchase_type}")
+            return
+
+        # Validate required metadata
+        package_id_str = metadata.get("package_id")
+        user_id_str = metadata.get("user_id")
+
+        if not package_id_str or not user_id_str:
+            logger.warning(
+                f"Checkout session {session.id} missing required metadata: "
+                f"package_id={package_id_str}, user_id={user_id_str}"
+            )
+            return
+
+        # Parse IDs
+        try:
+            package_id = int(package_id_str)
+            user_id = int(user_id_str)
+        except ValueError:
+            logger.error(
+                f"Invalid metadata in checkout session {session.id}: "
+                f"package_id={package_id_str}, user_id={user_id_str}"
+            )
+            return
+
+        # Process the purchase
+        try:
+            from app.services.minute_package_service import MinutePackageService
+
+            package_service = MinutePackageService()
+
+            # Look up the package by ID
+            package = await package_service.get_package_by_id(db, package_id)
+            if not package:
+                logger.error(
+                    f"Package not found for checkout session {session.id}: "
+                    f"package_id={package_id}"
+                )
+                return
+
+            # Process the purchase - creates usage record and invoice
+            usage_record, invoice = await package_service.process_purchase(
+                db=db,
+                user_id=user_id,
+                package=package,
+                stripe_session_id=session.id,
+            )
+
+            await db.commit()
+            logger.info(
+                f"Processed minute package purchase: session={session.id}, "
+                f"user_id={user_id}, package_id={package_id}, "
+                f"minutes={usage_record.minutes}, usage_record_id={usage_record.usage_record_id}"
+            )
+        except Exception as e:
+            logger.error(
+                f"Error processing minute package purchase for session {session.id}: {e}",
+                exc_info=True
+            )

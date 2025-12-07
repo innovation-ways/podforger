@@ -17,6 +17,9 @@ import type {
   CreatePortalSessionRequest,
   CreatePortalSessionResponse,
   UsageSummary,
+  MinutePackageListResponse,
+  PackageCheckoutRequest,
+  PackageCheckoutResponse,
 } from '@/src/types/billing';
 
 /**
@@ -164,5 +167,36 @@ export const billingApi = {
     return apiClient<UsageSummary>('/billing/usage', {
       method: 'GET',
     });
+  },
+
+  // ============================================================================
+  // Minute Packages (F084)
+  // ============================================================================
+
+  /**
+   * Get all active minute packages
+   * GET /billing/packages
+   */
+  getPackages: async (): Promise<MinutePackageListResponse> => {
+    return apiClient<MinutePackageListResponse>('/billing/packages', {
+      method: 'GET',
+    });
+  },
+
+  /**
+   * Create checkout session for package purchase
+   * POST /billing/packages/{package_id}/checkout
+   */
+  createPackageCheckout: async (
+    packageId: number,
+    data: PackageCheckoutRequest
+  ): Promise<PackageCheckoutResponse> => {
+    return apiClient<PackageCheckoutResponse>(
+      `/billing/packages/${packageId}/checkout`,
+      {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }
+    );
   },
 };

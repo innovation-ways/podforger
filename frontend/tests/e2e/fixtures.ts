@@ -3,3 +3,49 @@
  * Tests in specs/ import from '../fixtures' which resolves here
  */
 export { test, expect } from '../fixtures';
+
+import type { Page } from '@playwright/test';
+
+/**
+ * Fixture helpers for E2E tests
+ */
+export const fixtures = {
+  /**
+   * Login as test user
+   * Uses the mock API routes configured in fixtures.ts
+   */
+  async login(page: Page) {
+    // Navigate to login page
+    await page.goto('/auth/signin');
+
+    // Fill in credentials
+    await page.getByLabel(/email/i).fill('test@example.com');
+    await page.getByLabel(/password/i).fill('password123');
+
+    // Submit form
+    await page.getByRole('button', { name: /sign in|log in/i }).click();
+
+    // Wait for redirect to dashboard
+    await page.waitForURL(/dashboard|\//, { timeout: 10000 });
+  },
+
+  /**
+   * Login as a specific user
+   */
+  async loginAs(page: Page, email: string, password: string) {
+    await page.goto('/auth/signin');
+    await page.getByLabel(/email/i).fill(email);
+    await page.getByLabel(/password/i).fill(password);
+    await page.getByRole('button', { name: /sign in|log in/i }).click();
+    await page.waitForURL(/dashboard|\//, { timeout: 10000 });
+  },
+
+  /**
+   * Logout current user
+   */
+  async logout(page: Page) {
+    await page.goto('/auth/signout');
+    await page.getByRole('button', { name: /sign out|log out/i }).click();
+    await page.waitForURL(/auth\/signin|login|\//, { timeout: 10000 });
+  },
+};

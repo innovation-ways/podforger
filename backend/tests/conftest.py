@@ -426,12 +426,11 @@ async def inactive_user(session: AsyncSession):
 
 @pytest_asyncio.fixture
 async def user_token(regular_user):
-    """Generate JWT token for regular user using FastAPI-Users JWT strategy."""
-    from app.auth.backend import get_jwt_strategy
+    """Generate JWT token for regular user using JWTManager."""
+    from app.auth.jwt_manager import JWTManager
 
-    # Use the same JWT strategy that the app uses
-    jwt_strategy = get_jwt_strategy()
-    token = await jwt_strategy.write_token(regular_user)
+    jwt_manager = JWTManager()
+    token = jwt_manager.create_access_token(user_id=regular_user.user_id)
     return token
 
 
@@ -469,22 +468,20 @@ async def other_user(session: AsyncSession):
 @pytest_asyncio.fixture
 async def other_user_token(other_user):
     """Generate JWT token for another user for ownership tests."""
-    from app.auth.backend import get_jwt_strategy
+    from app.auth.jwt_manager import JWTManager
 
-    # Use the same JWT strategy that the app uses
-    jwt_strategy = get_jwt_strategy()
-    token = await jwt_strategy.write_token(other_user)
+    jwt_manager = JWTManager()
+    token = jwt_manager.create_access_token(user_id=other_user.user_id)
     return token
 
 
 @pytest_asyncio.fixture
 async def admin_token(admin_user):
-    """Generate JWT token for admin user using FastAPI-Users JWT strategy."""
-    from app.auth.backend import get_jwt_strategy
+    """Generate JWT token for admin user using JWTManager."""
+    from app.auth.jwt_manager import JWTManager
 
-    # Use the same JWT strategy that the app uses
-    jwt_strategy = get_jwt_strategy()
-    token = await jwt_strategy.write_token(admin_user)
+    jwt_manager = JWTManager()
+    token = jwt_manager.create_access_token(user_id=admin_user.user_id)
     return token
 
 

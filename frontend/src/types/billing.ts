@@ -162,3 +162,48 @@ export interface UsageSummary {
   total_minutes_available: number;
   alacarte_records: UsageRecord[];
 }
+
+// ===================================================================
+// Minute Package Types (F084)
+// ===================================================================
+
+/**
+ * Minute package for a la carte purchases
+ */
+export interface MinutePackage {
+  package_id: number;
+  name: string;
+  display_name: string;
+  description: string | null;
+  minutes: number;
+  price_cents: number;
+  price_display: string;
+  currency: string;
+  savings_percent: number | null;
+  is_popular: boolean;
+  expires_months: number;
+  sort_order: number;
+}
+
+/**
+ * API response for list packages endpoint
+ */
+export interface MinutePackageListResponse {
+  packages: MinutePackage[];
+}
+
+/**
+ * Request to create package checkout session
+ */
+export interface PackageCheckoutRequest {
+  success_url: string;
+  cancel_url: string;
+}
+
+/**
+ * Response from package checkout session creation
+ */
+export interface PackageCheckoutResponse {
+  checkout_url: string;
+  session_id: string;
+}

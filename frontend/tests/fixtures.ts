@@ -470,6 +470,86 @@ async function setupMockRoutes(page: Page, state: TestState) {
 
   // Mock subscription/billing info
   await page.route(`${API_BASE_URL}/billing*`, async (route) => {
+    const url = route.request().url();
+
+    // Mock packages endpoint (F084)
+    if (url.includes('/billing/packages')) {
+      // Handle checkout request
+      if (url.match(/\/billing\/packages\/\d+\/checkout/)) {
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            checkout_url: 'https://checkout.stripe.com/test_session',
+            session_id: 'cs_test_mock123',
+          }),
+        });
+      }
+
+      // Handle get packages
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          packages: [
+            {
+              package_id: 1,
+              name: 'starter',
+              display_name: '30 Minutes',
+              description: 'Get started with podcast creation',
+              minutes: 30,
+              price_cents: 1500,
+              price_display: '$15.00',
+              currency: 'usd',
+              savings_percent: null,
+              is_popular: false,
+              expires_months: 12,
+              sort_order: 1,
+            },
+            {
+              package_id: 2,
+              name: 'standard',
+              display_name: '100 Minutes',
+              description: 'Most popular package',
+              minutes: 100,
+              price_cents: 4000,
+              price_display: '$40.00',
+              currency: 'usd',
+              savings_percent: 20,
+              is_popular: true,
+              expires_months: 12,
+              sort_order: 2,
+            },
+            {
+              package_id: 3,
+              name: 'bulk',
+              display_name: '250 Minutes',
+              description: 'Best value for regular creators',
+              minutes: 250,
+              price_cents: 8750,
+              price_display: '$87.50',
+              currency: 'usd',
+              savings_percent: 30,
+              is_popular: false,
+              expires_months: 12,
+              sort_order: 3,
+            },
+          ],
+        }),
+      });
+    }
+
+    // Mock portal endpoint
+    if (url.includes('/billing/portal')) {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          portal_url: 'https://billing.stripe.com/test_portal',
+        }),
+      });
+    }
+
     return route.fulfill({
       status: 200,
       contentType: 'application/json',

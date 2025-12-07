@@ -314,8 +314,9 @@ def cleanup_integration_test_data(request, shared_cleanup_engine):
                 # Disable foreign key checks temporarily
                 conn.execute(text("SET session_replication_role = 'replica'"))
 
-                # Truncate all tables except alembic_version and prompt_templates
-                tables_to_skip = ['alembic_version', 'prompt_templates']
+                # Truncate all tables except alembic_version, prompt_templates, and minute_packages
+                # (minute_packages is seeded configuration data like prompt_templates)
+                tables_to_skip = ['alembic_version', 'prompt_templates', 'minute_packages']
 
                 # Get all table names
                 result = conn.execute(text(

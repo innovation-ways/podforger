@@ -2,7 +2,7 @@
 
 **Last Updated**: 2025-11-17
 **Status**: ✅ Implementation Complete - Phase 1 (100% + EXCEEDS EXPECTATIONS)
-**Implemented Endpoints**: 214 (201 + 11 F058 + 2 Audio Streaming endpoints)
+**Implemented Endpoints**: 216 (201 + 11 F058 + 2 Audio Streaming + 2 F084 Minute Packages)
 **Phase**: Phase 1 Complete - Backend Implementation
 **API Version**: v1
 
@@ -79,7 +79,7 @@
 
 ### Implemented Endpoint Summary
 
-**Total**: 214 endpoints across 16+ resource categories
+**Total**: 216 endpoints across 17+ resource categories
 
 | Category | Endpoints | Description | Status |
 |----------|-----------|-------------|--------|
@@ -98,11 +98,13 @@
 | **Admin Dashboard** | 18 | Advanced analytics, system health, user management (DD-F005) | ✅ Complete |
 | **Observability** | 8 | Logs, metrics, health checks, Langfuse integration | ✅ Complete |
 | **Analytics** | 5 | Usage stats, cost tracking, performance metrics | ✅ Complete |
+| **F084: Minute Packages** | 2 | A la carte minute package listing, Stripe Checkout integration | ✅ Complete |
 
 **Advanced Features Implemented**:
 - ✅ **DD-16**: Async TTS Job Architecture (non-blocking audio generation)
 - ✅ **DD-F004**: 5-Step Podcast Creation Wizard (13 dedicated endpoints)
 - ✅ **DD-F005**: Advanced Admin Dashboard (18 analytics endpoints)
+- ✅ **F084**: A La Carte Minute Packages (2 endpoints, Stripe Checkout webhook)
 - ✅ Multi-LLM provider support (Ollama, OpenAI, Anthropic)
 - ✅ Comprehensive filtering, pagination, sorting on all list endpoints
 - ✅ Real-time observability with Langfuse, Prometheus, Structlog
@@ -347,6 +349,9 @@ The following table provides a comprehensive overview of all API endpoints, thei
 | GET    | `/users/me/subscription`                  | Get current subscription details           | Authenticated         |
 | POST   | `/subscriptions`                          | Create new subscription (Stripe)           | Authenticated         |
 | POST   | `/subscriptions/{subscription_id}/cancel` | Cancel subscription at period end          | Authenticated (Owner) |
+| **Billing Packages (F084)**                                                                                             |
+| GET    | `/billing/packages`                       | List active minute packages for purchase   | Public                |
+| POST   | `/billing/packages/{package_id}/checkout` | Create Stripe Checkout session for package | Authenticated         |
 | **Admin Endpoints**                                                                                                     |
 | GET    | `/admin/users`                            | List all users with filters                | Admin                 |
 | GET    | `/admin/dashboard`                        | Get admin dashboard metrics                | Admin                 |
@@ -2096,6 +2101,110 @@ Authorization: Bearer <access_token>
   "message": "Subscription will be canceled at the end of the billing period"
 }
 ```
+
+---
+
+### Billing Packages (F084)
+
+A la carte minute packages for users who need additional minutes beyond their subscription allowance.
+
+#### List Packages
+
+**GET** `/billing/packages`
+
+List all active minute packages available for purchase.
+
+**Authentication**: Optional (public pricing, but auth adds user context)
+
+**Response** (200):
+```json
+{
+  "packages": [
+    {
+      "package_id": 1,
+      "name": "starter",
+      "display_name": "30 Minutes",
+      "description": "Try it out",
+      "minutes": 30,
+      "price_cents": 1500,
+      "price_display": "$15.00",
+      "currency": "usd",
+      "savings_percent": null,
+      "is_popular": false,
+      "expires_months": 12,
+      "sort_order": 1
+    },
+    {
+      "package_id": 2,
+      "name": "standard",
+      "display_name": "100 Minutes",
+      "description": "Most popular choice",
+      "minutes": 100,
+      "price_cents": 4000,
+      "price_display": "$40.00",
+      "currency": "usd",
+      "savings_percent": 20,
+      "is_popular": true,
+      "expires_months": 12,
+      "sort_order": 2
+    },
+    {
+      "package_id": 3,
+      "name": "bulk",
+      "display_name": "250 Minutes",
+      "description": "Best value for power users",
+      "minutes": 250,
+      "price_cents": 8750,
+      "price_display": "$87.50",
+      "currency": "usd",
+      "savings_percent": 30,
+      "is_popular": false,
+      "expires_months": 12,
+      "sort_order": 3
+    }
+  ]
+}
+```
+
+#### Create Package Checkout
+
+**POST** `/billing/packages/{package_id}/checkout`
+
+Create Stripe Checkout session for package purchase.
+
+**Headers**:
+```
+Authorization: Bearer <access_token>
+```
+
+**Path Parameters**:
+- `package_id` (integer, required): ID of the package to purchase
+
+**Request**:
+```json
+{
+  "success_url": "https://app.podforger.com/dashboard/settings/billing?success=true",
+  "cancel_url": "https://app.podforger.com/dashboard/settings/billing?cancelled=true"
+}
+```
+
+**Response** (200):
+```json
+{
+  "checkout_url": "https://checkout.stripe.com/c/pay/cs_test_xxx...",
+  "session_id": "cs_test_xxx..."
+}
+```
+
+**Error Responses**:
+- `400`: Invalid package_id or package not active
+- `401`: Unauthorized (missing or invalid token)
+- `404`: Package not found
+
+**Notes**:
+- After successful payment, Stripe webhook (`checkout.session.completed`) credits minutes to user
+- Purchased minutes expire after the package's `expires_months` period
+- Payment is one-time (not recurring subscription)
 
 ---
 

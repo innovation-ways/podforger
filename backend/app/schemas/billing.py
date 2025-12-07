@@ -302,7 +302,51 @@ class InvoiceListResponse(BaseModel):
 
 
 # ===================================================================
-# A La Carte Minutes Schemas
+# Minute Package Schemas (F084)
+# ===================================================================
+
+
+class MinutePackageResponse(BaseModel):
+    """Minute package details for frontend display."""
+
+    package_id: int
+    name: str
+    display_name: str
+    description: str | None = None
+    minutes: int
+    price_cents: int
+    price_display: str
+    currency: str
+    savings_percent: int | None = None
+    is_popular: bool
+    expires_months: int
+    sort_order: int
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class MinutePackageListResponse(BaseModel):
+    """List of available minute packages."""
+
+    packages: list[MinutePackageResponse]
+
+
+class PackageCheckoutRequest(BaseModel):
+    """Request to create checkout session for package purchase."""
+
+    success_url: str = Field(..., description="URL to redirect after successful payment")
+    cancel_url: str = Field(..., description="URL to redirect if payment cancelled")
+
+
+class PackageCheckoutResponse(BaseModel):
+    """Response with Stripe Checkout session URL."""
+
+    checkout_url: str = Field(..., description="Stripe Checkout session URL")
+    session_id: str = Field(..., description="Stripe session ID for tracking")
+
+
+# ===================================================================
+# A La Carte Minutes Schemas (DEPRECATED - use Minute Packages F084)
 # ===================================================================
 
 class MinutePurchaseRequest(BaseModel):

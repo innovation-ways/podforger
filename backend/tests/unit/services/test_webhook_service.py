@@ -699,3 +699,176 @@ class TestHandlePaymentMethodDetached:
         await service.handle_payment_method_detached(mock_db, event)
 
         mock_db.delete.assert_not_called()
+
+
+class TestHandleCheckoutSessionCompleted:
+    """Tests for WebhookService.handle_checkout_session_completed method (F084)."""
+
+    @pytest.fixture
+    def service(self):
+        """Create WebhookService with mocked dependencies."""
+        with patch("app.services.webhook_service.SubscriptionService"):
+            with patch("app.services.webhook_service.BillingService"):
+                svc = WebhookService()
+                svc.billing_service = AsyncMock()
+                return svc
+
+    @pytest.fixture
+    def mock_db(self):
+        """Create mock database session."""
+        db = AsyncMock()
+        db.commit = AsyncMock()
+        return db
+
+    def _create_checkout_session(
+        self,
+        session_id="cs_test_123",
+        mode="payment",
+        payment_status="paid",
+        metadata=None,
+    ):
+        """Helper to create mock Stripe checkout session."""
+        session = MagicMock()
+        session.id = session_id
+        session.mode = mode
+        session.payment_status = payment_status
+        session.metadata = metadata or {}
+        session.amount_total = 1500
+        session.currency = "usd"
+        return session
+
+    @pytest.mark.asyncio
+    async def test_checkout_completed_routes_to_handler(self, service, mock_db):
+        """Test that checkout.session.completed routes to handler."""
+        event = MagicMock()
+        event.type = "checkout.session.completed"
+        event.id = "evt_checkout_123"
+        event.data = MagicMock()
+        event.data.object = self._create_checkout_session()
+
+        with patch.object(
+            service, "handle_checkout_session_completed", new_callable=AsyncMock
+        ) as mock_handler:
+            await service.handle_event(mock_db, event)
+
+            mock_handler.assert_called_once_with(mock_db, event)
+
+    @pytest.mark.asyncio
+    async def test_checkout_completed_processes_minute_package(self, service, mock_db):
+        """Test successful minute package purchase processing."""
+        session = self._create_checkout_session(
+            metadata={"package_id": "5", "user_id": "42", "purchase_type": "minute_package"}
+        )
+
+        event = MagicMock()
+        event.data.object = session
+
+        with patch("app.services.minute_package_service.MinutePackageService") as MockPkgSvc:
+            mock_pkg_service = AsyncMock()
+            mock_pkg_service.process_purchase = AsyncMock(
+                return_value=MagicMock(
+                    usage_record_id=1,
+                    invoice_id=10,
+                    minutes=30,
+                )
+            )
+            MockPkgSvc.return_value = mock_pkg_service
+
+            await service.handle_checkout_session_completed(mock_db, event)
+
+            mock_pkg_service.process_purchase.assert_called_once_with(
+                user_id=42,
+                package_id=5,
+                stripe_session_id="cs_test_123",
+                amount_paid_cents=1500,
+                currency="usd",
+            )
+            mock_db.commit.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_checkout_completed_skips_non_package_purchases(self, service, mock_db):
+        """Test that non-package purchases (subscriptions) are skipped."""
+        session = self._create_checkout_session(
+            mode="subscription",
+            metadata={"subscription_id": "sub_123"},
+        )
+
+        event = MagicMock()
+        event.data.object = session
+
+        with patch("app.services.minute_package_service.MinutePackageService") as MockPkgSvc:
+            await service.handle_checkout_session_completed(mock_db, event)
+
+            # MinutePackageService should not be called for subscriptions
+            MockPkgSvc.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_checkout_completed_skips_unpaid_sessions(self, service, mock_db):
+        """Test that unpaid sessions are skipped."""
+        session = self._create_checkout_session(
+            payment_status="unpaid",
+            metadata={"package_id": "5", "user_id": "42", "purchase_type": "minute_package"},
+        )
+
+        event = MagicMock()
+        event.data.object = session
+
+        with patch("app.services.minute_package_service.MinutePackageService") as MockPkgSvc:
+            await service.handle_checkout_session_completed(mock_db, event)
+
+            MockPkgSvc.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_checkout_completed_handles_missing_metadata(self, service, mock_db):
+        """Test graceful handling of missing metadata."""
+        session = self._create_checkout_session(
+            metadata={},  # No package_id or user_id
+        )
+
+        event = MagicMock()
+        event.data.object = session
+
+        with patch("app.services.minute_package_service.MinutePackageService") as MockPkgSvc:
+            # Should not raise, just log warning
+            await service.handle_checkout_session_completed(mock_db, event)
+
+            MockPkgSvc.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_checkout_completed_handles_invalid_package_id(self, service, mock_db):
+        """Test graceful handling of invalid package_id in metadata."""
+        session = self._create_checkout_session(
+            metadata={"package_id": "invalid", "user_id": "42", "purchase_type": "minute_package"},
+        )
+
+        event = MagicMock()
+        event.data.object = session
+
+        with patch("app.services.minute_package_service.MinutePackageService") as MockPkgSvc:
+            # Should not raise, just log error
+            await service.handle_checkout_session_completed(mock_db, event)
+
+            MockPkgSvc.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_checkout_completed_handles_service_error(self, service, mock_db):
+        """Test that service errors don't crash the webhook handler."""
+        session = self._create_checkout_session(
+            metadata={"package_id": "5", "user_id": "42", "purchase_type": "minute_package"}
+        )
+
+        event = MagicMock()
+        event.data.object = session
+
+        with patch("app.services.minute_package_service.MinutePackageService") as MockPkgSvc:
+            mock_pkg_service = AsyncMock()
+            mock_pkg_service.process_purchase = AsyncMock(
+                side_effect=ValueError("Package not found")
+            )
+            MockPkgSvc.return_value = mock_pkg_service
+
+            # Should not raise, should log error
+            await service.handle_checkout_session_completed(mock_db, event)
+
+            # commit should not be called on error
+            mock_db.commit.assert_not_called()

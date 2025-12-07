@@ -58,7 +58,7 @@ from app.models.audio import AudioFile, AudioGenerationJob, EpisodePublishingJob
 # Audit & monitoring models
 from app.models.audit import AuditLog, Metric, SecurityIncident
 
-# Billing models (F047, F048)
+# Billing models (F047, F048, F084)
 from app.models.billing import (
     Invoice,
     PaymentMethod,
@@ -68,6 +68,7 @@ from app.models.billing import (
     TierConfiguration,
     UsageRecord,
 )
+from app.models.minute_package import MinutePackage
 from app.models.email_change_request import EmailChangeRequest
 
 # Email verification models
@@ -174,7 +175,7 @@ __all__ = [
     # TTS
     "TTSJob",
     "TTSWorker",
-    # Billing (F047, F048)
+    # Billing (F047, F048, F084)
     "SubscriptionPlan",
     "TierConfiguration",
     "Subscription",
@@ -182,4 +183,5 @@ __all__ = [
     "Invoice",
     "UsageRecord",
     "StripeWebhookEvent",
+    "MinutePackage",
 ]

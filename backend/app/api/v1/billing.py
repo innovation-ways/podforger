@@ -23,6 +23,11 @@ from app.schemas.billing import (
     InvoiceResponse,
     MinutePurchaseRequest,
     MinutePurchaseResponse,
+    # F084: Minute Package schemas
+    MinutePackageListResponse,
+    MinutePackageResponse,
+    PackageCheckoutRequest,
+    PackageCheckoutResponse,
     PaymentMethodAddRequest,
     PaymentMethodAddResponse,
     PaymentMethodListResponse,
@@ -42,6 +47,7 @@ from app.schemas.billing import (
     SwitchIntervalResponse,
 )
 from app.services.billing_service import BillingService
+from app.services.minute_package_service import MinutePackageService
 from app.services.stripe_service import StripeService
 from app.services.subscription_service import SubscriptionService
 
@@ -53,6 +59,7 @@ router = APIRouter(prefix="/billing", tags=["billing"])
 stripe_service = StripeService()
 subscription_service = SubscriptionService()
 billing_service = BillingService()
+minute_package_service = MinutePackageService()
 
 
 # ===================================================================
@@ -73,6 +80,121 @@ async def list_plans(
     return SubscriptionPlanListResponse(
         plans=[SubscriptionPlanResponse.model_validate(plan) for plan in plans]
     )
+
+
+# ===================================================================
+# Minute Package Endpoints (F084)
+# ===================================================================
+
+
+@router.get("/packages", response_model=MinutePackageListResponse)
+async def list_packages(
+    db: AsyncSession = Depends(get_db),
+) -> MinutePackageListResponse:
+    """
+    List all active minute packages.
+
+    Public endpoint - no authentication required.
+    Returns available minute packages for a la carte purchase.
+
+    Response includes:
+    - package_id: Unique identifier
+    - name: Internal name
+    - display_name: User-facing name
+    - minutes: Number of minutes included
+    - price_cents: Price in cents
+    - price_display: Formatted price string
+    - savings_percent: Optional savings badge
+    - is_popular: Whether to show "Most Popular" badge
+    """
+    packages = await minute_package_service.list_active_packages(db)
+    return MinutePackageListResponse(
+        packages=[MinutePackageResponse.model_validate(pkg) for pkg in packages]
+    )
+
+
+@router.post(
+    "/packages/{package_id}/checkout",
+    response_model=PackageCheckoutResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_package_checkout(
+    package_id: int,
+    request: PackageCheckoutRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> PackageCheckoutResponse:
+    """
+    Create Stripe Checkout session for package purchase.
+
+    Requires authentication. Redirects user to Stripe-hosted checkout.
+
+    Args:
+        package_id: ID of the package to purchase
+        request: Contains success_url and cancel_url for redirects
+
+    Returns:
+        checkout_url: URL to redirect user to Stripe Checkout
+        session_id: Session ID for webhook correlation
+    """
+    # 1. Get and validate package
+    package = await minute_package_service.get_package_by_id(db, package_id)
+    if not package or not package.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Package not found or not available",
+        )
+
+    # 2. Get or create Stripe customer
+    subscription = await subscription_service.get_user_subscription(db, current_user.user_id)
+    stripe_customer_id = subscription.stripe_customer_id if subscription else None
+
+    try:
+        stripe_customer = await stripe_service.get_or_create_customer(
+            email=current_user.email,
+            name=current_user.full_name or current_user.email,
+            user_id=current_user.user_id,
+            stripe_customer_id=stripe_customer_id,
+        )
+
+        # 3. Create Stripe Checkout session
+        checkout_session = await stripe_service.create_checkout_session(
+            customer_id=stripe_customer.id,
+            line_items=[
+                {
+                    "price_data": {
+                        "currency": package.currency,
+                        "unit_amount": package.price_cents,
+                        "product_data": {
+                            "name": f"{package.display_name} Package",
+                            "description": f"{package.minutes} minutes of audio generation",
+                        },
+                    },
+                    "quantity": 1,
+                }
+            ],
+            mode="payment",
+            success_url=request.success_url,
+            cancel_url=request.cancel_url,
+            metadata={
+                "user_id": str(current_user.user_id),
+                "package_id": str(package.package_id),
+                "minutes": str(package.minutes),
+                "purchase_type": "minute_package",
+            },
+        )
+
+        return PackageCheckoutResponse(
+            checkout_url=checkout_session.url,
+            session_id=checkout_session.id,
+        )
+
+    except stripe.error.StripeError as e:
+        logger.error(f"Stripe checkout error: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Failed to create checkout session",
+        )
 
 
 # ===================================================================
@@ -364,7 +486,9 @@ async def switch_billing_interval(
 
 
 # ===================================================================
-# Payment Method Endpoints
+# Payment Method Endpoints (Subscription Management)
+# Note: For general payment management, prefer Customer Portal (/portal-session)
+# These endpoints are primarily used during subscription creation flow
 # ===================================================================
 
 @router.get("/payment-methods", response_model=PaymentMethodListResponse)
@@ -573,10 +697,16 @@ async def get_invoice(
 
 
 # ===================================================================
-# A La Carte Minutes Endpoint
+# A La Carte Minutes Endpoint (DEPRECATED - use /packages/{id}/checkout)
 # ===================================================================
 
-@router.post("/minutes/purchase", response_model=MinutePurchaseResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/minutes/purchase",
+    response_model=MinutePurchaseResponse,
+    status_code=status.HTTP_201_CREATED,
+    deprecated=True,
+    description="DEPRECATED: Use /billing/packages/{package_id}/checkout instead (F084).",
+)
 async def purchase_minutes(
     request: MinutePurchaseRequest,
     current_user: User = Depends(get_current_user),
@@ -585,9 +715,20 @@ async def purchase_minutes(
     """
     Purchase a la carte minutes.
 
+    **DEPRECATED**: This endpoint is deprecated and will be removed in a future version.
+    Use `/billing/packages/{package_id}/checkout` instead for minute purchases via
+    Stripe Checkout (F084).
+
     Minimum 10 minutes at $0.50/minute.
     Minutes expire after 12 months.
     """
+    import warnings
+    warnings.warn(
+        "POST /billing/minutes/purchase is deprecated. "
+        "Use POST /billing/packages/{package_id}/checkout instead.",
+        DeprecationWarning,
+        stacklevel=2,
+    )
     # Calculate price
     amount_cents = request.minutes * 50  # $0.50 per minute
 

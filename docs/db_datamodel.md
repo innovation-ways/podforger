@@ -5,11 +5,11 @@
 **Last Updated**: 2025-12-03
 **Status**: ✅ Aligned with Alembic migrations (F070 NextAuth migration pending implementation)
 
-**Table Count**: 58 tables (excluding alembic_version) across 8 categories:
+**Table Count**: 59 tables (excluding alembic_version) across 8 categories:
 - Core Platform: 9 tables (podcasts, casters, casters_ref, content_areas, podcast_content_areas, content_area_rss_sources, scheduled_episodes, scheduled_tasks, **schedule_run_history**)
 - Configuration: 1 table (podforger_config)
 - Authentication & User Management: 12 tables (users, user_preferences, user_sessions, **password_reset_tokens [F070]**, user_api_keys, user_roles, email_verification_events, email_change_requests, **user_notifications**, **feedback_submissions [F080]**, **user_podcast_subscriptions [F083]**, **user_episode_views [F083]**)
-- Payment & Subscription: 8 tables (subscription_plans, tier_configurations, subscriptions, payment_methods, invoices, usage_records, **consumption_records [F081]**, stripe_webhook_events)
+- Payment & Subscription: 9 tables (subscription_plans, tier_configurations, subscriptions, payment_methods, invoices, usage_records, **consumption_records [F081]**, **minute_packages [F084]**, stripe_webhook_events)
 - Task Processing & Queue: 2 tables
 - Audit & Security: 3 tables
 - RSS & Content: 5 tables
@@ -1963,6 +1963,51 @@ WHERE ur.user_id = $1
 - Monthly consumption has `source_usage_record_id = NULL`
 - A-la-carte consumption links to specific purchase for FIFO tracking
 - Pre-F081 consumption (without consumption_records) treated as monthly-only
+
+---
+
+#### Table: `minute_packages` [F084]
+- **Type**: Table
+- **Description**: Configuration for pre-defined minute packages available for purchase via Stripe Checkout
+
+**Fields**:
+| Field | Type | Nullable | Default | Description |
+|-------|------|----------|---------|-------------|
+| package_id | INTEGER (PK) | NO | autoincrement | Primary key |
+| name | VARCHAR(50) | NO | - | Internal package identifier (unique, e.g., 'starter', 'standard', 'bulk') |
+| display_name | VARCHAR(100) | NO | - | User-facing name (e.g., '30 Minutes', '100 Minutes') |
+| description | TEXT | YES | NULL | Marketing description for the package |
+| minutes | INTEGER | NO | - | Number of minutes included in package |
+| price_cents | INTEGER | NO | - | Price in cents (e.g., 1500 = $15.00) |
+| currency | VARCHAR(3) | NO | 'usd' | Currency code (ISO 4217) |
+| savings_percent | INTEGER | YES | NULL | Optional savings badge (e.g., 20 for "20% savings") |
+| is_popular | BOOLEAN | NO | false | Whether to show "Most Popular" badge |
+| expires_months | INTEGER | NO | 12 | Number of months until purchased minutes expire |
+| sort_order | INTEGER | NO | 1 | Display order in package list |
+| is_active | BOOLEAN | NO | true | Whether package is available for purchase |
+| created_at | TIMESTAMP WITH TIME ZONE | NO | now() | Creation timestamp |
+| updated_at | TIMESTAMP WITH TIME ZONE | NO | now() | Last update timestamp |
+
+**Default Packages (seeded)**:
+| Name | Display | Minutes | Price | Savings | Popular |
+|------|---------|---------|-------|---------|---------|
+| starter | 30 Minutes | 30 | $15.00 | - | No |
+| standard | 100 Minutes | 100 | $40.00 | 20% | Yes |
+| bulk | 250 Minutes | 250 | $87.50 | 30% | No |
+
+**Indexes**:
+- PRIMARY KEY: (package_id)
+- UNIQUE: (name) - Package names must be unique
+
+**Constraints**:
+- CHECK: `ck_minute_packages_positive_minutes` - minutes > 0
+- CHECK: `ck_minute_packages_positive_price` - price_cents > 0
+
+**Notes**:
+- Packages are purchased via Stripe Checkout (no stored payment methods required)
+- Minutes are added to user's balance via `usage_records` after successful payment
+- Webhook `checkout.session.completed` triggers purchase fulfillment
+- Replaces deprecated `/billing/minutes/purchase` endpoint that required stored payment methods
 
 ---
 

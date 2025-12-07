@@ -44,6 +44,11 @@ from app.schemas.billing import (
     SubscriptionAdjustmentRequest,
     SubscriptionAdjustmentResponse,
     StripeErrorResponse,
+    # F084: Minute Package schemas
+    MinutePackageResponse,
+    MinutePackageListResponse,
+    PackageCheckoutRequest,
+    PackageCheckoutResponse,
 )
 
 
@@ -774,3 +779,255 @@ class TestStripeErrorResponse:
         assert response.detail == "An error occurred"
         assert response.error_code is None
         assert response.stripe_error is None
+
+
+# ===================================================================
+# F084: Minute Package Schema Tests
+# ===================================================================
+
+
+class TestMinutePackageResponse:
+    """Tests for MinutePackageResponse schema (F084)."""
+
+    def test_valid_minute_package_response(self):
+        """Test creating minute package response with valid data."""
+        response = MinutePackageResponse(
+            package_id=1,
+            name="starter",
+            display_name="30 Minutes",
+            description="Try it out",
+            minutes=30,
+            price_cents=1500,
+            price_display="$15.00",
+            currency="usd",
+            savings_percent=None,
+            is_popular=False,
+            expires_months=12,
+            sort_order=1,
+        )
+
+        assert response.package_id == 1
+        assert response.name == "starter"
+        assert response.display_name == "30 Minutes"
+        assert response.minutes == 30
+        assert response.price_cents == 1500
+        assert response.price_display == "$15.00"
+
+    def test_minute_package_with_savings(self):
+        """Test minute package with savings percent."""
+        response = MinutePackageResponse(
+            package_id=2,
+            name="standard",
+            display_name="100 Minutes",
+            description="Most popular",
+            minutes=100,
+            price_cents=4000,
+            price_display="$40.00",
+            currency="usd",
+            savings_percent=20,
+            is_popular=True,
+            expires_months=12,
+            sort_order=2,
+        )
+
+        assert response.savings_percent == 20
+        assert response.is_popular is True
+
+    def test_minute_package_nullable_description(self):
+        """Test minute package with null description."""
+        response = MinutePackageResponse(
+            package_id=1,
+            name="starter",
+            display_name="30 Minutes",
+            description=None,
+            minutes=30,
+            price_cents=1500,
+            price_display="$15.00",
+            currency="usd",
+            savings_percent=None,
+            is_popular=False,
+            expires_months=12,
+            sort_order=1,
+        )
+
+        assert response.description is None
+
+    def test_minute_package_from_attributes(self):
+        """Test creating response from ORM model attributes."""
+        class MockPackage:
+            package_id = 1
+            name = "starter"
+            display_name = "30 Minutes"
+            description = None
+            minutes = 30
+            price_cents = 1500
+            price_display = "$15.00"
+            currency = "usd"
+            savings_percent = None
+            is_popular = False
+            expires_months = 12
+            sort_order = 1
+
+        response = MinutePackageResponse.model_validate(MockPackage())
+        assert response.package_id == 1
+        assert response.name == "starter"
+
+    def test_minute_package_bulk(self):
+        """Test bulk package with high savings."""
+        response = MinutePackageResponse(
+            package_id=3,
+            name="bulk",
+            display_name="250 Minutes",
+            description="Best value",
+            minutes=250,
+            price_cents=8750,
+            price_display="$87.50",
+            currency="usd",
+            savings_percent=30,
+            is_popular=False,
+            expires_months=12,
+            sort_order=3,
+        )
+
+        assert response.minutes == 250
+        assert response.savings_percent == 30
+
+
+class TestMinutePackageListResponse:
+    """Tests for MinutePackageListResponse schema (F084)."""
+
+    def test_minute_package_list_response(self):
+        """Test creating package list response."""
+        package = MinutePackageResponse(
+            package_id=1,
+            name="starter",
+            display_name="30 Minutes",
+            description=None,
+            minutes=30,
+            price_cents=1500,
+            price_display="$15.00",
+            currency="usd",
+            savings_percent=None,
+            is_popular=False,
+            expires_months=12,
+            sort_order=1,
+        )
+
+        response = MinutePackageListResponse(packages=[package])
+        assert len(response.packages) == 1
+        assert response.packages[0].name == "starter"
+
+    def test_empty_package_list(self):
+        """Test empty package list."""
+        response = MinutePackageListResponse(packages=[])
+        assert len(response.packages) == 0
+
+    def test_multiple_packages(self):
+        """Test list with multiple packages."""
+        packages = [
+            MinutePackageResponse(
+                package_id=i,
+                name=f"pkg_{i}",
+                display_name=f"Package {i}",
+                description=None,
+                minutes=i * 10,
+                price_cents=i * 500,
+                price_display=f"${i * 5}.00",
+                currency="usd",
+                savings_percent=None,
+                is_popular=False,
+                expires_months=12,
+                sort_order=i,
+            )
+            for i in range(1, 4)
+        ]
+
+        response = MinutePackageListResponse(packages=packages)
+        assert len(response.packages) == 3
+
+
+class TestPackageCheckoutRequest:
+    """Tests for PackageCheckoutRequest schema (F084)."""
+
+    def test_valid_checkout_request(self):
+        """Test valid checkout request."""
+        request = PackageCheckoutRequest(
+            success_url="https://example.com/success",
+            cancel_url="https://example.com/cancel",
+        )
+
+        assert request.success_url == "https://example.com/success"
+        assert request.cancel_url == "https://example.com/cancel"
+
+    def test_checkout_request_with_query_params(self):
+        """Test checkout request URLs with query parameters."""
+        request = PackageCheckoutRequest(
+            success_url="https://example.com/success?session_id={CHECKOUT_SESSION_ID}",
+            cancel_url="https://example.com/cancel?reason=user_cancelled",
+        )
+
+        assert "session_id" in request.success_url
+        assert "reason" in request.cancel_url
+
+    def test_checkout_request_missing_success_url(self):
+        """Test checkout request requires success_url."""
+        with pytest.raises(ValidationError) as exc_info:
+            PackageCheckoutRequest(
+                cancel_url="https://example.com/cancel",
+            )
+
+        errors = exc_info.value.errors()
+        assert any("success_url" in str(err["loc"]) for err in errors)
+
+    def test_checkout_request_missing_cancel_url(self):
+        """Test checkout request requires cancel_url."""
+        with pytest.raises(ValidationError) as exc_info:
+            PackageCheckoutRequest(
+                success_url="https://example.com/success",
+            )
+
+        errors = exc_info.value.errors()
+        assert any("cancel_url" in str(err["loc"]) for err in errors)
+
+
+class TestPackageCheckoutResponse:
+    """Tests for PackageCheckoutResponse schema (F084)."""
+
+    def test_valid_checkout_response(self):
+        """Test valid checkout response."""
+        response = PackageCheckoutResponse(
+            checkout_url="https://checkout.stripe.com/c/pay/cs_test_123",
+            session_id="cs_test_123abc456",
+        )
+
+        assert response.checkout_url.startswith("https://")
+        assert response.session_id.startswith("cs_")
+
+    def test_checkout_response_session_id(self):
+        """Test checkout response session ID format."""
+        response = PackageCheckoutResponse(
+            checkout_url="https://checkout.stripe.com/session/xyz",
+            session_id="cs_live_abc123def456",
+        )
+
+        assert response.session_id == "cs_live_abc123def456"
+
+    def test_checkout_response_missing_url(self):
+        """Test checkout response requires checkout_url."""
+        with pytest.raises(ValidationError) as exc_info:
+            PackageCheckoutResponse(
+                session_id="cs_test_123",
+            )
+
+        errors = exc_info.value.errors()
+        assert any("checkout_url" in str(err["loc"]) for err in errors)
+
+    def test_checkout_response_missing_session_id(self):
+        """Test checkout response requires session_id."""
+        with pytest.raises(ValidationError) as exc_info:
+            PackageCheckoutResponse(
+                checkout_url="https://checkout.stripe.com/c/pay/cs_test_123",
+            )
+
+        errors = exc_info.value.errors()
+        assert any("session_id" in str(err["loc"]) for err in errors)
