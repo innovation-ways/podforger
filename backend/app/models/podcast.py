@@ -72,6 +72,15 @@ class Podcast(Base):
     episode_frequency = Column(String(20), nullable=False, server_default='manual')
     publication_schedule = Column(JSONB, nullable=True)
 
+    # TTS Configuration (F085: Multiple TTS Provider Support)
+    tts_provider = Column(
+        String(50),
+        nullable=False,
+        default="vibevoice",
+        server_default="vibevoice",
+        comment="F085: TTS provider for this podcast"
+    )
+
     # Caster Configuration
     eligible_host_casters = Column(ARRAY(Integer), nullable=True)
     eligible_guest_casters = Column(ARRAY(Integer), nullable=True)

@@ -51,7 +51,7 @@
 | segment_mix             | JSONB                    | YES      | NULL              | Episode segment configuration (DD-F004)     |
 | episode_frequency       | VARCHAR(20)              | NO       | 'manual'          | Frequency: daily/weekly/weekly_custom/monthly/manual |
 | publication_schedule    | JSONB                    | YES      | NULL              | Publication schedule config (DD-F004)       |
-| tts_provider            | VARCHAR(50)              | NO       | 'vibevoice'       | **[DD-F007 Phase 3]** TTS provider name     |
+| tts_provider            | VARCHAR(50)              | NO       | 'vibevoice'       | **[DD-F007 Phase 3, F085]** TTS provider name |
 | tts_model_version       | VARCHAR(50)              | YES      | NULL              | **[DD-F007 Phase 3]** TTS model version (e.g., "7b") |
 | tts_provider_config     | JSONB                    | YES      | NULL              | **[DD-F007 Phase 3]** Provider-specific config |
 | topic_focus             | TEXT                     | YES      | NULL              | Topic focus description (free text)         |
@@ -75,7 +75,7 @@
 
 **Constraints**:
 - CHECK: `ck_podcasts_episode_frequency` - episode_frequency IN ('daily', 'weekly', 'weekly_custom', 'monthly', 'manual')
-- CHECK: `check_tts_provider` - tts_provider IN ('vibevoice', 'elevenlabs', 'openai', 'azure', 'custom') **[DD-F007 Phase 3]**
+- CHECK: `ck_podcasts_tts_provider` - tts_provider IN ('vibevoice', 'chatterbox', 'elevenlabs', 'openai', 'azure', 'custom') **[DD-F007 Phase 3, F085]**
 
 **Foreign Keys**:
 - user_id → users(user_id) ON DELETE CASCADE
@@ -479,6 +479,7 @@ None - used via LEFT JOIN in queries
 | voice_files                  | JSONB                    | NO       | -                 | Array of voice file configurations             |
 | num_speakers                 | INTEGER                  | NO       | 1                 | Number of speakers (1-4)                       |
 | language_code                | VARCHAR(10)              | NO       | 'en'              | Language code (ISO 639-1)                      |
+| tts_provider                 | VARCHAR(50)              | NO       | 'vibevoice'       | **[F085]** TTS provider to process this job (denormalized from podcast) |
 | audio_file_path              | TEXT                     | YES      | NULL              | Path to generated audio file (NULL until completed) |
 | audio_duration_seconds       | FLOAT                    | YES      | NULL              | Duration of audio in seconds                   |
 | audio_file_size_bytes        | BIGINT                   | YES      | NULL              | File size in bytes                             |
@@ -503,6 +504,7 @@ None - used via LEFT JOIN in queries
 - INDEX: `idx_tts_jobs_segment_id` on (segment_id) - Lookup jobs by segment
 - INDEX: `idx_tts_jobs_submitted_at` on (submitted_at) - Time-based queries
 - INDEX: `idx_tts_jobs_priority_queue` on (status, priority, submitted_at) WHERE status='pending' **[DD-F007 Phase 2]** - Priority-based job polling
+- INDEX: `idx_tts_jobs_provider_status_submitted` on (tts_provider, status, submitted_at) WHERE status='pending' **[F085]** - Provider-based job polling
 
 **Constraints**:
 - CHECK: `tts_jobs_status_check` - status IN ('pending', 'processing', 'completed', 'failed')
@@ -511,6 +513,7 @@ None - used via LEFT JOIN in queries
 - CHECK: `tts_jobs_max_retries_check` - max_retries >= 0
 - CHECK: `check_progress_percent` - progress_percent >= 0 AND progress_percent <= 100 **[DD-F007 Phase 2]**
 - CHECK: `check_priority` - priority >= 1 AND priority <= 10 **[DD-F007 Phase 2]**
+- CHECK: `ck_tts_jobs_provider` - tts_provider IN ('vibevoice', 'chatterbox', 'elevenlabs', 'openai', 'azure', 'custom') **[F085]**
 
 **Foreign Keys**:
 - segment_id → episode_segments(segment_id) ON DELETE CASCADE

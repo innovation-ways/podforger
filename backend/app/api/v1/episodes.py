@@ -369,6 +369,72 @@ async def get_recent_episodes(
     return RecentEpisodesResponse(**result)
 
 
+# View tracking static routes - MUST be before /{episode_id} routes
+# NOTE: FastAPI matches routes in declaration order, NOT by specificity
+
+@router.get(
+    "/continue-watching",
+    summary="Get episodes to continue watching",
+    description="Get in-progress episodes for resume functionality",
+)
+async def get_continue_watching(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    limit: int = Query(10, ge=1, le=50),
+):
+    """
+    Get episodes the user has started but not completed.
+
+    Returns episodes with playback progress for resume functionality.
+    """
+    from app.services.episode_view_service import EpisodeViewService
+
+    logger.info("get_continue_watching_request", user_id=current_user.user_id, limit=limit)
+
+    service = EpisodeViewService(db)
+    items = await service.get_continue_watching(
+        user_id=current_user.user_id,
+        limit=limit,
+    )
+
+    return {"items": items}
+
+
+@router.get(
+    "/history",
+    summary="Get episode view history",
+    description="Get user's episode view history with pagination",
+)
+async def get_view_history(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    page: int = Query(1, ge=1),
+    per_page: int = Query(20, ge=1, le=100, alias="perPage"),
+):
+    """
+    Get user's episode view history.
+
+    Returns paginated list of viewed episodes with playback details.
+    """
+    from app.services.episode_view_service import EpisodeViewService
+
+    logger.info(
+        "get_view_history_request",
+        user_id=current_user.user_id,
+        page=page,
+        per_page=per_page,
+    )
+
+    service = EpisodeViewService(db)
+    result = await service.get_view_history(
+        user_id=current_user.user_id,
+        page=page,
+        per_page=per_page,
+    )
+
+    return result
+
+
 # Episode Detail Redesign: Adjacent Episodes Navigation
 # NOTE: This endpoint MUST be defined BEFORE the /{episode_id} route
 # to prevent FastAPI from interpreting "/adjacent" path as an episode_id parameter
@@ -1739,69 +1805,3 @@ async def mark_episode_completed(
         )
 
     return {"success": True}
-
-
-# NOTE: These endpoints MUST be defined BEFORE /{episode_id} routes
-# They are placed at the end but FastAPI will match them correctly due to specificity
-
-@router.get(
-    "/continue-watching",
-    summary="Get episodes to continue watching",
-    description="Get in-progress episodes for resume functionality",
-)
-async def get_continue_watching(
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-    limit: int = Query(10, ge=1, le=50),
-):
-    """
-    Get episodes the user has started but not completed.
-
-    Returns episodes with playback progress for resume functionality.
-    """
-    from app.services.episode_view_service import EpisodeViewService
-
-    logger.info("get_continue_watching_request", user_id=current_user.user_id, limit=limit)
-
-    service = EpisodeViewService(db)
-    items = await service.get_continue_watching(
-        user_id=current_user.user_id,
-        limit=limit,
-    )
-
-    return {"items": items}
-
-
-@router.get(
-    "/history",
-    summary="Get episode view history",
-    description="Get user's episode view history with pagination",
-)
-async def get_view_history(
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-    page: int = Query(1, ge=1),
-    per_page: int = Query(20, ge=1, le=100, alias="perPage"),
-):
-    """
-    Get user's episode view history.
-
-    Returns paginated list of viewed episodes with playback details.
-    """
-    from app.services.episode_view_service import EpisodeViewService
-
-    logger.info(
-        "get_view_history_request",
-        user_id=current_user.user_id,
-        page=page,
-        per_page=per_page,
-    )
-
-    service = EpisodeViewService(db)
-    result = await service.get_view_history(
-        user_id=current_user.user_id,
-        page=page,
-        per_page=per_page,
-    )
-
-    return result

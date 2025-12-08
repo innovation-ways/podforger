@@ -761,11 +761,11 @@ class TestGetUserDashboard:
         episodes_result = Mock()  # scalar_one is NOT async
         episodes_result.scalar_one.return_value = 20
 
-        # Mock recent episodes
+        # Mock recent episodes (5 values: ep_id, ep_title, created_date, pod_id, pod_title)
         recent_result = Mock()  # all() is NOT async
         recent_result.all.return_value = [
-            (1, "Episode 1", date(2025, 11, 15), "Podcast A"),
-            (2, "Episode 2", date(2025, 11, 14), "Podcast B"),
+            (1, "Episode 1", date(2025, 11, 15), 100, "Podcast A"),
+            (2, "Episode 2", date(2025, 11, 14), 101, "Podcast B"),
         ]
 
         mock_db_session.execute.side_effect = [

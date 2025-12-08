@@ -171,15 +171,17 @@ class TestGetSessionCookie:
     """Tests for extracting session cookie from request."""
 
     def test_extracts_cookie_from_request(self):
-        """Test extracting podforger-session cookie from request."""
+        """Test extracting NextAuth.js session cookie from request."""
         from app.core.nextauth import get_session_cookie
 
         mock_request = MagicMock()
+        # Simulate production cookie being present
         mock_request.cookies.get.return_value = "test-session-token"
 
         result = get_session_cookie(mock_request)
 
-        mock_request.cookies.get.assert_called_once_with("podforger-session")
+        # The function tries __Secure-next-auth.session-token first
+        mock_request.cookies.get.assert_called_with("__Secure-next-auth.session-token")
         assert result == "test-session-token"
 
     def test_returns_none_when_cookie_missing(self):

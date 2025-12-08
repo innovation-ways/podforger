@@ -10,8 +10,10 @@
  * - / (landing page)
  * - /login, /register
  * - /auth/* (NextAuth routes)
- * - /library/* (public podcast library)
  * - /api/auth/* (NextAuth API routes)
+ *
+ * Protected routes (auth required):
+ * - /dashboard/* (including /dashboard/library)
  */
 
 import { getToken } from 'next-auth/jwt';
@@ -46,11 +48,12 @@ function isPublicPath(pathname: string): boolean {
     '/api/auth', // Also match /api/auth without trailing slash
     '/api/test-auth', // Test auth endpoint (temporary debug)
     '/api/podcasts/', // Podcast cover image proxy - handles own auth
-    '/library', // Public podcast library
     '/_next/', // Next.js internals
     '/favicon', // Favicon
     '/images/', // Public images
     '/api/public/', // Public API endpoints
+    '/api/v1/public/', // Public API v1 endpoints (no auth required)
+    // NOTE: /library removed - now requires authentication at /dashboard/library
   ];
 
   return publicPrefixes.some((prefix) => pathname.startsWith(prefix));

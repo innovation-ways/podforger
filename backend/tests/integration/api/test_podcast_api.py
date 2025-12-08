@@ -367,9 +367,9 @@ class TestPodcastCollaboration:
         assert add_response.status_code == 201
 
         # Verify editor can access podcast
-        from app.auth.backend import get_jwt_strategy
-        jwt_strategy = get_jwt_strategy()
-        editor_token = await jwt_strategy.write_token(editor_user)
+        from app.auth.jwt_manager import JWTManager
+        jwt_manager = JWTManager()
+        editor_token = jwt_manager.create_access_token(user_id=editor_user.user_id)
 
         access_response = await client.get(
             f"/api/v1/podcasts/{podcast_id}",
@@ -427,9 +427,9 @@ class TestPodcastCollaboration:
         assert remove_response.status_code == 204
 
         # Verify editor no longer has access
-        from app.auth.backend import get_jwt_strategy
-        jwt_strategy = get_jwt_strategy()
-        editor_token = await jwt_strategy.write_token(editor_user)
+        from app.auth.jwt_manager import JWTManager
+        jwt_manager = JWTManager()
+        editor_token = jwt_manager.create_access_token(user_id=editor_user.user_id)
 
         access_response = await client.get(
             f"/api/v1/podcasts/{podcast_id}",

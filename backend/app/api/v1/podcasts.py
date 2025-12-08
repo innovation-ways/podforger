@@ -457,6 +457,38 @@ async def delete_podcast(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
 
 
+# F083: Public Library Subscriptions - Owner Stats Endpoints
+# NOTE: Must be declared BEFORE /{podcast_id}/stats to avoid route conflict
+
+@router.get(
+    "/my-public/stats",
+    summary="Get stats for all my public podcasts",
+    description="Get aggregate statistics for all public podcasts owned by user (Pro tier)",
+)
+async def get_my_public_podcasts_stats(
+    session: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Get statistics for all public podcasts owned by user.
+
+    Pro tier feature that shows aggregate stats across all
+    user's public podcasts including subscriber counts and play counts.
+    """
+    from app.services.podcast_stats_service import PodcastStatsService
+
+    logger.info("get_my_public_podcasts_stats_request", user_id=current_user.user_id)
+
+    stats_service = PodcastStatsService(session)
+    result = await stats_service.get_my_public_podcasts_stats(user_id=current_user.user_id)
+
+    return {
+        "items": result["items"],
+        "totalSubscribers": result["total_subscribers"],
+        "totalPlays": result["total_plays"],
+    }
+
+
 @router.get(
     "/{podcast_id}/stats",
     response_model=PodcastStats,
@@ -787,37 +819,6 @@ async def get_podcast_count(
     result = await service.get_podcast_count(user.user_id)
 
     return PodcastCountResponse(**result)
-
-
-# F083: Public Library Subscriptions - Owner Stats Endpoints
-
-@router.get(
-    "/my-public/stats",
-    summary="Get stats for all my public podcasts",
-    description="Get aggregate statistics for all public podcasts owned by user (Pro tier)",
-)
-async def get_my_public_podcasts_stats(
-    session: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    """
-    Get statistics for all public podcasts owned by user.
-
-    Pro tier feature that shows aggregate stats across all
-    user's public podcasts including subscriber counts and play counts.
-    """
-    from app.services.podcast_stats_service import PodcastStatsService
-
-    logger.info("get_my_public_podcasts_stats_request", user_id=current_user.user_id)
-
-    stats_service = PodcastStatsService(session)
-    result = await stats_service.get_my_public_podcasts_stats(user_id=current_user.user_id)
-
-    return {
-        "items": result["items"],
-        "totalSubscribers": result["total_subscribers"],
-        "totalPlays": result["total_plays"],
-    }
 
 
 @router.get(

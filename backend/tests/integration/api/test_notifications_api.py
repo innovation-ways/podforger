@@ -68,7 +68,7 @@ class TestNotificationsList:
         # Create read notification
         notification = UserNotification(
             user_id=regular_user.user_id,
-            notification_type="info",
+            notification_type="episode_completed",
             title="Read notification",
             message="Already read",
             is_read=True
@@ -120,7 +120,7 @@ class TestNotificationCount:
         # Create unread notification
         notification = UserNotification(
             user_id=regular_user.user_id,
-            notification_type="info",
+            notification_type="episode_completed",
             title="Test",
             message="Test message",
             is_read=False
@@ -207,7 +207,7 @@ class TestMarkAsRead:
         # Create unread notification
         notification = UserNotification(
             user_id=regular_user.user_id,
-            notification_type="info",
+            notification_type="episode_completed",
             title="Test",
             message="Test message",
             is_read=False
@@ -246,7 +246,7 @@ class TestMarkAsRead:
         for i in range(3):
             notification = UserNotification(
                 user_id=regular_user.user_id,
-                notification_type="info",
+                notification_type="episode_completed",
                 title=f"Test {i}",
                 message="Test message",
                 is_read=False
@@ -276,7 +276,7 @@ class TestDeleteNotification:
         # Create notification
         notification = UserNotification(
             user_id=regular_user.user_id,
-            notification_type="info",
+            notification_type="episode_completed",
             title="Test",
             message="Test message",
             is_read=False
@@ -315,7 +315,7 @@ class TestDeleteNotification:
         # Create notification for admin user
         notification = UserNotification(
             user_id=admin_user.user_id,
-            notification_type="info",
+            notification_type="episode_completed",
             title="Admin notification",
             message="Admin only",
             is_read=False

@@ -62,6 +62,15 @@ class TTSJob(Base):
     num_speakers = Column(Integer, nullable=False, default=1)
     language_code = Column(String(10), nullable=False, default="en")
 
+    # F085: TTS Provider for multi-provider routing
+    tts_provider = Column(
+        String(50),
+        nullable=False,
+        default="vibevoice",
+        server_default="vibevoice",
+        comment="F085: TTS provider to process this job (denormalized from podcast)"
+    )
+
     # Output (set when status='completed')
     audio_file_path = Column(Text, nullable=True)  # S3 URI or local path
     audio_duration_seconds = Column(Float, nullable=True)

@@ -765,23 +765,32 @@ class TestHandleCheckoutSessionCompleted:
 
         with patch("app.services.minute_package_service.MinutePackageService") as MockPkgSvc:
             mock_pkg_service = AsyncMock()
+
+            # Mock get_package_by_id to return a package
+            mock_package = MagicMock()
+            mock_package.package_id = 5
+            mock_package.minutes = 30
+            mock_pkg_service.get_package_by_id = AsyncMock(return_value=mock_package)
+
+            # Mock process_purchase to return (usage_record, invoice) tuple
+            mock_usage_record = MagicMock(usage_record_id=1, minutes=30)
+            mock_invoice = MagicMock(invoice_id=10)
             mock_pkg_service.process_purchase = AsyncMock(
-                return_value=MagicMock(
-                    usage_record_id=1,
-                    invoice_id=10,
-                    minutes=30,
-                )
+                return_value=(mock_usage_record, mock_invoice)
             )
             MockPkgSvc.return_value = mock_pkg_service
 
             await service.handle_checkout_session_completed(mock_db, event)
 
+            # Verify get_package_by_id was called first
+            mock_pkg_service.get_package_by_id.assert_called_once_with(mock_db, 5)
+
+            # Verify process_purchase was called with correct args
             mock_pkg_service.process_purchase.assert_called_once_with(
+                db=mock_db,
                 user_id=42,
-                package_id=5,
+                package=mock_package,
                 stripe_session_id="cs_test_123",
-                amount_paid_cents=1500,
-                currency="usd",
             )
             mock_db.commit.assert_called_once()
 

@@ -42,6 +42,8 @@ class TestGetCurrentUser:
         }
         token = jwt.encode(payload, secret, algorithm="HS256")
         mock_request.cookies.get.return_value = token
+        # Ensure no Authorization header (Bearer token path not triggered)
+        mock_request.headers.get.return_value = None
 
         # Create mock db session
         mock_db = AsyncMock()
@@ -63,6 +65,8 @@ class TestGetCurrentUser:
         """Test that missing session cookie raises HTTPException with 401."""
         mock_request = MagicMock()
         mock_request.cookies.get.return_value = None
+        # Ensure no Authorization header
+        mock_request.headers.get.return_value = None
 
         mock_db = AsyncMock()
 
@@ -78,6 +82,8 @@ class TestGetCurrentUser:
         """Test that invalid token in cookie raises HTTPException with 401."""
         mock_request = MagicMock()
         mock_request.cookies.get.return_value = "invalid-token"
+        # Ensure no Authorization header
+        mock_request.headers.get.return_value = None
 
         mock_db = AsyncMock()
 
@@ -104,6 +110,8 @@ class TestGetCurrentUser:
         }
         token = jwt.encode(payload, secret, algorithm="HS256")
         mock_request.cookies.get.return_value = token
+        # Ensure no Authorization header
+        mock_request.headers.get.return_value = None
 
         mock_db = AsyncMock()
 
@@ -131,6 +139,8 @@ class TestGetCurrentUser:
         }
         token = jwt.encode(payload, secret, algorithm="HS256")
         mock_request.cookies.get.return_value = token
+        # Ensure no Authorization header
+        mock_request.headers.get.return_value = None
 
         mock_db = AsyncMock()
         mock_result = MagicMock()
@@ -169,6 +179,8 @@ class TestGetCurrentUser:
         }
         token = jwt.encode(payload, secret, algorithm="HS256")
         mock_request.cookies.get.return_value = token
+        # Ensure no Authorization header
+        mock_request.headers.get.return_value = None
 
         mock_db = AsyncMock()
         mock_result = MagicMock()
@@ -208,6 +220,8 @@ class TestGetOptionalCurrentUser:
         }
         token = jwt.encode(payload, secret, algorithm="HS256")
         mock_request.cookies.get.return_value = token
+        # Ensure no Authorization header
+        mock_request.headers.get.return_value = None
 
         mock_db = AsyncMock()
         mock_result = MagicMock()
@@ -228,6 +242,8 @@ class TestGetOptionalCurrentUser:
         """Test returns None when no session cookie present."""
         mock_request = MagicMock()
         mock_request.cookies.get.return_value = None
+        # Ensure no Authorization header
+        mock_request.headers.get.return_value = None
 
         mock_db = AsyncMock()
 
@@ -241,6 +257,8 @@ class TestGetOptionalCurrentUser:
         """Test returns None when token is invalid (instead of raising)."""
         mock_request = MagicMock()
         mock_request.cookies.get.return_value = "invalid-token"
+        # Ensure no Authorization header
+        mock_request.headers.get.return_value = None
 
         mock_db = AsyncMock()
 

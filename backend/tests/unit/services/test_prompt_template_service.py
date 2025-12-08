@@ -247,7 +247,7 @@ class TestPromptTemplateService:
     async def test_load_template_returns_template(
         self, service, mock_session, mock_template
     ):
-        """Test _load_template returns template from database."""
+        """Test _load_template returns CachedTemplate from database."""
         # Arrange
         mock_result = MagicMock()
         mock_result.scalar_one_or_none.return_value = mock_template
@@ -256,6 +256,9 @@ class TestPromptTemplateService:
         # Act
         template = await service._load_template("article_classification")
 
-        # Assert
-        assert template == mock_template
+        # Assert - service converts PromptTemplate to CachedTemplate
+        assert template.template_id == mock_template.template_id
         assert template.template_name == "article_classification"
+        assert template.system_prompt == mock_template.system_prompt
+        assert template.user_prompt_template == mock_template.user_prompt_template
+        assert template.version == mock_template.version

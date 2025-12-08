@@ -63,10 +63,15 @@ async def test_get_monthly_usage_free_user_no_consumption(mock_db_session, mock_
 @pytest.mark.asyncio
 async def test_get_monthly_usage_with_consumption(mock_db_session, mock_tier_service):
     """Calculate monthly usage from consumption records."""
-    # Arrange: Mock query returning 30 minutes consumed
-    mock_result = MagicMock()
-    mock_result.scalar_one.return_value = 30
-    mock_db_session.execute.return_value = mock_result
+    # Arrange: Mock queries - consumption_records returns 30, legacy returns 0
+    mock_consumption_result = MagicMock()
+    mock_consumption_result.scalar_one.return_value = 30
+
+    mock_legacy_result = MagicMock()
+    mock_legacy_result.scalar_one.return_value = 0
+
+    # Free user: 2 queries (consumption + legacy)
+    mock_db_session.execute.side_effect = [mock_consumption_result, mock_legacy_result]
 
     # Act
     usage_service = UsageService(mock_db_session, mock_tier_service)
@@ -90,20 +95,24 @@ async def test_get_monthly_usage_pro_user_billing_period(mock_db_session, mock_t
     mock_sub_result = MagicMock()
     mock_sub_result.scalar_one_or_none.return_value = mock_subscription
 
-    # Mock usage query
-    mock_usage_result = MagicMock()
-    mock_usage_result.scalar_one.return_value = 120
+    # Mock consumption_records query (100 minutes)
+    mock_consumption_result = MagicMock()
+    mock_consumption_result.scalar_one.return_value = 100
 
-    # Setup execute to return different results for different queries
-    mock_db_session.execute.side_effect = [mock_sub_result, mock_usage_result]
+    # Mock legacy query (20 minutes)
+    mock_legacy_result = MagicMock()
+    mock_legacy_result.scalar_one.return_value = 20
+
+    # Pro user: subscription query, then consumption query, then legacy query
+    mock_db_session.execute.side_effect = [mock_sub_result, mock_consumption_result, mock_legacy_result]
 
     # Act
     usage_service = UsageService(mock_db_session, mock_tier_service)
     monthly_used = await usage_service.get_monthly_usage(user_id=1)
 
     # Assert
-    assert monthly_used == 120
-    assert mock_db_session.execute.call_count == 2
+    assert monthly_used == 120  # 100 + 20
+    assert mock_db_session.execute.call_count == 3
 
 
 @pytest.mark.asyncio
@@ -125,10 +134,14 @@ async def test_get_alacarte_balance_no_purchases(mock_db_session, mock_tier_serv
 @pytest.mark.asyncio
 async def test_get_alacarte_balance_with_purchase(mock_db_session, mock_tier_service):
     """User with active a la carte purchase should have positive balance."""
-    # Arrange: Mock query returning 60 minutes
-    mock_result = MagicMock()
-    mock_result.scalar_one.return_value = 60
-    mock_db_session.execute.return_value = mock_result
+    # Arrange: Mock credits query (60) and consumed query (0)
+    mock_credits_result = MagicMock()
+    mock_credits_result.scalar_one.return_value = 60
+
+    mock_consumed_result = MagicMock()
+    mock_consumed_result.scalar_one.return_value = 0
+
+    mock_db_session.execute.side_effect = [mock_credits_result, mock_consumed_result]
 
     # Act
     usage_service = UsageService(mock_db_session, mock_tier_service)
@@ -141,10 +154,14 @@ async def test_get_alacarte_balance_with_purchase(mock_db_session, mock_tier_ser
 @pytest.mark.asyncio
 async def test_get_alacarte_balance_includes_manual_grants(mock_db_session, mock_tier_service):
     """Balance should include both purchases and manual grants."""
-    # Arrange: Mock query returning 90 minutes (60 purchase + 30 manual_grant)
-    mock_result = MagicMock()
-    mock_result.scalar_one.return_value = 90
-    mock_db_session.execute.return_value = mock_result
+    # Arrange: Mock credits query (90 = 60 purchase + 30 manual_grant) and consumed (0)
+    mock_credits_result = MagicMock()
+    mock_credits_result.scalar_one.return_value = 90
+
+    mock_consumed_result = MagicMock()
+    mock_consumed_result.scalar_one.return_value = 0
+
+    mock_db_session.execute.side_effect = [mock_credits_result, mock_consumed_result]
 
     # Act
     usage_service = UsageService(mock_db_session, mock_tier_service)
@@ -157,10 +174,14 @@ async def test_get_alacarte_balance_includes_manual_grants(mock_db_session, mock
 @pytest.mark.asyncio
 async def test_get_alacarte_balance_excludes_expired(mock_db_session, mock_tier_service):
     """Expired a la carte minutes should NOT be included."""
-    # Arrange: Mock query returning only 60 (expired 30 excluded)
-    mock_result = MagicMock()
-    mock_result.scalar_one.return_value = 60
-    mock_db_session.execute.return_value = mock_result
+    # Arrange: Mock credits query (60 - expired 30 already excluded) and consumed (0)
+    mock_credits_result = MagicMock()
+    mock_credits_result.scalar_one.return_value = 60
+
+    mock_consumed_result = MagicMock()
+    mock_consumed_result.scalar_one.return_value = 0
+
+    mock_db_session.execute.side_effect = [mock_credits_result, mock_consumed_result]
 
     # Act
     usage_service = UsageService(mock_db_session, mock_tier_service)
@@ -173,18 +194,15 @@ async def test_get_alacarte_balance_excludes_expired(mock_db_session, mock_tier_
 @pytest.mark.asyncio
 async def test_get_quota_balance_free_user(mock_db_session, mock_tier_service):
     """Get complete quota balance for Free user."""
-    # Arrange: Mock monthly usage (10 minutes) and a la carte (0)
+    # Arrange: Create service and mock internal methods
     usage_service = UsageService(mock_db_session, mock_tier_service)
 
-    # Mock usage query
-    mock_usage_result = MagicMock()
-    mock_usage_result.scalar_one.return_value = 10
-
-    # Mock a la carte query
-    mock_alacarte_result = MagicMock()
-    mock_alacarte_result.scalar_one.return_value = 0
-
-    mock_db_session.execute.side_effect = [mock_usage_result, mock_alacarte_result]
+    # Mock the internal methods directly to avoid complex db mocking
+    usage_service.get_monthly_usage = AsyncMock(return_value=10)
+    usage_service.get_alacarte_balance = AsyncMock(return_value=0)
+    usage_service._get_billing_period = AsyncMock(
+        return_value=(datetime(2025, 11, 1), datetime(2025, 12, 1))
+    )
 
     # Act
     balance = await usage_service.get_quota_balance(user_id=1)
@@ -203,14 +221,12 @@ async def test_get_quota_balance_with_alacarte(mock_db_session, mock_tier_servic
     # Arrange
     usage_service = UsageService(mock_db_session, mock_tier_service)
 
-    # Mock monthly usage (20 minutes) and a la carte (60)
-    mock_usage_result = MagicMock()
-    mock_usage_result.scalar_one.return_value = 20
-
-    mock_alacarte_result = MagicMock()
-    mock_alacarte_result.scalar_one.return_value = 60
-
-    mock_db_session.execute.side_effect = [mock_usage_result, mock_alacarte_result]
+    # Mock the internal methods
+    usage_service.get_monthly_usage = AsyncMock(return_value=20)
+    usage_service.get_alacarte_balance = AsyncMock(return_value=60)
+    usage_service._get_billing_period = AsyncMock(
+        return_value=(datetime(2025, 11, 1), datetime(2025, 12, 1))
+    )
 
     # Act
     balance = await usage_service.get_quota_balance(user_id=1)
@@ -234,34 +250,14 @@ async def test_get_quota_balance_pro_user_billing_period(mock_db_session, mock_t
     period_start = datetime(2025, 11, 15)
     period_end = datetime(2025, 12, 15)
 
-    # Mock subscription query
-    mock_subscription = MagicMock(spec=Subscription)
-    mock_subscription.current_period_start = period_start
-    mock_subscription.current_period_end = period_end
+    usage_service = UsageService(mock_db_session, mock_tier_service)
 
-    mock_sub_result = MagicMock()
-    mock_sub_result.scalar_one_or_none.return_value = mock_subscription
-
-    # Mock usage queries
-    mock_usage_result = MagicMock()
-    mock_usage_result.scalar_one.return_value = 120
-
-    mock_alacarte_result = MagicMock()
-    mock_alacarte_result.scalar_one.return_value = 0
-
-    # Second subscription query for billing period
-    mock_sub_result2 = MagicMock()
-    mock_sub_result2.scalar_one_or_none.return_value = mock_subscription
-
-    mock_db_session.execute.side_effect = [
-        mock_usage_result,      # get_monthly_usage
-        mock_sub_result,        # subscription query in get_monthly_usage
-        mock_alacarte_result,   # get_alacarte_balance
-        mock_sub_result2        # subscription query in get_quota_balance
-    ]
+    # Mock the internal methods
+    usage_service.get_monthly_usage = AsyncMock(return_value=120)
+    usage_service.get_alacarte_balance = AsyncMock(return_value=0)
+    usage_service._get_billing_period = AsyncMock(return_value=(period_start, period_end))
 
     # Act
-    usage_service = UsageService(mock_db_session, mock_tier_service)
     balance = await usage_service.get_quota_balance(user_id=1)
 
     # Assert
@@ -278,15 +274,20 @@ async def test_track_consumption_creates_record(mock_db_session, mock_tier_servi
     mock_existing_result.scalar_one_or_none.return_value = None
     mock_db_session.execute.return_value = mock_existing_result
 
-    # Act
     usage_service = UsageService(mock_db_session, mock_tier_service)
+
+    # Mock internal methods to avoid complex db mocking
+    usage_service._get_monthly_remaining = AsyncMock(return_value=30)
+    usage_service.get_alacarte_balance = AsyncMock(return_value=0)
+
+    # Act
     usage_record = await usage_service.track_consumption(
         user_id=1, episode_id=123, minutes=10, description="Test episode"
     )
 
     # Assert
     assert usage_record is not None
-    mock_db_session.add.assert_called_once()
+    assert mock_db_session.add.call_count >= 1  # Usage record + consumption record
     mock_db_session.commit.assert_called_once()
 
 
@@ -424,7 +425,13 @@ async def test_get_expiring_minutes_with_expiring_records(mock_db_session, mock_
     # Act - patch datetime.utcnow to return fixed time
     with patch('app.services.usage_service.datetime') as mock_datetime:
         mock_datetime.utcnow.return_value = now
+        # timedelta needs to work too
+        mock_datetime.side_effect = lambda *args, **kwargs: datetime(*args, **kwargs)
         usage_service = UsageService(mock_db_session, mock_tier_service)
+
+        # Mock _get_purchase_remaining to return full balance (no consumption)
+        usage_service._get_purchase_remaining = AsyncMock(return_value=60)
+
         result = await usage_service.get_expiring_minutes(user_id=1, days=30)
 
     # Assert

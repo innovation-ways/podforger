@@ -68,7 +68,9 @@ export function DiscoverTab() {
           <Input
             placeholder="Search public podcasts..."
             className="pl-10"
+            value=""
             disabled
+            readOnly
           />
         </div>
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -163,7 +165,7 @@ interface PodcastCardProps {
 function PodcastCard({ podcast }: PodcastCardProps) {
   return (
     <Card className="overflow-hidden hover:shadow-md transition-shadow">
-      <Link href={`/library/podcasts/${podcast.id}`}>
+      <Link href={`/dashboard/library/podcasts/${podcast.id}`}>
         <CardHeader className="pb-3">
           <div className="flex items-start gap-4">
             {/* Podcast cover */}

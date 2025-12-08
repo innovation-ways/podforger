@@ -164,7 +164,7 @@ class TestClassificationEndpoint:
         """Should launch classification for podcast."""
         response = await client_admin.post(
             "/api/v1/admin/launch-processes/classify",
-            json={"podcast_id": sample_podcast.podcast_id, "limit": 100}
+            json={"podcastId": sample_podcast.podcast_id, "limit": 100}
         )
 
         assert response.status_code == 202
@@ -177,7 +177,7 @@ class TestClassificationEndpoint:
         """Should return 404 for non-existent podcast."""
         response = await client_admin.post(
             "/api/v1/admin/launch-processes/classify",
-            json={"podcast_id": 999999, "limit": 100}
+            json={"podcastId": 999999, "limit": 100}
         )
 
         assert response.status_code == 404
@@ -193,7 +193,7 @@ class TestEpisodeGenerationEndpoint:
 
         response = await client_admin.post(
             "/api/v1/admin/launch-processes/generate-episode",
-            json={"podcast_id": sample_podcast.podcast_id, "date": today}
+            json={"podcastId": sample_podcast.podcast_id, "date": today}
         )
 
         assert response.status_code == 202
@@ -209,7 +209,7 @@ class TestEpisodeGenerationEndpoint:
 
         response = await client_admin.post(
             "/api/v1/admin/launch-processes/generate-episode",
-            json={"podcast_id": 999999, "date": today}
+            json={"podcastId": 999999, "date": today}
         )
 
         assert response.status_code == 404

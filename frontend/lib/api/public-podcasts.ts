@@ -11,7 +11,9 @@ import type {
   PublicPodcastForDiscover,
 } from '@/src/types/api/public-podcasts.generated';
 
-const API_BASE = '/api/v1';
+// Call backend directly for public endpoints (no auth required)
+// Hardcoded URL since env vars are inlined at build time and may be stale
+const API_BASE = 'http://localhost:8000/api/v1';
 
 /**
  * List public podcasts with optional filtering

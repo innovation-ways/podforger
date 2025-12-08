@@ -171,31 +171,31 @@ async def tier_configs(session: AsyncSession):
 
 @pytest_asyncio.fixture
 async def pro_user_token(pro_user: User) -> str:
-    """Generate JWT token for pro user using FastAPI-Users JWT strategy."""
-    from app.auth.backend import get_jwt_strategy
+    """Generate JWT token for pro user using JWTManager."""
+    from app.auth.jwt_manager import JWTManager
 
-    jwt_strategy = get_jwt_strategy()
-    token = await jwt_strategy.write_token(pro_user)
+    jwt_manager = JWTManager()
+    token = jwt_manager.create_access_token(user_id=pro_user.user_id)
     return token
 
 
 @pytest_asyncio.fixture
 async def free_user_token(free_user: User) -> str:
-    """Generate JWT token for free user using FastAPI-Users JWT strategy."""
-    from app.auth.backend import get_jwt_strategy
+    """Generate JWT token for free user using JWTManager."""
+    from app.auth.jwt_manager import JWTManager
 
-    jwt_strategy = get_jwt_strategy()
-    token = await jwt_strategy.write_token(free_user)
+    jwt_manager = JWTManager()
+    token = jwt_manager.create_access_token(user_id=free_user.user_id)
     return token
 
 
 @pytest_asyncio.fixture
 async def admin_user_token(admin_user: User) -> str:
-    """Generate JWT token for admin user using FastAPI-Users JWT strategy."""
-    from app.auth.backend import get_jwt_strategy
+    """Generate JWT token for admin user using JWTManager."""
+    from app.auth.jwt_manager import JWTManager
 
-    jwt_strategy = get_jwt_strategy()
-    token = await jwt_strategy.write_token(admin_user)
+    jwt_manager = JWTManager()
+    token = jwt_manager.create_access_token(user_id=admin_user.user_id)
     return token
 
 

@@ -21,7 +21,7 @@ class TestGoogleOAuthCallback:
     @pytest.mark.asyncio
     async def test_creates_new_user_on_first_login(self, client: AsyncClient):
         """Test Google OAuth creates new user on first login."""
-        response = await client.post("/api/v1/auth/oauth/google", json={
+        response = await client.post("/auth/oauth/google", json={
             "email": "newgoogleuser@gmail.com",
             "name": "New Google User",
             "picture": "https://lh3.googleusercontent.com/photo.jpg",
@@ -39,7 +39,7 @@ class TestGoogleOAuthCallback:
         self, client: AsyncClient, test_user
     ):
         """Test Google OAuth returns existing user when email matches."""
-        response = await client.post("/api/v1/auth/oauth/google", json={
+        response = await client.post("/auth/oauth/google", json={
             "email": test_user.email,
             "name": "Google Name",
             "sub": "google-user-id-new"
@@ -56,7 +56,7 @@ class TestGoogleOAuthCallback:
         self, client: AsyncClient, test_user, db_session
     ):
         """Test Google OAuth links Google ID to existing user."""
-        response = await client.post("/api/v1/auth/oauth/google", json={
+        response = await client.post("/auth/oauth/google", json={
             "email": test_user.email,
             "name": "Test User",
             "sub": "google-link-id-789"
@@ -73,7 +73,7 @@ class TestGoogleOAuthCallback:
         self, client: AsyncClient, google_user
     ):
         """Test Google OAuth returns user with matching google_id."""
-        response = await client.post("/api/v1/auth/oauth/google", json={
+        response = await client.post("/auth/oauth/google", json={
             "email": google_user.email,
             "name": google_user.full_name or "Google User",
             "sub": google_user.google_id
@@ -87,14 +87,14 @@ class TestGoogleOAuthCallback:
     async def test_validates_required_fields(self, client: AsyncClient):
         """Test Google OAuth validates required fields."""
         # Missing email
-        response = await client.post("/api/v1/auth/oauth/google", json={
+        response = await client.post("/auth/oauth/google", json={
             "name": "Test",
             "sub": "google-123"
         })
         assert response.status_code == 422
 
         # Missing sub
-        response = await client.post("/api/v1/auth/oauth/google", json={
+        response = await client.post("/auth/oauth/google", json={
             "email": "test@gmail.com",
             "name": "Test"
         })
@@ -112,7 +112,7 @@ class TestForgotPassword:
         with patch("app.services.brevo_email_service.BrevoEmailService.send_password_reset_email") as mock_send:
             mock_send.return_value = None
 
-            response = await client.post("/api/v1/auth/forgot-password", json={
+            response = await client.post("/auth/forgot-password", json={
                 "email": test_user.email
             })
 
@@ -123,7 +123,7 @@ class TestForgotPassword:
     @pytest.mark.asyncio
     async def test_returns_success_for_nonexistent_email(self, client: AsyncClient):
         """Test returns success even for non-existent email (prevent enumeration)."""
-        response = await client.post("/api/v1/auth/forgot-password", json={
+        response = await client.post("/auth/forgot-password", json={
             "email": "nonexistent-user-12345@example.com"
         })
 
@@ -138,7 +138,7 @@ class TestForgotPassword:
     ):
         """Test creates password reset token in database."""
         with patch("app.services.brevo_email_service.BrevoEmailService.send_password_reset_email"):
-            await client.post("/api/v1/auth/forgot-password", json={
+            await client.post("/auth/forgot-password", json={
                 "email": test_user.email
             })
 
@@ -160,7 +160,7 @@ class TestForgotPassword:
     @pytest.mark.asyncio
     async def test_validates_email_format(self, client: AsyncClient):
         """Test validates email format."""
-        response = await client.post("/api/v1/auth/forgot-password", json={
+        response = await client.post("/auth/forgot-password", json={
             "email": "not-an-email"
         })
 
@@ -175,7 +175,7 @@ class TestResetPassword:
         self, client: AsyncClient, reset_token
     ):
         """Test successfully resets password with valid token."""
-        response = await client.post("/api/v1/auth/reset-password", json={
+        response = await client.post("/auth/reset-password", json={
             "token": reset_token.token,
             "new_password": "NewSecurePassword123!"
         })
@@ -189,7 +189,7 @@ class TestResetPassword:
         self, client: AsyncClient, reset_token, db_session
     ):
         """Test marks token as used after password reset."""
-        await client.post("/api/v1/auth/reset-password", json={
+        await client.post("/auth/reset-password", json={
             "token": reset_token.token,
             "new_password": "NewPassword123!"
         })
@@ -202,7 +202,7 @@ class TestResetPassword:
         self, client: AsyncClient, expired_reset_token
     ):
         """Test rejects expired reset token."""
-        response = await client.post("/api/v1/auth/reset-password", json={
+        response = await client.post("/auth/reset-password", json={
             "token": expired_reset_token.token,
             "new_password": "NewPassword123!"
         })
@@ -215,7 +215,7 @@ class TestResetPassword:
         self, client: AsyncClient, used_reset_token
     ):
         """Test rejects already-used token."""
-        response = await client.post("/api/v1/auth/reset-password", json={
+        response = await client.post("/auth/reset-password", json={
             "token": used_reset_token.token,
             "new_password": "NewPassword123!"
         })
@@ -226,7 +226,7 @@ class TestResetPassword:
     @pytest.mark.asyncio
     async def test_rejects_invalid_token(self, client: AsyncClient):
         """Test rejects non-existent token."""
-        response = await client.post("/api/v1/auth/reset-password", json={
+        response = await client.post("/auth/reset-password", json={
             "token": "nonexistent-token-1234567890123456789012345678901234567890",
             "new_password": "NewPassword123!"
         })
@@ -238,7 +238,7 @@ class TestResetPassword:
         self, client: AsyncClient, reset_token
     ):
         """Test validates minimum password length."""
-        response = await client.post("/api/v1/auth/reset-password", json={
+        response = await client.post("/auth/reset-password", json={
             "token": reset_token.token,
             "new_password": "short"  # Too short
         })
@@ -267,7 +267,7 @@ class TestSessionValidation:
         # Set the session cookie
         client.cookies.set("podforger-session", token)
 
-        response = await client.get("/api/v1/auth/session")
+        response = await client.get("/auth/session")
 
         assert response.status_code == 200
         data = response.json()
@@ -280,7 +280,7 @@ class TestSessionValidation:
         # Clear any cookies
         client.cookies.clear()
 
-        response = await client.get("/api/v1/auth/session")
+        response = await client.get("/auth/session")
 
         assert response.status_code == 401
         assert "not authenticated" in response.json()["detail"].lower()
@@ -300,7 +300,7 @@ class TestSessionValidation:
 
         client.cookies.set("podforger-session", token)
 
-        response = await client.get("/api/v1/auth/session")
+        response = await client.get("/auth/session")
 
         assert response.status_code == 401
         assert "expired" in response.json()["detail"].lower()
@@ -326,7 +326,7 @@ class TestProtectedEndpointWithCookieAuth:
         client.cookies.set("podforger-session", token)
 
         # Call a protected endpoint
-        response = await client.get("/api/v1/auth/session")
+        response = await client.get("/auth/session")
 
         assert response.status_code == 200
 
@@ -337,6 +337,6 @@ class TestProtectedEndpointWithCookieAuth:
         """Test protected endpoint rejects invalid session cookie."""
         client.cookies.set("podforger-session", "invalid-token")
 
-        response = await client.get("/api/v1/auth/session")
+        response = await client.get("/auth/session")
 
         assert response.status_code == 401

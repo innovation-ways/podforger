@@ -139,13 +139,9 @@ async def register(
             detail="User with this email already exists"
         )
 
-    # Parse name into first_name/last_name
-    first_name = None
-    last_name = None
-    if hasattr(user_create, 'name') and user_create.name:
-        name_parts = user_create.name.split(" ", 1)
-        first_name = name_parts[0]
-        last_name = name_parts[1] if len(name_parts) > 1 else None
+    # Get first_name/last_name from input (supports both snake_case and camelCase via alias)
+    first_name = user_create.first_name
+    last_name = user_create.last_name
 
     # Generate verification token
     verification_token = str(uuid.uuid4())

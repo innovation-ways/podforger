@@ -513,12 +513,12 @@ async def viewer_user(session: AsyncSession):
 
 @pytest_asyncio.fixture
 async def viewer_token(viewer_user):
-    """Generate JWT token for viewer using FastAPI-Users JWT strategy."""
-    from app.auth.backend import get_jwt_strategy
+    """Generate JWT token for viewer using JWTManager."""
+    from app.auth.jwt_manager import JWTManager
 
-    # Use the same JWT strategy that the app uses
-    jwt_strategy = get_jwt_strategy()
-    token = await jwt_strategy.write_token(viewer_user)
+    # Use JWTManager to create access token
+    jwt_manager = JWTManager()
+    token = jwt_manager.create_access_token(user_id=viewer_user.user_id)
     return token
 
 

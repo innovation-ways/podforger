@@ -92,9 +92,8 @@ class TestListPublicEpisodes:
         ]
 
         # Mock database query results
-        mock_result = MagicMock()
-        mock_result.unique.return_value.scalars.return_value.all.return_value = episodes
-        mock_db.execute.return_value = mock_result
+        mock_episodes_result = MagicMock()
+        mock_episodes_result.unique.return_value.scalars.return_value.all.return_value = episodes
 
         # Mock total count query
         mock_count_result = MagicMock()
@@ -104,23 +103,12 @@ class TestListPublicEpisodes:
         mock_users_result = MagicMock()
         mock_users_result.scalars.return_value.all.return_value = [user]
 
-        # Track call order: 1=count, 2=episodes, 3=users
-        call_count = [0]
-
-        async def execute_side_effect(query):
-            call_count[0] += 1
-            query_str = str(query)
-            # Check for users query FIRST (it may also contain 'count' in the string)
-            if 'users' in query_str.lower() and 'episodes' not in query_str.lower():
-                return mock_users_result
-            # Count query
-            elif 'count' in query_str.lower():
-                return mock_count_result
-            # Episodes query
-            else:
-                return mock_result
-
-        mock_db.execute.side_effect = execute_side_effect
+        # Use explicit call order: 1=count, 2=episodes, 3=users
+        mock_db.execute.side_effect = [
+            mock_count_result,      # 1st call: count query
+            mock_episodes_result,   # 2nd call: episodes query
+            mock_users_result,      # 3rd call: users query
+        ]
 
         # Act
         response = await list_public_episodes(
@@ -198,9 +186,8 @@ class TestListPublicEpisodes:
             for i in range(21, 41)
         ]
 
-        mock_result = MagicMock()
-        mock_result.unique.return_value.scalars.return_value.all.return_value = episodes
-        mock_db.execute.return_value = mock_result
+        mock_episodes_result = MagicMock()
+        mock_episodes_result.unique.return_value.scalars.return_value.all.return_value = episodes
 
         # Mock total count
         mock_count_result = MagicMock()
@@ -210,19 +197,12 @@ class TestListPublicEpisodes:
         mock_users_result = MagicMock()
         mock_users_result.scalars.return_value.all.return_value = [user]
 
-        async def execute_side_effect(query):
-            query_str = str(query)
-            # Check for users query FIRST (it may also contain 'count' in the string)
-            if 'users' in query_str.lower() and 'episodes' not in query_str.lower():
-                return mock_users_result
-            # Count query
-            elif 'count' in query_str.lower():
-                return mock_count_result
-            # Episodes query
-            else:
-                return mock_result
-
-        mock_db.execute.side_effect = execute_side_effect
+        # Use explicit call order: 1=count, 2=episodes, 3=users
+        mock_db.execute.side_effect = [
+            mock_count_result,      # 1st call: count query
+            mock_episodes_result,   # 2nd call: episodes query
+            mock_users_result,      # 3rd call: users query
+        ]
 
         # Act
         response = await list_public_episodes(
@@ -314,27 +294,13 @@ class TestListPublicEpisodes:
         mock_users_result = MagicMock()
         mock_users_result.scalars.return_value.all.return_value = [user]
 
-        # Setup execute to handle different query types
-        call_count = [0]
-
-        async def execute_side_effect(query):
-            call_count[0] += 1
-            query_str = str(query)
-
-            # First call is content area check
-            if call_count[0] == 1:
-                return mock_content_area_result
-            # Users query (may contain 'count' in string)
-            elif 'users' in query_str.lower() and 'episodes' not in query_str.lower():
-                return mock_users_result
-            # Count query
-            elif 'count' in query_str.lower():
-                return mock_count_result
-            # Episodes query
-            else:
-                return mock_episodes_result
-
-        mock_db.execute.side_effect = execute_side_effect
+        # Use explicit call order: 1=content_area, 2=count, 3=episodes, 4=users
+        mock_db.execute.side_effect = [
+            mock_content_area_result,  # 1st call: content area check
+            mock_count_result,         # 2nd call: count query
+            mock_episodes_result,      # 3rd call: episodes query
+            mock_users_result,         # 4th call: users query
+        ]
 
         # Act
         response = await list_public_episodes(
@@ -511,8 +477,8 @@ class TestListPublicEpisodes:
             )
         ]
 
-        mock_result = MagicMock()
-        mock_result.unique.return_value.scalars.return_value.all.return_value = episodes
+        mock_episodes_result = MagicMock()
+        mock_episodes_result.unique.return_value.scalars.return_value.all.return_value = episodes
 
         mock_count_result = MagicMock()
         mock_count_result.scalar.return_value = 3
@@ -521,19 +487,12 @@ class TestListPublicEpisodes:
         mock_users_result = MagicMock()
         mock_users_result.scalars.return_value.all.return_value = [user]
 
-        async def execute_side_effect(query):
-            query_str = str(query)
-            # Check for users query FIRST (it may also contain 'count' in the string)
-            if 'users' in query_str.lower() and 'episodes' not in query_str.lower():
-                return mock_users_result
-            # Count query
-            elif 'count' in query_str.lower():
-                return mock_count_result
-            # Episodes query
-            else:
-                return mock_result
-
-        mock_db.execute.side_effect = execute_side_effect
+        # Use explicit call order: 1=count, 2=episodes, 3=users
+        mock_db.execute.side_effect = [
+            mock_count_result,      # 1st call: count query
+            mock_episodes_result,   # 2nd call: episodes query
+            mock_users_result,      # 3rd call: users query
+        ]
 
         # Act
         response = await list_public_episodes(
@@ -606,8 +565,8 @@ class TestListPublicEpisodes:
             )
         ]
 
-        mock_result = MagicMock()
-        mock_result.unique.return_value.scalars.return_value.all.return_value = episodes
+        mock_episodes_result = MagicMock()
+        mock_episodes_result.unique.return_value.scalars.return_value.all.return_value = episodes
 
         mock_count_result = MagicMock()
         mock_count_result.scalar.return_value = 1
@@ -616,19 +575,12 @@ class TestListPublicEpisodes:
         mock_users_result = MagicMock()
         mock_users_result.scalars.return_value.all.return_value = [user]
 
-        async def execute_side_effect(query):
-            query_str = str(query)
-            # Check for users query FIRST (it may also contain 'count' in the string)
-            if 'users' in query_str.lower() and 'episodes' not in query_str.lower():
-                return mock_users_result
-            # Count query
-            elif 'count' in query_str.lower():
-                return mock_count_result
-            # Episodes query
-            else:
-                return mock_result
-
-        mock_db.execute.side_effect = execute_side_effect
+        # Use explicit call order: 1=count, 2=episodes, 3=users
+        mock_db.execute.side_effect = [
+            mock_count_result,      # 1st call: count query
+            mock_episodes_result,   # 2nd call: episodes query
+            mock_users_result,      # 3rd call: users query
+        ]
 
         # Act
         response = await list_public_episodes(

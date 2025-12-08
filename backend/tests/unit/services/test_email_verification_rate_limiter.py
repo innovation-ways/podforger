@@ -27,7 +27,7 @@ class TestEmailVerificationRateLimiterVerification:
         """Create service instance with mock session."""
         with patch("app.services.email_verification_rate_limiter.ConfigService") as mock_config_cls:
             mock_config = AsyncMock()
-            mock_config.get_int = AsyncMock(return_value=5)
+            mock_config.get_config_value = AsyncMock(return_value=5)
             mock_config_cls.return_value = mock_config
 
             svc = EmailVerificationRateLimiter(mock_session)
@@ -133,7 +133,7 @@ class TestEmailVerificationRateLimiterEmailChange:
         """Create service instance with mock session."""
         with patch("app.services.email_verification_rate_limiter.ConfigService") as mock_config_cls:
             mock_config = AsyncMock()
-            mock_config.get_int = AsyncMock(return_value=3)
+            mock_config.get_config_value = AsyncMock(return_value=3)
             mock_config_cls.return_value = mock_config
 
             svc = EmailVerificationRateLimiter(mock_session)
@@ -236,7 +236,7 @@ class TestEmailVerificationRateLimiterConfig:
         """Test that verification limit is fetched from config service."""
         with patch("app.services.email_verification_rate_limiter.ConfigService") as mock_config_cls:
             mock_config = AsyncMock()
-            mock_config.get_int = AsyncMock(return_value=10)
+            mock_config.get_config_value = AsyncMock(return_value=10)
             mock_config_cls.return_value = mock_config
 
             service = EmailVerificationRateLimiter(mock_session)
@@ -252,14 +252,18 @@ class TestEmailVerificationRateLimiterConfig:
 
             # Assert
             assert result is True
-            mock_config.get_int.assert_called_with("email_verification_rate_limit_per_day", 5)
+            mock_config.get_config_value.assert_called_with(
+                module="security",
+                config_key="email_verification_rate_limit_per_day",
+                default=5
+            )
 
     @pytest.mark.asyncio
     async def test_uses_config_service_for_email_change_limit(self, mock_session):
         """Test that email change limit is fetched from config service."""
         with patch("app.services.email_verification_rate_limiter.ConfigService") as mock_config_cls:
             mock_config = AsyncMock()
-            mock_config.get_int = AsyncMock(return_value=5)
+            mock_config.get_config_value = AsyncMock(return_value=5)
             mock_config_cls.return_value = mock_config
 
             service = EmailVerificationRateLimiter(mock_session)
@@ -275,7 +279,11 @@ class TestEmailVerificationRateLimiterConfig:
 
             # Assert
             assert result is True
-            mock_config.get_int.assert_called_with("email_change_rate_limit_per_week", 3)
+            mock_config.get_config_value.assert_called_with(
+                module="security",
+                config_key="email_change_rate_limit_per_week",
+                default=3
+            )
 
 
 class TestEmailVerificationRateLimiterSecurityIncident:
@@ -293,7 +301,7 @@ class TestEmailVerificationRateLimiterSecurityIncident:
         """Create service instance with mock session."""
         with patch("app.services.email_verification_rate_limiter.ConfigService") as mock_config_cls:
             mock_config = AsyncMock()
-            mock_config.get_int = AsyncMock(return_value=5)
+            mock_config.get_config_value = AsyncMock(return_value=5)
             mock_config_cls.return_value = mock_config
 
             svc = EmailVerificationRateLimiter(mock_session)

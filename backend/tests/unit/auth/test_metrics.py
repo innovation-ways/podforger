@@ -3,11 +3,13 @@
 Tests that metric objects are properly configured with correct
 names, labels, and types for authentication observability.
 Target: 80%+ coverage of metrics.py
+
+Note: Tests use direct imports and isinstance checks rather than
+mocking prometheus_client to avoid polluting the module registry.
 """
 
 import pytest
-from unittest.mock import MagicMock, patch
-import sys
+from prometheus_client import Counter, Histogram
 
 
 class TestAuthLoginMetrics:
@@ -15,24 +17,15 @@ class TestAuthLoginMetrics:
 
     def test_auth_login_attempts_total_is_counter(self):
         """Test auth_login_attempts_total is a Counter metric."""
-        # Import after mocking prometheus_client
-        with patch.dict(sys.modules, {'prometheus_client': MagicMock()}):
-            # Re-import to get fresh module
-            from importlib import reload
-            import app.auth.metrics as metrics_module
-            reload(metrics_module)
+        from app.auth.metrics import auth_login_attempts_total
 
-            from prometheus_client import Counter
-            from app.auth.metrics import auth_login_attempts_total
-
-            # Verify it was created (should be a mock in this context)
-            assert auth_login_attempts_total is not None
+        assert isinstance(auth_login_attempts_total, Counter)
 
     def test_auth_registration_total_is_counter(self):
         """Test auth_registration_total is a Counter metric."""
         from app.auth.metrics import auth_registration_total
 
-        assert auth_registration_total is not None
+        assert isinstance(auth_registration_total, Counter)
 
 
 class TestAuthTokenMetrics:
@@ -42,13 +35,13 @@ class TestAuthTokenMetrics:
         """Test auth_token_generation_total is a Counter metric."""
         from app.auth.metrics import auth_token_generation_total
 
-        assert auth_token_generation_total is not None
+        assert isinstance(auth_token_generation_total, Counter)
 
     def test_auth_token_verification_duration_is_histogram(self):
         """Test auth_token_verification_duration_seconds is a Histogram metric."""
         from app.auth.metrics import auth_token_verification_duration_seconds
 
-        assert auth_token_verification_duration_seconds is not None
+        assert isinstance(auth_token_verification_duration_seconds, Histogram)
 
 
 class TestAuthRBACMetrics:
@@ -58,7 +51,7 @@ class TestAuthRBACMetrics:
         """Test auth_permission_denied_total is a Counter metric."""
         from app.auth.metrics import auth_permission_denied_total
 
-        assert auth_permission_denied_total is not None
+        assert isinstance(auth_permission_denied_total, Counter)
 
 
 class TestAuthPasswordMetrics:
@@ -68,13 +61,13 @@ class TestAuthPasswordMetrics:
         """Test auth_password_reset_requests_total is a Counter metric."""
         from app.auth.metrics import auth_password_reset_requests_total
 
-        assert auth_password_reset_requests_total is not None
+        assert isinstance(auth_password_reset_requests_total, Counter)
 
     def test_auth_password_reset_completed_total_is_counter(self):
         """Test auth_password_reset_completed_total is a Counter metric."""
         from app.auth.metrics import auth_password_reset_completed_total
 
-        assert auth_password_reset_completed_total is not None
+        assert isinstance(auth_password_reset_completed_total, Counter)
 
 
 class TestMetricsLabels:

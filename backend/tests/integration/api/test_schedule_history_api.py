@@ -50,8 +50,9 @@ class TestScheduleHistoryBySchedule:
         self, session: AsyncSession, regular_user: User
     ):
         """Create a podcast with schedule for testing."""
-        # Create podcast
+        # Create podcast with user_id
         podcast = Podcast(
+            user_id=regular_user.user_id,
             title="Test Podcast",
             description="Test description",
             status="active"
@@ -135,8 +136,9 @@ class TestScheduleHistoryByPodcast:
         self, session: AsyncSession, regular_user: User
     ):
         """Create a podcast with run history."""
-        # Create podcast
+        # Create podcast with user_id
         podcast = Podcast(
+            user_id=regular_user.user_id,
             title="Test Podcast with History",
             description="Test description",
             status="active"
@@ -219,8 +221,9 @@ class TestRunDetails:
     @pytest.fixture
     async def test_run(self, session: AsyncSession, regular_user: User):
         """Create a run history record."""
-        # Create podcast
+        # Create podcast with user_id
         podcast = Podcast(
+            user_id=regular_user.user_id,
             title="Test Podcast",
             description="Test",
             status="active"
@@ -288,8 +291,9 @@ class TestScheduleStats:
     @pytest.fixture
     async def test_schedule_with_runs(self, session: AsyncSession, regular_user: User):
         """Create a schedule with multiple runs."""
-        # Create podcast
+        # Create podcast with user_id
         podcast = Podcast(
+            user_id=regular_user.user_id,
             title="Stats Test Podcast",
             description="Test",
             status="active"

@@ -167,11 +167,11 @@ class TestCheckPublishingRateLimit:
             )
 
             call_kwargs = MockIncident.call_args.kwargs
-            assert call_kwargs["ip_address"] == "192.168.1.1"
+            assert call_kwargs["source_ip"] == "192.168.1.1"
 
     @pytest.mark.asyncio
     async def test_security_incident_includes_user_agent(self, service, mock_session):
-        """Test security incident includes user agent when provided."""
+        """Test security incident includes user agent in description when provided."""
         mock_result = MagicMock()
         mock_result.scalar.return_value = 10
         mock_session.execute.return_value = mock_result
@@ -184,7 +184,8 @@ class TestCheckPublishingRateLimit:
             )
 
             call_kwargs = MockIncident.call_args.kwargs
-            assert call_kwargs["user_agent"] == "Mozilla/5.0"
+            # User agent is embedded in description field
+            assert "Mozilla/5.0" in call_kwargs["description"]
 
     @pytest.mark.asyncio
     async def test_security_incident_type_is_correct(self, service, mock_session):
@@ -206,7 +207,7 @@ class TestCheckPublishingRateLimit:
     async def test_security_incident_details_include_counts(
         self, service, mock_session
     ):
-        """Test security incident details include attempt count and limit."""
+        """Test security incident description includes attempt count and limit."""
         mock_result = MagicMock()
         mock_result.scalar.return_value = 12
         mock_session.execute.return_value = mock_result
@@ -217,8 +218,9 @@ class TestCheckPublishingRateLimit:
             await service.check_publishing_rate_limit(user_id=5)
 
             call_kwargs = MockIncident.call_args.kwargs
-            assert call_kwargs["details"]["attempts_in_1m"] == 12
-            assert call_kwargs["details"]["rate_limit"] == 10
+            # Counts are embedded in description field
+            assert "12" in call_kwargs["description"]
+            assert "10" in call_kwargs["description"]
 
     @pytest.mark.asyncio
     async def test_under_limit_does_not_create_security_incident(
@@ -362,12 +364,14 @@ class TestEdgeCases:
             )
 
             call_kwargs = MockIncident.call_args.kwargs
-            assert call_kwargs["ip_address"] is None
-            assert call_kwargs["user_agent"] is None
+            # Service uses source_ip (not ip_address)
+            assert call_kwargs["source_ip"] is None
+            # User agent is embedded in description as "None"
+            assert "None" in call_kwargs["description"]
 
     @pytest.mark.asyncio
     async def test_security_incident_action_taken_message(self, service, mock_session):
-        """Test security incident has appropriate action taken message."""
+        """Test security incident description contains action taken message."""
         mock_result = MagicMock()
         mock_result.scalar.return_value = 10
         mock_session.execute.return_value = mock_result
@@ -378,5 +382,6 @@ class TestEdgeCases:
             await service.check_publishing_rate_limit(user_id=5)
 
             call_kwargs = MockIncident.call_args.kwargs
-            assert "blocked" in call_kwargs["action_taken"].lower()
-            assert "rate limit" in call_kwargs["action_taken"].lower()
+            # Action is embedded in description field
+            assert "blocked" in call_kwargs["description"].lower()
+            assert "rate limit" in call_kwargs["description"].lower()

@@ -434,13 +434,18 @@ class TestPodcastRetrieval:
         ]
         podcasts_result.scalars.return_value.all.return_value = mock_podcasts
 
-        # Mock episode stats queries (completed count + last date for each podcast)
+        # Mock episode stats queries (completed count + public count + last date for each podcast)
         stats_results = []
         for _ in range(10):
             # Completed episodes count
             completed_result = MagicMock()
             completed_result.scalar.return_value = 0
             stats_results.append(completed_result)
+
+            # Public episodes count
+            public_result = MagicMock()
+            public_result.scalar.return_value = 0
+            stats_results.append(public_result)
 
             # Last episode date
             last_date_result = MagicMock()
@@ -1131,8 +1136,8 @@ class TestF058Features:
             )
 
     @pytest.mark.asyncio
-    async def test_get_cover_image_not_found(self, mock_db_session):
-        """Should raise error when no cover image exists."""
+    async def test_get_cover_image_returns_default_when_none(self, mock_db_session):
+        """Should return default logo when no cover image exists."""
         # Arrange
         service = PodcastService(mock_db_session)
 
@@ -1141,9 +1146,14 @@ class TestF058Features:
         mock_result.scalar_one_or_none.return_value = mock_podcast
         mock_db_session.execute.return_value = mock_result
 
-        # Act & Assert
-        with pytest.raises(ValueError, match="No cover image"):
-            await service.get_cover_image(podcast_id=1)
+        # Act
+        with patch("app.services.cover_image_service.get_default_podcast_logo") as mock_default:
+            mock_default.return_value = (b"default_logo", "image/png")
+            result = await service.get_cover_image(podcast_id=1)
+
+        # Assert - returns default logo when no custom cover
+        assert result == (b"default_logo", "image/png")
+        mock_default.assert_called_once()
 
     @pytest.mark.asyncio
     async def test_get_cover_image_success(self, mock_db_session):

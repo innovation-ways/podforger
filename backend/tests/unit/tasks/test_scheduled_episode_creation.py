@@ -506,10 +506,12 @@ class TestGenerateEpisodeContentTask:
         mock_session = AsyncMock()
         mock_session.get.return_value = None
 
+        mock_service = AsyncMock()
+
         with patch("app.tasks.episode_tasks.async_session_maker") as mock_maker:
             mock_maker.return_value.__aenter__.return_value = mock_session
-
-            result = await generate_episode_content_task({"episode_id": 999})
+            with patch("app.tasks.episode_tasks.EpisodeService", return_value=mock_service):
+                result = await generate_episode_content_task({"episode_id": 999})
 
         assert result["status"] == "error"
         assert "not found" in result["message"].lower()

@@ -65,7 +65,7 @@ const SECONDARY_NAV_ITEMS: NavItem[] = [
     label: 'Create Podcast',
   },
   {
-    href: '/library',
+    href: '/dashboard/library',
     icon: Library,
     label: 'Library',
   },
@@ -214,7 +214,7 @@ export function Sidebar({ className }: SidebarProps) {
                 item={{
                   ...item,
                   // Add red dot notification to Library when there are unread episodes
-                  hasNotification: item.href === '/library' && unreadCount > 0,
+                  hasNotification: item.href === '/dashboard/library' && unreadCount > 0,
                 }}
                 pathname={pathname}
                 collapsed={collapsed}
