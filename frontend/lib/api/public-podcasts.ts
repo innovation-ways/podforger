@@ -35,7 +35,7 @@ export async function listPublicPodcasts(
   if (params.offset !== undefined) searchParams.set('offset', String(params.offset));
 
   const queryString = searchParams.toString();
-  const url = `${API_BASE}/public/podcasts${queryString ? `?${queryString}` : ''}`;
+  const url = `${API_BASE}/podcasts/public${queryString ? `?${queryString}` : ''}`;
 
   const response = await fetch(url);
 
@@ -78,7 +78,7 @@ export async function listPublicPodcasts(
 export async function getPublicPodcast(
   podcastId: number
 ): Promise<PublicPodcastForDiscover> {
-  const response = await fetch(`${API_BASE}/public/podcasts/${podcastId}`);
+  const response = await fetch(`${API_BASE}/podcasts/public/${podcastId}`);
 
   if (!response.ok) {
     throw new Error(`Failed to fetch public podcast: ${response.statusText}`);

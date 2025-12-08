@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
   try {
     // Forward query parameters
     const searchParams = request.nextUrl.searchParams.toString();
-    const targetUrl = `${BACKEND_URL}/public/podcasts${searchParams ? `?${searchParams}` : ''}`;
+    const targetUrl = `${BACKEND_URL}/podcasts/public${searchParams ? `?${searchParams}` : ''}`;
 
     console.log('[Public Podcasts Proxy] GET:', targetUrl);
 

@@ -47,7 +47,7 @@ export function SubscribeButton({
   const { mutate: unsubscribe, isPending: isUnsubscribing } = useUnsubscribe();
 
   // Check if user is subscribed to this podcast
-  const isSubscribed = subscriptions?.subscriptions.some(
+  const isSubscribed = subscriptions?.subscriptions?.some(
     (sub) => sub.podcastId === podcastId
   ) ?? false;
 

@@ -20,7 +20,7 @@ interface RouteParams {
 export async function GET(request: NextRequest, { params }: RouteParams) {
   try {
     const { id } = await params;
-    const targetUrl = `${BACKEND_URL}/public/podcasts/${id}`;
+    const targetUrl = `${BACKEND_URL}/podcasts/public/${id}`;
 
     console.log('[Public Podcast Detail Proxy] GET:', targetUrl);
 

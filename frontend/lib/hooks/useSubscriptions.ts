@@ -294,5 +294,5 @@ export function usePodcastStats(podcastId: number) {
  */
 export function useIsSubscribed(podcastId: number): boolean {
   const { data } = useSubscriptions(100, 0);
-  return data?.subscriptions.some((sub) => sub.podcastId === podcastId) ?? false;
+  return data?.subscriptions?.some((sub) => sub.podcastId === podcastId) ?? false;
 }
