@@ -120,3 +120,91 @@ async def classify_batch_task(payload: dict) -> None:
             failed=job.articles_failed,
             cost_eur=job.total_cost_eur,
         )
+
+
+@register_task("classify_all")
+async def classify_all_task(payload: dict) -> None:
+    """
+    Run classification for all active podcasts.
+
+    Creates batch classification jobs for each active podcast.
+
+    Payload:
+        limit (int, optional): Maximum articles per podcast (default: 100)
+    """
+    from sqlalchemy import select
+
+    from app.models.podcast import Podcast
+
+    limit = payload.get("limit", 100)
+
+    logger.info("classify_all_started", limit=limit)
+
+    async with async_session_maker() as session:
+        # Get all active podcasts
+        query = select(Podcast).where(Podcast.is_active == True)  # noqa: E712
+        result = await session.execute(query)
+        podcasts = result.scalars().all()
+
+        logger.info("classify_all_podcasts_found", count=len(podcasts))
+
+        # Select LLM config once
+        selector = LLMConfigSelector(session)
+        llm_config = await selector.select_config(usage_context="classification")
+
+        if not llm_config:
+            raise ValueError("No LLM config found for classification context")
+
+        success_count = 0
+        failure_count = 0
+        skipped_count = 0
+        total_classified = 0
+
+        for podcast in podcasts:
+            try:
+                job_service = ClassificationJobService(session)
+                article_ids = await job_service.get_unclassified_articles(
+                    podcast_id=podcast.podcast_id, limit=limit
+                )
+
+                if not article_ids:
+                    skipped_count += 1
+                    logger.info(
+                        "classify_all_podcast_no_articles",
+                        podcast_id=podcast.podcast_id,
+                        podcast_name=podcast.podcast_name,
+                    )
+                    continue
+
+                job = await job_service.create_and_run_job(
+                    podcast_id=podcast.podcast_id,
+                    article_ids=article_ids,
+                    llm_config_id=llm_config.llm_config_id,
+                    job_type="scheduled",
+                )
+
+                success_count += 1
+                total_classified += job.articles_processed
+                logger.info(
+                    "classify_all_podcast_completed",
+                    podcast_id=podcast.podcast_id,
+                    podcast_name=podcast.podcast_name,
+                    articles_processed=job.articles_processed,
+                )
+
+            except Exception as e:
+                failure_count += 1
+                logger.error(
+                    "classify_all_podcast_failed",
+                    podcast_id=podcast.podcast_id,
+                    error=str(e),
+                )
+
+        logger.info(
+            "classify_all_completed",
+            total_podcasts=len(podcasts),
+            success=success_count,
+            skipped=skipped_count,
+            failed=failure_count,
+            total_classified=total_classified,
+        )

@@ -143,7 +143,11 @@ function LibraryContent() {
     const areaMap = new Map<string, { slug: string; name: string; count: number }>();
 
     episodes.forEach(episode => {
-      episode.podcast.content_areas.forEach(area => {
+      // Guard against undefined/null content_areas
+      const areas = episode.podcast?.content_areas;
+      if (!areas || !Array.isArray(areas)) return;
+
+      areas.forEach(area => {
         if (areaMap.has(area.slug)) {
           const existing = areaMap.get(area.slug)!;
           existing.count += 1;

@@ -123,7 +123,7 @@ export function EnhancedEpisodeCard({
             <span className="body-small text-[var(--color-text-secondary)]">
               {formatDuration(episode.audio_duration_seconds)}
             </span>
-            {episode.podcast.content_areas.length > 0 && (
+            {episode.podcast.content_areas && episode.podcast.content_areas.length > 0 && (
               <>
                 <span className="text-[var(--color-text-tertiary)] text-sm">•</span>
                 <span className="label text-[var(--color-accent-secondary)]">

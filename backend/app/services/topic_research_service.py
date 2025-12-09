@@ -106,6 +106,12 @@ class TopicResearchService:
         if not topic:
             raise ValueError(f"Topic {topic_id} not found")
 
+        # IMPORTANT: Extract topic attributes BEFORE any Playwright operations
+        # to avoid MissingGreenlet errors when accessing SQLAlchemy objects
+        # after Playwright's async context disrupts the greenlet context.
+        topic_title = topic.topic_title
+        topic_description = topic.topic_description or ""
+
         # Check for existing results (unless force_refresh)
         if not force_refresh:
             existing = await self._get_existing_results(topic_id)
@@ -141,7 +147,7 @@ class TopicResearchService:
             job.status = self.STATUS_SEARCHING
             await self.db.commit()
 
-            search_query = self._build_search_query(topic)
+            search_query = self._build_search_query_from_values(topic_title, topic_description)
             max_results = await self.config_service.get_config_value(
                 "research", "tavily_results_count", default=5
             )
@@ -168,7 +174,8 @@ class TopicResearchService:
                 try:
                     await self._process_search_result(
                         topic_id=topic_id,
-                        topic=topic,
+                        topic_title=topic_title,
+                        topic_description=topic_description,
                         search_query=search_query,
                         result=result,
                     )
@@ -227,7 +234,8 @@ class TopicResearchService:
     async def _process_search_result(
         self,
         topic_id: int,
-        topic: Topic,
+        topic_title: str,
+        topic_description: str,
         search_query: str,
         result: TavilySearchResult,
     ) -> TopicSearchResult:
@@ -236,20 +244,26 @@ class TopicResearchService:
 
         Args:
             topic_id: Topic ID
-            topic: Topic object
+            topic_title: Topic title (extracted string, not SQLAlchemy object)
+            topic_description: Topic description (extracted string)
             search_query: Search query used
             result: Tavily search result
 
         Returns:
             TopicSearchResult stored in database
+
+        Note:
+            This method accepts extracted string values instead of SQLAlchemy objects
+            to avoid MissingGreenlet errors after Playwright operations.
         """
-        # Extract full content
+        # Extract full content (uses Playwright which can disrupt greenlet context)
         content_data = await self.content_extractor.extract_content(result.url)
         full_content = content_data.get("content", "") if content_data else ""
 
-        # Generate summary with LLM
+        # Generate summary with LLM (uses extracted string values, not SQLAlchemy objects)
         summary = await self._generate_summary(
-            topic=topic,
+            topic_title=topic_title,
+            topic_description=topic_description,
             url=result.url,
             title=result.title,
             content=full_content or result.content,
@@ -282,17 +296,46 @@ class TopicResearchService:
 
         Returns:
             Search query string
+
+        Note:
+            Prefer using _build_search_query_from_values() to avoid
+            potential MissingGreenlet issues with SQLAlchemy objects.
+        """
+        return self._build_search_query_from_values(
+            topic.topic_title,
+            topic.topic_description or ""
+        )
+
+    def _build_search_query_from_values(
+        self,
+        topic_title: str,
+        topic_description: str,
+    ) -> str:
+        """
+        Build search query from extracted topic values.
+
+        Args:
+            topic_title: Topic title string
+            topic_description: Topic description string
+
+        Returns:
+            Search query string
+
+        Note:
+            This method uses plain strings to avoid MissingGreenlet errors
+            that can occur when accessing SQLAlchemy objects after Playwright.
         """
         # Use topic title, optionally enhanced with description
-        query = topic.topic_title
-        if topic.topic_description:
+        query = topic_title
+        if topic_description:
             # Add key terms from description (first 100 chars)
-            query = f"{query} {topic.topic_description[:100]}"
+            query = f"{query} {topic_description[:100]}"
         return query
 
     async def _generate_summary(
         self,
-        topic: Topic,
+        topic_title: str,
+        topic_description: str,
         url: str,
         title: str,
         content: str,
@@ -304,13 +347,18 @@ class TopicResearchService:
         Template name: 'topic_research_summary'
 
         Args:
-            topic: Topic object
+            topic_title: Topic title string (not SQLAlchemy object)
+            topic_description: Topic description string
             url: Page URL
             title: Page title
             content: Page content
 
         Returns:
             Generated summary string, or empty string on failure
+
+        Note:
+            This method accepts extracted string values instead of SQLAlchemy objects
+            to avoid MissingGreenlet errors after Playwright operations.
         """
         # Truncate content if too long
         max_content_length = 8000
@@ -322,8 +370,8 @@ class TopicResearchService:
             prompt = await self.prompt_service.get_prompt(
                 template_name="topic_research_summary",
                 variables={
-                    "topic_title": topic.topic_title,
-                    "topic_description": topic.topic_description or "",
+                    "topic_title": topic_title,
+                    "topic_description": topic_description,
                     "page_title": title,
                     "page_url": url,
                     "page_content": content,

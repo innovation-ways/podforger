@@ -9,6 +9,7 @@ from typing import Any
 import structlog
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.core.database import async_session_maker
 from app.core.episode_context import episode_context
@@ -451,11 +452,21 @@ async def generate_episode_content_task(payload: dict) -> None:
     async with async_session_maker() as session:
         service = EpisodeService(session)
 
-        # Get episode first to obtain episode_id for context
-        episode = await session.get(Episode, episode_id)
+        # Get episode with eagerly loaded podcast to avoid MissingGreenlet errors
+        # when accessing episode.podcast in exception handlers
+        result = await session.execute(
+            select(Episode)
+            .where(Episode.episode_id == episode_id)
+            .options(selectinload(Episode.podcast))
+        )
+        episode = result.scalar_one_or_none()
         if not episode:
             logger.error("episode_not_found", episode_id=episode_id)
             return {"status": "error", "message": "Episode not found"}
+
+        # Extract podcast info early to avoid lazy loading issues
+        podcast_id = episode.podcast_id
+        podcast_title = episode.podcast.title if episode.podcast else None
 
         # Wrap entire episode processing in episode_context
         async with episode_context(episode_id=episode_id):
@@ -492,7 +503,7 @@ async def generate_episode_content_task(payload: dict) -> None:
                     await task_service.enqueue(
                         task_type="topic_discovery",
                         payload={
-                            "podcast_id": episode.podcast_id,
+                            "podcast_id": podcast_id,
                             "episode_id": episode_id,
                             "target_count": 3
                         },
@@ -501,7 +512,7 @@ async def generate_episode_content_task(payload: dict) -> None:
 
                     logger.info(
                         "topic_discovery_task_queued",
-                        podcast_id=episode.podcast_id
+                        podcast_id=podcast_id
                     )
 
                 return {
@@ -533,14 +544,14 @@ async def generate_episode_content_task(payload: dict) -> None:
                     error=str(e)
                 )
 
-                # Send critical failure alert
+                # Send critical failure alert (uses pre-extracted values to avoid lazy loading)
                 await email_alerting.send_alert(
                     level=AlertLevel.CRITICAL,
                     subject="Episode Content Generation Failed",
                     context=AlertContext(
                         episode_id=episode_id,
-                        podcast_id=episode.podcast_id if episode else None,
-                        podcast_title=episode.podcast.title if episode and episode.podcast else None,
+                        podcast_id=podcast_id,
+                        podcast_title=podcast_title,
                         error_message=str(e),
                         failed_stage="content_generation",
                     ),
@@ -640,11 +651,21 @@ async def discover_topics_task(payload: dict) -> None:
         raise ValueError("podcast_id and episode_id are required in payload")
 
     async with async_session_maker() as session:
-        # Get episode first to obtain episode_id for context
-        episode = await session.get(Episode, episode_id)
+        # Get episode with podcast eagerly loaded to avoid lazy loading issues
+        # after Playwright operations (MissingGreenlet error)
+        result = await session.execute(
+            select(Episode)
+            .where(Episode.episode_id == episode_id)
+            .options(selectinload(Episode.podcast))
+        )
+        episode = result.scalar_one_or_none()
         if not episode:
             logger.error("episode_not_found", episode_id=episode_id)
             raise ValueError(f"Episode {episode_id} not found")
+
+        # Extract podcast info early to avoid lazy loading after Playwright
+        episode_podcast_id = episode.podcast_id
+        episode_podcast_title = episode.podcast.title if episode.podcast else None
 
         # Wrap entire topic discovery in episode_context
         async with episode_context(episode_id=episode_id):
@@ -739,7 +760,9 @@ async def discover_topics_task(payload: dict) -> None:
 
                     # Generate title from topic titles
                     topic_titles = [t.topic_title for t in topics[:3]]  # Use first 3 topics
-                    if len(topic_titles) == 1:
+                    if len(topic_titles) == 0:
+                        generated_title = "Daily News Update"
+                    elif len(topic_titles) == 1:
                         generated_title = topic_titles[0]
                     elif len(topic_titles) == 2:
                         generated_title = f"{topic_titles[0]} & {topic_titles[1]}"
@@ -789,13 +812,14 @@ async def discover_topics_task(payload: dict) -> None:
                 )
 
                 # Send critical failure alert
+                # Use pre-extracted values to avoid lazy loading (MissingGreenlet)
                 await email_alerting.send_alert(
                     level=AlertLevel.CRITICAL,
                     subject="Topic Discovery Failed",
                     context=AlertContext(
                         episode_id=episode_id,
-                        podcast_id=episode.podcast_id if episode else None,
-                        podcast_title=episode.podcast.title if episode and episode.podcast else None,
+                        podcast_id=episode_podcast_id,
+                        podcast_title=episode_podcast_title,
                         error_message=str(e),
                         failed_stage="topic_discovery",
                     ),
@@ -834,8 +858,18 @@ async def generate_episode_scripts_task(payload: dict) -> None:
     from app.services.episode_workflow_service import EpisodeWorkflowService
 
     async with async_session_maker() as session:
-        # Get episode for context
-        episode = await session.get(Episode, episode_id)
+        # Get episode with podcast eagerly loaded to avoid lazy loading issues
+        # after async operations (MissingGreenlet error)
+        result = await session.execute(
+            select(Episode)
+            .where(Episode.episode_id == episode_id)
+            .options(selectinload(Episode.podcast))
+        )
+        episode = result.scalar_one_or_none()
+
+        # Extract podcast info early to avoid lazy loading
+        episode_podcast_id = episode.podcast_id if episode else None
+        episode_podcast_title = episode.podcast.title if episode and episode.podcast else None
 
         # Wrap entire script generation in episode_context
         async with episode_context(episode_id=episode_id):
@@ -872,13 +906,14 @@ async def generate_episode_scripts_task(payload: dict) -> None:
                 )
 
                 # Send critical failure alert
+                # Use pre-extracted values to avoid lazy loading (MissingGreenlet)
                 await email_alerting.send_alert(
                     level=AlertLevel.CRITICAL,
                     subject="Episode Script Generation Failed",
                     context=AlertContext(
                         episode_id=episode_id,
-                        podcast_id=episode.podcast_id if episode else None,
-                        podcast_title=episode.podcast.title if episode and episode.podcast else None,
+                        podcast_id=episode_podcast_id,
+                        podcast_title=episode_podcast_title,
                         error_message=str(e),
                         failed_stage="script_generation",
                     ),

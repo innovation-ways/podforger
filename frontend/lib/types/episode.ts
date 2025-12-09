@@ -302,7 +302,7 @@ export interface PodcastInfo {
   podcast_id: number;
   title: string;
   cover_image_url: string | null;
-  content_areas: ContentAreaItem[];
+  content_areas?: ContentAreaItem[];  // May be undefined if podcast has no content areas
 }
 
 /**
