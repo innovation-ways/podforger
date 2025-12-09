@@ -1,54 +1,71 @@
 # PodForger Features Roadmap
 
 **Purpose**: Comprehensive feature tracking for all planned PodForger functionality
-**Last Updated**: 2025-11-18
-**Status**: Active Development
-**Current Phase**: Pre-Launch (Critical Path)
+**Last Updated**: 2025-12-09
+**Status**: Pre-Launch Phase (~65% complete)
+**Current Phase**: Core features implemented, external API integrations pending
 
 ---
 
 ## 📊 Overview
 
-**Total Features**: 32 (F020-F051)
-**Pre-Launch Mandatory**: 10 features (F020-F049 subset)
-**Post-Launch Priority**: 22 features
+**Total Features**: 38+ (F020-F085 and beyond)
+**Recently Completed**: F080-F085 (Feedback, Credit Consumption, Subscriptions, Packages, Multi-TTS)
+**Blocking Launch**: Tavily API, Stripe API registrations, Security audit, Production setup
 
 ### Status Summary
 
 | Phase | Features | Status | Timeline |
 |-------|----------|--------|----------|
-| **Pre-Launch Mandatory** | 10 | 1 in progress, 9 pending | 3-4 weeks |
-| **Post-Launch Week 1-2** | 3 | Not started | Week 1-2 after launch |
-| **Post-Launch Month 1** | 8 | Not started | Month 1 after launch |
+| **Recently Completed (F080-F085)** | 6 | ✅ All Complete | Done |
+| **Pre-Launch Mandatory** | ~10 | ~65% Complete | 2-3 weeks |
+| **Post-Launch Week 1-2** | 3 | Partially complete | Week 1-2 after launch |
+| **Post-Launch Month 1** | 8 | Some complete | Month 1 after launch |
 | **Post-Launch Month 2+** | 11 | Not started | Month 2+ after launch |
+
+### Recently Implemented Features (F080-F085)
+
+| ID | Feature | Status | Description |
+|----|---------|--------|-------------|
+| F080 | Feedback System | ✅ Complete | User feedback with rate limiting |
+| F081 | Credit Consumption Priority | ✅ Complete | Package credits used before subscription |
+| F082 | Annual Subscriptions | ✅ Complete | Billing interval toggle (monthly/annual) |
+| F083 | Public Library Subscriptions | ✅ Complete | Follow/unfollow public podcasts |
+| F084 | Minute Packages | ✅ Complete | À la carte credit purchases |
+| F085 | Multiple TTS Support | ✅ Complete | Multi-provider TTS selection |
 
 ---
 
-## 🚀 Pre-Launch Mandatory (10 Features)
+## 🚀 Pre-Launch Mandatory Features
 
 **Goal**: Revenue-generating minimum viable paid product
-**Timeline**: 3-4 weeks
-**Revenue Enabled**: Yes ($29-39/mo Pro tier)
+**Timeline**: 2-3 weeks (API registrations + security audit + production setup)
+**Revenue Model**: Free (30 min/month, 3 podcasts) | Pro ($29/mo, 240 min/month, unlimited podcasts)
 
 **See**: `LAUNCH_CRITICAL_PATH.md` for detailed tracking and dependency graph
 
-| ID | Feature | Priority | Effort | Status | Dependencies |
-|----|---------|----------|--------|--------|--------------|
-| F020 | API Integration | CRITICAL | 5-8d | 🚧 IN PROGRESS | None |
-| F021 | Email Verification | HIGH | 1-2d | ⏸️ | F020 |
-| F024 | Mobile Responsive | CRITICAL | 3-4d | ⏸️ | F020 |
-| F047 | Stripe Integration | CRITICAL | 4-5d | ⏸️ | F020 |
-| F048 | Tier Implementation | CRITICAL | 3-4d | ⏸️ | F047 |
-| F049 | Usage Tracking | CRITICAL | 2-3d | ⏸️ | F048 |
-| F025 | Publishing Control | CRITICAL | 2-3d | ⏸️ | F020, F048 |
-| F026 | Public Library | CRITICAL | 3-4d | ⏸️ | F025 |
-| F036 | RSS Feeds | CRITICAL | 2-3d | ⏸️ | F025 |
+| ID | Feature | Priority | Effort | Status | Notes |
+|----|---------|----------|--------|--------|-------|
+| F020 | API Integration | CRITICAL | 5-8d | 🔄 ~85% | Episode detail, settings refinements |
+| F021 | Email Verification | HIGH | 1-2d | ✅ Complete | Brevo integration done |
+| F024 | Mobile Responsive | CRITICAL | 3-4d | 🔄 In Progress | Core pages responsive |
+| F047 | Stripe Integration | CRITICAL | 4-5d | ⏸️ BLOCKED | Pending API registration |
+| F048 | Tier Implementation | CRITICAL | 3-4d | ✅ Complete | Free/Pro tiers configured |
+| F049 | Usage Tracking | CRITICAL | 2-3d | ✅ Complete | Quota enforcement working |
+| F025 | Publishing Control | CRITICAL | 2-3d | ✅ Complete | Public/private toggle |
+| F026 | Public Library | CRITICAL | 3-4d | ✅ Complete | Discovery page working |
+| F036 | RSS Feeds | CRITICAL | 2-3d | 🔄 In Progress | Basic implementation |
+| F070 | NextAuth Migration | HIGH | 3-4d | ✅ Complete | httpOnly cookies, Google OAuth |
 
-**Launch Blocker**: Cannot launch without ALL 10 features complete
+**Current Blockers**:
+1. Tavily Search API - Registration pending
+2. Stripe Payments API - Registration pending
+3. Security audit - Comprehensive review needed
+4. Production environment - Setup and configuration
 
 ---
 
-## �?Post-Launch Priority 1 - Week 1-2 (3 Features)
+## �?Post-Launch Priority 1 - Week 1-2 (3 Features)
 
 **Goal**: Fill critical UX gaps and reduce spam
 **Timeline**: 1-2 weeks after launch
@@ -118,40 +135,23 @@ Build analytics dashboard for Pro users to track podcast performance.
 
 ---
 
-### F027: Podcast Subscription System
+### F027: Podcast Subscription System ✅ COMPLETE (via F083)
 **Priority**: CRITICAL
 **Effort**: 2-3 days
 **Dependencies**: F026 (Public Library)
+**Status**: ✅ **IMPLEMENTED** as part of F083 (Public Library Subscriptions)
 
 **Description**:
 Allow users to subscribe to public podcasts to follow favorite creators.
 
-**Scope**:
-- "Subscribe" button on podcast detail pages
-- Subscription count visible on podcasts
-- User's subscription list page (`/my-subscriptions`)
-- Unsubscribe functionality
+**Implementation Complete**:
+- ✅ "Subscribe" button on podcast detail pages
+- ✅ Subscription count visible on podcasts
+- ✅ User's subscription list in Library tabs
+- ✅ Unsubscribe functionality
+- ✅ Database table: `user_podcast_subscriptions`
 
-**Database Schema**:
-```sql
-CREATE TABLE podcast_subscriptions (
-    id SERIAL PRIMARY KEY,
-    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    podcast_id INTEGER NOT NULL REFERENCES podcasts(id) ON DELETE CASCADE,
-    subscribed_at TIMESTAMP DEFAULT NOW(),
-    UNIQUE(user_id, podcast_id)
-);
-```
-
-**Why Week 1**: Users browsing public library (F026) will want to follow podcasts they like. Core engagement feature.
-
-**Success Criteria**:
-- [ ] Subscribe button works on all podcast pages
-- [ ] Subscription count updates in real-time
-- [ ] My Subscriptions page shows all subscribed podcasts
-- [ ] Unsubscribe works reliably
-
-**Next Action**: Create subscription table, add subscribe API endpoint, build UI components
+**Note**: This feature was implemented as F083 (Public Library Subscriptions)
 
 ---
 
@@ -378,7 +378,7 @@ Distribution via Spotify for Podcasters. **Note**: Complex, RSS feed (F036) enab
 |--------|------|---------|
 | **Not Started** | ⏸️ | Feature not begun |
 | **In Progress** | 🚧 | Active development |
-| **Completed** | �?| Feature shipped to production |
+| **Completed** | �?| Feature shipped to production |
 | **Blocked** | 🚫 | Waiting on dependency or decision |
 | **Deferred** | ⏭️ | Postponed to later phase |
 
@@ -462,7 +462,7 @@ Distribution via Spotify for Podcasters. **Note**: Complex, RSS feed (F036) enab
 | **Month 2+** | 11 | 20-29 days | 4-6 weeks |
 | **TOTAL** | **32** | **71-98 days** | **10-15 weeks** |
 
-**Note**: Effort �?Calendar time due to:
+**Note**: Effort �?Calendar time due to:
 - Parallel development (multiple features simultaneously)
 - Testing and QA overhead
 - Bug fixes and iterations
@@ -562,7 +562,7 @@ Distribution via Spotify for Podcasters. **Note**: Complex, RSS feed (F036) enab
 - [ ] 200+ signups
 - [ ] 50+ public podcasts
 - [ ] 20+ RSS feed subscribers
-- [ ] Free �?Pro conversion rate > 5%
+- [ ] Free �?Pro conversion rate > 5%
 - [ ] Search usage > 30% of sessions
 
 ### Month 2+ Success
@@ -583,7 +583,7 @@ Distribution via Spotify for Podcasters. **Note**: Complex, RSS feed (F036) enab
 - [ ] Database backups (automated daily)
 - [ ] Error monitoring (Sentry)
 - [ ] Performance monitoring (APM)
-- [ ] Log aggregation (Dozzle �?Loki + Grafana)
+- [ ] Log aggregation (Dozzle �?Loki + Grafana)
 - [ ] Security updates (dependencies, CVEs)
 
 ### Legal & Compliance
@@ -635,18 +635,36 @@ Distribution via Spotify for Podcasters. **Note**: Complex, RSS feed (F036) enab
 
 ## 🎯 Next Actions (Immediate)
 
-**You are here**: Pre-Launch phase, F020 in progress
+**Current Status**: Pre-Launch phase (~65% complete)
 
-**Current Focus**:
-1. �?Complete F020 (API Integration) - 85% done, 2-3 days remaining
-2. ⏸️ Start F021 (Email Verification) - 1-2 days
-4. ⏸️ Start F024 (Mobile Validation) - 3-4 days
+**Go-Live Blockers** (must resolve before launch):
+1. Tavily Search API - Registration pending
+2. Stripe Payments API - Registration pending
+3. Security audit - Comprehensive review needed
+4. Backup/Recovery - Procedures documentation
+5. Production environment - Setup and configuration
+
+**Recently Completed** (F070, F080-F085):
+- F070: NextAuth.js Migration (httpOnly cookies)
+- F080: Feedback System
+- F081: Credit Consumption Priority
+- F082: Annual Subscriptions
+- F083: Public Library Subscriptions
+- F084: Minute Packages
+- F085: Multiple TTS Support
+
+**In Progress**:
+1. F020 (API Integration) - 85% complete
+2. F021 (Email Verification) - Pending
+3. F024 (Mobile Validation) - Pending
+4. F027 (Public Library) - Complete via F083
 
 **See `LAUNCH_CRITICAL_PATH.md` for detailed week-by-week plan**
 
 ---
 
-**Document Version**: 1.0
+**Document Version**: 2.0
 **Created**: 2025-11-18
+**Last Updated**: 2025-12-09
 **Owner**: PodForger Team
 **Review Frequency**: Weekly during pre-launch, monthly post-launch

@@ -6,7 +6,7 @@ from fastapi import Request
 from fastapi_users import BaseUserManager, IntegerIDMixin
 from fastapi_users.password import PasswordHelper
 
-from app.auth.password import pwd_context
+from app.auth.password import password_hash
 from app.core.config import settings
 from app.models.user import User
 from app.models.user_preference import UserPreference
@@ -28,7 +28,7 @@ class UserManager(IntegerIDMixin, BaseUserManager[User, int]):
     # Override password helper to use our bcrypt context
     def __init__(self, user_db):
         super().__init__(user_db)
-        self.password_helper = PasswordHelper(pwd_context)
+        self.password_helper = PasswordHelper(password_hash)
 
     async def on_after_register(
         self, user: User, request: Request | None = None

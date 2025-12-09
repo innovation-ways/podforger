@@ -18,10 +18,10 @@ class TestUserManagerInit:
     """Test UserManager initialization."""
 
     def test_init_sets_password_helper(self):
-        """Test __init__ sets password_helper with pwd_context."""
+        """Test __init__ sets password_helper with password_hash."""
         mock_user_db = MagicMock()
 
-        with patch('app.auth.user_manager.pwd_context') as mock_pwd_context:
+        with patch('app.auth.user_manager.password_hash'):
             manager = UserManager(mock_user_db)
 
             assert hasattr(manager, 'password_helper')
