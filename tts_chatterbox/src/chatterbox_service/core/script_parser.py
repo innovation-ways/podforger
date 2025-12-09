@@ -1,0 +1,147 @@
+"""
+Script Parser for multi-speaker TTS scripts.
+
+Parses "Speaker N:" format scripts into segments for TTS processing.
+"""
+
+import re
+from dataclasses import dataclass
+
+
+@dataclass
+class ScriptSegment:
+    """Parsed segment from multi-speaker script."""
+
+    speaker_id: int
+    text: str
+    voice_file: str
+    order: int
+
+
+class ScriptParserError(Exception):
+    """Error during script parsing."""
+
+    pass
+
+
+class ScriptParser:
+    """
+    Parse "Speaker N:" format scripts into segments.
+
+    Expected format:
+        Speaker 0: Hello and welcome to the show.
+        Speaker 1: Thanks for having me!
+        Speaker 0: Let's talk about AI.
+
+    Each speaker ID maps to a voice file by index in voice_files list.
+    """
+
+    # Regex pattern for "Speaker N: text" format
+    SPEAKER_PATTERN = re.compile(
+        r"Speaker\s+(\d+)\s*:\s*(.+?)(?=Speaker\s+\d+\s*:|$)",
+        re.DOTALL | re.IGNORECASE,
+    )
+
+    def parse(
+        self,
+        script: str,
+        voice_files: list[str],
+    ) -> list[ScriptSegment]:
+        """
+        Parse script into segments with voice assignments.
+
+        Args:
+            script: Multi-speaker script with "Speaker N:" markers
+            voice_files: List of voice file paths ordered by speaker ID
+
+        Returns:
+            List of ScriptSegment with speaker_id, text, voice_file, order
+
+        Raises:
+            ScriptParserError: On parsing failures
+        """
+        if not script or not script.strip():
+            raise ScriptParserError("Empty script provided")
+
+        if not voice_files:
+            raise ScriptParserError("No voice files provided")
+
+        segments = []
+
+        for order, match in enumerate(self.SPEAKER_PATTERN.finditer(script)):
+            speaker_id = int(match.group(1))
+            text = self._normalize_text(match.group(2))
+
+            if not text:
+                raise ScriptParserError(
+                    f"Empty text for Speaker {speaker_id} at position {order}"
+                )
+
+            # Map speaker to voice file (0-indexed)
+            if speaker_id >= len(voice_files):
+                raise ScriptParserError(
+                    f"Speaker {speaker_id} has no voice file. "
+                    f"Available speakers: 0-{len(voice_files)-1}"
+                )
+
+            voice_file = voice_files[speaker_id]
+
+            segments.append(
+                ScriptSegment(
+                    speaker_id=speaker_id,
+                    text=text,
+                    voice_file=voice_file,
+                    order=order,
+                )
+            )
+
+        if not segments:
+            raise ScriptParserError(
+                "No segments found. Script must use 'Speaker N:' format"
+            )
+
+        return segments
+
+    def _normalize_text(self, text: str) -> str:
+        """Normalize whitespace in text."""
+        # Replace multiple whitespace (including newlines) with single space
+        text = re.sub(r"\s+", " ", text)
+        return text.strip()
+
+    def validate_script(
+        self,
+        script: str,
+        voice_files: list[str],
+    ) -> list[str]:
+        """
+        Validate script without parsing.
+
+        Returns:
+            List of warning messages (empty if valid)
+        """
+        warnings = []
+
+        try:
+            segments = self.parse(script, voice_files)
+
+            # Check segment lengths
+            for seg in segments:
+                if len(seg.text) > 500:
+                    warnings.append(
+                        f"Segment {seg.order} (Speaker {seg.speaker_id}) "
+                        f"is {len(seg.text)} chars. Consider splitting for better quality."
+                    )
+
+            # Check speaker distribution
+            speaker_counts: dict[int, int] = {}
+            for seg in segments:
+                speaker_counts[seg.speaker_id] = speaker_counts.get(seg.speaker_id, 0) + 1
+
+            unused_speakers = set(range(len(voice_files))) - set(speaker_counts.keys())
+            if unused_speakers:
+                warnings.append(f"Unused speakers: {sorted(unused_speakers)}")
+
+        except ScriptParserError as e:
+            warnings.append(f"Parse error: {e}")
+
+        return warnings

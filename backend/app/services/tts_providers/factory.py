@@ -8,6 +8,7 @@ Enables runtime provider switching without code changes.
 import structlog
 
 from app.services.tts_providers.base import TTSProvider, TTSProviderError
+from app.services.tts_providers.chatterbox_provider import ChatterboxProvider
 from app.services.tts_providers.vibevoice_provider import VibeVoiceProvider
 
 logger = structlog.get_logger(__name__)
@@ -40,6 +41,7 @@ class TTSProviderFactory:
     # Registry of available providers
     _PROVIDERS = {
         "vibevoice": VibeVoiceProvider,
+        "chatterbox": ChatterboxProvider,
         # Future providers (DD-F007 Phase 3):
         # "elevenlabs": ElevenLabsProvider,
         # "openai": OpenAIProvider,
@@ -171,6 +173,12 @@ class TTSProviderFactory:
                 "subscription_key": provider_config.get("subscription_key", ""),
                 "region": provider_config.get("region", "eastus"),
                 "voice_name": provider_config.get("voice_name", "en-US-AriaNeural"),
+            }
+
+        elif provider_name == "chatterbox":
+            # Chatterbox is async job-based, minimal config needed
+            config = {
+                "service_url": provider_config.get("service_url"),
             }
 
         else:
