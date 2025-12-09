@@ -105,6 +105,23 @@ class TopicDiscoveryService:
         for topic in topics:
             await self.db.refresh(topic)
 
+        # F086: Research each topic via Tavily web search
+        # Research is enhancement, not requirement - failures don't block episode
+        from app.services.topic_research_service import TopicResearchService
+
+        research_service = TopicResearchService(self.db)
+
+        for topic in topics:
+            try:
+                await research_service.research_topic(topic.topic_id)
+            except Exception as e:
+                # Log but don't fail - research is enhancement, not requirement
+                logger.warning(
+                    "topic_research_failed",
+                    topic_id=topic.topic_id,
+                    error=str(e),
+                )
+
         logger.info(
             "Topic discovery completed",
             podcast_id=podcast_id,

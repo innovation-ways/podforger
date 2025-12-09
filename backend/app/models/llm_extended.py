@@ -152,13 +152,16 @@ class TopicSearchResult(Base):
 
     # Search Result
     search_query = Column(String(500), nullable=False)
+    search_provider = Column(String(50), nullable=False, server_default="tavily")  # F086
     result_title = Column(String(500), nullable=False)
     result_url = Column(Text, nullable=False)
     result_snippet = Column(Text, nullable=True)
     result_content = Column(Text, nullable=True)
+    result_summary = Column(Text, nullable=True)  # F086: LLM-generated summary
 
     # Relevance
     relevance_score = Column(Integer, nullable=True)
+    position = Column(Integer, nullable=True)  # F086: Position in search results
 
     # Timestamp
     fetched_date = Column(

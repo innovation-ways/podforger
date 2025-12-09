@@ -123,6 +123,9 @@ class Settings(BaseSettings):
     GOOGLE_CLIENT_ID: str | None = None
     GOOGLE_CLIENT_SECRET: str | None = None
 
+    # Tavily Search API (F086)
+    TAVILY_API_KEY: str | None = None
+
     @field_validator('BREVO_API_KEY')
     @classmethod
     def validate_brevo_key(cls, v: str | None, info) -> str | None:

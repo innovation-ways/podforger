@@ -933,23 +933,27 @@ idle/processing/error → offline (on shutdown or heartbeat timeout)
 
 #### Table: `topic_search_results`
 - **Type**: Table
-- **Description**: Search results from topic research
+- **Description**: Search results from topic research (Tavily integration F086)
 
 **Fields**:
-| Field           | Type                     | Nullable | Default | Description                  |
-|-----------------|--------------------------|----------|---------|------------------------------|
-| result_id       | INTEGER (PK)             | NO       | auto    | Primary key                  |
-| topic_id        | INTEGER (FK)             | NO       | -       | Foreign key to topics        |
-| search_query    | VARCHAR(500)             | NO       | -       | Search query used            |
-| result_title    | VARCHAR(500)             | NO       | -       | Result title                 |
-| result_url      | TEXT                     | NO       | -       | Result URL                   |
-| result_snippet  | TEXT                     | YES      | NULL    | Result snippet               |
-| result_content  | TEXT                     | YES      | NULL    | Full result content          |
-| relevance_score | INTEGER                  | YES      | NULL    | Relevance score (0-100)      |
-| fetched_date    | TIMESTAMP WITH TIME ZONE | NO       | now()   | Fetch timestamp              |
+| Field           | Type                     | Nullable | Default  | Description                       |
+|-----------------|--------------------------|----------|----------|-----------------------------------|
+| result_id       | INTEGER (PK)             | NO       | auto     | Primary key                       |
+| topic_id        | INTEGER (FK)             | NO       | -        | Foreign key to topics             |
+| search_query    | VARCHAR(500)             | NO       | -        | Search query used                 |
+| search_provider | VARCHAR(50)              | NO       | 'tavily' | Search provider (tavily, etc.)    |
+| result_title    | VARCHAR(500)             | NO       | -        | Result title                      |
+| result_url      | TEXT                     | NO       | -        | Result URL                        |
+| result_snippet  | TEXT                     | YES      | NULL     | Result snippet from search API    |
+| result_content  | TEXT                     | YES      | NULL     | Full extracted page content       |
+| result_summary  | TEXT                     | YES      | NULL     | LLM-generated summary for scripts |
+| relevance_score | INTEGER                  | YES      | NULL     | Relevance score (0-100)           |
+| position        | INTEGER                  | YES      | NULL     | Position in search results        |
+| fetched_date    | TIMESTAMP WITH TIME ZONE | NO       | now()    | Fetch timestamp                   |
 
 **Indexes**:
 - PRIMARY KEY: `pk_topic_search_results` on (result_id)
+- INDEX: `idx_topic_search_results_topic_id` on (topic_id)
 
 **Foreign Keys**:
 - topic_id → topics(topic_id) ON DELETE CASCADE
