@@ -1,8 +1,9 @@
 """
-Public Podcast Discovery API endpoints (DD-17 Phase 3).
+Public Podcast Discovery API endpoints (DD-17 Phase 3, F083 Episodes).
 
 Provides REST API for publicly accessible podcast browsing and search.
-NO AUTHENTICATION REQUIRED - all endpoints are public.
+- Podcast list/detail: NO AUTHENTICATION REQUIRED - publicly accessible
+- Episode endpoints: AUTHENTICATION REQUIRED - for logged-in users only
 """
 
 from typing import Literal
@@ -11,11 +12,18 @@ import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.dependencies import get_current_user
 from app.core.database import get_db
+from app.models.user import User
 from app.schemas.public_podcast import (
+    PublicEpisodeDetailResponse,
+    PublicEpisodeListItem,
+    PublicEpisodeListResponse,
     PublicPodcastDetail,
     PublicPodcastListResponse,
     PublicPodcastSummary,
+    PublicSegmentResponse,
+    PublicTopicResponse,
 )
 from app.services.public_podcast_service import PublicPodcastService
 
@@ -156,4 +164,175 @@ async def get_public_podcast(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to retrieve public podcast",
+        )
+
+
+# =============================================================================
+# F083: Public Podcast Episodes (AUTHENTICATION REQUIRED)
+# =============================================================================
+
+
+@router.get(
+    "/{podcast_id}/episodes",
+    status_code=status.HTTP_200_OK,
+    response_model=PublicEpisodeListResponse,
+    summary="List published episodes for a public podcast",
+    description="""
+    Get paginated list of published episodes for a public podcast.
+
+    **Authentication required** - user must be logged in.
+
+    **Features**:
+    - Only shows published (is_public=true) episodes
+    - Ordered by creation date (newest first)
+    - Pagination with limit/offset
+
+    **Returns**:
+    - List of episode summaries
+    - Total count of published episodes
+    - Pagination metadata
+
+    **Errors**:
+    - 401 if not authenticated
+    - 404 if podcast not found or not public
+    """,
+    response_description="Paginated list of published episodes",
+)
+async def list_public_podcast_episodes(
+    podcast_id: int,
+    limit: int = Query(20, ge=1, le=100, description="Page size (1-100)"),
+    offset: int = Query(0, ge=0, description="Pagination offset"),
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+) -> PublicEpisodeListResponse:
+    """List published episodes for a public podcast."""
+    logger.info(
+        "api_list_public_podcast_episodes",
+        podcast_id=podcast_id,
+        user_id=current_user.id,
+        limit=limit,
+        offset=offset,
+    )
+
+    service = PublicPodcastService(session)
+
+    try:
+        result = await service.get_public_podcast_episodes(
+            podcast_id=podcast_id,
+            limit=limit,
+            offset=offset,
+        )
+
+        if result is None:
+            logger.warning(
+                "api_public_podcast_not_found_for_episodes",
+                podcast_id=podcast_id,
+            )
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Public podcast {podcast_id} not found",
+            )
+
+        return PublicEpisodeListResponse(
+            items=[PublicEpisodeListItem.model_validate(ep) for ep in result["episodes"]],
+            total=result["total"],
+            limit=limit,
+            offset=offset,
+        )
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(
+            "api_list_public_podcast_episodes_error",
+            podcast_id=podcast_id,
+            error=str(e),
+        )
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to retrieve public podcast episodes",
+        )
+
+
+@router.get(
+    "/{podcast_id}/episodes/{episode_id}",
+    status_code=status.HTTP_200_OK,
+    response_model=PublicEpisodeDetailResponse,
+    summary="Get published episode details",
+    description="""
+    Get detailed information about a single published episode.
+
+    **Authentication required** - user must be logged in.
+
+    **Returns**:
+    - Full episode details including segments and topics
+    - Audio duration and metadata
+    - Research sources for topics
+
+    **Errors**:
+    - 401 if not authenticated
+    - 404 if podcast not public, episode not found, or episode not published
+    """,
+    response_description="Published episode details with segments and topics",
+)
+async def get_public_episode_detail(
+    podcast_id: int,
+    episode_id: int,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+) -> PublicEpisodeDetailResponse:
+    """Get detailed information about a published episode."""
+    logger.info(
+        "api_get_public_episode_detail",
+        podcast_id=podcast_id,
+        episode_id=episode_id,
+        user_id=current_user.id,
+    )
+
+    service = PublicPodcastService(session)
+
+    try:
+        result = await service.get_public_episode_detail(
+            podcast_id=podcast_id,
+            episode_id=episode_id,
+        )
+
+        if result is None:
+            logger.warning(
+                "api_public_episode_not_found",
+                podcast_id=podcast_id,
+                episode_id=episode_id,
+            )
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Published episode {episode_id} not found in public podcast {podcast_id}",
+            )
+
+        return PublicEpisodeDetailResponse(
+            episode_id=result["episode_id"],
+            podcast_id=result["podcast_id"],
+            podcast_title=result["podcast_title"],
+            episode_number=result["episode_number"],
+            title=result["title"],
+            description=result["description"],
+            status=result["status"],
+            audio_duration_seconds=result["audio_duration_seconds"],
+            published_at=result["published_at"],
+            created_at=result["created_at"],
+            segments=[PublicSegmentResponse.model_validate(seg) for seg in result["segments"]],
+            topics=[PublicTopicResponse.model_validate(topic) for topic in result["topics"]],
+        )
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(
+            "api_get_public_episode_detail_error",
+            podcast_id=podcast_id,
+            episode_id=episode_id,
+            error=str(e),
+        )
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to retrieve public episode details",
         )

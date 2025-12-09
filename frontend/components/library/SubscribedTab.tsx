@@ -40,8 +40,8 @@ export function SubscribedTab() {
 
   const markViewedMutation = useMarkViewed();
 
-  // Flatten pages into single episode list
-  const episodes = data?.pages.flatMap((page) => page.episodes) ?? [];
+  // Flatten pages into single episode list, filtering out any invalid entries
+  const episodes = data?.pages.flatMap((page) => page.items ?? []).filter((ep) => ep != null && ep.episode_id != null) ?? [];
 
   // Handle episode click - mark as viewed
   const handleEpisodeClick = (episodeId: number) => {
@@ -102,9 +102,9 @@ export function SubscribedTab() {
       {/* Episode feed */}
       {episodes.map((episode) => (
         <FeedEpisodeCard
-          key={episode.episodeId}
+          key={episode.episode_id}
           episode={episode}
-          onView={() => handleEpisodeClick(episode.episodeId)}
+          onView={() => handleEpisodeClick(episode.episode_id)}
         />
       ))}
 

@@ -1174,12 +1174,33 @@ async def editor_podcast(session: AsyncSession, editor_user):
 
 @pytest_asyncio.fixture
 async def view_only_podcast(session: AsyncSession, viewer_user):
-    """Create podcast for viewer testing."""
+    """Create podcast for viewer testing.
+
+    This podcast is owned by a DIFFERENT user, and viewer_user has only
+    "viewer" role (not owner). This allows testing that viewers cannot edit.
+    """
     from app.models.podcast import Podcast
     from app.models.associations import UserPodcast
+    from app.models.user import User
+    from app.auth.password import hash_password
+    import uuid
 
+    # Create a separate owner for this podcast
+    unique_email = f"view_only_owner_{uuid.uuid4().hex[:8]}@example.com"
+    owner = User(
+        email=unique_email,
+        hashed_password=hash_password("OwnerPass123!"),
+        first_name="View Only",
+        last_name="Owner",
+        is_active=True,
+        is_verified=True
+    )
+    session.add(owner)
+    await session.flush()
+
+    # Create podcast owned by the separate owner (NOT viewer_user)
     podcast = Podcast(
-        user_id=viewer_user.id,
+        user_id=owner.id,
         title="View Only Podcast",
         description="Test podcast for viewer permissions",
         language_code="en",
@@ -1188,13 +1209,21 @@ async def view_only_podcast(session: AsyncSession, viewer_user):
     session.add(podcast)
     await session.flush()
 
-    # Create UserPodcast relationship
-    user_podcast_rel = UserPodcast(
-        user_id=viewer_user.id,
+    # Create UserPodcast relationship for owner
+    owner_rel = UserPodcast(
+        user_id=owner.id,
         podcast_id=podcast.podcast_id,
         role="owner"
     )
-    session.add(user_podcast_rel)
+    session.add(owner_rel)
+
+    # Create UserPodcast relationship for viewer_user as "viewer" role
+    viewer_rel = UserPodcast(
+        user_id=viewer_user.id,
+        podcast_id=podcast.podcast_id,
+        role="viewer"
+    )
+    session.add(viewer_rel)
 
     await session.commit()
     await session.refresh(podcast)

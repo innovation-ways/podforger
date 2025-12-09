@@ -7,7 +7,7 @@ Provides subscription management, subscription feed, and notification settings.
 from typing import Annotated
 
 import structlog
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_current_user
@@ -19,6 +19,7 @@ from app.schemas.subscription import (
     SubscriptionFeedResponse,
     SubscriptionListResponse,
     SubscriptionResponse,
+    UnreadCountResponse,
 )
 from app.services.podcast_subscription_service import PodcastSubscriptionService
 
@@ -41,11 +42,13 @@ async def subscribe_to_podcast(
     data: SubscriptionCreate,
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
+    response: Response,
 ):
     """
     Subscribe to a public podcast.
 
     Creates a new subscription or returns existing if already subscribed.
+    Returns 201 Created for new subscriptions, 200 OK for existing ones.
     """
     logger.info(
         "subscribe_request",
@@ -55,11 +58,22 @@ async def subscribe_to_podcast(
 
     service = PodcastSubscriptionService(db)
 
+    # Check for existing active subscription before calling subscribe
+    existing = await service.get_subscription(
+        user_id=current_user.user_id,
+        podcast_id=data.podcast_id,
+    )
+    already_subscribed = existing is not None and existing.is_active
+
     try:
         subscription = await service.subscribe(
             user_id=current_user.user_id,
             podcast_id=data.podcast_id,
         )
+
+        # Return 200 OK for existing subscriptions, 201 Created for new ones
+        if already_subscribed:
+            response.status_code = status.HTTP_200_OK
 
         return SubscriptionResponse(
             subscription_id=subscription.subscription_id,
@@ -192,6 +206,26 @@ async def get_subscription_feed(
         pages=result["pages"],
         has_new_episodes=result["has_new_episodes"],
     )
+
+
+@router.get(
+    "/unread-count",
+    response_model=UnreadCountResponse,
+)
+async def get_unread_count(
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    """
+    Get count of unread episodes from subscribed podcasts.
+
+    Returns the number of episodes published after the user's last
+    feed view for each subscribed podcast.
+    """
+    service = PodcastSubscriptionService(db)
+    unread_count = await service.get_unread_count(user_id=current_user.user_id)
+
+    return UnreadCountResponse(unread_count=unread_count)
 
 
 @router.patch(

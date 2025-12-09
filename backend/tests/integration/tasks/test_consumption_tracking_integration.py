@@ -419,12 +419,11 @@ class TestConsumptionTrackingIntegration:
 class TestQuotaExceededScenarios:
     """Integration tests for quota exceeded scenarios."""
 
-    async def test_consumption_allowed_when_exceeding_quota(self, session, regular_user):
-        """Test that consumption tracking works even when exceeding quota.
+    async def test_consumption_rejected_when_exceeding_quota(self, session, regular_user):
+        """Test that consumption tracking rejects when exceeding quota.
 
-        Note: The consumption tracking itself doesn't enforce limits - that's
-        done at the API level before allowing episode creation. The remaining
-        value may be capped at 0 depending on implementation.
+        The UsageService enforces quota limits in track_consumption. Episodes
+        that exceed available credits will raise ValueError.
         """
         # Arrange - Small quota (10 minutes)
         free_tier = TierConfiguration(
@@ -467,20 +466,12 @@ class TestQuotaExceededScenarios:
         tier_service = TierService(session)
         usage_service = UsageService(session, tier_service)
 
-        # Act - Track consumption (should succeed, tracking doesn't enforce limits)
-        usage_record = await usage_service.track_consumption(
-            user_id=regular_user.id,
-            episode_id=episode.episode_id,
-            minutes=15.0,
-            description="Episode 1",
-            episode_number=1
-        )
-
-        # Assert - Record created, balance shows exceeded
-        assert usage_record is not None
-
-        balance = await usage_service.get_quota_balance(regular_user.id)
-        assert balance["monthly_used"] == 15
-        # Remaining is capped at 0 (no negative values) or shows actual negative
-        # The implementation may return 0 or -5 depending on design choice
-        assert balance["monthly_remaining"] <= 0  # Exceeded quota
+        # Act & Assert - Track consumption should raise ValueError for insufficient credits
+        with pytest.raises(ValueError, match="Insufficient credits"):
+            await usage_service.track_consumption(
+                user_id=regular_user.id,
+                episode_id=episode.episode_id,
+                minutes=15.0,
+                description="Episode 1",
+                episode_number=1
+            )

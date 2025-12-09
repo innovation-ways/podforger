@@ -6,6 +6,7 @@ Tests the subscription API including subscribe, unsubscribe, feed, and notificat
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.podcast import Podcast
@@ -259,7 +260,7 @@ class TestGetSubscriptionsEndpoint:
 
         # Subscribe to all
         podcasts = await db_session.execute(
-            "SELECT podcast_id FROM podcasts WHERE is_public = true"
+            text("SELECT podcast_id FROM podcasts WHERE is_public = true")
         )
         for (podcast_id,) in podcasts:
             await authenticated_client.post(

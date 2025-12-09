@@ -235,3 +235,182 @@ class PublicPodcastService:
             order_by=order_by,
             order_direction=order_direction,
         )
+
+    # =========================================================================
+    # F083: Public Podcast Episodes
+    # =========================================================================
+
+    async def get_public_podcast_episodes(
+        self,
+        podcast_id: int,
+        limit: int = 20,
+        offset: int = 0,
+    ) -> dict | None:
+        """
+        Get published episodes for a public podcast.
+
+        Args:
+            podcast_id: Podcast ID
+            limit: Maximum number of results
+            offset: Pagination offset
+
+        Returns:
+            Dict with episodes list and total count, or None if podcast not public
+        """
+        # First verify the podcast is public
+        podcast_query = select(Podcast).where(
+            Podcast.podcast_id == podcast_id,
+            Podcast.is_public == True,
+        )
+        podcast_result = await self.session.execute(podcast_query)
+        podcast = podcast_result.scalar_one_or_none()
+
+        if not podcast:
+            return None
+
+        # Count total published episodes
+        count_query = (
+            select(func.count())
+            .select_from(Episode)
+            .where(
+                Episode.podcast_id == podcast_id,
+                Episode.is_public == True,
+                Episode.status == "completed",
+            )
+        )
+        count_result = await self.session.execute(count_query)
+        total = count_result.scalar_one()
+
+        # Get published episodes ordered by creation date (newest first)
+        episodes_query = (
+            select(Episode)
+            .where(
+                Episode.podcast_id == podcast_id,
+                Episode.is_public == True,
+                Episode.status == "completed",
+            )
+            .order_by(Episode.created_date.desc())
+            .limit(limit)
+            .offset(offset)
+        )
+        episodes_result = await self.session.execute(episodes_query)
+        episodes = episodes_result.scalars().all()
+
+        return {
+            "episodes": [
+                {
+                    "episode_id": ep.episode_id,
+                    "episode_number": ep.episode_number,
+                    "title": ep.title,
+                    "description": ep.description,
+                    "audio_duration_seconds": ep.audio_duration_seconds,
+                    "published_at": ep.published_at,
+                    "created_at": ep.created_date,
+                }
+                for ep in episodes
+            ],
+            "total": total,
+        }
+
+    async def get_public_episode_detail(
+        self,
+        podcast_id: int,
+        episode_id: int,
+    ) -> dict | None:
+        """
+        Get detailed information about a single published episode.
+
+        Args:
+            podcast_id: Podcast ID (must be public)
+            episode_id: Episode ID (must be published)
+
+        Returns:
+            Episode dict with segments and topics, or None if not found/not public
+        """
+        from app.models.episode import EpisodeSegment
+        from app.models.topic import Topic
+
+        # Verify podcast is public AND episode belongs to it AND episode is published
+        query = (
+            select(Episode)
+            .join(Podcast, Episode.podcast_id == Podcast.podcast_id)
+            .where(
+                Episode.episode_id == episode_id,
+                Episode.podcast_id == podcast_id,
+                Episode.is_public == True,
+                Episode.status == "completed",
+                Podcast.is_public == True,
+            )
+        )
+        result = await self.session.execute(query)
+        episode = result.scalar_one_or_none()
+
+        if not episode:
+            return None
+
+        # Get podcast title
+        podcast_query = select(Podcast.title).where(Podcast.podcast_id == podcast_id)
+        podcast_result = await self.session.execute(podcast_query)
+        podcast_title = podcast_result.scalar_one_or_none() or "Unknown Podcast"
+
+        # Get segments ordered by segment_order
+        segments_query = (
+            select(EpisodeSegment)
+            .where(EpisodeSegment.episode_id == episode_id)
+            .order_by(EpisodeSegment.segment_order)
+        )
+        segments_result = await self.session.execute(segments_query)
+        segments = segments_result.scalars().all()
+
+        # Get topics via episode_topics junction table
+        from sqlalchemy import Table, MetaData
+        from app.core.database import Base
+
+        # Query topics associated with this episode
+        topics_query = (
+            select(Topic)
+            .join(
+                Base.metadata.tables["episode_topics"],
+                Topic.topic_id == Base.metadata.tables["episode_topics"].c.topic_id,
+            )
+            .where(Base.metadata.tables["episode_topics"].c.episode_id == episode_id)
+        )
+        topics_result = await self.session.execute(topics_query)
+        topics = topics_result.scalars().all()
+
+        # Build topics list (research sources not implemented yet - return empty)
+        topics_with_sources = [
+            {
+                "topic_id": topic.topic_id,
+                "title": topic.title,
+                "description": topic.description,
+                "research_sources": [],  # Research sources feature not implemented yet
+            }
+            for topic in topics
+        ]
+
+        return {
+            "episode_id": episode.episode_id,
+            "podcast_id": episode.podcast_id,
+            "podcast_title": podcast_title,
+            "episode_number": episode.episode_number,
+            "title": episode.title,
+            "description": episode.description,
+            "status": episode.status,
+            "audio_duration_seconds": episode.audio_duration_seconds,
+            "published_at": episode.published_at,
+            "created_at": episode.created_date,
+            "segments": [
+                {
+                    "segment_id": seg.segment_id,
+                    "segment_type": seg.segment_type,
+                    "segment_order": seg.segment_order,
+                    "script_text": seg.script_text,
+                    "participating_casters": seg.participating_casters or [],
+                    "audio_duration_seconds": seg.audio_duration_seconds,
+                    "topic_id": seg.topic_id,
+                }
+                for seg in segments
+            ],
+            "topics": topics_with_sources,
+        }

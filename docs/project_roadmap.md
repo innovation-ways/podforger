@@ -2,11 +2,21 @@
 
 **Purpose**: Master planning document tracking all features, milestones, and implementation progress
 
-**Last Updated**: 2025-12-06 (F081 Credit Consumption Priority bug fix added)
-**Status**: Active Implementation Phase - Near Production Ready
-**Current Phase**: Phases 1-4 Substantially Complete
-**Recent Milestone**: **Phase 1: 100% Complete (40/40)** | **Phase 2: 90% Complete (27/30)** | **Phase 4: 88% Complete (14/21)** - TTS fully functional, Stripe integration complete, generating production episodes
-**Active Bug Fix**: 🔴 F081 - Credit Consumption Priority (critical billing accuracy issue)
+**Last Updated**: 2025-12-09
+**Status**: Pre-Launch Phase - Core features functional, preparing for production
+**Current Phase**: Phases 1-4 Substantially Complete (~65% overall)
+**Recent Milestones**:
+- **Phase 1: 100% Complete** (40/40 tasks)
+- **Phase 2: 90% Complete** (27/30 tasks)
+- **Phase 4: 88% Complete** (14/16 tasks)
+- **Features F080-F085**: ✅ All implemented (Feedback, Credits, Subscriptions, Packages, TTS)
+
+**Go-Live Blockers**:
+1. Tavily Search API (registration pending)
+2. Stripe Payment API (registration pending)
+3. Security audit
+4. Backup/recovery procedures
+5. Production environment setup
 
 ---
 
@@ -29,17 +39,17 @@
 - 📋 **Planning Features?** → See [FEATURES_ROADMAP.md](FEATURES_ROADMAP.md) for all 32 features with priorities
 - 📊 **Overall Progress?** → Continue reading this document for historical context
 
-**Current Critical Path** (10 features, 3-4 weeks to launch):
-1. ✅ F020: API Integration (🚧 IN PROGRESS - 85% done)
-2. ⏸️ F021: Email Verification (1-2 days)
-3. ⏸️ F022: Rate Limiting (2-3 days)
-4. ⏸️ F024: Mobile Responsive (3-4 days)
-5. ⏸️ F047: Stripe Integration (4-5 days)
-6. ⏸️ F048: Tier Implementation (3-4 days)
-7. ⏸️ F049: Usage Tracking (2-3 days)
-8. ⏸️ F025: Publishing Control (2-3 days)
-9. ⏸️ F026: Public Library (3-4 days)
-10. ⏸️ F036: RSS Feeds (2-3 days)
+**Current Critical Path** (estimated 2-3 weeks to launch):
+1. ✅ F020: API Integration (~85% done)
+2. ✅ F080: Feedback System (implemented)
+3. ✅ F081: Credit Consumption Priority (implemented)
+4. ✅ F082: Annual Subscriptions (implemented)
+5. ✅ F083: Public Library Subscriptions (implemented)
+6. ✅ F084: Minute Packages (implemented)
+7. ✅ F085: Multiple TTS Support (implemented)
+8. ⏸️ Tavily API Integration (pending registration)
+9. ⏸️ Stripe API Integration (pending registration)
+10. ⏸️ Security Audit + Production Setup
 
 **Launch Value Proposition**:
 - Users can create AI podcasts (Free: 30min/mo, Pro: $29-39/mo for 500min/mo)
@@ -55,29 +65,31 @@
 
 ### Key Discoveries
 
-**Backend Achievements** (vs. documented):
-- ✅ **227 API endpoints** implemented (vs. 78+ claimed) = **+191% over estimates**
-- ✅ **53 service classes** (vs. 36 claimed) = **+47% over estimates**
-- ✅ **67 ORM models** across 52 tables (vs. 24 models / 43 tables) = **+179% / +21%**
-- ✅ **2,665 test functions** with 5,648 assertions (vs. 626+ claimed) = **+426% over estimates**
-- ✅ **37 Alembic migrations** (vs. 27 claimed) = **+37% over estimates**
-- ✅ **Phase 1: 100% COMPLETE** (all 40/40 tasks, including previously reported email gap)
-- ✅ **Phase 4 (Payments): 88% COMPLETE** - F047 (Stripe), F048 (Tiers), F049 (Quota) fully implemented but previously marked "NOT STARTED"
+**Backend Achievements** (as of 2025-12-09):
+- ✅ **26 API endpoint files** (~11,167 lines in backend/app/api/v1/)
+- ✅ **70 service classes** (~24,121 lines in backend/app/services/)
+- ✅ **34 ORM models** across 59 database tables
+- ✅ **316 backend test files** with comprehensive coverage
+- ✅ **54 Alembic migrations** (including F080-F085)
+- ✅ **Phase 1: 100% COMPLETE** (all 40/40 tasks)
+- ✅ **Phase 4 (Payments): 88% COMPLETE** - Stripe, Tiers, Quota, Subscriptions
+- ✅ **Recent Features F080-F085**: Feedback, Credit Consumption, Annual Subs, Public Library, Packages, Multi-TTS
 
-**Frontend Achievements** (vs. documented):
-- ✅ **226 UI components** (vs. 166 claimed) = **+36% over estimates**
-- ✅ **36 page files** (vs. 25 claimed) = **+44% over estimates**
-- ✅ **22 custom API hooks** (vs. 16 claimed) = **+38% over estimates**
-- ✅ **44 E2E test specs** (vs. 36 claimed) = **+22% over estimates**
-- ✅ **12 React Admin resources** (vs. 7+ claimed) = **+71% over estimates**
-- ✅ Episode Detail Page **FULLY IMPLEMENTED** (previously incorrectly marked as "placeholder")
-- ✅ Settings page **COMPLETE** (1000+ lines, comprehensive)
+**Frontend Achievements** (as of 2025-12-09):
+- ✅ **88 UI components** in frontend/components/
+- ✅ **27 page files** in frontend/app/
+- ✅ **112 frontend test files** (E2E + unit tests)
+- ✅ **47 Playwright E2E specs**
+- ✅ Episode Detail Page fully implemented
+- ✅ Settings page complete
+- ✅ Dashboard, Library, Admin interfaces complete
 
-**Critical Discrepancies Identified**:
-1. ⚠️ **Authentication Implementation Mismatch**:
-   - **Documented**: NextAuth.js with httpOnly cookies
-   - **Actual**: Custom JWT with localStorage
-   - **Risk**: XSS vulnerability, security review needed before production
+**Authentication Status** (F070 Migration Complete):
+- ✅ **NextAuth.js with httpOnly cookies** - Secure JWT session management
+- ✅ Credentials provider (email/password via FastAPI backend)
+- ✅ Google OAuth support configured
+- ✅ 30-day session expiration
+- ✅ XSS-safe token storage (httpOnly cookies, not localStorage)
 
 2. ⚠️ **Phase 4 Status Error**:
    - **Documented**: "NOT STARTED (0/16)"
@@ -127,7 +139,7 @@
   - **226 UI components** implemented (145 main app + 81 admin)
   - **36 page files** created with full routing
   - **22 custom API hooks** with real backend integration
-  - ⚠️ **Authentication**: Custom JWT + localStorage (NOT NextAuth.js httpOnly cookies as documented)
+  - ✅ **Authentication**: NextAuth.js with httpOnly cookies (F070 migration complete)
   - Dashboard with podcast and episode management (fully functional)
   - Admin interface with React Admin (12 resources, fully integrated)
   - Landing page and public pages complete
@@ -230,7 +242,7 @@
 - ✅ DD-F060: Podcast Episode Scheduling Enhancement (Phase 1-2 complete: backend services, APIs, notifications)
 - ✅ Settings page: Fully implemented (1000+ lines, comprehensive)
 - ✅ Episode Detail Page: **FULLY IMPLEMENTED** (NOT a placeholder as previously claimed)
-- ⚠️ **Authentication**: Custom JWT + localStorage implementation (NOT NextAuth.js + httpOnly cookies as documented in CLAUDE.md - security review needed)
+- ✅ **Authentication**: NextAuth.js with httpOnly cookies (F070 migration complete - secure)
 
 **Remaining Work** (3/30 tasks):
 - ⏸️ Real-time WebSocket updates (optional enhancement for live episode progress)

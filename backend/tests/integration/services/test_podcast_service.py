@@ -747,13 +747,16 @@ class TestF058CoverImageOperations:
 
     @pytest.mark.asyncio
     async def test_get_cover_image_not_found(self, session: AsyncSession, user_podcast):
-        """Should raise error when no cover image exists"""
+        """Should return default logo when no cover image exists"""
         from app.services.podcast_service import PodcastService
 
         service = PodcastService(session)
 
-        with pytest.raises(ValueError, match="No cover image"):
-            await service.get_cover_image(user_podcast.podcast_id)
+        # Service returns default logo instead of raising error
+        cover_bytes, content_type = await service.get_cover_image(user_podcast.podcast_id)
+        assert cover_bytes is not None
+        assert content_type in ["image/png", "image/jpeg"]
+        assert len(cover_bytes) > 0
 
 
 class TestF058EnhancedPodcastDetail:
@@ -782,15 +785,61 @@ class TestF058EnhancedPodcastDetail:
         assert len(detail["casters"]) == 2
 
     @pytest.mark.asyncio
-    async def test_get_enhanced_detail_with_stats(self, session: AsyncSession, user_podcast_with_episodes):
+    async def test_get_enhanced_detail_with_stats(self, session: AsyncSession, regular_user):
         """Should include episode statistics"""
         from app.services.podcast_service import PodcastService
+        from app.models.podcast import Podcast
+        from app.models.episode import Episode
+        from app.models.associations import UserPodcast
+
+        # Create podcast
+        podcast = Podcast(
+            user_id=regular_user.user_id,
+            title="Stats Test Podcast",
+            description="Testing statistics",
+            language_code="en",
+        )
+        session.add(podcast)
+        await session.flush()
+
+        # Create UserPodcast ownership entry
+        user_podcast = UserPodcast(
+            user_id=regular_user.user_id,
+            podcast_id=podcast.podcast_id,
+            role="owner"
+        )
+        session.add(user_podcast)
+
+        # Create completed episodes with audio duration
+        # Episode 1: 30 minutes (1800 seconds)
+        episode1 = Episode(
+            podcast_id=podcast.podcast_id,
+            episode_number=1,
+            title="Episode 1",
+            status="completed",
+            audio_duration_seconds=1800,
+        )
+        session.add(episode1)
+
+        # Episode 2: 30 minutes (1800 seconds)
+        episode2 = Episode(
+            podcast_id=podcast.podcast_id,
+            episode_number=2,
+            title="Episode 2",
+            status="completed",
+            audio_duration_seconds=1800,
+        )
+        session.add(episode2)
+
+        await session.commit()
 
         service = PodcastService(session)
-        detail = await service.get_enhanced_detail(user_podcast_with_episodes.podcast_id)
+        detail = await service.get_enhanced_detail(podcast.podcast_id)
 
-        assert detail["stats"]["episode_count"] == 3
-        assert detail["stats"]["total_duration_minutes"] == 90
+        # 2 completed episodes with duration
+        assert detail["stats"]["episode_count"] == 2
+        # 30 + 30 = 60 minutes total
+        assert detail["stats"]["total_duration_minutes"] == 60
 
     @pytest.mark.asyncio
     async def test_get_enhanced_detail_not_found(self, session: AsyncSession):

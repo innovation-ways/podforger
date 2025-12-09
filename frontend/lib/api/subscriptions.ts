@@ -75,17 +75,17 @@ export async function listSubscriptions(
 /**
  * Get episodes from subscribed podcasts
  * @param params - Pagination and filter parameters
- * @returns Feed of episodes with new/viewed status
+ * @returns Feed of episodes with pagination
  */
 export async function getSubscriptionFeed(
   params?: SubscriptionFeedParams
 ): Promise<SubscriptionFeedResponse> {
   const searchParams = new URLSearchParams();
-  if (params?.limit !== undefined) {
-    searchParams.set('limit', String(params.limit));
+  if (params?.page !== undefined) {
+    searchParams.set('page', String(params.page));
   }
-  if (params?.offset !== undefined) {
-    searchParams.set('offset', String(params.offset));
+  if (params?.perPage !== undefined) {
+    searchParams.set('perPage', String(params.perPage));
   }
   if (params?.podcastId !== undefined) {
     searchParams.set('podcast_id', String(params.podcastId));

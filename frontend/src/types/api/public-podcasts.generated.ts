@@ -43,3 +43,70 @@ export interface PublicPodcastListParams {
   limit?: number;
   offset?: number;
 }
+
+
+// =============================================================================
+// F083: Public Podcast Episodes Types
+// =============================================================================
+
+// Episode list item for public podcast
+export interface PublicEpisodeListItem {
+  episodeId: number;
+  episodeNumber: number;
+  title: string | null;
+  description: string | null;
+  audioDurationSeconds: number | null;
+  publishedAt: string | null;
+  createdAt: string;
+}
+
+// Response for episode list
+export interface PublicEpisodeListResponse {
+  episodes: PublicEpisodeListItem[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+// Segment in public episode detail
+export interface PublicSegment {
+  segmentId: number;
+  segmentType: string;
+  segmentOrder: number;
+  scriptText: string | null;
+  participatingCasters: number[];
+  audioDurationSeconds: number | null;
+  topicId: number | null;
+}
+
+// Research source for topic
+export interface PublicResearchSource {
+  sourceId: number;
+  url: string;
+  title: string;
+  description: string | null;
+}
+
+// Topic in public episode detail
+export interface PublicTopic {
+  topicId: number;
+  title: string;
+  description: string | null;
+  researchSources: PublicResearchSource[];
+}
+
+// Full episode detail response
+export interface PublicEpisodeDetailResponse {
+  episodeId: number;
+  podcastId: number;
+  podcastTitle: string;
+  episodeNumber: number;
+  title: string | null;
+  description: string | null;
+  status: string;
+  audioDurationSeconds: number | null;
+  publishedAt: string | null;
+  createdAt: string;
+  segments: PublicSegment[];
+  topics: PublicTopic[];
+}

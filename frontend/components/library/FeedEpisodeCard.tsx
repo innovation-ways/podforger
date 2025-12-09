@@ -2,8 +2,7 @@
  * FeedEpisodeCard Component
  * F083: Public Library Subscriptions
  *
- * Episode card for subscription feed with red dot indicator
- * for new (unseen) episodes.
+ * Episode card for subscription feed.
  */
 
 'use client';
@@ -14,7 +13,6 @@ import { Play } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import type { FeedEpisode } from '@/src/types/api/subscriptions.generated';
-import { cn } from '@/lib/utils';
 
 interface FeedEpisodeCardProps {
   /** Episode data from subscription feed */
@@ -27,15 +25,14 @@ interface FeedEpisodeCardProps {
  * Episode card for subscription feed
  *
  * Features:
- * - Red dot indicator for new (unseen) episodes
  * - Podcast cover image with fallback
  * - Episode title, description, duration, and relative time
- * - Clicking clears the red dot by calling onView
+ * - Clicking navigates to episode and calls onView
  *
  * @example
  * <FeedEpisodeCard
  *   episode={episode}
- *   onView={() => markViewed(episode.episodeId)}
+ *   onView={() => markViewed(episode.episode_id)}
  * />
  */
 export function FeedEpisodeCard({ episode, onView }: FeedEpisodeCardProps) {
@@ -47,7 +44,7 @@ export function FeedEpisodeCard({ episode, onView }: FeedEpisodeCardProps) {
 
   return (
     <Link
-      href={`/podcasts/${episode.podcast.podcastId}/episodes/${episode.episodeId}`}
+      href={`/podcasts/${episode.podcast_id}/episodes/${episode.episode_id}`}
       onClick={onView}
       data-testid="feed-episode-card"
     >
@@ -55,10 +52,10 @@ export function FeedEpisodeCard({ episode, onView }: FeedEpisodeCardProps) {
         <CardContent className="flex gap-4 p-4">
           {/* Podcast cover image */}
           <div className="relative h-20 w-20 shrink-0 rounded-md overflow-hidden bg-muted">
-            {episode.podcast.coverImageUrl ? (
+            {episode.podcast_cover_url ? (
               <Image
-                src={episode.podcast.coverImageUrl}
-                alt={episode.podcast.title}
+                src={episode.podcast_cover_url}
+                alt={episode.podcast_title}
                 fill
                 className="object-cover"
                 data-testid="episode-cover-image"
@@ -72,28 +69,14 @@ export function FeedEpisodeCard({ episode, onView }: FeedEpisodeCardProps) {
 
           {/* Episode info */}
           <div className="flex-1 min-w-0">
-            {/* Title with red dot indicator */}
-            <div className="flex items-center gap-2">
-              {/* Red dot for new episodes */}
-              {episode.isNew && (
-                <span
-                  className="h-2 w-2 rounded-full bg-red-500 shrink-0"
-                  aria-label="New episode"
-                />
-              )}
-              <h3
-                className={cn(
-                  'font-medium truncate text-foreground',
-                  episode.isNew && 'font-semibold'
-                )}
-              >
-                {episode.title}
-              </h3>
-            </div>
+            {/* Title */}
+            <h3 className="font-medium truncate text-foreground">
+              {episode.title || `Episode ${episode.episode_number}`}
+            </h3>
 
             {/* Podcast title */}
             <p className="text-sm text-muted-foreground truncate">
-              {episode.podcast.title}
+              {episode.podcast_title}
             </p>
 
             {/* Description (optional) */}
@@ -106,14 +89,23 @@ export function FeedEpisodeCard({ episode, onView }: FeedEpisodeCardProps) {
             {/* Metadata row */}
             <div className="flex items-center gap-4 mt-2 text-xs text-muted-foreground">
               {/* Relative time */}
-              <span>
-                {formatDistanceToNow(new Date(episode.publishedAt), {
-                  addSuffix: true,
-                })}
-              </span>
+              {episode.published_at && (
+                <span>
+                  {formatDistanceToNow(new Date(episode.published_at), {
+                    addSuffix: true,
+                  })}
+                </span>
+              )}
 
               {/* Duration */}
-              {episode.duration && <span>{formatDuration(episode.duration)}</span>}
+              {episode.audio_duration_seconds && (
+                <span>{formatDuration(episode.audio_duration_seconds)}</span>
+              )}
+
+              {/* Play count */}
+              {episode.play_count > 0 && (
+                <span>{episode.play_count} plays</span>
+              )}
             </div>
           </div>
         </CardContent>

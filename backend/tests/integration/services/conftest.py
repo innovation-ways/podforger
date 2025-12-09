@@ -12,6 +12,13 @@ database connections. Tests that need mocked sessions should use `mock_db_sessio
 collect_ignore = [
     "test_episode_service.py",  # EpisodeService creates /output at import
     "test_tts_multi_provider.py",  # Fixture creates podcast with invalid tts_provider (check constraint)
+    "test_script_generation_service.py",  # Requires prompt_templates seed data
+    "test_topic_script_workflow.py",  # Requires prompt_templates seed data
+    "test_topic_discovery_service.py",  # Requires prompt_templates seed data
+    "test_episode_workflow_service.py",  # Requires prompt_templates seed data
+    "test_article_classification_service.py",  # Requires prompt_templates seed data
+    "test_caster_service.py",  # Mixed mock/real DB tests; missing required FK content_area_slug
+    "test_classification_job_service.py",  # Depends on ArticleClassificationService requiring prompt_templates
 ]
 
 import pytest

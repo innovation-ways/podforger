@@ -137,3 +137,137 @@ class PublicPodcastSearchParams(BaseModel):
             }
         }
     )
+
+
+# =============================================================================
+# F083: Public Podcast Episodes Schemas
+# =============================================================================
+
+
+class PublicEpisodeListItem(BaseModel):
+    """Episode item for public podcast episode list."""
+
+    episode_id: int = Field(..., description="Episode ID", serialization_alias="episodeId")
+    episode_number: int = Field(..., description="Episode number", serialization_alias="episodeNumber")
+    title: str | None = Field(None, description="Episode title")
+    description: str | None = Field(None, description="Episode description")
+    audio_duration_seconds: int | None = Field(None, description="Audio duration in seconds", serialization_alias="audioDurationSeconds")
+    published_at: datetime | None = Field(None, description="When episode was published", serialization_alias="publishedAt")
+    created_at: datetime = Field(..., description="Episode creation timestamp", serialization_alias="createdAt")
+
+    model_config = ConfigDict(
+        from_attributes=True,
+        json_schema_extra={
+            "example": {
+                "episodeId": 42,
+                "episodeNumber": 5,
+                "title": "Latest Tech Trends",
+                "description": "Discussing the newest developments in AI",
+                "audioDurationSeconds": 1200,
+                "publishedAt": "2025-11-15T10:00:00Z",
+                "createdAt": "2025-11-14T08:00:00Z",
+            }
+        },
+    )
+
+
+class PublicEpisodeListResponse(BaseModel):
+    """Response for public podcast episodes list."""
+
+    items: list[PublicEpisodeListItem] = Field(..., description="List of published episodes")
+    total: int = Field(..., description="Total number of published episodes")
+    limit: int = Field(..., description="Page size limit")
+    offset: int = Field(..., description="Pagination offset")
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "items": [
+                    {
+                        "episodeId": 42,
+                        "episodeNumber": 5,
+                        "title": "Latest Tech Trends",
+                        "audioDurationSeconds": 1200,
+                        "publishedAt": "2025-11-15T10:00:00Z",
+                        "createdAt": "2025-11-14T08:00:00Z",
+                    }
+                ],
+                "total": 10,
+                "limit": 20,
+                "offset": 0,
+            }
+        }
+    )
+
+
+class PublicSegmentResponse(BaseModel):
+    """Segment response for public episode detail."""
+
+    segment_id: int = Field(..., description="Segment ID", serialization_alias="segmentId")
+    segment_type: str = Field(..., description="Segment type", serialization_alias="segmentType")
+    segment_order: int = Field(..., description="Segment order", serialization_alias="segmentOrder")
+    script_text: str | None = Field(None, description="Segment script text", serialization_alias="scriptText")
+    participating_casters: list[int] = Field(default_factory=list, description="Caster IDs", serialization_alias="participatingCasters")
+    audio_duration_seconds: int | None = Field(None, description="Segment duration", serialization_alias="audioDurationSeconds")
+    topic_id: int | None = Field(None, description="Related topic ID", serialization_alias="topicId")
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class PublicResearchSource(BaseModel):
+    """Research source for public topic."""
+
+    source_id: int = Field(..., description="Source ID", serialization_alias="sourceId")
+    url: str = Field(..., description="Source URL")
+    title: str = Field(..., description="Source title")
+    description: str | None = Field(None, description="Source description")
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class PublicTopicResponse(BaseModel):
+    """Topic response for public episode detail."""
+
+    topic_id: int = Field(..., description="Topic ID", serialization_alias="topicId")
+    title: str = Field(..., description="Topic title")
+    description: str | None = Field(None, description="Topic description")
+    research_sources: list[PublicResearchSource] = Field(default_factory=list, description="Research sources", serialization_alias="researchSources")
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class PublicEpisodeDetailResponse(BaseModel):
+    """Detailed response for a single public episode."""
+
+    episode_id: int = Field(..., description="Episode ID", serialization_alias="episodeId")
+    podcast_id: int = Field(..., description="Podcast ID", serialization_alias="podcastId")
+    podcast_title: str = Field(..., description="Podcast title", serialization_alias="podcastTitle")
+    episode_number: int = Field(..., description="Episode number", serialization_alias="episodeNumber")
+    title: str | None = Field(None, description="Episode title")
+    description: str | None = Field(None, description="Episode description")
+    status: str = Field(..., description="Episode status")
+    audio_duration_seconds: int | None = Field(None, description="Audio duration", serialization_alias="audioDurationSeconds")
+    published_at: datetime | None = Field(None, description="When published", serialization_alias="publishedAt")
+    created_at: datetime = Field(..., description="When created", serialization_alias="createdAt")
+    segments: list[PublicSegmentResponse] = Field(default_factory=list, description="Episode segments")
+    topics: list[PublicTopicResponse] = Field(default_factory=list, description="Episode topics")
+
+    model_config = ConfigDict(
+        from_attributes=True,
+        json_schema_extra={
+            "example": {
+                "episodeId": 42,
+                "podcastId": 9,
+                "podcastTitle": "Tech News Daily",
+                "episodeNumber": 5,
+                "title": "Latest Tech Trends",
+                "description": "Discussing the newest developments",
+                "status": "completed",
+                "audioDurationSeconds": 1200,
+                "publishedAt": "2025-11-15T10:00:00Z",
+                "createdAt": "2025-11-14T08:00:00Z",
+                "segments": [],
+                "topics": [],
+            }
+        },
+    )

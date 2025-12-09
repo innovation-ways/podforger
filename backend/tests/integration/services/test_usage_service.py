@@ -224,6 +224,18 @@ async def test_get_quota_balance_with_alacarte(session, test_user):
 @pytest.mark.asyncio
 async def test_track_consumption_creates_record(session, test_user):
     """Consumption tracking should create usage record."""
+    # Create Free tier config (required by UsageService)
+    free_tier = TierConfiguration(
+        id=1,
+        tier_name="free",
+        display_name="Free Tier",
+        monthly_minutes_quota=30,
+        max_podcasts=3,
+        max_episode_duration_minutes=15,
+        retention_days=7,
+    )
+    session.add(free_tier)
+
     # Create episode
     podcast = Podcast(podcast_id=1, user_id=test_user.id, title="Test Podcast")
     episode = Episode(
@@ -255,6 +267,18 @@ async def test_track_consumption_creates_record(session, test_user):
 @pytest.mark.asyncio
 async def test_track_consumption_idempotent(session, test_user):
     """Consumption tracking should be idempotent (no double-charging)."""
+    # Create Free tier config (required by UsageService)
+    free_tier = TierConfiguration(
+        id=1,
+        tier_name="free",
+        display_name="Free Tier",
+        monthly_minutes_quota=30,
+        max_podcasts=3,
+        max_episode_duration_minutes=15,
+        retention_days=7,
+    )
+    session.add(free_tier)
+
     # Create episode
     podcast = Podcast(podcast_id=1, user_id=test_user.id, title="Test Podcast")
     episode = Episode(

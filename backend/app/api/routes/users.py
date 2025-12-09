@@ -267,7 +267,7 @@ async def get_user_schedules(
     schedules_stmt = (
         select(ScheduledTask)
         .where(
-            ScheduledTask.task_type == "episode_generation",
+            ScheduledTask.task_type == "scheduled_episode_creation",
         )
         .order_by(ScheduledTask.created_date.desc())
     )

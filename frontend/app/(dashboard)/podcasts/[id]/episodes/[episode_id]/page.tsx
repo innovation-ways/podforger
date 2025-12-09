@@ -85,29 +85,11 @@ export default function EpisodeDetailPage() {
   const isFailed = episode.status === 'failed';
   const isCompleted = episode.status === 'completed';
 
-  // Generate audio URLs:
-  // - Playback: Use streaming API endpoint (supports range requests for seeking)
-  // - Download: Use authenticated API endpoint (requires JWT token for access control)
-  // Transform static URL (/audio/...) to streaming API endpoint (/api/v1/audio/stream/...)
-  const getStreamingUrl = (staticUrl: string | undefined | null): string | undefined => {
-    if (!staticUrl) return undefined;
-    // Transform /audio/path/to/file.mp3 to /api/v1/audio/stream/path/to/file.mp3
-    if (staticUrl.startsWith('/audio/')) {
-      const path = staticUrl.replace('/audio/', '');
-      const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
-      return `${baseUrl}/audio/stream/${path}`;
-    }
-    // If it's already a full URL with /audio/, transform it
-    if (staticUrl.includes('/audio/') && !staticUrl.includes('/api/v1/audio/stream/')) {
-      const audioIndex = staticUrl.indexOf('/audio/');
-      const path = staticUrl.substring(audioIndex + 7); // +7 for '/audio/'
-      const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
-      return `${baseUrl}/audio/stream/${path}`;
-    }
-    return staticUrl;
-  };
-  const audioStreamUrl = getStreamingUrl(episode.audioStreamUrl) || (episode.episodeId ? getEpisodeAudioUrl(episode.episodeId) : undefined);
-  const audioDownloadUrl = episode.episodeId ? getEpisodeAudioUrl(episode.episodeId) : undefined;
+  // Generate audio URLs using centralized API_BASE_URL from client.ts
+  // This ensures the correct backend host is always used (localhost:8000 in dev)
+  // Note: We don't use episode.audioStreamUrl from API as it returns relative URLs
+  const audioStreamUrl = episode.episodeId ? getEpisodeAudioUrl(episode.episodeId) : undefined;
+  const audioDownloadUrl = audioStreamUrl;
 
   return (
     <div className="container py-8 max-w-7xl">

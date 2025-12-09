@@ -110,7 +110,9 @@ class TestEpisodeSchedulingService:
         # Arrange: ISO 8601 Monday = 1, cron Monday = 1
         publication_schedule = {"dayOfWeek": 1, "timeOfDay": "09:00"}
 
-        with patch('app.services.episode_scheduling_service.get_config_value', return_value=30):
+        # RTF 2.0: 15min (default) * 2.0 = 30min offset
+        # 09:00 - 30min = 08:30
+        with patch('app.services.episode_scheduling_service.get_config_value', return_value=2.0):
             service.task_scheduler.create_scheduled_task = AsyncMock(return_value=1)
 
             # Act
@@ -127,7 +129,9 @@ class TestEpisodeSchedulingService:
         # Arrange: ISO 8601 Sunday = 7, cron Sunday = 0
         publication_schedule = {"dayOfWeek": 7, "timeOfDay": "10:00"}
 
-        with patch('app.services.episode_scheduling_service.get_config_value', return_value=30):
+        # RTF 2.0: 15min (default) * 2.0 = 30min offset
+        # 10:00 - 30min = 09:30
+        with patch('app.services.episode_scheduling_service.get_config_value', return_value=2.0):
             service.task_scheduler.create_scheduled_task = AsyncMock(return_value=1)
 
             # Act
@@ -156,7 +160,9 @@ class TestEpisodeSchedulingService:
         # Arrange: Monday, Wednesday, Friday
         publication_schedule = {"days": [1, 3, 5], "timeOfDay": "09:00"}
 
-        with patch('app.services.episode_scheduling_service.get_config_value', return_value=30):
+        # RTF 2.0: 15min (default) * 2.0 = 30min offset
+        # 09:00 - 30min = 08:30
+        with patch('app.services.episode_scheduling_service.get_config_value', return_value=2.0):
             service.task_scheduler.create_scheduled_task = AsyncMock(side_effect=[10, 11, 12])
 
             # Act
@@ -195,7 +201,9 @@ class TestEpisodeSchedulingService:
         # Arrange: 1st of month
         publication_schedule = {"dayOfMonth": 1, "timeOfDay": "09:00"}
 
-        with patch('app.services.episode_scheduling_service.get_config_value', return_value=30):
+        # RTF 2.0: 15min (default) * 2.0 = 30min offset
+        # 09:00 - 30min = 08:30
+        with patch('app.services.episode_scheduling_service.get_config_value', return_value=2.0):
             service.task_scheduler.create_scheduled_task = AsyncMock(return_value=1)
 
             # Act
@@ -211,7 +219,9 @@ class TestEpisodeSchedulingService:
         # Arrange
         publication_schedule = {"dayOfMonth": 31, "timeOfDay": "12:00"}
 
-        with patch('app.services.episode_scheduling_service.get_config_value', return_value=30):
+        # RTF 2.0: 15min (default) * 2.0 = 30min offset
+        # 12:00 - 30min = 11:30
+        with patch('app.services.episode_scheduling_service.get_config_value', return_value=2.0):
             service.task_scheduler.create_scheduled_task = AsyncMock(return_value=1)
 
             # Act
@@ -350,42 +360,47 @@ class TestEpisodeSchedulingService:
     @pytest.mark.asyncio
     async def test_pause_episode_schedules(self, service, mock_db):
         """Should deactivate all active schedules for podcast"""
-        # Arrange
+        # Arrange - mock tasks with pause() method
         mock_task1 = Mock(schedule_id=10)
+        mock_task1.pause = Mock()
         mock_task2 = Mock(schedule_id=11)
+        mock_task2.pause = Mock()
 
         mock_result = Mock()  # scalar_one_or_none, scalar, scalars, all are NOT async
         mock_result.scalars.return_value.all.return_value = [mock_task1, mock_task2]
         mock_db.execute = AsyncMock(return_value=mock_result)
-
-        service.task_scheduler.deactivate_scheduled_task = AsyncMock()
+        mock_db.commit = AsyncMock()  # For db.commit() call
 
         # Act
         count = await service.pause_episode_schedules(podcast_id=123)
 
         # Assert
         assert count == 2
-        service.task_scheduler.deactivate_scheduled_task.assert_any_call(10)
-        service.task_scheduler.deactivate_scheduled_task.assert_any_call(11)
+        # Service uses task.pause(reason) on each task, not task_scheduler
+        mock_task1.pause.assert_called_once()
+        mock_task2.pause.assert_called_once()
+        mock_db.commit.assert_called_once()
 
     @pytest.mark.asyncio
     async def test_resume_episode_schedules(self, service, mock_db):
         """Should activate all paused schedules for podcast"""
-        # Arrange
+        # Arrange - mock task with resume() method
         mock_task1 = Mock(schedule_id=10)
+        mock_task1.resume = Mock()
 
         mock_result = Mock()  # scalar_one_or_none, scalar, scalars, all are NOT async
         mock_result.scalars.return_value.all.return_value = [mock_task1]
         mock_db.execute = AsyncMock(return_value=mock_result)
-
-        service.task_scheduler.activate_scheduled_task = AsyncMock()
+        mock_db.commit = AsyncMock()  # For db.commit() call
 
         # Act
         count = await service.resume_episode_schedules(podcast_id=123)
 
         # Assert
         assert count == 1
-        service.task_scheduler.activate_scheduled_task.assert_called_once_with(10)
+        # Service uses task.resume() on each task, not task_scheduler
+        mock_task1.resume.assert_called_once()
+        mock_db.commit.assert_called_once()
 
     # ==================== Launch Time Calculation Tests (DD-F060 RTF) ====================
 

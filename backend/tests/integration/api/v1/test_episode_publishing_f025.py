@@ -24,8 +24,9 @@ from app.models.podcast import Podcast
 from app.models.user import User
 from app.models.billing import Subscription, TierConfiguration, SubscriptionPlan
 
-# Skip all tests in this module until the async context issue is fixed
-pytestmark = pytest.mark.skip(reason="F025 tests need async context refactoring - MissingGreenlet issue")
+# Skip these tests - they require the F025 episode publishing endpoints to be implemented
+# The endpoints POST /episodes/{id}/publish and POST /episodes/{id}/unpublish don't exist yet
+pytestmark = pytest.mark.skip(reason="F025 episode publishing endpoints not yet implemented")
 
 
 @pytest_asyncio.fixture

@@ -222,3 +222,14 @@ class UnsubscribeResponse(SubscriptionBase):
 
     success: bool = Field(..., description="Whether unsubscribe was successful")
     message: str = Field(..., description="Status message")
+
+
+# ============================================================================
+# Unread Count Schema
+# ============================================================================
+
+
+class UnreadCountResponse(SubscriptionBase):
+    """Response schema for unread episode count."""
+
+    unread_count: int = Field(..., description="Number of unread episodes from subscriptions")

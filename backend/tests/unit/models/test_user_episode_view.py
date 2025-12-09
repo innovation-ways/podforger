@@ -6,10 +6,8 @@ Tests the episode view tracking model for play history and progress.
 
 import pytest
 
-# Skip entire module - conftest fixtures create FK constraint violations during collection
-pytestmark = pytest.mark.skip(
-    reason="Moved to unit tests - conftest fixtures create FK constraint violations"
-)
+# Unit tests for UserEpisodeView model structure - no database required
+pytestmark = pytest.mark.unit
 
 from datetime import datetime, timezone
 from sqlalchemy import select

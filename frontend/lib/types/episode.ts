@@ -29,6 +29,7 @@ export interface EpisodeDetailResponse extends Omit<components['schemas']['Episo
 }
 
 export type EpisodeSegmentResponse = components['schemas']['EpisodeSegmentResponse'];
+export type EpisodeTopicResponse = components['schemas']['EpisodeTopicResponse'];
 export type EpisodeArticleResponse = components['schemas']['EpisodeArticleResponse'];
 export type EpisodeStatusResponse = components['schemas']['EpisodeStatusResponse'];
 export type EpisodeRetryResponse = components['schemas']['EpisodeRetryResponse'];

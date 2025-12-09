@@ -4,57 +4,69 @@
 
 PodForger's frontend is a modern, mobile-first web application built with **Next.js 16**, **React 19**, and **TypeScript**. The architecture emphasizes developer experience, maintainability, and accessibility while providing a seamless user experience for AI-powered podcast creation.
 
-**Status**: Phase 2 - ⚠️ UI COMPLETE, BACKEND INTEGRATION PENDING (75% Functionally Complete)
-**Design Document References**: DD-F001 through DD-F007
-**Last Updated**: 2025-11-07
+**Status**: Phase 2 - 90% Complete, Backend Integration Functional
+**Design Document References**: DD-F001 through DD-F007, DD-F080 through DD-F085
+**Last Updated**: 2025-12-09
 
 ### Implementation Summary
 
 **Total Progress**:
-- ✅ **88 UI Components** implemented (all visual requirements met)
-- ✅ **27 Page Files** created with full routing
-- ✅ **47 E2E Tests** (Playwright test coverage)
-- ✅ All modules (DD-F001 through DD-F007) UI complete
-- ⚠️ **CRITICAL GAP**: All components use **mock data**, NOT connected to backend APIs
-- ⏸️ **PENDING**: Backend integration (1-2 weeks estimated)
+- ✅ **88 UI Components** implemented
+- ✅ **27 Page Files** with full routing
+- ✅ **112 Frontend Test Files** (47 E2E + unit tests)
+- ✅ All core modules (DD-F001 through DD-F007) complete
+- ✅ Recent features (F080-F085) implemented:
+  - F080: Feedback system UI
+  - F082: Annual subscription billing toggle
+  - F083: Public library and subscriptions
+  - F084: Minute packages purchase flow
+- ✅ Backend API integration working
+- ✅ Authentication: NextAuth.js with httpOnly cookies (F070 migration complete)
 
 ### Module Implementation Status
 
 **✅ Module 1 (DD-F001)**: Foundation & Authentication
-- Status: UI COMPLETE (mock authentication)
-- Components: Authentication UI, protected routes
-- Tests: 25 E2E scenarios
-- Note: Uses mock JWT, needs real backend auth integration
+- Status: COMPLETE (F070 migration)
+- Components: Authentication UI, protected routes, NextAuth.js integration
+- Tests: E2E authentication flows
+- Features: Credentials provider, Google OAuth, httpOnly cookie sessions
 
 **✅ Module 2 (DD-F002)**: Landing Page & Navigation
 - Status: COMPLETE
 - Components: Landing page, navigation, layout components
-- Tests: 48 E2E scenarios
+- Tests: Comprehensive E2E coverage
 
 **✅ Module 3 (DD-F003)**: User Dashboard
-- Status: UI COMPLETE (mock data)
+- Status: COMPLETE
 - Components: Dashboard, podcast list, episode management
-- Note: Displays mock podcasts/episodes, needs API connection
+- Connected to backend APIs
 
 **✅ Module 4 (DD-F004)**: Podcast Creation Wizard
-- Status: UI COMPLETE (5-step wizard with mock submission)
-- Components: Wizard steps, cover image upload, caster selection
-- Note: 13 backend endpoints available but not connected
+- Status: COMPLETE
+- Components: 5-step wizard, cover image upload, caster selection
+- Full backend integration
 
 **✅ Module 5 (DD-F005)**: Admin Dashboard
-- Status: UI COMPLETE (React Admin with mock data)
-- Components: 7 admin resources (RSS, Casters, LLM, Users, Podcasts, Episodes, Launch Processes)
-- Note: Admin UI complete, needs API data provider integration
+- Status: COMPLETE
+- Components: React Admin with 12+ resources
+- Full CRUD operations via API
 
 **✅ Module 6 (DD-F006)**: Episode Detail & Audio Player
-- Status: UI COMPLETE (mock audio playback)
-- Components: Episode detail page, audio player with controls
-- Note: Player works with mock MP3, needs real audio URLs
+- Status: COMPLETE
+- Components: Episode detail page, unified audio player
+- Real audio URLs from backend
 
 **✅ Module 7 (DD-F007)**: Settings & Profile
-- Status: UI PARTIAL (settings page pending)
-- Components: Profile editing UI exists
-- Note: Settings page incomplete, user preferences needs backend integration
+- Status: COMPLETE
+- Components: Settings page (~1000 lines), user preferences
+- Backend integration complete
+
+**✅ Recent Additions (F080-F085)**:
+- F080: Feedback button, form, modal components
+- F082: Billing interval toggle (monthly/annual)
+- F083: Library tabs, subscribe button, podcast cards
+- F084: Package selector, package cards
+- F085: TTS provider selection
 
 ---
 
@@ -115,11 +127,14 @@ PodForger's frontend is a modern, mobile-first web application built with **Next
   - Matches backend validation rules
 
 ### Authentication
-- **NextAuth.js v5** (Auth.js)
-  - JWT integration with backend
-  - Session management
-  - Protected routes
-  - Credential provider for email/password
+- **NextAuth.js v5** (F070 Migration Complete)
+  - JWT tokens stored in httpOnly cookies (XSS-safe)
+  - Credentials provider for email/password (via FastAPI backend)
+  - Google OAuth provider support
+  - 30-day session expiration
+  - Protected routes via NextAuth middleware
+  - `getServerSession` for server components
+  - `useSession` hook for client components
 
 ### Testing
 - **Playwright**

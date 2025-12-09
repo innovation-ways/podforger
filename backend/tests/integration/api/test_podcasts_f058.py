@@ -634,8 +634,6 @@ class TestVoiceSampleFallback:
         user_token: str,
     ):
         """Should fall back to caster_ref.voice_sample when caster.voice_sample is null."""
-        from app.models.caster_reference import CasterReference
-
         # Create podcast
         podcast = Podcast(
             user_id=regular_user.user_id,
@@ -716,8 +714,6 @@ class TestVoiceSampleFallback:
         user_token: str,
     ):
         """Should return 404 when neither caster nor caster_ref has voice sample."""
-        from app.models.caster_reference import CasterReference
-
         # Create podcast
         podcast = Podcast(
             user_id=regular_user.user_id,

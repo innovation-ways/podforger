@@ -156,9 +156,7 @@ async def create_user(
     admin: User = Depends(require_admin),
 ):
     """Create new user (admin-initiated)."""
-    from passlib.context import CryptContext
-
-    pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+    from app.auth.password import hash_password
 
     # Check for duplicate email
     existing = await session.execute(
@@ -171,7 +169,7 @@ async def create_user(
         )
 
     # Hash password
-    hashed_password = pwd_context.hash(data.get("password", "changeme123"))
+    hashed_password = hash_password(data.get("password", "changeme123"))
 
     # Parse name into first_name and last_name
     name = data.get("name", "")

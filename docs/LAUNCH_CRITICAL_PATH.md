@@ -1,9 +1,32 @@
 # PodForger Launch Critical Path
 
-**Purpose**: Track the 10 mandatory tasks required for revenue-generating launch
-**Last Updated**: 2025-11-18
-**Target Launch Date**: TBD (3-4 weeks from today)
-**Current Status**: 1/10 tasks in progress, 9/10 pending
+**Purpose**: Track the mandatory tasks required for revenue-generating launch
+**Last Updated**: 2025-12-09
+**Target Launch Date**: TBD (2-3 weeks estimated)
+**Current Status**: ~65% overall progress - Core features implemented, integration pending
+
+## Go-Live Blockers (Immediate Priorities)
+
+| Priority | Task | Status | Notes |
+|----------|------|--------|-------|
+| 1 | **Tavily Search API** | ⏸️ Pending | API registration required |
+| 2 | **Stripe Payment API** | ⏸️ Pending | API registration required |
+| 3 | **Security Audit** | ⏸️ Pending | Comprehensive review needed |
+| 4 | **Backup/Recovery** | ⏸️ Pending | Procedures documentation needed |
+| 5 | **Production Environment** | ⏸️ Pending | Setup and configuration |
+
+## Recently Completed Features (F080-F085)
+
+| Feature | Description | Status |
+|---------|-------------|--------|
+| F080 | Feedback system with rate limiting | ✅ Complete |
+| F081 | Credit consumption priority | ✅ Complete |
+| F082 | Annual subscriptions | ✅ Complete |
+| F083 | Public library subscriptions | ✅ Complete |
+| F084 | Minute packages (à la carte) | ✅ Complete |
+| F085 | Multiple TTS provider support | ✅ Complete |
+
+---
 
 ---
 
@@ -24,14 +47,14 @@
 
 ## 📊 Progress Overview
 
-| Status | Count | Tasks |
-|--------|-------|-------|
-| ✅ **COMPLETED** | 0 | - |
-| 🚧 **IN PROGRESS** | 1 | F020 |
-| ⏸️ **NOT STARTED** | 9 | F021-F049 |
-| **TOTAL** | **10** | **Critical Path** |
+| Status | Count | Description |
+|--------|-------|-------------|
+| ✅ **COMPLETED** | 6 | F080-F085 (Feedback, Credit Consumption, Subscriptions, Packages, TTS) |
+| 🚧 **IN PROGRESS** | 2 | F020 (API Integration ~85%), F047/F048/F049 (Partial) |
+| ⏸️ **BLOCKED** | 2 | Tavily API, Stripe API (pending registration) |
+| **TOTAL** | **~65%** | **Overall Progress** |
 
-**Estimated Completion**: 3-4 weeks (12-19 days effort + testing buffer)
+**Estimated Completion**: 2-3 weeks (API registrations + security audit + production setup)
 
 ---
 
@@ -853,7 +876,8 @@ CREATE INDEX idx_episodes_is_public ON episodes(is_public) WHERE is_public = TRU
 
 ---
 
-**Document Version**: 1.0
+**Document Version**: 2.0
 **Created**: 2025-11-18
+**Updated**: 2025-12-09
 **Owner**: PodForger Team
 **Review Frequency**: Weekly during launch phase

@@ -121,6 +121,21 @@ class PodcastSubscriptionService:
         logger.info("subscription_deactivated", user_id=user_id, podcast_id=podcast_id)
         return True
 
+    async def get_subscription(
+        self, user_id: int, podcast_id: int
+    ) -> UserPodcastSubscription | None:
+        """
+        Get a subscription by user and podcast ID.
+
+        Args:
+            user_id: ID of the user
+            podcast_id: ID of the podcast
+
+        Returns:
+            UserPodcastSubscription if found, None otherwise
+        """
+        return await self._get_subscription(user_id, podcast_id)
+
     async def is_subscribed(self, user_id: int, podcast_id: int) -> bool:
         """
         Check if a user is subscribed to a podcast.
@@ -397,6 +412,61 @@ class PodcastSubscriptionService:
         )
         await self.db.execute(stmt)
         await self.db.commit()
+
+    async def get_unread_count(self, user_id: int) -> int:
+        """
+        Get count of unread episodes from subscribed podcasts.
+
+        An episode is considered "unread" if it was published after the
+        subscription's last_viewed_at timestamp.
+
+        Args:
+            user_id: ID of the user
+
+        Returns:
+            Count of unread episodes
+        """
+        # Get subscribed podcast IDs with last_viewed_at
+        subscribed_query = (
+            select(UserPodcastSubscription.podcast_id, UserPodcastSubscription.last_viewed_at)
+            .where(
+                and_(
+                    UserPodcastSubscription.user_id == user_id,
+                    UserPodcastSubscription.is_active == True,
+                )
+            )
+        )
+        subscribed_result = await self.db.execute(subscribed_query)
+        subscriptions = subscribed_result.all()
+
+        if not subscriptions:
+            return 0
+
+        last_viewed_map = {s.podcast_id: s.last_viewed_at for s in subscriptions}
+
+        # Count episodes newer than last_viewed_at for each subscription
+        # We need to check each subscription's last_viewed_at individually
+        total_unread = 0
+        for podcast_id, last_viewed_at in last_viewed_map.items():
+            conditions = [
+                Episode.podcast_id == podcast_id,
+                Episode.status == "completed",
+                Episode.is_public == True,
+                Episode.is_active == True,
+            ]
+            # If last_viewed_at is None, count all episodes as unread
+            if last_viewed_at is not None:
+                conditions.append(Episode.published_at > last_viewed_at)
+
+            count_query = (
+                select(func.count())
+                .select_from(Episode)
+                .where(and_(*conditions))
+            )
+            count_result = await self.db.execute(count_query)
+            total_unread += count_result.scalar_one()
+
+        return total_unread
 
     # Private helper methods
 

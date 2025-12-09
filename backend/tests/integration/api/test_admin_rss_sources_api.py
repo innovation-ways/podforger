@@ -76,29 +76,36 @@ class TestAdminRSSSourcesList:
 
     ):
         """Should filter RSS sources by is_active status."""
-        # Create active and inactive sources
+        # Create active and inactive sources with unique names for identification
         active_source = RSSSource(
-            rss_name="Active Source",
-            feed_url="https://active.com/feed/",
+            rss_name="Active Source Filter Test",
+            feed_url="https://active-filter-test.com/feed/",
             is_active=True,
         )
         inactive_source = RSSSource(
-            rss_name="Inactive Source",
-            feed_url="https://inactive.com/feed/",
+            rss_name="Inactive Source Filter Test",
+            feed_url="https://inactive-filter-test.com/feed/",
             is_active=False,
         )
         session.add_all([active_source, inactive_source])
         await session.commit()
+        await session.refresh(active_source)
+        await session.refresh(inactive_source)
 
-        # Filter by active
+        # Filter by active - use isActive (the alias) as query param
         response = await client_admin.get(
-            "/api/v1/admin/rss-sources?is_active=true",
+            "/api/v1/admin/rss-sources?isActive=true",
         )
 
         assert response.status_code == 200
         data = response.json()
         assert len(data["items"]) >= 1
+        # Verify ALL returned items have isActive=True (filter is working)
         assert all(item["isActive"] is True for item in data["items"])
+        # Verify our active source is in the results
+        assert any(item["name"] == "Active Source Filter Test" for item in data["items"])
+        # Verify our inactive source is NOT in the results
+        assert not any(item["name"] == "Inactive Source Filter Test" for item in data["items"])
 
     @pytest.mark.asyncio
     async def test_list_filters_by_category(

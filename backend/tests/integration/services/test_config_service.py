@@ -259,7 +259,7 @@ class TestConfigValidation:
         await service.set_config_value("test", "valid_json", '{"key": "value"}', "json")
 
         # Invalid JSON should raise
-        with pytest.raises(ValueError, match="Invalid JSON"):
+        with pytest.raises(ValueError, match="Invalid json value"):
             await service.set_config_value("test", "invalid_json", "{not valid json}", "json")
 
     @pytest.mark.asyncio

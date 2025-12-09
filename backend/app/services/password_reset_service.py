@@ -33,17 +33,16 @@ def generate_reset_token() -> str:
 
 def get_password_hash(password: str) -> str:
     """
-    Hash a password using bcrypt.
+    Hash a password using Argon2 (recommended algorithm).
 
     Args:
         password: Plain text password
 
     Returns:
-        str: Bcrypt hashed password
+        str: Argon2 hashed password
     """
-    from passlib.context import CryptContext
-    pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-    return pwd_context.hash(password)
+    from app.auth.password import hash_password
+    return hash_password(password)
 
 
 class PasswordResetService:

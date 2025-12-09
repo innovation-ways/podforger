@@ -57,33 +57,31 @@ export interface SubscriptionListResponse {
 // ============================================================================
 
 /**
- * Episode in subscription feed with podcast info
+ * Episode item in subscription feed (matches backend SubscriptionFeedItem)
  */
 export interface FeedEpisode {
-  episodeId: number;
-  title: string;
+  episode_id: number;
+  podcast_id: number;
+  podcast_title: string;
+  podcast_cover_url: string | null;
+  episode_number: number;
+  title: string | null;
   description: string | null;
-  audioFilePath: string | null;
-  duration: number | null;
-  publishedAt: string;
-  /** True if user hasn't viewed this episode */
-  isNew: boolean;
-  podcast: {
-    podcastId: number;
-    title: string;
-    coverImageUrl: string | null;
-  };
+  audio_duration_seconds: number | null;
+  published_at: string | null;
+  play_count: number;
 }
 
 /**
- * Subscription feed response with pagination
+ * Subscription feed response with pagination (matches backend SubscriptionFeedResponse)
  */
 export interface SubscriptionFeedResponse {
-  episodes: FeedEpisode[];
+  items: FeedEpisode[];
   total: number;
-  limit: number;
-  offset: number;
-  hasMore: boolean;
+  page: number;
+  per_page: number;
+  pages: number;
+  has_new_episodes: boolean;
 }
 
 /**
@@ -166,10 +164,10 @@ export interface SubscriptionListParams {
 }
 
 /**
- * Parameters for subscription feed query
+ * Parameters for subscription feed query (matches backend parameters)
  */
 export interface SubscriptionFeedParams {
-  limit?: number;
-  offset?: number;
+  page?: number;
+  perPage?: number;
   podcastId?: number;
 }

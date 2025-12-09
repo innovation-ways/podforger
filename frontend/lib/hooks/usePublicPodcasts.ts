@@ -2,13 +2,18 @@
  * Public Podcasts Hooks
  * F083: Public Library Subscriptions
  *
- * React Query hooks for fetching public podcasts
+ * React Query hooks for fetching public podcasts and episodes
  */
 
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { listPublicPodcasts, getPublicPodcast } from '@/lib/api/public-podcasts';
+import {
+  listPublicPodcasts,
+  getPublicPodcast,
+  listPublicPodcastEpisodes,
+  getPublicEpisodeDetail,
+} from '@/lib/api/public-podcasts';
 import type { PublicPodcastListParams } from '@/src/types/api/public-podcasts.generated';
 
 /**
@@ -54,6 +59,65 @@ export function usePublicPodcast(podcastId: number) {
     queryKey: publicPodcastKeys.detail(podcastId),
     queryFn: () => getPublicPodcast(podcastId),
     enabled: podcastId > 0,
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
+
+// =============================================================================
+// F083: Public Podcast Episodes Hooks
+// =============================================================================
+
+/**
+ * Query key factory for public podcast episodes
+ */
+export const publicEpisodeKeys = {
+  all: ['public-episodes'] as const,
+  lists: () => [...publicEpisodeKeys.all, 'list'] as const,
+  list: (podcastId: number, params?: { limit?: number; offset?: number }) =>
+    [...publicEpisodeKeys.lists(), podcastId, params] as const,
+  details: () => [...publicEpisodeKeys.all, 'detail'] as const,
+  detail: (podcastId: number, episodeId: number) =>
+    [...publicEpisodeKeys.details(), podcastId, episodeId] as const,
+};
+
+/**
+ * Hook to fetch published episodes for a public podcast
+ *
+ * @param podcastId - The public podcast ID
+ * @param params - Pagination parameters
+ * @returns Query result with published episodes
+ *
+ * @example
+ * const { data, isLoading } = usePublicPodcastEpisodes(123);
+ */
+export function usePublicPodcastEpisodes(
+  podcastId: number,
+  params: { limit?: number; offset?: number } = {}
+) {
+  return useQuery({
+    queryKey: publicEpisodeKeys.list(podcastId, params),
+    queryFn: () => listPublicPodcastEpisodes(podcastId, params),
+    enabled: podcastId > 0,
+    staleTime: 5 * 60 * 1000, // 5 minutes
+  });
+}
+
+/**
+ * Hook to fetch a single published episode detail
+ *
+ * @param podcastId - The public podcast ID
+ * @param episodeId - The episode ID
+ * @returns Query result with episode details including segments and topics
+ *
+ * @example
+ * const { data } = usePublicEpisodeDetail(123, 456);
+ */
+export function usePublicEpisodeDetail(podcastId: number, episodeId: number) {
+  return useQuery({
+    queryKey: publicEpisodeKeys.detail(podcastId, episodeId),
+    queryFn: () => getPublicEpisodeDetail(podcastId, episodeId),
+    enabled: podcastId > 0 && episodeId > 0,
     staleTime: 5 * 60 * 1000,
   });
 }

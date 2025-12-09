@@ -16,9 +16,20 @@
  * context which may not be available in all parts of the app (e.g., admin panel).
  */
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
+// Note: Environment variables with NEXT_PUBLIC_ prefix are inlined at build time
+// Using a function to ensure consistent access across the codebase
+export function getApiBaseUrl(): string {
+  return process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
+}
+
+export const API_BASE_URL = getApiBaseUrl();
 // Auth endpoints are at root level, not under /api/v1
 const AUTH_BASE_URL = process.env.NEXT_PUBLIC_AUTH_URL || 'http://localhost:8000';
+// Backend host without /api/v1 path (for constructing absolute URLs)
+export function getBackendHost(): string {
+  return getApiBaseUrl().replace(/\/api\/v1\/?$/, '');
+}
+export const BACKEND_HOST = getBackendHost();
 
 /**
  * Helper function to get NextAuth session via API endpoint

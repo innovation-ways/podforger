@@ -67,24 +67,24 @@ export function useSubscriptions(limit = 20, offset = 0) {
  * Hook to fetch subscription feed with infinite scroll support
  *
  * @param podcastId - Optional podcast ID to filter feed
- * @returns Infinite query result with episodes
+ * @returns Infinite query result with feed items
  *
  * @example
  * const { data, fetchNextPage, hasNextPage } = useSubscriptionFeed();
- * data?.pages.flatMap(page => page.episodes).map(ep => <EpisodeCard episode={ep} />)
+ * data?.pages.flatMap(page => page.items).map(item => <FeedEpisodeCard episode={item} />)
  */
 export function useSubscriptionFeed(podcastId?: number) {
   return useInfiniteQuery<SubscriptionFeedResponse>({
     queryKey: subscriptionKeys.feed(podcastId),
-    queryFn: ({ pageParam = 0 }) =>
+    queryFn: ({ pageParam = 1 }) =>
       subscriptionsApi.getFeed({
-        limit: 20,
-        offset: pageParam as number,
+        page: pageParam as number,
+        perPage: 20,
         podcastId,
       }),
-    getNextPageParam: (lastPage, allPages) =>
-      lastPage.hasMore ? allPages.length * 20 : undefined,
-    initialPageParam: 0,
+    getNextPageParam: (lastPage) =>
+      lastPage.page < lastPage.pages ? lastPage.page + 1 : undefined,
+    initialPageParam: 1,
     staleTime: 1000 * 60, // 1 minute
   });
 }

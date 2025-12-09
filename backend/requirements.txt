@@ -13,7 +13,6 @@ psycopg2-binary==2.9.9
 
 # Security & Authentication
 fastapi-users[sqlalchemy]==13.0.0
-passlib[bcrypt]==1.7.4
 python-jose[cryptography]==3.3.0
 
 # Payment Processing (F047)

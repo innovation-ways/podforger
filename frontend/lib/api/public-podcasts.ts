@@ -2,13 +2,19 @@
  * Public Podcasts API Client
  * F083: Public Library Subscriptions
  *
- * API functions for fetching public podcasts (no auth required)
+ * API functions for fetching public podcasts
+ * - Podcast list/detail: No auth required
+ * - Episode endpoints: Auth required
  */
 
+import { apiClient } from './client';
 import type {
   PublicPodcastListResponse,
   PublicPodcastListParams,
   PublicPodcastForDiscover,
+  PublicEpisodeListItem,
+  PublicEpisodeListResponse,
+  PublicEpisodeDetailResponse,
 } from '@/src/types/api/public-podcasts.generated';
 
 // Call backend directly for public endpoints (no auth required)
@@ -97,5 +103,123 @@ export async function getPublicPodcast(
     ownerUsername: item.ownerUsername,
     languageCode: item.languageCode,
     topicKeywords: item.topicKeywords,
+  };
+}
+
+
+// =============================================================================
+// F083: Public Podcast Episodes (Auth Required)
+// =============================================================================
+
+/**
+ * List published episodes for a public podcast
+ *
+ * @param podcastId - The public podcast ID
+ * @param params - Pagination parameters
+ * @returns List of published episodes
+ */
+export async function listPublicPodcastEpisodes(
+  podcastId: number,
+  params: { limit?: number; offset?: number } = {}
+): Promise<PublicEpisodeListResponse> {
+  const searchParams = new URLSearchParams();
+  if (params.limit !== undefined) searchParams.set('limit', String(params.limit));
+  if (params.offset !== undefined) searchParams.set('offset', String(params.offset));
+
+  const queryString = searchParams.toString();
+  const endpoint = `/podcasts/public/${podcastId}/episodes${queryString ? `?${queryString}` : ''}`;
+
+  // Use apiClient for authentication
+  const data = await apiClient<{
+    items: Array<{
+      episodeId: number;
+      episodeNumber: number;
+      title: string | null;
+      description: string | null;
+      audioDurationSeconds: number | null;
+      publishedAt: string | null;
+      createdAt: string;
+    }>;
+    total: number;
+    limit: number;
+    offset: number;
+  }>(endpoint);
+
+  return {
+    episodes: data.items.map((item): PublicEpisodeListItem => ({
+      episodeId: item.episodeId,
+      episodeNumber: item.episodeNumber,
+      title: item.title,
+      description: item.description,
+      audioDurationSeconds: item.audioDurationSeconds,
+      publishedAt: item.publishedAt,
+      createdAt: item.createdAt,
+    })),
+    total: data.total,
+    limit: data.limit,
+    offset: data.offset,
+  };
+}
+
+/**
+ * Get published episode detail with segments and topics
+ *
+ * @param podcastId - The public podcast ID
+ * @param episodeId - The episode ID
+ * @returns Episode details with segments and topics
+ */
+export async function getPublicEpisodeDetail(
+  podcastId: number,
+  episodeId: number
+): Promise<PublicEpisodeDetailResponse> {
+  const endpoint = `/podcasts/public/${podcastId}/episodes/${episodeId}`;
+
+  // Use apiClient for authentication
+  const data = await apiClient<{
+    episodeId: number;
+    podcastId: number;
+    podcastTitle: string;
+    episodeNumber: number;
+    title: string | null;
+    description: string | null;
+    status: string;
+    audioDurationSeconds: number | null;
+    publishedAt: string | null;
+    createdAt: string;
+    segments: Array<{
+      segmentId: number;
+      segmentType: string;
+      segmentOrder: number;
+      scriptText: string | null;
+      participatingCasters: number[];
+      audioDurationSeconds: number | null;
+      topicId: number | null;
+    }>;
+    topics: Array<{
+      topicId: number;
+      title: string;
+      description: string | null;
+      researchSources: Array<{
+        sourceId: number;
+        url: string;
+        title: string;
+        description: string | null;
+      }>;
+    }>;
+  }>(endpoint);
+
+  return {
+    episodeId: data.episodeId,
+    podcastId: data.podcastId,
+    podcastTitle: data.podcastTitle,
+    episodeNumber: data.episodeNumber,
+    title: data.title,
+    description: data.description,
+    status: data.status,
+    audioDurationSeconds: data.audioDurationSeconds,
+    publishedAt: data.publishedAt,
+    createdAt: data.createdAt,
+    segments: data.segments,
+    topics: data.topics,
   };
 }

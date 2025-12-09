@@ -3,7 +3,7 @@
  * Provides functions for interacting with episode endpoints
  */
 
-import { apiClient } from './client';
+import { apiClient, API_BASE_URL } from './client';
 import type {
   EpisodeDetailResponse,
   EpisodeListResponse,
@@ -132,20 +132,23 @@ export async function deleteEpisode(episodeId: number): Promise<void> {
 
 /**
  * Get episode audio stream URL
- * Returns the URL that can be used directly in <audio> element
+ * Returns the frontend proxy URL for use in <audio> elements.
+ * The proxy handles authentication by forwarding the Bearer token to the backend.
  */
 export function getEpisodeAudioUrl(episodeId: number): string {
-  const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
-  return `${baseUrl}/episodes/${episodeId}/audio`;
+  // Use frontend proxy to handle authentication for <audio> elements
+  // The proxy at /api/episodes/[id]/audio forwards to backend with Bearer token
+  return `/api/episodes/${episodeId}/audio`;
 }
 
 /**
  * Get segment audio stream URL
- * Returns the URL that can be used directly in <audio> element
+ * Returns the frontend proxy URL for use in <audio> elements.
+ * The proxy handles authentication by forwarding the Bearer token to the backend.
  */
 export function getSegmentAudioUrl(episodeId: number, segmentId: number): string {
-  const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
-  return `${baseUrl}/episodes/${episodeId}/segments/${segmentId}/audio`;
+  // Use frontend proxy to handle authentication for <audio> elements
+  return `/api/episodes/${episodeId}/segments/${segmentId}/audio`;
 }
 
 /**
@@ -229,6 +232,5 @@ export async function getEpisodeCasters(episodeId: number): Promise<EpisodeCaste
  * Uses fallback chain: caster avatar → caster_ref avatar → default
  */
 export function getCasterAvatarUrl(casterId: number): string {
-  const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
-  return `${baseUrl}/casters/${casterId}/avatar`;
+  return `${API_BASE_URL}/casters/${casterId}/avatar`;
 }

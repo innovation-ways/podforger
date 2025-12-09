@@ -6,20 +6,34 @@ This file provides essential context and guidance for Claude Code when working w
 
 **PodForger** is an AI-powered podcast generation platform that automatically creates multi-speaker news podcasts from RSS feeds using LLMs and TTS. Built with **FastAPI** (backend), **Next.js 16** (frontend), **PostgreSQL 15+**, and **VibeVoice TTS** (RTX 5090 GPU).
 
-**Current Stage**: Phase 2 (80% complete) - Frontend connected to backend, core features functional
+**Current Stage**: Pre-Launch (~65% complete) - Core features functional, preparing for production
 **Architecture**: Hybrid cloud (Cloud VPS for API/Frontend, Home GPU server for TTS via Tailscale VPN)
 **Key Constraint**: Cost optimization through self-hosted GPU workloads (~$300-500/month savings)
+
+**Phase Completion Status** (as of 2025-12-09):
+- Phase 1 (Backend Core): ✅ 100% (40/40 tasks)
+- Phase 2 (Frontend): 🔄 90% (27/30 tasks)
+- Phase 3 (Distribution): 🔄 53% (10/19 tasks)
+- Phase 4 (Payments/Stripe): 🔄 88% (14/16 tasks)
+- Phase 5 (Polish): 🔄 60% (9/15 tasks)
+
+**Go-Live Blockers** (immediate priorities):
+1. Tavily search integration (API registration pending)
+2. Stripe API integration (API registration pending)
+3. Security audit
+4. Backup/recovery procedures
+5. Production environment setup
 
 ---
 
 ## ⚠️ Critical Context & Gotchas
 
 ### Database-First Design
-- **`docs/db_datamodel.md`** is the SINGLE SOURCE OF TRUTH (18 tables)
+- **`docs/db_datamodel.md`** is the SINGLE SOURCE OF TRUTH (59 tables across 8 categories)
 - NEVER modify schema without Alembic migration first
 - ALWAYS update `db_datamodel.md` in the SAME commit as migration
 - Update table count in header when adding/removing tables
-- Migrations: `backend/alembic/versions/`
+- 54 Alembic migrations in `backend/alembic/versions/`
 
 ### Contract-First API Development
 - ALL APIs require OpenAPI contracts BEFORE implementation
@@ -49,11 +63,15 @@ This file provides essential context and guidance for Claude Code when working w
 - Track costs: `cost_per_1k_input_tokens` and `cost_per_1k_output_tokens`
 
 ### Frontend Status (Phase 2)
-- **80% complete** - Core UI and backend integration working
+- **90% complete** - Core UI and backend integration working
 - Next.js 16 App Router + React 19 + TanStack Query
-- Authentication: NextAuth.js with JWT (httpOnly cookies)
+- Authentication: **NextAuth.js with httpOnly cookies** (F070 migration complete)
+  - JWT sessions with 30-day expiration
+  - Credentials provider (email/password via FastAPI)
+  - Google OAuth support
 - API client: `frontend/lib/api/client.ts`
-- **Remaining 20%**: Settings page, advanced features, polish
+- **Remaining 10%**: Settings refinements, production polish
+- **Stats**: 88 UI components, 27 page files, 47 E2E tests
 
 ### Prompt Injection Detection
 - REQUIRED for all user-facing text inputs
@@ -137,10 +155,11 @@ This file provides essential context and guidance for Claude Code when working w
 - ❌ Change DB schema without updating `db_datamodel.md`
 
 ### Frontend
-- ❌ Bypass authentication (use `getServerSession`)
+- ❌ Bypass authentication (use `getServerSession` from NextAuth.js)
 - ❌ Put secrets in client code (use server env vars)
 - ❌ Skip accessibility checks (WCAG 2.1 AA required)
 - ❌ Use client components unnecessarily (prefer server components)
+- ❌ Access JWT tokens directly (use NextAuth.js session callbacks)
 
 ---
 
@@ -208,13 +227,15 @@ Non-blocking backend (job submission <1s vs 30-90s blocking), retry logic, progr
 |----------|---------|
 | `docs/AI_DEVELOPMENT_STRATEGY.md` | Workflow A/B overview, decision trees |
 | `docs/AI_DEVELOPMENT_GUIDELINE.md` | TDD details, agent prompts, quality gates |
-| **`docs/db_datamodel.md`** | **DATABASE MASTER** (18 tables) |
+| **`docs/db_datamodel.md`** | **DATABASE MASTER** (59 tables, 8 categories) |
 | `docs/architecture.md` | System architecture, deployment, tech stack |
 | `docs/frontend-architecture.md` | Next.js structure, component patterns |
+| `docs/infrastructure.md` | Deployment architecture, Docker, Tailscale VPN |
+| `docs/LAUNCH_CRITICAL_PATH.md` | Go-live requirements and blockers |
 | `docs/api-design.md` | REST API standards, endpoint docs |
 | `docs/workflows/WORKFLOW_A_FULL_PIPELINE.md` | 9-phase complex feature workflow |
 | `docs/workflows/WORKFLOW_B_FAST_TRACK.md` | 6-phase bug fix workflow |
-| `docs/design/DD-*.md` | Design documents for features |
+| `docs/design/DD-*.md` | Design documents for features (F001-F085+) |
 | `docs/project_roadmap.md` | Feature phases, task tracking |
 
 **Need workflow help?** → `AI_DEVELOPMENT_STRATEGY.md` Section 2 (Decision Tree)
@@ -247,7 +268,28 @@ Non-blocking backend (job submission <1s vs 30-90s blocking), retry logic, progr
 
 ---
 
-**Version**: 2.0
-**Last Updated**: 2025-11-16
-**Lines**: ~195
+## Recent Features Implemented (F080-F085)
+
+| Feature | Status | Description |
+|---------|--------|-------------|
+| F080 | ✅ | Feedback system with rate limiting |
+| F081 | ✅ | Credit consumption priority (package → subscription) |
+| F082 | ✅ | Annual subscriptions with billing toggle |
+| F083 | ✅ | Public library subscriptions |
+| F084 | ✅ | Minute packages (à la carte credits) |
+| F085 | ✅ | Multiple TTS provider support |
+
+---
+
+## Codebase Statistics
+
+- **Backend**: 26 API files (~11K lines), 70 services (~24K lines), 34 models
+- **Frontend**: 27 pages, 88 components, 47 E2E tests
+- **Database**: 59 tables, 54 migrations
+- **Tests**: 316 backend test files, 112 frontend test files
+
+---
+
+**Version**: 3.0
+**Last Updated**: 2025-12-09
 **For AI Development Strategy Details**: See `docs/AI_DEVELOPMENT_STRATEGY.md`

@@ -151,7 +151,8 @@ async def verify_podcast_ownership(
     Create recurring episode generation schedule for podcast.
 
     Users can only schedule episodes for their own podcasts.
-    Task type is fixed to 'episode_generation' - users cannot schedule other task types.
+    Task type is fixed to 'scheduled_episode_creation' which handles the full
+    episode creation workflow (creates episode, then generates content).
 
     Examples:
     - Daily at 9 AM: "0 9 * * *"
@@ -176,15 +177,15 @@ async def create_podcast_schedule(
         cron=request.cron_expression
     )
 
-    # Create schedule (task_type fixed to episode_generation)
+    # Create schedule (task_type fixed to scheduled_episode_creation)
     scheduler = TaskScheduler(session)
 
     try:
         schedule_id = await scheduler.create_scheduled_task(
-            task_type="episode_generation",  # ONLY allowed type for users
+            task_type="scheduled_episode_creation",  # Full episode creation workflow
             payload_template={
                 "podcast_id": podcast_id,
-                "date": "{date}"  # Dynamic date placeholder
+                "schedule_id": "{schedule_id}"  # Placeholder for tracking
             },
             cron_expression=request.cron_expression,
             description=request.description,
@@ -251,11 +252,11 @@ async def list_podcast_schedules(
     # Verify ownership
     await verify_podcast_ownership(podcast_id, current_user, session)
 
-    # Query schedules for this podcast
+    # Query schedules for this podcast (supports both old and new task types)
     result = await session.execute(
         select(ScheduledTask)
         .where(
-            ScheduledTask.task_type == "episode_generation",
+            ScheduledTask.task_type.in_(["episode_generation", "scheduled_episode_creation"]),
             ScheduledTask.payload_template["podcast_id"].astext == str(podcast_id)
         )
         .order_by(ScheduledTask.created_date.desc())

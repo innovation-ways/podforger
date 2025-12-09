@@ -45,9 +45,9 @@ PodForger is an AI-powered platform that automates podcast production by:
 
 | Tier | Price | Features |
 |------|-------|----------|
-| Free | $0/month | 30 min/month, 1 podcast, basic casters |
-| Pro | $29/month | 300 min/month, 5 podcasts, custom casters |
-| Enterprise | $99/month | Unlimited, white-label, priority support |
+| Free | $0/month | 30 min/month, 3 podcast, basic casters |
+| Pro | $29/month | 240 min/month, unlimited podcasts, custom casters |
+| Enterprise | $99/month | Unlimited, white-label, priority support, NOT YET OFFERED just teased |
 
 ### Key Differentiators
 
@@ -78,7 +78,7 @@ PodForger is an AI-powered platform that automates podcast production by:
 
 | Feature | Description | Status |
 |---------|-------------|--------|
-| User Authentication | JWT-based auth with email verification | Complete |
+| User Authentication | NextAuth.js with httpOnly cookies + email verification | Complete |
 | RBAC | 5 roles (admin, creator, listener, guest, tts_user) | Complete |
 | Subscription Management | Stripe integration with usage quotas | Complete |
 | Admin Dashboard | Analytics, user management, system monitoring | Complete |
@@ -268,44 +268,53 @@ python podforger_cli.py status    # Check status
 
 ## Project Status
 
-### Current Phase: Phase 2 (80% Complete)
+### Current Phase: Pre-Launch (~65% Complete)
 
-The project is in active development with core features functional.
+The project is in active development with core features functional, preparing for production.
 
-### Phase Overview
+### Phase Overview (as of 2025-12-09)
 
-| Phase | Focus | Status |
-|-------|-------|--------|
-| Phase 0 | Foundation & Infrastructure | Complete |
-| Phase 1 | Core Podcast Generation | Complete |
-| Phase 2 | Frontend & Integration | 80% Complete |
-| Phase 3 | Production & Launch | Planned |
-| Phase 4 | Scale & Advanced Features | Planned |
-| Phase 5 | Enterprise & Growth | Planned |
+| Phase    | Focus                 | Status         | Progress           |
+|---------|------------------------|----------------|--------------------|
+| Phase 1 | Backend Core           | ✅ Complete    | 40/40 tasks (100%) |
+| Phase 2 | Frontend & Integration | 🔄 In Progress | 27/30 tasks (90%)  |
+| Phase 3 | Distribution           | 🔄 In Progress | 10/19 tasks (53%)  |
+| Phase 4 | Payments (Stripe)      | 🔄 In Progress | 14/16 tasks (88%)  |
+| Phase 5 | Polish & Launch        | 🔄 In Progress | 9/15 tasks (60%)   |
 
-### Pre-Launch Critical Path
+### Go-Live Blockers (Immediate Priorities)
 
-10 features required before paid launch:
+1. **Tavily Search API** - Integration pending API registration
+2. **Stripe Payments API** - Integration pending API registration
+3. **Security Audit** - Comprehensive review needed
+4. **Backup/Recovery** - Procedures need documentation
+5. **Production Environment** - Setup and configuration
 
-1. Episode audio playback with progress tracking
-2. Caster voice preview functionality
-3. Podcast RSS feed generation
-4. Subscription upgrade/downgrade flow
-5. Usage quota enforcement
-6. Email notification system
-7. Password reset functionality
-8. Public podcast discovery
-9. Admin analytics dashboard
-10. Error recovery and retry mechanisms
+### Recent Features Implemented (F080-F085)
+
+| Feature | Description | Status |
+|---------|-------------|--------|
+| F080 | Feedback system with rate limiting | ✅ Complete |
+| F081 | Credit consumption priority (package → subscription) | ✅ Complete |
+| F082 | Annual subscriptions with billing toggle | ✅ Complete |
+| F083 | Public library subscriptions | ✅ Complete |
+| F084 | Minute packages (à la carte credits) | ✅ Complete |
+| F085 | Multiple TTS provider support | ✅ Complete |
 
 See `docs/LAUNCH_CRITICAL_PATH.md` for detailed requirements.
 
-### API Statistics
+### Codebase Statistics
 
-- **197 REST endpoints** across 5 categories
-- **52 database tables** with full documentation
-- **67 SQLAlchemy models** with relationships
-- **2,665 test functions** with 80%+ coverage target
+| Component | Count | Details |
+|-----------|-------|---------|
+| API Endpoints | 26 files | ~11,167 lines across backend/app/api/v1/ |
+| Services | 70 files | ~24,121 lines of business logic |
+| Database Tables | 59 | Across 8 categories |
+| Alembic Migrations | 54 | Full schema history |
+| Backend Tests | 316 files | pytest with 80%+ coverage target |
+| Frontend Tests | 112 files | Playwright E2E + unit tests |
+| UI Components | 88 | shadcn/ui + custom components |
+| Page Files | 27 | Next.js App Router pages |
 
 ---
 
@@ -461,6 +470,12 @@ Design documents (DD-*) are stored in `docs/design/` and provide detailed specif
 |----------|-------|
 | DD-16 | Async TTS Architecture |
 | DD-18 | Database-Driven Prompt Management |
+| DD-F080 | Feedback System |
+| DD-F081 | Credit Consumption Priority |
+| DD-F082 | Annual Subscriptions |
+| DD-F083 | Public Library Subscriptions |
+| DD-F084 | Minute Packages |
+| DD-F085 | Multiple TTS Support |
 
 ---
 
@@ -719,6 +734,6 @@ Copyright (c) 2024 Innovation Ways. All rights reserved.
 
 ---
 
-**Document Version**: 1.0
-**Last Updated**: 2025-11-23
+**Document Version**: 2.0
+**Last Updated**: 2025-12-09
 **Maintainer**: PodForger Team

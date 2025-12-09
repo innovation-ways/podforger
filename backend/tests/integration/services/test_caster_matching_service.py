@@ -161,8 +161,12 @@ class TestCasterMatchingService:
             caster=caster, required_traits=["technical", "analytical"]
         )
 
-        assert humor_score > 0.5  # Has humorous trait
-        assert technical_score > 0.5  # Has technical trait
+        # Jaccard similarity: intersection / union
+        # Caster has ["humorous", "technical"], required ["humorous", "entertaining"]
+        # Intersection: {"humorous"} = 1, Union: {"humorous", "technical", "entertaining"} = 3
+        # Score: 1/3 ≈ 0.333
+        assert humor_score > 0.3  # Has humorous trait (Jaccard similarity)
+        assert technical_score > 0.3  # Has technical trait (Jaccard similarity)
 
     @pytest.mark.asyncio
     async def test_role_based_ordering(
