@@ -2,7 +2,7 @@
 
 **Purpose**: Central source of truth for all database objects in the PodForger system.
 
-**Last Updated**: 2025-12-03
+**Last Updated**: 2025-12-11
 **Status**: ✅ Aligned with Alembic migrations (F070 NextAuth migration pending implementation)
 
 **Table Count**: 59 tables (excluding alembic_version) across 8 categories:
@@ -38,33 +38,33 @@
 - **Description**: Podcast configuration and metadata
 
 **Fields**:
-| Field                   | Type                     | Nullable | Default           | Description                                 |
-|-------------------------|--------------------------|----------|-------------------|---------------------------------------------|
-| podcast_id              | INTEGER (PK)             | NO       | auto              | Primary key                                 |
-| user_id                 | INTEGER (FK)             | NO       | -                 | Owner user ID (DD-F004: now NOT NULL)       |
-| title                   | VARCHAR(200)             | NO       | -                 | Podcast title                               |
-| description             | TEXT                     | YES      | NULL              | Podcast description                         |
-| language_code           | VARCHAR(10)              | NO       | 'en'              | Language code (ISO 639-1)                   |
-| cover_image             | BYTEA                    | YES      | NULL              | Cover image binary (DD-F004)                |
-| cover_image_content_type| VARCHAR(50)              | YES      | NULL              | Cover image MIME type (DD-F004)             |
-| target_duration_minutes | INTEGER                  | NO       | 15                | Target episode duration                     |
-| segment_mix             | JSONB                    | YES      | NULL              | Episode segment configuration (DD-F004)     |
+| Field                   | Type                     | Nullable | Default           | Description                                   |
+|-------------------------|--------------------------|----------|-------------------|-----------------------------------------------|
+| podcast_id              | INTEGER (PK)             | NO       | auto              | Primary key                                   |
+| user_id                 | INTEGER (FK)             | NO       | -                 | Owner user ID (DD-F004: now NOT NULL)         |
+| title                   | VARCHAR(200)             | NO       | -                 | Podcast title                                 |
+| description             | TEXT                     | YES      | NULL              | Podcast description                           |
+| language_code           | VARCHAR(10)              | NO       | 'en'              | Language code (ISO 639-1)                     |
+| cover_image             | BYTEA                    | YES      | NULL              | Cover image binary (DD-F004)                  |
+| cover_image_content_type| VARCHAR(50)              | YES      | NULL              | Cover image MIME type (DD-F004)               |
+| target_duration_minutes | INTEGER                  | NO       | 15                | Target episode duration                       |
+| segment_mix             | JSONB                    | YES      | NULL              | Episode segment configuration (DD-F004)       |
 | episode_frequency       | VARCHAR(20)              | NO       | 'manual'          | Frequency: daily/weekly/weekly_custom/monthly/manual |
-| publication_schedule    | JSONB                    | YES      | NULL              | Publication schedule config (DD-F004)       |
-| tts_provider            | VARCHAR(50)              | NO       | 'vibevoice'       | **[DD-F007 Phase 3, F085]** TTS provider name |
-| tts_model_version       | VARCHAR(50)              | YES      | NULL              | **[DD-F007 Phase 3]** TTS model version (e.g., "7b") |
-| tts_provider_config     | JSONB                    | YES      | NULL              | **[DD-F007 Phase 3]** Provider-specific config |
-| topic_focus             | TEXT                     | YES      | NULL              | Topic focus description (free text)         |
-| eligible_host_casters   | INTEGER[]                | YES      | NULL              | Array of caster IDs for hosts               |
-| eligible_guest_casters  | INTEGER[]                | YES      | NULL              | Array of caster IDs for guests              |
-| status                  | VARCHAR(20)              | NO       | 'active'          | Status: active/archived (DD-F004)           |
-| is_public               | BOOLEAN                  | NO       | false             | Public visibility for discovery             |
-| is_active               | BOOLEAN                  | NO       | true              | Active status                               |
-| created_date            | TIMESTAMP WITH TIME ZONE | NO       | now()             | Creation timestamp                          |
-| archived_at             | TIMESTAMP WITH TIME ZONE | YES      | NULL              | Archive timestamp (DD-F004)                 |
-| read_only               | BOOLEAN                  | NO       | false             | **[F048]** Read-only flag for tier downgrade |
-| subscriber_count        | INTEGER                  | NO       | 0                 | **[F083]** Denormalized subscriber count for performance |
-| total_play_count        | INTEGER                  | NO       | 0                 | **[F083]** Denormalized total play count across episodes |
+| publication_schedule    | JSONB                    | YES      | NULL              | Publication schedule config (DD-F004)         |
+| tts_provider            | VARCHAR(50)              | NO       | 'vibevoice'       | TTS provider name                             |
+| tts_model_version       | VARCHAR(50)              | YES      | NULL              | TTS model version (e.g., "7b")                |
+| tts_provider_config     | JSONB                    | YES      | NULL              | Provider-specific config                      |
+| topic_focus             | TEXT                     | YES      | NULL              | Topic focus description (free text)           |
+| eligible_host_casters   | INTEGER[]                | YES      | NULL              | Array of caster IDs for hosts                 |
+| eligible_guest_casters  | INTEGER[]                | YES      | NULL              | Array of caster IDs for guests                |
+| status                  | VARCHAR(20)              | NO       | 'active'          | Status: active/archived (DD-F004)             |
+| is_public               | BOOLEAN                  | NO       | false             | Public visibility for discovery               |
+| is_active               | BOOLEAN                  | NO       | true              | Active status                                 |
+| created_date            | TIMESTAMP WITH TIME ZONE | NO       | now()             | Creation timestamp                            |
+| archived_at             | TIMESTAMP WITH TIME ZONE | YES      | NULL              | Archive timestamp (DD-F004)                   |
+| read_only               | BOOLEAN                  | NO       | false             | Read-only flag for tier downgrade             |
+| subscriber_count        | INTEGER                  | NO       | 0                 | Denormalized subscriber count for performance |
+| total_play_count        | INTEGER                  | NO       | 0                 | Denormalized total play count across episodes |
 
 **Indexes**:
 - PRIMARY KEY: `pk_podcasts` on (podcast_id)
@@ -988,7 +988,7 @@ idle/processing/error → offline (on shutdown or heartbeat timeout)
 **Constraints**:
 - CHECK: `ck_podforger_config_value_type` - value_type IN ('string', 'integer', 'float', 'boolean', 'json')
 
-**Seed Data** (15 entries):
+**Seed Data** (18 entries):
 | Module  | Key                              | Value | Type    | Description                                           |
 |---------|----------------------------------|-------|---------|-------------------------------------------------------|
 | global  | episode_launch_minutes_before    | 30    | integer | Minutes to launch episode generation before scheduled |
@@ -1006,6 +1006,9 @@ idle/processing/error → offline (on shutdown or heartbeat timeout)
 | email_verification | email_verification_events_retention_days | 90 | integer | Days to retain verification events for audit (F021) |
 | email_verification | email_change_requests_retention_days | 180 | integer | Days to retain completed/cancelled requests (F021) |
 | email_verification | email_verification_max_failures_before_lockout | 5 | integer | Max failed verifications before account review (F021) |
+| classification | default_classification_limit | 50 | integer | Default articles to classify per batch (F088) |
+| classification | min_relevant_articles_for_news | 3 | integer | Minimum relevant articles for news segment (F088) |
+| classification | classification_timeout_seconds | 120 | integer | Timeout for classification batch in seconds (F088) |
 
 **Notes**:
 - ⚠️ **DD-F004 Feature**: Configuration storage for podcast wizard

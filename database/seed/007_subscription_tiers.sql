@@ -46,6 +46,7 @@ INSERT INTO subscription_plans (
     updated_at = CURRENT_TIMESTAMP;
 
 -- Pro Plan: $10/month, 240 minutes
+-- F089: Added plan_group_id = 1 to link with pro_annual
 INSERT INTO subscription_plans (
     name,
     display_name,
@@ -57,6 +58,7 @@ INSERT INTO subscription_plans (
     stripe_price_id,
     stripe_product_id,
     is_active,
+    plan_group_id,
     created_at,
     updated_at
 ) VALUES (
@@ -70,6 +72,7 @@ INSERT INTO subscription_plans (
     NULL,  -- Populate when Stripe product created
     NULL,
     true,
+    1,     -- F089: Link to pro_annual via plan_group_id
     CURRENT_TIMESTAMP,
     CURRENT_TIMESTAMP
 ) ON CONFLICT (name) DO UPDATE SET
@@ -77,6 +80,48 @@ INSERT INTO subscription_plans (
     description = EXCLUDED.description,
     price_cents = EXCLUDED.price_cents,
     monthly_minutes = EXCLUDED.monthly_minutes,
+    plan_group_id = EXCLUDED.plan_group_id,
+    updated_at = CURRENT_TIMESTAMP;
+
+-- ============================================================================
+-- F089: Pro Annual Plan - $100/year (17% savings vs monthly)
+-- ============================================================================
+-- Links to Pro monthly via plan_group_id = 1
+-- Effective monthly cost: $8.33/month vs $10/month = 17% savings
+INSERT INTO subscription_plans (
+    name,
+    display_name,
+    description,
+    price_cents,
+    currency,
+    billing_interval,
+    monthly_minutes,
+    stripe_price_id,
+    stripe_product_id,
+    is_active,
+    plan_group_id,
+    created_at,
+    updated_at
+) VALUES (
+    'pro_annual',
+    'Pro Tier (Annual)',
+    'Save 17% with annual billing. All Pro features: publish to public libraries, 240 minutes of audio per month, longer episodes, and extended retention.',
+    10000,  -- $100.00/year
+    'USD',
+    'year',
+    240,
+    NULL,  -- Populate when Stripe product created
+    NULL,
+    true,
+    1,     -- F089: Link to pro monthly via plan_group_id
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+) ON CONFLICT (name) DO UPDATE SET
+    display_name = EXCLUDED.display_name,
+    description = EXCLUDED.description,
+    price_cents = EXCLUDED.price_cents,
+    monthly_minutes = EXCLUDED.monthly_minutes,
+    plan_group_id = EXCLUDED.plan_group_id,
     updated_at = CURRENT_TIMESTAMP;
 
 -- ============================================================================
@@ -182,16 +227,33 @@ INSERT INTO tier_configurations (
 -- Verification Queries
 -- ============================================================================
 /*
+-- All subscription plans with pricing
 SELECT
     name,
     display_name,
     price_cents / 100.0 AS price_usd,
     monthly_minutes,
     billing_interval,
+    plan_group_id,
     is_active
 FROM subscription_plans
 ORDER BY price_cents;
 
+-- F089: Verify plan groups (monthly/annual variants)
+SELECT
+    plan_group_id,
+    name,
+    billing_interval,
+    price_cents / 100.0 AS price_usd,
+    CASE
+        WHEN billing_interval = 'year' THEN price_cents / 12.0 / 100.0
+        ELSE price_cents / 100.0
+    END AS effective_monthly_usd
+FROM subscription_plans
+WHERE plan_group_id IS NOT NULL
+ORDER BY plan_group_id, billing_interval;
+
+-- Tier configurations with features
 SELECT
     tier_name,
     display_name,

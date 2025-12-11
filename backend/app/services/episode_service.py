@@ -3,13 +3,18 @@ Episode Service - Lifecycle Management
 
 Manages episode creation, state transitions, and article associations.
 Integrates with state machine and article selection services.
+
+F088: Enhanced with ensure_classified_articles for integrated classification
+during episode generation workflow.
 """
 from datetime import UTC, datetime
+from typing import Any
 
 import structlog
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.exceptions import InsufficientArticlesError
 from app.core.langfuse_client import langfuse_client
 from app.core.metrics import (
     articles_selected,
@@ -19,9 +24,10 @@ from app.core.metrics import (
     episodes_created,
     episodes_failed,
 )
-from app.models import Episode, EpisodeArticle, Podcast
+from app.models import Episode, EpisodeArticle, LLMConfiguration, Podcast
 from app.schemas.episode import EpisodeSegmentResponse
 from app.services.article_selection_service import ArticleSelectionService
+from app.services.config_service import get_config_value
 from app.services.episode_state_machine import (
     EpisodeStateMachine,
     EpisodeStatus,
@@ -1331,3 +1337,181 @@ class EpisodeService:
         )
 
         return token
+
+    # ==================== F088: Integrated Classification ====================
+
+    async def get_llm_config_for_classification(self) -> int | None:
+        """
+        Get LLM configuration ID for article classification.
+
+        F088: Retrieves the active LLM config with usage_context='article_classification'
+        and highest priority.
+
+        Returns:
+            LLM config ID if found, None otherwise
+        """
+        query = (
+            select(LLMConfiguration.llm_config_id)
+            .where(
+                LLMConfiguration.usage_context == "article_classification",
+                LLMConfiguration.is_active == True,  # noqa: E712
+            )
+            .order_by(LLMConfiguration.priority.desc())
+            .limit(1)
+        )
+
+        result = await self.session.execute(query)
+        config = result.scalar_one_or_none()
+
+        return config
+
+    async def ensure_classified_articles(
+        self,
+        podcast: Podcast,
+        llm_config_id: int,
+        min_relevant_articles: int | None = None,
+    ) -> dict[str, Any]:
+        """
+        Ensure podcast has enough classified relevant articles for episode generation.
+
+        F088: This method checks if the podcast needs news segments and if so,
+        ensures there are enough classified relevant articles by:
+        1. Checking if podcast.segment_mix.include_news is True
+        2. Getting unclassified articles for podcast's content areas
+        3. Running classification if needed
+        4. Verifying minimum relevant article count
+
+        Args:
+            podcast: Podcast instance with content_areas loaded
+            llm_config_id: LLM configuration ID for classification
+            min_relevant_articles: Minimum relevant articles needed (default from config)
+
+        Returns:
+            Dict with status and classification results:
+            - status: 'completed' or 'skipped'
+            - reason: If skipped, the reason (e.g., 'news_disabled', 'no_content_areas')
+            - classification_ran: Whether classification was executed
+            - relevant_count: Count of relevant articles after classification
+
+        Raises:
+            InsufficientArticlesError: If not enough relevant articles after classification
+        """
+        from app.services.classification_job_service import ClassificationJobService
+
+        # Check if news is enabled for this podcast
+        segment_mix = podcast.segment_mix or {}
+        include_news = segment_mix.get("include_news", True)  # Default to True
+
+        if not include_news:
+            logger.info(
+                "ensure_classified_articles_skipped",
+                podcast_id=podcast.podcast_id,
+                reason="news_disabled",
+            )
+            return {
+                "status": "skipped",
+                "reason": "news_disabled",
+                "classification_ran": False,
+                "relevant_count": 0,
+            }
+
+        # Check if podcast has content areas
+        if not podcast.content_areas:
+            logger.info(
+                "ensure_classified_articles_skipped",
+                podcast_id=podcast.podcast_id,
+                reason="no_content_areas",
+            )
+            return {
+                "status": "skipped",
+                "reason": "no_content_areas",
+                "classification_ran": False,
+                "relevant_count": 0,
+            }
+
+        # Get configuration values
+        if min_relevant_articles is None:
+            min_relevant_articles = await get_config_value(
+                self.session,
+                "classification",
+                "min_relevant_articles_for_news",
+                default=3,
+            )
+
+        classification_limit = await get_config_value(
+            self.session,
+            "classification",
+            "default_classification_limit",
+            default=50,
+        )
+
+        max_article_age = await get_config_value(
+            self.session,
+            "classification",
+            "max_article_age_days",
+            default=7,
+        )
+
+        classification_service = ClassificationJobService(self.session)
+
+        # Get unclassified articles for this podcast's content areas
+        unclassified_ids = await classification_service.get_unclassified_articles_for_podcast(
+            podcast_id=podcast.podcast_id,
+            limit=classification_limit,
+            max_age_days=max_article_age,
+        )
+
+        classification_ran = False
+
+        # Run classification if there are unclassified articles
+        if unclassified_ids:
+            logger.info(
+                "ensure_classified_articles_running",
+                podcast_id=podcast.podcast_id,
+                unclassified_count=len(unclassified_ids),
+            )
+
+            classification_result = await classification_service.classify_unclassified_for_podcast(
+                podcast_id=podcast.podcast_id,
+                llm_config_id=llm_config_id,
+                limit=classification_limit,
+                max_age_days=max_article_age,
+            )
+
+            classification_ran = True
+
+            logger.info(
+                "ensure_classified_articles_completed",
+                podcast_id=podcast.podcast_id,
+                status=classification_result["status"],
+                relevant_count=classification_result.get("relevant_count", 0),
+            )
+
+        # Check if we have enough relevant articles now
+        relevant_count = await classification_service.get_relevant_article_count(
+            podcast_id=podcast.podcast_id,
+            max_age_days=max_article_age,
+        )
+
+        if relevant_count < min_relevant_articles:
+            logger.warning(
+                "ensure_classified_articles_insufficient",
+                podcast_id=podcast.podcast_id,
+                required=min_relevant_articles,
+                available=relevant_count,
+            )
+            raise InsufficientArticlesError(
+                message=(
+                    f"Insufficient relevant articles for episode generation. "
+                    f"Required: {min_relevant_articles}, Available: {relevant_count}"
+                ),
+                required_count=min_relevant_articles,
+                available_count=relevant_count,
+                podcast_id=podcast.podcast_id,
+            )
+
+        return {
+            "status": "completed",
+            "classification_ran": classification_ran,
+            "relevant_count": relevant_count,
+        }

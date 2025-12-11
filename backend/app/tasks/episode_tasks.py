@@ -14,6 +14,7 @@ from sqlalchemy.orm import selectinload
 from app.core.database import async_session_maker
 from app.core.episode_context import episode_context
 from app.core.episode_stage import track_stage
+from app.core.exceptions import InsufficientArticlesError
 from app.models import Episode, Podcast, ScheduledTask
 from app.models.associations import UserPodcast
 from app.models.schedule_run_history import ScheduleRunHistory
@@ -452,12 +453,15 @@ async def generate_episode_content_task(payload: dict) -> None:
     async with async_session_maker() as session:
         service = EpisodeService(session)
 
-        # Get episode with eagerly loaded podcast to avoid MissingGreenlet errors
+        # Get episode with eagerly loaded podcast and content_areas to avoid MissingGreenlet errors
         # when accessing episode.podcast in exception handlers
+        # F088: Also load content_areas for classification filtering
         result = await session.execute(
             select(Episode)
             .where(Episode.episode_id == episode_id)
-            .options(selectinload(Episode.podcast))
+            .options(
+                selectinload(Episode.podcast).selectinload(Podcast.content_areas)
+            )
         )
         episode = result.scalar_one_or_none()
         if not episode:
@@ -467,6 +471,7 @@ async def generate_episode_content_task(payload: dict) -> None:
         # Extract podcast info early to avoid lazy loading issues
         podcast_id = episode.podcast_id
         podcast_title = episode.podcast.title if episode.podcast else None
+        podcast = episode.podcast
 
         # Wrap entire episode processing in episode_context
         async with episode_context(episode_id=episode_id):
@@ -478,7 +483,34 @@ async def generate_episode_content_task(payload: dict) -> None:
                         new_state=EpisodeStatus.GENERATING_CONTENT.value
                     )
 
-                # Stage 2: Select and associate articles
+                # Stage 2 (F088): Ensure classified articles before selection
+                async with track_stage(stage_name="ensure_classified_articles"):
+                    # Get LLM config for classification
+                    llm_config_id = await service.get_llm_config_for_classification()
+
+                    if llm_config_id:
+                        classification_result = await service.ensure_classified_articles(
+                            podcast=podcast,
+                            llm_config_id=llm_config_id
+                        )
+
+                        logger.info(
+                            "episode_classification_completed",
+                            episode_id=episode_id,
+                            podcast_id=podcast_id,
+                            classification_status=classification_result.get("status"),
+                            classification_ran=classification_result.get("classification_ran"),
+                            relevant_count=classification_result.get("relevant_count")
+                        )
+                    else:
+                        logger.warning(
+                            "episode_classification_skipped_no_config",
+                            episode_id=episode_id,
+                            podcast_id=podcast_id,
+                            reason="No LLM config for article_classification"
+                        )
+
+                # Stage 3: Select and associate articles
                 async with track_stage(stage_name="select_articles"):
                     result = await service.select_and_associate_articles(
                         episode_id=episode_id
@@ -489,14 +521,14 @@ async def generate_episode_content_task(payload: dict) -> None:
                         article_count=result["selected_count"]
                     )
 
-                # Stage 3: Transition to generating_topics
+                # Stage 4: Transition to generating_topics
                 async with track_stage(stage_name="transition_generating_topics"):
                     episode = await service.transition_state(
                         episode_id=episode_id,
                         new_state=EpisodeStatus.GENERATING_TOPICS.value
                     )
 
-                # Stage 4: Queue topic discovery task
+                # Stage 5: Queue topic discovery task
                 async with track_stage(stage_name="queue_topic_discovery"):
                     from app.services.task_queue_service import TaskQueueService
                     task_service = TaskQueueService(session)
@@ -537,6 +569,47 @@ async def generate_episode_content_task(payload: dict) -> None:
                     pass  # Already in failed or completed state
 
                 return {"status": "error", "message": str(e)}
+
+            except InsufficientArticlesError as e:
+                # F088: Handle insufficient articles for classification
+                logger.warning(
+                    "insufficient_articles_for_episode",
+                    episode_id=episode_id,
+                    podcast_id=podcast_id,
+                    required_count=e.required_count,
+                    available_count=e.available_count,
+                    error=str(e)
+                )
+
+                # Send warning alert for insufficient articles
+                await email_alerting.send_alert(
+                    level=AlertLevel.WARNING,
+                    subject="Episode Generation: Insufficient Classified Articles",
+                    context=AlertContext(
+                        episode_id=episode_id,
+                        podcast_id=podcast_id,
+                        podcast_title=podcast_title,
+                        error_message=f"Required: {e.required_count}, Available: {e.available_count}",
+                        failed_stage="ensure_classified_articles",
+                    ),
+                )
+
+                # Transition to failed state
+                try:
+                    await service.transition_state(
+                        episode_id=episode_id,
+                        new_state=EpisodeStatus.FAILED.value
+                    )
+                except Exception:
+                    pass
+
+                return {
+                    "status": "error",
+                    "error_type": "INSUFFICIENT_ARTICLES",
+                    "message": str(e),
+                    "required_count": e.required_count,
+                    "available_count": e.available_count
+                }
 
             except Exception as e:
                 logger.exception(

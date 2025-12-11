@@ -115,3 +115,44 @@ class TooManyRequestsError(Exception):
         self.message = message
         self.retry_after = retry_after
         super().__init__(self.message)
+
+
+class InsufficientArticlesError(Exception):
+    """
+    Raised when there are insufficient classified relevant articles for episode generation.
+
+    F088: Used during integrated classification workflow when news segments require
+    a minimum number of relevant articles but the classification process returns fewer.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        required_count: int,
+        available_count: int,
+        podcast_id: int | None = None,
+    ):
+        """
+        Initialize InsufficientArticlesError.
+
+        Args:
+            message: Human-readable error message
+            required_count: Minimum number of articles needed
+            available_count: Number of relevant articles found
+            podcast_id: Optional podcast ID for context
+        """
+        self.message = message
+        self.required_count = required_count
+        self.available_count = available_count
+        self.podcast_id = podcast_id
+        super().__init__(self.message)
+
+    def to_dict(self):
+        """Convert exception to API-friendly dictionary."""
+        return {
+            "error": "INSUFFICIENT_ARTICLES",
+            "message": self.message,
+            "required_count": self.required_count,
+            "available_count": self.available_count,
+            "podcast_id": self.podcast_id,
+        }

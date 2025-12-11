@@ -15,6 +15,7 @@ import logging
 import stripe
 from stripe import Customer, Event, Invoice, PaymentMethod, Subscription
 from stripe.billing_portal import Session as PortalSession
+from stripe.checkout import Session as CheckoutSession
 
 from app.core.config import settings
 
@@ -355,6 +356,53 @@ class StripeService:
             raise
         except stripe.error.StripeError as e:
             logger.error(f"Stripe invoice error: {e}")
+            raise
+
+    async def create_checkout_session(
+        self,
+        customer_id: str,
+        line_items: list[dict],
+        mode: str,
+        success_url: str,
+        cancel_url: str,
+        metadata: dict | None = None,
+    ) -> CheckoutSession:
+        """
+        Create Stripe Checkout session for one-time payments.
+
+        Used for minute package purchases (F084).
+
+        Args:
+            customer_id: Stripe customer ID
+            line_items: List of line items with price_data
+            mode: Checkout mode ('payment' for one-time, 'subscription' for recurring)
+            success_url: URL to redirect after successful payment
+            cancel_url: URL to redirect after cancelled checkout
+            metadata: Additional metadata to attach to session
+
+        Returns:
+            Stripe CheckoutSession object with URL for redirect
+
+        Raises:
+            stripe.error.StripeError: On Stripe API errors
+        """
+        try:
+            logger.info(f"Creating checkout session for customer {customer_id}")
+
+            session = CheckoutSession.create(
+                customer=customer_id,
+                line_items=line_items,
+                mode=mode,
+                success_url=success_url,
+                cancel_url=cancel_url,
+                metadata=metadata or {},
+            )
+
+            logger.info(f"Created checkout session: {session.id}")
+            return session
+
+        except stripe.error.StripeError as e:
+            logger.error(f"Stripe checkout session error: {e}")
             raise
 
     async def create_portal_session(
