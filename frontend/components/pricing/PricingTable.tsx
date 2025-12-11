@@ -22,6 +22,10 @@ interface PricingTableProps {
    * Whether user is authenticated
    */
   isAuthenticated: boolean;
+  /**
+   * F089: Billing interval for price display
+   */
+  billingInterval?: 'month' | 'year';
 }
 
 /**
@@ -32,15 +36,17 @@ interface PricingTableProps {
  * @example
  * <PricingTable isAuthenticated={!!session} />
  */
-export function PricingTable({ isAuthenticated }: PricingTableProps) {
+export function PricingTable({ isAuthenticated, billingInterval = 'month' }: PricingTableProps) {
   const router = useRouter();
   const { data: pricing, isLoading, error } = usePricing();
 
   const handleUpgrade = (tierName: string) => {
     if (!isAuthenticated) {
-      router.push(`/signup?upgrade=${tierName}`);
+      // F089: Redirect to signup with redirect param to upgrade page
+      router.push('/signup?redirect=/dashboard/upgrade');
     } else {
-      router.push(`/settings/billing?upgrade=${tierName}`);
+      // F089: All authenticated upgrade CTAs go to unified upgrade page
+      router.push('/dashboard/upgrade');
     }
   };
 
@@ -89,12 +95,32 @@ export function PricingTable({ isAuthenticated }: PricingTableProps) {
                   <div className="text-4xl font-bold">Free</div>
                 ) : tier.pricing ? (
                   <div>
-                    <span className="text-4xl font-bold">
-                      {formatPrice(tier.pricing.priceCents)}
-                    </span>
-                    <span className="text-muted-foreground">
-                      /{tier.pricing.billingInterval === 'year' ? 'year' : 'month'}
-                    </span>
+                    {/* F089: Show monthly equivalent for annual, or monthly price */}
+                    {billingInterval === 'year' && tier.annualPricing ? (
+                      <>
+                        <span className="text-4xl font-bold">
+                          {formatPrice(tier.annualPricing.monthlyCostCents)}
+                        </span>
+                        <span className="text-muted-foreground">/mo</span>
+                        <div className="text-sm text-muted-foreground mt-1">
+                          billed annually ({formatPrice(tier.annualPricing.priceCents)}/year)
+                        </div>
+                        {tier.annualPricing.savingsPercent && (
+                          <Badge variant="secondary" className="mt-2 bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100">
+                            Save {tier.annualPricing.savingsPercent}%
+                          </Badge>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <span className="text-4xl font-bold">
+                          {formatPrice(tier.pricing.priceCents)}
+                        </span>
+                        <span className="text-muted-foreground">
+                          /{tier.pricing.billingInterval === 'year' ? 'year' : 'month'}
+                        </span>
+                      </>
+                    )}
                   </div>
                 ) : (
                   <div className="text-muted-foreground">Coming Soon</div>

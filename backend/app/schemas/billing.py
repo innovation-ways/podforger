@@ -475,3 +475,72 @@ class StripeErrorResponse(BaseModel):
     detail: str
     error_code: str | None = None
     stripe_error: dict | None = None
+
+
+# ===================================================================
+# F089: Subscription Checkout Schemas
+# ===================================================================
+
+
+class SubscriptionCheckoutRequest(BaseModel):
+    """
+    Request for subscription checkout session (F089).
+
+    Creates a Stripe Checkout session for subscription upgrade.
+    Uses Stripe Checkout (not Elements) for consistent UX with minute packages.
+    """
+
+    plan_id: int = Field(..., gt=0, description="Plan ID to subscribe to")
+    billing_interval: str = Field(
+        default="month",
+        description="Billing interval: 'month' or 'year'",
+    )
+    success_url: str = Field(..., description="URL after successful payment")
+    cancel_url: str = Field(..., description="URL if checkout cancelled")
+
+    @field_validator("billing_interval")
+    @classmethod
+    def validate_billing_interval(cls, v: str) -> str:
+        """Validate billing interval is month or year."""
+        if v not in ("month", "year"):
+            raise ValueError("billing_interval must be 'month' or 'year'")
+        return v
+
+    @field_validator("success_url", "cancel_url")
+    @classmethod
+    def validate_url(cls, v: str) -> str:
+        """Validate URL format."""
+        if not v.startswith(("http://", "https://")):
+            raise ValueError("URL must start with http:// or https://")
+        return v
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "plan_id": 2,
+                "billing_interval": "month",
+                "success_url": "https://app.podforger.com/dashboard/settings/billing?success=true",
+                "cancel_url": "https://app.podforger.com/dashboard/upgrade?cancelled=true",
+            }
+        }
+    )
+
+
+class SubscriptionCheckoutResponse(BaseModel):
+    """
+    Response with Stripe Checkout URL (F089).
+
+    Contains the Stripe-hosted checkout page URL for redirect.
+    """
+
+    checkout_url: str = Field(..., description="Stripe Checkout URL to redirect to")
+    session_id: str = Field(..., description="Stripe Checkout Session ID")
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "checkout_url": "https://checkout.stripe.com/pay/cs_test_xxx",
+                "session_id": "cs_test_xxx",
+            }
+        }
+    )

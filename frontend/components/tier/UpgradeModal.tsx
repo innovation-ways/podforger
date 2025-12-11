@@ -64,7 +64,7 @@ export function UpgradeModal() {
 
   const handleUpgrade = () => {
     close();
-    router.push("/settings/billing?upgrade=pro");
+    router.push("/dashboard/upgrade");
   };
 
   return (

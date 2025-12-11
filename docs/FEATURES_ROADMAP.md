@@ -25,14 +25,14 @@
 
 ### Recently Implemented Features (F080-F085)
 
-| ID | Feature | Status | Description |
-|----|---------|--------|-------------|
-| F080 | Feedback System | ✅ Complete | User feedback with rate limiting |
-| F081 | Credit Consumption Priority | ✅ Complete | Package credits used before subscription |
-| F082 | Annual Subscriptions | ✅ Complete | Billing interval toggle (monthly/annual) |
-| F083 | Public Library Subscriptions | ✅ Complete | Follow/unfollow public podcasts |
-| F084 | Minute Packages | ✅ Complete | À la carte credit purchases |
-| F085 | Multiple TTS Support | ✅ Complete | Multi-provider TTS selection |
+| ID   | Feature                      | Status      | Description                              |
+|------|------------------------------|-------------|------------------------------------------|
+| F080 | Feedback System              | ✅ Complete | User feedback with rate limiting         |
+| F081 | Credit Consumption Priority  | ✅ Complete | Package credits used before subscription |
+| F082 | Annual Subscriptions         | ✅ Complete | Billing interval toggle (monthly/annual) |
+| F083 | Public Library Subscriptions | ✅ Complete | Follow/unfollow public podcasts          |
+| F084 | Minute Packages              | ✅ Complete | À la carte credit purchases              |
+| F085 | Multiple TTS Support         | ✅ Complete | Multi-provider TTS selection             |
 
 ---
 
@@ -44,18 +44,18 @@
 
 **See**: `LAUNCH_CRITICAL_PATH.md` for detailed tracking and dependency graph
 
-| ID | Feature | Priority | Effort | Status | Notes |
-|----|---------|----------|--------|--------|-------|
-| F020 | API Integration | CRITICAL | 5-8d | 🔄 ~85% | Episode detail, settings refinements |
-| F021 | Email Verification | HIGH | 1-2d | ✅ Complete | Brevo integration done |
-| F024 | Mobile Responsive | CRITICAL | 3-4d | 🔄 In Progress | Core pages responsive |
-| F047 | Stripe Integration | CRITICAL | 4-5d | ⏸️ BLOCKED | Pending API registration |
-| F048 | Tier Implementation | CRITICAL | 3-4d | ✅ Complete | Free/Pro tiers configured |
-| F049 | Usage Tracking | CRITICAL | 2-3d | ✅ Complete | Quota enforcement working |
-| F025 | Publishing Control | CRITICAL | 2-3d | ✅ Complete | Public/private toggle |
-| F026 | Public Library | CRITICAL | 3-4d | ✅ Complete | Discovery page working |
-| F036 | RSS Feeds | CRITICAL | 2-3d | 🔄 In Progress | Basic implementation |
-| F070 | NextAuth Migration | HIGH | 3-4d | ✅ Complete | httpOnly cookies, Google OAuth |
+| ID   | Feature             | Priority | Effort | Status         | Notes                                |
+|------|---------------------|----------|--------|----------------|--------------------------------------|
+| F020 | API Integration     | CRITICAL | 5-8d   | 🔄 ~85%        | Episode detail, settings refinements |
+| F021 | Email Verification  | HIGH     | 1-2d   | ✅ Complete    | Brevo integration done               |
+| F024 | Mobile Responsive   | CRITICAL | 3-4d   | 🔄 In Progress | Core pages responsive                |
+| F047 | Stripe Integration  | CRITICAL | 4-5d   | ✅ Complete    | Payments API                         |
+| F048 | Tier Implementation | CRITICAL | 3-4d   | ✅ Complete    | Free/Pro tiers configured            |
+| F049 | Usage Tracking      | CRITICAL | 2-3d   | ✅ Complete    | Quota enforcement working            |
+| F025 | Publishing Control  | CRITICAL | 2-3d   | ✅ Complete    | Public/private toggle                |
+| F026 | Public Library      | CRITICAL | 3-4d   | ✅ Complete    | Discovery page working               |
+| F036 | RSS Feeds           | CRITICAL | 2-3d   | 🔄 In Progress | Basic implementation                 |
+| F070 | NextAuth Migration  | HIGH     | 3-4d   | ✅ Complete    | httpOnly cookies, Google OAuth       |
 
 **Current Blockers**:
 1. Tavily Search API - Registration pending

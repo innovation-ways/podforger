@@ -216,7 +216,7 @@ export default function BillingPage() {
                 </p>
                 <Button
                   className="mt-2"
-                  onClick={() => router.push(`/pricing?upgrade=${upgradeTier.tierName}`)}
+                  onClick={() => router.push('/dashboard/upgrade')}
                 >
                   Upgrade Now
                 </Button>

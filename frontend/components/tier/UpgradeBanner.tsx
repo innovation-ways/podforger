@@ -124,8 +124,9 @@ export function UpgradeBanner() {
         </div>
         <Button
           size="sm"
-          onClick={() => router.push("/pricing")}
+          onClick={() => router.push("/dashboard/upgrade")}
           className="shrink-0"
+          data-testid="upgrade-banner-button"
         >
           <TrendingUp className="h-4 w-4 mr-1" />
           Upgrade

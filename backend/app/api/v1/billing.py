@@ -10,6 +10,7 @@ Provides REST API for:
 """
 
 import logging
+from datetime import datetime
 
 import stripe
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -21,11 +22,11 @@ from app.models.user import User
 from app.schemas.billing import (
     InvoiceListResponse,
     InvoiceResponse,
-    MinutePurchaseRequest,
-    MinutePurchaseResponse,
     # F084: Minute Package schemas
     MinutePackageListResponse,
     MinutePackageResponse,
+    MinutePurchaseRequest,
+    MinutePurchaseResponse,
     PackageCheckoutRequest,
     PackageCheckoutResponse,
     PaymentMethodAddRequest,
@@ -37,6 +38,9 @@ from app.schemas.billing import (
     PortalSessionResponse,
     SubscriptionCancelRequest,
     SubscriptionCancelResponse,
+    # F089: Subscription Checkout schemas
+    SubscriptionCheckoutRequest,
+    SubscriptionCheckoutResponse,
     SubscriptionCreateRequest,
     SubscriptionCreateResponse,
     SubscriptionPlanListResponse,
@@ -194,7 +198,109 @@ async def create_package_checkout(
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="Failed to create checkout session",
+        ) from e
+
+
+# ===================================================================
+# F089: Subscription Checkout Endpoint
+# ===================================================================
+
+
+@router.post(
+    "/subscriptions/checkout",
+    response_model=SubscriptionCheckoutResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Create subscription checkout session",
+    description="Creates a Stripe Checkout session for subscription upgrade (F089)",
+)
+async def create_subscription_checkout(
+    request: SubscriptionCheckoutRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> SubscriptionCheckoutResponse:
+    """
+    Create Stripe Checkout session for subscription upgrade.
+
+    F089: Uses Stripe Checkout (not Elements) for subscription purchases.
+    Consistent with minute package checkout flow (F084).
+
+    Args:
+        request: Checkout request with plan_id, billing_interval, URLs
+
+    Returns:
+        SubscriptionCheckoutResponse with checkout_url and session_id
+
+    Raises:
+        HTTPException 400: Invalid plan_id or plan not configured
+        HTTPException 409: Already subscribed to this tier
+    """
+    # Get the plan
+    plan = await subscription_service.get_plan_by_id(db, request.plan_id)
+    if not plan:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid plan ID",
         )
+
+    # Verify plan has Stripe price ID configured
+    if not plan.stripe_price_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Plan not configured for checkout",
+        )
+
+    # Get user's current subscription
+    subscription = await subscription_service.get_user_subscription(db, current_user.user_id)
+    user_tier = subscription.tier if subscription else "free"
+
+    # Check if already on this tier (normalize names by removing _monthly/_annual suffixes)
+    tier_name = plan.name.replace("_monthly", "").replace("_annual", "").lower()
+    if user_tier.lower() == tier_name:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Already subscribed to {tier_name} tier",
+        )
+
+    try:
+        # Get or create Stripe customer
+        stripe_customer_id = subscription.stripe_customer_id if subscription else None
+        stripe_customer = await stripe_service.get_or_create_customer(
+            email=current_user.email,
+            name=current_user.full_name or current_user.email,
+            user_id=current_user.user_id,
+            stripe_customer_id=stripe_customer_id,
+        )
+
+        # Create checkout session
+        checkout_session = await stripe_service.create_checkout_session(
+            customer_id=stripe_customer.id,
+            line_items=[
+                {
+                    "price": plan.stripe_price_id,
+                    "quantity": 1,
+                }
+            ],
+            mode="subscription",
+            success_url=request.success_url,
+            cancel_url=request.cancel_url,
+            metadata={
+                "user_id": str(current_user.user_id),
+                "plan_id": str(plan.plan_id),
+                "feature": "F089",
+            },
+        )
+
+        return SubscriptionCheckoutResponse(
+            checkout_url=checkout_session.url,
+            session_id=checkout_session.id,
+        )
+
+    except stripe.error.StripeError as e:
+        logger.error(f"Stripe checkout error: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Failed to create checkout session",
+        ) from e
 
 
 # ===================================================================
@@ -305,7 +411,6 @@ async def create_subscription(
             subscription.stripe_subscription_id = stripe_subscription.id
         else:
             # Create new subscription
-            from datetime import datetime
             subscription = await subscription_service.create_subscription(
                 db=db,
                 user_id=current_user.user_id,
@@ -333,13 +438,13 @@ async def create_subscription(
         raise HTTPException(
             status_code=status.HTTP_402_PAYMENT_REQUIRED,
             detail=f"Payment failed: {e.user_message}",
-        )
+        ) from e
     except stripe.error.StripeError as e:
         logger.error(f"Stripe API error: {e}")
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="Stripe API error",
-        )
+        ) from e
 
 
 @router.post("/subscriptions/cancel", response_model=SubscriptionCancelResponse)
@@ -370,7 +475,6 @@ async def cancel_subscription(
         )
 
         # Update database
-        from datetime import datetime
         subscription.cancel_at_period_end = True
         subscription.canceled_at = datetime.utcnow()
 
@@ -389,7 +493,7 @@ async def cancel_subscription(
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="Stripe API error",
-        )
+        ) from e
 
 
 @router.post("/subscriptions/reactivate", response_model=SubscriptionReactivateResponse)
@@ -434,7 +538,7 @@ async def reactivate_subscription(
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="Stripe API error",
-        )
+        ) from e
 
 
 @router.post("/subscriptions/switch-interval", response_model=SwitchIntervalResponse)
@@ -476,13 +580,13 @@ async def switch_billing_interval(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e),
-        )
+        ) from e
     except stripe.error.StripeError as e:
         logger.error(f"Stripe switch interval error: {e}")
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="Stripe API error",
-        )
+        ) from e
 
 
 # ===================================================================
@@ -556,7 +660,7 @@ async def add_payment_method(
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="Stripe API error",
-        )
+        ) from e
 
 
 @router.delete("/payment-methods/{payment_method_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -589,7 +693,7 @@ async def remove_payment_method(
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="Stripe API error",
-        )
+        ) from e
 
 
 @router.post("/payment-methods/{payment_method_id}/default", response_model=PaymentMethodSetDefaultResponse)
@@ -641,7 +745,7 @@ async def set_default_payment_method(
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="Stripe API error",
-        )
+        ) from e
 
 
 # ===================================================================
@@ -773,13 +877,13 @@ async def purchase_minutes(
         raise HTTPException(
             status_code=status.HTTP_402_PAYMENT_REQUIRED,
             detail=f"Payment failed: {e.user_message}",
-        )
+        ) from e
     except stripe.error.StripeError as e:
         logger.error(f"Stripe API error: {e}")
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="Stripe API error",
-        )
+        ) from e
 
 
 # ===================================================================
@@ -818,4 +922,4 @@ async def create_portal_session(
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="Stripe API error",
-        )
+        ) from e
