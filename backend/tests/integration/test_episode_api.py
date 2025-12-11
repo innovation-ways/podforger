@@ -10,9 +10,11 @@ Tests all API endpoints with database integration, including:
 - Delete episode (DELETE /episodes/{episode_id})
 - Download audio (GET /episodes/{episode_id}/download)
 - Download segment audio (GET /episode-segments/{segment_id}/download)
+- F025: Episode isPublic and publishedAt fields in list response
 """
 
 import pytest
+from datetime import datetime, timezone
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -291,3 +293,128 @@ async def test_cross_podcast_access_denied(
 
     # Assertions
     assert response.status_code == 403  # Forbidden
+
+
+# Test 9: F025 - Episode list includes isPublic and publishedAt fields
+@pytest.mark.asyncio
+async def test_list_episodes_includes_is_public_fields(
+    client_user: AsyncClient, user_podcast: Podcast, session: AsyncSession
+) -> None:
+    """
+    F025: Episode list API should return isPublic and publishedAt fields.
+
+    Given: Episodes with different public/private states
+    When: GET /podcasts/{podcast_id}/episodes
+    Then: Response includes isPublic and publishedAt for each episode
+    """
+    now = datetime.now(timezone.utc)
+
+    # Create private episode (default)
+    private_episode = Episode(
+        podcast_id=user_podcast.podcast_id,
+        episode_number=1,
+        title="Private Episode",
+        status="completed",
+        is_public=False,
+        published_at=None,
+    )
+    session.add(private_episode)
+
+    # Create public episode
+    public_episode = Episode(
+        podcast_id=user_podcast.podcast_id,
+        episode_number=2,
+        title="Public Episode",
+        status="completed",
+        is_public=True,
+        published_at=now,
+    )
+    session.add(public_episode)
+    await session.commit()
+
+    # Request episode list
+    response = await client_user.get(
+        f"/api/v1/episodes/podcasts/{user_podcast.podcast_id}/episodes"
+    )
+
+    # Assertions
+    assert response.status_code == 200
+    data = response.json()
+    assert data["total"] == 2
+    assert len(data["items"]) == 2
+
+    # Find episodes by title (most recent first, so episode 2 comes first)
+    items_by_title = {item["title"]: item for item in data["items"]}
+
+    # Private episode assertions
+    private = items_by_title["Private Episode"]
+    assert "isPublic" in private, "Response should include isPublic field"
+    assert private["isPublic"] is False
+    assert "publishedAt" in private, "Response should include publishedAt field"
+    assert private["publishedAt"] is None
+
+    # Public episode assertions
+    public = items_by_title["Public Episode"]
+    assert public["isPublic"] is True
+    assert public["publishedAt"] is not None
+
+
+# Test 10: F025 - Episode list can filter by isPublic
+@pytest.mark.asyncio
+async def test_list_episodes_filter_by_is_public(
+    client_user: AsyncClient, user_podcast: Podcast, session: AsyncSession
+) -> None:
+    """
+    F025: Episode list API should support filtering by isPublic.
+
+    Given: Mix of public and private episodes
+    When: GET /podcasts/{podcast_id}/episodes?is_public=true
+    Then: Response only includes public episodes
+    """
+    now = datetime.now(timezone.utc)
+
+    # Create 2 private episodes
+    for i in range(2):
+        session.add(Episode(
+            podcast_id=user_podcast.podcast_id,
+            episode_number=i + 1,
+            title=f"Private Episode {i + 1}",
+            status="completed",
+            is_public=False,
+        ))
+
+    # Create 1 public episode
+    session.add(Episode(
+        podcast_id=user_podcast.podcast_id,
+        episode_number=3,
+        title="Public Episode",
+        status="completed",
+        is_public=True,
+        published_at=now,
+    ))
+    await session.commit()
+
+    # Request only public episodes
+    response = await client_user.get(
+        f"/api/v1/episodes/podcasts/{user_podcast.podcast_id}/episodes?is_public=true"
+    )
+
+    # Assertions
+    assert response.status_code == 200
+    data = response.json()
+    assert data["total"] == 1
+    assert len(data["items"]) == 1
+    assert data["items"][0]["title"] == "Public Episode"
+    assert data["items"][0]["isPublic"] is True
+
+    # Request only private episodes
+    response = await client_user.get(
+        f"/api/v1/episodes/podcasts/{user_podcast.podcast_id}/episodes?is_public=false"
+    )
+
+    # Assertions
+    assert response.status_code == 200
+    data = response.json()
+    assert data["total"] == 2
+    for item in data["items"]:
+        assert item["isPublic"] is False

@@ -1,12 +1,13 @@
 /**
  * Episodes List Page
- * Displays all episodes for a podcast with Spotify-inspired design
+ * Displays only completed episodes for a podcast with date filtering
+ * Layout matches dashboard/episodes page design
  */
 
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
-import { useParams, useSearchParams, useRouter } from 'next/navigation';
+import { useState, useMemo } from 'react';
+import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePodcast } from '@/lib/hooks/usePodcasts';
@@ -20,127 +21,180 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { InlineAudioPlayer } from '@/components/episodes/InlineAudioPlayer';
-import { EpisodeStatusBadge } from '@/components/episodes/EpisodeStatusBadge';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
+import { DateRangePicker, type DateRange } from '@/components/ui/date-range-picker';
 import {
   ArrowLeft,
   Plus,
-  Play,
   Clock,
-  Calendar,
-  FileAudio,
   AlertCircle,
   ChevronRight,
+  ChevronDown,
   Music,
+  Globe,
+  Lock,
+  Calendar as CalendarIcon,
 } from 'lucide-react';
-import type { EpisodeStatus, EpisodeListItem } from '@/lib/types/episode';
+import type { EpisodeListItem } from '@/lib/types/episode';
 import { formatDuration } from '@/lib/types/episode';
+import { cn } from '@/lib/utils';
+import { format, subDays, isWithinInterval, startOfDay, endOfDay } from 'date-fns';
 
 const DEFAULT_PODCAST_COVER = '/assets/default_podcast_logo.png';
 
+// Date filter presets
+type DatePreset = 'all' | 'week' | 'month' | 'custom';
+
+const DATE_PRESETS: { value: DatePreset; label: string }[] = [
+  { value: 'all', label: 'All time' },
+  { value: 'week', label: 'Last 7 days' },
+  { value: 'month', label: 'Last 30 days' },
+  { value: 'custom', label: 'Custom range' },
+];
+
+// Helper function for relative date formatting
+function formatRelativeDate(dateString: string | null | undefined): string {
+  if (!dateString) return '--';
+
+  const date = new Date(dateString);
+  const now = new Date();
+  const diffDays = Math.floor((now.getTime() - date.getTime()) / (1000 * 60 * 60 * 24));
+
+  if (diffDays === 0) return 'Today';
+  if (diffDays === 1) return 'Yesterday';
+  if (diffDays < 7) return `${diffDays}d ago`;
+
+  // Show month and day for older dates
+  return format(date, 'MMM d');
+}
+
 export default function EpisodesPage() {
   const params = useParams();
-  const searchParams = useSearchParams();
   const router = useRouter();
   const podcastId = Number(params.id);
 
   // Fetch podcast data for title and cover
   const { data: podcast, isLoading: isPodcastLoading } = usePodcast(podcastId);
 
-  // Initialize state from URL params or defaults
-  const [selectedStatus, setSelectedStatus] = useState<EpisodeStatus | 'all'>(
-    (searchParams.get('status') as EpisodeStatus | 'all') || 'all'
-  );
-  const [selectedSort, setSelectedSort] = useState<'date_desc' | 'date_asc'>(
-    (searchParams.get('sort') as 'date_desc' | 'date_asc') || 'date_desc'
-  );
-  const [activePlayerEpisodeId, setActivePlayerEpisodeId] = useState<number | null>(
-    searchParams.get('playing') ? Number(searchParams.get('playing')) : null
-  );
+  // State for sorting and date filtering
+  const [selectedSort, setSelectedSort] = useState<'date_desc' | 'date_asc'>('date_desc');
+  const [datePreset, setDatePreset] = useState<DatePreset>('all');
+  const [customDateRange, setCustomDateRange] = useState<DateRange | undefined>(undefined);
+  const [isCalendarOpen, setIsCalendarOpen] = useState(false);
 
-  // Fetch episodes with filters
+  // Fetch all episodes (we'll filter to completed on client side)
   const {
-    data: episodes,
+    data: allEpisodes,
     isLoading: isEpisodesLoading,
     error,
   } = useEpisodes(podcastId, {
-    status: selectedStatus,
+    status: 'all',
     sortBy: selectedSort,
   });
 
-  // Sync state changes to URL
-  const updateURL = useCallback(
-    (newStatus: EpisodeStatus | 'all', newSort: 'date_desc' | 'date_asc', playingId: number | null) => {
-      const params = new URLSearchParams();
+  // Filter to only show completed episodes
+  const completedEpisodes = useMemo(() => {
+    if (!allEpisodes) return [];
+    return allEpisodes.filter(ep => ep.status === 'completed');
+  }, [allEpisodes]);
 
-      if (newStatus !== 'all') {
-        params.set('status', newStatus);
+  // Apply date filtering
+  const filteredEpisodes = useMemo(() => {
+    let filtered = completedEpisodes;
+
+    // Filter by date
+    if (datePreset !== 'all') {
+      const now = new Date();
+      let startDate: Date;
+      let endDate: Date = endOfDay(now);
+
+      if (datePreset === 'week') {
+        startDate = startOfDay(subDays(now, 7));
+      } else if (datePreset === 'month') {
+        startDate = startOfDay(subDays(now, 30));
+      } else if (datePreset === 'custom' && customDateRange?.from) {
+        startDate = startOfDay(customDateRange.from);
+        if (customDateRange.to) {
+          endDate = endOfDay(customDateRange.to);
+        }
+      } else {
+        return filtered;
       }
 
-      if (newSort !== 'date_desc') {
-        params.set('sort', newSort);
-      }
+      filtered = filtered.filter(ep => {
+        const epDate = new Date((ep as EpisodeListItem & { createdAt?: string }).createdAt ||
+                                (ep as EpisodeListItem & { publishedDate?: string }).publishedDate ||
+                                '');
+        if (!epDate || isNaN(epDate.getTime())) return false;
+        return isWithinInterval(epDate, { start: startDate, end: endDate });
+      });
+    }
 
-      if (playingId) {
-        params.set('playing', String(playingId));
-      }
+    return filtered;
+  }, [completedEpisodes, datePreset, customDateRange]);
 
-      const queryString = params.toString();
-      const newURL = queryString ? `?${queryString}` : window.location.pathname;
-      router.replace(newURL, { scroll: false });
-    },
-    [router]
-  );
-
-  // Update URL when filters change
-  useEffect(() => {
-    updateURL(selectedStatus, selectedSort, activePlayerEpisodeId);
-  }, [selectedStatus, selectedSort, activePlayerEpisodeId, updateURL]);
-
-  // Handle play button click
-  const handlePlayClick = (episodeId: number) => {
-    setActivePlayerEpisodeId(episodeId);
+  const handleDatePresetChange = (preset: DatePreset) => {
+    setDatePreset(preset);
+    if (preset !== 'custom') {
+      setCustomDateRange(undefined);
+      setIsCalendarOpen(false);
+    } else {
+      // Open calendar when custom is selected
+      setIsCalendarOpen(true);
+    }
   };
 
-  // Handle player close
-  const handlePlayerClose = () => {
-    setActivePlayerEpisodeId(null);
+  const getDateFilterLabel = () => {
+    if (datePreset === 'custom' && customDateRange?.from) {
+      if (customDateRange.to) {
+        return `${format(customDateRange.from, 'MMM d')} - ${format(customDateRange.to, 'MMM d')}`;
+      }
+      return `From ${format(customDateRange.from, 'MMM d')}`;
+    }
+    return DATE_PRESETS.find(p => p.value === datePreset)?.label || 'All time';
   };
 
-  // Get active episode for player
-  const activeEpisode = episodes?.find((ep) => ep.episodeId === activePlayerEpisodeId);
+  const hasActiveFilters = datePreset !== 'all';
 
   const isLoading = isPodcastLoading || isEpisodesLoading;
 
-  // Loading state with Spotify-style skeleton
+  // Loading state with skeleton
   if (isLoading) {
     return (
-      <div className="container-sonic py-8 animate-fade-in-up">
-        {/* Back button skeleton */}
-        <Skeleton className="h-10 w-40 mb-6" />
-
-        {/* Hero skeleton */}
-        <div className="rounded-2xl bg-secondary/20 p-6 md:p-8 mb-8">
-          <div className="flex items-center gap-6">
-            <Skeleton className="w-32 h-32 rounded-xl" />
-            <div className="flex-1 space-y-3">
-              <Skeleton className="h-4 w-20" />
-              <Skeleton className="h-10 w-64" />
-              <Skeleton className="h-5 w-48" />
+      <div className="h-full flex flex-col">
+        {/* Sticky Header Skeleton */}
+        <div className="sticky top-0 z-10 bg-background border-b border-border pb-4">
+          <Skeleton className="h-10 w-40 mb-6" />
+          <div className="rounded-2xl bg-secondary/20 p-6">
+            <div className="flex items-center gap-6">
+              <Skeleton className="w-32 h-32 rounded-xl" />
+              <div className="flex-1 space-y-3">
+                <Skeleton className="h-4 w-20" />
+                <Skeleton className="h-10 w-64" />
+                <Skeleton className="h-5 w-48" />
+              </div>
             </div>
+          </div>
+          <div className="flex gap-4 mt-6">
+            <Skeleton className="h-8 w-32 rounded-full" />
+            <Skeleton className="h-8 w-32 rounded-full" />
           </div>
         </div>
 
-        {/* Filters skeleton */}
-        <div className="flex gap-4 mb-6">
-          <Skeleton className="h-10 w-40" />
-          <Skeleton className="h-10 w-40" />
-        </div>
-
         {/* Episodes skeleton */}
-        <div className="space-y-3">
+        <div className="flex-1 overflow-y-auto space-y-2 pt-4">
           {[1, 2, 3, 4].map((i) => (
-            <Skeleton key={i} className="h-24 w-full rounded-xl" />
+            <Skeleton key={i} className="h-20 w-full rounded-lg" />
           ))}
         </div>
       </div>
@@ -161,271 +215,341 @@ export default function EpisodesPage() {
     );
   }
 
-  const episodeList = episodes || [];
-  const completedCount = episodeList.filter((e) => e.status === 'completed').length;
   const podcastTitle = podcast?.title || 'Podcast';
   const podcastCover = podcast?.coverImageUrl || DEFAULT_PODCAST_COVER;
 
   return (
-    <div className="container-sonic py-8 animate-fade-in-up">
-      {/* Back button */}
-      <div className="mb-6">
-        <Link href={`/podcasts/${podcastId}`}>
-          <Button variant="ghost" size="sm" className="gap-2 text-muted-foreground hover:text-foreground">
-            <ArrowLeft className="w-4 h-4" />
-            Back to Podcast
-          </Button>
-        </Link>
-      </div>
+    <div className="h-full flex flex-col">
+      {/* Sticky Header Section */}
+      <div className="sticky top-0 z-10 bg-background pb-4">
+        {/* Back button */}
+        <div className="mb-4">
+          <Link href={`/podcasts/${podcastId}`}>
+            <Button variant="ghost" size="sm" className="gap-2 text-muted-foreground hover:text-foreground">
+              <ArrowLeft className="w-4 h-4" />
+              Back to Podcast
+            </Button>
+          </Link>
+        </div>
 
-      {/* Hero Section */}
-      <div className="relative overflow-hidden rounded-2xl mb-8">
-        {/* Gradient Background */}
-        <div className="absolute inset-0 bg-gradient-to-b from-primary/20 via-background/80 to-background" />
+        {/* Hero Section */}
+        <div className="relative overflow-hidden rounded-2xl mb-6">
+          {/* Gradient Background */}
+          <div className="absolute inset-0 bg-gradient-to-b from-primary/20 via-background/80 to-background" />
 
-        {/* Content */}
-        <div className="relative z-10 p-6 md:p-8">
-          <div className="flex items-center gap-6">
-            {/* Podcast Cover */}
-            <div className="relative w-32 h-32 md:w-40 md:h-40 rounded-xl overflow-hidden shadow-2xl flex-shrink-0">
-              <Image
-                src={podcastCover}
-                alt={podcastTitle}
-                fill
-                className="object-cover"
-                unoptimized
-              />
-            </div>
-
-            {/* Info */}
-            <div className="flex-1 min-w-0">
-              <span className="text-label text-primary mb-1 block">Episodes</span>
-              <h1 className="text-display-md text-foreground mb-2 truncate">{podcastTitle}</h1>
-              <div className="flex flex-wrap items-center gap-4 text-body-sm text-muted-foreground">
-                <span className="flex items-center gap-1.5">
-                  <Music className="w-4 h-4" />
-                  {episodeList.length} episode{episodeList.length !== 1 ? 's' : ''}
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <FileAudio className="w-4 h-4" />
-                  {completedCount} completed
-                </span>
+          {/* Content */}
+          <div className="relative z-10 p-6 md:p-8">
+            <div className="flex items-center gap-6">
+              {/* Podcast Cover */}
+              <div className="relative w-24 h-24 md:w-32 md:h-32 rounded-xl overflow-hidden shadow-2xl flex-shrink-0">
+                <Image
+                  src={podcastCover}
+                  alt={podcastTitle}
+                  fill
+                  className="object-cover"
+                  unoptimized
+                />
               </div>
 
-              {/* Generate Button */}
-              <div className="mt-4">
-                <Link href={`/podcasts/${podcastId}/episodes/new`}>
-                  <Button className="bg-primary hover:bg-primary/90 text-primary-foreground gap-2">
-                    <Plus className="w-4 h-4" />
-                    Generate Episode
-                  </Button>
-                </Link>
+              {/* Info */}
+              <div className="flex-1 min-w-0">
+                <span className="text-label text-primary mb-1 block">Episodes</span>
+                <h1 className="text-display-md text-foreground mb-2 truncate">{podcastTitle}</h1>
+                <div className="flex flex-wrap items-center gap-4 text-body-sm text-muted-foreground">
+                  <span className="flex items-center gap-1.5">
+                    <Music className="w-4 h-4" />
+                    {filteredEpisodes.length} episode{filteredEpisodes.length !== 1 ? 's' : ''}
+                    {hasActiveFilters && ' (filtered)'}
+                  </span>
+                </div>
+
+                {/* Generate Button */}
+                <div className="mt-4">
+                  <Link href={`/podcasts/${podcastId}/episodes/new`}>
+                    <Button className="bg-primary hover:bg-primary/90 text-primary-foreground gap-2">
+                      <Plus className="w-4 h-4" />
+                      Generate Episode
+                    </Button>
+                  </Link>
+                </div>
               </div>
             </div>
           </div>
         </div>
-      </div>
 
-      {/* Filters */}
-      <div className="flex flex-wrap items-center gap-4 mb-6">
-        <Select
-          value={selectedStatus}
-          onValueChange={(value) => setSelectedStatus(value as EpisodeStatus | 'all')}
-        >
-          <SelectTrigger className="w-[180px]">
-            <SelectValue placeholder="Filter by status" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Episodes</SelectItem>
-            <SelectItem value="completed">Completed</SelectItem>
-            <SelectItem value="generating">Generating</SelectItem>
-            <SelectItem value="pending">Pending</SelectItem>
-            <SelectItem value="failed">Failed</SelectItem>
-          </SelectContent>
-        </Select>
-
-        <Select
-          value={selectedSort}
-          onValueChange={(value) => setSelectedSort(value as 'date_desc' | 'date_asc')}
-        >
-          <SelectTrigger className="w-[180px]">
-            <SelectValue placeholder="Sort by" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="date_desc">Newest First</SelectItem>
-            <SelectItem value="date_asc">Oldest First</SelectItem>
-          </SelectContent>
-        </Select>
-
-        {selectedStatus !== 'all' && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setSelectedStatus('all')}
-            className="text-muted-foreground"
-          >
-            Clear filter
-          </Button>
-        )}
-      </div>
-
-      {/* Inline Audio Player */}
-      {activeEpisode && (activeEpisode as EpisodeListItem & { audioFilePath?: string }).audioFilePath && (
-        <InlineAudioPlayer
-          episodeTitle={activeEpisode.title || ''}
-          audioUrl={(activeEpisode as EpisodeListItem & { audioFilePath?: string }).audioFilePath!}
-          onClose={handlePlayerClose}
-          isVisible={Boolean(activePlayerEpisodeId)}
-        />
-      )}
-
-      {/* Episodes List */}
-      {episodeList.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-16 px-4 rounded-2xl bg-secondary/30 border border-border">
-          <div className="p-4 rounded-full bg-primary/10 mb-4">
-            <FileAudio className="w-12 h-12 text-primary" />
-          </div>
-          <h3 className="text-display-sm text-foreground mb-2">No episodes yet</h3>
-          <p className="text-body-md text-muted-foreground mb-6 text-center max-w-md">
-            {selectedStatus !== 'all'
-              ? `No episodes found with status "${selectedStatus}"`
-              : 'Generate your first episode to get started'}
-          </p>
-          {selectedStatus !== 'all' ? (
-            <Button variant="outline" onClick={() => setSelectedStatus('all')}>
-              Clear filter
-            </Button>
+        {/* Filters */}
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Date Filter */}
+          {datePreset === 'custom' ? (
+            /* When custom is selected, show a Popover with calendar */
+            <Popover open={isCalendarOpen} onOpenChange={setIsCalendarOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className={cn(
+                    "h-8 px-3 rounded-full border-white/20 bg-white/5 hover:bg-white/10 hover:border-white/30 transition-all",
+                    "bg-primary/20 border-primary/50 text-primary"
+                  )}
+                >
+                  <CalendarIcon className="w-3.5 h-3.5 mr-1.5" />
+                  <span className="truncate max-w-[100px] sm:max-w-[140px]">
+                    {getDateFilterLabel()}
+                  </span>
+                  <ChevronDown className="w-3.5 h-3.5 ml-1.5 opacity-60" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0 border-0 bg-transparent shadow-none" align="start">
+                <DateRangePicker
+                  value={customDateRange}
+                  onChange={(range) => {
+                    setCustomDateRange(range);
+                    // Auto-close when both dates are selected
+                    if (range?.from && range?.to) {
+                      setIsCalendarOpen(false);
+                    }
+                  }}
+                  onClose={() => {
+                    if (!customDateRange?.from) {
+                      // If no date selected, go back to presets
+                      setDatePreset('all');
+                    }
+                    setIsCalendarOpen(false);
+                  }}
+                  maxDate={new Date()}
+                />
+              </PopoverContent>
+            </Popover>
           ) : (
-            <Link href={`/podcasts/${podcastId}/episodes/new`}>
-              <Button className="gap-2">
-                <Plus className="w-4 h-4" />
-                Generate Episode
-              </Button>
-            </Link>
+            /* Default: DropdownMenu with preset options */
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className={cn(
+                    "h-8 px-3 rounded-full border-white/20 bg-white/5 hover:bg-white/10 hover:border-white/30 transition-all",
+                    datePreset !== 'all' && "bg-primary/20 border-primary/50 text-primary"
+                  )}
+                >
+                  <CalendarIcon className="w-3.5 h-3.5 mr-1.5" />
+                  <span className="truncate max-w-[100px] sm:max-w-[140px]">
+                    {getDateFilterLabel()}
+                  </span>
+                  <ChevronDown className="w-3.5 h-3.5 ml-1.5 opacity-60" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                {DATE_PRESETS.map(preset => (
+                  <DropdownMenuItem
+                    key={preset.value}
+                    onClick={() => handleDatePresetChange(preset.value)}
+                    className={cn(datePreset === preset.value && "bg-primary/10")}
+                  >
+                    <CalendarIcon className="w-4 h-4 mr-2 opacity-60" />
+                    {preset.label}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+
+          {/* Sort Dropdown */}
+          <Select
+            value={selectedSort}
+            onValueChange={(value) => setSelectedSort(value as 'date_desc' | 'date_asc')}
+          >
+            <SelectTrigger className="w-[140px] h-8 rounded-full border-white/20 bg-white/5">
+              <SelectValue placeholder="Sort by" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="date_desc">Newest First</SelectItem>
+              <SelectItem value="date_asc">Oldest First</SelectItem>
+            </SelectContent>
+          </Select>
+
+          {/* Clear Filters */}
+          {hasActiveFilters && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setDatePreset('all');
+                setCustomDateRange(undefined);
+              }}
+              className="h-8 px-2 rounded-full hover:bg-white/10 text-muted-foreground hover:text-foreground"
+            >
+              Clear
+            </Button>
           )}
         </div>
-      ) : (
-        <div className="space-y-2">
-          {episodeList.map((episode, index) => (
-            <EpisodeRow
-              key={episode.episodeId}
-              episode={episode}
-              index={index + 1}
-              podcastId={podcastId}
-              onPlayClick={() => handlePlayClick(episode.episodeId!)}
-              isPlaying={activePlayerEpisodeId === episode.episodeId}
-            />
-          ))}
-        </div>
-      )}
+      </div>
+
+      {/* Scrollable Episodes List */}
+      <div className="flex-1 overflow-y-auto">
+        {filteredEpisodes.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-16 px-4 rounded-2xl bg-secondary/30 border border-border">
+            <div className="p-4 rounded-full bg-primary/10 mb-4">
+              <Music className="w-12 h-12 text-primary" />
+            </div>
+            <h3 className="text-display-sm text-foreground mb-2">
+              {hasActiveFilters ? 'No episodes match your filters' : 'No completed episodes yet'}
+            </h3>
+            <p className="text-body-md text-muted-foreground mb-6 text-center max-w-md">
+              {hasActiveFilters
+                ? 'Try adjusting your date filter to see more episodes.'
+                : 'Generate your first episode to get started'}
+            </p>
+            {hasActiveFilters ? (
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setDatePreset('all');
+                  setCustomDateRange(undefined);
+                }}
+              >
+                Clear filter
+              </Button>
+            ) : (
+              <Link href={`/podcasts/${podcastId}/episodes/new`}>
+                <Button className="gap-2">
+                  <Plus className="w-4 h-4" />
+                  Generate Episode
+                </Button>
+              </Link>
+            )}
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {filteredEpisodes.map((episode) => (
+              <EpisodeRow
+                key={episode.episodeId}
+                episode={episode}
+                podcastId={podcastId}
+                podcastCover={podcastCover}
+                podcastTitle={podcastTitle}
+              />
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
 
-// Spotify-style episode row component
+// Episode row component matching dashboard/episodes layout
 interface EpisodeRowProps {
   episode: EpisodeListItem;
-  index: number;
   podcastId: number;
-  onPlayClick: () => void;
-  isPlaying: boolean;
+  podcastCover: string;
+  podcastTitle: string;
 }
 
-function EpisodeRow({ episode, index, podcastId, onPlayClick, isPlaying }: EpisodeRowProps) {
+function EpisodeRow({ episode, podcastId, podcastCover, podcastTitle }: EpisodeRowProps) {
+  const router = useRouter();
   const ep = episode as EpisodeListItem & {
     audioFilePath?: string;
     thumbnailUrl?: string;
     publishedDate?: string;
+    createdAt?: string;
     episodeNumber?: number;
+    isPublic?: boolean;
   };
-  const hasAudio = Boolean(ep.audioFilePath);
+
+  const isPublic = ep.isPublic ?? false;
+  const dateString = ep.publishedDate || ep.createdAt;
+
+  const handleClick = () => {
+    router.push(`/podcasts/${podcastId}/episodes/${episode.episodeId}`);
+  };
 
   return (
     <div
-      className={`group flex items-center gap-4 p-4 rounded-xl transition-colors hover:bg-secondary/50 ${
-        isPlaying ? 'bg-primary/10' : ''
-      }`}
+      className={cn(
+        'group flex items-center gap-3 p-3 rounded-lg cursor-pointer transition-all duration-200',
+        'hover:bg-white/5 active:bg-white/10'
+      )}
+      onClick={handleClick}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          handleClick();
+        }
+      }}
     >
-      {/* Episode Number / Play Button */}
-      <div className="w-10 flex items-center justify-center">
-        {hasAudio ? (
-          <button
-            onClick={onPlayClick}
-            className="w-10 h-10 rounded-full bg-primary flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-lg hover:scale-105"
-            aria-label="Play episode"
-          >
-            <Play className="w-4 h-4 text-primary-foreground ml-0.5" />
-          </button>
-        ) : (
-          <span className="text-body-sm text-muted-foreground group-hover:hidden">
-            {ep.episodeNumber || index}
-          </span>
-        )}
-        {hasAudio && (
-          <span className="text-body-sm text-muted-foreground group-hover:hidden">
-            {ep.episodeNumber || index}
-          </span>
-        )}
-      </div>
-
       {/* Thumbnail */}
-      <div className="w-12 h-12 rounded-lg overflow-hidden bg-secondary flex-shrink-0">
-        {ep.thumbnailUrl ? (
-          <Image
-            src={ep.thumbnailUrl}
-            alt={episode.title || ''}
-            width={48}
-            height={48}
-            className="object-cover w-full h-full"
-          />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center bg-secondary">
-            <FileAudio className="w-5 h-5 text-muted-foreground" />
-          </div>
+      <div className="relative w-12 h-12 sm:w-14 sm:h-14 rounded-md overflow-hidden shrink-0 bg-muted/50">
+        <Image
+          src={ep.thumbnailUrl || podcastCover}
+          alt={episode.title || ''}
+          fill
+          className="object-cover"
+          unoptimized
+        />
+      </div>
+
+      {/* Episode Info */}
+      <div className="flex-1 min-w-0 space-y-0.5 overflow-hidden">
+        <h3 className="font-medium text-sm sm:text-base line-clamp-2 transition-colors text-foreground group-hover:text-primary">
+          {episode.title || `Episode ${ep.episodeNumber}`}
+        </h3>
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <span className="truncate max-w-[150px] sm:max-w-none">
+            {podcastTitle}
+          </span>
+          <span className="opacity-40">•</span>
+          <span className="shrink-0">Ep. {ep.episodeNumber}</span>
+        </div>
+      </div>
+
+      {/* Metadata - Right side (desktop) */}
+      <div className="hidden sm:flex items-center gap-4 shrink-0">
+        {/* Public/Private indicator */}
+        <div
+          className={cn(
+            "flex items-center gap-1.5 text-xs px-2 py-1 rounded-full",
+            isPublic
+              ? "bg-emerald-500/10 text-emerald-400"
+              : "bg-white/5 text-muted-foreground"
+          )}
+          title={isPublic ? "Public episode" : "Private episode"}
+        >
+          {isPublic ? (
+            <>
+              <Globe className="w-3 h-3" />
+              <span>Public</span>
+            </>
+          ) : (
+            <>
+              <Lock className="w-3 h-3" />
+              <span>Private</span>
+            </>
+          )}
+        </div>
+
+        {/* Duration */}
+        {episode.audioDurationSeconds && (
+          <span className="text-sm text-muted-foreground tabular-nums w-12 text-right">
+            {formatDuration(episode.audioDurationSeconds)}
+          </span>
+        )}
+
+        {/* Date */}
+        <span className="text-sm text-muted-foreground w-16 text-right">
+          {formatRelativeDate(dateString)}
+        </span>
+      </div>
+
+      {/* Mobile: Compact metadata */}
+      <div className="flex sm:hidden items-center gap-2 shrink-0">
+        {episode.audioDurationSeconds && (
+          <span className="text-xs text-muted-foreground tabular-nums">
+            {formatDuration(episode.audioDurationSeconds)}
+          </span>
         )}
       </div>
-
-      {/* Title and Info */}
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2 mb-1">
-          <Link
-            href={`/podcasts/${podcastId}/episodes/${episode.episodeId}`}
-            className="text-body-md font-medium text-foreground truncate hover:text-primary transition-colors"
-          >
-            {episode.title || `Episode ${ep.episodeNumber || index}`}
-          </Link>
-          <EpisodeStatusBadge status={(episode.status || 'pending') as EpisodeStatus} />
-        </div>
-        <div className="flex items-center gap-3 text-body-sm text-muted-foreground">
-          {ep.publishedDate && (
-            <span className="flex items-center gap-1">
-              <Calendar className="w-3.5 h-3.5" />
-              {new Date(ep.publishedDate).toLocaleDateString('en-US', {
-                month: 'short',
-                day: 'numeric',
-                year: 'numeric',
-              })}
-            </span>
-          )}
-          {episode.audioDurationSeconds && (
-            <span className="flex items-center gap-1">
-              <Clock className="w-3.5 h-3.5" />
-              {formatDuration(episode.audioDurationSeconds)}
-            </span>
-          )}
-        </div>
-      </div>
-
-      {/* View Details */}
-      <Link href={`/podcasts/${podcastId}/episodes/${episode.episodeId}`}>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="opacity-0 group-hover:opacity-100 transition-opacity"
-        >
-          <ChevronRight className="w-4 h-4" />
-        </Button>
-      </Link>
     </div>
   );
 }

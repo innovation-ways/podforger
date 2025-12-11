@@ -1,439 +1,571 @@
 /**
- * All Episodes Page
- * Displays all episodes across all user podcasts (excluding failed)
- * Accessible from the "View All" link in the dashboard Recent Episodes section
+ * All Episodes Page - Spotify-Inspired Redesign
+ * Displays all completed episodes across all user podcasts
+ * Features: Responsive grid, podcast/date filtering, modern aesthetic
  */
 
 'use client';
 
-import { useState, useRef, useCallback } from 'react';
+import { useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
-import { ArrowLeft, Calendar, Clock, PlayCircle, Pause, Filter, Disc3, Loader2 } from 'lucide-react';
+import {
+  ArrowLeft,
+  ChevronDown,
+  Globe,
+  Lock,
+  X,
+  Calendar as CalendarIcon,
+  Music2
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { EpisodeStatusBadge } from '@/components/shared/EpisodeStatusBadge';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  DropdownMenuSeparator,
+} from '@/components/ui/dropdown-menu';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
+import { DateRangePicker, type DateRange } from '@/components/ui/date-range-picker';
 import { useAllEpisodes, type EpisodeWithPodcast } from '@/lib/hooks/useAllEpisodes';
-import { formatDuration, type EpisodeStatus } from '@/lib/types/episode';
+import { formatDuration } from '@/lib/types/episode';
 import { cn } from '@/lib/utils';
 import defaultPodcastLogo from '@/assets/default_podcast_logo.png';
-import { toast } from 'sonner';
+import { getCoverImageUrl } from '@/lib/utils/cover-image';
+import { format, subDays, isWithinInterval, startOfDay, endOfDay } from 'date-fns';
 
-type StatusFilter = 'all' | 'completed' | 'in_progress' | 'pending';
+// Date filter presets
+type DatePreset = 'all' | 'week' | 'month' | 'custom';
 
-const STATUS_MAP: Record<StatusFilter, EpisodeStatus | 'all' | undefined> = {
-  all: 'all',
-  completed: 'completed',
-  in_progress: undefined, // Will be filtered separately
-  pending: 'pending',
-};
+const DATE_PRESETS: { value: DatePreset; label: string }[] = [
+  { value: 'all', label: 'All time' },
+  { value: 'week', label: 'Last 7 days' },
+  { value: 'month', label: 'Last 30 days' },
+  { value: 'custom', label: 'Custom range' },
+];
 
 export default function AllEpisodesPage() {
   const router = useRouter();
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
-  const [currentlyPlayingId, setCurrentlyPlayingId] = useState<number | null>(null);
-  const audioRef = useRef<HTMLAudioElement>(null);
+  const [selectedPodcastId, setSelectedPodcastId] = useState<number | null>(null);
+  const [datePreset, setDatePreset] = useState<DatePreset>('all');
+  const [customDateRange, setCustomDateRange] = useState<DateRange | undefined>(undefined);
+  const [isCalendarOpen, setIsCalendarOpen] = useState(false);
 
-  // Fetch all episodes (excludes failed by default)
-  const { episodes, totalEpisodes, isLoading, error } = useAllEpisodes({
+  // Fetch all episodes (only completed ones for this view)
+  const { episodes, isLoading, error } = useAllEpisodes({
     excludeFailed: true,
     sortBy: 'date_desc',
   });
 
-  // Apply status filter
-  const filteredEpisodes = filterEpisodesByStatus(episodes, statusFilter);
+  // Filter to only show completed episodes
+  const completedEpisodes = useMemo(() =>
+    episodes.filter(ep => ep.status === 'completed'),
+    [episodes]
+  );
+
+  // Get unique podcasts for filter dropdown
+  const uniquePodcasts = useMemo(() => {
+    const podcastMap = new Map<number, { id: number; title: string; coverUrl: string | null }>();
+    completedEpisodes.forEach(ep => {
+      if (!podcastMap.has(ep.podcastId!)) {
+        podcastMap.set(ep.podcastId!, {
+          id: ep.podcastId!,
+          title: ep.podcastTitle,
+          coverUrl: ep.podcastCoverUrl,
+        });
+      }
+    });
+    return Array.from(podcastMap.values());
+  }, [completedEpisodes]);
+
+  // Apply filters
+  const filteredEpisodes = useMemo(() => {
+    let filtered = completedEpisodes;
+
+    // Filter by podcast
+    if (selectedPodcastId !== null) {
+      filtered = filtered.filter(ep => ep.podcastId === selectedPodcastId);
+    }
+
+    // Filter by date
+    if (datePreset !== 'all') {
+      const now = new Date();
+      let startDate: Date;
+      let endDate: Date = endOfDay(now);
+
+      if (datePreset === 'week') {
+        startDate = startOfDay(subDays(now, 7));
+      } else if (datePreset === 'month') {
+        startDate = startOfDay(subDays(now, 30));
+      } else if (datePreset === 'custom' && customDateRange?.from) {
+        startDate = startOfDay(customDateRange.from);
+        if (customDateRange.to) {
+          endDate = endOfDay(customDateRange.to);
+        }
+      } else {
+        return filtered;
+      }
+
+      filtered = filtered.filter(ep => {
+        if (!ep.createdDate) return false;
+        const epDate = new Date(ep.createdDate);
+        return isWithinInterval(epDate, { start: startDate, end: endDate });
+      });
+    }
+
+    return filtered;
+  }, [completedEpisodes, selectedPodcastId, datePreset, customDateRange]);
 
   const handleEpisodeClick = (episode: EpisodeWithPodcast) => {
     router.push(`/podcasts/${episode.podcastId}/episodes/${episode.episodeId}`);
   };
 
-  const handleTogglePlay = useCallback(async (e: React.MouseEvent, episode: EpisodeWithPodcast) => {
-    e.stopPropagation();
-
-    if (episode.status !== 'completed') {
-      toast.info('Episode is still being generated');
-      return;
-    }
-
-    if (!episode.audioFileUrl) {
-      toast.error('Audio file not available');
-      return;
-    }
-
-    if (currentlyPlayingId === episode.episodeId) {
-      // Pause if same episode
-      if (audioRef.current) {
-        audioRef.current.pause();
-      }
-      setCurrentlyPlayingId(null);
+  const handleDatePresetChange = (preset: DatePreset) => {
+    setDatePreset(preset);
+    if (preset !== 'custom') {
+      setCustomDateRange(undefined);
+      setIsCalendarOpen(false);
     } else {
-      // Play new episode - fetch with credentials and create blob URL
-      // F070: Authentication is handled via httpOnly session cookie
-      try {
-        const response = await fetch(episode.audioFileUrl, {
-          credentials: 'include', // Send httpOnly session cookie
-        });
-
-        if (!response.ok) {
-          throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-        }
-
-        const blob = await response.blob();
-        const blobUrl = URL.createObjectURL(blob);
-
-        if (audioRef.current) {
-          // Revoke previous blob URL to prevent memory leaks
-          if (audioRef.current.src.startsWith('blob:')) {
-            URL.revokeObjectURL(audioRef.current.src);
-          }
-          audioRef.current.src = blobUrl;
-          await audioRef.current.play();
-        }
-        setCurrentlyPlayingId(episode.episodeId ?? null);
-        toast.success(`Now playing: ${episode.title || `Episode ${episode.episodeNumber}`}`);
-      } catch (err) {
-        console.error('Failed to play audio:', err);
-        toast.error('Failed to play audio');
-      }
+      // Open calendar when custom is selected
+      setIsCalendarOpen(true);
     }
-  }, [currentlyPlayingId]);
+  };
 
-  // Handle audio ended
-  const handleAudioEnded = useCallback(() => {
-    setCurrentlyPlayingId(null);
-  }, []);
+  const handleCustomDateSelect = (range: DateRange | undefined) => {
+    setCustomDateRange(range);
+    if (range?.from && range?.to) {
+      setIsCalendarOpen(false);
+    }
+  };
+
+  const clearFilters = () => {
+    setSelectedPodcastId(null);
+    setDatePreset('all');
+    setCustomDateRange(undefined);
+  };
+
+  const hasActiveFilters = selectedPodcastId !== null || datePreset !== 'all';
+
+  const selectedPodcast = uniquePodcasts.find(p => p.id === selectedPodcastId);
+
+  const getDateFilterLabel = () => {
+    if (datePreset === 'custom' && customDateRange?.from) {
+      if (customDateRange.to) {
+        return `${format(customDateRange.from, 'MMM d')} - ${format(customDateRange.to, 'MMM d')}`;
+      }
+      return `From ${format(customDateRange.from, 'MMM d')}`;
+    }
+    return DATE_PRESETS.find(p => p.value === datePreset)?.label || 'All time';
+  };
 
   return (
-    <div className="space-y-8" data-testid="all-episodes-page">
+    <div className="space-y-6 pb-8 overflow-x-hidden" data-testid="all-episodes-page">
       {/* Header */}
       <div className="flex flex-col gap-4">
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3">
           <Button
             variant="ghost"
             size="icon"
             onClick={() => router.push('/dashboard')}
-            className="shrink-0 hover:bg-muted"
+            className="shrink-0 h-9 w-9 rounded-full hover:bg-white/10 transition-colors"
             aria-label="Back to dashboard"
           >
             <ArrowLeft className="w-5 h-5" />
           </Button>
-          <div>
+          <div className="flex-1 min-w-0">
             <h1
-              className="text-3xl font-bold tracking-tight"
+              className="text-2xl sm:text-3xl font-bold tracking-tight truncate"
               style={{ fontFamily: 'var(--font-clash)' }}
             >
               All Episodes
             </h1>
-            <p className="text-muted-foreground mt-1">
-              {totalEpisodes} episode{totalEpisodes !== 1 ? 's' : ''} across all your podcasts
+            <p className="text-muted-foreground text-sm mt-0.5">
+              {filteredEpisodes.length} episode{filteredEpisodes.length !== 1 ? 's' : ''}
+              {hasActiveFilters && ' (filtered)'}
             </p>
           </div>
         </div>
       </div>
 
-      {/* Filter Tabs */}
-      <Tabs
-        value={statusFilter}
-        onValueChange={(value) => setStatusFilter(value as StatusFilter)}
-        className="w-full"
-        data-testid="episodes-filter-tabs"
-      >
-        <TabsList className="bg-muted/50 p-1">
-          <TabsTrigger value="all" className="gap-2">
-            <Filter className="w-4 h-4" />
-            All
-          </TabsTrigger>
-          <TabsTrigger value="completed" className="gap-2">
-            <Disc3 className="w-4 h-4" />
-            Completed
-          </TabsTrigger>
-          <TabsTrigger value="in_progress" className="gap-2">
-            <Loader2 className="w-4 h-4" />
-            In Progress
-          </TabsTrigger>
-          <TabsTrigger value="pending" className="gap-2">
-            <Clock className="w-4 h-4" />
-            Pending
-          </TabsTrigger>
-        </TabsList>
-      </Tabs>
+      {/* Filter Bar - Spotify-inspired */}
+      <div className="flex flex-wrap items-center gap-2">
+        {/* Podcast Filter */}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="outline"
+              size="sm"
+              className={cn(
+                "h-8 px-3 rounded-full border-white/20 bg-white/5 hover:bg-white/10 hover:border-white/30 transition-all",
+                selectedPodcastId !== null && "bg-primary/20 border-primary/50 text-primary"
+              )}
+            >
+              <Music2 className="w-3.5 h-3.5 mr-1.5" />
+              <span className="truncate max-w-[120px] sm:max-w-[180px]">
+                {selectedPodcast?.title || 'All Podcasts'}
+              </span>
+              <ChevronDown className="w-3.5 h-3.5 ml-1.5 opacity-60" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-64">
+            <DropdownMenuItem
+              onClick={() => setSelectedPodcastId(null)}
+              className={cn(!selectedPodcastId && "bg-primary/10")}
+            >
+              <Music2 className="w-4 h-4 mr-2 opacity-60" />
+              All Podcasts
+            </DropdownMenuItem>
+            {uniquePodcasts.length > 0 && <DropdownMenuSeparator />}
+            {uniquePodcasts.map(podcast => {
+              const coverUrl = getCoverImageUrl(podcast.coverUrl);
+              return (
+                <DropdownMenuItem
+                  key={podcast.id}
+                  onClick={() => setSelectedPodcastId(podcast.id)}
+                  className={cn(selectedPodcastId === podcast.id && "bg-primary/10")}
+                >
+                  <div className="w-6 h-6 rounded overflow-hidden mr-2 shrink-0 bg-muted relative">
+                    {coverUrl ? (
+                      <Image
+                        src={coverUrl}
+                        alt={podcast.title}
+                        width={24}
+                        height={24}
+                        className="object-cover w-full h-full"
+                        unoptimized
+                      />
+                    ) : (
+                      <Image
+                        src={defaultPodcastLogo}
+                        alt={podcast.title}
+                        width={24}
+                        height={24}
+                        className="object-cover w-full h-full"
+                      />
+                    )}
+                  </div>
+                  <span className="truncate">{podcast.title}</span>
+                </DropdownMenuItem>
+              );
+            })}
+          </DropdownMenuContent>
+        </DropdownMenu>
 
-      {/* Episodes List */}
-      <div className="space-y-4">
+        {/* Date Filter - Conditional: DropdownMenu for presets OR Popover for custom calendar */}
+        {datePreset === 'custom' ? (
+          /* When custom is selected, show a Popover with calendar */
+          <Popover open={isCalendarOpen} onOpenChange={setIsCalendarOpen}>
+            <PopoverTrigger asChild>
+              <Button
+                variant="outline"
+                size="sm"
+                className={cn(
+                  "h-8 px-3 rounded-full border-white/20 bg-white/5 hover:bg-white/10 hover:border-white/30 transition-all",
+                  "bg-primary/20 border-primary/50 text-primary"
+                )}
+              >
+                <CalendarIcon className="w-3.5 h-3.5 mr-1.5" />
+                <span className="truncate max-w-[100px] sm:max-w-[140px]">
+                  {getDateFilterLabel()}
+                </span>
+                <ChevronDown className="w-3.5 h-3.5 ml-1.5 opacity-60" />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0 border-0 bg-transparent shadow-none" align="start">
+              <DateRangePicker
+                value={customDateRange}
+                onChange={(range) => {
+                  setCustomDateRange(range);
+                  // Auto-close when both dates are selected
+                  if (range?.from && range?.to) {
+                    setIsCalendarOpen(false);
+                  }
+                }}
+                onClose={() => {
+                  if (!customDateRange?.from) {
+                    // If no date selected, go back to presets
+                    setDatePreset('all');
+                  }
+                  setIsCalendarOpen(false);
+                }}
+                maxDate={new Date()}
+              />
+            </PopoverContent>
+          </Popover>
+        ) : (
+          /* Default: DropdownMenu with preset options */
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="outline"
+                size="sm"
+                className={cn(
+                  "h-8 px-3 rounded-full border-white/20 bg-white/5 hover:bg-white/10 hover:border-white/30 transition-all",
+                  datePreset !== 'all' && "bg-primary/20 border-primary/50 text-primary"
+                )}
+              >
+                <CalendarIcon className="w-3.5 h-3.5 mr-1.5" />
+                <span className="truncate max-w-[100px] sm:max-w-[140px]">
+                  {getDateFilterLabel()}
+                </span>
+                <ChevronDown className="w-3.5 h-3.5 ml-1.5 opacity-60" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start">
+              {DATE_PRESETS.map(preset => (
+                <DropdownMenuItem
+                  key={preset.value}
+                  onClick={() => handleDatePresetChange(preset.value)}
+                  className={cn(datePreset === preset.value && "bg-primary/10")}
+                >
+                  <CalendarIcon className="w-4 h-4 mr-2 opacity-60" />
+                  {preset.label}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+
+        {/* Clear Filters */}
+        {hasActiveFilters && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={clearFilters}
+            className="h-8 px-2 rounded-full hover:bg-white/10 text-muted-foreground hover:text-foreground"
+          >
+            <X className="w-3.5 h-3.5 mr-1" />
+            Clear
+          </Button>
+        )}
+      </div>
+
+      {/* Episodes Grid */}
+      <div className="space-y-3">
         {isLoading ? (
           <EpisodesListSkeleton />
         ) : error ? (
           <div className="text-center py-16">
-            <p className="text-red-600 dark:text-red-400">
+            <p className="text-red-400">
               Failed to load episodes. Please try again.
             </p>
           </div>
         ) : filteredEpisodes.length > 0 ? (
-          <div className="grid gap-4">
+          <div className="grid gap-2">
             {filteredEpisodes.map((episode) => (
-              <EpisodeCard
+              <EpisodeRow
                 key={`${episode.podcastId}-${episode.episodeId}`}
                 episode={episode}
                 onClick={() => handleEpisodeClick(episode)}
-                currentlyPlayingId={currentlyPlayingId}
-                onTogglePlay={handleTogglePlay}
               />
             ))}
           </div>
         ) : (
-          <EmptyState statusFilter={statusFilter} />
+          <EmptyState hasFilters={hasActiveFilters} onClearFilters={clearFilters} />
         )}
       </div>
 
-      {/* Hidden audio element for playback */}
-      <audio ref={audioRef} onEnded={handleAudioEnded} className="hidden" />
     </div>
   );
 }
 
-interface EpisodeCardProps {
+interface EpisodeRowProps {
   episode: EpisodeWithPodcast;
   onClick: () => void;
-  currentlyPlayingId: number | null;
-  onTogglePlay: (e: React.MouseEvent, episode: EpisodeWithPodcast) => void;
 }
 
-function EpisodeCard({ episode, onClick, currentlyPlayingId, onTogglePlay }: EpisodeCardProps) {
+function EpisodeRow({ episode, onClick }: EpisodeRowProps) {
   const [imageError, setImageError] = useState(false);
-  const isCompleted = episode.status === 'completed';
-  const isPlaying = currentlyPlayingId === episode.episodeId;
+  const coverUrl = getCoverImageUrl(episode.podcastCoverUrl);
+  const showDefaultLogo = !coverUrl || imageError;
 
-  // Use default logo if no cover URL or if image failed to load
-  const showDefaultLogo = !episode.podcastCoverUrl || imageError;
+  // F025: Use isPublic from API response (defaults to false if not present)
+  const isPublic = episode.isPublic ?? false;
 
   return (
-    <Card
+    <div
       className={cn(
-        'group cursor-pointer transition-all duration-300',
-        'hover:shadow-lg hover:shadow-primary/5',
-        'border-border/50 hover:border-primary/30',
-        'bg-card/50 backdrop-blur-sm',
-        isPlaying && 'ring-2 ring-primary/50'
+        'group flex items-center gap-3 p-3 rounded-lg cursor-pointer transition-all duration-200',
+        'hover:bg-white/5 active:bg-white/10'
       )}
       onClick={onClick}
-      data-testid={`episode-card-${episode.episodeId}`}
+      data-testid={`episode-row-${episode.episodeId}`}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onClick();
+        }
+      }}
     >
-      <CardContent className="flex items-center gap-4 p-4">
-        {/* Thumbnail with Play Overlay */}
-        <div className="relative w-16 h-16 rounded-xl overflow-hidden shrink-0 bg-muted">
-          {showDefaultLogo ? (
-            <Image
-              src={defaultPodcastLogo}
-              alt={episode.podcastTitle}
-              fill
-              className="object-cover transition-transform duration-300 group-hover:scale-105"
-            />
-          ) : (
-            <Image
-              src={episode.podcastCoverUrl!}
-              alt={episode.podcastTitle}
-              fill
-              className="object-cover transition-transform duration-300 group-hover:scale-105"
-              onError={() => setImageError(true)}
-            />
-          )}
-          {isCompleted && (
-            <button
-              onClick={(e) => onTogglePlay(e, episode)}
-              className={cn(
-                'absolute inset-0 flex items-center justify-center',
-                'bg-black/40',
-                isPlaying ? 'opacity-100' : 'opacity-0 group-hover:opacity-100',
-                'transition-opacity duration-200'
-              )}
-              aria-label={isPlaying ? `Pause ${episode.title}` : `Play ${episode.title}`}
-            >
-              {isPlaying ? (
-                <Pause className="w-8 h-8 text-white drop-shadow-lg" />
-              ) : (
-                <PlayCircle className="w-8 h-8 text-white drop-shadow-lg" />
-              )}
-            </button>
-          )}
-        </div>
+      {/* Thumbnail - No play overlay, users play from episode detail page */}
+      <div className="relative w-12 h-12 sm:w-14 sm:h-14 rounded-md overflow-hidden shrink-0 bg-muted/50">
+        {showDefaultLogo ? (
+          <Image
+            src={defaultPodcastLogo}
+            alt={episode.podcastTitle}
+            fill
+            className="object-cover"
+          />
+        ) : (
+          <Image
+            src={coverUrl}
+            alt={episode.podcastTitle}
+            fill
+            className="object-cover"
+            onError={() => setImageError(true)}
+            unoptimized
+          />
+        )}
+      </div>
 
-        {/* Episode Info */}
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-1">
-            <span className="text-xs font-medium text-muted-foreground">
-              Episode {episode.episodeNumber}
-            </span>
-            <EpisodeStatusBadge
-              status={episode.status || 'pending'}
-              color={getStatusColor(episode.status)}
-            />
-          </div>
-          <h3 className="font-semibold truncate text-foreground group-hover:text-primary transition-colors">
-            {episode.title || `Episode ${episode.episodeNumber}`}
-          </h3>
+      {/* Episode Info */}
+      <div className="flex-1 min-w-0 space-y-0.5 overflow-hidden">
+        <h3 className="font-medium text-sm sm:text-base line-clamp-2 transition-colors text-foreground group-hover:text-primary">
+          {episode.title || `Episode ${episode.episodeNumber}`}
+        </h3>
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <Link
             href={`/dashboard/podcasts/${episode.podcastId}`}
             onClick={(e) => e.stopPropagation()}
-            className="text-sm text-muted-foreground hover:text-primary transition-colors truncate block"
+            className="hover:text-primary hover:underline truncate max-w-[150px] sm:max-w-none transition-colors"
           >
             {episode.podcastTitle}
           </Link>
+          <span className="opacity-40">•</span>
+          <span className="shrink-0">Ep. {episode.episodeNumber}</span>
         </div>
+      </div>
 
-        {/* Metadata */}
-        <div className="hidden sm:flex flex-col items-end gap-1 shrink-0 text-sm text-muted-foreground">
-          {episode.audioDurationSeconds && (
-            <span className="flex items-center gap-1.5">
-              <Clock className="w-4 h-4" />
-              {formatDuration(episode.audioDurationSeconds)}
-            </span>
+      {/* Metadata - Right side */}
+      <div className="hidden sm:flex items-center gap-4 shrink-0">
+        {/* Public/Private indicator */}
+        <div
+          className={cn(
+            "flex items-center gap-1.5 text-xs px-2 py-1 rounded-full",
+            isPublic
+              ? "bg-emerald-500/10 text-emerald-400"
+              : "bg-white/5 text-muted-foreground"
           )}
-          <span className="flex items-center gap-1.5">
-            <Calendar className="w-4 h-4" />
-            {formatDate(episode.createdDate)}
-          </span>
+          title={isPublic ? "Public episode" : "Private episode"}
+        >
+          {isPublic ? (
+            <>
+              <Globe className="w-3 h-3" />
+              <span>Public</span>
+            </>
+          ) : (
+            <>
+              <Lock className="w-3 h-3" />
+              <span>Private</span>
+            </>
+          )}
         </div>
 
-        {/* Mobile Play Button */}
-        {isCompleted && (
-          <Button
-            size="icon"
-            variant="ghost"
-            onClick={(e) => onTogglePlay(e, episode)}
-            className="sm:hidden shrink-0"
-            aria-label={isPlaying ? `Pause ${episode.title}` : `Play ${episode.title}`}
-          >
-            {isPlaying ? (
-              <Pause className="w-6 h-6" />
-            ) : (
-              <PlayCircle className="w-6 h-6" />
-            )}
-          </Button>
+        {/* Duration - Spotify style */}
+        {episode.audioDurationSeconds && (
+          <span className="text-sm text-muted-foreground tabular-nums w-12 text-right">
+            {formatDuration(episode.audioDurationSeconds)}
+          </span>
         )}
-      </CardContent>
-    </Card>
+
+        {/* Date - Clean format */}
+        <span className="text-sm text-muted-foreground w-16 text-right">
+          {formatRelativeDate(episode.createdDate)}
+        </span>
+      </div>
+
+      {/* Mobile: Compact metadata - duration only */}
+      <div className="flex sm:hidden items-center gap-2 shrink-0">
+        {episode.audioDurationSeconds && (
+          <span className="text-xs text-muted-foreground tabular-nums">
+            {formatDuration(episode.audioDurationSeconds)}
+          </span>
+        )}
+      </div>
+    </div>
   );
 }
 
 function EpisodesListSkeleton() {
   return (
-    <div className="grid gap-4">
-      {[1, 2, 3, 4, 5].map((i) => (
-        <Card key={i} className="border-border/50 bg-card/50">
-          <CardContent className="flex items-center gap-4 p-4">
-            <Skeleton className="w-16 h-16 rounded-xl" />
-            <div className="flex-1 space-y-2">
-              <Skeleton className="h-4 w-24" />
-              <Skeleton className="h-5 w-48" />
-              <Skeleton className="h-4 w-32" />
-            </div>
-            <div className="hidden sm:flex flex-col gap-2">
-              <Skeleton className="h-4 w-16" />
-              <Skeleton className="h-4 w-20" />
-            </div>
-          </CardContent>
-        </Card>
+    <div className="grid gap-2">
+      {[1, 2, 3, 4, 5, 6].map((i) => (
+        <div key={i} className="flex items-center gap-3 p-3">
+          <Skeleton className="w-12 h-12 sm:w-14 sm:h-14 rounded-md" />
+          <div className="flex-1 space-y-2">
+            <Skeleton className="h-4 w-3/4 max-w-[300px]" />
+            <Skeleton className="h-3 w-1/3 max-w-[150px]" />
+          </div>
+          <div className="hidden sm:flex gap-4">
+            <Skeleton className="h-6 w-16 rounded-full" />
+            <Skeleton className="h-4 w-12" />
+            <Skeleton className="h-4 w-16" />
+          </div>
+        </div>
       ))}
     </div>
   );
 }
 
 interface EmptyStateProps {
-  statusFilter: StatusFilter;
+  hasFilters: boolean;
+  onClearFilters: () => void;
 }
 
-function EmptyState({ statusFilter }: EmptyStateProps) {
-  const messages: Record<StatusFilter, { title: string; description: string }> = {
-    all: {
-      title: 'No episodes yet',
-      description: 'Create a podcast and generate your first episode to get started.',
-    },
-    completed: {
-      title: 'No completed episodes',
-      description: 'Episodes will appear here once they finish generating.',
-    },
-    in_progress: {
-      title: 'No episodes in progress',
-      description: 'Generate a new episode to see it appear here.',
-    },
-    pending: {
-      title: 'No pending episodes',
-      description: 'Schedule an episode to see it in the pending state.',
-    },
-  };
-
-  const { title, description } = messages[statusFilter];
-
+function EmptyState({ hasFilters, onClearFilters }: EmptyStateProps) {
   return (
     <div className="text-center py-16 space-y-4">
-      <div className="w-16 h-16 rounded-full bg-muted/50 flex items-center justify-center mx-auto">
-        <Disc3 className="w-8 h-8 text-muted-foreground" />
+      <div className="w-16 h-16 rounded-full bg-white/5 flex items-center justify-center mx-auto">
+        <Music2 className="w-8 h-8 text-muted-foreground" />
       </div>
       <div>
-        <h3 className="text-lg font-semibold text-foreground">{title}</h3>
-        <p className="text-muted-foreground mt-1">{description}</p>
+        <h3 className="text-lg font-semibold text-foreground">
+          {hasFilters ? 'No episodes match your filters' : 'No episodes yet'}
+        </h3>
+        <p className="text-muted-foreground mt-1 text-sm">
+          {hasFilters
+            ? 'Try adjusting your filters to see more episodes.'
+            : 'Create a podcast and generate your first episode to get started.'}
+        </p>
       </div>
-      <Button
-        variant="outline"
-        onClick={() => window.location.href = '/dashboard/podcasts'}
-        className="mt-4"
-      >
-        Go to Podcasts
-      </Button>
+      {hasFilters ? (
+        <Button variant="outline" onClick={onClearFilters} className="mt-4">
+          Clear Filters
+        </Button>
+      ) : (
+        <Button
+          variant="outline"
+          onClick={() => window.location.href = '/dashboard/podcasts'}
+          className="mt-4"
+        >
+          Go to Podcasts
+        </Button>
+      )}
     </div>
   );
 }
 
-// Helper functions
-
-function filterEpisodesByStatus(
-  episodes: EpisodeWithPodcast[],
-  filter: StatusFilter
-): EpisodeWithPodcast[] {
-  if (filter === 'all') return episodes;
-
-  if (filter === 'in_progress') {
-    // In progress statuses
-    const inProgressStatuses: EpisodeStatus[] = [
-      'generating_content',
-      'generating_topics',
-      'writing_script',
-      'generating_audio',
-      'processing_audio',
-      'concatenating_audio',
-    ];
-    return episodes.filter((ep) => inProgressStatuses.includes(ep.status as EpisodeStatus));
-  }
-
-  return episodes.filter((ep) => ep.status === filter);
-}
-
-function getStatusColor(status: string | undefined): string {
-  const colorMap: Record<string, string> = {
-    pending: 'gray',
-    generating_content: 'blue',
-    generating_topics: 'blue',
-    writing_script: 'blue',
-    generating_audio: 'blue',
-    processing_audio: 'blue',
-    concatenating_audio: 'blue',
-    completed: 'green',
-    failed: 'red',
-    cancelled: 'orange',
-    archived: 'gray',
-  };
-  return colorMap[status || 'pending'] || 'gray';
-}
-
-function formatDate(dateString: string | null | undefined): string {
+// Helper function for relative date formatting
+function formatRelativeDate(dateString: string | null | undefined): string {
   if (!dateString) return '--';
+
   const date = new Date(dateString);
-  return date.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: date.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined,
-  });
+  const now = new Date();
+  const diffDays = Math.floor((now.getTime() - date.getTime()) / (1000 * 60 * 60 * 24));
+
+  if (diffDays === 0) return 'Today';
+  if (diffDays === 1) return 'Yesterday';
+  if (diffDays < 7) return `${diffDays}d ago`;
+
+  // Show month and day for older dates
+  return format(date, 'MMM d');
 }

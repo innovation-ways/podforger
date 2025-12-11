@@ -77,14 +77,17 @@ class ScriptParser:
                     f"Empty text for Speaker {speaker_id} at position {order}"
                 )
 
+            # Convert to 0-indexed (scripts use 1-indexed: Speaker 1, Speaker 2)
+            voice_index = speaker_id - 1 if speaker_id > 0 else speaker_id
+
             # Map speaker to voice file (0-indexed)
-            if speaker_id >= len(voice_files):
+            if voice_index < 0 or voice_index >= len(voice_files):
                 raise ScriptParserError(
                     f"Speaker {speaker_id} has no voice file. "
-                    f"Available speakers: 0-{len(voice_files)-1}"
+                    f"Available speakers: 1-{len(voice_files)}"
                 )
 
-            voice_file = voice_files[speaker_id]
+            voice_file = voice_files[voice_index]
 
             segments.append(
                 ScriptSegment(

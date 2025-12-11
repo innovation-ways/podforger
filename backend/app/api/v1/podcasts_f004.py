@@ -367,11 +367,19 @@ async def delete_podcast(
 async def get_podcast_episode_stats(db: AsyncSession, podcast_id: int) -> EpisodeStats:
     """
     Helper to get episode statistics for a podcast.
+
+    Counts:
+    - total: Only completed episodes (what users see)
+    - published: Episodes with status='published' (legacy)
+    - publicCount: Completed episodes that are public (is_public=true)
+    - draft: Episodes in draft status
+    - generating: Episodes being generated or processed
     """
     stmt = sa.text("""
         SELECT
-            COUNT(*) as total,
+            SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) as total,
             SUM(CASE WHEN status = 'published' THEN 1 ELSE 0 END) as published,
+            SUM(CASE WHEN status = 'completed' AND is_public = true THEN 1 ELSE 0 END) as public_count,
             SUM(CASE WHEN status = 'draft' THEN 1 ELSE 0 END) as draft,
             SUM(CASE WHEN status LIKE '%generating%' OR status LIKE '%processing%' THEN 1 ELSE 0 END) as generating
         FROM episodes
@@ -384,6 +392,7 @@ async def get_podcast_episode_stats(db: AsyncSession, podcast_id: int) -> Episod
     return EpisodeStats(
         total=row.total or 0,
         published=row.published or 0,
+        publicCount=row.public_count or 0,
         draft=row.draft or 0,
         generating=row.generating or 0
     )

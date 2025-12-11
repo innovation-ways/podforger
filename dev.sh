@@ -96,7 +96,8 @@ start_services() {
     print_info "\nAccess points:"
     print_info "  Frontend:    http://localhost:3000"
     print_info "  Backend API: http://localhost:8000/docs"
-    print_info "  TTS Service: http://localhost:5000/health"
+    print_info "  TTS Service: http://localhost:5000/health (VibeVoice)"
+    print_info "  Chatterbox:  http://localhost:8001/api/health"
     print_info "  MinIO:       http://localhost:9001 (minioadmin/minioadmin)"
     print_info "  Dozzle Logs: http://localhost:8888"
 }
@@ -139,7 +140,7 @@ show_containers() {
 health_check() {
     print_info "Checking service health..."
 
-    services=("postgres" "api" "tts-api" "frontend" "minio")
+    services=("postgres" "api" "tts-api" "chatterbox" "frontend" "minio")
 
     for service in "${services[@]}"; do
         container_name="podforger-${service}"

@@ -1,5 +1,5 @@
 # Chatterbox TTS Service for PodForger
-# Based on POC Dockerfile with minimal changes
+# Based on working POC Dockerfile - uses local chatterbox source with pinned dependencies
 
 FROM nvidia/cuda:12.8.0-devel-ubuntu22.04
 
@@ -7,7 +7,7 @@ FROM nvidia/cuda:12.8.0-devel-ubuntu22.04
 ENV DEBIAN_FRONTEND=noninteractive
 ENV PYTHONUNBUFFERED=1
 
-# Python and system dependencies
+# Python and system dependencies (excluding ffmpeg - installed separately)
 RUN apt-get update && apt-get install -y \
     python3.10 \
     python3.10-venv \
@@ -19,7 +19,7 @@ RUN apt-get update && apt-get install -y \
     curl \
     && rm -rf /var/lib/apt/lists/*
 
-# Install FFmpeg 7.x static build (has loudnorm filter for audio normalization)
+# Install FFmpeg 7.x static build (has dynaudnorm, speechnorm, loudnorm filters)
 RUN wget -q https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz \
     && tar xf ffmpeg-release-amd64-static.tar.xz \
     && mv ffmpeg-*-amd64-static/ffmpeg /usr/local/bin/ \
@@ -37,19 +37,14 @@ WORKDIR /app
 # Upgrade pip
 RUN pip install --no-cache-dir --upgrade pip setuptools wheel
 
-# Install PyTorch with CUDA 12.8 support FIRST
+# Install PyTorch with CUDA 12.8 support FIRST (before any other deps)
+# This matches the POC approach that was working
 RUN pip3 install --no-cache-dir torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu128
 
-# Install Chatterbox TTS
-RUN pip3 install --no-cache-dir chatterbox-tts
-
-# Copy requirements and install dependencies
-COPY requirements.txt .
-RUN pip3 install --no-cache-dir -r requirements.txt
-
-# Copy application code
-COPY src/ /app/src/
-COPY pyproject.toml /app/
+# Copy everything and install package (POC approach)
+# This uses the local src/chatterbox with pinned dependencies in pyproject.toml
+COPY . .
+RUN pip install --no-cache-dir -e .
 
 # Create directories for voices and output
 RUN mkdir -p /voices /output

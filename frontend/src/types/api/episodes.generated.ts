@@ -625,6 +625,13 @@ export interface components {
             createdDate?: string | null;
             /** Format: date-time */
             completedDate?: string | null;
+            /** @description Whether the episode is publicly visible in the library */
+            isPublic?: boolean;
+            /**
+             * Format: date-time
+             * @description Timestamp when the episode was made public
+             */
+            publishedAt?: string | null;
         };
         EpisodeListResponse: {
             /** @description Total count of episodes */

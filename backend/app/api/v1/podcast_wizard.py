@@ -555,6 +555,15 @@ async def build_podcast_response(db: AsyncSession, podcast: Podcast) -> PodcastR
     completed_result = await db.execute(stats_query)
     completed_count = completed_result.scalar() or 0
 
+    # Get count of public episodes (completed AND is_public=true)
+    public_query = select(func.count(Episode.episode_id)).where(
+        Episode.podcast_id == podcast.podcast_id,
+        Episode.status == 'completed',
+        Episode.is_public == True  # noqa: E712
+    )
+    public_result = await db.execute(public_query)
+    public_count = public_result.scalar() or 0
+
     # Get last completed episode date
     last_episode_query = select(Episode.completed_date).where(
         Episode.podcast_id == podcast.podcast_id,
@@ -566,6 +575,7 @@ async def build_podcast_response(db: AsyncSession, podcast: Podcast) -> PodcastR
     episode_stats = EpisodeStats(
         total=completed_count,
         published=completed_count,
+        publicCount=public_count,
         draft=0,
         generating=0,
         lastGeneratedDate=last_date.isoformat() if last_date else None

@@ -235,8 +235,9 @@ class PodcastPublishRequest(BaseModel):
 class EpisodeStats(BaseModel):
     """Episode statistics for podcast list view."""
 
-    total: int = Field(0, description="Total number of episodes")
-    published: int = Field(0, description="Number of published episodes")
+    total: int = Field(0, description="Total number of completed episodes")
+    published: int = Field(0, description="Number of published episodes (legacy, same as total)")
+    publicCount: int = Field(0, alias="publicCount", description="Number of public episodes (is_public=true)")
     draft: int = Field(0, description="Number of draft episodes")
     generating: int = Field(0, description="Number of generating episodes")
     lastGeneratedDate: str | None = Field(None, alias="lastGeneratedDate")

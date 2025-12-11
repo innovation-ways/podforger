@@ -7,7 +7,7 @@
 -- This allows the admin to configure which TTS provider new podcasts should use
 INSERT INTO podforger_config (module, config_key, config_value, value_type, description, is_editable)
 VALUES
-    ('tts', 'default_provider', 'vibevoice', 'string',
+    ('tts', 'default_provider', 'chatterbox', 'string',
      'Default TTS provider for new podcasts. Valid values: vibevoice, chatterbox, elevenlabs, openai, azure, custom',
      true)
 ON CONFLICT (module, config_key) DO UPDATE SET

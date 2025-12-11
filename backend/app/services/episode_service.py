@@ -428,6 +428,9 @@ class EpisodeService:
                 "total_cost_usd": float(ep.total_cost_usd) if ep.total_cost_usd else 0.0,
                 "created_date": ep.created_date.isoformat() if ep.created_date else None,
                 "completed_date": ep.completed_date.isoformat() if ep.completed_date else None,
+                # F025: Public/Private Episode Publishing fields
+                "is_public": ep.is_public,
+                "published_at": ep.published_at,
             }
             for ep in episodes
         ]
@@ -1160,6 +1163,9 @@ class EpisodeService:
                 'created_date': episode.created_date.isoformat() if episode.created_date else None,
                 'completed_date': episode.completed_date.isoformat() if episode.completed_date else None,
                 'published_date': episode.published_date.isoformat() if episode.published_date else None,
+                # F025: Public/Private Episode Publishing fields
+                'is_public': episode.is_public,
+                'published_at': episode.published_at,
             })
 
         logger.info(

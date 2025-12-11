@@ -100,16 +100,17 @@ def upgrade() -> None:
         )
 
     # 4. Update podcasts CHECK constraint if it exists but doesn't include 'chatterbox'
-    # First drop old constraint if it exists, then create new one with 'chatterbox'
+    # Note: F007 migration creates ck_podcasts_tts_provider with all providers including 'chatterbox'
+    # This section handles legacy databases that may have the old 'check_tts_provider' constraint
     if constraint_exists('check_tts_provider'):
         op.drop_constraint('check_tts_provider', 'podcasts', type_='check')
-
-    if not constraint_exists('ck_podcasts_tts_provider'):
-        op.create_check_constraint(
-            'ck_podcasts_tts_provider',
-            'podcasts',
-            f"tts_provider IN {VALID_PROVIDERS}"
-        )
+        # Only create new constraint if we dropped the old one
+        if not constraint_exists('ck_podcasts_tts_provider'):
+            op.create_check_constraint(
+                'ck_podcasts_tts_provider',
+                'podcasts',
+                f"tts_provider IN {VALID_PROVIDERS}"
+            )
 
 
 def downgrade() -> None:

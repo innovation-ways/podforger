@@ -113,6 +113,8 @@ class TTSJobProcessor:
             Job dictionary if work available, None otherwise
         """
         try:
+            # Only poll for vibevoice jobs (or NULL for backwards compatibility)
+            # Chatterbox jobs are processed by the tts_chatterbox worker
             query = """
                 SELECT
                     job_id,
@@ -125,6 +127,7 @@ class TTSJobProcessor:
                     max_retries
                 FROM tts_jobs
                 WHERE status = 'pending'
+                  AND (tts_provider = 'vibevoice' OR tts_provider IS NULL)
                 ORDER BY priority ASC, submitted_at ASC
                 LIMIT 1
                 FOR UPDATE SKIP LOCKED

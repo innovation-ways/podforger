@@ -1206,3 +1206,85 @@
 .library-grid {
   animation: fadeInUp 0.8s ease-out 0.4s both;
 }
+
+/* ============================================
+   REACT DAY PICKER V9 - DARK THEME OVERRIDES
+   ============================================ */
+.rdp-root {
+  --rdp-accent-color: hsl(var(--primary));
+  --rdp-accent-background-color: hsl(var(--primary) / 0.2);
+  --rdp-day-height: 36px;
+  --rdp-day-width: 36px;
+  --rdp-day_button-height: 34px;
+  --rdp-day_button-width: 34px;
+  --rdp-day_button-border-radius: 6px;
+  --rdp-selected-border: 2px solid hsl(var(--primary));
+  --rdp-today-color: hsl(var(--primary));
+  --rdp-outside-opacity: 0.4;
+  --rdp-disabled-opacity: 0.3;
+  --rdp-weekday-opacity: 0.6;
+  --rdp-months-gap: 1.5rem;
+  --rdp-range_middle-background-color: hsl(var(--primary) / 0.15);
+  --rdp-range_middle-color: hsl(var(--foreground));
+  --rdp-range_start-color: hsl(var(--primary-foreground));
+  --rdp-range_start-date-background-color: hsl(var(--primary));
+  --rdp-range_end-color: hsl(var(--primary-foreground));
+  --rdp-range_end-date-background-color: hsl(var(--primary));
+
+  color: hsl(var(--foreground));
+  font-family: var(--font-satoshi), system-ui, sans-serif;
+}
+
+.rdp-month_caption {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: hsl(var(--foreground));
+  padding-bottom: 0.5rem;
+}
+
+.rdp-weekday {
+  color: hsl(var(--muted-foreground));
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.rdp-day_button {
+  color: hsl(var(--foreground));
+  font-size: 0.875rem;
+  transition: all 0.15s ease;
+}
+
+.rdp-day_button:hover:not(:disabled) {
+  background-color: hsl(var(--accent));
+}
+
+.rdp-today .rdp-day_button {
+  font-weight: 600;
+}
+
+.rdp-outside .rdp-day_button {
+  color: hsl(var(--muted-foreground));
+}
+
+.rdp-disabled .rdp-day_button {
+  color: hsl(var(--muted-foreground));
+  cursor: not-allowed;
+}
+
+.rdp-chevron {
+  fill: hsl(var(--muted-foreground));
+}
+
+.rdp-button_previous:hover .rdp-chevron,
+.rdp-button_next:hover .rdp-chevron {
+  fill: hsl(var(--foreground));
+}
+
+.rdp-range_start .rdp-day_button,
+.rdp-range_end .rdp-day_button {
+  font-weight: 600;
+}
+
+.rdp-range_middle .rdp-day_button {
+  border-radius: 0;
+}

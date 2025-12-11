@@ -107,11 +107,16 @@ class JobProcessor:
                     datetime.now(timezone.utc),
                 )
 
+                # Parse voice_files if it's a string (asyncpg returns JSONB as string)
+                voice_files = row["voice_files"]
+                if isinstance(voice_files, str):
+                    voice_files = json.loads(voice_files)
+
                 return TTSJob(
                     job_id=row["job_id"],
                     segment_id=row["segment_id"],
                     script_text=row["script_text"],
-                    voice_files=row["voice_files"],
+                    voice_files=voice_files,
                     num_speakers=row["num_speakers"],
                     language_code=row["language_code"],
                     retry_count=row["retry_count"],

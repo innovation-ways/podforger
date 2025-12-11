@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chatterbox TTS POC</title>
+    <style>
+        :root {
+            --bg-primary: #1a1a2e;
+            --bg-secondary: #16213e;
+            --bg-card: #0f3460;
+            --text-primary: #e8e8e8;
+            --text-secondary: #a8a8a8;
+            --accent: #00d9ff;
+            --accent-hover: #00b8d4;
+            --success: #4caf50;
+            --warning: #ff9800;
+            --error: #f44336;
+            --border: #2a3f5f;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        header h1 {
+            font-size: 2rem;
+            color: var(--accent);
+            margin-bottom: 5px;
+        }
+
+        header p {
+            color: var(--text-secondary);
+        }
+
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 350px;
+            gap: 20px;
+        }
+
+        @media (max-width: 1000px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .card {
+            background: var(--bg-secondary);
+            border-radius: 12px;
+            padding: 20px;
+            border: 1px solid var(--border);
+        }
+
+        .card h2 {
+            font-size: 1.1rem;
+            margin-bottom: 15px;
+            color: var(--accent);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .card h2::before {
+            content: '';
+            width: 4px;
+            height: 20px;
+            background: var(--accent);
+            border-radius: 2px;
+        }
+
+        /* Script Input */
+        .script-section textarea {
+            width: 100%;
+            height: 200px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 12px;
+            color: var(--text-primary);
+            font-family: 'Monaco', 'Menlo', monospace;
+            font-size: 0.9rem;
+            resize: vertical;
+        }
+
+        .script-section textarea:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+
+        /* Voice Mapping */
+        .voice-mapping {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .voice-item {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .voice-item label {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+
+        .voice-item select {
+            padding: 8px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            color: var(--text-primary);
+        }
+
+        /* Parameters */
+        .params-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .param-item {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .param-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .param-header label {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+
+        .param-value {
+            font-size: 0.85rem;
+            color: var(--accent);
+            font-weight: 600;
+            min-width: 50px;
+            text-align: right;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            height: 6px;
+            background: var(--bg-card);
+            border-radius: 3px;
+            appearance: none;
+            cursor: pointer;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            background: var(--accent);
+            border-radius: 50%;
+            cursor: pointer;
+        }
+
+        input[type="number"] {
+            width: 100%;
+            padding: 8px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            color: var(--text-primary);
+        }
+
+        /* Generate Button */
+        .generate-btn {
+            width: 100%;
+            padding: 15px;
+            background: var(--accent);
+            color: var(--bg-primary);
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+            margin-top: 15px;
+        }
+
+        .generate-btn:hover:not(:disabled) {
+            background: var(--accent-hover);
+        }
+
+        .generate-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* Status & Progress */
+        .status-section {
+            margin-top: 20px;
+        }
+
+        .status-bar {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 15px;
+            background: var(--bg-card);
+            border-radius: 8px;
+            margin-bottom: 10px;
+        }
+
+        .status-indicator {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--text-secondary);
+        }
+
+        .status-indicator.pending { background: var(--warning); }
+        .status-indicator.processing { background: var(--accent); animation: pulse 1s infinite; }
+        .status-indicator.completed { background: var(--success); }
+        .status-indicator.failed { background: var(--error); }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .progress-bar {
+            height: 8px;
+            background: var(--bg-card);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: var(--accent);
+            border-radius: 4px;
+            transition: width 0.3s;
+        }
+
+        /* Results */
+        .results-section {
+            margin-top: 20px;
+        }
+
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .metric-card {
+            background: var(--bg-card);
+            padding: 12px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .metric-value {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--accent);
+        }
+
+        .metric-label {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            margin-top: 4px;
+        }
+
+        /* Audio Player */
+        .audio-player {
+            margin-top: 15px;
+        }
+
+        .audio-player audio {
+            width: 100%;
+            border-radius: 8px;
+        }
+
+        /* Logs */
+        .logs-section {
+            margin-top: 20px;
+        }
+
+        .logs-container {
+            background: var(--bg-card);
+            border-radius: 8px;
+            padding: 12px;
+            max-height: 200px;
+            overflow-y: auto;
+            font-family: 'Monaco', 'Menlo', monospace;
+            font-size: 0.8rem;
+        }
+
+        .log-entry {
+            padding: 4px 0;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .log-entry:last-child {
+            border-bottom: none;
+        }
+
+        .log-time {
+            color: var(--text-secondary);
+        }
+
+        .log-message {
+            color: var(--text-primary);
+        }
+
+        .log-entry.success .log-message { color: var(--success); }
+        .log-entry.error .log-message { color: var(--error); }
+        .log-entry.info .log-message { color: var(--accent); }
+
+        /* Segment Results */
+        .segments-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+            font-size: 0.85rem;
+        }
+
+        .segments-table th,
+        .segments-table td {
+            padding: 8px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .segments-table th {
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+
+        .rtf-good { color: var(--success); }
+        .rtf-ok { color: var(--warning); }
+        .rtf-bad { color: var(--error); }
+
+        /* Health indicator */
+        .health-status {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+        }
+
+        .health-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+        }
+
+        .health-dot.healthy { background: var(--success); }
+        .health-dot.unhealthy { background: var(--error); }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Chatterbox TTS POC</h1>
+            <p>Multi-speaker podcast generation</p>
+            <div class="health-status" id="health-status">
+                <span class="health-dot"></span>
+                <span>Checking...</span>
+            </div>
+        </header>
+
+        <div class="main-grid">
+            <!-- Left Column: Script and Output -->
+            <div class="left-column">
+                <div class="card script-section">
+                    <h2>Script</h2>
+                    <textarea id="script-input" placeholder="Speaker 0: Welcome to the podcast!
+Speaker 1: Thanks for having me.
+Speaker 0: Let's dive into today's topic.">Speaker 0: Welcome to the show! Today we're exploring the future of AI-generated content.
+Speaker 1: Thanks for having me. This is such an exciting topic.
+Speaker 0: Let's start with the basics. What makes this technology different?
+Speaker 1: Great question. The key innovation is in how it handles voice cloning with minimal reference audio.</textarea>
+                </div>
+
+                <div class="card" style="margin-top: 20px;">
+                    <h2>Voice Mapping</h2>
+                    <div class="voice-mapping" id="voice-mapping">
+                        <div class="voice-item">
+                            <label>Speaker 0</label>
+                            <select id="voice-0"></select>
+                        </div>
+                        <div class="voice-item">
+                            <label>Speaker 1</label>
+                            <select id="voice-1"></select>
+                        </div>
+                        <div class="voice-item">
+                            <label>Speaker 2</label>
+                            <select id="voice-2"></select>
+                        </div>
+                        <div class="voice-item">
+                            <label>Speaker 3</label>
+                            <select id="voice-3"></select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card status-section" id="status-section" style="display: none; margin-top: 20px;">
+                    <h2>Status</h2>
+                    <div class="status-bar">
+                        <div class="status-indicator" id="status-indicator"></div>
+                        <span id="status-text">Idle</span>
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="progress-fill" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <div class="card results-section" id="results-section" style="display: none; margin-top: 20px;">
+                    <h2>Results</h2>
+                    <div class="metrics-grid">
+                        <div class="metric-card">
+                            <div class="metric-value" id="metric-duration">--</div>
+                            <div class="metric-label">Audio Duration (s)</div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="metric-value" id="metric-gen-time">--</div>
+                            <div class="metric-label">Generation Time (s)</div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="metric-value" id="metric-rtf">--</div>
+                            <div class="metric-label">RTF (lower = faster)</div>
+                        </div>
+                    </div>
+
+                    <div class="audio-player" id="audio-player" style="display: none;">
+                        <audio id="audio-element" controls></audio>
+                    </div>
+
+                    <h3 style="margin-top: 15px; font-size: 0.95rem; color: var(--text-secondary);">Segment Details</h3>
+                    <table class="segments-table" id="segments-table">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Speaker</th>
+                                <th>Duration</th>
+                                <th>Gen Time</th>
+                                <th>RTF</th>
+                            </tr>
+                        </thead>
+                        <tbody id="segments-body"></tbody>
+                    </table>
+                </div>
+
+                <div class="card logs-section" style="margin-top: 20px;">
+                    <h2>Logs</h2>
+                    <div class="logs-container" id="logs-container">
+                        <div class="log-entry info">
+                            <span class="log-time">[--:--:--]</span>
+                            <span class="log-message">Ready. Enter a script and click Generate.</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column: Parameters -->
+            <div class="right-column">
+                <div class="card">
+                    <h2>Generation Parameters</h2>
+                    <div class="params-grid">
+                        <div class="param-item">
+                            <div class="param-header">
+                                <label>Exaggeration</label>
+                                <span class="param-value" id="exaggeration-value">0.50</span>
+                            </div>
+                            <input type="range" id="exaggeration" min="0.25" max="2" step="0.05" value="0.5">
+                        </div>
+
+                        <div class="param-item">
+                            <div class="param-header">
+                                <label>CFG / Pace</label>
+                                <span class="param-value" id="cfg-value">0.30</span>
+                            </div>
+                            <input type="range" id="cfg_weight" min="0" max="1" step="0.05" value="0.3">
+                        </div>
+
+                        <div class="param-item">
+                            <div class="param-header">
+                                <label>Temperature</label>
+                                <span class="param-value" id="temperature-value">0.80</span>
+                            </div>
+                            <input type="range" id="temperature" min="0.05" max="5" step="0.05" value="0.8">
+                        </div>
+
+                        <div class="param-item">
+                            <div class="param-header">
+                                <label>min_p</label>
+                                <span class="param-value" id="min_p-value">0.05</span>
+                            </div>
+                            <input type="range" id="min_p" min="0" max="1" step="0.01" value="0.05">
+                        </div>
+
+                        <div class="param-item">
+                            <div class="param-header">
+                                <label>top_p</label>
+                                <span class="param-value" id="top_p-value">1.00</span>
+                            </div>
+                            <input type="range" id="top_p" min="0" max="1" step="0.01" value="1.0">
+                        </div>
+
+                        <div class="param-item">
+                            <div class="param-header">
+                                <label>Repetition Penalty</label>
+                                <span class="param-value" id="repetition_penalty-value">1.20</span>
+                            </div>
+                            <input type="range" id="repetition_penalty" min="1" max="2" step="0.1" value="1.2">
+                        </div>
+
+                        <div class="param-item">
+                            <div class="param-header">
+                                <label>Random Seed</label>
+                            </div>
+                            <input type="number" id="seed" min="0" value="0" placeholder="0 = random">
+                        </div>
+                    </div>
+
+                    <button class="generate-btn" id="generate-btn" onclick="generateAudio()">
+                        Generate Audio
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // State
+        let currentJobId = null;
+        let pollInterval = null;
+        let voices = [];
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            checkHealth();
+            loadVoices();
+            setupSliders();
+        });
+
+        // Setup slider value displays
+        function setupSliders() {
+            const sliders = ['exaggeration', 'cfg_weight', 'temperature', 'min_p', 'top_p', 'repetition_penalty'];
+            sliders.forEach(id => {
+                const slider = document.getElementById(id);
+                const valueDisplay = document.getElementById(id.replace('_', '-') + '-value') ||
+                                   document.getElementById(id + '-value');
+                if (slider && valueDisplay) {
+                    slider.addEventListener('input', () => {
+                        valueDisplay.textContent = parseFloat(slider.value).toFixed(2);
+                    });
+                }
+            });
+        }
+
+        // Health check
+        async function checkHealth() {
+            try {
+                const response = await fetch('/api/health');
+                const data = await response.json();
+                const healthStatus = document.getElementById('health-status');
+                const dot = healthStatus.querySelector('.health-dot');
+                const text = healthStatus.querySelector('span:last-child');
+
+                if (data.model_loaded) {
+                    dot.className = 'health-dot healthy';
+                    text.textContent = `Ready (${data.voices_cached} voices cached, ${data.device})`;
+                } else {
+                    dot.className = 'health-dot unhealthy';
+                    text.textContent = 'Model not loaded';
+                }
+            } catch (e) {
+                const healthStatus = document.getElementById('health-status');
+                healthStatus.querySelector('.health-dot').className = 'health-dot unhealthy';
+                healthStatus.querySelector('span:last-child').textContent = 'API unavailable';
+            }
+        }
+
+        // Load available voices
+        async function loadVoices() {
+            try {
+                const response = await fetch('/api/voices');
+                const data = await response.json();
+                voices = data.voices;
+
+                // Populate voice dropdowns
+                for (let i = 0; i < 4; i++) {
+                    const select = document.getElementById(`voice-${i}`);
+                    if (select) {
+                        select.innerHTML = '<option value="">-- Select Voice --</option>';
+                        voices.forEach(voice => {
+                            const option = document.createElement('option');
+                            option.value = voice.filename;
+                            option.textContent = voice.display_name;
+                            if (voice.filename === `speaker_${i}.wav`) {
+                                option.selected = true;
+                            }
+                            select.appendChild(option);
+                        });
+                    }
+                }
+
+                addLog(`Loaded ${voices.length} voice(s)`, 'info');
+            } catch (e) {
+                addLog('Failed to load voices: ' + e.message, 'error');
+            }
+        }
+
+        // Generate audio
+        async function generateAudio() {
+            const script = document.getElementById('script-input').value.trim();
+            if (!script) {
+                addLog('Please enter a script', 'error');
+                return;
+            }
+
+            // Get voice mapping
+            const voiceMapping = {};
+            for (let i = 0; i < 4; i++) {
+                const select = document.getElementById(`voice-${i}`);
+                if (select && select.value) {
+                    voiceMapping[i.toString()] = select.value;
+                }
+            }
+
+            if (Object.keys(voiceMapping).length === 0) {
+                addLog('Please select at least one voice', 'error');
+                return;
+            }
+
+            // Get parameters
+            const parameters = {
+                exaggeration: parseFloat(document.getElementById('exaggeration').value),
+                cfg_weight: parseFloat(document.getElementById('cfg_weight').value),
+                temperature: parseFloat(document.getElementById('temperature').value),
+                seed: parseInt(document.getElementById('seed').value) || 0,
+                min_p: parseFloat(document.getElementById('min_p').value),
+                top_p: parseFloat(document.getElementById('top_p').value),
+                repetition_penalty: parseFloat(document.getElementById('repetition_penalty').value)
+            };
+
+            // Disable button
+            const btn = document.getElementById('generate-btn');
+            btn.disabled = true;
+            btn.textContent = 'Generating...';
+
+            // Show status section
+            document.getElementById('status-section').style.display = 'block';
+            document.getElementById('results-section').style.display = 'none';
+            updateStatus('pending', 'Submitting request...');
+
+            try {
+                const response = await fetch('/api/generate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        script,
+                        voice_mapping: voiceMapping,
+                        parameters
+                    })
+                });
+
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.detail || 'Generation failed');
+                }
+
+                const data = await response.json();
+                currentJobId = data.job_id;
+                addLog(`Job started: ${data.segments_total} segments`, 'info');
+
+                // Start polling
+                startPolling();
+
+            } catch (e) {
+                addLog('Error: ' + e.message, 'error');
+                btn.disabled = false;
+                btn.textContent = 'Generate Audio';
+                updateStatus('failed', 'Failed');
+            }
+        }
+
+        // Poll for job status
+        function startPolling() {
+            if (pollInterval) clearInterval(pollInterval);
+            pollInterval = setInterval(checkJobStatus, 1000);
+        }
+
+        async function checkJobStatus() {
+            if (!currentJobId) return;
+
+            try {
+                const response = await fetch(`/api/jobs/${currentJobId}`);
+                const job = await response.json();
+
+                // Update progress
+                const progress = (job.segments_completed / job.segments_total) * 100;
+                document.getElementById('progress-fill').style.width = `${progress}%`;
+                updateStatus(job.status, `Processing segment ${job.segments_completed}/${job.segments_total}`);
+
+                if (job.status === 'completed') {
+                    clearInterval(pollInterval);
+                    showResults(job);
+                    document.getElementById('generate-btn').disabled = false;
+                    document.getElementById('generate-btn').textContent = 'Generate Audio';
+                    addLog('Generation complete!', 'success');
+                } else if (job.status === 'failed') {
+                    clearInterval(pollInterval);
+                    document.getElementById('generate-btn').disabled = false;
+                    document.getElementById('generate-btn').textContent = 'Generate Audio';
+                    addLog('Generation failed: ' + (job.error || 'Unknown error'), 'error');
+                }
+
+            } catch (e) {
+                console.error('Poll error:', e);
+            }
+        }
+
+        // Update status display
+        function updateStatus(status, text) {
+            const indicator = document.getElementById('status-indicator');
+            indicator.className = 'status-indicator ' + status;
+            document.getElementById('status-text').textContent = text;
+        }
+
+        // Show results
+        function showResults(job) {
+            document.getElementById('results-section').style.display = 'block';
+
+            // Metrics
+            document.getElementById('metric-duration').textContent =
+                job.total_audio_duration_seconds?.toFixed(2) || '--';
+            document.getElementById('metric-gen-time').textContent =
+                job.total_generation_time_seconds?.toFixed(2) || '--';
+            document.getElementById('metric-rtf').textContent =
+                job.overall_rtf?.toFixed(2) + 'x' || '--';
+
+            // Audio player
+            if (job.output_file) {
+                const audioPlayer = document.getElementById('audio-player');
+                const audioElement = document.getElementById('audio-element');
+                audioElement.src = `/api/output/${job.job_id}`;
+                audioPlayer.style.display = 'block';
+            }
+
+            // Segment table
+            const tbody = document.getElementById('segments-body');
+            tbody.innerHTML = '';
+            job.segment_results.forEach((seg, i) => {
+                const rtfClass = seg.rtf < 0.5 ? 'rtf-good' : seg.rtf < 1.0 ? 'rtf-ok' : 'rtf-bad';
+                tbody.innerHTML += `
+                    <tr>
+                        <td>${i + 1}</td>
+                        <td>Speaker ${seg.speaker_id}</td>
+                        <td>${seg.duration_seconds.toFixed(2)}s</td>
+                        <td>${seg.generation_time_seconds.toFixed(2)}s</td>
+                        <td class="${rtfClass}">${seg.rtf.toFixed(2)}x</td>
+                    </tr>
+                `;
+            });
+        }
+
+        // Add log entry
+        function addLog(message, type = 'info') {
+            const container = document.getElementById('logs-container');
+            const now = new Date();
+            const time = now.toTimeString().split(' ')[0];
+
+            const entry = document.createElement('div');
+            entry.className = `log-entry ${type}`;
+            entry.innerHTML = `
+                <span class="log-time">[${time}]</span>
+                <span class="log-message">${message}</span>
+            `;
+
+            container.insertBefore(entry, container.firstChild);
+
+            // Keep only last 50 logs
+            while (container.children.length > 50) {
+                container.removeChild(container.lastChild);
+            }
+        }
+    </script>
+</body>
+</html>

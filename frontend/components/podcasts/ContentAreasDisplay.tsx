@@ -3,6 +3,7 @@
  *
  * Displays selected content areas for a podcast with Spotify-inspired design.
  * Shows badges with hover tooltips for descriptions.
+ * Uses real API data via useContentAreas hook.
  */
 
 'use client';
@@ -15,9 +16,9 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-import { FolderOpen, Cpu, TrendingUp, Flower, Home, HeartPulse, Briefcase, Tag } from 'lucide-react';
+import { FolderOpen, Cpu, TrendingUp, Flower, Home, HeartPulse, Briefcase, Tag, Loader2 } from 'lucide-react';
 import { Podcast } from '@/lib/types/wizard';
-import { MOCK_CONTENT_AREAS } from '@/lib/mock-data/podcasts-module';
+import { useContentAreas } from '@/lib/hooks/useContentAreas';
 
 interface ContentAreasDisplayProps {
   podcast: Podcast;
@@ -33,7 +34,11 @@ const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
 };
 
 export function ContentAreasDisplay({ podcast }: ContentAreasDisplayProps) {
-  const selectedContentAreas = MOCK_CONTENT_AREAS.filter(ca =>
+  // Fetch real content areas from API
+  const { data: allContentAreas, isLoading } = useContentAreas();
+
+  // Filter to only the podcast's selected content areas
+  const selectedContentAreas = (allContentAreas ?? []).filter(ca =>
     podcast.contentAreaIds.includes(ca.contentAreaId)
   );
 
@@ -56,7 +61,11 @@ export function ContentAreasDisplay({ podcast }: ContentAreasDisplayProps) {
         </CardTitle>
       </CardHeader>
       <CardContent>
-        {selectedContentAreas.length > 0 ? (
+        {isLoading ? (
+          <div className="flex items-center justify-center py-8">
+            <Loader2 className="w-6 h-6 animate-spin text-primary" />
+          </div>
+        ) : selectedContentAreas.length > 0 ? (
           <TooltipProvider delayDuration={300}>
             <div className="flex flex-wrap gap-2">
               {selectedContentAreas.map(contentArea => {
@@ -84,6 +93,13 @@ export function ContentAreasDisplay({ podcast }: ContentAreasDisplayProps) {
               })}
             </div>
           </TooltipProvider>
+        ) : podcast.contentAreaIds.length > 0 ? (
+          <div className="text-center py-8">
+            <Loader2 className="w-8 h-8 animate-spin text-muted-foreground/50 mx-auto mb-3" />
+            <p className="text-body-sm text-muted-foreground">
+              Loading content areas...
+            </p>
+          </div>
         ) : (
           <div className="text-center py-8">
             <FolderOpen className="w-12 h-12 text-muted-foreground/50 mx-auto mb-3" />

@@ -1,0 +1,54 @@
+services:
+  # English TTS Web App
+  tts-english:
+    build: .
+    container_name: chatterbox-tts-english
+    command: python gradio_tts_app.py
+    ports:
+      - "7860:7860"
+    environment:
+      - GRADIO_SERVER_NAME=0.0.0.0
+      - GRADIO_SERVER_PORT=7860
+    volumes:
+      - huggingface-cache:/root/.cache/huggingface
+      - ./samples:/app/samples  # Optional: mount sample audio files
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    restart: unless-stopped
+
+  # Voice Conversion Web App
+  voice-conversion:
+    build: .
+    container_name: chatterbox-voice-conversion
+    command: python gradio_vc_app.py
+    ports:
+      - "7862:7860"
+    environment:
+      - GRADIO_SERVER_NAME=0.0.0.0
+      - GRADIO_SERVER_PORT=7860
+    volumes:
+      - huggingface-cache:/root/.cache/huggingface
+      - ./samples:/app/samples
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    restart: unless-stopped
+
+  # NOTE: Multilingual TTS disabled due to spacy/typer dependency conflicts
+  # To re-enable, resolve conflicts between:
+  #   - russian-text-stresser (needs spacy==3.6.*)
+  #   - gradio 5.44.1 (needs typer>=0.12)
+  #   - spacy 3.6.x (needs typer<0.10)
+
+volumes:
+  huggingface-cache:
+    name: chatterbox-hf-cache

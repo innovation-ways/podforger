@@ -334,7 +334,7 @@ services:
         max-file: "3"
         compress: "true"
 
-  # TTS Job Worker - DD-16 Async TTS Job Processing
+  # TTS Job Worker - DD-16 Async TTS Job Processing (VibeVoice)
   tts-worker:
     build:
       context: ./tts_service
@@ -393,6 +393,72 @@ services:
       timeout: 10s
       retries: 3
       start_period: 60s
+    networks:
+      - podforger-network
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+        compress: "true"
+
+  # Chatterbox TTS Service - F085 Multi-Provider Support
+  # Alternative TTS provider using Chatterbox model
+  chatterbox:
+    build:
+      context: ./tts_chatterbox
+      dockerfile: Dockerfile
+    container_name: podforger-chatterbox
+    restart: unless-stopped
+    runtime: nvidia
+    shm_size: "4gb"
+    environment:
+      # Database - use container name 'postgres'
+      DATABASE_URL: postgresql://podforger:podforger_dev@postgres:5432/podforger
+
+      # TTS Configuration
+      VOICES_DIR: /voices
+      OUTPUT_DIR: /output
+      GPU_DEVICE: cuda
+      DEVICE: cuda
+
+      # Worker Configuration - picks up jobs where tts_provider='chatterbox'
+      POLL_INTERVAL_SECONDS: ${CHATTERBOX_POLL_INTERVAL:-5}
+      HEARTBEAT_INTERVAL_SECONDS: 30
+      TARGET_LOUDNESS_LUFS: "-16.0"
+
+      # Logging
+      LOG_LEVEL: INFO
+
+      # NVIDIA GPU
+      NVIDIA_VISIBLE_DEVICES: "0"
+    ports:
+      - "8001:8000"  # Health check endpoint on port 8001
+    volumes:
+      - ./tts_chatterbox/voices:/voices:ro
+      - ./output:/output
+      - chatterbox_hf_cache:/root/.cache/huggingface
+    deploy:
+      resources:
+        limits:
+          cpus: "4"
+          memory: 12G
+        reservations:
+          cpus: "2"
+          memory: 8G
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 120s  # Chatterbox needs time to load model
     networks:
       - podforger-network
     logging:
@@ -560,6 +626,8 @@ volumes:
   audio_files:
     driver: local
   tts_output:
+    driver: local
+  chatterbox_hf_cache:
     driver: local
   frontend_node_modules:
     driver: local

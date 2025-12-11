@@ -966,7 +966,9 @@ Authorization: Bearer <access_token>
       "audio_url": "https://cdn.podforger.com/audio/ep101.mp3",
       "date": "2025-10-25",
       "created_at": "2025-10-25T06:00:00Z",
-      "completed_at": "2025-10-25T06:15:00Z"
+      "completed_at": "2025-10-25T06:15:00Z",
+      "is_public": true,
+      "published_at": "2025-10-25T06:30:00Z"
     }
   ],
   "pagination": {
@@ -975,6 +977,10 @@ Authorization: Bearer <access_token>
   }
 }
 ```
+
+**Episode Publishing Fields (F025)**:
+- `is_public` (boolean): Whether the episode is publicly visible in the library. Default: `false`
+- `published_at` (datetime, nullable): Timestamp when the episode was made public. `null` if never published
 
 #### Get Episode
 
@@ -1036,9 +1042,13 @@ Authorization: Bearer <access_token>
     "total_generation_time_minutes": 12
   },
   "created_at": "2025-10-25T06:00:00Z",
-  "completed_at": "2025-10-25T06:15:00Z"
+  "completed_at": "2025-10-25T06:15:00Z",
+  "is_public": true,
+  "published_at": "2025-10-25T06:30:00Z"
 }
 ```
+
+**Note**: Episode detail also includes `is_public` and `published_at` fields for F025 publishing feature.
 
 #### Generate Episode
 

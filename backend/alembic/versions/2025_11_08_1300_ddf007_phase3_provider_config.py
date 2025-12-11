@@ -58,10 +58,11 @@ def upgrade() -> None:
     )
 
     # Add check constraint for supported providers
+    # Note: 'chatterbox' added in F085 migration
     op.create_check_constraint(
-        'check_tts_provider',
+        'ck_podcasts_tts_provider',
         'podcasts',
-        "tts_provider IN ('vibevoice', 'elevenlabs', 'openai', 'azure', 'custom')"
+        "tts_provider IN ('vibevoice', 'chatterbox', 'elevenlabs', 'openai', 'azure', 'custom')"
     )
 
     # Set default model version for existing podcasts using vibevoice
@@ -75,7 +76,7 @@ def upgrade() -> None:
 def downgrade() -> None:
     """Remove provider configuration from podcasts"""
 
-    op.drop_constraint('check_tts_provider', 'podcasts')
+    op.drop_constraint('ck_podcasts_tts_provider', 'podcasts')
     op.drop_column('podcasts', 'tts_provider_config')
     op.drop_column('podcasts', 'tts_model_version')
     op.drop_column('podcasts', 'tts_provider')

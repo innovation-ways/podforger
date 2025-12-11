@@ -7,7 +7,7 @@ Includes content areas, cover image, and additional fields.
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
 
 from app.schemas.content_area import ContentAreaResponse
 
@@ -100,6 +100,7 @@ class EpisodeStats(BaseModel):
     published: int = 0
     draft: int = 0
     generating: int = 0
+    publicCount: int = 0  # Episodes with status=completed AND is_public=true
 
 
 class PodcastResponseF004(PodcastBase):
@@ -118,6 +119,12 @@ class PodcastResponseF004(PodcastBase):
     archived_at: datetime | None = None
 
     model_config = ConfigDict(from_attributes=True)
+
+    @computed_field
+    @property
+    def content_area_ids(self) -> list[int]:
+        """Computed field that extracts IDs from content_areas for frontend compatibility."""
+        return [ca.content_area_id for ca in self.content_areas]
 
 
 class PodcastDetailResponse(PodcastResponseF004):

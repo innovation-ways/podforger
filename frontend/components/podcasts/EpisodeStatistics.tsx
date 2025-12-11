@@ -26,8 +26,8 @@ export function EpisodeStatistics({ podcast }: EpisodeStatisticsProps) {
   }
 
   // Calculate public episodes count (use publicCount if available, otherwise use published as fallback)
-  // Public = completed episodes where is_public=true and podcast.is_active=true
-  const publicCount = (stats as { publicCount?: number }).publicCount ?? stats.published;
+  // Public = completed episodes where is_public=true
+  const publicCount = stats.publicCount ?? stats.published;
 
   const statisticsItems = [
     {

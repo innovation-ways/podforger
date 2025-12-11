@@ -37,8 +37,8 @@ export const PODCAST_ENDPOINTS = {
 } as const;
 
 export const CONTENT_AREA_ENDPOINTS = {
-  LIST: '/content-areas',
-  DETAIL: (id: number) => `/content-areas/${id}`,
+  LIST: '/podcasts/content-areas',  // Fixed: Use working endpoint path
+  DETAIL: (id: number) => `/podcasts/content-areas/${id}`,
 } as const;
 
 export const CASTER_ENDPOINTS = {

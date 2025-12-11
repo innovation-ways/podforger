@@ -1354,6 +1354,15 @@ components:
           type: string
           format: date-time
           nullable: true
+        isPublic:
+          type: boolean
+          description: Whether the episode is publicly visible in the library
+          default: false
+        publishedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Timestamp when the episode was made public
 
     EpisodeListResponse:
       type: object

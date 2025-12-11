@@ -445,6 +445,7 @@ export interface Podcast {
   episodeStats?: {
     total: number;
     published: number;
+    publicCount?: number;  // Completed episodes with is_public=true
     draft: number;
     generating: number;
     lastGeneratedDate?: string | null;

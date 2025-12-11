@@ -47,6 +47,11 @@ class CreateTTSJobRequest(BaseModel):
     language_code: str = Field(
         default="en", description="Language code (ISO 639-1)", example="en"
     )
+    tts_provider: str | None = Field(
+        default=None,
+        description="TTS provider to use (auto-detected from podcast if not specified)",
+        example="vibevoice"
+    )
 
 
 class TTSJobResponse(BaseModel):
@@ -183,10 +188,35 @@ async def create_tts_job(
         num_speakers=request.num_speakers,
         script_length=len(request.script_text),
         voice_files=request.voice_files,
+        tts_provider=request.tts_provider,
     )
 
     try:
-        # Insert TTS job record
+        # Determine tts_provider: use request value, or look up from podcast
+        tts_provider = request.tts_provider
+        if not tts_provider:
+            # Look up from segment → episode → podcast
+            provider_query = """
+                SELECT p.tts_provider
+                FROM episode_segments es
+                JOIN episodes e ON es.episode_id = e.episode_id
+                JOIN podcasts p ON e.podcast_id = p.podcast_id
+                WHERE es.segment_id = $1
+            """
+            provider_result = await database.fetch_one(provider_query, request.segment_id)
+            if provider_result:
+                tts_provider = provider_result["tts_provider"] or "vibevoice"
+            else:
+                tts_provider = "vibevoice"  # Default fallback
+
+        logger.info(
+            "tts_provider_resolved",
+            segment_id=request.segment_id,
+            tts_provider=tts_provider,
+            from_request=request.tts_provider is not None,
+        )
+
+        # Insert TTS job record with tts_provider
         query = """
             INSERT INTO tts_jobs (
                 segment_id,
@@ -195,10 +225,11 @@ async def create_tts_job(
                 voice_files,
                 num_speakers,
                 language_code,
+                tts_provider,
                 max_retries,
                 submitted_at
             ) VALUES (
-                $1, 'pending', $2, $3, $4, $5, $6, NOW()
+                $1, 'pending', $2, $3, $4, $5, $6, $7, NOW()
             )
             RETURNING job_id
         """
@@ -210,6 +241,7 @@ async def create_tts_job(
             json.dumps(request.voice_files),  # Convert list to JSON string for JSONB
             request.num_speakers,
             request.language_code,
+            tts_provider,
             settings.MAX_RETRIES,
         )
 

@@ -124,10 +124,10 @@ class AudioGenerationService:
                     )
                 else:
                     # Fallback to simple path for testing
-                    final_path = f"/output/segments/{segment.episode_id}/{segment_id}.wav"
+                    final_path = f"/output/segments/{segment.episode_id}/{segment_id}.mp3"
             else:
                 # Fallback to simple path for testing
-                final_path = f"/output/segments/{segment.episode_id}/{segment_id}.wav"
+                final_path = f"/output/segments/{segment.episode_id}/{segment_id}.mp3"
 
             # CHECK: If final file already exists (from previous retry), use it
             from pathlib import Path
@@ -140,13 +140,19 @@ class AudioGenerationService:
                     message="Skipping TTS job submission - file already exists from previous attempt",
                 )
 
-                # Extract duration
-                import wave
+                # Extract duration - handle both WAV and MP3
+                if final_path.lower().endswith(".mp3"):
+                    from mutagen.mp3 import MP3
 
-                with wave.open(final_path, "rb") as wav:
-                    frames = wav.getnframes()
-                    rate = wav.getframerate()
-                    duration_seconds = frames / float(rate)
+                    audio = MP3(final_path)
+                    duration_seconds = audio.info.length
+                else:
+                    import wave
+
+                    with wave.open(final_path, "rb") as wav:
+                        frames = wav.getnframes()
+                        rate = wav.getframerate()
+                        duration_seconds = frames / float(rate)
 
                 # Update segment and return
                 segment.audio_file_path = final_path
@@ -257,7 +263,6 @@ class AudioGenerationService:
             except Exception:
                 # Fallback: read duration from file metadata
                 # Use final_uri (NEW location) instead of audio_file_path (OLD location)
-                import wave
 
                 # If final_uri is relative (starts with /output/), prepend base path
                 file_path_for_read = final_uri
@@ -267,10 +272,21 @@ class AudioGenerationService:
                         self.storage.base_path / final_uri[8:]
                     )  # Remove '/output/' prefix
 
-                with wave.open(file_path_for_read, "rb") as wav:
-                    frames = wav.getnframes()
-                    rate = wav.getframerate()
-                    duration_seconds = frames / float(rate)
+                # Handle both WAV and MP3 files
+                if file_path_for_read.lower().endswith(".mp3"):
+                    # Use mutagen for MP3 duration
+                    from mutagen.mp3 import MP3
+
+                    audio = MP3(file_path_for_read)
+                    duration_seconds = audio.info.length
+                else:
+                    # Use wave for WAV files
+                    import wave
+
+                    with wave.open(file_path_for_read, "rb") as wav:
+                        frames = wav.getnframes()
+                        rate = wav.getframerate()
+                        duration_seconds = frames / float(rate)
 
             # Update segment in database
             segment.audio_file_path = final_uri
