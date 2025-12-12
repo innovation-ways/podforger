@@ -3,15 +3,17 @@
  *
  * Displays podcast header with cover image, title, description
  * Toggles between view and edit modes
+ *
+ * Redesigned with Spotify-inspired modern aesthetics
  */
 
 'use client';
 
-import { Mic, Edit, Save, X } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Mic, Settings2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import type { Podcast } from '@/lib/types/wizard';
 import { getCoverImageUrl } from '@/lib/utils/cover-image';
+import { cn } from '@/lib/utils';
 
 interface PodcastHeaderProps {
   podcast: Podcast;
@@ -21,11 +23,11 @@ interface PodcastHeaderProps {
 
 export function PodcastHeader({ podcast, isEditMode, onToggleEdit }: PodcastHeaderProps) {
   return (
-    <header className="p-6 border-b border-border bg-background">
+    <header className="relative p-6 border-b border-border bg-background">
       <div className="flex items-start gap-6">
-        {/* Cover Image */}
-        <div className="flex-shrink-0">
-          <div className="w-32 h-32 rounded-xl shadow-lg overflow-hidden bg-gradient-to-br from-primary/20 to-primary/5 border border-border flex items-center justify-center">
+        {/* Cover Image with Edit Overlay */}
+        <div className="relative flex-shrink-0 group">
+          <div className="w-32 h-32 rounded-xl shadow-lg overflow-hidden bg-gradient-to-br from-primary/20 to-primary/5 border border-border flex items-center justify-center transition-all duration-300 group-hover:shadow-xl group-hover:shadow-primary/10">
             {getCoverImageUrl(podcast.coverImageUrl) ? (
               <img
                 src={getCoverImageUrl(podcast.coverImageUrl)!}
@@ -36,6 +38,30 @@ export function PodcastHeader({ podcast, isEditMode, onToggleEdit }: PodcastHead
               <Mic className="w-16 h-16 text-primary" />
             )}
           </div>
+
+          {/* Modern Edit Button - Positioned on Cover Image */}
+          {!isEditMode && (
+            <button
+              onClick={onToggleEdit}
+              className={cn(
+                "absolute -bottom-2 -right-2 z-10",
+                "flex items-center justify-center",
+                "w-10 h-10 rounded-full",
+                "bg-primary text-primary-foreground",
+                "shadow-lg shadow-primary/30",
+                "border-2 border-background",
+                "transition-all duration-300 ease-out",
+                "hover:scale-110 hover:shadow-xl hover:shadow-primary/40",
+                "hover:bg-primary/90",
+                "active:scale-95",
+                "focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-background"
+              )}
+              aria-label="Edit podcast settings"
+              title="Edit podcast"
+            >
+              <Settings2 className="w-5 h-5" />
+            </button>
+          )}
         </div>
 
         {/* Metadata */}
@@ -68,20 +94,6 @@ export function PodcastHeader({ podcast, isEditMode, onToggleEdit }: PodcastHead
                   </span>
                 )}
               </div>
-            </div>
-
-            {/* Action Buttons - Save/Cancel buttons are in the form below */}
-            <div className="flex-shrink-0">
-              {!isEditMode && (
-                <Button
-                  onClick={onToggleEdit}
-                  variant="outline"
-                  size="sm"
-                >
-                  <Edit className="w-4 h-4 mr-2" />
-                  Edit
-                </Button>
-              )}
             </div>
           </div>
         </div>

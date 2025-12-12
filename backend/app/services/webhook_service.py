@@ -141,7 +141,8 @@ class WebhookService:
                 price_id = stripe_subscription.items.data[0].price.id
                 plan = await self.subscription_service.get_plan_by_stripe_price_id(db, price_id)
                 if plan:
-                    subscription.tier = plan.name
+                    # Extract tier from plan name (e.g., "pro_monthly" -> "pro")
+                    subscription.tier = plan.name.replace("_monthly", "").replace("_annual", "").lower()
                     subscription.plan_id = plan.plan_id
             except (IndexError, AttributeError) as e:
                 logger.warning(f"Could not extract price ID from subscription: {e}")
@@ -444,9 +445,11 @@ class WebhookService:
         event: stripe.Event,
     ) -> None:
         """
-        Handle checkout.session.completed event (F084).
+        Handle checkout.session.completed event (F084/F089).
 
-        Processes minute package purchases from Stripe Checkout.
+        Processes:
+        - Minute package purchases from Stripe Checkout (F084, mode=payment)
+        - Subscription upgrades from Stripe Checkout (F089, mode=subscription)
 
         Args:
             db: Database session
@@ -454,9 +457,14 @@ class WebhookService:
         """
         session = event.data.object
 
-        # Only process one-time payments (not subscriptions)
+        # Handle subscription checkouts (F089)
+        if session.mode == "subscription":
+            await self._handle_subscription_checkout(db, session)
+            return
+
+        # Handle one-time payments (F084 - minute packages)
         if session.mode != "payment":
-            logger.info(f"Skipping checkout session {session.id}: mode={session.mode} (not a package purchase)")
+            logger.info(f"Skipping checkout session {session.id}: mode={session.mode} (unsupported mode)")
             return
 
         # Only process paid sessions
@@ -529,3 +537,155 @@ class WebhookService:
                 f"Error processing minute package purchase for session {session.id}: {e}",
                 exc_info=True
             )
+
+    async def _handle_subscription_checkout(
+        self,
+        db: AsyncSession,
+        session,
+    ) -> None:
+        """
+        Handle subscription checkout session completion (F089).
+
+        Creates or updates subscription record when user upgrades via Stripe Checkout.
+
+        Args:
+            db: Database session
+            session: Stripe CheckoutSession object
+        """
+        # Only process paid sessions
+        if session.payment_status != "paid":
+            logger.info(
+                f"Skipping subscription checkout {session.id}: "
+                f"payment_status={session.payment_status}"
+            )
+            return
+
+        # Get subscription ID from session
+        stripe_subscription_id = session.subscription
+        if not stripe_subscription_id:
+            logger.error(
+                f"Subscription checkout {session.id} completed but no subscription ID found"
+            )
+            return
+
+        # Extract metadata
+        metadata = session.metadata or {}
+        user_id_str = metadata.get("user_id")
+        plan_id_str = metadata.get("plan_id")
+
+        if not user_id_str:
+            logger.error(
+                f"Subscription checkout {session.id} missing user_id in metadata"
+            )
+            return
+
+        try:
+            user_id = int(user_id_str)
+            plan_id = int(plan_id_str) if plan_id_str else None
+        except ValueError:
+            logger.error(
+                f"Invalid metadata in subscription checkout {session.id}: "
+                f"user_id={user_id_str}, plan_id={plan_id_str}"
+            )
+            return
+
+        # Retrieve Stripe subscription details
+        try:
+            stripe_subscription = stripe.Subscription.retrieve(stripe_subscription_id)
+        except stripe.error.StripeError as e:
+            logger.error(
+                f"Failed to retrieve Stripe subscription {stripe_subscription_id}: {e}"
+            )
+            return
+
+        # Get customer ID
+        stripe_customer_id = session.customer
+
+        # Determine plan from Stripe subscription or metadata
+        plan = None
+        if plan_id:
+            plan = await self.subscription_service.get_plan_by_id(db, plan_id)
+
+        if not plan:
+            # Try to get plan from Stripe price ID
+            try:
+                price_id = stripe_subscription.items.data[0].price.id
+                plan = await self.subscription_service.get_plan_by_stripe_price_id(db, price_id)
+            except (IndexError, AttributeError) as e:
+                logger.warning(f"Could not extract price ID from subscription: {e}")
+
+        if not plan:
+            logger.error(
+                f"Could not determine plan for subscription checkout {session.id}"
+            )
+            return
+
+        # Extract period dates from Stripe subscription
+        from datetime import datetime
+        current_period_start = datetime.fromtimestamp(stripe_subscription.current_period_start)
+        current_period_end = datetime.fromtimestamp(stripe_subscription.current_period_end)
+
+        # Check if subscription already exists for this user
+        existing_subscription = await self.subscription_service.get_user_subscription(db, user_id)
+
+        if existing_subscription:
+            # Update existing subscription (upgrade from free to pro)
+            existing_subscription.plan_id = plan.plan_id
+            existing_subscription.tier = plan.name.replace("_monthly", "").replace("_annual", "")
+            existing_subscription.stripe_subscription_id = stripe_subscription_id
+            existing_subscription.stripe_customer_id = stripe_customer_id
+            existing_subscription.status = stripe_subscription.status
+            existing_subscription.current_period_start = current_period_start
+            existing_subscription.current_period_end = current_period_end
+            existing_subscription.cancel_at_period_end = False
+            existing_subscription.canceled_at = None
+
+            await db.flush()
+            logger.info(
+                f"Updated subscription {existing_subscription.subscription_id} "
+                f"to {plan.name} for user {user_id} via checkout {session.id}"
+            )
+        else:
+            # Create new subscription
+            subscription = await self.subscription_service.create_subscription(
+                db=db,
+                user_id=user_id,
+                plan_id=plan.plan_id,
+                stripe_subscription_id=stripe_subscription_id,
+                stripe_customer_id=stripe_customer_id,
+                status=stripe_subscription.status,
+                current_period_start=current_period_start,
+                current_period_end=current_period_end,
+            )
+            logger.info(
+                f"Created subscription {subscription.subscription_id} "
+                f"for user {user_id} via checkout {session.id}"
+            )
+
+        # Grant initial monthly quota for pro/creator tiers
+        tier_name = plan.name.replace("_monthly", "").replace("_annual", "").lower()
+        if tier_name in ["pro", "creator"]:
+            try:
+                from app.services.tier_service import TierService
+                from app.services.usage_service import UsageService
+
+                tier_service = TierService(db)
+                usage_service = UsageService(db, tier_service)
+
+                await usage_service.grant_monthly_quota(
+                    user_id=user_id,
+                    tier_name=tier_name,
+                    description=f"{tier_name.capitalize()} tier initial quota grant (checkout)"
+                )
+                logger.info(
+                    f"Granted initial monthly quota for user {user_id}, tier {tier_name}"
+                )
+            except Exception as e:
+                logger.error(f"Error granting initial quota: {e}", exc_info=True)
+                # Don't fail the webhook if quota grant fails
+
+        await db.commit()
+        logger.info(
+            f"Processed subscription checkout: session={session.id}, "
+            f"user_id={user_id}, plan={plan.name}, tier={tier_name}"
+        )

@@ -1,13 +1,14 @@
 /**
  * PodcastEditForm Component (F058 - Redesigned)
  *
- * Modern Spotify-inspired slide-over panel for podcast editing.
- * Features card-based sections, green accent colors, and smooth animations.
+ * Modern Spotify-inspired slide-over drawer for podcast editing.
+ * Features card-based sections, green accent colors, smooth animations,
+ * and proper scrolling for all viewport sizes.
  */
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -23,13 +24,14 @@ import {
   Save,
   X,
   Mic2,
-  FileText,
   Image as ImageIcon,
   Calendar,
   Grid3X3,
   Sparkles,
   CheckCircle2,
   AlertCircle,
+  Archive,
+  Trash2,
 } from 'lucide-react';
 import type { Podcast } from '@/lib/types/wizard';
 import { cn } from '@/lib/utils';
@@ -105,6 +107,7 @@ function SectionCard({
 export function PodcastEditForm({ podcast, onSave, onCancel }: PodcastEditFormProps) {
   const { data: contentAreas, isLoading: isLoadingAreas } = useContentAreas();
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'success' | 'error'>('idle');
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
 
   // Build the cover image URL using the Next.js proxy route for authentication
   // The proxy route forwards the session cookie to the backend
@@ -167,11 +170,11 @@ export function PodcastEditForm({ podcast, onSave, onCancel }: PodcastEditFormPr
         @keyframes panelSlideIn {
           from {
             opacity: 0;
-            transform: translateY(-10px);
+            transform: translateX(20px);
           }
           to {
             opacity: 1;
-            transform: translateY(0);
+            transform: translateX(0);
           }
         }
 
@@ -183,11 +186,26 @@ export function PodcastEditForm({ podcast, onSave, onCancel }: PodcastEditFormPr
             box-shadow: 0 0 0 8px rgba(29, 185, 84, 0);
           }
         }
+
+        /* Custom scrollbar for edit panel */
+        .edit-panel-scroll::-webkit-scrollbar {
+          width: 6px;
+        }
+        .edit-panel-scroll::-webkit-scrollbar-track {
+          background: transparent;
+        }
+        .edit-panel-scroll::-webkit-scrollbar-thumb {
+          background: hsl(var(--border));
+          border-radius: 3px;
+        }
+        .edit-panel-scroll::-webkit-scrollbar-thumb:hover {
+          background: hsl(var(--primary) / 0.5);
+        }
       `}</style>
 
-      {/* Edit Panel Container */}
+      {/* Edit Panel Container - Fixed height with scrollable content */}
       <div
-        className="relative overflow-hidden rounded-2xl bg-gradient-to-b from-secondary/50 to-background border border-border/50 shadow-2xl shadow-black/10"
+        className="relative flex flex-col rounded-2xl bg-gradient-to-b from-secondary/50 to-background border border-border/50 shadow-2xl shadow-black/10 max-h-[calc(100vh-12rem)]"
         style={{ animation: 'panelSlideIn 0.4s ease-out forwards' }}
       >
         {/* Header with gradient */}
@@ -223,8 +241,12 @@ export function PodcastEditForm({ podcast, onSave, onCancel }: PodcastEditFormPr
           </div>
         </div>
 
-        {/* Form Content */}
-        <form onSubmit={handleSubmit(handleFormSubmit)} className="p-6">
+        {/* Form Content - Scrollable */}
+        <form onSubmit={handleSubmit(handleFormSubmit)} className="flex flex-col flex-1 min-h-0">
+          <div
+            ref={scrollContainerRef}
+            className="flex-1 overflow-y-auto edit-panel-scroll p-6"
+          >
           <div className="space-y-5">
             {/* Basic Info Section */}
             <SectionCard
@@ -340,10 +362,56 @@ export function PodcastEditForm({ podcast, onSave, onCancel }: PodcastEditFormPr
                 </p>
               )}
             </SectionCard>
+
+            {/* Podcast Actions Section */}
+            <SectionCard
+              icon={Archive}
+              title="Podcast Actions"
+              description="Archive or manage your podcast"
+              delay={500}
+            >
+              <div className="space-y-4">
+                <div className="flex items-center justify-between p-4 rounded-xl bg-yellow-500/5 border border-yellow-500/20">
+                  <div className="flex-1">
+                    <p className="font-medium text-foreground">Archive Podcast</p>
+                    <p className="text-sm text-muted-foreground">
+                      Hide this podcast from your active list. You can restore it later.
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="ml-4 border-yellow-500/30 text-yellow-600 hover:bg-yellow-500/10 hover:text-yellow-500"
+                  >
+                    <Archive className="w-4 h-4 mr-2" />
+                    Archive
+                  </Button>
+                </div>
+                <div className="flex items-center justify-between p-4 rounded-xl bg-destructive/5 border border-destructive/20">
+                  <div className="flex-1">
+                    <p className="font-medium text-foreground">Delete Podcast</p>
+                    <p className="text-sm text-muted-foreground">
+                      Permanently delete this podcast and all its episodes. This cannot be undone.
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="ml-4 border-destructive/30 text-destructive hover:bg-destructive/10"
+                  >
+                    <Trash2 className="w-4 h-4 mr-2" />
+                    Delete
+                  </Button>
+                </div>
+              </div>
+            </SectionCard>
+          </div>
           </div>
 
-          {/* Sticky Footer Actions */}
-          <div className="sticky bottom-0 mt-6 -mx-6 -mb-6 px-6 py-4 bg-gradient-to-t from-background via-background to-transparent border-t border-border/30">
+          {/* Fixed Footer Actions - Outside scrollable area */}
+          <div className="flex-shrink-0 px-6 py-4 bg-background/95 backdrop-blur-sm border-t border-border/30">
             <div className="flex items-center justify-between gap-4">
               <Button
                 type="button"

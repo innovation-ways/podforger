@@ -5,6 +5,7 @@ Tests Stripe webhook event processing for subscriptions, payments, and billing.
 """
 
 import pytest
+import stripe
 from datetime import datetime
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -795,21 +796,25 @@ class TestHandleCheckoutSessionCompleted:
             mock_db.commit.assert_called_once()
 
     @pytest.mark.asyncio
-    async def test_checkout_completed_skips_non_package_purchases(self, service, mock_db):
-        """Test that non-package purchases (subscriptions) are skipped."""
+    async def test_checkout_completed_routes_subscription_to_handler(self, service, mock_db):
+        """Test that subscription checkouts are routed to _handle_subscription_checkout (F089)."""
         session = self._create_checkout_session(
             mode="subscription",
-            metadata={"subscription_id": "sub_123"},
+            metadata={"user_id": "42", "plan_id": "2"},
         )
+        session.subscription = "sub_123"
+        session.customer = "cus_123"
 
         event = MagicMock()
         event.data.object = session
 
-        with patch("app.services.minute_package_service.MinutePackageService") as MockPkgSvc:
+        with patch.object(
+            service, "_handle_subscription_checkout", new_callable=AsyncMock
+        ) as mock_handler:
             await service.handle_checkout_session_completed(mock_db, event)
 
-            # MinutePackageService should not be called for subscriptions
-            MockPkgSvc.assert_not_called()
+            # Should route to _handle_subscription_checkout, not minute package handler
+            mock_handler.assert_called_once_with(mock_db, session)
 
     @pytest.mark.asyncio
     async def test_checkout_completed_skips_unpaid_sessions(self, service, mock_db):
@@ -881,3 +886,255 @@ class TestHandleCheckoutSessionCompleted:
 
             # commit should not be called on error
             mock_db.commit.assert_not_called()
+
+
+class TestHandleSubscriptionCheckout:
+    """Tests for WebhookService._handle_subscription_checkout method (F089)."""
+
+    @pytest.fixture
+    def service(self):
+        """Create WebhookService with mocked dependencies."""
+        with patch("app.services.webhook_service.SubscriptionService"):
+            with patch("app.services.webhook_service.BillingService"):
+                svc = WebhookService()
+                svc.subscription_service = AsyncMock()
+                return svc
+
+    @pytest.fixture
+    def mock_db(self):
+        """Create mock database session."""
+        db = AsyncMock()
+        db.commit = AsyncMock()
+        db.flush = AsyncMock()
+        return db
+
+    def _create_subscription_checkout_session(
+        self,
+        session_id="cs_sub_123",
+        payment_status="paid",
+        subscription_id="sub_pro_123",
+        customer_id="cus_123",
+        metadata=None,
+    ):
+        """Helper to create mock subscription checkout session."""
+        session = MagicMock()
+        session.id = session_id
+        session.mode = "subscription"
+        session.payment_status = payment_status
+        session.subscription = subscription_id
+        session.customer = customer_id
+        session.metadata = metadata or {"user_id": "42", "plan_id": "2"}
+        return session
+
+    @pytest.mark.asyncio
+    async def test_subscription_checkout_creates_new_subscription(self, service, mock_db):
+        """Test successful subscription creation from checkout (F089)."""
+        session = self._create_subscription_checkout_session()
+
+        # Mock Stripe subscription retrieval
+        mock_stripe_sub = MagicMock()
+        mock_stripe_sub.status = "active"
+        mock_stripe_sub.current_period_start = 1704067200  # 2024-01-01
+        mock_stripe_sub.current_period_end = 1706745600  # 2024-02-01
+        mock_stripe_sub.items = MagicMock()
+        mock_stripe_sub.items.data = [MagicMock(price=MagicMock(id="price_pro_monthly"))]
+
+        # Mock plan lookup
+        mock_plan = MagicMock()
+        mock_plan.plan_id = 2
+        mock_plan.name = "pro_monthly"
+        service.subscription_service.get_plan_by_id = AsyncMock(return_value=mock_plan)
+        service.subscription_service.get_user_subscription = AsyncMock(return_value=None)
+        service.subscription_service.create_subscription = AsyncMock()
+
+        with patch("app.services.webhook_service.stripe.Subscription.retrieve", return_value=mock_stripe_sub):
+            with patch("app.services.tier_service.TierService"):
+                with patch("app.services.usage_service.UsageService") as MockUsage:
+                    mock_usage = AsyncMock()
+                    MockUsage.return_value = mock_usage
+
+                    await service._handle_subscription_checkout(mock_db, session)
+
+        service.subscription_service.create_subscription.assert_called_once()
+        mock_db.commit.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_subscription_checkout_updates_existing_free_subscription(self, service, mock_db):
+        """Test upgrading existing free subscription to pro (F089)."""
+        session = self._create_subscription_checkout_session()
+
+        # Mock Stripe subscription retrieval
+        mock_stripe_sub = MagicMock()
+        mock_stripe_sub.status = "active"
+        mock_stripe_sub.current_period_start = 1704067200
+        mock_stripe_sub.current_period_end = 1706745600
+        mock_stripe_sub.items = MagicMock()
+        mock_stripe_sub.items.data = [MagicMock(price=MagicMock(id="price_pro_monthly"))]
+
+        # Mock plan lookup
+        mock_plan = MagicMock()
+        mock_plan.plan_id = 2
+        mock_plan.name = "pro_monthly"
+        service.subscription_service.get_plan_by_id = AsyncMock(return_value=mock_plan)
+
+        # Mock existing free subscription
+        existing_sub = MagicMock()
+        existing_sub.subscription_id = 1
+        existing_sub.tier = "free"
+        service.subscription_service.get_user_subscription = AsyncMock(return_value=existing_sub)
+
+        with patch("app.services.webhook_service.stripe.Subscription.retrieve", return_value=mock_stripe_sub):
+            with patch("app.services.tier_service.TierService"):
+                with patch("app.services.usage_service.UsageService") as MockUsage:
+                    mock_usage = AsyncMock()
+                    MockUsage.return_value = mock_usage
+
+                    await service._handle_subscription_checkout(mock_db, session)
+
+        # Should update existing subscription, not create new one
+        service.subscription_service.create_subscription.assert_not_called()
+        assert existing_sub.tier == "pro"
+        assert existing_sub.stripe_subscription_id == "sub_pro_123"
+        mock_db.commit.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_subscription_checkout_skips_unpaid_session(self, service, mock_db):
+        """Test that unpaid subscription sessions are skipped."""
+        session = self._create_subscription_checkout_session(payment_status="unpaid")
+
+        await service._handle_subscription_checkout(mock_db, session)
+
+        service.subscription_service.get_plan_by_id.assert_not_called()
+        mock_db.commit.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_subscription_checkout_skips_missing_subscription_id(self, service, mock_db):
+        """Test that sessions without subscription ID are skipped."""
+        session = self._create_subscription_checkout_session(subscription_id=None)
+
+        await service._handle_subscription_checkout(mock_db, session)
+
+        service.subscription_service.get_plan_by_id.assert_not_called()
+        mock_db.commit.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_subscription_checkout_skips_missing_user_id(self, service, mock_db):
+        """Test that sessions without user_id in metadata are skipped."""
+        session = self._create_subscription_checkout_session(
+            metadata={"plan_id": "2"}  # No user_id
+        )
+
+        await service._handle_subscription_checkout(mock_db, session)
+
+        mock_db.commit.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_subscription_checkout_handles_stripe_error(self, service, mock_db):
+        """Test graceful handling of Stripe API errors."""
+        session = self._create_subscription_checkout_session()
+
+        with patch(
+            "app.services.webhook_service.stripe.Subscription.retrieve",
+            side_effect=stripe.error.StripeError("Stripe API error")
+        ):
+            # Should not raise, should log error and return early
+            await service._handle_subscription_checkout(mock_db, session)
+
+        mock_db.commit.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_subscription_checkout_grants_monthly_quota_for_pro(self, service, mock_db):
+        """Test that monthly quota is granted for pro tier subscriptions."""
+        session = self._create_subscription_checkout_session()
+
+        mock_stripe_sub = MagicMock()
+        mock_stripe_sub.status = "active"
+        mock_stripe_sub.current_period_start = 1704067200
+        mock_stripe_sub.current_period_end = 1706745600
+        mock_stripe_sub.items = MagicMock()
+        mock_stripe_sub.items.data = [MagicMock(price=MagicMock(id="price_pro_monthly"))]
+
+        mock_plan = MagicMock()
+        mock_plan.plan_id = 2
+        mock_plan.name = "pro_monthly"
+        service.subscription_service.get_plan_by_id = AsyncMock(return_value=mock_plan)
+        service.subscription_service.get_user_subscription = AsyncMock(return_value=None)
+        service.subscription_service.create_subscription = AsyncMock()
+
+        with patch("app.services.webhook_service.stripe.Subscription.retrieve", return_value=mock_stripe_sub):
+            with patch("app.services.tier_service.TierService") as MockTier:
+                with patch("app.services.usage_service.UsageService") as MockUsage:
+                    mock_usage = AsyncMock()
+                    MockUsage.return_value = mock_usage
+
+                    await service._handle_subscription_checkout(mock_db, session)
+
+                    # Verify UsageService was instantiated and grant_monthly_quota called
+                    MockUsage.assert_called_once()
+                    mock_usage.grant_monthly_quota.assert_called_once_with(
+                        user_id=42,
+                        tier_name="pro",
+                        description="Pro tier initial quota grant (checkout)"
+                    )
+
+    @pytest.mark.asyncio
+    async def test_subscription_checkout_finds_plan_by_stripe_price_id(self, service, mock_db):
+        """Test plan lookup by Stripe price ID when plan_id not in metadata."""
+        session = self._create_subscription_checkout_session(
+            metadata={"user_id": "42"}  # No plan_id in metadata
+        )
+
+        mock_stripe_sub = MagicMock()
+        mock_stripe_sub.status = "active"
+        mock_stripe_sub.current_period_start = 1704067200
+        mock_stripe_sub.current_period_end = 1706745600
+        mock_stripe_sub.items = MagicMock()
+        mock_stripe_sub.items.data = [MagicMock(price=MagicMock(id="price_pro_monthly"))]
+
+        mock_plan = MagicMock()
+        mock_plan.plan_id = 2
+        mock_plan.name = "pro_monthly"
+
+        # Plan not found by ID
+        service.subscription_service.get_plan_by_id = AsyncMock(return_value=None)
+        # But found by Stripe price ID
+        service.subscription_service.get_plan_by_stripe_price_id = AsyncMock(return_value=mock_plan)
+        service.subscription_service.get_user_subscription = AsyncMock(return_value=None)
+        service.subscription_service.create_subscription = AsyncMock()
+
+        with patch("app.services.webhook_service.stripe.Subscription.retrieve", return_value=mock_stripe_sub):
+            with patch("app.services.tier_service.TierService"):
+                with patch("app.services.usage_service.UsageService") as MockUsage:
+                    mock_usage = AsyncMock()
+                    MockUsage.return_value = mock_usage
+
+                    await service._handle_subscription_checkout(mock_db, session)
+
+        service.subscription_service.get_plan_by_stripe_price_id.assert_called_once_with(
+            mock_db, "price_pro_monthly"
+        )
+        service.subscription_service.create_subscription.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_subscription_checkout_skips_if_plan_not_found(self, service, mock_db):
+        """Test that checkout is skipped if plan cannot be determined."""
+        session = self._create_subscription_checkout_session(
+            metadata={"user_id": "42"}  # No plan_id
+        )
+
+        mock_stripe_sub = MagicMock()
+        mock_stripe_sub.status = "active"
+        mock_stripe_sub.current_period_start = 1704067200
+        mock_stripe_sub.current_period_end = 1706745600
+        mock_stripe_sub.items = MagicMock()
+        mock_stripe_sub.items.data = []  # No price items
+
+        # Plan not found by any method
+        service.subscription_service.get_plan_by_id = AsyncMock(return_value=None)
+        service.subscription_service.get_plan_by_stripe_price_id = AsyncMock(return_value=None)
+
+        with patch("app.services.webhook_service.stripe.Subscription.retrieve", return_value=mock_stripe_sub):
+            await service._handle_subscription_checkout(mock_db, session)
+
+        service.subscription_service.create_subscription.assert_not_called()
+        mock_db.commit.assert_not_called()

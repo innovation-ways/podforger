@@ -180,13 +180,16 @@ class SubscriptionService:
         if not plan:
             raise ValueError(f"Plan not found: {plan_id}")
 
+        # Extract tier from plan name (e.g., "pro_monthly" -> "pro")
+        tier = plan.name.replace("_monthly", "").replace("_annual", "").lower()
+
         subscription = Subscription(
             user_id=user_id,
             plan_id=plan_id,
             stripe_subscription_id=stripe_subscription_id,
             stripe_customer_id=stripe_customer_id,
             status=status,
-            tier=plan.name,
+            tier=tier,
             current_period_start=current_period_start,
             current_period_end=current_period_end,
         )

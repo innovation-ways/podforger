@@ -317,7 +317,7 @@ export function Sidebar({ className }: SidebarProps) {
           >
             <MessageSquare className="w-5 h-5 shrink-0" />
             {!collapsed && (
-              <span className="text-sm font-medium">Send Feedback</span>
+              <span className="text-sm font-medium">Get in touch</span>
             )}
           </FeedbackButton>
         </div>

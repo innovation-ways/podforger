@@ -48,6 +48,7 @@ export const CASTER_ENDPOINTS = {
 
 export const EPISODE_ENDPOINTS = {
   LIST: (podcastId: number) => `/episodes/podcasts/${podcastId}/episodes`,
+  LIST_ALL: '/episodes', // Get all episodes for user with filtering and pagination
   DETAIL: (episodeId: number) => `/episodes/${episodeId}`,
   GENERATE: '/episodes/generate',
   STATUS: (episodeId: number) => `/episodes/${episodeId}/status`,

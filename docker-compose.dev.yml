@@ -148,6 +148,13 @@ services:
       # JWT
       SECRET_KEY: ${SECRET_KEY:-dev-secret-key-change-in-production}
 
+      # Stripe Payment Integration
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_PUBLISHABLE_KEY: ${STRIPE_PUBLISHABLE_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      STRIPE_PRO_PRICE_ID: ${STRIPE_PRO_PRICE_ID:-}
+      STRIPE_INTEGRATION_ENABLED: ${STRIPE_INTEGRATION_ENABLED:-true}
+
       # TTS Job Timeout - Topic segments can take 8-10 minutes
       TTS_JOB_TIMEOUT: "900"
 

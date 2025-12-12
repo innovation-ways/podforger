@@ -383,3 +383,324 @@ class TestWebhookEventListing:
 
         assert all(e.processed is False for e in unprocessed)
         assert len(unprocessed) == 5  # Half were unprocessed
+
+
+class TestSubscriptionCheckoutWebhook:
+    """Integration tests for subscription checkout webhook handling (F089)."""
+
+    @pytest_asyncio.fixture
+    async def test_user(self, session: AsyncSession):
+        """Create a test user."""
+        from app.models.user import User
+
+        user = User(
+            email="checkout_test@example.com",
+            hashed_password="hashed_test_pass",
+            first_name="Test",
+            last_name="User",
+            is_active=True,
+            is_verified=True,
+        )
+        session.add(user)
+        await session.commit()
+        await session.refresh(user)
+        return user
+
+    @pytest_asyncio.fixture
+    async def pro_plan(self, session: AsyncSession):
+        """Get or create pro subscription plan."""
+        from app.models.billing import SubscriptionPlan
+        from sqlalchemy import select
+
+        result = await session.execute(
+            select(SubscriptionPlan).where(SubscriptionPlan.name == "pro_monthly")
+        )
+        plan = result.scalar_one_or_none()
+
+        if not plan:
+            plan = SubscriptionPlan(
+                name="pro_monthly",
+                display_name="Pro Monthly",
+                price_cents=999,
+                currency="USD",
+                billing_interval="month",
+                monthly_minutes=300,
+                stripe_price_id="price_pro_monthly",
+                is_active=True,
+            )
+            session.add(plan)
+            await session.commit()
+            await session.refresh(plan)
+
+        return plan
+
+    def _create_mock_checkout_session(
+        self,
+        user_id: int,
+        plan_id: int,
+        subscription_id: str = "sub_checkout_123",
+        payment_status: str = "paid",
+        customer_id: str = "cus_checkout_123",
+    ) -> MagicMock:
+        """Create a mock Stripe checkout session for subscription."""
+        session = MagicMock()
+        session.id = "cs_test_checkout_123"
+        session.mode = "subscription"
+        session.payment_status = payment_status
+        session.subscription = subscription_id
+        session.customer = customer_id
+        session.metadata = {
+            "user_id": str(user_id),
+            "plan_id": str(plan_id),
+        }
+        return session
+
+    def _create_mock_stripe_subscription(
+        self,
+        subscription_id: str = "sub_checkout_123",
+        status: str = "active",
+        price_id: str = "price_pro_monthly",
+    ) -> MagicMock:
+        """Create a mock Stripe subscription object."""
+        mock_sub = MagicMock()
+        mock_sub.id = subscription_id
+        mock_sub.status = status
+        mock_sub.current_period_start = 1704067200  # 2024-01-01
+        mock_sub.current_period_end = 1706745600    # 2024-02-01
+        mock_sub.items = MagicMock()
+        mock_sub.items.data = [MagicMock(price=MagicMock(id=price_id))]
+        return mock_sub
+
+    async def test_subscription_checkout_creates_subscription(
+        self, session: AsyncSession, test_user, pro_plan
+    ):
+        """Test that subscription checkout webhook creates subscription in database."""
+        from app.models.billing import Subscription
+        from app.services.webhook_service import WebhookService
+
+        webhook_service = WebhookService()
+
+        # Create mock checkout session and Stripe subscription
+        mock_session = self._create_mock_checkout_session(
+            user_id=test_user.user_id,
+            plan_id=pro_plan.plan_id,
+        )
+        mock_stripe_sub = self._create_mock_stripe_subscription()
+
+        # Verify user has no subscription initially
+        result = await session.execute(
+            select(Subscription).where(
+                Subscription.user_id == test_user.user_id
+            )
+        )
+        existing_sub = result.scalar_one_or_none()
+        assert existing_sub is None
+
+        # Process the checkout webhook
+        with patch(
+            "app.services.webhook_service.stripe.Subscription.retrieve",
+            return_value=mock_stripe_sub
+        ):
+            with patch("app.services.tier_service.TierService"):
+                with patch("app.services.usage_service.UsageService") as MockUsage:
+                    mock_usage = AsyncMock()
+                    MockUsage.return_value = mock_usage
+
+                    await webhook_service._handle_subscription_checkout(
+                        session, mock_session
+                    )
+                    await session.commit()
+
+        # Verify subscription was created
+        result = await session.execute(
+            select(Subscription).where(
+                Subscription.user_id == test_user.user_id
+            )
+        )
+        new_sub = result.scalar_one_or_none()
+
+        assert new_sub is not None
+        assert new_sub.tier == "pro"
+        assert new_sub.stripe_subscription_id == "sub_checkout_123"
+        assert new_sub.stripe_customer_id == "cus_checkout_123"
+        assert new_sub.status == "active"
+
+    async def test_subscription_checkout_upgrades_free_subscription(
+        self, session: AsyncSession, test_user, pro_plan
+    ):
+        """Test that subscription checkout upgrades existing free subscription."""
+        from app.models.billing import Subscription, SubscriptionPlan
+        from app.services.webhook_service import WebhookService
+        from datetime import datetime, timezone
+
+        webhook_service = WebhookService()
+
+        # Get or create a free plan
+        result = await session.execute(
+            select(SubscriptionPlan).where(SubscriptionPlan.name == "free")
+        )
+        free_plan = result.scalar_one_or_none()
+        if not free_plan:
+            free_plan = SubscriptionPlan(
+                name="free",
+                display_name="Free",
+                price_cents=0,
+                currency="USD",
+                billing_interval="month",
+                monthly_minutes=60,
+                is_active=True,
+            )
+            session.add(free_plan)
+            await session.commit()
+            await session.refresh(free_plan)
+
+        # Create existing free subscription
+        free_sub = Subscription(
+            user_id=test_user.user_id,
+            plan_id=free_plan.plan_id,
+            tier="free",
+            status="active",
+            stripe_customer_id="cus_existing_123",
+            current_period_start=datetime.now(timezone.utc),
+            current_period_end=datetime.now(timezone.utc),
+        )
+        session.add(free_sub)
+        await session.commit()
+        await session.refresh(free_sub)
+
+        # Create mock checkout session and Stripe subscription
+        mock_session = self._create_mock_checkout_session(
+            user_id=test_user.user_id,
+            plan_id=pro_plan.plan_id,
+        )
+        mock_stripe_sub = self._create_mock_stripe_subscription()
+
+        # Process the checkout webhook
+        with patch(
+            "app.services.webhook_service.stripe.Subscription.retrieve",
+            return_value=mock_stripe_sub
+        ):
+            with patch("app.services.tier_service.TierService"):
+                with patch("app.services.usage_service.UsageService") as MockUsage:
+                    mock_usage = AsyncMock()
+                    MockUsage.return_value = mock_usage
+
+                    await webhook_service._handle_subscription_checkout(
+                        session, mock_session
+                    )
+                    await session.commit()
+
+        # Verify subscription was upgraded (not new record created)
+        await session.refresh(free_sub)
+        assert free_sub.tier == "pro"
+        assert free_sub.stripe_subscription_id == "sub_checkout_123"
+        assert free_sub.status == "active"
+
+        # Verify no duplicate subscriptions
+        result = await session.execute(
+            select(Subscription).where(
+                Subscription.user_id == test_user.user_id
+            )
+        )
+        all_subs = list(result.scalars().all())
+        assert len(all_subs) == 1
+
+    async def test_subscription_checkout_calls_grant_monthly_quota(
+        self, session: AsyncSession, test_user, pro_plan
+    ):
+        """Test that subscription checkout grants monthly quota for pro tier."""
+        from app.services.webhook_service import WebhookService
+
+        webhook_service = WebhookService()
+
+        # Create mock checkout session and Stripe subscription
+        mock_session = self._create_mock_checkout_session(
+            user_id=test_user.user_id,
+            plan_id=pro_plan.plan_id,
+        )
+        mock_stripe_sub = self._create_mock_stripe_subscription()
+
+        # Process the checkout webhook
+        with patch(
+            "app.services.webhook_service.stripe.Subscription.retrieve",
+            return_value=mock_stripe_sub
+        ):
+            with patch("app.services.tier_service.TierService"):
+                with patch("app.services.usage_service.UsageService") as MockUsage:
+                    mock_usage = AsyncMock()
+                    MockUsage.return_value = mock_usage
+
+                    await webhook_service._handle_subscription_checkout(
+                        session, mock_session
+                    )
+                    await session.commit()
+
+                    # Verify grant_monthly_quota was called with correct args
+                    MockUsage.assert_called_once()
+                    mock_usage.grant_monthly_quota.assert_called_once()
+                    call_kwargs = mock_usage.grant_monthly_quota.call_args.kwargs
+                    assert call_kwargs["user_id"] == test_user.user_id
+                    assert call_kwargs["tier_name"] == "pro"
+
+    async def test_subscription_checkout_skips_unpaid_session(
+        self, session: AsyncSession, test_user, pro_plan
+    ):
+        """Test that unpaid checkout sessions are not processed."""
+        from app.models.billing import Subscription
+        from app.services.webhook_service import WebhookService
+
+        webhook_service = WebhookService()
+
+        # Create mock unpaid checkout session
+        mock_session = self._create_mock_checkout_session(
+            user_id=test_user.user_id,
+            plan_id=pro_plan.plan_id,
+            payment_status="unpaid",
+        )
+
+        # Process the checkout webhook
+        await webhook_service._handle_subscription_checkout(session, mock_session)
+        await session.commit()
+
+        # Verify no subscription was created
+        result = await session.execute(
+            select(Subscription).where(
+                Subscription.user_id == test_user.user_id
+            )
+        )
+        sub = result.scalar_one_or_none()
+        assert sub is None
+
+    async def test_subscription_checkout_logs_webhook_event(
+        self, session: AsyncSession, test_user, pro_plan
+    ):
+        """Test that checkout.session.completed event can be logged."""
+        from app.models.billing import StripeWebhookEvent
+
+        # Create webhook event record
+        event = StripeWebhookEvent(
+            stripe_event_id="evt_checkout_completed_123",
+            event_type="checkout.session.completed",
+            api_version="2023-10-16",
+            payload={
+                "object": {
+                    "id": "cs_test_123",
+                    "mode": "subscription",
+                    "payment_status": "paid",
+                    "subscription": "sub_123",
+                    "customer": "cus_123",
+                    "metadata": {
+                        "user_id": str(test_user.user_id),
+                        "plan_id": str(pro_plan.plan_id),
+                    }
+                }
+            },
+            processed=False,
+        )
+        session.add(event)
+        await session.commit()
+        await session.refresh(event)
+
+        assert event.webhook_event_id is not None
+        assert event.event_type == "checkout.session.completed"
+        assert event.processed is False

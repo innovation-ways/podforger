@@ -4,6 +4,7 @@ import { useState, useMemo } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { formatDistanceToNow } from 'date-fns';
+import { getCoverImageUrl } from '@/lib/utils/cover-image';
 import {
   Calendar,
   Clock,
@@ -278,9 +279,9 @@ export default function SchedulesDashboardPage() {
               <Card key={podcastId}>
                 <CardHeader className="pb-4">
                   <div className="flex items-center gap-4">
-                    {firstSchedule.podcastCoverUrl ? (
+                    {getCoverImageUrl(firstSchedule.podcastCoverUrl) ? (
                       <Image
-                        src={firstSchedule.podcastCoverUrl}
+                        src={getCoverImageUrl(firstSchedule.podcastCoverUrl)!}
                         alt={firstSchedule.podcastTitle}
                         width={48}
                         height={48}
@@ -398,20 +399,27 @@ function ScheduleCard({
   };
 
   if (compact) {
+    // Determine background styling based on schedule status
+    const isInactive = !schedule.isActive;
+    const bgClass = isInactive
+      ? 'bg-gray-100/60 dark:bg-gray-900/40 border border-gray-200/50 dark:border-gray-700/50'
+      : 'bg-gray-50 dark:bg-gray-800/50';
+
     return (
-      <div className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800/50 rounded-lg">
+      <div className={`flex items-center justify-between p-3 rounded-lg ${bgClass}`}>
         <div className="flex items-center gap-3">
           <ScheduleStatusBadge schedule={schedule} />
           <div>
-            <p className="font-medium text-sm">
+            <p className={`font-medium text-sm ${isInactive ? 'text-gray-500 dark:text-gray-400' : ''}`}>
               {schedule.description || cronToHuman(schedule.cronExpression)}
             </p>
-            <p className="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-1">
-              <Clock className="w-3 h-3" />
-              {schedule.nextRun
-                ? `Next: ${formatDistanceToNow(new Date(schedule.nextRun), { addSuffix: true })}`
-                : 'No upcoming run'}
-            </p>
+            {/* Only show "Next" date for active schedules */}
+            {schedule.isActive && schedule.nextRun && (
+              <p className="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-1">
+                <Clock className="w-3 h-3" />
+                Next: {formatDistanceToNow(new Date(schedule.nextRun), { addSuffix: true })}
+              </p>
+            )}
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -462,9 +470,9 @@ function ScheduleCard({
         <div className="flex items-start gap-4">
           {showPodcast && (
             <>
-              {schedule.podcastCoverUrl ? (
+              {getCoverImageUrl(schedule.podcastCoverUrl) ? (
                 <Image
-                  src={schedule.podcastCoverUrl}
+                  src={getCoverImageUrl(schedule.podcastCoverUrl)!}
                   alt={schedule.podcastTitle}
                   width={48}
                   height={48}
@@ -502,12 +510,13 @@ function ScheduleCard({
             </p>
 
             <div className="flex flex-wrap gap-4 mt-2 text-sm text-gray-500 dark:text-gray-400">
-              <span className="flex items-center gap-1">
-                <Clock className="w-3 h-3" />
-                {schedule.nextRun
-                  ? `Next: ${formatDistanceToNow(new Date(schedule.nextRun), { addSuffix: true })}`
-                  : 'No upcoming run'}
-              </span>
+              {/* Only show "Next" date for active schedules */}
+              {schedule.isActive && schedule.nextRun && (
+                <span className="flex items-center gap-1">
+                  <Clock className="w-3 h-3" />
+                  Next: {formatDistanceToNow(new Date(schedule.nextRun), { addSuffix: true })}
+                </span>
+              )}
               {schedule.lastRun && (
                 <span>
                   Last: {formatDistanceToNow(new Date(schedule.lastRun), { addSuffix: true })}
