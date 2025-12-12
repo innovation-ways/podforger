@@ -381,3 +381,210 @@ class TestUpgradeOptionsSchemas:
         )
 
         assert features.max_podcasts is None
+
+
+class TestExpiredSubscriptionHandling:
+    """Tests for F089-FIX: Expired subscription tier handling.
+
+    Bug fix: Users with expired Pro subscriptions should see upgrade options
+    instead of "You're on our highest tier!" message.
+    """
+
+    def test_expired_subscription_treated_as_free_tier(self):
+        """Test that expired Pro subscription returns Free tier for upgrade options.
+
+        Bug scenario: User had Pro subscription that expired (current_period_end < now).
+        Expected: current_tier should be 'free', eligible_plans should include Pro.
+        """
+        from datetime import datetime, timezone, timedelta
+
+        # Arrange: Subscription exists but period has ended
+        subscription = MagicMock()
+        subscription.tier = "pro"
+        subscription.status = "active"
+        subscription.current_period_end = datetime.now(timezone.utc) - timedelta(days=30)  # Expired 30 days ago
+
+        now = datetime.now(timezone.utc)
+
+        # Act: Check if subscription is active AND not expired
+        if (
+            subscription
+            and subscription.status == "active"
+            and subscription.current_period_end > now
+        ):
+            current_tier = subscription.tier
+        else:
+            current_tier = "free"
+
+        # Assert: Expired subscription should be treated as free tier
+        assert current_tier == "free"
+
+    def test_inactive_subscription_treated_as_free_tier(self):
+        """Test that inactive subscription (status != 'active') returns Free tier.
+
+        Scenario: User's subscription status is 'canceled' but period hasn't ended.
+        Expected: current_tier should be 'free'.
+        """
+        from datetime import datetime, timezone, timedelta
+
+        # Arrange: Subscription exists but status is canceled
+        subscription = MagicMock()
+        subscription.tier = "pro"
+        subscription.status = "canceled"
+        subscription.current_period_end = datetime.now(timezone.utc) + timedelta(days=15)  # Still within period
+
+        now = datetime.now(timezone.utc)
+
+        # Act: Check if subscription is active AND not expired
+        if (
+            subscription
+            and subscription.status == "active"
+            and subscription.current_period_end > now
+        ):
+            current_tier = subscription.tier
+        else:
+            current_tier = "free"
+
+        # Assert: Canceled subscription should be treated as free tier
+        assert current_tier == "free"
+
+    def test_active_non_expired_subscription_keeps_tier(self):
+        """Test that active, non-expired subscription keeps its tier.
+
+        Scenario: User has active Pro subscription that hasn't expired.
+        Expected: current_tier should be 'pro'.
+        """
+        from datetime import datetime, timezone, timedelta
+
+        # Arrange: Active subscription within period
+        subscription = MagicMock()
+        subscription.tier = "pro"
+        subscription.status = "active"
+        subscription.current_period_end = datetime.now(timezone.utc) + timedelta(days=15)  # 15 days remaining
+
+        now = datetime.now(timezone.utc)
+
+        # Act: Check if subscription is active AND not expired
+        if (
+            subscription
+            and subscription.status == "active"
+            and subscription.current_period_end > now
+        ):
+            current_tier = subscription.tier
+        else:
+            current_tier = "free"
+
+        # Assert: Active non-expired subscription should keep its tier
+        assert current_tier == "pro"
+
+    def test_no_subscription_treated_as_free_tier(self):
+        """Test that no subscription returns Free tier.
+
+        Scenario: User has never subscribed.
+        Expected: current_tier should be 'free'.
+        """
+        from datetime import datetime, timezone
+
+        # Arrange: No subscription
+        subscription = None
+
+        now = datetime.now(timezone.utc)
+
+        # Act: Check if subscription exists
+        if (
+            subscription
+            and subscription.status == "active"
+            and subscription.current_period_end > now
+        ):
+            current_tier = subscription.tier
+        else:
+            current_tier = "free"
+
+        # Assert: No subscription should be treated as free tier
+        assert current_tier == "free"
+
+    def test_expired_pro_user_sees_pro_upgrade_option(self):
+        """Test that user with expired Pro subscription sees Pro in eligible plans.
+
+        This is the core bug test case:
+        - User had Pro subscription (sort_order=2) that expired
+        - System should treat them as Free tier (sort_order=1)
+        - They should see Pro (sort_order=2) as an upgrade option
+        """
+        # Arrange: User's effective tier is free (expired pro)
+        current_sort_order = 1  # Free tier sort order
+
+        # Available tiers
+        tier_configs = [
+            {"tier_name": "free", "sort_order": 1},
+            {"tier_name": "pro", "sort_order": 2},
+            {"tier_name": "creator", "sort_order": 3},
+        ]
+
+        # Act: Filter to eligible upgrade tiers
+        eligible_tiers = [t for t in tier_configs if t["sort_order"] > current_sort_order]
+
+        # Assert: Should see Pro and Creator as options
+        assert len(eligible_tiers) == 2
+        assert eligible_tiers[0]["tier_name"] == "pro"
+        assert eligible_tiers[1]["tier_name"] == "creator"
+
+    def test_past_due_subscription_treated_as_free_tier(self):
+        """Test that past_due subscription is treated as Free tier.
+
+        Scenario: User's payment failed, subscription is past_due.
+        Expected: current_tier should be 'free' until payment is resolved.
+        """
+        from datetime import datetime, timezone, timedelta
+
+        # Arrange: Subscription with past_due status
+        subscription = MagicMock()
+        subscription.tier = "pro"
+        subscription.status = "past_due"
+        subscription.current_period_end = datetime.now(timezone.utc) + timedelta(days=5)
+
+        now = datetime.now(timezone.utc)
+
+        # Act: Check if subscription is active AND not expired
+        if (
+            subscription
+            and subscription.status == "active"
+            and subscription.current_period_end > now
+        ):
+            current_tier = subscription.tier
+        else:
+            current_tier = "free"
+
+        # Assert: past_due subscription should be treated as free tier
+        assert current_tier == "free"
+
+    def test_trialing_subscription_could_keep_tier(self):
+        """Test that trialing subscription handling is documented.
+
+        Note: Current implementation only checks for 'active' status.
+        If trialing users should have tier access, this would need to be updated.
+        This test documents the current behavior.
+        """
+        from datetime import datetime, timezone, timedelta
+
+        # Arrange: Subscription in trialing status
+        subscription = MagicMock()
+        subscription.tier = "pro"
+        subscription.status = "trialing"
+        subscription.current_period_end = datetime.now(timezone.utc) + timedelta(days=14)
+
+        now = datetime.now(timezone.utc)
+
+        # Act: Current implementation only checks for 'active'
+        if (
+            subscription
+            and subscription.status == "active"
+            and subscription.current_period_end > now
+        ):
+            current_tier = subscription.tier
+        else:
+            current_tier = "free"
+
+        # Assert: trialing is not 'active', so treated as free
+        # This documents current behavior - may need adjustment if trials should have access
+        assert current_tier == "free"

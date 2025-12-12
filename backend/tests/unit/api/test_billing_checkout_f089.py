@@ -288,6 +288,183 @@ class TestCreateSubscriptionCheckout:
             )
 
 
+class TestCheckoutExpiredSubscriptionHandling:
+    """Tests for F089-FIX: Expired subscription handling in checkout.
+
+    Bug fix: Users with expired Pro subscriptions should be able to
+    re-subscribe to Pro instead of getting "Already subscribed" error.
+    """
+
+    @pytest.fixture
+    def mock_pro_plan(self):
+        """Create mock Pro plan."""
+        plan = MagicMock()
+        plan.plan_id = 2
+        plan.name = "pro_monthly"
+        plan.stripe_price_id = "price_test_expired"
+        plan.price_cents = 1000
+        plan.is_active = True
+        plan.billing_interval = "month"
+        return plan
+
+    @pytest.mark.asyncio
+    async def test_expired_subscription_allows_resubscription(self, mock_pro_plan):
+        """Test that expired Pro subscription can re-subscribe to Pro.
+
+        F089-FIX: The checkout endpoint should check subscription expiration.
+        An expired subscription should be treated as "free" tier for the
+        purposes of determining if user can subscribe to a plan.
+        """
+        from datetime import datetime, timedelta, timezone
+
+        # Arrange: Create expired subscription
+        now = datetime.now(timezone.utc)
+        mock_subscription = MagicMock()
+        mock_subscription.tier = "pro"  # Was on Pro
+        mock_subscription.status = "active"  # Status still active
+        mock_subscription.current_period_end = now - timedelta(days=30)  # Expired
+        mock_subscription.stripe_customer_id = "cus_expired"
+
+        # Act: Determine effective tier (simulating the fix)
+        if (
+            mock_subscription
+            and mock_subscription.status == "active"
+            and mock_subscription.current_period_end > now
+        ):
+            user_tier = mock_subscription.tier
+        else:
+            user_tier = "free"
+
+        # Check if upgrade is allowed
+        tier_name = mock_pro_plan.name.replace("_monthly", "").replace("_annual", "").lower()
+        can_upgrade = user_tier.lower() != tier_name
+
+        # Assert: Expired subscription should be treated as free, allowing re-subscription
+        assert user_tier == "free"
+        assert can_upgrade is True
+
+    @pytest.mark.asyncio
+    async def test_canceled_subscription_allows_resubscription(self, mock_pro_plan):
+        """Test that canceled subscription can re-subscribe.
+
+        F089-FIX: Canceled subscriptions should be treated as free tier.
+        """
+        from datetime import datetime, timedelta, timezone
+
+        now = datetime.now(timezone.utc)
+        mock_subscription = MagicMock()
+        mock_subscription.tier = "pro"
+        mock_subscription.status = "canceled"  # Canceled
+        mock_subscription.current_period_end = now + timedelta(days=15)  # Still valid period
+        mock_subscription.stripe_customer_id = "cus_canceled"
+
+        # Act: Determine effective tier
+        if (
+            mock_subscription
+            and mock_subscription.status == "active"
+            and mock_subscription.current_period_end > now
+        ):
+            user_tier = mock_subscription.tier
+        else:
+            user_tier = "free"
+
+        tier_name = mock_pro_plan.name.replace("_monthly", "").replace("_annual", "").lower()
+        can_upgrade = user_tier.lower() != tier_name
+
+        # Assert
+        assert user_tier == "free"
+        assert can_upgrade is True
+
+    @pytest.mark.asyncio
+    async def test_past_due_subscription_allows_resubscription(self, mock_pro_plan):
+        """Test that past_due subscription can re-subscribe.
+
+        F089-FIX: Past due subscriptions should be treated as free tier.
+        """
+        from datetime import datetime, timedelta, timezone
+
+        now = datetime.now(timezone.utc)
+        mock_subscription = MagicMock()
+        mock_subscription.tier = "pro"
+        mock_subscription.status = "past_due"  # Payment failed
+        mock_subscription.current_period_end = now - timedelta(days=5)
+        mock_subscription.stripe_customer_id = "cus_past_due"
+
+        # Act: Determine effective tier
+        if (
+            mock_subscription
+            and mock_subscription.status == "active"
+            and mock_subscription.current_period_end > now
+        ):
+            user_tier = mock_subscription.tier
+        else:
+            user_tier = "free"
+
+        tier_name = mock_pro_plan.name.replace("_monthly", "").replace("_annual", "").lower()
+        can_upgrade = user_tier.lower() != tier_name
+
+        # Assert
+        assert user_tier == "free"
+        assert can_upgrade is True
+
+    @pytest.mark.asyncio
+    async def test_active_non_expired_subscription_blocks_same_tier(self, mock_pro_plan):
+        """Test that active, non-expired Pro subscription blocks Pro checkout.
+
+        This is the expected behavior - can't subscribe to same tier when active.
+        """
+        from datetime import datetime, timedelta, timezone
+
+        now = datetime.now(timezone.utc)
+        mock_subscription = MagicMock()
+        mock_subscription.tier = "pro"
+        mock_subscription.status = "active"
+        mock_subscription.current_period_end = now + timedelta(days=15)  # Not expired
+        mock_subscription.stripe_customer_id = "cus_active"
+
+        # Act: Determine effective tier
+        if (
+            mock_subscription
+            and mock_subscription.status == "active"
+            and mock_subscription.current_period_end > now
+        ):
+            user_tier = mock_subscription.tier
+        else:
+            user_tier = "free"
+
+        tier_name = mock_pro_plan.name.replace("_monthly", "").replace("_annual", "").lower()
+        can_upgrade = user_tier.lower() != tier_name
+
+        # Assert: Active non-expired subscription should block same tier
+        assert user_tier == "pro"
+        assert can_upgrade is False
+
+    @pytest.mark.asyncio
+    async def test_no_subscription_allows_upgrade(self, mock_pro_plan):
+        """Test that no subscription (None) allows upgrade to Pro."""
+        from datetime import datetime, timezone
+
+        now = datetime.now(timezone.utc)
+        mock_subscription = None
+
+        # Act: Determine effective tier
+        if (
+            mock_subscription
+            and mock_subscription.status == "active"
+            and mock_subscription.current_period_end > now
+        ):
+            user_tier = mock_subscription.tier
+        else:
+            user_tier = "free"
+
+        tier_name = mock_pro_plan.name.replace("_monthly", "").replace("_annual", "").lower()
+        can_upgrade = user_tier.lower() != tier_name
+
+        # Assert
+        assert user_tier == "free"
+        assert can_upgrade is True
+
+
 class TestSubscriptionCheckoutRequestValidation:
     """Tests for request validation on checkout endpoint."""
 

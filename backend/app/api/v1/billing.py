@@ -10,7 +10,7 @@ Provides REST API for:
 """
 
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 
 import stripe
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -251,7 +251,18 @@ async def create_subscription_checkout(
 
     # Get user's current subscription
     subscription = await subscription_service.get_user_subscription(db, current_user.user_id)
-    user_tier = subscription.tier if subscription else "free"
+
+    # F089-FIX: Check subscription is active AND not expired before using its tier
+    # An expired subscription should not block re-subscription to the same tier
+    now = datetime.now(timezone.utc)
+    if (
+        subscription
+        and subscription.status == "active"
+        and subscription.current_period_end > now
+    ):
+        user_tier = subscription.tier
+    else:
+        user_tier = "free"
 
     # Check if already on this tier (normalize names by removing _monthly/_annual suffixes)
     tier_name = plan.name.replace("_monthly", "").replace("_annual", "").lower()
