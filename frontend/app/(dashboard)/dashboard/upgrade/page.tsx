@@ -68,8 +68,8 @@ export default function UpgradePage() {
     );
   }
 
-  const eligiblePlans = upgradeOptions?.eligible_plans ?? [];
-  const currentTier = upgradeOptions?.current_tier ?? 'free';
+  const eligiblePlans = upgradeOptions?.eligiblePlans ?? [];
+  const currentTier = upgradeOptions?.currentTier ?? 'free';
   const currentTierDisplayName = tierData?.tierDisplayName ?? 'Free Tier';
 
   return (

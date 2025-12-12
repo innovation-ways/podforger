@@ -35,7 +35,15 @@ export type EpisodeStatusResponse = components['schemas']['EpisodeStatusResponse
 export type EpisodeRetryResponse = components['schemas']['EpisodeRetryResponse'];
 export type EpisodeStatisticsResponse = components['schemas']['EpisodeStatisticsResponse'];
 
-export type RecentEpisodeItem = components['schemas']['RecentEpisodeItem'];
+// Extend RecentEpisodeItem to include isPublic field from backend
+// Backend returns this field but OpenAPI spec needs updating
+export type RecentEpisodeItem = components['schemas']['RecentEpisodeItem'] & {
+  /** Whether the episode is publicly visible in the library */
+  isPublic?: boolean;
+  /** Timestamp when the episode was made public */
+  publishedAt?: string | null;
+};
+
 export type RecentEpisodesResponse = components['schemas']['RecentEpisodesResponse'];
 export type EpisodeFilteredListResponse = components['schemas']['EpisodeFilteredListResponse'];
 

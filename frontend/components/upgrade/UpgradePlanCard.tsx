@@ -18,20 +18,11 @@ import {
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { formatPrice } from '@/lib/utils/pricing';
-import type { PricingTier } from '@/src/types/api/pricing.generated';
-
-/**
- * Extended pricing tier with plan IDs for checkout
- * F089: Extends base PricingTier with plan_id for checkout session creation
- */
-interface ExtendedPricingTier extends Omit<PricingTier, 'pricing' | 'annualPricing'> {
-  pricing: (PricingTier['pricing'] & { planId?: number }) | null;
-  annualPricing: (PricingTier['annualPricing'] & { planId?: number }) | null;
-}
+import type { EligiblePlan } from '@/src/types/api/upgrade.generated';
 
 interface UpgradePlanCardProps {
   /** Tier configuration with pricing and features */
-  tier: ExtendedPricingTier;
+  tier: EligiblePlan;
   /** Currently selected billing interval */
   billingInterval: 'month' | 'year';
   /** Callback when upgrade button is clicked */
@@ -60,13 +51,15 @@ export function UpgradePlanCard({
   const isAnnual = billingInterval === 'year';
 
   // Get the correct pricing based on billing interval
+  // For annual: show monthly cost (annual price / 12)
+  // For monthly: show the monthly price directly
   const displayPrice = isAnnual && tier.annualPricing
-    ? tier.annualPricing.monthlyCostCents
-    : tier.pricing?.priceCents ?? 0;
+    ? tier.annualPricing.monthlyCostCents ?? 0
+    : tier.monthlyPricing.priceCents;
 
   const planId = isAnnual && tier.annualPricing
     ? tier.annualPricing.planId
-    : tier.pricing?.planId;
+    : tier.monthlyPricing.planId;
 
   const savingsPercent = isAnnual && tier.annualPricing
     ? tier.annualPricing.savingsPercent
@@ -80,20 +73,17 @@ export function UpgradePlanCard({
     }
   };
 
+  // Access features from the features object
+  const { features } = tier;
+
   return (
     <Card
-      className={`relative ${tier.isHighlighted ? 'border-primary shadow-lg' : ''}`}
+      className="relative"
       data-testid={`upgrade-plan-card-${tier.tierName}`}
     >
-      {tier.isHighlighted && (
-        <Badge className="absolute -top-3 left-1/2 -translate-x-1/2">
-          Most Popular
-        </Badge>
-      )}
-
       <CardHeader>
         <CardTitle className="text-xl">{tier.displayName}</CardTitle>
-        <CardDescription>{tier.description}</CardDescription>
+        <CardDescription>Upgrade to unlock more features</CardDescription>
 
         <div className="mt-4">
           <div className="flex items-baseline gap-1">
@@ -122,41 +112,35 @@ export function UpgradePlanCard({
         <ul className="space-y-2">
           <li className="flex items-center gap-2">
             <Check className="h-4 w-4 text-primary shrink-0" />
-            <span><strong>{tier.monthlyMinutesQuota} minutes</strong> per month</span>
+            <span><strong>{features.monthlyMinutesQuota} minutes</strong> per month</span>
           </li>
           <li className="flex items-center gap-2">
             <Check className="h-4 w-4 text-primary shrink-0" />
             <span>
-              {tier.maxPodcasts === null
+              {features.maxPodcasts === null
                 ? <strong>Unlimited podcasts</strong>
-                : <><strong>{tier.maxPodcasts}</strong> podcasts</>
+                : <><strong>{features.maxPodcasts}</strong> podcasts</>
               }
             </span>
           </li>
           <li className="flex items-center gap-2">
             <Check className="h-4 w-4 text-primary shrink-0" />
-            <span>Episodes up to <strong>{tier.maxEpisodeDurationMinutes} min</strong></span>
+            <span>Episodes up to <strong>{features.maxEpisodeDurationMinutes} min</strong></span>
           </li>
           <li className="flex items-center gap-2">
             <Check className="h-4 w-4 text-primary shrink-0" />
-            <span><strong>{tier.retentionDays} days</strong> retention</span>
+            <span><strong>{features.retentionDays} days</strong> retention</span>
           </li>
-          {tier.features.canPublishPublicly && (
+          {features.canPublishPublicly && (
             <li className="flex items-center gap-2">
               <Check className="h-4 w-4 text-primary shrink-0" />
               <span>Public publishing</span>
             </li>
           )}
-          {tier.features.hasAnalytics && (
+          {features.hasAnalytics && (
             <li className="flex items-center gap-2">
               <Check className="h-4 w-4 text-primary shrink-0" />
               <span>Advanced analytics</span>
-            </li>
-          )}
-          {tier.features.hasRssFeeds && (
-            <li className="flex items-center gap-2">
-              <Check className="h-4 w-4 text-primary shrink-0" />
-              <span>RSS feed generation</span>
             </li>
           )}
         </ul>

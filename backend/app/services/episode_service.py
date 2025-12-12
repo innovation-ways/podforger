@@ -1344,7 +1344,7 @@ class EpisodeService:
         """
         Get LLM configuration ID for article classification.
 
-        F088: Retrieves the active LLM config with usage_context='article_classification'
+        F088: Retrieves the active LLM config with usage_context='classification'
         and highest priority.
 
         Returns:
@@ -1353,7 +1353,7 @@ class EpisodeService:
         query = (
             select(LLMConfiguration.llm_config_id)
             .where(
-                LLMConfiguration.usage_context == "article_classification",
+                LLMConfiguration.usage_context == "classification",
                 LLMConfiguration.is_active == True,  # noqa: E712
             )
             .order_by(LLMConfiguration.priority.desc())
@@ -1399,8 +1399,19 @@ class EpisodeService:
         from app.services.classification_job_service import ClassificationJobService
 
         # Check if news is enabled for this podcast
+        # segment_mix can have two structures:
+        # 1. Legacy: {"include_news": bool}
+        # 2. New: {"segments": {"news": {"included": bool}}}
         segment_mix = podcast.segment_mix or {}
-        include_news = segment_mix.get("include_news", True)  # Default to True
+
+        # Check new structure first
+        segments = segment_mix.get("segments", {})
+        news_segment = segments.get("news", {})
+        if isinstance(news_segment, dict):
+            include_news = news_segment.get("included", True)
+        else:
+            # Fallback to legacy structure
+            include_news = segment_mix.get("include_news", True)  # Default to True
 
         if not include_news:
             logger.info(

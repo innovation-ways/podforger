@@ -12,9 +12,9 @@ import { useSession } from 'next-auth/react';
 import { apiClient } from '@/lib/api/client';
 import type { RecentEpisodeItem, RecentEpisodesResponse } from '@/lib/types/episode';
 
-export interface RecentEpisodeWithAudio extends RecentEpisodeItem {
+export type RecentEpisodeWithAudio = RecentEpisodeItem & {
   audioFileUrl: string | null;
-}
+};
 
 export interface UseRecentEpisodesResult {
   episodes: RecentEpisodeWithAudio[];

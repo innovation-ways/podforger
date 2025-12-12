@@ -36,7 +36,7 @@ ON CONFLICT (module, config_key) DO UPDATE SET
     config_value = EXCLUDED.config_value,
     value_type = EXCLUDED.value_type,
     description = EXCLUDED.description,
-    updated_at = NOW();
+    updated_date = NOW();
 
 -- ============================================================
 -- VERIFICATION QUERY (for manual verification after running)

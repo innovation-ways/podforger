@@ -1,3 +1,0 @@
-"""
-TTS Service API package.
-"""

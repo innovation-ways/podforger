@@ -23,16 +23,72 @@ export interface UpgradePricingTier extends Omit<PricingTier, 'pricing' | 'annua
 }
 
 /**
+ * Pricing information for a plan variant (F089)
+ * Used in upgrade options to show monthly/annual pricing
+ */
+export interface UpgradePricingInfo {
+  /** Plan ID for checkout session */
+  planId: number;
+  /** Price in cents */
+  priceCents: number;
+  /** Billing interval: 'month' or 'year' */
+  billingInterval: string;
+  /** For annual: price_cents / 12 (rounded) */
+  monthlyCostCents: number | null;
+  /** For annual: % savings vs monthly */
+  savingsPercent: number | null;
+}
+
+/**
+ * Feature set for a tier (F089)
+ * Subset of tier configuration focused on upgrade comparison
+ */
+export interface UpgradeFeatures {
+  /** Monthly minutes quota */
+  monthlyMinutesQuota: number;
+  /** Max podcasts (null = unlimited) */
+  maxPodcasts: number | null;
+  /** Max episode duration in minutes */
+  maxEpisodeDurationMinutes: number;
+  /** Data retention in days */
+  retentionDays: number;
+  /** Can publish publicly */
+  canPublishPublicly: boolean;
+  /** Has analytics access */
+  hasAnalytics: boolean;
+}
+
+/**
+ * An eligible upgrade plan with pricing and features (F089)
+ * Represents a tier that the user can upgrade to
+ */
+export interface EligiblePlan {
+  /** Tier name (e.g., 'pro', 'enterprise') */
+  tierName: string;
+  /** Display name (e.g., 'Pro Tier') */
+  displayName: string;
+  /** Sort order for display */
+  sortOrder: number;
+  /** Monthly pricing information */
+  monthlyPricing: UpgradePricingInfo;
+  /** Annual pricing information (null if not available) */
+  annualPricing: UpgradePricingInfo | null;
+  /** Tier features */
+  features: UpgradeFeatures;
+}
+
+/**
  * Response from GET /pricing/upgrade-options
  * F089: Returns plans user can upgrade to based on sort_order
+ * Note: Backend uses camelCase serialization (Pydantic alias_generator=to_camel)
  */
 export interface UpgradeOptionsResponse {
   /** User's current tier name (e.g., 'free', 'pro') */
-  current_tier: string;
+  currentTier: string;
   /** Current tier's sort order for comparison */
-  current_sort_order: number;
+  currentSortOrder: number;
   /** Plans available for upgrade (sort_order > current) */
-  eligible_plans: UpgradePricingTier[];
+  eligiblePlans: EligiblePlan[];
 }
 
 /**

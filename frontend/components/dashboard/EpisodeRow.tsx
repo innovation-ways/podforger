@@ -2,15 +2,19 @@
 
 import { useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import Image from "next/image";
-import { PlayIcon, Pause } from "lucide-react";
+import { Clock, Globe, Lock, ChevronRight } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { EpisodeStatusBadge } from "@/components/shared/EpisodeStatusBadge";
 import { formatDuration } from "@/lib/utils/format";
 import defaultPodcastLogo from "@/assets/default_podcast_logo.png";
 import { cn } from "@/lib/utils";
 import { getCoverImageUrl } from "@/lib/utils/cover-image";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 interface EpisodeRowProps {
   episode: {
@@ -24,25 +28,20 @@ interface EpisodeRowProps {
     statusColor?: string | null;
     audioDurationSeconds?: number | null;
     status?: string;
+    isPublic?: boolean;
   };
   isPlaying?: boolean;
   onTogglePlay?: () => void;
 }
 
-export function EpisodeRow({ episode, isPlaying = false, onTogglePlay }: EpisodeRowProps) {
+export function EpisodeRow({ episode, isPlaying = false }: EpisodeRowProps) {
   const router = useRouter();
   const [imageError, setImageError] = useState(false);
+  const [isHovered, setIsHovered] = useState(false);
 
   const handleRowClick = () => {
     if (episode.podcastId && episode.episodeId) {
       router.push(`/podcasts/${episode.podcastId}/episodes/${episode.episodeId}`);
-    }
-  };
-
-  const handlePlayClick = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (onTogglePlay) {
-      onTogglePlay();
     }
   };
 
@@ -52,75 +51,127 @@ export function EpisodeRow({ episode, isPlaying = false, onTogglePlay }: Episode
   // Use cover URL if available and no error, otherwise use default logo
   const shouldUseDefaultLogo = !coverUrl || imageError;
 
-  const isCompleted = episode.status === 'completed';
+  // Visibility status
+  const isPublic = episode.isPublic ?? false;
 
   return (
     <Card
       className={cn(
-        "cursor-pointer hover:shadow-md transition-shadow",
-        isPlaying && "ring-2 ring-primary/50"
+        "group cursor-pointer border-0 bg-card/50 backdrop-blur-sm",
+        "transition-all duration-300 ease-out",
+        "hover:bg-card/80 hover:shadow-lg hover:shadow-primary/5",
+        "hover:scale-[1.01] hover:-translate-y-0.5",
+        isPlaying && "ring-2 ring-primary/50 bg-primary/5"
       )}
       onClick={handleRowClick}
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
       data-testid="episode-row"
     >
-      <CardContent className="flex items-center gap-4 p-4">
-        {/* Thumbnail (Podcast Cover) */}
-        <div className="w-12 h-12 relative rounded-lg overflow-hidden shrink-0">
+      <CardContent className="flex items-center gap-4 p-3 sm:p-4">
+        {/* Thumbnail with hover overlay */}
+        <div className="relative w-12 h-12 sm:w-14 sm:h-14 rounded-lg overflow-hidden shrink-0 shadow-md">
           {shouldUseDefaultLogo ? (
             <Image
               src={defaultPodcastLogo}
               alt={episode.podcastTitle || ''}
               fill
-              className="object-cover"
+              className="object-cover transition-transform duration-300 group-hover:scale-105"
             />
           ) : (
             /* eslint-disable-next-line @next/next/no-img-element */
             <img
               src={coverUrl!}
               alt={episode.podcastTitle || ''}
-              className="absolute inset-0 w-full h-full object-cover"
+              className={cn(
+                "absolute inset-0 w-full h-full object-cover",
+                "transition-transform duration-300 group-hover:scale-105"
+              )}
               onError={() => setImageError(true)}
             />
           )}
+          {/* Subtle gradient overlay on hover */}
+          <div className={cn(
+            "absolute inset-0 bg-gradient-to-t from-black/30 to-transparent",
+            "opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+          )} />
         </div>
 
         {/* Episode Info */}
-        <div className="flex-1 min-w-0">
-          <h3 className="font-semibold truncate">{episode.title || 'Untitled Episode'}</h3>
-          <p className="text-sm text-gray-600 dark:text-gray-400">
+        <div className="flex-1 min-w-0 space-y-0.5">
+          <h3 className={cn(
+            "font-semibold text-sm sm:text-base leading-tight",
+            "text-foreground/90 group-hover:text-foreground",
+            "transition-colors duration-200",
+            "line-clamp-1"
+          )}>
+            {episode.title || 'Untitled Episode'}
+          </h3>
+          <p className="text-xs sm:text-sm text-muted-foreground/70 truncate">
             {episode.podcastTitle || 'Unknown Podcast'}
           </p>
         </div>
 
-        {/* Status Badge - only show if available */}
-        {episode.displayStatus && (
-          <EpisodeStatusBadge status={episode.displayStatus} color={episode.statusColor ?? 'gray'} />
+        {/* Visibility Badge */}
+        <TooltipProvider delayDuration={300}>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <div className={cn(
+                "flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium",
+                "transition-all duration-200",
+                isPublic
+                  ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/20"
+                  : "bg-muted/50 text-muted-foreground/70 border border-muted-foreground/10"
+              )}>
+                {isPublic ? (
+                  <>
+                    <Globe className="w-3 h-3" />
+                    <span className="hidden sm:inline">Public</span>
+                  </>
+                ) : (
+                  <>
+                    <Lock className="w-3 h-3" />
+                    <span className="hidden sm:inline">Private</span>
+                  </>
+                )}
+              </div>
+            </TooltipTrigger>
+            <TooltipContent side="top" className="text-xs">
+              {isPublic
+                ? "Visible in public library"
+                : "Only visible to you"}
+            </TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
+
+        {/* Duration with icon - clearly labeled */}
+        {episode.audioDurationSeconds != null && episode.audioDurationSeconds > 0 && (
+          <TooltipProvider delayDuration={300}>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <div className={cn(
+                  "flex items-center gap-1.5 text-muted-foreground/70",
+                  "transition-colors duration-200 group-hover:text-muted-foreground"
+                )}>
+                  <Clock className="w-3.5 h-3.5" />
+                  <span className="text-xs sm:text-sm font-medium tabular-nums">
+                    {formatDuration(episode.audioDurationSeconds)}
+                  </span>
+                </div>
+              </TooltipTrigger>
+              <TooltipContent side="top" className="text-xs">
+                Episode duration
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
         )}
 
-        {/* Duration and Play Button */}
-        <div className="flex items-center gap-3 shrink-0">
-          {episode.audioDurationSeconds && (
-            <span className="text-sm text-gray-600 dark:text-gray-400">
-              {formatDuration(episode.audioDurationSeconds)}
-            </span>
-          )}
-          <Button
-            size="icon"
-            variant={isPlaying ? "default" : "ghost"}
-            onClick={handlePlayClick}
-            aria-label={isPlaying ? `Pause ${episode.title}` : `Play ${episode.title}`}
-            disabled={!isCompleted}
-            className={cn(
-              !isCompleted && "opacity-50 cursor-not-allowed"
-            )}
-          >
-            {isPlaying ? (
-              <Pause className="w-5 h-5" />
-            ) : (
-              <PlayIcon className="w-5 h-5" />
-            )}
-          </Button>
-        </div>
+        {/* Chevron indicator for navigation */}
+        <ChevronRight className={cn(
+          "w-4 h-4 text-muted-foreground/40 shrink-0",
+          "transition-all duration-200",
+          "group-hover:text-muted-foreground/70 group-hover:translate-x-0.5"
+        )} />
       </CardContent>
     </Card>
   );
