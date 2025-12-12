@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Headphones, Github, Mail, Twitter, Linkedin, ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
+import { NewsletterSubscription } from "./NewsletterSubscription";
 
 interface FooterProps {
   className?: string;
@@ -93,19 +93,7 @@ export function Footer({ className }: FooterProps) {
             </p>
 
             {/* Newsletter */}
-            <div className="relative">
-              <input
-                type="email"
-                placeholder="Enter your email"
-                className="input-sonic pr-32 w-full"
-              />
-              <Button
-                size="sm"
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90"
-              >
-                Subscribe
-              </Button>
-            </div>
+            <NewsletterSubscription variant="compact" />
           </div>
 
           {/* Links Columns */}
