@@ -413,8 +413,8 @@ async def create_subscription(
                 db=db,
                 subscription=existing,
                 status=stripe_subscription.status,
-                current_period_start=datetime.fromtimestamp(stripe_subscription.current_period_start),
-                current_period_end=datetime.fromtimestamp(stripe_subscription.current_period_end),
+                current_period_start=datetime.fromtimestamp(stripe_subscription.current_period_start, tz=timezone.utc),
+                current_period_end=datetime.fromtimestamp(stripe_subscription.current_period_end, tz=timezone.utc),
                 cancel_at_period_end=False,
             )
             subscription.plan_id = plan.plan_id
@@ -429,8 +429,8 @@ async def create_subscription(
                 stripe_subscription_id=stripe_subscription.id,
                 stripe_customer_id=stripe_customer.id,
                 status=stripe_subscription.status,
-                current_period_start=datetime.fromtimestamp(stripe_subscription.current_period_start),
-                current_period_end=datetime.fromtimestamp(stripe_subscription.current_period_end),
+                current_period_start=datetime.fromtimestamp(stripe_subscription.current_period_start, tz=timezone.utc),
+                current_period_end=datetime.fromtimestamp(stripe_subscription.current_period_end, tz=timezone.utc),
             )
 
         await db.commit()
@@ -487,7 +487,7 @@ async def cancel_subscription(
 
         # Update database
         subscription.cancel_at_period_end = True
-        subscription.canceled_at = datetime.utcnow()
+        subscription.canceled_at = datetime.now(timezone.utc)
 
         await db.commit()
 
@@ -561,20 +561,39 @@ async def switch_billing_interval(
     """
     Switch between monthly and annual billing (F082).
 
+    **IMPORTANT:** This endpoint initiates the switch via Stripe API.
+    The database is NOT updated directly. Updates happen via webhook
+    after Stripe confirms the payment/schedule change.
+
     **Business Rules:**
-    - Monthly → Annual: Immediate with proration (credit remaining days)
-    - Annual → Monthly: Scheduled for period end (no mid-year changes)
+    - Monthly → Annual: Immediate Stripe modification with proration
+      - Payment charged automatically if payment method on file
+      - Database updated via `customer.subscription.updated` webhook
+    - Annual → Monthly: Scheduled via Stripe for period end
+      - No immediate payment
+      - Database updated via webhook when schedule applies
 
     **Request Body:**
     - target_interval: "month" or "year"
 
     **Response:**
-    - success: Whether switch was initiated
+    - success: Whether switch was initiated with Stripe
     - message: Human-readable status
-    - effective_date: When change takes effect
-    - prorated_amount_cents: Proration credit (negative = credit to user)
+    - stripe_status: Stripe subscription status
+    - payment_status: Payment/invoice status (for immediate switches)
+    - invoice_id: Stripe invoice ID if created
+    - amount_due_cents: Amount due for upgrade
+    - effective_date: When change takes effect (for scheduled switches)
+    - schedule_id: Stripe schedule ID (for scheduled switches)
     - new_price_cents: New plan price
     - new_interval: "month" or "year"
+    - database_updated: False (waiting for webhook)
+    - webhook_pending: True (webhook will complete update)
+
+    **Errors:**
+    - 400: Invalid request (already on target interval, free tier, etc.)
+    - 402: Payment failed (CardError)
+    - 502: Stripe API error
     """
     try:
         result = await subscription_service.switch_billing_interval(
@@ -583,7 +602,8 @@ async def switch_billing_interval(
             target_interval=request.target_interval,
         )
 
-        await db.commit()
+        # NOTE: We do NOT commit here. The database is NOT updated by this endpoint.
+        # The webhook handler will update the database when Stripe confirms.
 
         return SwitchIntervalResponse(**result)
 
@@ -592,11 +612,18 @@ async def switch_billing_interval(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e),
         ) from e
+    except stripe.error.CardError as e:
+        # Payment failed - card declined, insufficient funds, etc.
+        logger.error(f"Card payment error during interval switch: {e.user_message}")
+        raise HTTPException(
+            status_code=status.HTTP_402_PAYMENT_REQUIRED,
+            detail=f"Payment failed: {e.user_message}",
+        ) from e
     except stripe.error.StripeError as e:
         logger.error(f"Stripe switch interval error: {e}")
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="Stripe API error",
+            detail="Stripe API error. Please try again.",
         ) from e
 
 

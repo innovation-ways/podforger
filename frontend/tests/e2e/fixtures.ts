@@ -34,10 +34,13 @@ export const fixtures = {
    */
   async loginAs(page: Page, email: string, password: string) {
     await page.goto('/auth/signin');
-    await page.getByLabel(/email/i).fill(email);
-    await page.getByLabel(/password/i).fill(password);
-    await page.getByRole('button', { name: /sign in|log in/i }).click();
-    await page.waitForURL(/dashboard|\//, { timeout: 10000 });
+    // Wait for the form to be visible
+    await page.waitForSelector('#email', { timeout: 10000 });
+    // Use ID selectors for more reliability
+    await page.locator('#email').fill(email);
+    await page.locator('#password').fill(password);
+    await page.getByRole('button', { name: /sign in/i }).click();
+    await page.waitForURL(/dashboard/, { timeout: 15000 });
   },
 
   /**

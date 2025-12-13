@@ -100,6 +100,7 @@ class UserTierResponse(BaseModel):
     monthly_minutes: MonthlyMinutesQuota
     alacarte_minutes: int
     billing_period: BillingPeriod
+    billing_interval: str  # F082: 'month' or 'year'
     features: TierFeatures
 
 

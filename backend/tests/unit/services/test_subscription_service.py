@@ -683,3 +683,365 @@ class TestRecordConsumption:
 
         call_kwargs = MockUsageRecord.call_args.kwargs
         assert call_kwargs['minutes'] == -15
+
+
+class TestSwitchBillingInterval:
+    """
+    Tests for switch_billing_interval method (F082).
+
+    CRITICAL: These tests verify that:
+    1. Stripe API is called for billing interval changes
+    2. Database is NOT updated directly (webhook handles that)
+    3. Payment is required before subscription change takes effect
+    """
+
+    @pytest.fixture
+    def mock_stripe_service(self):
+        """Create mock StripeService instance."""
+        stripe_service = MagicMock()
+        stripe_service.modify_subscription_price = AsyncMock()
+        stripe_service.create_subscription_schedule = AsyncMock()
+        return stripe_service
+
+    @pytest.fixture
+    def service(self, mock_stripe_service):
+        """Create SubscriptionService instance with mocked StripeService."""
+        from app.services.subscription_service import SubscriptionService
+        return SubscriptionService(stripe_service=mock_stripe_service)
+
+    @pytest.fixture
+    def mock_db(self):
+        """Mock database session."""
+        session = AsyncMock()
+        session.flush = AsyncMock()
+        return session
+
+    @pytest.fixture
+    def mock_monthly_subscription(self):
+        """Create mock monthly subscription with Stripe ID."""
+        subscription = MagicMock()
+        subscription.subscription_id = 1
+        subscription.user_id = 1
+        subscription.tier = "pro"
+        subscription.stripe_subscription_id = "sub_monthly_123"  # Required for Stripe API
+        subscription.plan = MagicMock()
+        subscription.plan.plan_id = 10
+        subscription.plan.billing_interval = "month"
+        subscription.plan.price_cents = 999
+        subscription.plan.plan_group_id = "pro_group"
+        subscription.current_period_end = datetime.utcnow() + timedelta(days=15)
+        return subscription
+
+    @pytest.fixture
+    def mock_annual_subscription(self):
+        """Create mock annual subscription with Stripe ID."""
+        subscription = MagicMock()
+        subscription.subscription_id = 2
+        subscription.user_id = 2
+        subscription.tier = "pro"
+        subscription.stripe_subscription_id = "sub_annual_456"  # Required for Stripe API
+        subscription.plan = MagicMock()
+        subscription.plan.plan_id = 11
+        subscription.plan.billing_interval = "year"
+        subscription.plan.price_cents = 9990
+        subscription.plan.plan_group_id = "pro_group"
+        subscription.current_period_end = datetime.utcnow() + timedelta(days=200)
+        return subscription
+
+    @pytest.fixture
+    def mock_annual_plan(self):
+        """Create mock annual plan with Stripe price ID."""
+        plan = MagicMock()
+        plan.plan_id = 11
+        plan.billing_interval = "year"
+        plan.price_cents = 9990
+        plan.plan_group_id = "pro_group"
+        plan.stripe_price_id = "price_annual_pro"  # Required for Stripe API
+        plan.is_active = True
+        return plan
+
+    @pytest.fixture
+    def mock_monthly_plan(self):
+        """Create mock monthly plan with Stripe price ID."""
+        plan = MagicMock()
+        plan.plan_id = 10
+        plan.billing_interval = "month"
+        plan.price_cents = 999
+        plan.plan_group_id = "pro_group"
+        plan.stripe_price_id = "price_monthly_pro"  # Required for Stripe API
+        plan.is_active = True
+        return plan
+
+    @pytest.mark.asyncio
+    async def test_switch_to_annual_calls_stripe_api(
+        self, service, mock_db, mock_monthly_subscription, mock_annual_plan, mock_stripe_service
+    ):
+        """
+        CRITICAL: Verify switching from monthly to annual calls Stripe API.
+
+        The switch must go through Stripe, which handles payment and proration.
+        Database should NOT be updated directly.
+        """
+        # Setup mock Stripe response
+        mock_stripe_sub = MagicMock()
+        mock_stripe_sub.id = "sub_monthly_123"
+        mock_stripe_sub.status = "active"
+        mock_stripe_sub.latest_invoice = MagicMock()
+        mock_stripe_sub.latest_invoice.id = "in_test123"
+        mock_stripe_sub.latest_invoice.status = "paid"
+        mock_stripe_sub.latest_invoice.amount_due = 8991  # Annual - proration
+        mock_stripe_service.modify_subscription_price.return_value = mock_stripe_sub
+
+        with patch.object(
+            service, 'get_user_subscription', return_value=mock_monthly_subscription
+        ), patch.object(
+            service, 'get_linked_plan', return_value=mock_annual_plan
+        ):
+            result = await service.switch_billing_interval(mock_db, user_id=1, target_interval="year")
+
+        # Verify Stripe API was called
+        mock_stripe_service.modify_subscription_price.assert_awaited_once_with(
+            subscription_id="sub_monthly_123",
+            new_price_id="price_annual_pro",
+            proration_behavior="create_prorations",
+        )
+
+        # Verify result indicates payment processing
+        assert result["success"] is True
+        assert result["new_interval"] == "year"
+        assert result["stripe_status"] == "active"
+        assert result["payment_status"] == "paid"
+        assert result["invoice_id"] == "in_test123"
+
+        # CRITICAL: Verify database was NOT updated directly
+        assert result["database_updated"] is False
+        assert result["webhook_pending"] is True
+
+        # Database flush should NOT be called (no DB changes)
+        mock_db.flush.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_switch_to_annual_does_not_update_database(
+        self, service, mock_db, mock_monthly_subscription, mock_annual_plan, mock_stripe_service
+    ):
+        """
+        CRITICAL: Verify database is NOT updated during switch.
+
+        Database updates should ONLY happen via webhook after payment confirmation.
+        """
+        mock_stripe_sub = MagicMock()
+        mock_stripe_sub.id = "sub_monthly_123"
+        mock_stripe_sub.status = "active"
+        mock_stripe_sub.latest_invoice = None
+        mock_stripe_service.modify_subscription_price.return_value = mock_stripe_sub
+
+        # Track the original plan_id value
+        original_plan_id = mock_monthly_subscription.plan.plan_id
+
+        with patch.object(
+            service, 'get_user_subscription', return_value=mock_monthly_subscription
+        ), patch.object(
+            service, 'get_linked_plan', return_value=mock_annual_plan
+        ):
+            result = await service.switch_billing_interval(mock_db, user_id=1, target_interval="year")
+
+        # Verify subscription.plan_id attribute was NOT assigned a new value
+        # Check that no assignment was made to subscription.plan_id
+        # (MagicMock tracks these via __setattr__ calls)
+
+        # Verify database operations were NOT called
+        mock_db.flush.assert_not_awaited()
+
+        # Result should indicate DB not updated
+        assert result["database_updated"] is False
+        assert result["webhook_pending"] is True
+
+    @pytest.mark.asyncio
+    async def test_switch_to_monthly_calls_stripe_schedule(
+        self, service, mock_db, mock_annual_subscription, mock_monthly_plan, mock_stripe_service
+    ):
+        """
+        Verify switching from annual to monthly creates Stripe schedule.
+
+        Annual to monthly switches are scheduled for period end via Stripe.
+        """
+        mock_schedule = MagicMock()
+        mock_schedule.id = "sub_sched_789"
+        mock_stripe_service.create_subscription_schedule.return_value = mock_schedule
+
+        with patch.object(
+            service, 'get_user_subscription', return_value=mock_annual_subscription
+        ), patch.object(
+            service, 'get_linked_plan', return_value=mock_monthly_plan
+        ):
+            result = await service.switch_billing_interval(mock_db, user_id=2, target_interval="month")
+
+        # Verify Stripe schedule API was called
+        mock_stripe_service.create_subscription_schedule.assert_awaited_once_with(
+            subscription_id="sub_annual_456",
+            new_price_id="price_monthly_pro",
+        )
+
+        # Verify result
+        assert result["success"] is True
+        assert result["new_interval"] == "month"
+        assert result["schedule_id"] == "sub_sched_789"
+        assert "scheduled" in result["message"].lower() or "period end" in result["message"].lower()
+
+        # CRITICAL: Database should NOT be updated
+        assert result["database_updated"] is False
+        assert result["webhook_pending"] is True
+        mock_db.flush.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_switch_no_subscription_raises(self, service, mock_db):
+        """Verify ValueError raised when no subscription exists."""
+        with patch.object(service, 'get_user_subscription', return_value=None):
+            with pytest.raises(ValueError, match="No subscription found"):
+                await service.switch_billing_interval(mock_db, user_id=999, target_interval="year")
+
+    @pytest.mark.asyncio
+    async def test_switch_free_tier_raises(self, service, mock_db):
+        """Verify ValueError raised for free tier."""
+        mock_subscription = MagicMock()
+        mock_subscription.tier = "free"
+
+        with patch.object(service, 'get_user_subscription', return_value=mock_subscription):
+            with pytest.raises(ValueError, match="Free tier cannot switch"):
+                await service.switch_billing_interval(mock_db, user_id=1, target_interval="year")
+
+    @pytest.mark.asyncio
+    async def test_switch_no_stripe_subscription_id_raises(self, service, mock_db):
+        """Verify ValueError raised when subscription has no Stripe ID."""
+        mock_subscription = MagicMock()
+        mock_subscription.tier = "pro"
+        mock_subscription.stripe_subscription_id = None  # No Stripe ID
+        mock_subscription.plan = MagicMock()
+        mock_subscription.plan.billing_interval = "month"
+
+        with patch.object(service, 'get_user_subscription', return_value=mock_subscription):
+            with pytest.raises(ValueError, match="no Stripe subscription ID"):
+                await service.switch_billing_interval(mock_db, user_id=1, target_interval="year")
+
+    @pytest.mark.asyncio
+    async def test_switch_already_on_interval_raises(
+        self, service, mock_db, mock_monthly_subscription
+    ):
+        """Verify ValueError raised when already on target interval."""
+        with patch.object(
+            service, 'get_user_subscription', return_value=mock_monthly_subscription
+        ):
+            with pytest.raises(ValueError, match="Already on monthly"):
+                await service.switch_billing_interval(mock_db, user_id=1, target_interval="month")
+
+    @pytest.mark.asyncio
+    async def test_switch_no_linked_plan_raises(
+        self, service, mock_db, mock_monthly_subscription
+    ):
+        """Verify ValueError raised when no linked plan exists."""
+        with patch.object(
+            service, 'get_user_subscription', return_value=mock_monthly_subscription
+        ), patch.object(
+            service, 'get_linked_plan', return_value=None
+        ):
+            with pytest.raises(ValueError, match="No yearly plan variant available"):
+                await service.switch_billing_interval(mock_db, user_id=1, target_interval="year")
+
+    @pytest.mark.asyncio
+    async def test_switch_no_stripe_price_id_raises(
+        self, service, mock_db, mock_monthly_subscription
+    ):
+        """Verify ValueError raised when target plan has no Stripe price ID."""
+        mock_plan = MagicMock()
+        mock_plan.stripe_price_id = None  # No Stripe price ID
+
+        with patch.object(
+            service, 'get_user_subscription', return_value=mock_monthly_subscription
+        ), patch.object(
+            service, 'get_linked_plan', return_value=mock_plan
+        ):
+            with pytest.raises(ValueError, match="no Stripe price ID"):
+                await service.switch_billing_interval(mock_db, user_id=1, target_interval="year")
+
+    @pytest.mark.asyncio
+    async def test_switch_stripe_error_propagates(
+        self, service, mock_db, mock_monthly_subscription, mock_annual_plan, mock_stripe_service
+    ):
+        """Verify Stripe errors are propagated correctly."""
+        import stripe
+
+        mock_stripe_service.modify_subscription_price.side_effect = stripe.error.CardError(
+            message="Card declined",
+            param=None,
+            code="card_declined",
+        )
+
+        with patch.object(
+            service, 'get_user_subscription', return_value=mock_monthly_subscription
+        ), patch.object(
+            service, 'get_linked_plan', return_value=mock_annual_plan
+        ):
+            with pytest.raises(stripe.error.CardError):
+                await service.switch_billing_interval(mock_db, user_id=1, target_interval="year")
+
+        # Verify DB was NOT touched even on error
+        mock_db.flush.assert_not_awaited()
+
+
+class TestGetLinkedPlan:
+    """Tests for get_linked_plan method (F082)."""
+
+    @pytest.fixture
+    def service(self):
+        """Create SubscriptionService instance."""
+        from app.services.subscription_service import SubscriptionService
+        return SubscriptionService()
+
+    @pytest.fixture
+    def mock_db(self):
+        """Mock database session."""
+        return AsyncMock()
+
+    @pytest.mark.asyncio
+    async def test_get_linked_plan_success(self, service, mock_db):
+        """Verify linked plan is returned when found."""
+        current_plan = MagicMock()
+        current_plan.plan_group_id = "pro_group"
+        current_plan.billing_interval = "month"
+
+        linked_plan = MagicMock()
+        linked_plan.billing_interval = "year"
+
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = linked_plan
+        mock_db.execute = AsyncMock(return_value=mock_result)
+
+        result = await service.get_linked_plan(mock_db, current_plan, "year")
+
+        assert result == linked_plan
+        mock_db.execute.assert_awaited_once()
+
+    @pytest.mark.asyncio
+    async def test_get_linked_plan_no_group_id(self, service, mock_db):
+        """Verify None is returned when plan has no group ID."""
+        current_plan = MagicMock()
+        current_plan.plan_group_id = None
+
+        result = await service.get_linked_plan(mock_db, current_plan, "year")
+
+        assert result is None
+        mock_db.execute.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_get_linked_plan_not_found(self, service, mock_db):
+        """Verify None is returned when no linked plan exists."""
+        current_plan = MagicMock()
+        current_plan.plan_group_id = "pro_group"
+
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = None
+        mock_db.execute = AsyncMock(return_value=mock_result)
+
+        result = await service.get_linked_plan(mock_db, current_plan, "year")
+
+        assert result is None

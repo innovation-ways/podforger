@@ -213,13 +213,36 @@ class SwitchIntervalRequest(BaseModel):
 
 
 class SwitchIntervalResponse(BaseModel):
-    """Response for interval switch (F082)."""
+    """
+    Response for interval switch (F082).
+
+    IMPORTANT: The `database_updated` and `webhook_pending` fields indicate
+    that the switch has been initiated via Stripe API but the database
+    has NOT been updated yet. The webhook will complete the database update
+    after payment is confirmed.
+    """
     success: bool
     message: str
-    effective_date: datetime
-    prorated_amount_cents: int | None = None
+    # For immediate switches (monthly→annual)
+    stripe_status: str | None = Field(None, description="Stripe subscription status")
+    payment_status: str | None = Field(None, description="Payment/invoice status")
+    invoice_id: str | None = Field(None, description="Stripe invoice ID if created")
+    amount_due_cents: int | None = Field(None, description="Amount due for upgrade")
+    # For scheduled switches (annual→monthly)
+    effective_date: datetime | None = Field(None, description="When the switch takes effect")
+    schedule_id: str | None = Field(None, description="Stripe schedule ID for scheduled switches")
+    # Common fields
     new_price_cents: int
     new_interval: str
+    # Status flags - CRITICAL for frontend
+    database_updated: bool = Field(
+        False,
+        description="Whether database was updated (False = waiting for webhook)"
+    )
+    webhook_pending: bool = Field(
+        True,
+        description="Whether webhook is expected to complete the update"
+    )
 
 
 # ===================================================================

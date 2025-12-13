@@ -25,6 +25,7 @@ from app.schemas.tier import (
 )
 from app.services.downgrade_service import DowngradeService
 from app.services.quota_service import QuotaService
+from app.services.subscription_service import SubscriptionService
 from app.services.tier_service import TierService
 
 router = APIRouter(tags=["tiers"])
@@ -123,6 +124,7 @@ async def get_my_tier(
     """
     tier_service = TierService(db)
     quota_service = QuotaService(db, tier_service)
+    subscription_service = SubscriptionService()
 
     # Get tier configuration
     tier_name = await tier_service.get_user_tier(current_user.id)
@@ -130,6 +132,15 @@ async def get_my_tier(
 
     # Get quota summary
     quota_summary = await quota_service.get_quota_summary(current_user.id)
+
+    # F082: Get billing interval from subscription
+    billing_interval = "month"  # Default for free tier
+    subscription = await subscription_service.get_user_subscription(db, current_user.id)
+    if subscription:
+        # Query plan directly to avoid SQLAlchemy caching issues
+        plan = await subscription_service.get_plan_by_id(db, subscription.plan_id)
+        if plan:
+            billing_interval = plan.billing_interval or "month"
 
     return UserTierResponse(
         tier=tier_name,
@@ -149,6 +160,7 @@ async def get_my_tier(
             start=quota_summary["billing_period"]["start"],
             end=quota_summary["billing_period"]["end"]
         ),
+        billing_interval=billing_interval,
         features=TierFeatures(
             can_publish_publicly=tier_config.can_publish_publicly,
             has_analytics=tier_config.has_analytics,

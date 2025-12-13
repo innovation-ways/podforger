@@ -7,16 +7,19 @@ Handles subscription management including:
 - Proration calculations
 - Grandfathered pricing
 - Subscription status updates
+- Billing interval switching (via Stripe API)
 """
 
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
+import stripe
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.models.billing import Subscription, SubscriptionPlan, UsageRecord
+from app.services.stripe_service import StripeService
 
 logger = logging.getLogger(__name__)
 
@@ -26,7 +29,19 @@ class SubscriptionService:
     Service for subscription business logic.
 
     Handles database operations for subscriptions, plans, and usage tracking.
+
+    IMPORTANT: Billing interval switches are processed through Stripe API.
+    Database updates only happen via webhook after payment confirmation.
     """
+
+    def __init__(self, stripe_service: StripeService | None = None):
+        """
+        Initialize subscription service.
+
+        Args:
+            stripe_service: Optional StripeService instance (default: creates new one)
+        """
+        self.stripe_service = stripe_service or StripeService()
 
     async def get_user_subscription(
         self,
@@ -258,11 +273,11 @@ class SubscriptionService:
         subscription.plan_id = free_plan.plan_id
         subscription.tier = "free"
         subscription.status = "active"
-        subscription.canceled_at = datetime.utcnow()
+        subscription.canceled_at = datetime.now(timezone.utc)
 
         # Reset period for Free tier (monthly quota resets immediately)
-        subscription.current_period_start = datetime.utcnow()
-        subscription.current_period_end = datetime.utcnow() + timedelta(days=30)
+        subscription.current_period_start = datetime.now(timezone.utc)
+        subscription.current_period_end = datetime.now(timezone.utc) + timedelta(days=30)
 
         await db.flush()
         await db.refresh(subscription)
@@ -287,7 +302,7 @@ class SubscriptionService:
         Returns:
             Prorated amount in cents
         """
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
         total_seconds = (current_period_end - (current_period_end - timedelta(days=30))).total_seconds()
         remaining_seconds = (current_period_end - now).total_seconds()
 
@@ -352,7 +367,7 @@ class SubscriptionService:
                 (UsageRecord.record_type == "monthly_quota") |
                 (
                     (UsageRecord.record_type == "purchase") &
-                    (UsageRecord.expires_at > datetime.utcnow())
+                    (UsageRecord.expires_at > datetime.now(timezone.utc))
                 ) |
                 (UsageRecord.record_type == "consumption")
             ),
@@ -471,9 +486,13 @@ class SubscriptionService:
         """
         Switch between monthly and annual billing (F082).
 
+        CRITICAL: This method calls Stripe API to modify the subscription.
+        - Database updates ONLY happen via webhook after payment confirmation
+        - DO NOT update the database directly in this method
+
         Business Rules:
-        - Monthly → Annual: Immediate with proration (credit remaining days)
-        - Annual → Monthly: Scheduled for period end (no mid-year changes)
+        - Monthly → Annual: Immediate Stripe modification with proration
+        - Annual → Monthly: Scheduled via Stripe for period end
 
         Args:
             db: Database session
@@ -481,10 +500,12 @@ class SubscriptionService:
             target_interval: Target billing interval ('month' or 'year')
 
         Returns:
-            Dict with switch result details
+            Dict with switch result details including payment status
 
         Raises:
             ValueError: If switch is not possible
+            stripe.error.CardError: If payment fails
+            stripe.error.StripeError: On other Stripe errors
         """
         subscription = await self.get_user_subscription(db, user_id)
         if not subscription:
@@ -492,6 +513,9 @@ class SubscriptionService:
 
         if subscription.tier == "free":
             raise ValueError("Free tier cannot switch billing intervals")
+
+        if not subscription.stripe_subscription_id:
+            raise ValueError("Subscription has no Stripe subscription ID")
 
         current_plan = subscription.plan
         if current_plan.billing_interval == target_interval:
@@ -502,71 +526,103 @@ class SubscriptionService:
         if not target_plan:
             raise ValueError(f"No {target_interval}ly plan variant available")
 
+        if not target_plan.stripe_price_id:
+            raise ValueError(f"Target plan has no Stripe price ID configured")
+
         # Determine switch behavior based on direction
         if target_interval == "year":
-            # Monthly → Annual: Immediate switch with proration
-            return await self._switch_to_annual(db, subscription, target_plan)
+            # Monthly → Annual: Immediate switch via Stripe with proration
+            return await self._switch_to_annual_via_stripe(
+                subscription, target_plan
+            )
         else:
-            # Annual → Monthly: Schedule for period end
-            return await self._schedule_switch_to_monthly(subscription, target_plan)
+            # Annual → Monthly: Schedule for period end via Stripe
+            return await self._schedule_switch_to_monthly_via_stripe(
+                subscription, target_plan
+            )
 
-    async def _switch_to_annual(
+    async def _switch_to_annual_via_stripe(
         self,
-        db: AsyncSession,
         subscription: Subscription,
         target_plan: SubscriptionPlan,
     ) -> dict:
         """
-        Switch from monthly to annual billing (immediate with proration).
+        Switch from monthly to annual billing via Stripe API.
 
-        F082: Calculates proration credit and updates subscription immediately.
+        F082: Calls Stripe to modify subscription price with proration.
+        Payment is charged automatically. Database update happens via webhook.
+
+        CRITICAL: This method does NOT update the database directly.
+        The webhook handler will update the database when Stripe confirms.
 
         Args:
-            db: Database session
             subscription: Current subscription
             target_plan: Target annual plan
 
         Returns:
-            Dict with switch result
+            Dict with switch result including payment status
         """
-        now = datetime.utcnow()
-
-        # Calculate proration credit for unused days
-        prorated_credit = await self.calculate_proration(
-            subscription.current_period_end,
-            subscription.plan.price_cents,
+        logger.info(
+            f"Initiating monthly → annual switch for subscription "
+            f"{subscription.subscription_id} via Stripe"
         )
 
-        # Update subscription to annual plan
-        subscription.plan_id = target_plan.plan_id
-        subscription.current_period_start = now
-        subscription.current_period_end = now + timedelta(days=365)
+        # Call Stripe API to modify subscription
+        stripe_sub = await self.stripe_service.modify_subscription_price(
+            subscription_id=subscription.stripe_subscription_id,
+            new_price_id=target_plan.stripe_price_id,
+            proration_behavior="create_prorations",
+        )
 
-        await db.flush()
+        # Get payment status from the latest invoice
+        payment_status = "pending"
+        invoice_id = None
+        amount_due = 0
+
+        if stripe_sub.latest_invoice:
+            invoice = stripe_sub.latest_invoice
+            invoice_id = invoice.id if hasattr(invoice, 'id') else str(invoice)
+            if hasattr(invoice, 'status'):
+                payment_status = invoice.status
+            if hasattr(invoice, 'amount_due'):
+                amount_due = invoice.amount_due
 
         logger.info(
-            f"Switched subscription {subscription.subscription_id} "
-            f"from monthly to annual (proration credit: ${prorated_credit/100:.2f})"
+            f"Stripe subscription modified: {stripe_sub.id}, "
+            f"status={stripe_sub.status}, payment_status={payment_status}, "
+            f"invoice_id={invoice_id}"
         )
+
+        # NOTE: Database is NOT updated here.
+        # The webhook handler (customer.subscription.updated) will update
+        # the database when Stripe confirms the change.
 
         return {
             "success": True,
-            "message": "Subscription updated to annual billing",
-            "effective_date": now,
-            "prorated_amount_cents": -prorated_credit,  # Negative = credit
+            "message": "Annual billing switch initiated - payment processing",
+            "stripe_status": stripe_sub.status,
+            "payment_status": payment_status,
+            "invoice_id": invoice_id,
+            "amount_due_cents": amount_due,
             "new_price_cents": target_plan.price_cents,
             "new_interval": "year",
+            "database_updated": False,  # Explicitly indicate DB not updated yet
+            "webhook_pending": True,  # Webhook will complete the update
         }
 
-    async def _schedule_switch_to_monthly(
+    async def _schedule_switch_to_monthly_via_stripe(
         self,
         subscription: Subscription,
         target_plan: SubscriptionPlan,
     ) -> dict:
         """
-        Schedule switch from annual to monthly at period end.
+        Schedule switch from annual to monthly at period end via Stripe.
 
-        F082: Annual subscribers cannot switch mid-cycle. Change applies at renewal.
+        F082: Annual subscribers cannot switch mid-cycle. Uses Stripe's
+        subscription schedule to change at renewal.
+
+        CRITICAL: This method does NOT update the database directly.
+        The webhook handler will update the database at period end.
 
         Args:
             subscription: Current subscription
@@ -575,20 +631,35 @@ class SubscriptionService:
         Returns:
             Dict with scheduled switch details
         """
+        logger.info(
+            f"Scheduling annual → monthly switch for subscription "
+            f"{subscription.subscription_id} via Stripe"
+        )
+
+        # Create Stripe subscription schedule
+        schedule = await self.stripe_service.create_subscription_schedule(
+            subscription_id=subscription.stripe_subscription_id,
+            new_price_id=target_plan.stripe_price_id,
+        )
+
         effective_date = subscription.current_period_end
 
         logger.info(
-            f"Scheduled subscription {subscription.subscription_id} "
-            f"to switch to monthly at {effective_date}"
+            f"Stripe subscription schedule created: {schedule.id}, "
+            f"effective_date={effective_date}"
         )
 
-        # Note: In production, this would create a Stripe subscription schedule
-        # For now, we return the scheduled date
+        # NOTE: Database is NOT updated here.
+        # The webhook handler will update the database when the schedule
+        # triggers at period end.
+
         return {
             "success": True,
-            "message": "Switch to monthly billing scheduled for period end",
+            "message": "Monthly billing switch scheduled for period end",
             "effective_date": effective_date,
-            "prorated_amount_cents": None,  # No proration for scheduled switch
+            "schedule_id": schedule.id,
             "new_price_cents": target_plan.price_cents,
             "new_interval": "month",
+            "database_updated": False,  # Explicitly indicate DB not updated yet
+            "webhook_pending": True,  # Webhook will complete the update
         }

@@ -48,6 +48,7 @@ export interface UserTierResponse {
   monthlyMinutes: MonthlyMinutesQuota;
   alacarteMinutes: number;
   billingPeriod: BillingPeriod;
+  billingInterval: 'month' | 'year';  // F082: billing interval from subscription
   features: TierFeatures;
 }
 

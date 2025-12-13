@@ -361,6 +361,90 @@ class TestSwitchBillingIntervalEndpoint:
 
         assert response.status_code == 422
 
+    @patch("app.services.subscription_service.SubscriptionService.switch_billing_interval")
+    async def test_switch_to_monthly_success(
+        self,
+        mock_switch,
+        async_client: AsyncClient,
+        db_session,
+        auth_headers,
+        user_subscription,
+    ):
+        """Test switching from annual to monthly (scheduled)."""
+        mock_switch.return_value = {
+            "success": True,
+            "message": "Switch to monthly scheduled for period end",
+            "effective_date": datetime.now(timezone.utc) + timedelta(days=200),
+            "prorated_amount_cents": 0,
+            "new_price_cents": 999,
+            "new_interval": "month",
+        }
+
+        response = await async_client.post(
+            "/api/v1/billing/subscriptions/switch-interval",
+            json={"target_interval": "month"},
+            headers=auth_headers,
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["success"] is True
+        assert data["new_interval"] == "month"
+
+    async def test_switch_interval_unauthenticated(
+        self,
+        async_client: AsyncClient,
+    ):
+        """Test switching interval without authentication returns 401."""
+        response = await async_client.post(
+            "/api/v1/billing/subscriptions/switch-interval",
+            json={"target_interval": "year"},
+        )
+
+        assert response.status_code == 401
+
+    @patch("app.services.subscription_service.SubscriptionService.switch_billing_interval")
+    async def test_switch_interval_service_error(
+        self,
+        mock_switch,
+        async_client: AsyncClient,
+        db_session,
+        auth_headers,
+        user_subscription,
+    ):
+        """Test switching interval when service raises ValueError."""
+        mock_switch.side_effect = ValueError("Free tier cannot switch billing intervals")
+
+        response = await async_client.post(
+            "/api/v1/billing/subscriptions/switch-interval",
+            json={"target_interval": "year"},
+            headers=auth_headers,
+        )
+
+        assert response.status_code == 400
+        data = response.json()
+        assert "detail" in data
+
+    @patch("app.services.subscription_service.SubscriptionService.switch_billing_interval")
+    async def test_switch_interval_already_on_target(
+        self,
+        mock_switch,
+        async_client: AsyncClient,
+        db_session,
+        auth_headers,
+        user_subscription,
+    ):
+        """Test switching when already on target interval."""
+        mock_switch.side_effect = ValueError("Already on monthly billing")
+
+        response = await async_client.post(
+            "/api/v1/billing/subscriptions/switch-interval",
+            json={"target_interval": "month"},
+            headers=auth_headers,
+        )
+
+        assert response.status_code == 400
+
 
 class TestPaymentMethodsEndpoints:
     """Tests for payment method management endpoints."""

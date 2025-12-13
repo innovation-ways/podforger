@@ -1,15 +1,15 @@
 'use client';
 
 /**
- * PackageCard Component
+ * PackageCard Component - Sonic Noir Design
  *
- * Displays a single minute package for purchase
- * Part of F084: A La Carte Minute Packages
+ * Displays a single minute package for purchase with
+ * dark premium aesthetic matching the billing page.
  */
 
-import { Check, Sparkles } from 'lucide-react';
+import { Check, Sparkles, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+import { cn } from '@/lib/utils';
 
 interface PackageCardProps {
   packageId: number;
@@ -38,77 +38,107 @@ export function PackageCard({
   onPurchase,
   isLoading,
 }: PackageCardProps) {
-  // Calculate price per minute in cents
+  // Calculate price per minute
   const priceValue = parseFloat(priceDisplay.replace('$', ''));
   const pricePerMinuteCents = Math.round((priceValue / minutes) * 100);
 
   return (
     <div
-      className={`relative bg-white dark:bg-gray-800 rounded-lg border-2 p-6 transition-all ${
+      className={cn(
+        "relative rounded-xl overflow-hidden transition-all duration-300",
+        "bg-white/[0.02] border",
         isPopular
-          ? 'border-primary shadow-lg scale-105'
-          : 'border-gray-200 dark:border-gray-700 hover:border-primary/50'
-      }`}
+          ? "border-primary/50 shadow-lg shadow-primary/10"
+          : "border-white/[0.08] hover:border-primary/30",
+        "hover:shadow-lg hover:shadow-primary/5",
+        "group"
+      )}
     >
-      {/* Popular badge */}
+      {/* Popular badge - top edge */}
       {isPopular && (
-        <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-          <Badge className="bg-primary text-primary-foreground flex items-center gap-1">
-            <Sparkles className="w-3 h-3" />
-            Most Popular
-          </Badge>
-        </div>
+        <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-primary via-primary to-emerald-400" />
       )}
 
-      {/* Savings badge */}
-      {savingsPercent && (
-        <div className="absolute -top-3 right-4">
-          <Badge
-            variant="secondary"
-            className="bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300"
-          >
-            Save {savingsPercent}%
-          </Badge>
+      {/* Content */}
+      <div className="p-5 pt-6">
+        {/* Header */}
+        <div className="flex items-start justify-between mb-4">
+          <div>
+            <h3 className="text-lg font-semibold tracking-tight">{displayName}</h3>
+            {description && (
+              <p className="text-xs text-muted-foreground mt-0.5">{description}</p>
+            )}
+          </div>
+
+          {/* Badges */}
+          <div className="flex flex-col items-end gap-1">
+            {isPopular && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-primary/20 text-primary">
+                <Sparkles className="w-2.5 h-2.5" />
+                Popular
+              </span>
+            )}
+            {savingsPercent && savingsPercent > 0 && (
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/20 text-emerald-400">
+                Save {savingsPercent}%
+              </span>
+            )}
+          </div>
         </div>
-      )}
 
-      <div className="text-center mb-4 pt-2">
-        <h3 className="text-xl font-bold">{displayName}</h3>
-        {description && (
-          <p className="text-sm text-muted-foreground mt-1">{description}</p>
-        )}
+        {/* Price */}
+        <div className="mb-5">
+          <div className="flex items-baseline gap-1">
+            <span className="text-3xl font-bold tracking-tight">{priceDisplay}</span>
+          </div>
+          <p className="text-xs text-muted-foreground mt-1">
+            {pricePerMinuteCents}¢ per minute
+          </p>
+        </div>
+
+        {/* Features */}
+        <ul className="space-y-2.5 mb-5">
+          <li className="flex items-center gap-2.5 text-sm text-foreground/80">
+            <div className="p-0.5 rounded-full bg-primary/20">
+              <Check className="w-3 h-3 text-primary" />
+            </div>
+            <span>{minutes} minutes of audio</span>
+          </li>
+          <li className="flex items-center gap-2.5 text-sm text-foreground/80">
+            <div className="p-0.5 rounded-full bg-primary/20">
+              <Check className="w-3 h-3 text-primary" />
+            </div>
+            <span>Valid for {expiresMonths} months</span>
+          </li>
+          <li className="flex items-center gap-2.5 text-sm text-foreground/80">
+            <div className="p-0.5 rounded-full bg-primary/20">
+              <Check className="w-3 h-3 text-primary" />
+            </div>
+            <span>Use anytime</span>
+          </li>
+        </ul>
+
+        {/* CTA Button */}
+        <Button
+          className={cn(
+            "w-full font-medium transition-all",
+            isPopular
+              ? "bg-primary hover:bg-primary/90 text-primary-foreground"
+              : "bg-white/[0.05] hover:bg-white/[0.08] border border-white/[0.1] hover:border-primary/30"
+          )}
+          onClick={() => onPurchase(packageId)}
+          disabled={isLoading}
+        >
+          {isLoading ? (
+            <>
+              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              Processing...
+            </>
+          ) : (
+            'Buy Now'
+          )}
+        </Button>
       </div>
-
-      <div className="text-center mb-4">
-        <span className="text-4xl font-bold">{priceDisplay}</span>
-        <p className="text-sm text-muted-foreground mt-1">
-          {pricePerMinuteCents}¢ per minute
-        </p>
-      </div>
-
-      <ul className="space-y-2 mb-6">
-        <li className="flex items-center gap-2 text-sm">
-          <Check className="w-4 h-4 text-green-500 flex-shrink-0" />
-          <span>{minutes} minutes of audio</span>
-        </li>
-        <li className="flex items-center gap-2 text-sm">
-          <Check className="w-4 h-4 text-green-500 flex-shrink-0" />
-          <span>Valid for {expiresMonths} months</span>
-        </li>
-        <li className="flex items-center gap-2 text-sm">
-          <Check className="w-4 h-4 text-green-500 flex-shrink-0" />
-          <span>Use anytime</span>
-        </li>
-      </ul>
-
-      <Button
-        className="w-full"
-        variant={isPopular ? 'default' : 'outline'}
-        onClick={() => onPurchase(packageId)}
-        disabled={isLoading}
-      >
-        {isLoading ? 'Processing...' : 'Buy Now'}
-      </Button>
     </div>
   );
 }

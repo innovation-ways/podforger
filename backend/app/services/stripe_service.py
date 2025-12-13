@@ -477,6 +477,150 @@ class StripeService:
             logger.error(f"Invalid webhook signature: {e}")
             raise
 
+    async def modify_subscription_price(
+        self,
+        subscription_id: str,
+        new_price_id: str,
+        proration_behavior: str = "create_prorations",
+    ) -> Subscription:
+        """
+        Modify subscription to use a different price (billing interval switch).
+
+        CRITICAL: This creates an invoice with proration. The customer is charged
+        automatically if they have a payment method on file. Database updates
+        should ONLY happen via webhook after payment confirmation.
+
+        Args:
+            subscription_id: Stripe subscription ID
+            new_price_id: New Stripe price ID to switch to
+            proration_behavior: How to handle proration:
+                - "create_prorations": Create prorated invoice items (default)
+                - "none": No proration
+                - "always_invoice": Always create invoice immediately
+
+        Returns:
+            Updated Stripe Subscription object
+
+        Raises:
+            stripe.error.CardError: On payment failures
+            stripe.error.StripeError: On other Stripe errors
+        """
+        try:
+            logger.info(
+                f"Modifying subscription {subscription_id} to price {new_price_id} "
+                f"(proration: {proration_behavior})"
+            )
+
+            # Get current subscription with items expanded
+            current_sub = Subscription.retrieve(
+                subscription_id,
+                expand=["items"],
+            )
+
+            # Access items from the expanded list
+            if not current_sub.get("items") or not current_sub["items"].get("data"):
+                raise stripe.error.InvalidRequestError(
+                    message="Subscription has no items",
+                    param="subscription_id",
+                )
+
+            item_id = current_sub["items"]["data"][0]["id"]
+
+            # Modify subscription with new price
+            subscription = Subscription.modify(
+                subscription_id,
+                items=[
+                    {
+                        "id": item_id,
+                        "price": new_price_id,
+                    }
+                ],
+                proration_behavior=proration_behavior,
+                expand=["latest_invoice.payment_intent"],
+            )
+
+            logger.info(
+                f"Modified subscription {subscription_id}: "
+                f"status={subscription.status}, "
+                f"latest_invoice={getattr(subscription.latest_invoice, 'id', None)}"
+            )
+            return subscription
+
+        except stripe.error.CardError as e:
+            logger.error(f"Card payment error during subscription modification: {e.user_message}")
+            raise
+        except stripe.error.StripeError as e:
+            logger.error(f"Stripe subscription modification error: {e}")
+            raise
+
+    async def create_subscription_schedule(
+        self,
+        subscription_id: str,
+        new_price_id: str,
+    ) -> stripe.SubscriptionSchedule:
+        """
+        Schedule subscription to change price at end of current period.
+
+        Used for annual → monthly switches where change applies at renewal.
+
+        Args:
+            subscription_id: Stripe subscription ID
+            new_price_id: New Stripe price ID to switch to at period end
+
+        Returns:
+            Stripe SubscriptionSchedule object
+
+        Raises:
+            stripe.error.StripeError: On Stripe API errors
+        """
+        try:
+            logger.info(
+                f"Creating subscription schedule for {subscription_id} "
+                f"to switch to {new_price_id} at period end"
+            )
+
+            # Get current subscription details with items expanded
+            current_sub = Subscription.retrieve(subscription_id, expand=["items"])
+
+            # Extract current price ID using dictionary-style access
+            if not current_sub.get("items") or not current_sub["items"].get("data"):
+                raise stripe.error.InvalidRequestError(
+                    message="Subscription has no items",
+                    param="subscription_id",
+                )
+            current_price_id = current_sub["items"]["data"][0]["price"]["id"]
+
+            # Create schedule from existing subscription
+            schedule = stripe.SubscriptionSchedule.create(
+                from_subscription=subscription_id,
+            )
+
+            # Release the schedule and update subscription to switch at period end
+            # This schedules the price change for the next billing cycle
+            schedule = stripe.SubscriptionSchedule.modify(
+                schedule.id,
+                phases=[
+                    {
+                        # Current phase - keep until end of current period
+                        "items": [{"price": current_price_id}],
+                        "start_date": current_sub["current_period_start"],
+                        "end_date": current_sub["current_period_end"],
+                    },
+                    {
+                        # Next phase - switch to new price
+                        "items": [{"price": new_price_id}],
+                        "start_date": current_sub["current_period_end"],
+                    },
+                ],
+            )
+
+            logger.info(f"Created subscription schedule: {schedule.id}")
+            return schedule
+
+        except stripe.error.StripeError as e:
+            logger.error(f"Stripe subscription schedule error: {e}")
+            raise
+
     async def create_refund(
         self,
         charge_id: str,

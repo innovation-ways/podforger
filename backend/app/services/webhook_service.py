@@ -8,7 +8,7 @@ Handles all Stripe webhook events including:
 """
 
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 
 import stripe
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -83,13 +83,72 @@ class WebhookService:
         )
 
         if subscription:
+            # Extract period dates - handle both dict-style (webhook) and object-style (SDK) access
+            period_start = None
+            period_end = None
+
+            if hasattr(stripe_subscription, "get"):
+                period_start = stripe_subscription.get("current_period_start")
+                period_end = stripe_subscription.get("current_period_end")
+            else:
+                period_start = getattr(stripe_subscription, "current_period_start", None)
+                period_end = getattr(stripe_subscription, "current_period_end", None)
+
+            # Fallback to billing_cycle_anchor and item-level dates
+            if period_start is None:
+                billing_anchor = (
+                    stripe_subscription.get("billing_cycle_anchor")
+                    if hasattr(stripe_subscription, "get")
+                    else getattr(stripe_subscription, "billing_cycle_anchor", None)
+                )
+                if billing_anchor:
+                    period_start = billing_anchor
+
+            if period_start is None or period_end is None:
+                items = (
+                    stripe_subscription.get("items")
+                    if hasattr(stripe_subscription, "get")
+                    else getattr(stripe_subscription, "items", None)
+                )
+                if items:
+                    items_data = (
+                        items.get("data")
+                        if hasattr(items, "get")
+                        else getattr(items, "data", None)
+                    )
+                    if items_data and len(items_data) > 0:
+                        item = items_data[0]
+                        if period_start is None:
+                            period_start = (
+                                item.get("current_period_start")
+                                if hasattr(item, "get")
+                                else getattr(item, "current_period_start", None)
+                            )
+                        if period_end is None:
+                            period_end = (
+                                item.get("current_period_end")
+                                if hasattr(item, "get")
+                                else getattr(item, "current_period_end", None)
+                            )
+
+            current_period_start = (
+                datetime.fromtimestamp(period_start, tz=timezone.utc)
+                if period_start
+                else subscription.current_period_start
+            )
+            current_period_end = (
+                datetime.fromtimestamp(period_end, tz=timezone.utc)
+                if period_end
+                else subscription.current_period_end
+            )
+
             # Update existing record
             await self.subscription_service.update_subscription_from_stripe(
                 db=db,
                 subscription=subscription,
                 status=stripe_subscription.status,
-                current_period_start=datetime.fromtimestamp(stripe_subscription.current_period_start),
-                current_period_end=datetime.fromtimestamp(stripe_subscription.current_period_end),
+                current_period_start=current_period_start,
+                current_period_end=current_period_end,
                 cancel_at_period_end=stripe_subscription.cancel_at_period_end or False,
             )
         else:
@@ -125,26 +184,103 @@ class WebhookService:
             logger.error(f"Subscription not found: {stripe_subscription.id}")
             return
 
+        # Extract period dates - handle both dict-style (webhook) and object-style (SDK) access
+        # Some Stripe events don't include period dates at subscription level
+        period_start = None
+        period_end = None
+
+        # Try subscription-level period dates first
+        if hasattr(stripe_subscription, "get"):
+            # Dict-style access (webhook payload)
+            period_start = stripe_subscription.get("current_period_start")
+            period_end = stripe_subscription.get("current_period_end")
+        else:
+            # Object-style access (SDK)
+            period_start = getattr(stripe_subscription, "current_period_start", None)
+            period_end = getattr(stripe_subscription, "current_period_end", None)
+
+        # Fallback to billing_cycle_anchor for start date
+        if period_start is None:
+            billing_anchor = (
+                stripe_subscription.get("billing_cycle_anchor")
+                if hasattr(stripe_subscription, "get")
+                else getattr(stripe_subscription, "billing_cycle_anchor", None)
+            )
+            if billing_anchor:
+                period_start = billing_anchor
+                logger.info(f"Using billing_cycle_anchor as period_start: {billing_anchor}")
+
+        # Fallback to item-level period dates
+        if period_start is None or period_end is None:
+            items = (
+                stripe_subscription.get("items")
+                if hasattr(stripe_subscription, "get")
+                else getattr(stripe_subscription, "items", None)
+            )
+            if items:
+                items_data = (
+                    items.get("data")
+                    if hasattr(items, "get")
+                    else getattr(items, "data", None)
+                )
+                if items_data and len(items_data) > 0:
+                    item = items_data[0]
+                    if period_start is None:
+                        period_start = (
+                            item.get("current_period_start")
+                            if hasattr(item, "get")
+                            else getattr(item, "current_period_start", None)
+                        )
+                    if period_end is None:
+                        period_end = (
+                            item.get("current_period_end")
+                            if hasattr(item, "get")
+                            else getattr(item, "current_period_end", None)
+                        )
+                    logger.info(f"Using item-level period dates: start={period_start}, end={period_end}")
+
+        # Convert timestamps to datetime
+        current_period_start = (
+            datetime.fromtimestamp(period_start, tz=timezone.utc)
+            if period_start
+            else subscription.current_period_start  # Keep existing value
+        )
+        current_period_end = (
+            datetime.fromtimestamp(period_end, tz=timezone.utc)
+            if period_end
+            else subscription.current_period_end  # Keep existing value
+        )
+
         # Update subscription
         await self.subscription_service.update_subscription_from_stripe(
             db=db,
             subscription=subscription,
             status=stripe_subscription.status,
-            current_period_start=datetime.fromtimestamp(stripe_subscription.current_period_start),
-            current_period_end=datetime.fromtimestamp(stripe_subscription.current_period_end),
+            current_period_start=current_period_start,
+            current_period_end=current_period_end,
             cancel_at_period_end=stripe_subscription.cancel_at_period_end or False,
         )
 
         # Update tier if price changed
-        if stripe_subscription.status == "active" and hasattr(stripe_subscription, "items"):
+        # Use dictionary-style access for Stripe webhook data (more reliable than attribute access)
+        items = stripe_subscription.get("items") if hasattr(stripe_subscription, "get") else getattr(stripe_subscription, "items", None)
+        if stripe_subscription.status == "active" and items:
             try:
-                price_id = stripe_subscription.items.data[0].price.id
-                plan = await self.subscription_service.get_plan_by_stripe_price_id(db, price_id)
-                if plan:
-                    # Extract tier from plan name (e.g., "pro_monthly" -> "pro")
-                    subscription.tier = plan.name.replace("_monthly", "").replace("_annual", "").lower()
-                    subscription.plan_id = plan.plan_id
-            except (IndexError, AttributeError) as e:
+                # Handle both dict-style (webhook) and object-style (SDK) access
+                items_data = items.get("data") if hasattr(items, "get") else getattr(items, "data", None)
+                if items_data and len(items_data) > 0:
+                    item = items_data[0]
+                    price = item.get("price") if hasattr(item, "get") else getattr(item, "price", None)
+                    if price:
+                        price_id = price.get("id") if hasattr(price, "get") else getattr(price, "id", None)
+                        if price_id:
+                            plan = await self.subscription_service.get_plan_by_stripe_price_id(db, price_id)
+                            if plan:
+                                # Extract tier from plan name (e.g., "pro_monthly" -> "pro")
+                                subscription.tier = plan.name.replace("_monthly", "").replace("_annual", "").lower()
+                                subscription.plan_id = plan.plan_id
+                                logger.info(f"Updated subscription tier to {subscription.tier} for {stripe_subscription.id}")
+            except (IndexError, AttributeError, KeyError) as e:
                 logger.warning(f"Could not extract price ID from subscription: {e}")
 
         await db.commit()
@@ -260,9 +396,9 @@ class WebhookService:
             amount_tax_cents=stripe_invoice.tax or 0,
             currency=(stripe_invoice.currency or "usd").upper(),
             status="paid",
-            period_start=datetime.fromtimestamp(stripe_invoice.period_start) if stripe_invoice.period_start else None,
-            period_end=datetime.fromtimestamp(stripe_invoice.period_end) if stripe_invoice.period_end else None,
-            paid_at=datetime.fromtimestamp(stripe_invoice.status_transitions.paid_at) if hasattr(stripe_invoice.status_transitions, 'paid_at') else datetime.utcnow(),
+            period_start=datetime.fromtimestamp(stripe_invoice.period_start, tz=timezone.utc) if stripe_invoice.period_start else None,
+            period_end=datetime.fromtimestamp(stripe_invoice.period_end, tz=timezone.utc) if stripe_invoice.period_end else None,
+            paid_at=datetime.fromtimestamp(stripe_invoice.status_transitions.paid_at, tz=timezone.utc) if hasattr(stripe_invoice.status_transitions, 'paid_at') else datetime.now(timezone.utc),
         )
 
         # F049: Grant monthly quota using UsageService
@@ -608,10 +744,17 @@ class WebhookService:
 
         if not plan:
             # Try to get plan from Stripe price ID
+            # Use dictionary-style access for Stripe SDK response (more reliable)
             try:
-                price_id = stripe_subscription.items.data[0].price.id
-                plan = await self.subscription_service.get_plan_by_stripe_price_id(db, price_id)
-            except (IndexError, AttributeError) as e:
+                items = stripe_subscription.get("items") if hasattr(stripe_subscription, "get") else getattr(stripe_subscription, "items", None)
+                items_data = items.get("data") if hasattr(items, "get") else getattr(items, "data", None) if items else None
+                if items_data and len(items_data) > 0:
+                    item = items_data[0]
+                    price = item.get("price") if hasattr(item, "get") else getattr(item, "price", None)
+                    price_id = price.get("id") if hasattr(price, "get") else getattr(price, "id", None) if price else None
+                    if price_id:
+                        plan = await self.subscription_service.get_plan_by_stripe_price_id(db, price_id)
+            except (IndexError, AttributeError, KeyError) as e:
                 logger.warning(f"Could not extract price ID from subscription: {e}")
 
         if not plan:
@@ -621,9 +764,8 @@ class WebhookService:
             return
 
         # Extract period dates from Stripe subscription
-        from datetime import datetime
-        current_period_start = datetime.fromtimestamp(stripe_subscription.current_period_start)
-        current_period_end = datetime.fromtimestamp(stripe_subscription.current_period_end)
+        current_period_start = datetime.fromtimestamp(stripe_subscription.current_period_start, tz=timezone.utc)
+        current_period_end = datetime.fromtimestamp(stripe_subscription.current_period_end, tz=timezone.utc)
 
         # Check if subscription already exists for this user
         existing_subscription = await self.subscription_service.get_user_subscription(db, user_id)
