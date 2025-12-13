@@ -7,7 +7,7 @@
 
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -163,23 +163,29 @@ interface PodcastCardProps {
 }
 
 function PodcastCard({ podcast }: PodcastCardProps) {
+  const [imageError, setImageError] = useState(false);
+  // Always construct cover image URL from podcast ID (proxy route handles auth)
+  const coverImageUrl = `/api/podcasts/${podcast.id}/cover`;
+
   return (
-    <Card className="overflow-hidden hover:shadow-md transition-shadow">
+    <Card className="overflow-hidden group hover:shadow-md transition-shadow">
       <Link href={`/dashboard/library/podcasts/${podcast.id}`}>
         <CardHeader className="pb-3">
           <div className="flex items-start gap-4">
             {/* Podcast cover */}
-            <div className="relative h-16 w-16 rounded-md overflow-hidden shrink-0 bg-muted">
-              {podcast.coverImageUrl ? (
+            <div className="relative h-16 w-16 rounded-md overflow-hidden shrink-0 bg-gradient-to-br from-primary/20 to-primary/5">
+              {!imageError ? (
                 <Image
-                  src={podcast.coverImageUrl}
+                  src={coverImageUrl}
                   alt={podcast.title}
                   fill
-                  className="object-cover"
+                  className="object-cover group-hover:scale-105 transition-transform"
+                  unoptimized
+                  onError={() => setImageError(true)}
                 />
               ) : (
                 <div className="h-full w-full flex items-center justify-center">
-                  <Music className="h-6 w-6 text-muted-foreground" />
+                  <Music className="h-6 w-6 text-primary/60" />
                 </div>
               )}
             </div>

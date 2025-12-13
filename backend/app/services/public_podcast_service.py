@@ -30,6 +30,7 @@ class PublicPodcastService:
         topic: str | None = None,
         order_by: str = "created_at",
         order_direction: str = "desc",
+        exclude_user_id: int | None = None,
     ) -> dict:
         """
         Get paginated list of public podcasts with optional filtering.
@@ -42,12 +43,23 @@ class PublicPodcastService:
             topic: Topic keyword filter
             order_by: Sort field (created_at, title, episode_count)
             order_direction: Sort direction (asc, desc)
+            exclude_user_id: If provided, exclude podcasts owned by this user
 
         Returns:
             Dict with keys: podcasts (list), total (int)
         """
         # Base query - only public podcasts
         query = select(Podcast).where(Podcast.is_public == True)
+
+        # Exclude podcasts owned by the specified user (for "hide own podcasts" feature)
+        if exclude_user_id is not None:
+            # Get podcast IDs owned by this user
+            owned_podcast_ids_subquery = (
+                select(UserPodcast.podcast_id)
+                .where(UserPodcast.user_id == exclude_user_id)
+                .where(UserPodcast.role == "owner")
+            )
+            query = query.where(Podcast.podcast_id.not_in(owned_podcast_ids_subquery))
 
         # Apply filters
         if search:

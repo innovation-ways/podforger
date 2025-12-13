@@ -3,7 +3,7 @@
  * F083: Public Library Subscriptions
  *
  * API functions for fetching public podcasts
- * - Podcast list/detail: No auth required
+ * - Podcast list: Uses authenticated API to exclude user's own podcasts
  * - Episode endpoints: Auth required
  */
 
@@ -24,8 +24,11 @@ const API_BASE = 'http://localhost:8000/api/v1';
 /**
  * List public podcasts with optional filtering
  *
+ * Uses authenticated API call to automatically exclude user's own podcasts
+ * from the Discover tab (backend filters based on current user).
+ *
  * @param params - Query parameters for filtering and pagination
- * @returns List of public podcasts
+ * @returns List of public podcasts (excluding user's own when authenticated)
  */
 export async function listPublicPodcasts(
   params: PublicPodcastListParams = {}
@@ -39,31 +42,43 @@ export async function listPublicPodcasts(
   if (params.orderDirection) searchParams.set('orderDirection', params.orderDirection);
   if (params.limit !== undefined) searchParams.set('limit', String(params.limit));
   if (params.offset !== undefined) searchParams.set('offset', String(params.offset));
+  // Always exclude own podcasts when authenticated
+  searchParams.set('excludeOwn', 'true');
 
   const queryString = searchParams.toString();
-  const url = `${API_BASE}/podcasts/public${queryString ? `?${queryString}` : ''}`;
+  const endpoint = `/podcasts/public${queryString ? `?${queryString}` : ''}`;
 
-  const response = await fetch(url);
-
-  if (!response.ok) {
-    throw new Error(`Failed to fetch public podcasts: ${response.statusText}`);
-  }
-
-  const data = await response.json();
+  // Use apiClient for authenticated requests - this passes the JWT token
+  // which allows backend to identify user and exclude their own podcasts
+  const data = await apiClient<{
+    items: Array<{
+      podcastId: number;
+      title: string;
+      description: string | null;
+      coverImageUrl?: string | null;
+      subscriberCount?: number;
+      episodeCount: number;
+      lastEpisodeDate?: string | null;
+      ownerUsername?: string;
+      languageCode?: string;
+      topicKeywords?: string[];
+    }>;
+    total: number;
+    limit: number;
+    offset: number;
+  }>(endpoint);
 
   // Transform the response to match our interface
-  // The backend returns items, we transform to podcasts
   return {
-    podcasts: (data.items || data.podcasts || []).map(
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (item: any): PublicPodcastForDiscover => ({
-        id: item.podcastId || item.id,
+    podcasts: (data.items || []).map(
+      (item): PublicPodcastForDiscover => ({
+        id: item.podcastId,
         title: item.title,
         description: item.description,
         coverImageUrl: item.coverImageUrl || null,
         subscriberCount: item.subscriberCount || 0,
         episodeCount: item.episodeCount || 0,
-        latestEpisodeAt: item.lastEpisodeDate || item.latestEpisodeAt || null,
+        latestEpisodeAt: item.lastEpisodeDate || null,
         ownerUsername: item.ownerUsername,
         languageCode: item.languageCode,
         topicKeywords: item.topicKeywords,

@@ -30,8 +30,9 @@ import type {
  * @returns Subscription response with ID and timestamp
  */
 export async function subscribe(podcastId: number): Promise<SubscriptionResponse> {
-  return apiClient<SubscriptionResponse>(`/subscriptions/${podcastId}`, {
+  return apiClient<SubscriptionResponse>('/subscriptions', {
     method: 'POST',
+    body: JSON.stringify({ podcast_id: podcastId }),
   });
 }
 
@@ -149,7 +150,33 @@ export async function getPodcastStats(podcastId: number): Promise<PodcastStatsRe
  * @returns List of public podcasts with subscriber and play counts
  */
 export async function getMyPublicPodcasts(): Promise<MyPublicPodcastsResponse> {
-  return apiClient<MyPublicPodcastsResponse>('/podcasts/my-public');
+  // Backend endpoint is /podcasts/my-public/stats and returns { items, totalSubscribers, totalPlays }
+  const response = await apiClient<{
+    items: Array<{
+      podcast_id: number;
+      title: string;
+      subscriber_count: number;
+      total_play_count: number;
+      episode_count: number;
+    }>;
+    totalSubscribers: number;
+    totalPlays: number;
+  }>('/podcasts/my-public/stats');
+
+  // Map snake_case backend response to camelCase frontend types
+  // Note: Backend doesn't return cover_image_url and latest_episode_at, so we default to null
+  return {
+    podcasts: response.items.map((item) => ({
+      podcastId: item.podcast_id,
+      title: item.title,
+      coverImageUrl: null, // Not returned by this endpoint
+      subscriberCount: item.subscriber_count,
+      totalPlayCount: item.total_play_count,
+      episodeCount: item.episode_count,
+      latestEpisodeAt: null, // Not returned by this endpoint
+    })),
+    total: response.items.length,
+  };
 }
 
 // ============================================================================

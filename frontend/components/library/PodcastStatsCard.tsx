@@ -8,6 +8,8 @@
 
 'use client';
 
+import { useState } from 'react';
+import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Users, Play, Music } from 'lucide-react';
 import Image from 'next/image';
@@ -53,33 +55,43 @@ function formatNumber(num: number): string {
  * <PodcastStatsCard podcast={myPodcast} />
  */
 export function PodcastStatsCard({ podcast }: PodcastStatsCardProps) {
-  return (
-    <Card>
-      <CardHeader className="flex flex-row items-center gap-4 pb-4">
-        {/* Podcast cover */}
-        <div className="relative h-16 w-16 rounded-md overflow-hidden shrink-0 bg-muted">
-          {podcast.coverImageUrl ? (
-            <Image
-              src={podcast.coverImageUrl}
-              alt={podcast.title}
-              fill
-              className="object-cover"
-              data-testid="podcast-cover-image"
-            />
-          ) : (
-            <div className="h-full w-full flex items-center justify-center">
-              <Music className="h-6 w-6 text-muted-foreground" />
-            </div>
-          )}
-        </div>
+  const [imageError, setImageError] = useState(false);
+  // Construct cover image URL from podcast ID (proxy route handles auth)
+  const coverImageUrl = `/api/podcasts/${podcast.podcastId}/cover`;
 
-        <div className="flex-1 min-w-0">
-          <CardTitle className="text-lg truncate">{podcast.title}</CardTitle>
-          <p className="text-sm text-muted-foreground">
-            {podcast.episodeCount} episodes
-          </p>
-        </div>
-      </CardHeader>
+  return (
+    <Card className="group hover:shadow-md transition-shadow">
+      <Link href={`/dashboard/library/podcasts/${podcast.podcastId}`}>
+        <CardHeader className="flex flex-row items-center gap-4 pb-4 cursor-pointer">
+          {/* Podcast cover */}
+          <div className="relative h-16 w-16 rounded-md overflow-hidden shrink-0 bg-gradient-to-br from-primary/20 to-primary/5">
+            {!imageError ? (
+              <Image
+                src={coverImageUrl}
+                alt={podcast.title}
+                fill
+                className="object-cover group-hover:scale-105 transition-transform"
+                data-testid="podcast-cover-image"
+                unoptimized
+                onError={() => setImageError(true)}
+              />
+            ) : (
+              <div className="h-full w-full flex items-center justify-center">
+                <Music className="h-6 w-6 text-primary/60" />
+              </div>
+            )}
+          </div>
+
+          <div className="flex-1 min-w-0">
+            <CardTitle className="text-lg truncate group-hover:text-primary transition-colors">
+              {podcast.title}
+            </CardTitle>
+            <p className="text-sm text-muted-foreground">
+              {podcast.episodeCount} episodes
+            </p>
+          </div>
+        </CardHeader>
+      </Link>
 
       <CardContent>
         <div className="grid grid-cols-2 gap-4">

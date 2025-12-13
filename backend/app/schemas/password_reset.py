@@ -124,3 +124,7 @@ class SessionResponse(BaseModel):
         default="user",
         description="User's role"
     )
+    is_active: bool = Field(
+        default=True,
+        description="Whether the user account is active"
+    )

@@ -90,6 +90,69 @@ async def subscribe_to_podcast(
         raise HTTPException(status_code=400, detail=str(e)) from None
 
 
+@router.post(
+    "/{podcast_id}",
+    response_model=SubscriptionResponse,
+    status_code=status.HTTP_201_CREATED,
+    responses={
+        200: {"description": "Already subscribed", "model": SubscriptionResponse},
+        400: {"description": "Cannot subscribe to private or own podcast"},
+        404: {"description": "Podcast not found"},
+    },
+)
+async def subscribe_to_podcast_by_id(
+    podcast_id: int,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    response: Response,
+):
+    """
+    Subscribe to a public podcast by ID (path parameter).
+
+    Alternative endpoint that accepts podcast_id as path parameter.
+    Creates a new subscription or returns existing if already subscribed.
+    Returns 201 Created for new subscriptions, 200 OK for existing ones.
+    """
+    logger.info(
+        "subscribe_request_by_id",
+        user_id=current_user.user_id,
+        podcast_id=podcast_id,
+    )
+
+    service = PodcastSubscriptionService(db)
+
+    # Check for existing active subscription before calling subscribe
+    existing = await service.get_subscription(
+        user_id=current_user.user_id,
+        podcast_id=podcast_id,
+    )
+    already_subscribed = existing is not None and existing.is_active
+
+    try:
+        subscription = await service.subscribe(
+            user_id=current_user.user_id,
+            podcast_id=podcast_id,
+        )
+
+        # Return 200 OK for existing subscriptions, 201 Created for new ones
+        if already_subscribed:
+            response.status_code = status.HTTP_200_OK
+
+        return SubscriptionResponse(
+            subscription_id=subscription.subscription_id,
+            user_id=subscription.user_id,
+            podcast_id=subscription.podcast_id,
+            is_active=subscription.is_active,
+            subscribed_at=subscription.subscribed_at,
+            notification_enabled=subscription.notification_enabled,
+        )
+    except ValueError as e:
+        error_msg = str(e).lower()
+        if "not found" in error_msg:
+            raise HTTPException(status_code=404, detail=str(e)) from None
+        raise HTTPException(status_code=400, detail=str(e)) from None
+
+
 @router.delete(
     "/{podcast_id}",
     responses={
@@ -135,8 +198,8 @@ async def unsubscribe_from_podcast(
 async def get_subscriptions(
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
-    page: Annotated[int, Query(ge=1)] = 1,
-    per_page: Annotated[int, Query(ge=1, le=100, alias="perPage")] = 20,
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
 ):
     """
     Get user's podcast subscriptions.
@@ -144,13 +207,15 @@ async def get_subscriptions(
     Returns paginated list of subscribed podcasts with metadata.
     """
     service = PodcastSubscriptionService(db)
+    # Convert limit/offset to page/per_page for service
+    page = (offset // limit) + 1 if limit > 0 else 1
     result = await service.get_subscriptions(
         user_id=current_user.user_id,
         page=page,
-        per_page=per_page,
+        per_page=limit,
     )
 
-    items = [
+    subscriptions = [
         SubscribedPodcast(
             subscription_id=item["subscription_id"],
             podcast_id=item["podcast_id"],
@@ -168,11 +233,10 @@ async def get_subscriptions(
     ]
 
     return SubscriptionListResponse(
-        items=items,
+        subscriptions=subscriptions,
         total=result["total"],
-        page=result["page"],
-        per_page=result["per_page"],
-        pages=result["pages"],
+        limit=limit,
+        offset=offset,
     )
 
 

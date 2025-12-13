@@ -131,7 +131,7 @@ class TestSubscriptionListResponse:
         """Test creating a valid subscription list response."""
         now = datetime.now(timezone.utc)
         data = {
-            "items": [
+            "subscriptions": [
                 {
                     "subscription_id": 1,
                     "podcast_id": 20,
@@ -147,13 +147,14 @@ class TestSubscriptionListResponse:
                 }
             ],
             "total": 1,
-            "page": 1,
-            "per_page": 20,
-            "pages": 1,
+            "limit": 20,
+            "offset": 0,
         }
         schema = SubscriptionListResponse(**data)
-        assert len(schema.items) == 1
+        assert len(schema.subscriptions) == 1
         assert schema.total == 1
+        assert schema.limit == 20
+        assert schema.offset == 0
 
 
 class TestSubscriptionFeedItem:

@@ -803,6 +803,14 @@ async def discover_topics_task(payload: dict) -> None:
                         topic_ids=[t.topic_id for t in topics],
                     )
 
+                    # Validate: Fail early if no topics available
+                    if len(topics) == 0:
+                        raise ValueError(
+                            f"No topics available for episode {episode_id}. "
+                            f"All existing topics are used and no new topics could be discovered from articles. "
+                            f"Try fetching new RSS articles or wait for article availability."
+                        )
+
                 # Stage 4: Assign topics to episode and mark as used
                 async with track_stage(stage_name="assign_topics_to_episode"):
                     from app.models.topic import EpisodeTopic

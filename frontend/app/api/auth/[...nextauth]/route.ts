@@ -2,6 +2,7 @@
  * NextAuth.js Route Handler
  *
  * F070: NextAuth.js Migration
+ * Updated: 2024-12-13 - Added isActive to session user object
  *
  * This is the main configuration for NextAuth.js authentication.
  * It handles:
@@ -186,6 +187,7 @@ export const authOptions: NextAuthOptions = {
             email: backendUser.email,
             tier: backendUser.tier,
             isVerified: backendUser.is_verified, // ← Fresh from database
+            isActive: backendUser.is_active, // ← Fresh from database
             role: backendUser.role,
             isSuperuser: backendUser.role === 'admin',
           };
@@ -197,6 +199,7 @@ export const authOptions: NextAuthOptions = {
             email: token.email as string,
             tier: token.tier as string,
             isVerified: token.isVerified as boolean,
+            isActive: true, // Default to active if backend unavailable
             role: token.role as string,
             isSuperuser: token.isSuperuser as boolean,
           };
@@ -210,6 +213,7 @@ export const authOptions: NextAuthOptions = {
           email: token.email as string,
           tier: token.tier as string,
           isVerified: token.isVerified as boolean,
+          isActive: true, // Default to active if backend unavailable
           role: token.role as string,
           isSuperuser: token.isSuperuser as boolean,
         };

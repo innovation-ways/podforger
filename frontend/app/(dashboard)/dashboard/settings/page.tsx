@@ -7,7 +7,7 @@
  * matching the Spotify-inspired design system.
  */
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { useTheme } from 'next-themes';
 import { useAuth } from '@/lib/hooks/useAuth';
 import { useUserProfile, useUpdateUserProfile } from '@/lib/hooks/useUserProfile';
@@ -124,6 +124,7 @@ function NotificationRow({
   checked,
   onCheckedChange,
   disabled,
+  testId,
 }: {
   id: string;
   label: string;
@@ -131,9 +132,13 @@ function NotificationRow({
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
   disabled?: boolean;
+  testId?: string;
 }) {
   return (
-    <div className="flex items-center justify-between py-3 border-b border-white/[0.04] last:border-0">
+    <div
+      className="flex items-center justify-between py-3 border-b border-white/[0.04] last:border-0"
+      data-testid={testId}
+    >
       <div className="space-y-0.5 pr-4">
         <Label htmlFor={id} className="text-sm font-medium cursor-pointer">
           {label}
@@ -146,6 +151,7 @@ function NotificationRow({
         onCheckedChange={onCheckedChange}
         disabled={disabled}
         className="data-[state=checked]:bg-primary"
+        data-testid={testId ? `${testId}-switch` : undefined}
       />
     </div>
   );
@@ -159,16 +165,19 @@ function ThemeOption({
   icon: Icon,
   isSelected,
   onClick,
+  testId,
 }: {
   label: string;
   icon: React.ElementType;
   isSelected: boolean;
   onClick: () => void;
+  testId?: string;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
+      data-testid={testId}
       className={cn(
         "relative flex flex-col items-center gap-2 p-4 rounded-xl border transition-all duration-200",
         isSelected
@@ -214,7 +223,6 @@ export default function SettingsPage() {
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isPasswordDialogOpen, setIsPasswordDialogOpen] = useState(false);
-  const [availableTimezones, setAvailableTimezones] = useState(getTimezonesForCountry(null));
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [showUnsavedDialog, setShowUnsavedDialog] = useState(false);
   const [pendingAction, setPendingAction] = useState<'cancel' | 'navigate' | null>(null);
@@ -222,10 +230,35 @@ export default function SettingsPage() {
   const [avatarError, setAvatarError] = useState(false);
   const [avatarBlobUrl, setAvatarBlobUrl] = useState<string | null>(null);
 
+  // Compute available timezones based on the current country selection
+  // Priority: formData.country (user edited) > profile.country (from server) > null
+  const effectiveCountry = formData.country || profile?.country || null;
+  const availableTimezones = useMemo(() => {
+    return getTimezonesForCountry(effectiveCountry);
+  }, [effectiveCountry]);
+
+  // Compute effective timezone value for the Select
+  // Priority: formData.timezone (if valid in current options) > profile.timezone (initial load)
+  const effectiveTimezone = useMemo(() => {
+    // Check if formData.timezone is valid in current available options
+    const formTimezoneValid = availableTimezones.some(tz => tz.value === formData.timezone);
+    if (formTimezoneValid) {
+      return formData.timezone;
+    }
+    // Fall back to profile timezone if valid
+    if (profile?.timezone) {
+      const profileTimezoneValid = availableTimezones.some(tz => tz.value === profile.timezone);
+      if (profileTimezoneValid) {
+        return profile.timezone;
+      }
+    }
+    // Return empty string to show placeholder
+    return '';
+  }, [formData.timezone, profile?.timezone, availableTimezones]);
+
   // Initialize form data when profile and preferences are loaded
   useEffect(() => {
     if (profile) {
-      const newCountry = profile.country || '';
       // eslint-disable-next-line react-hooks/set-state-in-effect -- Intentional: initialize form from server data
       setFormData((prev) => ({
         ...prev,
@@ -233,19 +266,15 @@ export default function SettingsPage() {
         first_name: profile.firstName || '',
         last_name: profile.lastName || '',
         timezone: profile.timezone || 'UTC',
-        country: newCountry,
+        country: profile.country || '',
         preferred_language: profile.preferredLanguage || 'en',
         theme: (preferences?.theme as 'light' | 'dark' | 'system') || 'system',
       }));
-
-      // Update available timezones based on country
-      if (newCountry) {
-        setAvailableTimezones(getTimezonesForCountry(newCountry));
-      }
     }
   }, [profile, preferences]);
 
   // Detect unsaved changes
+  // Use effective values for timezone and country to avoid false positives during initial load
   useEffect(() => {
     if (!profile || !preferences) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- Intentional: derived state sync
@@ -257,13 +286,13 @@ export default function SettingsPage() {
       formData.email !== (profile.email || '') ||
       formData.first_name !== (profile.firstName || '') ||
       formData.last_name !== (profile.lastName || '') ||
-      formData.timezone !== (profile.timezone || 'UTC') ||
-      formData.country !== (profile.country || '') ||
+      effectiveTimezone !== (profile.timezone || 'UTC') ||
+      effectiveCountry !== (profile.country || '') ||
       formData.preferred_language !== (profile.preferredLanguage || 'en') ||
       formData.theme !== (preferences.theme || 'system');
 
     setHasUnsavedChanges(hasChanges);
-  }, [formData, profile, preferences]);
+  }, [formData, profile, preferences, effectiveTimezone, effectiveCountry]);
 
   // Browser unload warning
   useEffect(() => {
@@ -322,11 +351,22 @@ export default function SettingsPage() {
       }
 
       try {
+        // Get access token from NextAuth session
+        const sessionResponse = await fetch('/api/auth/session');
+        const session = sessionResponse.ok ? await sessionResponse.json() : null;
+        const accessToken = session?.accessToken;
+
         const backendUrl = process.env.NEXT_PUBLIC_AUTH_URL || 'http://localhost:8000';
         const url = `${backendUrl}${avatarInfo.avatar_url}?t=${avatarInfo.avatar_updated_date || ''}`;
 
+        const headers: Record<string, string> = {};
+        if (accessToken) {
+          headers['Authorization'] = `Bearer ${accessToken}`;
+        }
+
         const response = await fetch(url, {
           credentials: 'include',
+          headers,
         });
 
         if (!response.ok) {
@@ -363,14 +403,15 @@ export default function SettingsPage() {
     : null;
 
   const handleCountryChange = (countryCode: string) => {
-    setFormData({ ...formData, country: countryCode });
-
+    // Get timezones for the new country to check if current timezone is valid
     const timezones = getTimezonesForCountry(countryCode);
-    setAvailableTimezones(timezones);
-
     const currentTimezoneValid = timezones.some(tz => tz.value === formData.timezone);
+
+    // Update country and reset timezone if not valid for new country
     if (!currentTimezoneValid && timezones.length > 0) {
-      setFormData(prev => ({ ...prev, timezone: timezones[0].value }));
+      setFormData({ ...formData, country: countryCode, timezone: timezones[0].value });
+    } else {
+      setFormData({ ...formData, country: countryCode });
     }
   };
 
@@ -393,12 +434,13 @@ export default function SettingsPage() {
         updates.last_name = formData.last_name;
       }
 
-      if (formData.timezone !== profile?.timezone) {
-        updates.timezone = formData.timezone;
+      // Use effective values for timezone and country since the UI displays effective values
+      if (effectiveTimezone !== (profile?.timezone || 'UTC')) {
+        updates.timezone = effectiveTimezone;
       }
 
-      if (formData.country !== (profile?.country || '')) {
-        updates.country = formData.country || null;
+      if (effectiveCountry !== (profile?.country || '')) {
+        updates.country = effectiveCountry || null;
       }
 
       if (formData.preferred_language !== profile?.preferredLanguage) {
@@ -468,9 +510,8 @@ export default function SettingsPage() {
       }
       localStorage.setItem('theme', originalTheme);
 
-      if (newCountry) {
-        setAvailableTimezones(getTimezonesForCountry(newCountry));
-      }
+      // Note: availableTimezones is computed via useMemo from formData.country,
+      // so it will automatically update when we reset formData above
       setHasUnsavedChanges(false);
       toast.info('Changes discarded');
     }
@@ -773,17 +814,22 @@ export default function SettingsPage() {
                   <Globe className="w-3.5 h-3.5" />
                   Country
                 </Label>
-                <Select value={formData.country} onValueChange={handleCountryChange}>
+                {/* Key forces remount when profile loads to ensure Select displays correct initial value */}
+                <Select
+                  key={`country-${profile?.country || 'init'}`}
+                  value={effectiveCountry || ''}
+                  onValueChange={handleCountryChange}
+                >
                   <SelectTrigger
                     id="country"
                     data-testid="settings-country-select"
                     className="mt-1.5 bg-white/[0.03] border-white/[0.08]"
                   >
                     <SelectValue placeholder="Select country">
-                      {formData.country && getCountryByCode(formData.country) ? (
+                      {effectiveCountry && getCountryByCode(effectiveCountry) ? (
                         <span className="flex items-center gap-2">
-                          <span>{getCountryByCode(formData.country)?.flag}</span>
-                          <span>{getCountryByCode(formData.country)?.name}</span>
+                          <span>{getCountryByCode(effectiveCountry)?.flag}</span>
+                          <span>{getCountryByCode(effectiveCountry)?.name}</span>
                         </span>
                       ) : (
                         'Select country'
@@ -845,13 +891,17 @@ export default function SettingsPage() {
                 <Clock className="w-3.5 h-3.5" />
                 Timezone <span className="text-primary">*</span>
               </Label>
+              {/* Key forces remount when profile loads to ensure Select displays correct initial value */}
               <Select
-                value={formData.timezone}
+                key={`tz-${profile?.timezone || 'init'}-${effectiveCountry || 'none'}`}
+                value={effectiveTimezone}
                 onValueChange={(value) => setFormData({ ...formData, timezone: value })}
               >
                 <SelectTrigger
                   id="timezone"
                   data-testid="settings-timezone-select"
+                  data-effective-timezone={effectiveTimezone}
+                  data-effective-country={effectiveCountry}
                   className="mt-1.5 bg-white/[0.03] border-white/[0.08]"
                 >
                   <SelectValue placeholder="Select timezone" />
@@ -913,18 +963,21 @@ export default function SettingsPage() {
               icon={Sun}
               isSelected={formData.theme === 'light'}
               onClick={() => handleThemeChange('light')}
+              testId="theme-light-button"
             />
             <ThemeOption
               label="Dark"
               icon={Moon}
               isSelected={formData.theme === 'dark'}
               onClick={() => handleThemeChange('dark')}
+              testId="theme-dark-button"
             />
             <ThemeOption
               label="System"
               icon={Monitor}
               isSelected={formData.theme === 'system'}
               onClick={() => handleThemeChange('system')}
+              testId="theme-system-button"
             />
           </div>
         </SettingsCard>
@@ -942,45 +995,50 @@ export default function SettingsPage() {
               id="email_on_episode_complete"
               label="Episode Complete"
               description="When an episode finishes generating"
-              checked={preferences?.email_on_episode_complete ?? true}
+              checked={preferences?.emailOnEpisodeComplete ?? true}
               onCheckedChange={(checked) => handleNotificationToggle('email_on_episode_complete', checked)}
               disabled={updatePreferences.isPending}
+              testId="notification-episode-complete"
             />
 
             <NotificationRow
               id="email_on_episode_error"
               label="Episode Error"
               description="When an episode generation fails"
-              checked={preferences?.email_on_episode_error ?? true}
+              checked={preferences?.emailOnEpisodeError ?? true}
               onCheckedChange={(checked) => handleNotificationToggle('email_on_episode_error', checked)}
               disabled={updatePreferences.isPending}
+              testId="notification-episode-error"
             />
 
             <NotificationRow
               id="email_on_podcast_invite"
               label="Podcast Invite"
               description="When someone invites you to a podcast"
-              checked={preferences?.email_on_podcast_invite ?? true}
+              checked={preferences?.emailOnPodcastInvite ?? true}
               onCheckedChange={(checked) => handleNotificationToggle('email_on_podcast_invite', checked)}
               disabled={updatePreferences.isPending}
+              testId="notification-podcast-invite"
             />
 
             <NotificationRow
               id="email_weekly_digest"
               label="Weekly Digest"
               description="Weekly summary of your podcast activity"
-              checked={preferences?.email_weekly_digest ?? false}
+              checked={preferences?.emailWeeklyDigest ?? false}
               onCheckedChange={(checked) => handleNotificationToggle('email_weekly_digest', checked)}
               disabled={updatePreferences.isPending}
+              testId="notification-weekly-digest"
             />
 
             <NotificationRow
               id="email_marketing"
               label="Marketing"
               description="News, updates, and special offers"
-              checked={preferences?.email_marketing ?? false}
+              checked={preferences?.emailMarketing ?? false}
               onCheckedChange={(checked) => handleNotificationToggle('email_marketing', checked)}
               disabled={updatePreferences.isPending}
+              testId="notification-marketing"
             />
           </div>
         </SettingsCard>

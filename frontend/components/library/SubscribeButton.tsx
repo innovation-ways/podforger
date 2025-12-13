@@ -74,14 +74,14 @@ export function SubscribeButton({
       onClick={handleClick}
       disabled={isPending}
       className={cn(className)}
-      aria-label={isSubscribed ? 'Subscribed - click to unsubscribe' : 'Subscribe to podcast'}
+      aria-label={isSubscribed ? 'Unsubscribe from podcast' : 'Subscribe to podcast'}
     >
       {isPending ? (
         <Loader2 className="h-4 w-4 animate-spin" />
       ) : isSubscribed ? (
         <>
           <BellOff className="h-4 w-4 mr-2" />
-          Subscribed
+          Unsubscribe
         </>
       ) : (
         <>

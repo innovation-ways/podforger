@@ -131,17 +131,18 @@ export function useUnreadCount() {
 export function useSubscribe() {
   const queryClient = useQueryClient();
 
-  return useMutation<SubscriptionResponse, Error & { response?: { data?: { detail?: string } } }, number>({
+  return useMutation<SubscriptionResponse, Error, number>({
     mutationFn: (podcastId: number) => subscriptionsApi.subscribe(podcastId),
-    onSuccess: (data) => {
-      toast.success(data.message || 'Subscribed successfully!');
+    onSuccess: () => {
+      // No toast - button text change is sufficient feedback
       queryClient.invalidateQueries({ queryKey: ['subscriptions'] });
       queryClient.invalidateQueries({ queryKey: ['public-podcasts'] });
       queryClient.invalidateQueries({ queryKey: ['unread-count'] });
     },
     onError: (error) => {
-      const errorMessage =
-        error.response?.data?.detail || 'Failed to subscribe. Please try again.';
+      // ApiError from client.ts includes the backend error message in error.message
+      console.log('[useSubscribe] Error received:', error.message, error);
+      const errorMessage = error.message || 'Failed to subscribe. Please try again.';
       toast.error(errorMessage);
     },
   });
@@ -165,17 +166,17 @@ export function useSubscribe() {
 export function useUnsubscribe() {
   const queryClient = useQueryClient();
 
-  return useMutation<MessageResponse, Error & { response?: { data?: { detail?: string } } }, number>({
+  return useMutation<MessageResponse, Error, number>({
     mutationFn: (podcastId: number) => subscriptionsApi.unsubscribe(podcastId),
     onSuccess: () => {
-      toast.success('Unsubscribed successfully');
+      // No toast - button text change is sufficient feedback
       queryClient.invalidateQueries({ queryKey: ['subscriptions'] });
       queryClient.invalidateQueries({ queryKey: ['subscription-feed'] });
       queryClient.invalidateQueries({ queryKey: ['unread-count'] });
     },
     onError: (error) => {
-      const errorMessage =
-        error.response?.data?.detail || 'Failed to unsubscribe. Please try again.';
+      // ApiError from client.ts includes the backend error message in error.message
+      const errorMessage = error.message || 'Failed to unsubscribe. Please try again.';
       toast.error(errorMessage);
     },
   });

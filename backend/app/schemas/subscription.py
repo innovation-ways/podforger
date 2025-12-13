@@ -90,11 +90,10 @@ class SubscribedPodcast(SubscriptionBase):
 class SubscriptionListResponse(SubscriptionBase):
     """Paginated list of subscribed podcasts."""
 
-    items: list[SubscribedPodcast] = Field(..., description="List of subscribed podcasts")
+    subscriptions: list[SubscribedPodcast] = Field(..., description="List of subscribed podcasts")
     total: int = Field(..., description="Total number of subscriptions")
-    page: int = Field(..., description="Current page number")
-    per_page: int = Field(..., description="Items per page")
-    pages: int = Field(..., description="Total number of pages")
+    limit: int = Field(..., description="Items per page (limit)")
+    offset: int = Field(..., description="Pagination offset")
 
 
 # ============================================================================

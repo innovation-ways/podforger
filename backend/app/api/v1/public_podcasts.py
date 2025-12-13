@@ -2,17 +2,17 @@
 Public Podcast Discovery API endpoints (DD-17 Phase 3, F083 Episodes).
 
 Provides REST API for publicly accessible podcast browsing and search.
-- Podcast list/detail: NO AUTHENTICATION REQUIRED - publicly accessible
+- Podcast list/detail: OPTIONAL AUTHENTICATION - excludes own podcasts when authenticated
 - Episode endpoints: AUTHENTICATION REQUIRED - for logged-in users only
 """
 
-from typing import Literal
+from typing import Literal, Optional
 
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.dependencies import get_current_user
+from app.api.dependencies import get_current_user, get_optional_current_user
 from app.core.database import get_db
 from app.models.user import User
 from app.schemas.public_podcast import (
@@ -64,9 +64,16 @@ async def list_public_podcasts(
     order_direction: Literal["asc", "desc"] = Query("desc", description="Sort direction: asc or desc"),
     limit: int = Query(20, ge=1, le=100, description="Page size (1-100)"),
     offset: int = Query(0, ge=0, description="Pagination offset"),
+    exclude_own: bool = Query(True, alias="excludeOwn", description="Exclude user's own podcasts when authenticated"),
     session: AsyncSession = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_current_user),
 ) -> PublicPodcastListResponse:
     """List public podcasts with search and filtering."""
+    # Determine if we should exclude the user's own podcasts
+    exclude_user_id = None
+    if current_user is not None and exclude_own:
+        exclude_user_id = current_user.id
+
     logger.info(
         "api_list_public_podcasts",
         search=search,
@@ -75,6 +82,7 @@ async def list_public_podcasts(
         order_by=order_by,
         limit=limit,
         offset=offset,
+        exclude_user_id=exclude_user_id,
     )
 
     service = PublicPodcastService(session)
@@ -88,6 +96,7 @@ async def list_public_podcasts(
             topic=topic,
             order_by=order_by,
             order_direction=order_direction,
+            exclude_user_id=exclude_user_id,
         )
 
         return PublicPodcastListResponse(

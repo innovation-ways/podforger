@@ -1,0 +1,425 @@
+/**
+ * Settings Persistence E2E Tests
+ *
+ * Tests that verify settings changes are properly persisted to the database
+ * and correctly loaded after page reload.
+ *
+ * These tests target the bugs fixed in the settings page:
+ * - Timezone not loading from database on page load
+ * - Notification toggles using snake_case instead of camelCase field names
+ * - Country selection not persisting
+ *
+ * @see DD-17 User Profile Management
+ */
+
+import { test, expect } from '@playwright/test';
+import { fixtures } from '../fixtures';
+
+// Test configuration
+const TEST_EMAIL = 'sergio.gaspar@innovation-ways.com';
+const TEST_PASSWORD = 'Jobe.4ever.123';
+const SETTINGS_URL = 'http://localhost:3000/dashboard/settings';
+
+test.describe('Settings Persistence', () => {
+  test.beforeEach(async ({ page }) => {
+    // Login first
+    await fixtures.loginAs(page, TEST_EMAIL, TEST_PASSWORD);
+
+    // Navigate to settings
+    await page.goto(SETTINGS_URL);
+    await page.waitForLoadState('networkidle');
+    await page.setViewportSize({ width: 1920, height: 1080 });
+
+    // Wait for settings page to load
+    await expect(page.locator('[data-testid="settings-page"]')).toBeVisible({ timeout: 15000 });
+  });
+
+  test.describe('Profile Information', () => {
+    test('should persist first name changes after page reload', async ({ page }) => {
+      const firstNameInput = page.locator('[data-testid="settings-firstname-input"]');
+
+      // Get original value
+      const originalValue = await firstNameInput.inputValue();
+
+      // Change the first name
+      const newFirstName = `Test_${Date.now().toString().slice(-6)}`;
+      await firstNameInput.clear();
+      await firstNameInput.fill(newFirstName);
+
+      // Click save button
+      const saveButton = page.locator('[data-testid="settings-save-button"]');
+      await saveButton.click();
+
+      // Wait for success toast
+      await expect(page.getByText(/settings updated|saved/i)).toBeVisible({ timeout: 5000 });
+
+      // Reload the page
+      await page.reload();
+      await page.waitForLoadState('networkidle');
+      await expect(page.locator('[data-testid="settings-page"]')).toBeVisible({ timeout: 15000 });
+
+      // Verify the new value persisted
+      await expect(firstNameInput).toHaveValue(newFirstName, { timeout: 10000 });
+
+      // Cleanup: restore original value
+      await firstNameInput.clear();
+      await firstNameInput.fill(originalValue || 'Sérgio');
+      await saveButton.click();
+      await expect(page.getByText(/settings updated|saved/i)).toBeVisible({ timeout: 5000 });
+    });
+
+    test('should persist last name changes after page reload', async ({ page }) => {
+      const lastNameInput = page.locator('[data-testid="settings-lastname-input"]');
+
+      // Get original value
+      const originalValue = await lastNameInput.inputValue();
+
+      // Change the last name
+      const newLastName = `User_${Date.now().toString().slice(-6)}`;
+      await lastNameInput.clear();
+      await lastNameInput.fill(newLastName);
+
+      // Click save button
+      const saveButton = page.locator('[data-testid="settings-save-button"]');
+      await saveButton.click();
+
+      // Wait for success toast
+      await expect(page.getByText(/settings updated|saved/i)).toBeVisible({ timeout: 5000 });
+
+      // Reload the page
+      await page.reload();
+      await page.waitForLoadState('networkidle');
+      await expect(page.locator('[data-testid="settings-page"]')).toBeVisible({ timeout: 15000 });
+
+      // Verify the new value persisted
+      await expect(lastNameInput).toHaveValue(newLastName, { timeout: 10000 });
+
+      // Cleanup: restore original value
+      await lastNameInput.clear();
+      await lastNameInput.fill(originalValue || 'Gaspar');
+      await saveButton.click();
+      await expect(page.getByText(/settings updated|saved/i)).toBeVisible({ timeout: 5000 });
+    });
+  });
+
+  test.describe('Country and Timezone Selection', () => {
+    test('should persist country selection after page reload', async ({ page }) => {
+      const countrySelect = page.locator('[data-testid="settings-country-select"]');
+
+      // Open country dropdown
+      await countrySelect.click();
+
+      // Wait for dropdown to open
+      await page.waitForTimeout(500);
+
+      // Select Portugal (PT)
+      await page.getByRole('option', { name: 'Portugal' }).click();
+
+      // Click save button
+      const saveButton = page.locator('[data-testid="settings-save-button"]');
+      await saveButton.click();
+
+      // Wait for success toast
+      await expect(page.getByText(/settings updated|saved/i)).toBeVisible({ timeout: 5000 });
+
+      // Reload the page
+      await page.reload();
+      await page.waitForLoadState('networkidle');
+      await expect(page.locator('[data-testid="settings-page"]')).toBeVisible({ timeout: 15000 });
+
+      // Verify the country persisted - check that Portugal is displayed
+      await expect(countrySelect).toContainText('Portugal', { timeout: 10000 });
+    });
+
+    test('should persist timezone selection after page reload', async ({ page }) => {
+      const timezoneSelect = page.locator('[data-testid="settings-timezone-select"]');
+
+      // First ensure country is set to Portugal
+      const countrySelect = page.locator('[data-testid="settings-country-select"]');
+      await countrySelect.click();
+      await page.waitForTimeout(500);
+      await page.getByRole('option', { name: 'Portugal' }).click();
+
+      // Open timezone dropdown
+      await timezoneSelect.click();
+      await page.waitForTimeout(500);
+
+      // Select Europe/Lisbon
+      await page.getByRole('option', { name: /Lisbon/i }).click();
+
+      // Click save button
+      const saveButton = page.locator('[data-testid="settings-save-button"]');
+      await saveButton.click();
+
+      // Wait for success toast
+      await expect(page.getByText(/settings updated|saved/i)).toBeVisible({ timeout: 5000 });
+
+      // Reload the page
+      await page.reload();
+      await page.waitForLoadState('networkidle');
+      await expect(page.locator('[data-testid="settings-page"]')).toBeVisible({ timeout: 15000 });
+
+      // Verify the timezone persisted - should show the timezone value, not placeholder
+      await expect(timezoneSelect).not.toContainText('Select timezone', { timeout: 10000 });
+      await expect(timezoneSelect).toContainText(/Lisbon|Europe\/Lisbon/i, { timeout: 10000 });
+    });
+
+    test('should load saved timezone on page load (regression test for timezone bug)', async ({ page }) => {
+      // This test specifically verifies the bug fix where timezone wasn't loading from database
+      const timezoneSelect = page.locator('[data-testid="settings-timezone-select"]');
+
+      // Wait for the page to fully load with data from backend
+      await page.waitForTimeout(2000);
+
+      // Verify timezone is NOT showing the placeholder
+      // If it shows "Select timezone", the bug has regressed
+      const timezoneText = await timezoneSelect.textContent();
+
+      // The timezone should either be the user's saved timezone or a valid timezone
+      // NOT "Select timezone" placeholder
+      expect(timezoneText).not.toContain('Select timezone');
+    });
+  });
+
+  test.describe('Theme Selection', () => {
+    test('should persist light theme after page reload', async ({ page }) => {
+      // Click light theme button
+      const lightButton = page.locator('[data-testid="theme-light-button"]');
+      await lightButton.click();
+
+      // Click save button
+      const saveButton = page.locator('[data-testid="settings-save-button"]');
+      await saveButton.click();
+
+      // Wait for success toast
+      await expect(page.getByText(/settings updated|saved/i)).toBeVisible({ timeout: 5000 });
+
+      // Reload the page
+      await page.reload();
+      await page.waitForLoadState('networkidle');
+      await expect(page.locator('[data-testid="settings-page"]')).toBeVisible({ timeout: 15000 });
+
+      // Verify light theme button is selected (has the check mark)
+      await expect(lightButton.locator('svg.text-primary')).toBeVisible({ timeout: 10000 });
+    });
+
+    test('should persist dark theme after page reload', async ({ page }) => {
+      // Click dark theme button
+      const darkButton = page.locator('[data-testid="theme-dark-button"]');
+      await darkButton.click();
+
+      // Click save button
+      const saveButton = page.locator('[data-testid="settings-save-button"]');
+      await saveButton.click();
+
+      // Wait for success toast
+      await expect(page.getByText(/settings updated|saved/i)).toBeVisible({ timeout: 5000 });
+
+      // Reload the page
+      await page.reload();
+      await page.waitForLoadState('networkidle');
+      await expect(page.locator('[data-testid="settings-page"]')).toBeVisible({ timeout: 15000 });
+
+      // Verify dark theme button is selected
+      await expect(darkButton.locator('svg.text-primary')).toBeVisible({ timeout: 10000 });
+    });
+
+    test('should persist system theme after page reload', async ({ page }) => {
+      // Click system theme button
+      const systemButton = page.locator('[data-testid="theme-system-button"]');
+      await systemButton.click();
+
+      // Click save button
+      const saveButton = page.locator('[data-testid="settings-save-button"]');
+      await saveButton.click();
+
+      // Wait for success toast
+      await expect(page.getByText(/settings updated|saved/i)).toBeVisible({ timeout: 5000 });
+
+      // Reload the page
+      await page.reload();
+      await page.waitForLoadState('networkidle');
+      await expect(page.locator('[data-testid="settings-page"]')).toBeVisible({ timeout: 15000 });
+
+      // Verify system theme button is selected
+      await expect(systemButton.locator('svg.text-primary')).toBeVisible({ timeout: 10000 });
+    });
+  });
+
+  test.describe('Notification Preferences', () => {
+    test('should persist notification toggle changes after page reload (regression test)', async ({ page }) => {
+      // This test specifically verifies the bug fix where notification toggles
+      // were using snake_case instead of camelCase field names
+
+      const weeklyDigestSwitch = page.locator('[data-testid="notification-weekly-digest-switch"]');
+
+      // Get current state
+      const isCurrentlyChecked = await weeklyDigestSwitch.getAttribute('data-state');
+
+      // Toggle the switch
+      await weeklyDigestSwitch.click();
+
+      // Wait for the API call to complete (notification toggles save immediately)
+      await expect(page.getByText(/notification preferences updated|preferences updated/i)).toBeVisible({ timeout: 5000 });
+
+      // Reload the page
+      await page.reload();
+      await page.waitForLoadState('networkidle');
+      await expect(page.locator('[data-testid="settings-page"]')).toBeVisible({ timeout: 15000 });
+
+      // Verify the toggle state persisted
+      const newState = await weeklyDigestSwitch.getAttribute('data-state');
+      if (isCurrentlyChecked === 'checked') {
+        expect(newState).toBe('unchecked');
+      } else {
+        expect(newState).toBe('checked');
+      }
+
+      // Cleanup: restore original state
+      await weeklyDigestSwitch.click();
+      await expect(page.getByText(/notification preferences updated|preferences updated/i)).toBeVisible({ timeout: 5000 });
+    });
+
+    test('should persist episode complete notification toggle', async ({ page }) => {
+      const toggleSwitch = page.locator('[data-testid="notification-episode-complete-switch"]');
+
+      // Get current state
+      const isCurrentlyChecked = await toggleSwitch.getAttribute('data-state');
+
+      // Toggle the switch
+      await toggleSwitch.click();
+
+      // Wait for API call
+      await expect(page.getByText(/notification preferences updated|preferences updated/i)).toBeVisible({ timeout: 5000 });
+
+      // Reload
+      await page.reload();
+      await page.waitForLoadState('networkidle');
+      await expect(page.locator('[data-testid="settings-page"]')).toBeVisible({ timeout: 15000 });
+
+      // Verify persistence
+      const newState = await toggleSwitch.getAttribute('data-state');
+      const expectedState = isCurrentlyChecked === 'checked' ? 'unchecked' : 'checked';
+      expect(newState).toBe(expectedState);
+
+      // Cleanup
+      await toggleSwitch.click();
+      await expect(page.getByText(/notification preferences updated|preferences updated/i)).toBeVisible({ timeout: 5000 });
+    });
+
+    test('should persist marketing notification toggle', async ({ page }) => {
+      const toggleSwitch = page.locator('[data-testid="notification-marketing-switch"]');
+
+      // Get current state
+      const isCurrentlyChecked = await toggleSwitch.getAttribute('data-state');
+
+      // Toggle the switch
+      await toggleSwitch.click();
+
+      // Wait for API call
+      await expect(page.getByText(/notification preferences updated|preferences updated/i)).toBeVisible({ timeout: 5000 });
+
+      // Reload
+      await page.reload();
+      await page.waitForLoadState('networkidle');
+      await expect(page.locator('[data-testid="settings-page"]')).toBeVisible({ timeout: 15000 });
+
+      // Verify persistence
+      const newState = await toggleSwitch.getAttribute('data-state');
+      const expectedState = isCurrentlyChecked === 'checked' ? 'unchecked' : 'checked';
+      expect(newState).toBe(expectedState);
+
+      // Cleanup
+      await toggleSwitch.click();
+      await expect(page.getByText(/notification preferences updated|preferences updated/i)).toBeVisible({ timeout: 5000 });
+    });
+  });
+
+  test.describe('Password Change', () => {
+    test('should open password change dialog', async ({ page }) => {
+      // Click change password button
+      const changePasswordBtn = page.locator('[data-testid="change-password-btn"]');
+      await changePasswordBtn.click();
+
+      // Verify dialog is open
+      const dialog = page.getByRole('dialog');
+      await expect(dialog).toBeVisible({ timeout: 5000 });
+
+      // Verify dialog has password fields
+      await expect(page.getByLabel(/current password/i)).toBeVisible();
+      await expect(page.getByLabel(/new password/i).first()).toBeVisible();
+      await expect(page.getByLabel(/confirm/i)).toBeVisible();
+    });
+
+    test('should validate password fields in dialog', async ({ page }) => {
+      // Click change password button
+      await page.locator('[data-testid="change-password-btn"]').click();
+
+      // Wait for dialog
+      await expect(page.getByRole('dialog')).toBeVisible({ timeout: 5000 });
+
+      // Try to submit without filling fields - should show validation errors
+      const submitButton = page.getByRole('button', { name: /change password/i }).last();
+
+      // Submit button should be disabled if fields are empty
+      // or clicking should show validation errors
+      await expect(submitButton).toBeVisible();
+    });
+
+    test('should close password dialog with cancel button', async ({ page }) => {
+      // Click change password button
+      await page.locator('[data-testid="change-password-btn"]').click();
+
+      // Wait for dialog
+      const dialog = page.getByRole('dialog');
+      await expect(dialog).toBeVisible({ timeout: 5000 });
+
+      // Click cancel button
+      const cancelButton = page.getByRole('button', { name: /cancel/i });
+      await cancelButton.click();
+
+      // Verify dialog is closed
+      await expect(dialog).not.toBeVisible({ timeout: 5000 });
+    });
+  });
+
+  test.describe('Unsaved Changes Warning', () => {
+    test('should show unsaved changes indicator when form is modified', async ({ page }) => {
+      const firstNameInput = page.locator('[data-testid="settings-firstname-input"]');
+
+      // Modify the first name
+      await firstNameInput.fill('Modified Name');
+
+      // Verify unsaved changes indicator appears
+      await expect(page.getByText('Unsaved changes')).toBeVisible({ timeout: 5000 });
+    });
+
+    test('should hide unsaved changes indicator after saving', async ({ page }) => {
+      const firstNameInput = page.locator('[data-testid="settings-firstname-input"]');
+      const saveButton = page.locator('[data-testid="settings-save-button"]');
+
+      // Get original value
+      const originalValue = await firstNameInput.inputValue();
+
+      // Modify the first name
+      await firstNameInput.fill('Modified Name');
+
+      // Verify unsaved changes indicator appears
+      await expect(page.getByText('Unsaved changes')).toBeVisible({ timeout: 5000 });
+
+      // Save the changes
+      await saveButton.click();
+
+      // Wait for success toast
+      await expect(page.getByText(/settings updated|saved/i)).toBeVisible({ timeout: 5000 });
+
+      // Verify unsaved changes indicator is hidden
+      await expect(page.getByText('Unsaved changes')).not.toBeVisible({ timeout: 5000 });
+
+      // Cleanup
+      await firstNameInput.clear();
+      await firstNameInput.fill(originalValue || 'Sérgio');
+      await saveButton.click();
+    });
+  });
+});

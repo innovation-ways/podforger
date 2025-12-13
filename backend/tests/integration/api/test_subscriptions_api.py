@@ -84,6 +84,84 @@ class TestSubscribeEndpoint:
         assert data["isActive"] is True
 
     @pytest.mark.asyncio
+    async def test_subscribe_to_public_podcast_by_path_param(
+        self,
+        authenticated_client: AsyncClient,
+        public_podcast: Podcast,
+    ):
+        """Test subscribing to a public podcast using path parameter endpoint."""
+        response = await authenticated_client.post(
+            f"/api/v1/subscriptions/{public_podcast.podcast_id}",
+        )
+
+        assert response.status_code == 201
+        data = response.json()
+        assert "subscriptionId" in data
+        assert data["podcastId"] == public_podcast.podcast_id
+        assert data["isActive"] is True
+
+    @pytest.mark.asyncio
+    async def test_subscribe_by_path_param_to_private_podcast_fails(
+        self,
+        authenticated_client: AsyncClient,
+        private_podcast: Podcast,
+    ):
+        """Test subscribing to a private podcast via path param returns 400."""
+        response = await authenticated_client.post(
+            f"/api/v1/subscriptions/{private_podcast.podcast_id}",
+        )
+
+        assert response.status_code == 400
+        assert "private" in response.json()["detail"].lower()
+
+    @pytest.mark.asyncio
+    async def test_subscribe_by_path_param_to_own_podcast_fails(
+        self,
+        authenticated_client: AsyncClient,
+        own_podcast: Podcast,
+    ):
+        """Test subscribing to own podcast via path param returns 400."""
+        response = await authenticated_client.post(
+            f"/api/v1/subscriptions/{own_podcast.podcast_id}",
+        )
+
+        assert response.status_code == 400
+        assert "own" in response.json()["detail"].lower()
+
+    @pytest.mark.asyncio
+    async def test_subscribe_by_path_param_to_nonexistent_podcast_fails(
+        self,
+        authenticated_client: AsyncClient,
+    ):
+        """Test subscribing to nonexistent podcast via path param returns 404."""
+        response = await authenticated_client.post(
+            "/api/v1/subscriptions/99999",
+        )
+
+        assert response.status_code == 404
+
+    @pytest.mark.asyncio
+    async def test_subscribe_by_path_param_idempotent(
+        self,
+        authenticated_client: AsyncClient,
+        public_podcast: Podcast,
+    ):
+        """Test subscribing twice via path param returns existing subscription."""
+        # First subscription
+        response1 = await authenticated_client.post(
+            f"/api/v1/subscriptions/{public_podcast.podcast_id}",
+        )
+        assert response1.status_code == 201
+        subscription_id = response1.json()["subscriptionId"]
+
+        # Second subscription (should return 200 OK, not 201)
+        response2 = await authenticated_client.post(
+            f"/api/v1/subscriptions/{public_podcast.podcast_id}",
+        )
+        assert response2.status_code == 200
+        assert response2.json()["subscriptionId"] == subscription_id
+
+    @pytest.mark.asyncio
     async def test_subscribe_to_private_podcast_fails(
         self,
         authenticated_client: AsyncClient,
@@ -215,8 +293,10 @@ class TestGetSubscriptionsEndpoint:
 
         assert response.status_code == 200
         data = response.json()
-        assert data["items"] == []
+        assert data["subscriptions"] == []
         assert data["total"] == 0
+        assert "limit" in data
+        assert "offset" in data
 
     @pytest.mark.asyncio
     async def test_get_subscriptions_with_data(
@@ -236,8 +316,8 @@ class TestGetSubscriptionsEndpoint:
         assert response.status_code == 200
         data = response.json()
         assert data["total"] == 1
-        assert len(data["items"]) == 1
-        assert data["items"][0]["podcastId"] == public_podcast.podcast_id
+        assert len(data["subscriptions"]) == 1
+        assert data["subscriptions"][0]["podcastId"] == public_podcast.podcast_id
 
     @pytest.mark.asyncio
     async def test_get_subscriptions_pagination(
@@ -268,16 +348,18 @@ class TestGetSubscriptionsEndpoint:
                 json={"podcastId": podcast_id},
             )
 
-        # Test pagination
+        # Test pagination with limit/offset
         response = await authenticated_client.get(
             "/api/v1/subscriptions",
-            params={"page": 1, "perPage": 2},
+            params={"limit": 2, "offset": 0},
         )
 
         assert response.status_code == 200
         data = response.json()
-        assert len(data["items"]) == 2
-        assert data["pages"] >= 2
+        assert len(data["subscriptions"]) == 2
+        assert data["total"] >= 5
+        assert data["limit"] == 2
+        assert data["offset"] == 0
 
 
 class TestGetSubscriptionFeedEndpoint:

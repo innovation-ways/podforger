@@ -25,6 +25,7 @@ from app.core.metrics import (
     episodes_failed,
 )
 from app.models import Episode, EpisodeArticle, LLMConfiguration, Podcast
+from app.models.topic import EpisodeTopic, Topic
 from app.schemas.episode import EpisodeSegmentResponse
 from app.services.article_selection_service import ArticleSelectionService
 from app.services.config_service import get_config_value
@@ -201,6 +202,10 @@ class EpisodeService:
                 failed_state=current_state
             ).inc()
 
+            # Clean up article and topic associations to allow reuse
+            # This prevents failed episodes from locking resources
+            await self._cleanup_failed_episode_associations(episode_id)
+
         await self.session.commit()
         await self.session.refresh(episode)
 
@@ -229,6 +234,62 @@ class EpisodeService:
         )
 
         return episode
+
+    async def _cleanup_failed_episode_associations(self, episode_id: int) -> None:
+        """
+        Clean up article and topic associations for a failed episode.
+
+        This allows articles and topics to be reused by future episodes,
+        preventing failed episodes from permanently locking resources.
+
+        Args:
+            episode_id: Episode ID to clean up
+        """
+        from sqlalchemy import delete, update
+
+        # Step 1: Delete episode-article associations
+        article_delete = delete(EpisodeArticle).where(
+            EpisodeArticle.episode_id == episode_id
+        )
+        article_result = await self.session.execute(article_delete)
+        articles_deleted = article_result.rowcount
+
+        # Step 2: Get topic IDs that were assigned to this episode
+        topic_query = select(EpisodeTopic.topic_id).where(
+            EpisodeTopic.episode_id == episode_id
+        )
+        topic_result = await self.session.execute(topic_query)
+        topic_ids = [row[0] for row in topic_result.fetchall()]
+
+        # Step 3: Delete episode-topic associations
+        topic_delete = delete(EpisodeTopic).where(
+            EpisodeTopic.episode_id == episode_id
+        )
+        await self.session.execute(topic_delete)
+
+        # Step 4: Reset topics to unused (only if not used by other episodes)
+        if topic_ids:
+            # Reset is_used flag for topics that aren't used by any other episode
+            reset_topics = (
+                update(Topic)
+                .where(
+                    Topic.topic_id.in_(topic_ids),
+                    ~Topic.topic_id.in_(
+                        select(EpisodeTopic.topic_id).where(
+                            EpisodeTopic.episode_id != episode_id
+                        )
+                    )
+                )
+                .values(is_used=False, used_in_episode_id=None)
+            )
+            await self.session.execute(reset_topics)
+
+        logger.info(
+            "failed_episode_associations_cleaned",
+            episode_id=episode_id,
+            articles_deleted=articles_deleted,
+            topics_reset=len(topic_ids),
+        )
 
     async def select_and_associate_articles(
         self,

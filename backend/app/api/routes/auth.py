@@ -601,4 +601,5 @@ async def validate_session(
         tier=tier,
         is_verified=user.is_verified,
         role="admin" if user.is_superuser else "user",
+        is_active=user.is_active,
     )
