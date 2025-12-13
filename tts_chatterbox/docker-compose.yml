@@ -3,8 +3,9 @@ version: "3.8"
 services:
   tts_chatterbox:
     build:
-      context: .
-      dockerfile: Dockerfile
+      # Use parent directory as context to access tts_common
+      context: ..
+      dockerfile: tts_chatterbox/Dockerfile
     container_name: tts_chatterbox
     runtime: nvidia
 

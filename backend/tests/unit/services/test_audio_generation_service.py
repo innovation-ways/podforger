@@ -52,19 +52,18 @@ class TestAudioGenerationServiceInit:
 
 
 class TestGenerateSegmentAudio:
-    """Tests for generate_segment_audio method (legacy synchronous)."""
+    """Tests for generate_segment_audio method (legacy - deprecated)."""
 
     @pytest.mark.asyncio
-    async def test_generate_segment_audio_segment_not_found(self):
+    async def test_generate_segment_audio_raises_not_implemented(self):
         """
-        GIVEN a non-existent segment ID
+        GIVEN any segment ID
         WHEN generate_segment_audio is called
-        THEN raises ValueError
+        THEN raises NotImplementedError (legacy method deprecated)
         """
         from app.services.audio_generation_service import AudioGenerationService
 
         mock_session = AsyncMock()
-        mock_session.get = AsyncMock(return_value=None)
         mock_tts = MagicMock()
         mock_storage = MagicMock()
 
@@ -74,60 +73,7 @@ class TestGenerateSegmentAudio:
             storage_service=mock_storage,
         )
 
-        with pytest.raises(ValueError, match="Segment .* not found"):
-            await service.generate_segment_audio(999)
-
-    @pytest.mark.asyncio
-    async def test_generate_segment_audio_no_script_text(self):
-        """
-        GIVEN a segment without script text
-        WHEN generate_segment_audio is called
-        THEN raises ValueError
-        """
-        from app.services.audio_generation_service import AudioGenerationService
-
-        mock_segment = MagicMock(script_text=None)
-        mock_session = AsyncMock()
-        mock_session.get = AsyncMock(return_value=mock_segment)
-        mock_tts = MagicMock()
-        mock_storage = MagicMock()
-
-        service = AudioGenerationService(
-            db_session=mock_session,
-            tts_client=mock_tts,
-            storage_service=mock_storage,
-        )
-
-        with pytest.raises(ValueError, match="has no script text"):
-            await service.generate_segment_audio(1)
-
-    @pytest.mark.asyncio
-    async def test_generate_segment_audio_no_participating_casters(self):
-        """
-        GIVEN a segment without participating casters
-        WHEN generate_segment_audio is called
-        THEN raises ValueError
-        """
-        from app.services.audio_generation_service import AudioGenerationService
-
-        mock_segment = MagicMock(
-            script_text="Hello world",
-            participating_casters=[],
-            status="pending",
-        )
-        mock_session = AsyncMock()
-        mock_session.get = AsyncMock(return_value=mock_segment)
-        mock_session.commit = AsyncMock()
-        mock_tts = MagicMock()
-        mock_storage = MagicMock()
-
-        service = AudioGenerationService(
-            db_session=mock_session,
-            tts_client=mock_tts,
-            storage_service=mock_storage,
-        )
-
-        with pytest.raises(RuntimeError, match="has no participating casters"):
+        with pytest.raises(NotImplementedError, match="no longer supported"):
             await service.generate_segment_audio(1)
 
 

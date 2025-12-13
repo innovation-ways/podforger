@@ -41,9 +41,16 @@ RUN pip install --no-cache-dir --upgrade pip setuptools wheel
 # This matches the POC approach that was working
 RUN pip3 install --no-cache-dir torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu128
 
-# Copy everything and install package (POC approach)
+# Install tts_common first (shared TTS infrastructure)
+# Build context should be set to parent directory in docker-compose.yml
+# so tts_common can be accessed
+COPY tts_common /app/tts_common
+RUN pip install --no-cache-dir /app/tts_common
+
+# Copy chatterbox service and install package
 # This uses the local src/chatterbox with pinned dependencies in pyproject.toml
-COPY . .
+COPY tts_chatterbox /app/tts_chatterbox
+WORKDIR /app/tts_chatterbox
 RUN pip install --no-cache-dir -e .
 
 # Create directories for voices and output

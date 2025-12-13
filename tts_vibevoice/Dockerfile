@@ -1,0 +1,101 @@
+# VibeVoice TTS Service Dockerfile with NVIDIA GPU support
+# Based on working tts_service Dockerfile pattern for RTX 5080 compatibility
+
+FROM nvidia/cuda:12.8.0-devel-ubuntu22.04 AS base
+
+# Build argument to control Flash Attention installation
+ARG INSTALL_FLASH_ATTN=false
+
+# Set environment variables
+ENV DEBIAN_FRONTEND=noninteractive
+ENV PYTHONUNBUFFERED=1
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONPATH=/app/src
+ENV FLASH_ATTENTION_SKIP_CUDA_BUILD=FALSE
+ENV INSTALL_FLASH_ATTN=${INSTALL_FLASH_ATTN}
+
+# Install system dependencies (including build tools for flash-attn)
+RUN apt-get update && apt-get install -y \
+    python3.11 \
+    python3.11-dev \
+    python3-pip \
+    build-essential \
+    ninja-build \
+    ffmpeg \
+    libmp3lame0 \
+    libsndfile1 \
+    git \
+    wget \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create python symlink for compatibility
+RUN ln -sf /usr/bin/python3.11 /usr/bin/python && \
+    ln -sf /usr/bin/python3.11 /usr/bin/python3
+
+# Set working directory
+WORKDIR /app
+
+# Upgrade pip
+RUN pip3 install --no-cache-dir --upgrade pip setuptools wheel
+
+# Install PyTorch NIGHTLY with CUDA 12.8 support for RTX 5080 sm_120 (Blackwell)
+# Stable PyTorch only supports up to sm_90, nightly builds include sm_120
+# See: https://github.com/pytorch/pytorch/issues/159207
+RUN pip3 install --no-cache-dir --pre torch torchvision torchaudio --index-url https://download.pytorch.org/whl/nightly/cu128
+
+# Install build dependencies for flash-attn (only if installing flash-attn)
+RUN if [ "$INSTALL_FLASH_ATTN" = "true" ]; then \
+        pip3 install --no-cache-dir packaging wheel setuptools psutil; \
+    fi
+
+# Install flash-attn for 3-4x faster TTS generation (CONDITIONAL)
+RUN if [ "$INSTALL_FLASH_ATTN" = "true" ]; then \
+        echo "Building flash-attn (this will take 10-15 minutes)..." && \
+        pip3 install --no-cache-dir flash-attn --no-build-isolation && \
+        python3 -c "import flash_attn; print(f'Flash Attention {flash_attn.__version__} installed successfully')"; \
+    else \
+        echo "Flash Attention DISABLED - using standard SDPA attention (3-4x slower)"; \
+    fi
+
+# Install bitsandbytes (needs CUDA)
+RUN pip3 install --no-cache-dir bitsandbytes>=0.48.1
+
+# Install VibeVoice SDK dependencies (from working POC)
+RUN pip3 install --no-cache-dir \
+    transformers==4.51.3 \
+    accelerate==1.6.0 \
+    datasets==3.5.0 \
+    diffusers \
+    peft \
+    librosa>=0.10.0 \
+    soundfile>=0.12.0 \
+    numba>=0.57.0 \
+    llvmlite>=0.40.0
+
+# Install VibeVoice SDK from local source
+COPY tts_vibevoice/vibevoice_src/ /usr/local/lib/python3.11/dist-packages/vibevoice/
+
+# Install tts_common (shared dependency)
+COPY tts_common /app/tts_common
+RUN pip3 install --no-cache-dir /app/tts_common
+
+# Copy vibevoice service files
+COPY tts_vibevoice/pyproject.toml tts_vibevoice/README.md /app/
+COPY tts_vibevoice/src /app/src
+
+# Install vibevoice service
+RUN pip3 install --no-cache-dir .
+
+# Create directories for models, voices, and output
+RUN mkdir -p /models /voices /output
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=120s --retries=3 \
+    CMD curl -f http://localhost:8000/api/ready || exit 1
+
+# Expose API port
+EXPOSE 8000
+
+# Run the service
+CMD ["python3", "-m", "vibevoice_service.main"]

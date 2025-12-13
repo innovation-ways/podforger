@@ -1,5 +1,5 @@
-"""Database module."""
+"""Database module - re-exports from tts_common."""
 
-from chatterbox_service.db.database import Database
+from tts_common.db import Database
 
 __all__ = ["Database"]

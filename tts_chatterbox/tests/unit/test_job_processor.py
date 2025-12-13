@@ -1,7 +1,7 @@
 """
-Unit tests for JobProcessor.
+Unit tests for ChatterboxJobProcessor.
 
-TDD: Write tests FIRST, then implement to make them pass.
+Tests for the Chatterbox-specific job processor that extends BaseJobProcessor.
 """
 
 from datetime import datetime, timezone
@@ -11,11 +11,12 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import numpy as np
 import pytest
 
-from chatterbox_service.worker.job_processor import JobProcessor, TTSJob
+from chatterbox_service.worker.job_processor import ChatterboxJobProcessor
+from tts_common.models import TTSJob
 
 
 class TestTTSJob:
-    """Tests for TTSJob dataclass."""
+    """Tests for TTSJob dataclass from tts_common."""
 
     def test_tts_job_creation(self, sample_tts_job):
         """Test TTSJob dataclass creation."""
@@ -30,24 +31,57 @@ class TestTTSJob:
         assert job.retry_count == 0
         assert job.max_retries == 3
 
+    def test_tts_job_from_row(self, sample_tts_job):
+        """Test TTSJob.from_row factory method."""
+        job = TTSJob.from_row(sample_tts_job)
 
-class TestJobProcessor:
-    """Tests for JobProcessor class."""
+        assert job.job_id == 1
+        assert job.segment_id == 100
+        assert job.script_text == "Speaker 0: Hello world. Speaker 1: Hello back."
+
+    def test_tts_job_from_row_json_string(self, sample_tts_job):
+        """Test TTSJob.from_row with JSON string voice_files."""
+        import json
+        row = sample_tts_job.copy()
+        row["voice_files"] = json.dumps(["voice0.wav", "voice1.wav"])
+
+        job = TTSJob.from_row(row)
+
+        assert job.voice_files == ["voice0.wav", "voice1.wav"]
+
+
+class TestChatterboxJobProcessor:
+    """Tests for ChatterboxJobProcessor class."""
 
     @pytest.fixture
     def job_processor(self, mock_database, temp_output_dir):
-        """Create JobProcessor with mocked dependencies."""
+        """Create ChatterboxJobProcessor with mocked dependencies."""
         mock_client = MagicMock()
         mock_client.SAMPLE_RATE = 24000
         mock_client.voice_cache = {"voice0": object(), "voice1": object()}
 
-        processor = JobProcessor(
+        processor = ChatterboxJobProcessor(
             db=mock_database,
             client=mock_client,
             output_dir=temp_output_dir,
             poll_interval=1.0,
         )
         return processor
+
+    def test_provider_name_constant(self, job_processor):
+        """Test PROVIDER_NAME constant."""
+        assert job_processor.PROVIDER_NAME == "chatterbox"
+
+    def test_inherits_from_base_processor(self, job_processor):
+        """Test that processor inherits from BaseJobProcessor."""
+        from tts_common.worker import BaseJobProcessor
+        assert isinstance(job_processor, BaseJobProcessor)
+
+    def test_has_chatterbox_specific_attributes(self, job_processor):
+        """Test Chatterbox-specific attributes are set."""
+        assert hasattr(job_processor, "client")
+        assert hasattr(job_processor, "parser")
+        assert hasattr(job_processor, "audio_processor")
 
     @pytest.mark.asyncio
     async def test_poll_for_job_returns_pending_job(self, job_processor, sample_tts_job):
@@ -124,7 +158,7 @@ class TestJobProcessor:
                 {"duration_seconds": 2.0, "file_size_bytes": 1000, "format": "mp3"},
             )
 
-            with patch.object(job_processor, "_mark_completed", new_callable=AsyncMock):
+            with patch.object(job_processor, "mark_completed", new_callable=AsyncMock):
                 await job_processor.process_job(job)
 
                 mock_process.assert_called_once()
@@ -157,7 +191,7 @@ class TestJobProcessor:
             )
 
             with patch.object(
-                job_processor, "_mark_completed", new_callable=AsyncMock
+                job_processor, "mark_completed", new_callable=AsyncMock
             ) as mock_complete:
                 await job_processor.process_job(job)
 
@@ -180,7 +214,7 @@ class TestJobProcessor:
             max_retries=3,
         )
 
-        with patch.object(job_processor, "_mark_failed", new_callable=AsyncMock) as mock_failed:
+        with patch.object(job_processor, "mark_failed", new_callable=AsyncMock) as mock_failed:
             await job_processor.process_job(job)
 
             mock_failed.assert_called_once()
@@ -199,7 +233,7 @@ class TestJobProcessor:
 
         job_processor.client.generate = mock_generate_fail
 
-        with patch.object(job_processor, "_mark_failed", new_callable=AsyncMock) as mock_failed:
+        with patch.object(job_processor, "mark_failed", new_callable=AsyncMock) as mock_failed:
             await job_processor.process_job(job)
 
             mock_failed.assert_called_once()
@@ -207,11 +241,11 @@ class TestJobProcessor:
             assert call_kwargs["retry"] is True  # Transient errors allow retry
 
     @pytest.mark.asyncio
-    async def test_mark_completed_updates_database(self, job_processor):
-        """Test _mark_completed updates database correctly."""
+    async def test_mark_completed_uses_base_class_method(self, job_processor):
+        """Test mark_completed uses base class implementation."""
         job_processor.db.execute = AsyncMock()
 
-        await job_processor._mark_completed(
+        await job_processor.mark_completed(
             job_id=1,
             audio_file_path="/output/job_1.mp3",
             audio_duration_seconds=60.5,
@@ -226,10 +260,10 @@ class TestJobProcessor:
 
     @pytest.mark.asyncio
     async def test_mark_failed_with_retry(self, job_processor):
-        """Test _mark_failed with retry enabled."""
+        """Test mark_failed with retry enabled."""
         job_processor.db.execute = AsyncMock()
 
-        await job_processor._mark_failed(
+        await job_processor.mark_failed(
             job_id=1,
             error_message="Transient error",
             error_details={"type": "RuntimeError"},
@@ -243,10 +277,10 @@ class TestJobProcessor:
 
     @pytest.mark.asyncio
     async def test_mark_failed_permanent(self, job_processor):
-        """Test _mark_failed for permanent failure."""
+        """Test mark_failed for permanent failure."""
         job_processor.db.execute = AsyncMock()
 
-        await job_processor._mark_failed(
+        await job_processor.mark_failed(
             job_id=1,
             error_message="Parse error",
             error_details={"type": "ScriptParserError"},
@@ -256,7 +290,3 @@ class TestJobProcessor:
         job_processor.db.execute.assert_called_once()
         call_args = job_processor.db.execute.call_args
         assert "failed" in call_args[0][0]  # Marked as failed, not pending
-
-    def test_provider_name_constant(self, job_processor):
-        """Test PROVIDER_NAME constant."""
-        assert job_processor.PROVIDER_NAME == "chatterbox"

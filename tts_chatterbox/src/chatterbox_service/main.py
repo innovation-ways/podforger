@@ -13,12 +13,12 @@ from fastapi import FastAPI
 
 from chatterbox_service.api import health
 from chatterbox_service.config.settings import get_settings
-from chatterbox_service.worker.job_worker import JobWorker
+from chatterbox_service.worker.job_worker import ChatterboxJobWorker
 
 logger = logging.getLogger(__name__)
 
 # Global worker instance
-worker: JobWorker | None = None
+worker: ChatterboxJobWorker | None = None
 
 
 @asynccontextmanager
@@ -29,7 +29,7 @@ async def lifespan(app: FastAPI):
     # Startup
     logger.info("Starting Chatterbox TTS service...")
 
-    worker = JobWorker()
+    worker = ChatterboxJobWorker()
     await worker.initialize()
 
     # Set references for health endpoints

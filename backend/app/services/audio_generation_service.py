@@ -5,7 +5,6 @@ Handles segment-by-segment TTS audio generation with multi-speaker support.
 """
 
 import asyncio
-import os
 import re
 from collections.abc import Callable
 
@@ -53,8 +52,7 @@ class AudioGenerationService:
             max_concurrent: Maximum concurrent TTS requests
         """
         self.db = db_session
-        audio_api_url = os.getenv("AUDIO_API_URL", "http://podforger-tts-api:5000")
-        self.tts_client = tts_client or VibeVoiceClient(api_url=audio_api_url)
+        self.tts_client = tts_client or VibeVoiceClient()
         self.storage = storage_service or create_storage_service()
         self.semaphore = asyncio.Semaphore(max_concurrent)
 
@@ -111,6 +109,7 @@ class AudioGenerationService:
             # Calculate final path to check if file already exists
             # For integration testing, use simple path if Episode/Podcast not available
             episode = await self.db.get(Episode, segment.episode_id)
+            podcast = None  # Initialize to avoid NameError in else branch
 
             if episode and hasattr(episode, 'podcast_id') and episode.podcast_id:
                 podcast = await self.db.get(Podcast, episode.podcast_id)
@@ -168,14 +167,21 @@ class AudioGenerationService:
                 )
                 return final_path
 
-            # Submit TTS job (DD-16 async pattern)
+            # Get TTS provider from podcast (F085 multi-provider support)
+            tts_provider = "vibevoice"  # Default
+            if podcast:
+                tts_provider = getattr(podcast, "tts_provider", "vibevoice") or "vibevoice"
+
+            # Submit TTS job (DD-16 async pattern - F090 direct DB)
             async with self.semaphore:  # Limit concurrent job submissions
                 job_id = await self.tts_client.submit_tts_job(
+                    db=self.db,
                     segment_id=segment_id,
                     script_text=segment.script_text,
                     voice_files=voice_files,
                     num_speakers=len(voice_files),
                     language=language,
+                    tts_provider=tts_provider,
                 )
 
                 logger.info(
@@ -184,8 +190,9 @@ class AudioGenerationService:
                     job_id=job_id,
                 )
 
-                # Wait for job completion (polls every 5 seconds)
+                # Wait for job completion (polls database every 5 seconds)
                 audio_file_path = await self.tts_client.wait_for_tts_job_completion(
+                    db=self.db,
                     job_id=job_id,
                     progress_callback=lambda p: progress_callback(segment_id, p)
                     if progress_callback
@@ -325,133 +332,16 @@ class AudioGenerationService:
         """
         Generate audio for a single segment (LEGACY - synchronous pattern).
 
-        DEPRECATED: Use generate_segment_audio_async() for non-blocking async pattern (DD-16).
-
-        Args:
-            segment_id: Segment database ID
-            max_retries: Maximum retry attempts
-            progress_callback: Optional callback(segment_id, progress_percent)
-
-        Returns:
-            S3 URI of generated audio
+        DEPRECATED: Use generate_segment_audio_async() for non-blocking async pattern (DD-16/F090).
 
         Raises:
-            ValueError: If segment not found or invalid
-            RuntimeError: If generation fails after retries
+            NotImplementedError: Always - this legacy method is no longer supported.
+                Use generate_segment_audio_async() instead.
         """
-        # Fetch segment from database
-        segment = await self.db.get(EpisodeSegment, segment_id)
-        if not segment:
-            raise ValueError(f"Segment {segment_id} not found")
-
-        if not segment.script_text:
-            raise ValueError(f"Segment {segment_id} has no script text")
-
-        # Update status to generating
-        segment.status = "generating"
-        await self.db.commit()
-
-        try:
-            # Progress tracking - start
-            if progress_callback:
-                progress_callback(segment_id, 0)
-
-            # Get participating casters for this segment
-            if not segment.participating_casters:
-                raise ValueError(f"Segment {segment_id} has no participating casters")
-
-            # Get caster voice files in order (Speaker 0, Speaker 1, etc.)
-            voice_files = []
-            casters = []
-            language = None
-            for caster_id in segment.participating_casters:
-                caster = await self.db.get(Caster, caster_id)
-                if not caster:
-                    raise ValueError(f"Caster {caster_id} not found")
-                voice_files.append(caster.voice_filename)
-                casters.append(caster)
-                # Use first caster's language for all (or could make language per-segment)
-                if language is None:
-                    language = caster.language_code
-
-            # Generate audio per speaker and merge
-            if len(voice_files) == 1:
-                # Single speaker - direct generation
-                async with self.semaphore:  # Limit concurrent TTS requests
-                    final_audio = await self.tts_client.generate_audio(
-                        text=segment.script_text,
-                        voice_file=voice_files[0],
-                        language=language,
-                    )
-            else:
-                # Multi-speaker - generate each speaker's audio separately and merge
-                # Parse multi-speaker script to extract text for each speaker
-                caster_scripts = await self._parse_multi_speaker_script(
-                    segment.script_text,
-                    segment.participating_casters
-                )
-
-                # Generate audio for each speaker
-                audio_parts = []
-                for caster_id in segment.participating_casters:
-                    caster = next(c for c in casters if c.caster_id == caster_id)
-                    caster_text = caster_scripts.get(caster_id, "")
-
-                    if caster_text:
-                        async with self.semaphore:
-                            audio_data = await self.tts_client.generate_audio(
-                                text=caster_text,
-                                voice_file=caster.voice_filename,
-                                language=language,
-                            )
-                            audio_parts.append(audio_data)
-
-                # Merge audio parts
-                if len(audio_parts) > 1:
-                    final_audio = await self._merge_audio_parts(audio_parts)
-                elif len(audio_parts) == 1:
-                    final_audio = audio_parts[0]
-                else:
-                    raise ValueError(f"No audio generated for segment {segment_id}")
-
-            # Upload to S3
-            object_key = f"segments/{segment.episode_id}/{segment_id}.wav"
-            s3_uri = await self.storage.upload_audio(final_audio, object_key)
-
-            # Extract duration
-            duration_seconds = await self.storage.get_audio_duration(s3_uri)
-
-            # Update segment in database
-            segment.audio_file_path = s3_uri
-            segment.audio_duration_seconds = duration_seconds
-            segment.status = "completed"
-            await self.db.commit()
-
-            # Progress tracking - complete
-            if progress_callback:
-                progress_callback(segment_id, 100)
-
-            logger.info(
-                "segment_audio_generation_completed",
-                segment_id=segment_id,
-                s3_uri=s3_uri,
-                duration_seconds=duration_seconds,
-            )
-
-            return s3_uri
-
-        except Exception as e:
-            # Mark as failed
-            segment.status = "failed"
-            segment.error_message = str(e)
-            await self.db.commit()
-
-            logger.error(
-                "segment_audio_generation_failed",
-                segment_id=segment_id,
-                error=str(e),
-            )
-            raise RuntimeError(f"Audio generation failed for segment {segment_id}: {e}")
+        raise NotImplementedError(
+            "Legacy synchronous generate_segment_audio() is no longer supported. "
+            "Use generate_segment_audio_async() for the async job pattern (DD-16/F090)."
+        )
 
     async def generate_all_segments(
         self,

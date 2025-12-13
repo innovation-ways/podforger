@@ -49,6 +49,7 @@ validators==0.22.0
 # Audio Processing
 boto3==1.29.0
 ffmpeg-python==0.2.0
+mutagen==1.47.0  # For MP3 metadata/duration extraction
 
 # Image Processing
 Pillow==10.1.0  # For avatar image processing

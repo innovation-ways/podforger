@@ -1,6 +1,0 @@
-VibeVoice Model Backup
-Created: 1759168145.640489
-Source: vibevoice/VibeVoice-1.5B from HuggingFace
-Size: 10.07 GB
-Files: 8
-Purpose: Local backup for offline operation

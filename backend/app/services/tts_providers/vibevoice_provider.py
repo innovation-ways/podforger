@@ -1,75 +1,60 @@
 """
-VibeVoice TTS Provider Implementation (DD-F007 Phase 3)
+VibeVoice TTS Provider (F090 Phase 3)
 
-Wraps the VibeVoice client with the standard TTS provider interface.
+Stub provider that delegates to VibeVoiceClient for async job pattern.
+The generate_audio method raises NotImplementedError - use async job methods instead.
 """
 
 import io
 import wave
 from collections.abc import Callable
+from typing import Optional
 
 import structlog
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.services.tts_providers.base import TTSJobResult, TTSProvider, TTSProviderError
-from app.services.vibevoice_client import APIError, VibeVoiceClient
+from app.services.tts_providers.base import TTSJobResult, TTSProvider
+from app.services.vibevoice_client import VibeVoiceClient
 
 logger = structlog.get_logger(__name__)
 
 
 class VibeVoiceProvider(TTSProvider):
     """
-    VibeVoice TTS provider implementation
+    VibeVoice TTS provider using async database job pattern.
 
-    Uses the self-hosted VibeVoice 7B model for high-quality voice cloning
-    with multi-speaker support.
+    This provider delegates to VibeVoiceClient which submits jobs to tts_jobs
+    table. The actual TTS generation is performed by tts_vibevoice worker.
 
-    Configuration format:
-        {
-            "api_url": "http://localhost:5055",
-            "model_version": "7b",
-            "max_retries": 3,
-            "timeout": 300,
-            "poll_interval": 5,
-            "job_timeout": 300
-        }
+    NOTE: The generate_audio() method is a stub that raises NotImplementedError.
+    Use submit_tts_job(), poll_tts_job(), and wait_for_tts_job_completion() instead.
     """
 
     def __init__(self, config: dict):
         """
-        Initialize VibeVoice provider
+        Initialize VibeVoice provider.
 
         Args:
-            config: Provider configuration with keys:
-                - api_url (str): VibeVoice API endpoint
-                - model_version (str, optional): Model version (default: "7b")
-                - max_retries (int, optional): Max retry attempts (default: 3)
-                - timeout (int, optional): Request timeout seconds (default: 300)
-                - poll_interval (int, optional): Job polling interval (default: 5)
-                - job_timeout (int, optional): Total job timeout (default: 300)
+            config: Provider configuration:
+                - model_version: Model version (default: "7b")
+                - poll_interval: Job poll interval seconds (default: 5)
+                - job_timeout: Job timeout seconds (default: 900)
         """
         super().__init__(config)
 
-        # Extract config
-        api_url = config.get("api_url")
-        if not api_url:
-            raise ValueError("VibeVoice config missing 'api_url'")
-
         self.model_version = config.get("model_version", "7b")
-        self._max_speakers = 4  # VibeVoice 7B supports up to 4 speakers
+        self._max_speakers = 4
 
-        # Initialize VibeVoice client
+        # Create client with config values
         self.client = VibeVoiceClient(
-            api_url=api_url,
-            max_retries=config.get("max_retries", 3),
-            timeout=config.get("timeout", 300),
             poll_interval=config.get("poll_interval", 5),
-            job_timeout=config.get("job_timeout", 300),
+            job_timeout=config.get("job_timeout", 900),
         )
 
         logger.info(
             "vibevoice_provider_initialized",
-            api_url=api_url,
             model_version=self.model_version,
+            max_speakers=self._max_speakers,
         )
 
     async def generate_audio(
@@ -81,82 +66,90 @@ class VibeVoiceProvider(TTSProvider):
         progress_callback: Callable[[int], None] | None = None,
     ) -> TTSJobResult:
         """
-        Generate audio using VibeVoice TTS
+        STUB - Not implemented.
 
-        Args:
-            text: Text to convert to speech
-            voice_files: List of voice sample file paths (ordered by speaker)
-            language: Language code (ISO 639-1)
-            num_speakers: Number of speakers (1-4)
-            progress_callback: Optional callback for progress updates (0-100)
-
-        Returns:
-            TTSJobResult with audio data and metadata
+        Use async job pattern methods instead:
+        - submit_tts_job(db, segment_id, script_text, voice_files, num_speakers)
+        - poll_tts_job(db, job_id)
+        - wait_for_tts_job_completion(db, job_id, progress_callback)
 
         Raises:
-            TTSProviderError: If generation fails
-            ValueError: If parameters are invalid
+            NotImplementedError: Always - this is a stub
         """
-        # Validate inputs
-        self._validate_inputs(text, voice_files, num_speakers)
+        raise NotImplementedError(
+            "VibeVoice uses async job pattern. "
+            "Use submit_tts_job(), poll_tts_job(), or wait_for_tts_job_completion() instead."
+        )
 
-        try:
-            # Generate audio based on number of speakers
-            if num_speakers == 1:
-                # Single speaker - use simple generation
-                audio_bytes = await self.client.generate_audio(
-                    text=text,
-                    voice_file=voice_files[0],
-                    language=language,
-                    progress_callback=progress_callback,
-                )
-            else:
-                # Multi-speaker - use multi-speaker generation
-                audio_bytes = await self.client.generate_audio_multi_speaker(
-                    text=text,
-                    voice_files=voice_files[:num_speakers],  # Use only needed voices
-                    language=language,
-                    progress_callback=progress_callback,
-                )
+    async def submit_tts_job(
+        self,
+        db: AsyncSession,
+        segment_id: int,
+        script_text: str,
+        voice_files: list[str],
+        num_speakers: int,
+        language: str = "en",
+    ) -> int:
+        """
+        Submit TTS job to database queue.
 
-            # Get audio metadata
-            duration_seconds, file_size_bytes = self._get_audio_metadata(audio_bytes)
+        Args:
+            db: Database session
+            segment_id: Episode segment ID
+            script_text: Script text to synthesize
+            voice_files: List of voice file names (ordered by speaker)
+            num_speakers: Number of speakers (1-4)
+            language: Language code
 
-            logger.info(
-                "vibevoice_generation_success",
-                num_speakers=num_speakers,
-                language=language,
-                duration_seconds=duration_seconds,
-                file_size_mb=round(file_size_bytes / 1024 / 1024, 2),
-            )
+        Returns:
+            job_id: Job ID for polling
+        """
+        return await self.client.submit_tts_job(
+            db=db,
+            segment_id=segment_id,
+            script_text=script_text,
+            voice_files=voice_files,
+            num_speakers=num_speakers,
+            language=language,
+        )
 
-            return TTSJobResult(
-                audio_data=audio_bytes,
-                duration_seconds=duration_seconds,
-                file_size_bytes=file_size_bytes,
-                provider_metadata={
-                    "provider": "vibevoice",
-                    "model_version": self.model_version,
-                    "num_speakers": num_speakers,
-                    "language": language,
-                },
-            )
+    async def poll_tts_job(
+        self,
+        db: AsyncSession,
+        job_id: int,
+    ) -> dict:
+        """
+        Poll TTS job status from database.
 
-        except APIError as e:
-            logger.error(
-                "vibevoice_generation_failed",
-                error=str(e),
-                num_speakers=num_speakers,
-            )
-            raise TTSProviderError(f"VibeVoice generation failed: {str(e)}") from e
+        Args:
+            db: Database session
+            job_id: Job ID from submit_tts_job()
 
-        except Exception as e:
-            logger.error(
-                "vibevoice_unexpected_error",
-                error=str(e),
-                error_type=type(e).__name__,
-            )
-            raise TTSProviderError(f"Unexpected error: {str(e)}") from e
+        Returns:
+            Job status dictionary
+        """
+        return await self.client.poll_tts_job(db, job_id)
+
+    async def wait_for_tts_job_completion(
+        self,
+        db: AsyncSession,
+        job_id: int,
+        progress_callback: Callable[[int], None] | None = None,
+    ) -> str:
+        """
+        Wait for TTS job completion by polling database.
+
+        Args:
+            db: Database session
+            job_id: Job ID from submit_tts_job()
+            progress_callback: Optional progress callback
+
+        Returns:
+            audio_file_path: Path to generated audio
+        """
+        return await self.client.wait_for_tts_job_completion(
+            db, job_id, progress_callback=progress_callback
+        )
 
     async def validate_audio(
         self,
@@ -164,79 +157,68 @@ class VibeVoiceProvider(TTSProvider):
         expected_duration_seconds: float | None = None,
     ) -> bool:
         """
-        Validate generated audio quality
-
-        Checks:
-        1. Audio is valid WAV format
-        2. Audio has content (not empty/silent)
-        3. Duration matches expected (if provided, within 10% tolerance)
+        Validate generated audio quality.
 
         Args:
             audio_data: WAV audio bytes to validate
-            expected_duration_seconds: Expected duration for verification
+            expected_duration_seconds: Expected duration (for verification)
 
         Returns:
-            True if audio passes all checks, False otherwise
+            True if audio passes quality checks
         """
         try:
-            # Check 1: Valid WAV format
-            if not audio_data or len(audio_data) < 44:  # WAV header is 44 bytes
-                logger.warning("vibevoice_validation_failed", reason="audio_too_short")
+            if audio_data is None or len(audio_data) < 44:
+                logger.warning("audio_validation_failed", reason="too_short")
                 return False
 
-            # Parse WAV header
-            try:
-                with wave.open(io.BytesIO(audio_data), 'rb') as wav_file:
-                    # Check 2: Has audio frames
-                    num_frames = wav_file.getnframes()
-                    if num_frames == 0:
-                        logger.warning("vibevoice_validation_failed", reason="no_audio_frames")
+            # Parse WAV and check for frames
+            wav_buffer = io.BytesIO(audio_data)
+            with wave.open(wav_buffer, "rb") as wav_file:
+                num_frames = wav_file.getnframes()
+                frame_rate = wav_file.getframerate()
+
+                if num_frames == 0:
+                    logger.warning("audio_validation_failed", reason="no_frames")
+                    return False
+
+                if frame_rate == 0:
+                    logger.warning("audio_validation_failed", reason="zero_frame_rate")
+                    return False
+
+                actual_duration = num_frames / frame_rate
+
+                if expected_duration_seconds is not None:
+                    tolerance = 0.1
+                    diff_ratio = abs(actual_duration - expected_duration_seconds) / max(
+                        expected_duration_seconds, 0.001
+                    )
+                    if diff_ratio > tolerance:
+                        logger.warning(
+                            "audio_validation_failed",
+                            reason="duration_mismatch",
+                            actual=actual_duration,
+                            expected=expected_duration_seconds,
+                        )
                         return False
 
-                    # Check 3: Duration validation (if expected provided)
-                    if expected_duration_seconds is not None:
-                        frame_rate = wav_file.getframerate()
-                        actual_duration = num_frames / frame_rate
-
-                        # Allow 10% tolerance
-                        tolerance = 0.10
-                        min_duration = expected_duration_seconds * (1 - tolerance)
-                        max_duration = expected_duration_seconds * (1 + tolerance)
-
-                        if not (min_duration <= actual_duration <= max_duration):
-                            logger.warning(
-                                "vibevoice_validation_failed",
-                                reason="duration_mismatch",
-                                expected=expected_duration_seconds,
-                                actual=actual_duration,
-                                tolerance_percent=tolerance * 100,
-                            )
-                            return False
-
-            except wave.Error as e:
-                logger.warning(
-                    "vibevoice_validation_failed",
-                    reason="invalid_wav_format",
-                    error=str(e),
-                )
-                return False
-
-            # All checks passed
-            logger.debug("vibevoice_validation_success")
+            logger.debug(
+                "audio_validation_passed",
+                duration=actual_duration,
+                file_size=len(audio_data),
+            )
             return True
 
         except Exception as e:
-            logger.error(
-                "vibevoice_validation_error",
+            logger.warning(
+                "audio_validation_failed",
+                reason="exception",
                 error=str(e),
-                error_type=type(e).__name__,
             )
-            # Validation failed due to error
             return False
 
     async def get_provider_info(self) -> dict:
         """
-        Get VibeVoice provider information
+        Get provider information and capabilities.
 
         Returns:
             Provider metadata dictionary
@@ -245,12 +227,23 @@ class VibeVoiceProvider(TTSProvider):
             "name": "vibevoice",
             "version": self.model_version,
             "max_speakers": self._max_speakers,
-            "supported_languages": ["en", "es", "fr", "de", "it", "pt", "zh", "ja", "ko"],
+            "supported_languages": [
+                "en",
+                "es",
+                "fr",
+                "de",
+                "it",
+                "pt",
+                "zh",
+                "ja",
+                "ko",
+            ],
             "features": [
                 "multi_speaker",
                 "voice_cloning",
                 "low_latency",
                 "self_hosted",
+                "async_job",
             ],
             "model_size": "7B parameters",
             "vram_required_gb": 7,
@@ -258,39 +251,39 @@ class VibeVoiceProvider(TTSProvider):
 
     @property
     def provider_name(self) -> str:
-        """Get provider identifier"""
+        """Get provider identifier."""
         return "vibevoice"
 
     @property
     def max_speakers_supported(self) -> int:
-        """Get maximum speakers supported"""
+        """Get maximum concurrent speakers supported."""
         return self._max_speakers
 
-    def _get_audio_metadata(self, audio_bytes: bytes) -> tuple[float, int]:
+    def _get_audio_metadata(self, audio_data: bytes) -> tuple[float, int]:
         """
-        Extract duration and file size from audio bytes
+        Extract duration and file size from audio data.
 
         Args:
-            audio_bytes: WAV audio data
+            audio_data: WAV audio bytes
 
         Returns:
             Tuple of (duration_seconds, file_size_bytes)
         """
-        file_size_bytes = len(audio_bytes)
+        file_size = len(audio_data)
 
         try:
-            with wave.open(io.BytesIO(audio_bytes), 'rb') as wav_file:
+            wav_buffer = io.BytesIO(audio_data)
+            with wave.open(wav_buffer, "rb") as wav_file:
                 num_frames = wav_file.getnframes()
                 frame_rate = wav_file.getframerate()
-                duration_seconds = num_frames / frame_rate if frame_rate > 0 else 0.0
-        except Exception as e:
-            logger.warning(
-                "failed_to_parse_audio_metadata",
-                error=str(e),
-                using_defaults=True,
-            )
-            # Fallback: estimate based on file size
-            # Typical WAV: 44.1kHz, 16-bit, mono ≈ 88.2 KB/s
-            duration_seconds = file_size_bytes / (88200.0)
 
-        return duration_seconds, file_size_bytes
+                if frame_rate > 0:
+                    duration = num_frames / frame_rate
+                else:
+                    duration = 0.0
+
+                return duration, file_size
+        except Exception:
+            # Fallback estimation: assume 44.1kHz, 16-bit, stereo
+            duration = file_size / 88200.0
+            return duration, file_size

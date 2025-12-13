@@ -1,219 +1,162 @@
 """
-Job Worker for Chatterbox TTS.
+Chatterbox Job Worker.
 
-Main worker entry point with heartbeat and graceful shutdown.
+Extends BaseJobWorker from tts_common with Chatterbox-specific initialization.
 """
 
 import asyncio
 import logging
-import signal
-import socket
-import uuid
-from datetime import datetime, timezone
+from pathlib import Path
+from typing import Optional
+
+from tts_common.worker import BaseJobWorker, BaseJobProcessor
 
 from chatterbox_service.config.settings import get_settings
 from chatterbox_service.core.chatterbox_client import ChatterboxClient
-from chatterbox_service.db.database import Database
-from chatterbox_service.worker.job_processor import JobProcessor
+from chatterbox_service.worker.job_processor import ChatterboxJobProcessor
 
 logger = logging.getLogger(__name__)
 
 
-class JobWorker:
+class ChatterboxJobWorker(BaseJobWorker):
     """
-    Chatterbox TTS Job Worker.
+    Chatterbox-specific job worker.
+
+    Extends BaseJobWorker with Chatterbox model initialization and cleanup.
 
     Lifecycle:
-    1. Initialize (load model, preload voices)
-    2. Register in tts_workers table
-    3. Start heartbeat loop
-    4. Start job processing loop
-    5. Handle graceful shutdown
+        1. Initialize (connect to database, load model, preload voices)
+        2. Register in tts_workers table with tts_provider='chatterbox'
+        3. Start heartbeat loop
+        4. Start job processing loop
+        5. Handle graceful shutdown with model cleanup
     """
 
     def __init__(self) -> None:
-        """Initialize worker."""
+        """Initialize worker with settings."""
         self.settings = get_settings()
-        self.worker_id = f"chatterbox-{socket.gethostname()}-{uuid.uuid4().hex[:8]}"
-        self.shutdown_event = asyncio.Event()
 
-        self.db: Database | None = None
-        self.client: ChatterboxClient | None = None
-        self.processor: JobProcessor | None = None
+        # Initialize base class with configuration
+        super().__init__(
+            database_url=self.settings.DATABASE_URL,
+            output_dir=str(self.settings.OUTPUT_DIR),
+            poll_interval=self.settings.POLL_INTERVAL_SECONDS,
+            heartbeat_interval=self.settings.HEARTBEAT_INTERVAL_SECONDS,
+        )
 
-    async def initialize(self) -> None:
-        """Initialize database, model, and processor."""
-        logger.info(f"Initializing worker {self.worker_id}")
+        # Chatterbox-specific attributes
+        self.client: Optional[ChatterboxClient] = None
 
-        # Database connection
-        self.db = Database(self.settings.DATABASE_URL)
-        await self.db.connect()
+    @property
+    def provider_name(self) -> str:
+        """Return provider identifier for worker registration."""
+        return "chatterbox"
 
+    async def _create_processor(self) -> BaseJobProcessor:
+        """
+        Create Chatterbox job processor.
+
+        Called by base class during initialization after database is connected.
+        This is where we load the Chatterbox model and preload voices.
+
+        Returns:
+            Configured ChatterboxJobProcessor instance
+        """
         # Initialize Chatterbox client with voice caching
-        logger.info(f"Loading model on {self.settings.GPU_DEVICE}...")
+        logger.info(f"Loading Chatterbox model on {self.settings.GPU_DEVICE}...")
         self.client = ChatterboxClient(
             voices_dir=self.settings.VOICES_DIR,
             device=self.settings.GPU_DEVICE,
         )
+
+        # Preload voices (this takes ~0.5s per voice)
         preload_times = await self.client.initialize()
         logger.info(f"Preloaded {len(preload_times)} voices: {list(preload_times.keys())}")
 
-        # Register worker
-        await self._register_worker()
-
-        # Initialize processor
-        self.processor = JobProcessor(
-            db=self.db,
+        # Create processor with initialized client
+        return ChatterboxJobProcessor(
+            db=self.db,  # type: ignore - db is set by base class initialize()
             client=self.client,
-            output_dir=self.settings.OUTPUT_DIR,
-            poll_interval=self.settings.POLL_INTERVAL_SECONDS,
+            output_dir=Path(self.output_dir),
+            poll_interval=self.poll_interval,
         )
-
-        logger.info(f"Worker {self.worker_id} initialized")
-
-    async def _register_worker(self) -> None:
-        """Register worker in tts_workers table."""
-        if not self.db:
-            raise RuntimeError("Database not initialized")
-
-        await self.db.execute(
-            """
-            INSERT INTO tts_workers (worker_id, status, last_heartbeat, tts_provider)
-            VALUES ($1, 'idle', $2, 'chatterbox')
-            ON CONFLICT (worker_id) DO UPDATE SET
-                status = 'idle',
-                last_heartbeat = $2,
-                tts_provider = 'chatterbox'
-            """,
-            self.worker_id,
-            datetime.now(timezone.utc),
-        )
-
-    async def _heartbeat_loop(self) -> None:
-        """Send periodic heartbeats."""
-        while not self.shutdown_event.is_set():
-            try:
-                gpu_memory_mb = 0.0
-                try:
-                    import torch
-
-                    if torch.cuda.is_available():
-                        gpu_memory_mb = torch.cuda.memory_allocated() / 1024 / 1024
-                except ImportError:
-                    pass
-
-                if self.db:
-                    await self.db.execute(
-                        """
-                        UPDATE tts_workers SET
-                            last_heartbeat = $2,
-                            gpu_memory_used_mb = $3
-                        WHERE worker_id = $1
-                        """,
-                        self.worker_id,
-                        datetime.now(timezone.utc),
-                        gpu_memory_mb,
-                    )
-            except Exception as e:
-                logger.warning(f"Heartbeat failed: {e}")
-
-            await asyncio.sleep(self.settings.HEARTBEAT_INTERVAL_SECONDS)
-
-    async def _processing_loop(self) -> None:
-        """Main job processing loop."""
-        if not self.processor or not self.db:
-            raise RuntimeError("Worker not initialized")
-
-        while not self.shutdown_event.is_set():
-            try:
-                # Poll for job
-                job = await self.processor.poll_for_job()
-
-                if job:
-                    # Update worker status
-                    await self.db.execute(
-                        """
-                        UPDATE tts_workers SET
-                            status = 'processing',
-                            current_job_id = $2
-                        WHERE worker_id = $1
-                        """,
-                        self.worker_id,
-                        job.job_id,
-                    )
-
-                    # Process job
-                    await self.processor.process_job(job)
-
-                    # Clear current job
-                    await self.db.execute(
-                        """
-                        UPDATE tts_workers SET
-                            status = 'idle',
-                            current_job_id = NULL,
-                            jobs_completed = jobs_completed + 1
-                        WHERE worker_id = $1
-                        """,
-                        self.worker_id,
-                    )
-                else:
-                    # No job found, wait before polling again
-                    await asyncio.sleep(self.processor.poll_interval)
-
-            except Exception as e:
-                logger.exception("Error in processing loop")
-                await asyncio.sleep(5)  # Brief pause on error
-
-    async def start(self) -> None:
-        """Start worker loops."""
-        # Setup signal handlers
-        loop = asyncio.get_running_loop()
-        for sig in (signal.SIGTERM, signal.SIGINT):
-            loop.add_signal_handler(sig, self._handle_shutdown)
-
-        logger.info(f"Worker {self.worker_id} starting...")
-
-        # Run heartbeat and processing concurrently
-        await asyncio.gather(
-            self._heartbeat_loop(),
-            self._processing_loop(),
-        )
-
-    def _handle_shutdown(self) -> None:
-        """Handle shutdown signal."""
-        logger.info("Shutdown signal received")
-        self.shutdown_event.set()
 
     async def shutdown(self) -> None:
-        """Graceful shutdown."""
+        """
+        Graceful shutdown with Chatterbox model cleanup.
+
+        Extends base class shutdown to clean up GPU resources.
+        """
         logger.info(f"Shutting down worker {self.worker_id}")
 
-        # Update worker status
-        if self.db:
-            await self.db.execute(
-                """
-                UPDATE tts_workers SET
-                    status = 'shutdown',
-                    current_job_id = NULL
-                WHERE worker_id = $1
-                """,
-                self.worker_id,
-            )
+        # Cleanup Chatterbox model GPU memory
+        if self.client:
+            try:
+                # Clear voice cache and model references
+                self.client.voice_cache.clear()
+                self.client.model = None
 
-            # Close database
-            await self.db.close()
+                # Force CUDA memory cleanup
+                try:
+                    import torch
+                    if torch.cuda.is_available():
+                        torch.cuda.empty_cache()
+                        logger.info("CUDA memory cache cleared")
+                except ImportError:
+                    pass
+            except Exception as e:
+                logger.warning(f"Error during model cleanup: {e}")
 
-        logger.info("Worker shutdown complete")
+        # Call base class shutdown (updates status, closes database)
+        await super().shutdown()
+
+    @property
+    def is_ready(self) -> bool:
+        """Check if worker is ready to process jobs."""
+        return (
+            self.db is not None
+            and self.client is not None
+            and self.client.is_ready
+            and self.processor is not None
+        )
+
+    def get_status(self) -> dict:
+        """
+        Get worker status for health endpoints.
+
+        Returns:
+            Dict with worker status details
+        """
+        gpu_memory_mb = 0.0
+        gpu_available = False
+
+        try:
+            import torch
+            gpu_available = torch.cuda.is_available()
+            if gpu_available:
+                gpu_memory_mb = torch.cuda.memory_allocated() / 1024 / 1024
+        except ImportError:
+            pass
+
+        return {
+            "worker_id": self.worker_id,
+            "provider": self.provider_name,
+            "model_loaded": self.client is not None and self.client.model is not None,
+            "voices_loaded": len(self.client.voice_cache) if self.client else 0,
+            "cached_voices": self.client.cached_voices if self.client else [],
+            "gpu_available": gpu_available,
+            "gpu_memory_used_mb": round(gpu_memory_mb, 2),
+        }
 
 
 async def main() -> None:
-    """Main entry point."""
+    """Main entry point for standalone worker."""
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
     )
 
-    worker = JobWorker()
+    worker = ChatterboxJobWorker()
 
     try:
         await worker.initialize()

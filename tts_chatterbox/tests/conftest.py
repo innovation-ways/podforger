@@ -9,9 +9,12 @@ from unittest.mock import AsyncMock, MagicMock
 import numpy as np
 import pytest
 
-# Add src to path for imports
-src_path = Path(__file__).parent.parent / "src"
-sys.path.insert(0, str(src_path))
+# Add src paths for imports
+chatterbox_src = Path(__file__).parent.parent / "src"
+tts_common_src = Path(__file__).parent.parent.parent / "tts_common" / "src"
+
+sys.path.insert(0, str(chatterbox_src))
+sys.path.insert(0, str(tts_common_src))
 
 
 @pytest.fixture
