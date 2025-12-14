@@ -103,7 +103,7 @@ export function EpisodeRow({ episode, isPlaying = false }: EpisodeRowProps) {
             "font-semibold text-sm sm:text-base leading-tight",
             "text-foreground/90 group-hover:text-foreground",
             "transition-colors duration-200",
-            "line-clamp-1"
+            "break-words"
           )}>
             {episode.title || 'Untitled Episode'}
           </h3>

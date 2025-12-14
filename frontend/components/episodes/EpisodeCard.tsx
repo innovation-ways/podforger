@@ -87,7 +87,7 @@ const EpisodeCardComponent = ({ episode: episodeProp, podcastId, onPlayClick }: 
                   </span>
                   <EpisodeStatusBadge status={episode.status} />
                 </div>
-                <h3 className="text-lg font-semibold line-clamp-2 mb-1">
+                <h3 className="text-lg font-semibold mb-1 break-words">
                   {episode.title}
                 </h3>
               </div>

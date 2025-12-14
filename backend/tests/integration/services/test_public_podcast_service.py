@@ -309,3 +309,109 @@ class TestPublicPodcastPerformance:
         assert "podcasts" in result
         # Should complete in reasonable time (handled by indexes on is_public)
         assert len(result["podcasts"]) <= 10
+
+
+class TestPublicPodcastEpisodeCountRegression:
+    """Regression tests for episode count calculations.
+
+    These tests ensure that episode counts only include public episodes,
+    fixing the bug where all completed episodes were counted regardless
+    of their is_public status.
+    """
+
+    @pytest.mark.asyncio
+    async def test_get_public_podcasts_counts_only_public_episodes(
+        self, session: AsyncSession
+    ):
+        """Test that episode count only includes public episodes (is_public=True).
+
+        Regression test: Previously, get_public_podcasts counted all completed
+        episodes regardless of is_public status. This test verifies that only
+        episodes with is_public=True are counted.
+        """
+        from app.services.public_podcast_service import PublicPodcastService
+        from app.models.podcast import Podcast
+        from app.models.episode import Episode
+
+        # Create a public podcast
+        podcast = Podcast(
+            title="Innovation Ways Podcast",
+            description="Test podcast",
+            is_public=True,
+            is_active=True,
+        )
+        session.add(podcast)
+        await session.commit()
+        await session.refresh(podcast)
+
+        # Create 9 completed episodes: 3 public, 6 private
+        for i in range(9):
+            episode = Episode(
+                podcast_id=podcast.podcast_id,
+                episode_number=i + 1,
+                title=f"Episode {i + 1}",
+                status="completed",
+                is_active=True,
+                is_public=(i < 3),  # Only first 3 episodes are public
+            )
+            session.add(episode)
+        await session.commit()
+
+        # Get public podcasts
+        service = PublicPodcastService(session)
+        result = await service.get_public_podcasts()
+
+        # Find our test podcast
+        test_podcast = next(
+            (p for p in result["podcasts"] if p["title"] == "Innovation Ways Podcast"),
+            None
+        )
+
+        assert test_podcast is not None
+        # Verify: episode_count should be 3 (only public episodes), not 9
+        assert test_podcast["episode_count"] == 3
+
+    @pytest.mark.asyncio
+    async def test_get_public_podcast_by_id_counts_only_public_episodes(
+        self, session: AsyncSession
+    ):
+        """Test that get_public_podcast_by_id counts only public episodes.
+
+        Regression test: Previously, the detail endpoint counted all completed
+        episodes regardless of is_public status.
+        """
+        from app.services.public_podcast_service import PublicPodcastService
+        from app.models.podcast import Podcast
+        from app.models.episode import Episode
+
+        # Create a public podcast
+        podcast = Podcast(
+            title="Test Podcast Detail",
+            description="Test podcast for detail endpoint",
+            is_public=True,
+            is_active=True,
+        )
+        session.add(podcast)
+        await session.commit()
+        await session.refresh(podcast)
+
+        # Create 5 completed episodes: 2 public, 3 private
+        for i in range(5):
+            episode = Episode(
+                podcast_id=podcast.podcast_id,
+                episode_number=i + 1,
+                title=f"Episode {i + 1}",
+                status="completed",
+                is_active=True,
+                is_public=(i < 2),  # Only first 2 episodes are public
+            )
+            session.add(episode)
+        await session.commit()
+
+        # Get podcast detail
+        service = PublicPodcastService(session)
+        result = await service.get_public_podcast_by_id(podcast.podcast_id)
+
+        assert result is not None
+        # Verify: episode_count should be 2 (only public episodes), not 5
+        assert result["episode_count"] == 2

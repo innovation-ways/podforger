@@ -58,8 +58,10 @@ export async function listPublicPodcasts(
       coverImageUrl?: string | null;
       subscriberCount?: number;
       episodeCount: number;
+      targetDurationMinutes?: number | null;
       lastEpisodeDate?: string | null;
       ownerUsername?: string;
+      ownerDisplayName?: string;
       languageCode?: string;
       topicKeywords?: string[];
     }>;
@@ -78,8 +80,10 @@ export async function listPublicPodcasts(
         coverImageUrl: item.coverImageUrl || null,
         subscriberCount: item.subscriberCount || 0,
         episodeCount: item.episodeCount || 0,
+        targetDurationMinutes: item.targetDurationMinutes ?? null,
         latestEpisodeAt: item.lastEpisodeDate || null,
         ownerUsername: item.ownerUsername,
+        ownerDisplayName: item.ownerDisplayName,
         languageCode: item.languageCode,
         topicKeywords: item.topicKeywords,
       })
@@ -114,8 +118,10 @@ export async function getPublicPodcast(
     coverImageUrl: item.coverImageUrl || null,
     subscriberCount: item.subscriberCount || 0,
     episodeCount: item.episodeCount || 0,
+    targetDurationMinutes: item.targetDurationMinutes ?? null,
     latestEpisodeAt: item.lastEpisodeDate || item.latestEpisodeAt || null,
     ownerUsername: item.ownerUsername,
+    ownerDisplayName: item.ownerDisplayName,
     languageCode: item.languageCode,
     topicKeywords: item.topicKeywords,
   };

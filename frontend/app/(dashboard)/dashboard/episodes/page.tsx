@@ -429,7 +429,7 @@ function EpisodeRow({ episode, onClick }: EpisodeRowProps) {
 
       {/* Episode Info */}
       <div className="flex-1 min-w-0 space-y-0.5 overflow-hidden">
-        <h3 className="font-medium text-sm sm:text-base line-clamp-2 transition-colors text-foreground group-hover:text-primary">
+        <h3 className="font-medium text-sm sm:text-base transition-colors text-foreground group-hover:text-primary break-words">
           {episode.title || `Episode ${episode.episodeNumber}`}
         </h3>
         <div className="flex items-center gap-2 text-xs text-muted-foreground">

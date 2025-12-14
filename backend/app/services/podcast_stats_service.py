@@ -113,7 +113,7 @@ class PodcastStatsService:
         total_plays = 0
 
         for podcast in podcasts:
-            # Get episode count for each podcast
+            # Get episode count for each podcast (only public episodes)
             episode_count_query = (
                 select(func.count())
                 .select_from(Episode)
@@ -122,6 +122,7 @@ class PodcastStatsService:
                         Episode.podcast_id == podcast.podcast_id,
                         Episode.status == "completed",
                         Episode.is_active == True,
+                        Episode.is_public == True,
                     )
                 )
             )

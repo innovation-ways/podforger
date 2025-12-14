@@ -131,6 +131,37 @@ class TestPodcastStatsService:
         assert result["total_plays"] == 0
 
     @pytest.mark.asyncio
+    async def test_get_my_public_podcasts_stats_counts_only_public_episodes(
+        self, service, mock_db
+    ):
+        """Test that episode count only includes public episodes.
+
+        Regression test: Previously, the episode count included all completed episodes
+        regardless of is_public status. Now it should only count episodes where
+        status='completed', is_active=True, AND is_public=True.
+        """
+        mock_podcast = MagicMock()
+        mock_podcast.podcast_id = 1
+        mock_podcast.title = "My Public Podcast"
+        mock_podcast.subscriber_count = 100
+        mock_podcast.total_play_count = 5000
+
+        # First call returns podcast list, second call returns episode count (3 public episodes)
+        mock_db.execute = AsyncMock(side_effect=[
+            self._create_execute_result(scalars_all=[mock_podcast]),  # Podcast list
+            self._create_execute_result(scalar_one=3),  # Episode count (only public)
+        ])
+
+        result = await service.get_my_public_podcasts_stats(user_id=10)
+
+        # Verify the result contains the correct episode count
+        assert len(result["items"]) == 1
+        assert result["items"][0]["episode_count"] == 3
+
+        # Verify two DB calls were made (podcast list + episode count per podcast)
+        assert mock_db.execute.call_count == 2
+
+    @pytest.mark.asyncio
     async def test_get_episode_stats(self, service, mock_db):
         """Test getting stats for all episodes in a podcast."""
         mock_podcast = MagicMock()

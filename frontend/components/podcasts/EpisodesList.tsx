@@ -100,7 +100,7 @@ export function EpisodesList({
                       </span>
                       <EpisodeStatusBadge status={episode.status! as any} />
                     </div>
-                    <h3 className="font-medium text-sm mb-1 truncate text-foreground">
+                    <h3 className="font-medium text-sm mb-1 break-words text-foreground">
                       {episode.title || `Episode ${episode.episodeNumber}`}
                     </h3>
                     <div className="flex items-center gap-3 text-xs text-muted-foreground">

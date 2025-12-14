@@ -328,6 +328,53 @@ class TestPodcastStatsService:
         assert stats["items"][0]["title"] == "Active Podcast"
         assert stats["total_subscribers"] == 50
 
+    async def test_get_my_public_podcasts_stats_counts_only_public_episodes(
+        self,
+        stats_service: PodcastStatsService,
+        session: AsyncSession,
+        owner_user: dict,
+    ):
+        """Test that episode count only includes public episodes.
+
+        Regression test: Previously, get_my_public_podcasts_stats counted all
+        completed episodes regardless of is_public status. This test verifies
+        that only episodes with is_public=True are counted.
+        """
+        # Create a public podcast
+        podcast = Podcast(
+            user_id=owner_user["id"],
+            title="Innovation Ways Podcast",
+            is_public=True,
+            is_active=True,
+            subscriber_count=100,
+            total_play_count=5000,
+        )
+        session.add(podcast)
+        await session.commit()
+        await session.refresh(podcast)
+
+        # Create 9 completed episodes: 3 public, 6 private
+        for i in range(9):
+            episode = Episode(
+                podcast_id=podcast.podcast_id,
+                episode_number=i + 1,
+                title=f"Episode {i + 1}",
+                status="completed",
+                is_active=True,
+                is_public=(i < 3),  # Only first 3 episodes are public
+                play_count=100,
+            )
+            session.add(episode)
+        await session.commit()
+
+        # Get stats
+        stats = await stats_service.get_my_public_podcasts_stats(owner_user["id"])
+
+        # Verify: episode_count should be 3 (only public episodes), not 9
+        assert len(stats["items"]) == 1
+        assert stats["items"][0]["title"] == "Innovation Ways Podcast"
+        assert stats["items"][0]["episode_count"] == 3  # NOT 9
+
     # =========================================================================
     # get_episode_stats Tests
     # =========================================================================

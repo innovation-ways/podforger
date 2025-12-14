@@ -105,18 +105,54 @@ class PublicPodcastService:
         result = await self.session.execute(query)
         podcasts = result.scalars().all()
 
-        # Enrich with episode count (NO user data - security requirement)
+        # Enrich with episode count and additional metadata
         enriched_podcasts = []
         for podcast in podcasts:
-            # Get episode count
+            # Get episode count (only public episodes)
             episode_count_query = (
                 select(func.count())
                 .select_from(Episode)
                 .where(Episode.podcast_id == podcast.podcast_id)
                 .where(Episode.status == "completed")
+                .where(Episode.is_public == True)
             )
             episode_count_result = await self.session.execute(episode_count_query)
             episode_count = episode_count_result.scalar_one()
+
+            # Get last episode date
+            last_episode_query = (
+                select(Episode.created_date)
+                .where(Episode.podcast_id == podcast.podcast_id)
+                .where(Episode.status == "completed")
+                .where(Episode.is_public == True)
+                .order_by(Episode.created_date.desc())
+                .limit(1)
+            )
+            last_episode_result = await self.session.execute(last_episode_query)
+            last_episode_date = last_episode_result.scalar_one_or_none()
+
+            # Get owner name (first_name + last_name, fallback to username)
+            owner_query = (
+                select(User.first_name, User.last_name, User.email)
+                .select_from(UserPodcast)
+                .join(User, UserPodcast.user_id == User.id)
+                .where(UserPodcast.podcast_id == podcast.podcast_id)
+                .where(UserPodcast.role == "owner")
+                .limit(1)
+            )
+            owner_result = await self.session.execute(owner_query)
+            owner_row = owner_result.first()
+
+            owner_display_name = None
+            if owner_row:
+                first_name = owner_row.first_name or ""
+                last_name = owner_row.last_name or ""
+                if first_name or last_name:
+                    owner_display_name = f"{first_name} {last_name}".strip()
+                else:
+                    # Fallback: extract name from email (before @)
+                    email = owner_row.email or ""
+                    owner_display_name = email.split("@")[0] if email else "Unknown"
 
             # Parse topic keywords from topic_focus
             topic_keywords = []
@@ -131,6 +167,9 @@ class PublicPodcastService:
                     "language_code": podcast.language_code,
                     "topic_keywords": topic_keywords,
                     "episode_count": episode_count,
+                    "target_duration_minutes": podcast.target_duration_minutes,
+                    "last_episode_date": last_episode_date,
+                    "owner_display_name": owner_display_name,
                     "created_at": podcast.created_date,
                     "is_public": True,
                 }
@@ -170,12 +209,13 @@ class PublicPodcastService:
         owner_result = await self.session.execute(owner_query)
         owner_username = owner_result.scalar_one_or_none()
 
-        # Get episode count
+        # Get episode count (only public episodes)
         episode_count_query = (
             select(func.count())
             .select_from(Episode)
             .where(Episode.podcast_id == podcast.podcast_id)
             .where(Episode.status == "completed")
+            .where(Episode.is_public == True)
         )
         episode_count_result = await self.session.execute(episode_count_query)
         episode_count = episode_count_result.scalar_one()

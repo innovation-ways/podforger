@@ -13,22 +13,16 @@
 
 'use client';
 
-import { useState, useMemo, Suspense, useEffect } from 'react';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useState, Suspense, useEffect } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Loader2, Library as LibraryIcon, Compass, Heart, Mic2, Radio } from 'lucide-react';
-import { EnhancedEpisodeCard } from '@/components/library/EnhancedEpisodeCard';
-import { ContentAreaFilter } from '@/components/library/ContentAreaFilter';
-import { InlineAudioPlayer } from '@/components/episodes/InlineAudioPlayer';
-import { fetchPublicEpisodes } from '@/lib/api/episodes';
 import { DiscoverTab } from '@/components/library/DiscoverTab';
 import { SubscribedTab } from '@/components/library/SubscribedTab';
 import { MyPodcastsTab } from '@/components/library/MyPodcastsTab';
+import { BrowseTab } from '@/components/library/BrowseTab';
 import { useUnreadCount } from '@/lib/hooks/useSubscriptions';
 import { cn } from '@/lib/utils';
-import type { PublicEpisodeListResponse } from '@/lib/types/episode';
 
 type TabValue = 'discover' | 'subscribed' | 'my-podcasts' | 'browse';
 
@@ -50,12 +44,6 @@ function LibraryContent() {
     (tabParam as TabValue) || 'discover'
   );
 
-  // Legacy content area support
-  const [selectedContentArea, setSelectedContentArea] = useState<string | null>(
-    searchParams.get('content_area')
-  );
-  const [activeEpisodeId, setActiveEpisodeId] = useState<number | null>(null);
-
   // Get unread count for badge
   const { data: unreadData } = useUnreadCount();
   const unreadCount = unreadData?.unreadCount ?? 0;
@@ -76,93 +64,8 @@ function LibraryContent() {
 
     const params = new URLSearchParams(searchParams);
     params.set('tab', newTab);
-    if (newTab !== 'browse') {
-      params.delete('content_area');
-    }
     router.push(`/dashboard/library?${params.toString()}`);
   };
-
-  // Fetch public episodes with infinite query (for browse tab)
-  const {
-    data,
-    isLoading,
-    error,
-    fetchNextPage,
-    hasNextPage,
-    isFetchingNextPage
-  } = useInfiniteQuery<PublicEpisodeListResponse>({
-    queryKey: ['public-episodes', selectedContentArea],
-    queryFn: ({ pageParam = 1 }) => fetchPublicEpisodes({
-      content_area: selectedContentArea || undefined,
-      page: pageParam as number,
-      per_page: 20
-    }),
-    getNextPageParam: (lastPage) =>
-      lastPage.has_next ? lastPage.page + 1 : undefined,
-    initialPageParam: 1,
-    enabled: activeTab === 'browse',
-  });
-
-  // Flatten pages into single array of episodes
-  const episodes = useMemo(() => {
-    return data?.pages.flatMap(page => page.items) ?? [];
-  }, [data]);
-
-  // Get total count and stats from first page
-  const totalCount = data?.pages[0]?.total ?? 0;
-  const currentCount = episodes.length;
-
-  const handleContentAreaChange = (slug: string | null) => {
-    setSelectedContentArea(slug);
-
-    const params = new URLSearchParams(searchParams);
-    if (slug) {
-      params.set('content_area', slug);
-    } else {
-      params.delete('content_area');
-    }
-    router.push(`/dashboard/library?${params.toString()}`);
-  };
-
-  const handlePlayClick = (episodeId: number) => {
-    setActiveEpisodeId(activeEpisodeId === episodeId ? null : episodeId);
-  };
-
-  const handleLoadMore = () => {
-    if (hasNextPage && !isFetchingNextPage) {
-      fetchNextPage();
-    }
-  };
-
-  const activeEpisode = episodes.find(ep => ep.episode_id === activeEpisodeId);
-
-  // Extract unique content areas from episodes data
-  const contentAreas = useMemo(() => {
-    if (!episodes.length) return [];
-
-    const areaMap = new Map<string, { slug: string; name: string; count: number }>();
-
-    episodes.forEach(episode => {
-      // Guard against undefined/null content_areas
-      const areas = episode.podcast?.content_areas;
-      if (!areas || !Array.isArray(areas)) return;
-
-      areas.forEach(area => {
-        if (areaMap.has(area.slug)) {
-          const existing = areaMap.get(area.slug)!;
-          existing.count += 1;
-        } else {
-          areaMap.set(area.slug, {
-            slug: area.slug,
-            name: area.name,
-            count: 1
-          });
-        }
-      });
-    });
-
-    return Array.from(areaMap.values()).sort((a, b) => b.count - a.count);
-  }, [episodes]);
 
   return (
     <div className="library-page animate-in fade-in duration-500">
@@ -200,18 +103,6 @@ function LibraryContent() {
           </p>
         </div>
       </header>
-
-      {/* Inline Audio Player (Sticky) */}
-      {activeEpisode && (
-        <div className="sticky top-0 z-50 mb-4">
-          <InlineAudioPlayer
-            episodeTitle={activeEpisode.title}
-            audioUrl={activeEpisode.audio_file_path || ''}
-            onClose={() => setActiveEpisodeId(null)}
-            isVisible={Boolean(activeEpisodeId)}
-          />
-        </div>
-      )}
 
       {/* Main Content with Tabs */}
       <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
@@ -265,120 +156,9 @@ function LibraryContent() {
           <MyPodcastsTab />
         </TabsContent>
 
-        {/* Browse Tab - Legacy episode browsing */}
+        {/* Browse Tab - Podcast discovery */}
         <TabsContent value="browse" className="mt-0 animate-in fade-in slide-in-from-bottom-2 duration-300">
-          <div className="grid grid-cols-12 gap-8">
-            {/* Filter Sidebar */}
-            <div className="col-span-12 lg:col-span-3">
-              <div className="sticky top-4">
-                <ContentAreaFilter
-                  contentAreas={contentAreas}
-                  selectedArea={selectedContentArea}
-                  onSelectArea={handleContentAreaChange}
-                />
-              </div>
-            </div>
-
-            {/* Episodes Grid */}
-            <div className="col-span-12 lg:col-span-9">
-              {/* Loading State */}
-              {isLoading && (
-                <div className="flex items-center justify-center py-20">
-                  <div className="flex flex-col items-center gap-4">
-                    <Loader2 className="w-8 h-8 animate-spin text-primary" />
-                    <p className="text-sm text-muted-foreground">Loading episodes...</p>
-                  </div>
-                </div>
-              )}
-
-              {/* Error State */}
-              {error && (
-                <div className="text-center py-20">
-                  <div className="p-4 rounded-xl bg-destructive/10 inline-block mb-4">
-                    <Radio className="h-8 w-8 text-destructive" />
-                  </div>
-                  <p className="text-lg font-medium text-muted-foreground">
-                    Failed to load episodes
-                  </p>
-                  <p className="text-sm text-muted-foreground mt-1">
-                    Please try again later.
-                  </p>
-                </div>
-              )}
-
-              {/* Episodes Grid - Asymmetric Layout */}
-              {!isLoading && episodes.length > 0 && (
-                <div className="grid grid-cols-12 gap-6">
-                  {episodes.map((episode, index) => (
-                    <div
-                      key={episode.episode_id}
-                      className={cn(
-                        "animate-in fade-in slide-in-from-bottom-4",
-                        index === 0 ? 'col-span-12' : 'col-span-12 md:col-span-6'
-                      )}
-                      style={{
-                        animationDelay: `${index * 75}ms`,
-                        animationFillMode: 'backwards',
-                      }}
-                    >
-                      <EnhancedEpisodeCard
-                        episode={episode}
-                        featured={index === 0}
-                        onPlayClick={() => handlePlayClick(episode.episode_id)}
-                        isPlaying={activeEpisodeId === episode.episode_id}
-                      />
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* Empty State */}
-              {!isLoading && episodes.length === 0 && (
-                <div className="text-center py-20">
-                  <div className="p-4 rounded-xl bg-muted/50 inline-block mb-4">
-                    <Radio className="h-8 w-8 text-muted-foreground" />
-                  </div>
-                  <p className="text-lg font-medium text-muted-foreground mb-2">
-                    No episodes found
-                  </p>
-                  <p className="text-sm text-muted-foreground">
-                    Try selecting a different content area or come back later.
-                  </p>
-                </div>
-              )}
-
-              {/* Load More Button */}
-              {hasNextPage && (
-                <div className="mt-12 text-center">
-                  <Button
-                    size="lg"
-                    onClick={handleLoadMore}
-                    disabled={isFetchingNextPage}
-                    className={cn(
-                      "px-12 rounded-full transition-all duration-300",
-                      "bg-primary hover:bg-primary/90",
-                      "hover:scale-105 hover:shadow-lg hover:shadow-primary/25",
-                      "disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
-                    )}
-                  >
-                    {isFetchingNextPage ? (
-                      <>
-                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                        Loading...
-                      </>
-                    ) : (
-                      'Load More Episodes'
-                    )}
-                  </Button>
-
-                  {/* Progress Indicator */}
-                  <p className="text-sm text-muted-foreground mt-4">
-                    Showing {currentCount} of {totalCount} episodes
-                  </p>
-                </div>
-              )}
-            </div>
-          </div>
+          <BrowseTab />
         </TabsContent>
       </Tabs>
     </div>

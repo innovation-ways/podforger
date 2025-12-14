@@ -93,4 +93,69 @@ test.describe('Podcast Episodes Display', () => {
     const cardCount = await episodeCards.count();
     expect(cardCount).toBeGreaterThanOrEqual(9);
   });
+
+  test('should display full episode titles without truncation', async ({ page }) => {
+    // Navigate to the episodes list page for the podcast
+    await page.goto('http://localhost:3000/podcasts/9/episodes');
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(2000);
+
+    // Wait for episode titles to load
+    await page.waitForSelector('h3');
+
+    // Get all episode title headings
+    const titleElements = page.locator('h3');
+    const titleCount = await titleElements.count();
+
+    // Ensure there are episodes displayed
+    expect(titleCount).toBeGreaterThan(0);
+
+    // Check that none of the title elements have line-clamp CSS classes
+    for (let i = 0; i < titleCount; i++) {
+      const titleElement = titleElements.nth(i);
+      const className = await titleElement.getAttribute('class');
+
+      // Verify no truncation classes are applied to episode titles
+      if (className) {
+        expect(className).not.toContain('line-clamp-1');
+        expect(className).not.toContain('line-clamp-2');
+        expect(className).not.toContain('truncate');
+      }
+    }
+
+    // Verify that long titles can wrap to multiple lines by checking break-words class
+    const firstTitle = titleElements.first();
+    const firstClassName = await firstTitle.getAttribute('class');
+    expect(firstClassName).toContain('break-words');
+  });
+
+  test('should display full episode titles on dashboard episodes page', async ({ page }) => {
+    // Navigate to the dashboard episodes page
+    await page.goto('http://localhost:3000/dashboard/episodes');
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(2000);
+
+    // Wait for episode titles to load
+    await page.waitForSelector('h3');
+
+    // Get all episode title headings
+    const titleElements = page.locator('h3');
+    const titleCount = await titleElements.count();
+
+    // Ensure there are episodes displayed
+    expect(titleCount).toBeGreaterThan(0);
+
+    // Check that none of the title elements have line-clamp CSS classes
+    for (let i = 0; i < Math.min(titleCount, 5); i++) {
+      const titleElement = titleElements.nth(i);
+      const className = await titleElement.getAttribute('class');
+
+      // Verify no truncation classes are applied to episode titles
+      if (className) {
+        expect(className).not.toContain('line-clamp-1');
+        expect(className).not.toContain('line-clamp-2');
+        expect(className).not.toContain('truncate');
+      }
+    }
+  });
 });

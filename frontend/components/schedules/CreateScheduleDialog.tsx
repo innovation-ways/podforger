@@ -51,6 +51,14 @@ function getBrowserTimezone(): string {
 }
 
 /**
+ * Truncate text to a maximum length with ellipsis
+ */
+function truncateText(text: string, maxLength: number): string {
+  if (!text || text.length <= maxLength) return text;
+  return text.slice(0, maxLength).trim() + '...';
+}
+
+/**
  * Podcast list item with image error handling
  */
 function PodcastListItem({
@@ -64,10 +72,13 @@ function PodcastListItem({
   const coverUrl = getCoverImageUrl(podcast.coverImageUrl);
   const shouldUseDefaultLogo = !coverUrl || imageError;
 
+  // Truncate description to prevent overflow
+  const truncatedDescription = truncateText(podcast.description || 'No description', 60);
+
   return (
     <button
       onClick={() => onSelect(podcast)}
-      className="w-full flex items-center gap-3 p-3 rounded-lg border border-transparent hover:border-primary/30 hover:bg-primary/5 transition-all duration-200 text-left group"
+      className="w-full flex items-center gap-3 p-3 rounded-lg border border-transparent hover:border-primary/30 hover:bg-primary/5 transition-all duration-200 text-left group overflow-hidden"
     >
       <div className="w-12 h-12 relative rounded-lg overflow-hidden flex-shrink-0 ring-2 ring-transparent group-hover:ring-primary/20 transition-all">
         {shouldUseDefaultLogo ? (
@@ -87,12 +98,12 @@ function PodcastListItem({
           />
         )}
       </div>
-      <div className="flex-1 min-w-0">
+      <div className="w-0 flex-grow overflow-hidden">
         <p className="font-medium truncate group-hover:text-primary transition-colors">
           {podcast.title}
         </p>
         <p className="text-xs text-muted-foreground truncate">
-          {podcast.description || 'No description'}
+          {truncatedDescription}
         </p>
       </div>
       <ChevronRight className="w-4 h-4 text-muted-foreground group-hover:text-primary group-hover:translate-x-0.5 transition-all" />
@@ -188,10 +199,10 @@ export function CreateScheduleDialog({ trigger, onSuccess }: CreateScheduleDialo
         )}
       </DialogTrigger>
 
-      <DialogContent className="sm:max-w-lg overflow-hidden">
+      <DialogContent className="sm:max-w-lg overflow-hidden w-full">
         {/* Step 1: Select Podcast */}
         {step === 'select-podcast' && (
-          <>
+          <div className="w-full overflow-hidden">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
                 <div className="p-2 rounded-lg bg-primary/10">
@@ -204,7 +215,7 @@ export function CreateScheduleDialog({ trigger, onSuccess }: CreateScheduleDialo
               </DialogDescription>
             </DialogHeader>
 
-            <div className="py-4 space-y-4">
+            <div className="py-4 space-y-4 w-full overflow-hidden">
               {/* Search input */}
               <div className="relative">
                 <Input
@@ -216,7 +227,7 @@ export function CreateScheduleDialog({ trigger, onSuccess }: CreateScheduleDialo
               </div>
 
               {/* Podcast list */}
-              <div className="space-y-2 max-h-[320px] overflow-y-auto pr-1">
+              <div className="space-y-2 max-h-[320px] overflow-y-auto overflow-x-hidden pr-1">
                 {isLoadingPodcasts ? (
                   <div className="flex items-center justify-center py-12">
                     <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
@@ -244,7 +255,7 @@ export function CreateScheduleDialog({ trigger, onSuccess }: CreateScheduleDialo
                 )}
               </div>
             </div>
-          </>
+          </div>
         )}
 
         {/* Step 2: Configure Schedule */}

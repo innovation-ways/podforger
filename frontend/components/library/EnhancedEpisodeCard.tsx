@@ -142,7 +142,7 @@ export function EnhancedEpisodeCard({
               className={`
                 ${featured ? 'heading-section' : 'heading-card'}
                 text-[var(--color-text-primary)]
-                mb-2 line-clamp-2
+                mb-2 break-words
                 transition-colors duration-200
                 group-hover:text-[var(--color-accent-primary)]
               `}

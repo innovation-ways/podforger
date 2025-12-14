@@ -239,6 +239,57 @@ class TestGetPublicPodcastsBasic:
         assert result["podcasts"] == []
         assert result["total"] == 0
 
+    @pytest.mark.asyncio
+    async def test_get_public_podcasts_counts_only_public_episodes(
+        self, mock_session, podcast_factory
+    ):
+        """Episode count should only include public episodes (is_public=True).
+
+        Regression test: Previously, the episode count included all completed episodes
+        regardless of is_public status. Now it should only count episodes where
+        status='completed' AND is_public=True.
+        """
+        # Arrange
+        service = PublicPodcastService(mock_session)
+
+        # Mock count query
+        count_result = MagicMock()
+        count_result.scalar_one.return_value = 1
+
+        # Mock podcast query
+        podcast = podcast_factory(podcast_id=9, title="Innovation Ways Podcast")
+        podcasts_result = MagicMock()
+        podcasts_result.scalars.return_value.all.return_value = [podcast]
+
+        # Mock episode count query - should return 3 (only public episodes)
+        # In production, out of 9 completed episodes, only 3 are public
+        episode_count_result = MagicMock()
+        episode_count_result.scalar_one.return_value = 3  # Only public episodes
+
+        # Mock last episode date query
+        last_episode_result = MagicMock()
+        last_episode_result.scalar_one_or_none.return_value = None
+
+        # Mock owner query
+        owner_result = MagicMock()
+        owner_result.first.return_value = None
+
+        mock_session.execute.side_effect = [
+            count_result,
+            podcasts_result,
+            episode_count_result,
+            last_episode_result,
+            owner_result,
+        ]
+
+        # Act
+        result = await service.get_public_podcasts()
+
+        # Assert
+        assert result["podcasts"][0]["episode_count"] == 3
+        # Verify 5 DB calls: count, podcasts list, episode count, last_episode, owner
+        assert mock_session.execute.call_count == 5
+
 
 # ============================================================================
 # Test get_public_podcasts - Filtering

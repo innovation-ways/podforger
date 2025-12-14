@@ -18,8 +18,11 @@ class PublicPodcastSummary(BaseModel):
     description: str | None = Field(None, description="Podcast description")
     language_code: str = Field(..., description="ISO 639-1 language code", serialization_alias="languageCode")
     topic_keywords: list[str] = Field(default_factory=list, description="Topic keywords", serialization_alias="topicKeywords")
-    owner_username: str | None = Field(None, description="Owner username", serialization_alias="ownerUsername")
+    owner_username: str | None = Field(None, description="Owner username (deprecated)", serialization_alias="ownerUsername")
+    owner_display_name: str | None = Field(None, description="Owner display name (first + last name)", serialization_alias="ownerDisplayName")
     episode_count: int = Field(..., description="Total published episode count", serialization_alias="episodeCount")
+    target_duration_minutes: int | None = Field(None, description="Target episode duration in minutes", serialization_alias="targetDurationMinutes")
+    last_episode_date: datetime | None = Field(None, description="Date of most recent episode", serialization_alias="lastEpisodeDate")
     created_at: datetime = Field(..., description="Creation timestamp", serialization_alias="createdAt")
     is_public: bool = Field(..., description="Public visibility status (always True in this context)", serialization_alias="isPublic")
 
@@ -32,8 +35,10 @@ class PublicPodcastSummary(BaseModel):
                 "description": "Daily technology news podcast covering AI, startups, and innovation",
                 "languageCode": "en",
                 "topicKeywords": ["technology", "AI", "startups"],
-                "ownerUsername": "techhost",
+                "ownerDisplayName": "John Smith",
                 "episodeCount": 45,
+                "targetDurationMinutes": 20,
+                "lastEpisodeDate": "2025-11-20T10:00:00Z",
                 "createdAt": "2025-01-15T10:00:00Z",
                 "isPublic": True,
             }

@@ -27,8 +27,10 @@ export interface PublicPodcastForDiscover {
   coverImageUrl: string | null;
   subscriberCount: number;
   episodeCount: number;
+  targetDurationMinutes: number | null;
   latestEpisodeAt: string | null;
   ownerUsername?: string;
+  ownerDisplayName?: string;
   languageCode?: string;
   topicKeywords?: string[];
 }
