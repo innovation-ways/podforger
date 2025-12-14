@@ -1370,7 +1370,7 @@ async def publish_episode(
             detail="Publishing rate limit exceeded. Maximum 10 requests per minute."
         )
 
-    # Step 1: Fetch episode with podcast relationship
+    # Step 1: Fetch episode with podcast relationship (eagerly loaded)
     stmt = (
         select(Episode)
         .where(
@@ -1379,7 +1379,7 @@ async def publish_episode(
                 Episode.is_active == True
             )
         )
-        .join(Episode.podcast)
+        .options(selectinload(Episode.podcast))
     )
     result = await db.execute(stmt)
     episode = result.scalar_one_or_none()
@@ -1538,7 +1538,7 @@ async def unpublish_episode(
             detail="Publishing rate limit exceeded. Maximum 10 requests per minute."
         )
 
-    # Step 1: Fetch episode with podcast relationship
+    # Step 1: Fetch episode with podcast relationship (eagerly loaded)
     stmt = (
         select(Episode)
         .where(
@@ -1547,7 +1547,7 @@ async def unpublish_episode(
                 Episode.is_active == True
             )
         )
-        .join(Episode.podcast)
+        .options(selectinload(Episode.podcast))
     )
     result = await db.execute(stmt)
     episode = result.scalar_one_or_none()

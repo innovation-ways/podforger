@@ -24,9 +24,9 @@ from app.models.podcast import Podcast
 from app.models.user import User
 from app.models.billing import Subscription, TierConfiguration, SubscriptionPlan
 
-# Skip these tests - they require the F025 episode publishing endpoints to be implemented
-# The endpoints POST /episodes/{id}/publish and POST /episodes/{id}/unpublish don't exist yet
-pytestmark = pytest.mark.skip(reason="F025 episode publishing endpoints not yet implemented")
+# F025 episode publishing endpoints are now implemented
+# The MissingGreenlet async context issue has been fixed by using selectinload()
+# instead of join() for eager loading the podcast relationship
 
 
 @pytest_asyncio.fixture
