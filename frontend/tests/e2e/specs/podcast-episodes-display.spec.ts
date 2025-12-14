@@ -1,0 +1,96 @@
+/**
+ * Podcast Episodes Display E2E Test
+ *
+ * Verifies that all completed episodes are displayed in the podcast detail view.
+ * This test was created to prevent regression of the issue where only some
+ * completed episodes were shown due to pagination with mixed status episodes.
+ *
+ * Bug Fix: The frontend was fetching all episodes (including failed ones) and
+ * filtering client-side, but pagination limited results to 20 per page. When
+ * many failed episodes existed, only a few completed episodes appeared in the
+ * first page. The fix was to pass status='completed' to the API to fetch
+ * only completed episodes.
+ */
+
+import { test, expect } from '@playwright/test';
+
+test.describe('Podcast Episodes Display', () => {
+  test.beforeEach(async ({ page }) => {
+    // Login
+    await page.goto('http://localhost:3000/auth/signin');
+    await page.waitForLoadState('networkidle');
+    await page.fill('#email', 'sergio.gaspar@innovation-ways.com');
+    await page.fill('#password', 'Jobe.4ever.123');
+    await page.click('button[type="submit"]');
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(2000);
+  });
+
+  test('should display all completed episodes for a podcast', async ({ page }) => {
+    // Navigate to a podcast with multiple completed episodes
+    await page.goto('http://localhost:3000/dashboard/podcasts/9');
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(2000);
+
+    // Wait for episodes to load
+    await page.waitForSelector('text=/Episodes \\(\\d+\\)/');
+
+    // Get the episode count from the header
+    const episodeCountText = await page.textContent('text=/Episodes \\(\\d+\\)/');
+    const match = episodeCountText?.match(/Episodes \((\d+)\)/);
+    const displayedCount = match ? parseInt(match[1], 10) : 0;
+
+    // The podcast should have 9 completed episodes
+    expect(displayedCount).toBe(9);
+
+    // Verify some specific episode numbers are visible (older ones that were missing before)
+    // Episode 28, 16, 15, 3, 2, 1 were not showing before due to pagination issue
+    const pageText = await page.innerText('body');
+
+    // Check for older episodes that were missing before the fix
+    expect(pageText).toContain('Episode 28');
+    expect(pageText).toContain('Episode 1');
+  });
+
+  test('should request only completed episodes from API', async ({ page }) => {
+    // Intercept API requests to verify the status filter is passed
+    const apiRequests: string[] = [];
+
+    page.on('request', request => {
+      const url = request.url();
+      if (url.includes('/episodes/podcasts/')) {
+        apiRequests.push(url);
+      }
+    });
+
+    // Navigate to podcast detail page
+    await page.goto('http://localhost:3000/dashboard/podcasts/9');
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(2000);
+
+    // Verify the API request includes status=completed filter
+    const episodeRequest = apiRequests.find(url => url.includes('/episodes/podcasts/9/episodes'));
+    expect(episodeRequest).toBeDefined();
+    expect(episodeRequest).toContain('status=completed');
+  });
+
+  test('should show correct episode count in the episodes section', async ({ page }) => {
+    await page.goto('http://localhost:3000/dashboard/podcasts/9');
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(2000);
+
+    // Wait for episodes section to load and verify count
+    await page.waitForSelector('text=/Episodes \\(\\d+\\)/');
+    const sectionText = await page.textContent('text=/Episodes \\(\\d+\\)/');
+    const sectionMatch = sectionText?.match(/Episodes \((\d+)\)/);
+    const sectionCount = sectionMatch ? parseInt(sectionMatch[1], 10) : 0;
+
+    // Should show all 9 completed episodes
+    expect(sectionCount).toBe(9);
+
+    // Verify individual episode entries exist by counting Episode cards
+    const episodeCards = page.locator('text=/^Episode \\d+$/');
+    const cardCount = await episodeCards.count();
+    expect(cardCount).toBeGreaterThanOrEqual(9);
+  });
+});

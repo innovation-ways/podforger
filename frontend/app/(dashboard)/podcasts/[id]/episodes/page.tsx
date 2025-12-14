@@ -62,6 +62,35 @@ const DATE_PRESETS: { value: DatePreset; label: string }[] = [
   { value: 'custom', label: 'Custom range' },
 ];
 
+// Visibility filter presets
+type VisibilityFilter = 'all' | 'public' | 'private';
+
+const VISIBILITY_PRESETS: { value: VisibilityFilter; label: string; icon: typeof Globe }[] = [
+  { value: 'all', label: 'All episodes', icon: Music },
+  { value: 'public', label: 'Public only', icon: Globe },
+  { value: 'private', label: 'Private only', icon: Lock },
+];
+
+// Helper function to format duration in readable text
+function formatReadableDuration(seconds: number | null | undefined): string {
+  if (seconds === null || seconds === undefined) {
+    return '';
+  }
+
+  const minutes = Math.floor(seconds / 60);
+  const remainingSeconds = Math.round(seconds % 60);
+
+  if (minutes === 0) {
+    return `Duration: ${remainingSeconds} second${remainingSeconds !== 1 ? 's' : ''}`;
+  }
+
+  if (remainingSeconds === 0) {
+    return `Duration: ${minutes} minute${minutes !== 1 ? 's' : ''}`;
+  }
+
+  return `Duration: ${minutes} minute${minutes !== 1 ? 's' : ''} and ${remainingSeconds} second${remainingSeconds !== 1 ? 's' : ''}`;
+}
+
 // Helper function for relative date formatting
 function formatRelativeDate(dateString: string | null | undefined): string {
   if (!dateString) return '--';
@@ -86,11 +115,12 @@ export default function EpisodesPage() {
   // Fetch podcast data for title and cover
   const { data: podcast, isLoading: isPodcastLoading } = usePodcast(podcastId);
 
-  // State for sorting and date filtering
+  // State for sorting, date filtering, and visibility filtering
   const [selectedSort, setSelectedSort] = useState<'date_desc' | 'date_asc'>('date_desc');
   const [datePreset, setDatePreset] = useState<DatePreset>('all');
   const [customDateRange, setCustomDateRange] = useState<DateRange | undefined>(undefined);
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
+  const [visibilityFilter, setVisibilityFilter] = useState<VisibilityFilter>('all');
 
   // Fetch all episodes (we'll filter to completed on client side)
   const {
@@ -108,9 +138,18 @@ export default function EpisodesPage() {
     return allEpisodes.filter(ep => ep.status === 'completed');
   }, [allEpisodes]);
 
-  // Apply date filtering
+  // Apply date and visibility filtering
   const filteredEpisodes = useMemo(() => {
     let filtered = completedEpisodes;
+
+    // Filter by visibility
+    if (visibilityFilter !== 'all') {
+      filtered = filtered.filter(ep => {
+        const epWithPublic = ep as EpisodeListItem & { isPublic?: boolean };
+        const isPublic = epWithPublic.isPublic ?? false;
+        return visibilityFilter === 'public' ? isPublic : !isPublic;
+      });
+    }
 
     // Filter by date
     if (datePreset !== 'all') {
@@ -141,7 +180,7 @@ export default function EpisodesPage() {
     }
 
     return filtered;
-  }, [completedEpisodes, datePreset, customDateRange]);
+  }, [completedEpisodes, datePreset, customDateRange, visibilityFilter]);
 
   const handleDatePresetChange = (preset: DatePreset) => {
     setDatePreset(preset);
@@ -164,7 +203,7 @@ export default function EpisodesPage() {
     return DATE_PRESETS.find(p => p.value === datePreset)?.label || 'All time';
   };
 
-  const hasActiveFilters = datePreset !== 'all';
+  const hasActiveFilters = datePreset !== 'all' || visibilityFilter !== 'all';
 
   const isLoading = isPodcastLoading || isEpisodesLoading;
 
@@ -354,6 +393,47 @@ export default function EpisodesPage() {
             </DropdownMenu>
           )}
 
+          {/* Visibility Filter */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="outline"
+                size="sm"
+                className={cn(
+                  "h-8 px-3 rounded-full border-white/20 bg-white/5 hover:bg-white/10 hover:border-white/30 transition-all",
+                  visibilityFilter !== 'all' && "bg-primary/20 border-primary/50 text-primary"
+                )}
+              >
+                {visibilityFilter === 'public' ? (
+                  <Globe className="w-3.5 h-3.5 mr-1.5" />
+                ) : visibilityFilter === 'private' ? (
+                  <Lock className="w-3.5 h-3.5 mr-1.5" />
+                ) : (
+                  <Music className="w-3.5 h-3.5 mr-1.5" />
+                )}
+                <span className="truncate">
+                  {VISIBILITY_PRESETS.find(p => p.value === visibilityFilter)?.label || 'All episodes'}
+                </span>
+                <ChevronDown className="w-3.5 h-3.5 ml-1.5 opacity-60" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start">
+              {VISIBILITY_PRESETS.map(preset => {
+                const Icon = preset.icon;
+                return (
+                  <DropdownMenuItem
+                    key={preset.value}
+                    onClick={() => setVisibilityFilter(preset.value)}
+                    className={cn(visibilityFilter === preset.value && "bg-primary/10")}
+                  >
+                    <Icon className="w-4 h-4 mr-2 opacity-60" />
+                    {preset.label}
+                  </DropdownMenuItem>
+                );
+              })}
+            </DropdownMenuContent>
+          </DropdownMenu>
+
           {/* Sort Dropdown */}
           <Select
             value={selectedSort}
@@ -376,6 +456,7 @@ export default function EpisodesPage() {
               onClick={() => {
                 setDatePreset('all');
                 setCustomDateRange(undefined);
+                setVisibilityFilter('all');
               }}
               className="h-8 px-2 rounded-full hover:bg-white/10 text-muted-foreground hover:text-foreground"
             >
@@ -406,9 +487,10 @@ export default function EpisodesPage() {
                 onClick={() => {
                   setDatePreset('all');
                   setCustomDateRange(undefined);
+                  setVisibilityFilter('all');
                 }}
               >
-                Clear filter
+                Clear filters
               </Button>
             ) : (
               <Link href={`/podcasts/${podcastId}/episodes/new`}>
@@ -479,28 +561,19 @@ function EpisodeRow({ episode, podcastId, podcastCover, podcastTitle }: EpisodeR
         }
       }}
     >
-      {/* Thumbnail */}
-      <div className="relative w-12 h-12 sm:w-14 sm:h-14 rounded-md overflow-hidden shrink-0 bg-muted/50">
-        <Image
-          src={ep.thumbnailUrl || podcastCover}
-          alt={episode.title || ''}
-          fill
-          className="object-cover"
-          unoptimized
-        />
-      </div>
-
       {/* Episode Info */}
       <div className="flex-1 min-w-0 space-y-0.5 overflow-hidden">
         <h3 className="font-medium text-sm sm:text-base line-clamp-2 transition-colors text-foreground group-hover:text-primary">
           {episode.title || `Episode ${ep.episodeNumber}`}
         </h3>
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <span className="truncate max-w-[150px] sm:max-w-none">
-            {podcastTitle}
-          </span>
-          <span className="opacity-40">•</span>
           <span className="shrink-0">Ep. {ep.episodeNumber}</span>
+          {dateString && (
+            <>
+              <span className="opacity-40">•</span>
+              <span className="shrink-0">{formatRelativeDate(dateString)}</span>
+            </>
+          )}
         </div>
       </div>
 
@@ -529,24 +602,26 @@ function EpisodeRow({ episode, podcastId, podcastCover, podcastTitle }: EpisodeR
           )}
         </div>
 
-        {/* Duration */}
+        {/* Duration - moved to the end with readable format */}
         {episode.audioDurationSeconds && (
-          <span className="text-sm text-muted-foreground tabular-nums w-12 text-right">
-            {formatDuration(episode.audioDurationSeconds)}
+          <span className="text-sm text-muted-foreground">
+            {formatReadableDuration(episode.audioDurationSeconds)}
           </span>
         )}
-
-        {/* Date */}
-        <span className="text-sm text-muted-foreground w-16 text-right">
-          {formatRelativeDate(dateString)}
-        </span>
       </div>
 
       {/* Mobile: Compact metadata */}
       <div className="flex sm:hidden items-center gap-2 shrink-0">
+        {/* Public/Private indicator */}
+        {isPublic ? (
+          <Globe className="w-3.5 h-3.5 text-emerald-400" />
+        ) : (
+          <Lock className="w-3.5 h-3.5 text-muted-foreground" />
+        )}
+        {/* Duration compact format on mobile */}
         {episode.audioDurationSeconds && (
-          <span className="text-xs text-muted-foreground tabular-nums">
-            {formatDuration(episode.audioDurationSeconds)}
+          <span className="text-xs text-muted-foreground">
+            {Math.floor(episode.audioDurationSeconds / 60)}m
           </span>
         )}
       </div>

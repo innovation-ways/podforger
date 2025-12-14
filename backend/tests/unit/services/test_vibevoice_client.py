@@ -187,10 +187,11 @@ class TestSubmitTTSJob:
             num_speakers=1,
         )
 
-        # Verify parameters passed include vibevoice
+        # Verify parameters passed include vibevoice (in bind parameters dict)
         call_args = mock_db.execute.call_args
-        sql_text = str(call_args[0][0])
-        assert "'vibevoice'" in sql_text or "vibevoice" in sql_text
+        # The second argument (index 1) contains the bind parameters dictionary
+        bind_params = call_args[0][1]
+        assert bind_params.get("tts_provider") == "vibevoice"
 
     @pytest.mark.asyncio
     async def test_submit_multi_speaker_job(self, client, mock_db):

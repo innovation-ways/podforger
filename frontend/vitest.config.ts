@@ -7,7 +7,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     globals: true,
-    setupFiles: ['./tests/setup.ts'],
+    setupFiles: ['./tests/polyfills.ts', './tests/setup.ts'],
     // WSL2 + Windows filesystem fix - run everything sequentially
     fileParallelism: false,  // Process test files one at a time
     testTimeout: 30000,

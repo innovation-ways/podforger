@@ -7,13 +7,31 @@ into the episode generation workflow.
 TDD Approach: GREEN phase - these tests verify the implementation.
 """
 
+import sys
 import pytest
 from datetime import datetime, UTC
 from unittest.mock import AsyncMock, Mock, MagicMock, patch
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.services.episode_service import EpisodeService
 from app.core.exceptions import InsufficientArticlesError
+
+
+# Patch storage factory before importing EpisodeService to avoid /output permission errors
+_storage_patcher = patch('app.services.storage_factory.create_storage_service', return_value=MagicMock())
+_storage_patcher.start()
+
+from app.services.episode_service import EpisodeService
+
+# Clean up patcher after module load (individual tests will re-mock as needed)
+_storage_patcher.stop()
+
+
+@pytest.fixture(autouse=True)
+def mock_storage_factory():
+    """Mock storage factory to avoid creating /output directory."""
+    with patch('app.services.episode_service.create_storage_service') as mock:
+        mock.return_value = MagicMock()
+        yield mock
 
 
 def create_mock_session():

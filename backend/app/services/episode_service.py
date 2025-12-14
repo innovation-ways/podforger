@@ -1465,13 +1465,17 @@ class EpisodeService:
         # 2. New: {"segments": {"news": {"included": bool}}}
         segment_mix = podcast.segment_mix or {}
 
-        # Check new structure first
+        # Check new structure first (only if "segments" key exists and is non-empty)
         segments = segment_mix.get("segments", {})
-        news_segment = segments.get("news", {})
-        if isinstance(news_segment, dict):
-            include_news = news_segment.get("included", True)
+        if segments:
+            # New structure: {"segments": {"news": {"included": bool}}}
+            news_segment = segments.get("news", {})
+            if isinstance(news_segment, dict):
+                include_news = news_segment.get("included", True)
+            else:
+                include_news = True  # Default to True if news_segment is not a dict
         else:
-            # Fallback to legacy structure
+            # Fallback to legacy structure: {"include_news": bool}
             include_news = segment_mix.get("include_news", True)  # Default to True
 
         if not include_news:

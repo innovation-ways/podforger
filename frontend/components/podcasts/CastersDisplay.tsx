@@ -39,7 +39,7 @@ function CasterCard({ casterId, isHost }: CasterCardProps) {
 
   if (isLoading) {
     return (
-      <div className="animate-pulse bg-secondary/50 rounded-xl h-20 w-full" />
+      <div className="animate-pulse bg-secondary/50 rounded-xl h-32 w-full" />
     );
   }
 
@@ -55,7 +55,7 @@ function CasterCard({ casterId, isHost }: CasterCardProps) {
       <PopoverTrigger asChild>
         <button
           className={`
-            w-full flex items-center gap-4 p-4 rounded-xl
+            w-full flex items-start gap-4 p-4 rounded-xl
             bg-secondary/30 border border-border
             transition-all duration-300
             hover:bg-secondary/50 hover:border-primary/30
@@ -66,7 +66,7 @@ function CasterCard({ casterId, isHost }: CasterCardProps) {
         >
           {/* Avatar */}
           <div className="relative flex-shrink-0">
-            <div className="relative w-14 h-14 rounded-full overflow-hidden ring-2 ring-border group-hover:ring-primary/50 transition-all">
+            <div className="relative w-16 h-16 rounded-full overflow-hidden ring-2 ring-border group-hover:ring-primary/50 transition-all">
               <Image
                 src={avatarUrl}
                 alt={caster.casterName}
@@ -83,30 +83,70 @@ function CasterCard({ casterId, isHost }: CasterCardProps) {
             )}
           </div>
 
-          {/* Info */}
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 mb-1">
-              <p className="font-medium text-foreground truncate group-hover:text-primary transition-colors">
+          {/* Info - Enhanced to show more identification */}
+          <div className="flex-1 min-w-0 space-y-2">
+            {/* Name and badges row */}
+            <div className="flex items-center gap-2 flex-wrap">
+              <p className="font-semibold text-foreground group-hover:text-primary transition-colors">
                 {caster.casterName}
               </p>
-              {isHost && (
-                <Badge
-                  variant="secondary"
-                  className="bg-primary/20 text-primary border-primary/30 text-xs"
-                >
-                  Host
+              <Badge
+                variant="secondary"
+                className={isHost ? "bg-primary/20 text-primary border-primary/30 text-xs" : "bg-secondary text-secondary-foreground text-xs"}
+              >
+                <Mic className="w-3 h-3 mr-1" />
+                {isHost ? 'Host' : 'Guest'}
+              </Badge>
+              {caster.languageCode && (
+                <Badge variant="outline" className="text-xs uppercase">
+                  {caster.languageCode}
                 </Badge>
               )}
             </div>
-            {caster.personalityTraits && (
-              <p className="text-body-sm text-muted-foreground line-clamp-1">
-                {caster.personalityTraits}
+
+            {/* Bio - show first line */}
+            {caster.casterBio && (
+              <p className="text-body-sm text-muted-foreground line-clamp-2">
+                {caster.casterBio}
               </p>
+            )}
+
+            {/* Personality traits */}
+            {caster.personalityTraits && (
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-3.5 h-3.5 text-amber-500 flex-shrink-0" />
+                <p className="text-body-sm text-muted-foreground line-clamp-1">
+                  {caster.personalityTraits}
+                </p>
+              </div>
+            )}
+
+            {/* Expertise areas - show as badges */}
+            {caster.expertiseAreas && caster.expertiseAreas.length > 0 && (
+              <div className="flex items-center gap-2 flex-wrap">
+                <Award className="w-3.5 h-3.5 text-primary flex-shrink-0" />
+                <div className="flex flex-wrap gap-1">
+                  {caster.expertiseAreas.slice(0, 3).map((area, index) => (
+                    <Badge
+                      key={index}
+                      variant="secondary"
+                      className="text-xs bg-secondary/50"
+                    >
+                      {area}
+                    </Badge>
+                  ))}
+                  {caster.expertiseAreas.length > 3 && (
+                    <Badge variant="secondary" className="text-xs bg-secondary/50">
+                      +{caster.expertiseAreas.length - 3}
+                    </Badge>
+                  )}
+                </div>
+              </div>
             )}
           </div>
 
           {/* Expand indicator */}
-          <div className="text-muted-foreground group-hover:text-primary transition-colors">
+          <div className="text-muted-foreground group-hover:text-primary transition-colors flex-shrink-0 mt-1">
             <svg
               className="w-5 h-5"
               fill="none"

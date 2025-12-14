@@ -380,9 +380,8 @@ class TestGenerateSummary:
     @pytest.mark.asyncio
     async def test_generate_summary_uses_prompt_template(self, service):
         """Test summary generation uses PromptTemplateService (DD-18 compliance)."""
-        topic = MagicMock(spec=Topic)
-        topic.topic_title = "AI Regulation"
-        topic.topic_description = "Test description"
+        topic_title = "AI Regulation"
+        topic_description = "Test description"
 
         with patch.object(
             service.prompt_service,
@@ -398,7 +397,8 @@ class TestGenerateSummary:
             MockOllama.return_value = mock_llm
 
             summary = await service._generate_summary(
-                topic=topic,
+                topic_title=topic_title,
+                topic_description=topic_description,
                 url="https://example.com",
                 title="Test Page",
                 content="Full page content here",
@@ -414,9 +414,8 @@ class TestGenerateSummary:
     @pytest.mark.asyncio
     async def test_generate_summary_truncates_long_content(self, service):
         """Test very long content is truncated."""
-        topic = MagicMock(spec=Topic)
-        topic.topic_title = "Test"
-        topic.topic_description = ""
+        topic_title = "Test"
+        topic_description = ""
 
         long_content = "X" * 10000  # 10K chars
 
@@ -434,7 +433,8 @@ class TestGenerateSummary:
             MockOllama.return_value = mock_llm
 
             await service._generate_summary(
-                topic=topic,
+                topic_title=topic_title,
+                topic_description=topic_description,
                 url="https://example.com",
                 title="Test",
                 content=long_content,
@@ -448,9 +448,8 @@ class TestGenerateSummary:
     @pytest.mark.asyncio
     async def test_generate_summary_handles_llm_failure(self, service):
         """Test LLM failure returns empty string."""
-        topic = MagicMock(spec=Topic)
-        topic.topic_title = "Test"
-        topic.topic_description = ""
+        topic_title = "Test"
+        topic_description = ""
 
         with patch.object(
             service.prompt_service,
@@ -458,7 +457,8 @@ class TestGenerateSummary:
             side_effect=Exception("LLM error"),
         ):
             summary = await service._generate_summary(
-                topic=topic,
+                topic_title=topic_title,
+                topic_description=topic_description,
                 url="https://example.com",
                 title="Test",
                 content="Content",
@@ -573,10 +573,9 @@ class TestProcessSearchResult:
         self, mock_db, mock_content_extractor
     ):
         """Test _process_search_result stores TopicSearchResult."""
-        topic = MagicMock(spec=Topic)
-        topic.topic_id = 1
-        topic.topic_title = "Test"
-        topic.topic_description = ""
+        topic_id = 1
+        topic_title = "Test"
+        topic_description = ""
 
         result = TavilySearchResult(
             title="Test Article",
@@ -597,8 +596,9 @@ class TestProcessSearchResult:
             )
 
             search_result = await service._process_search_result(
-                topic_id=1,
-                topic=topic,
+                topic_id=topic_id,
+                topic_title=topic_title,
+                topic_description=topic_description,
                 search_query="test query",
                 result=result,
             )

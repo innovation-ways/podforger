@@ -32,8 +32,10 @@ export default function PodcastDetailPage({ params }: PodcastDetailPageProps) {
   // Fetch podcast detail
   const { data: podcast, isLoading: loadingPodcast, error: podcastError } = usePodcast(podcastId);
 
-  // Fetch episodes for this podcast
-  const { data: episodes, isLoading: loadingEpisodes } = useEpisodes(podcastId);
+  // Fetch only completed episodes for this podcast
+  // (the EpisodesList component shows only completed episodes, so we filter at the API level
+  // to ensure all completed episodes are fetched, not just those in the first page of mixed results)
+  const { data: episodes, isLoading: loadingEpisodes } = useEpisodes(podcastId, { status: 'completed' });
 
   const handleFilterChange = (newFilter: FilterType) => {
     router.push(`/dashboard/podcasts/${podcastId}?filter=${newFilter}`);

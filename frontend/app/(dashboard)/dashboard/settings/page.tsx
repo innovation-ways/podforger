@@ -995,7 +995,7 @@ export default function SettingsPage() {
               id="email_on_episode_complete"
               label="Episode Complete"
               description="When an episode finishes generating"
-              checked={preferences?.emailOnEpisodeComplete ?? true}
+              checked={preferences?.email_on_episode_complete ?? true}
               onCheckedChange={(checked) => handleNotificationToggle('email_on_episode_complete', checked)}
               disabled={updatePreferences.isPending}
               testId="notification-episode-complete"
@@ -1005,7 +1005,7 @@ export default function SettingsPage() {
               id="email_on_episode_error"
               label="Episode Error"
               description="When an episode generation fails"
-              checked={preferences?.emailOnEpisodeError ?? true}
+              checked={preferences?.email_on_episode_error ?? true}
               onCheckedChange={(checked) => handleNotificationToggle('email_on_episode_error', checked)}
               disabled={updatePreferences.isPending}
               testId="notification-episode-error"
@@ -1015,7 +1015,7 @@ export default function SettingsPage() {
               id="email_on_podcast_invite"
               label="Podcast Invite"
               description="When someone invites you to a podcast"
-              checked={preferences?.emailOnPodcastInvite ?? true}
+              checked={preferences?.email_on_podcast_invite ?? true}
               onCheckedChange={(checked) => handleNotificationToggle('email_on_podcast_invite', checked)}
               disabled={updatePreferences.isPending}
               testId="notification-podcast-invite"
@@ -1025,7 +1025,7 @@ export default function SettingsPage() {
               id="email_weekly_digest"
               label="Weekly Digest"
               description="Weekly summary of your podcast activity"
-              checked={preferences?.emailWeeklyDigest ?? false}
+              checked={preferences?.email_weekly_digest ?? false}
               onCheckedChange={(checked) => handleNotificationToggle('email_weekly_digest', checked)}
               disabled={updatePreferences.isPending}
               testId="notification-weekly-digest"
@@ -1035,7 +1035,7 @@ export default function SettingsPage() {
               id="email_marketing"
               label="Marketing"
               description="News, updates, and special offers"
-              checked={preferences?.emailMarketing ?? false}
+              checked={preferences?.email_marketing ?? false}
               onCheckedChange={(checked) => handleNotificationToggle('email_marketing', checked)}
               disabled={updatePreferences.isPending}
               testId="notification-marketing"

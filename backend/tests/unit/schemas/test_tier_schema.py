@@ -319,6 +319,7 @@ class TestUserTierResponse:
             monthly_minutes=monthly_minutes,
             alacarte_minutes=60,
             billing_period=billing_period,
+            billing_interval="month",
             features=features,
         )
 
@@ -347,6 +348,7 @@ class TestUserTierResponse:
                 start=datetime(2025, 11, 1),
                 end=datetime(2025, 12, 1),
             ),
+            billing_interval="month",
             features=features,
         )
         data = response.model_dump(by_alias=True)

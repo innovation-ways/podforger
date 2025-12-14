@@ -504,7 +504,10 @@ class TestGenerateEpisodeContentTask:
         from app.tasks.episode_tasks import generate_episode_content_task
 
         mock_session = AsyncMock()
-        mock_session.get.return_value = None
+        # Mock session.execute to return result with None from scalar_one_or_none
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = None
+        mock_session.execute = AsyncMock(return_value=mock_result)
 
         mock_service = AsyncMock()
 
@@ -527,11 +530,18 @@ class TestGenerateEpisodeContentTask:
         mock_episode.episode_id = 500
         mock_episode.podcast_id = 1
         mock_episode.status = "generating_content"
-        mock_session.get.return_value = mock_episode
+        mock_episode.podcast = MagicMock(title="Test Podcast", content_areas=[])
+
+        # Mock session.execute to return episode
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = mock_episode
+        mock_session.execute = AsyncMock(return_value=mock_result)
 
         mock_service = AsyncMock()
         mock_service.transition_state.return_value = mock_episode
         mock_service.select_and_associate_articles.return_value = {"selected_count": 10}
+        mock_service.get_llm_config_for_classification = AsyncMock(return_value=1)
+        mock_service.ensure_classified_articles = AsyncMock(return_value={"status": "completed"})
 
         mock_task_service = AsyncMock()
         mock_task_service.enqueue.return_value = "task-123"
@@ -557,7 +567,13 @@ class TestGenerateEpisodeContentTask:
 
         mock_episode = MagicMock()
         mock_episode.episode_id = 500
-        mock_session.get.return_value = mock_episode
+        mock_episode.podcast_id = 1
+        mock_episode.podcast = MagicMock(title="Test Podcast", content_areas=[])
+
+        # Mock session.execute to return episode
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = mock_episode
+        mock_session.execute = AsyncMock(return_value=mock_result)
 
         mock_service = AsyncMock()
         mock_service.transition_state.side_effect = InvalidTransitionError(
@@ -583,8 +599,12 @@ class TestGenerateEpisodeContentTask:
         mock_episode = MagicMock()
         mock_episode.episode_id = 500
         mock_episode.podcast_id = 1
-        mock_episode.podcast = MagicMock(title="Test Podcast")
-        mock_session.get.return_value = mock_episode
+        mock_episode.podcast = MagicMock(title="Test Podcast", content_areas=[])
+
+        # Mock session.execute to return episode
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = mock_episode
+        mock_session.execute = AsyncMock(return_value=mock_result)
 
         mock_service = AsyncMock()
         mock_service.transition_state.side_effect = Exception("Database error")
@@ -702,7 +722,10 @@ class TestDiscoverTopicsTask:
         from app.tasks.episode_tasks import discover_topics_task
 
         mock_session = AsyncMock()
-        mock_session.get.return_value = None
+        # Mock session.execute to return result with None from scalar_one_or_none
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = None
+        mock_session.execute = AsyncMock(return_value=mock_result)
 
         with patch("app.tasks.episode_tasks.async_session_maker") as mock_maker:
             mock_maker.return_value.__aenter__.return_value = mock_session

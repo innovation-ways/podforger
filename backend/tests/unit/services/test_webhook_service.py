@@ -1084,12 +1084,27 @@ class TestHandleSubscriptionCheckout:
             metadata={"user_id": "42"}  # No plan_id in metadata
         )
 
+        # Create mock that supports both dict-style and attribute access
+        mock_price = MagicMock()
+        mock_price.id = "price_pro_monthly"
+        mock_price.get = MagicMock(side_effect=lambda k: "price_pro_monthly" if k == "id" else None)
+
+        mock_item = MagicMock()
+        mock_item.price = mock_price
+        mock_item.get = MagicMock(side_effect=lambda k: mock_price if k == "price" else None)
+
+        mock_items_data = [mock_item]
+
+        mock_items = MagicMock()
+        mock_items.data = mock_items_data
+        mock_items.get = MagicMock(side_effect=lambda k: mock_items_data if k == "data" else None)
+
         mock_stripe_sub = MagicMock()
         mock_stripe_sub.status = "active"
         mock_stripe_sub.current_period_start = 1704067200
         mock_stripe_sub.current_period_end = 1706745600
-        mock_stripe_sub.items = MagicMock()
-        mock_stripe_sub.items.data = [MagicMock(price=MagicMock(id="price_pro_monthly"))]
+        mock_stripe_sub.items = mock_items
+        mock_stripe_sub.get = MagicMock(side_effect=lambda k: mock_items if k == "items" else None)
 
         mock_plan = MagicMock()
         mock_plan.plan_id = 2

@@ -5,6 +5,8 @@
  * - Jest-DOM matchers
  * - MSW for API mocking
  * - Browser API mocks (localStorage, matchMedia, etc.)
+ *
+ * Note: Web streams polyfills are loaded from ./polyfills.ts before this file.
  */
 
 import { expect, afterEach, beforeAll, afterAll, vi } from 'vitest';
@@ -31,15 +33,18 @@ afterAll(() => {
   server.close();
 });
 
-// Mock browser APIs
-global.localStorage = {
-  getItem: vi.fn(),
-  setItem: vi.fn(),
-  removeItem: vi.fn(),
-  clear: vi.fn(),
-  length: 0,
-  key: vi.fn(),
-};
+// Mock browser APIs (use Object.defineProperty to override read-only properties)
+Object.defineProperty(global, 'localStorage', {
+  value: {
+    getItem: vi.fn(),
+    setItem: vi.fn(),
+    removeItem: vi.fn(),
+    clear: vi.fn(),
+    length: 0,
+    key: vi.fn(),
+  },
+  writable: true,
+});
 
 Object.defineProperty(window, 'matchMedia', {
   writable: true,

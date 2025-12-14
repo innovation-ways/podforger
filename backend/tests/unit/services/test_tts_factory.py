@@ -101,16 +101,17 @@ class TestCreateProvider:
             # without mocking the entire factory, but we verify creation succeeded)
             assert provider is not None
 
-    def test_create_provider_instantiation_error_raises_tts_error(self):
-        """Should wrap provider instantiation errors in TTSProviderError."""
-        # Arrange
-        config = {}  # Missing required api_url
+    def test_create_provider_with_empty_config_uses_defaults(self):
+        """Should use default values with empty config for VibeVoice provider."""
+        # Arrange - VibeVoice now accepts empty config with defaults
+        config = {}
 
-        # Act & Assert
-        with pytest.raises(TTSProviderError) as exc_info:
-            TTSProviderFactory.create_provider("vibevoice", config)
+        # Act
+        provider = TTSProviderFactory.create_provider("vibevoice", config)
 
-        assert "Failed to create vibevoice provider" in str(exc_info.value)
+        # Assert - should succeed with defaults
+        assert isinstance(provider, VibeVoiceProvider)
+        assert provider.model_version == "7b"  # Default value
 
     def test_create_provider_with_minimal_config(self):
         """Should create provider with minimal required config."""

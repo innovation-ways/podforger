@@ -303,6 +303,9 @@ class SubscriptionService:
             Prorated amount in cents
         """
         now = datetime.now(timezone.utc)
+        # Ensure current_period_end is timezone-aware (assume UTC if naive)
+        if current_period_end.tzinfo is None:
+            current_period_end = current_period_end.replace(tzinfo=timezone.utc)
         total_seconds = (current_period_end - (current_period_end - timedelta(days=30))).total_seconds()
         remaining_seconds = (current_period_end - now).total_seconds()
 

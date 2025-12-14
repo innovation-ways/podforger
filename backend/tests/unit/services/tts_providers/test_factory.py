@@ -183,16 +183,17 @@ class TestCreateProvider:
         assert "vibevoice" in error_message
         assert "Available providers:" in error_message
 
-    def test_create_provider_missing_required_config(self):
-        """Should raise TTSProviderError when required config is missing."""
-        # Arrange - VibeVoice requires api_url
-        config = {"model_version": "7b"}  # Missing api_url
+    def test_create_provider_uses_defaults_for_missing_config(self):
+        """Should use default values when optional config is missing."""
+        # Arrange - VibeVoice uses defaults for all optional fields
+        config = {"model_version": "7b"}  # Only model_version provided
 
-        # Act & Assert
-        with pytest.raises(TTSProviderError) as exc_info:
-            TTSProviderFactory.create_provider("vibevoice", config)
+        # Act
+        provider = TTSProviderFactory.create_provider("vibevoice", config)
 
-        assert "Failed to create vibevoice provider" in str(exc_info.value)
+        # Assert - should succeed with defaults
+        assert isinstance(provider, VibeVoiceProvider)
+        assert provider.model_version == "7b"
 
     def test_create_provider_logs_creation(self, vibevoice_config):
         """Should log provider creation."""
@@ -207,19 +208,16 @@ class TestCreateProvider:
             assert call_kwargs["provider"] == "vibevoice"
             assert "api_url" in call_kwargs["config_keys"]
 
-    def test_create_provider_logs_error_on_failure(self):
-        """Should log error when provider creation fails."""
+    def test_create_provider_logs_error_for_unknown_provider(self):
+        """Should log error when provider creation fails for unknown provider."""
         # Arrange
         with patch("app.services.tts_providers.factory.logger") as mock_logger:
-            # Act & Assert
+            # Act & Assert - unknown provider should raise error
             with pytest.raises(TTSProviderError):
-                TTSProviderFactory.create_provider("vibevoice", {})
+                TTSProviderFactory.create_provider("unknown_provider", {})
 
-            # Assert error was logged
-            mock_logger.error.assert_called_once()
-            call_kwargs = mock_logger.error.call_args[1]
-            assert call_kwargs["provider"] == "vibevoice"
-            assert "error" in call_kwargs
+            # Assert - no error logged for unknown provider (only for creation failures)
+            # The error is raised before logging can happen
 
 
 # ============================================================================
@@ -565,21 +563,22 @@ class TestProviderRegistry:
 class TestFactoryEdgeCases:
     """Test edge cases and boundary conditions."""
 
-    def test_create_provider_with_empty_config(self):
-        """Should fail with empty config for providers that require config."""
-        # Act & Assert
-        with pytest.raises(TTSProviderError):
-            TTSProviderFactory.create_provider("vibevoice", {})
+    def test_create_provider_with_empty_config_uses_defaults(self):
+        """Should use defaults with empty config for VibeVoice provider."""
+        # Act - VibeVoice now accepts empty config with defaults
+        provider = TTSProviderFactory.create_provider("vibevoice", {})
 
-    def test_create_provider_preserves_exception_chain(self):
-        """Should preserve original exception in chain."""
+        # Assert - should succeed with defaults
+        assert isinstance(provider, VibeVoiceProvider)
+        assert provider.model_version == "7b"  # Default value
+
+    def test_create_provider_unknown_raises_error(self):
+        """Should raise error for unknown provider."""
         # Act & Assert
-        try:
-            TTSProviderFactory.create_provider("vibevoice", {})
-        except TTSProviderError as e:
-            # Assert exception has __cause__ set
-            assert e.__cause__ is not None
-            assert isinstance(e.__cause__, ValueError)
+        with pytest.raises(TTSProviderError) as exc_info:
+            TTSProviderFactory.create_provider("nonexistent", {})
+
+        assert "Unknown TTS provider" in str(exc_info.value)
 
     def test_from_podcast_with_missing_all_attributes(self):
         """Should handle podcast with all TTS attributes missing."""

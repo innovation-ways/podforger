@@ -48,7 +48,7 @@ export function ContentAreasDisplay({ podcast }: ContentAreasDisplayProps) {
   };
 
   return (
-    <Card data-testid="content-areas-display" className="sonic-card border-border">
+    <Card data-testid="content-areas-display" className="sonic-card border-border overflow-visible">
       <CardHeader className="pb-4">
         <CardTitle className="flex items-center gap-3">
           <div className="p-2 rounded-lg bg-primary/10">
@@ -60,14 +60,14 @@ export function ContentAreasDisplay({ podcast }: ContentAreasDisplayProps) {
           </Badge>
         </CardTitle>
       </CardHeader>
-      <CardContent>
+      <CardContent className="overflow-visible">
         {isLoading ? (
           <div className="flex items-center justify-center py-8">
             <Loader2 className="w-6 h-6 animate-spin text-primary" />
           </div>
         ) : selectedContentAreas.length > 0 ? (
           <TooltipProvider delayDuration={300}>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2 overflow-visible">
               {selectedContentAreas.map(contentArea => {
                 const Icon = getIcon(contentArea.iconName);
                 return (
@@ -83,8 +83,9 @@ export function ContentAreasDisplay({ podcast }: ContentAreasDisplayProps) {
                       </Badge>
                     </TooltipTrigger>
                     <TooltipContent
-                      side="bottom"
-                      className="max-w-xs bg-secondary border-border text-foreground"
+                      side="top"
+                      sideOffset={8}
+                      className="max-w-sm bg-popover border-border text-foreground z-50 shadow-lg"
                     >
                       <p className="text-sm">{contentArea.description}</p>
                     </TooltipContent>

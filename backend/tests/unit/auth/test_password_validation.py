@@ -86,13 +86,13 @@ class TestPasswordHashing:
         assert hashed != password
         assert len(hashed) > 0
 
-    def test_hash_password_uses_bcrypt(self):
-        """Should use bcrypt hashing (starts with $2b$)."""
+    def test_hash_password_uses_argon2(self):
+        """Should use Argon2 hashing (starts with $argon2)."""
         password = "TestPassword123!"
 
         hashed = hash_password(password)
 
-        assert hashed.startswith("$2b$")
+        assert hashed.startswith("$argon2")
 
     def test_verify_password_succeeds_with_correct_password(self):
         """Should verify correct password against hash."""
