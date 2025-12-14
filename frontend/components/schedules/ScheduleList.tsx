@@ -269,7 +269,9 @@ export function ScheduleList({ podcastId, podcastTitle }: ScheduleListProps) {
         schedule={editingSchedule}
         onCreate={handleCreate}
         onUpdate={handleUpdate}
-        isLoading={createMutation.isPending || updateMutation.isPending}
+        onActivate={handleActivate}
+        onDeactivate={handleDeactivate}
+        isLoading={createMutation.isPending || updateMutation.isPending || activateMutation.isPending || deactivateMutation.isPending}
       />
 
       {/* Delete Confirmation */}

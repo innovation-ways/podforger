@@ -3,18 +3,27 @@ import { cn } from "@/lib/utils";
 interface DashboardHeaderProps {
   user: {
     name?: string | null;
+    firstName?: string | null;
     email: string;
   };
   className?: string;
 }
 
 export function DashboardHeader({ user, className }: DashboardHeaderProps) {
-  // Extract first name from user.name or email
-  const firstName = user.name?.split(" ")[0] || user.email.split("@")[0];
-  // Capitalize first letter if from email
-  const displayName = user.name
-    ? firstName
-    : firstName.charAt(0).toUpperCase() + firstName.slice(1);
+  // Priority: firstName (from profile) > name (split) > email username
+  let displayName: string;
+
+  if (user.firstName) {
+    // Use firstName directly from user profile
+    displayName = user.firstName;
+  } else if (user.name) {
+    // Extract first name from full name
+    displayName = user.name.split(" ")[0];
+  } else {
+    // Fallback to email username, capitalized
+    const emailName = user.email.split("@")[0];
+    displayName = emailName.charAt(0).toUpperCase() + emailName.slice(1);
+  }
 
   return (
     <div className={cn("", className)} data-testid="dashboard-header">

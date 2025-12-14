@@ -356,6 +356,8 @@ async def update_podcast_schedule(
     try:
         if request.cron_expression:
             await scheduler.update_cron_expression(schedule_id, request.cron_expression)
+            # Refresh to get updated cron_expression and next_run
+            await session.refresh(schedule)
 
         if request.description is not None:
             schedule.description = request.description

@@ -19,6 +19,15 @@ import {
 } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 
+/**
+ * Get ordinal suffix for a number (e.g., 1st, 2nd, 3rd, 4th)
+ */
+function getOrdinalSuffix(n: number): string {
+  const s = ['th', 'st', 'nd', 'rd'];
+  const v = n % 100;
+  return s[(v - 20) % 10] || s[v] || s[0];
+}
+
 interface CronPreset {
   label: string;
   value: string;
@@ -93,7 +102,35 @@ function cronToHuman(cron: string, timezone: string = 'UTC'): string {
   const [minute, hour, dayOfMonth, month, dayOfWeek] = parts;
   const tzAbbr = getTimezoneAbbr(timezone);
 
-  // Simple parsing for common patterns
+  // Monthly pattern: specific day of month (e.g., "0 9 1 * *" - 1st of every month)
+  if (dayOfMonth !== '*' && !dayOfMonth.includes('/') && month === '*' && dayOfWeek === '*') {
+    const hourNum = parseInt(hour);
+    const minuteNum = parseInt(minute);
+    const dayNum = parseInt(dayOfMonth);
+    if (!isNaN(hourNum) && !isNaN(minuteNum) && !isNaN(dayNum)) {
+      const formattedTime = formatTimeInTimezone(hourNum, minuteNum, timezone);
+      const ordinal = getOrdinalSuffix(dayNum);
+      return `Monthly on the ${dayNum}${ordinal} at ${formattedTime} ${tzAbbr}`;
+    }
+    return `Monthly on day ${dayOfMonth} at ${hour.padStart(2, '0')}:${minute.padStart(2, '0')} ${tzAbbr}`;
+  }
+
+  // Yearly pattern: specific day and month (e.g., "0 9 1 6 *" - June 1st)
+  if (dayOfMonth !== '*' && month !== '*' && dayOfWeek === '*') {
+    const hourNum = parseInt(hour);
+    const minuteNum = parseInt(minute);
+    const dayNum = parseInt(dayOfMonth);
+    const monthNum = parseInt(month);
+    const monthNames = ['January', 'February', 'March', 'April', 'May', 'June',
+                        'July', 'August', 'September', 'October', 'November', 'December'];
+    if (!isNaN(hourNum) && !isNaN(minuteNum) && !isNaN(dayNum) && !isNaN(monthNum) && monthNum >= 1 && monthNum <= 12) {
+      const formattedTime = formatTimeInTimezone(hourNum, minuteNum, timezone);
+      const ordinal = getOrdinalSuffix(dayNum);
+      return `Yearly on ${monthNames[monthNum - 1]} ${dayNum}${ordinal} at ${formattedTime} ${tzAbbr}`;
+    }
+  }
+
+  // Daily and weekly patterns
   if (dayOfMonth === '*' && month === '*') {
     if (dayOfWeek === '*') {
       if (hour.includes('*/')) {

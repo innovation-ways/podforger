@@ -154,6 +154,9 @@ export const authOptions: NextAuthOptions = {
         token.isSuperuser = user.isSuperuser;
         // F071 FIX: Store accessToken for backend API authentication
         token.accessToken = user.accessToken;
+        // Store firstName and lastName for sidebar display
+        token.firstName = user.firstName;
+        token.lastName = user.lastName;
       }
 
       return token;
@@ -185,6 +188,8 @@ export const authOptions: NextAuthOptions = {
             id: String(backendUser.user_id),
             name: backendUser.name,
             email: backendUser.email,
+            firstName: backendUser.first_name, // ← Fresh from database
+            lastName: backendUser.last_name, // ← Fresh from database
             tier: backendUser.tier,
             isVerified: backendUser.is_verified, // ← Fresh from database
             isActive: backendUser.is_active, // ← Fresh from database
@@ -197,6 +202,8 @@ export const authOptions: NextAuthOptions = {
             id: token.id as string,
             name: token.name as string,
             email: token.email as string,
+            firstName: token.firstName as string | null,
+            lastName: token.lastName as string | null,
             tier: token.tier as string,
             isVerified: token.isVerified as boolean,
             isActive: true, // Default to active if backend unavailable
@@ -211,6 +218,8 @@ export const authOptions: NextAuthOptions = {
           id: token.id as string,
           name: token.name as string,
           email: token.email as string,
+          firstName: token.firstName as string | null,
+          lastName: token.lastName as string | null,
           tier: token.tier as string,
           isVerified: token.isVerified as boolean,
           isActive: true, // Default to active if backend unavailable

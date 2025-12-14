@@ -112,6 +112,14 @@ class SessionResponse(BaseModel):
         default=None,
         description="User's display name"
     )
+    first_name: str | None = Field(
+        default=None,
+        description="User's first name"
+    )
+    last_name: str | None = Field(
+        default=None,
+        description="User's last name"
+    )
     tier: str = Field(
         default="free",
         description="User's subscription tier"

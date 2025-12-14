@@ -118,11 +118,20 @@ export const podcastSchedules = {
     podcastId: number,
     data: PodcastScheduleCreateRequest
   ): Promise<PodcastScheduleEnhanced> => {
+    // Convert camelCase to snake_case for backend compatibility
+    const snakeCaseData: Record<string, unknown> = {
+      cron_expression: data.cronExpression,
+      is_active: data.isActive,
+    };
+    if (data.description !== undefined) {
+      snakeCaseData.description = data.description;
+    }
+
     const response = await apiClient<Record<string, unknown>>(
       PODCAST_SCHEDULE_ENDPOINTS.CREATE(podcastId),
       {
         method: 'POST',
-        body: JSON.stringify(data),
+        body: JSON.stringify(snakeCaseData),
       }
     );
     return transformPodcastSchedule(response);
@@ -166,11 +175,20 @@ export const podcastSchedules = {
     scheduleId: number,
     data: PodcastScheduleUpdateRequest
   ): Promise<PodcastScheduleEnhanced> => {
+    // Convert camelCase to snake_case for backend compatibility
+    const snakeCaseData: Record<string, unknown> = {};
+    if (data.cronExpression !== undefined) {
+      snakeCaseData.cron_expression = data.cronExpression;
+    }
+    if (data.description !== undefined) {
+      snakeCaseData.description = data.description;
+    }
+
     const response = await apiClient<Record<string, unknown>>(
       PODCAST_SCHEDULE_ENDPOINTS.UPDATE(podcastId, scheduleId),
       {
         method: 'PATCH',
-        body: JSON.stringify(data),
+        body: JSON.stringify(snakeCaseData),
       }
     );
     return transformPodcastSchedule(response);

@@ -24,6 +24,8 @@ interface ScheduleFormProps {
   schedule?: PodcastScheduleEnhanced | null;
   onCreate?: (data: PodcastScheduleCreateRequest) => Promise<void>;
   onUpdate?: (data: PodcastScheduleUpdateRequest) => Promise<void>;
+  onActivate?: (scheduleId: number) => Promise<void>;
+  onDeactivate?: (scheduleId: number) => Promise<void>;
   isLoading?: boolean;
 }
 
@@ -47,6 +49,8 @@ export function ScheduleForm({
   schedule,
   onCreate,
   onUpdate,
+  onActivate,
+  onDeactivate,
   isLoading = false,
 }: ScheduleFormProps) {
   const [cronExpression, setCronExpression] = useState('0 9 * * *');
@@ -77,11 +81,22 @@ export function ScheduleForm({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (isEdit && onUpdate) {
+    if (isEdit && onUpdate && schedule) {
+      // Update cron expression and description
       await onUpdate({
         cronExpression: cronExpression.trim() || undefined,
         description: description.trim() || undefined,
       });
+
+      // Handle isActive change via separate endpoints
+      const originalIsActive = schedule.isActive;
+      if (isActive !== originalIsActive) {
+        if (isActive && onActivate) {
+          await onActivate(schedule.scheduleId);
+        } else if (!isActive && onDeactivate) {
+          await onDeactivate(schedule.scheduleId);
+        }
+      }
     } else if (onCreate) {
       await onCreate({
         cronExpression: cronExpression.trim(),

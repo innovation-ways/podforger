@@ -68,7 +68,7 @@ export function PodcastDetailView({
   };
 
   return (
-    <main className="flex-1 flex flex-col overflow-y-auto bg-background">
+    <main className="flex-1 flex flex-col overflow-hidden bg-background">
       {/* Podcast Header */}
       <PodcastHeader
         podcast={podcast}
@@ -76,22 +76,23 @@ export function PodcastDetailView({
         onToggleEdit={() => setIsEditMode(!isEditMode)}
       />
 
-      {/* Edit Form (shown when edit mode is active) */}
-      {isEditMode && (
-        <PodcastEditForm
-          podcast={podcast}
-          onSave={handleSave}
-          onCancel={handleCancel}
+      {/* Conditional Content: Edit Form OR Episodes List */}
+      {isEditMode ? (
+        <div className="flex-1 overflow-y-auto p-6">
+          <PodcastEditForm
+            podcast={podcast}
+            onSave={handleSave}
+            onCancel={handleCancel}
+          />
+        </div>
+      ) : (
+        <EpisodesList
+          podcastId={podcast.podcastId}
+          episodes={episodes}
+          isLoading={isLoadingEpisodes}
+          onEpisodeClick={handleEpisodeClick}
         />
       )}
-
-      {/* Episodes List */}
-      <EpisodesList
-        podcastId={podcast.podcastId}
-        episodes={episodes}
-        isLoading={isLoadingEpisodes}
-        onEpisodeClick={handleEpisodeClick}
-      />
     </main>
   );
 }

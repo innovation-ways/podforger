@@ -598,6 +598,8 @@ async def validate_session(
         user_id=user.id,
         email=user.email,
         name=user.full_name,
+        first_name=user.first_name,
+        last_name=user.last_name,
         tier=tier,
         is_verified=user.is_verified,
         role="admin" if user.is_superuser else "user",

@@ -21,7 +21,7 @@ import {
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { useAuth, useLogout } from '@/lib/hooks/useAuth';
-import { useAvatarInfo } from '@/lib/hooks/useUserProfile';
+import { useAvatarInfo, useUserProfile } from '@/lib/hooks/useUserProfile';
 import { useMonthlyStats } from '@/lib/hooks/useMonthlyStats';
 import { useUnreadCount } from '@/lib/hooks/useSubscriptions';
 import { FeedbackButton } from '@/components/feedback';
@@ -76,6 +76,7 @@ const SECONDARY_NAV_ITEMS: NavItem[] = [
 export function Sidebar({ className }: SidebarProps) {
   const pathname = usePathname();
   const { user } = useAuth();
+  const { data: userProfile } = useUserProfile();
   const { data: avatarInfo } = useAvatarInfo();
   const { data: monthlyStats, isLoading: statsLoading } = useMonthlyStats();
   const { data: unreadData } = useUnreadCount();
@@ -97,14 +98,13 @@ export function Sidebar({ className }: SidebarProps) {
     localStorage.setItem('sidebar-collapsed', String(newState));
   };
 
-  // Fetch avatar as blob with authentication (required because avatar endpoint needs auth)
-  // F070: Authentication is handled via httpOnly session cookies
+  // Fetch avatar as blob via Next.js API proxy (handles authentication)
   useEffect(() => {
     let isMounted = true;
     let blobUrl: string | null = null;
 
     async function fetchAvatarBlob() {
-      if (!avatarInfo?.has_avatar || !avatarInfo.avatar_url) {
+      if (!avatarInfo?.has_avatar) {
         if (blobUrl) {
           URL.revokeObjectURL(blobUrl);
         }
@@ -113,15 +113,13 @@ export function Sidebar({ className }: SidebarProps) {
       }
 
       try {
-        const backendUrl = process.env.NEXT_PUBLIC_AUTH_URL || 'http://localhost:8000';
-        const url = `${backendUrl}${avatarInfo.avatar_url}?t=${avatarInfo.avatar_updated_date || ''}`;
+        // Use Next.js API proxy route which handles Bearer token authentication
+        const url = `/api/users/me/avatar?t=${avatarInfo.avatar_updated_date || ''}`;
 
-        // Authentication is handled via httpOnly session cookie (F070)
-        const response = await fetch(url, {
-          credentials: 'include', // Send httpOnly session cookie
-        });
+        const response = await fetch(url);
 
         if (!response.ok) {
+          console.error('[Sidebar Avatar] Failed to fetch avatar:', response.status);
           return;
         }
 
@@ -145,9 +143,17 @@ export function Sidebar({ className }: SidebarProps) {
         URL.revokeObjectURL(blobUrl);
       }
     };
-  }, [avatarInfo?.has_avatar, avatarInfo?.avatar_url, avatarInfo?.avatar_updated_date]);
+  }, [avatarInfo?.has_avatar, avatarInfo?.avatar_updated_date]);
 
-  const displayName = user?.firstName || user?.email?.split('@')[0] || 'User';
+  // Priority: session user firstName + lastName > userProfile firstName + lastName > session name > email username
+  // Note: Session user data is populated by NextAuth from backend and is available immediately
+  const firstName = user?.firstName || userProfile?.firstName;
+  const lastName = user?.lastName || userProfile?.lastName;
+  const displayName = firstName
+    ? `${firstName}${lastName ? ` ${lastName}` : ''}`
+    : user?.name?.split(' ')[0]
+    || user?.email?.split('@')[0]
+    || 'User';
 
   return (
     <aside
@@ -287,16 +293,11 @@ export function Sidebar({ className }: SidebarProps) {
               )}
             </div>
 
-            {/* User Info */}
+            {/* User Name */}
             {!collapsed && (
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium truncate">
-                  {displayName}
-                </p>
-                <p className="text-xs text-muted-foreground truncate">
-                  {user?.email}
-                </p>
-              </div>
+              <span className="text-sm font-medium truncate">
+                {displayName}
+              </span>
             )}
           </Link>
         </div>

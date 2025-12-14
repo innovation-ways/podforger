@@ -70,3 +70,14 @@ global.IntersectionObserver = class IntersectionObserver {
   }
   unobserve() {}
 } as any;
+
+// Mock ResizeObserver (required by Radix UI components like Slider)
+global.ResizeObserver = class ResizeObserver {
+  private callback: ResizeObserverCallback;
+  constructor(callback: ResizeObserverCallback) {
+    this.callback = callback;
+  }
+  disconnect() {}
+  observe() {}
+  unobserve() {}
+} as any;

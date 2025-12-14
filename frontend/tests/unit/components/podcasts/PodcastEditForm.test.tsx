@@ -1,0 +1,588 @@
+/**
+ * PodcastEditForm Component Tests
+ *
+ * Tests for the podcast edit form component.
+ * Includes tests for:
+ * - Basic Information section (title, description)
+ * - Host & Guests selection
+ * - Target Duration slider
+ * - Episode Segments configuration
+ * - Form validation
+ * - Save and Cancel functionality
+ */
+
+import React from 'react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+
+// Mock hooks
+vi.mock('@/lib/hooks/useContentAreas', () => ({
+  useContentAreas: vi.fn(() => ({
+    data: [
+      { contentAreaId: 1, name: 'Technology', slug: 'technology', isActive: true },
+      { contentAreaId: 2, name: 'Science', slug: 'science', isActive: true },
+    ],
+    isLoading: false,
+  })),
+}));
+
+vi.mock('@/lib/hooks/useCasters', () => ({
+  useCasters: vi.fn(() => ({
+    data: {
+      items: [
+        { casterId: 1, casterName: 'Host Alice', languageCode: 'en', role: 'host' },
+        { casterId: 2, casterName: 'Guest Bob', languageCode: 'en', role: 'guest' },
+        { casterId: 3, casterName: 'Guest Carol', languageCode: 'en', role: 'guest' },
+      ],
+      totalCount: 3,
+      page: 1,
+      pageSize: 20,
+    },
+    isLoading: false,
+  })),
+}));
+
+// Mock getDefaultSegmentMix
+vi.mock('@/lib/types/wizard', async () => {
+  const actual = await vi.importActual('@/lib/types/wizard');
+  return {
+    ...actual,
+    getDefaultSegmentMix: () => ({
+      totalTargetDuration: 30,
+      segments: {
+        introSegment: { enabled: true, targetDuration: 2 },
+        newsSegment: { enabled: true, targetDuration: 10 },
+        topicSegments: [{ enabled: true, targetDuration: 15 }],
+        outroSegment: { enabled: true, targetDuration: 1 },
+      },
+    }),
+  };
+});
+
+import { PodcastEditForm } from '@/components/podcasts/PodcastEditForm';
+import { useCasters } from '@/lib/hooks/useCasters';
+import { useContentAreas } from '@/lib/hooks/useContentAreas';
+import type { Podcast } from '@/lib/types/wizard';
+
+const mockedUseCasters = vi.mocked(useCasters);
+const mockedUseContentAreas = vi.mocked(useContentAreas);
+
+// Helper to wrap component with QueryClient
+const createWrapper = () => {
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false },
+    },
+  });
+  return ({ children }: { children: React.ReactNode }) => (
+    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+  );
+};
+
+describe('PodcastEditForm', () => {
+  const mockPodcast: Podcast = {
+    podcastId: 1,
+    userId: 1,
+    title: 'Test Podcast',
+    description: 'Test Description',
+    language: 'en',
+    status: 'active',
+    targetDurationMinutes: 30,
+    segmentMix: {
+      includeIntro: true,
+      includeNews: true,
+      includeTopics: true,
+      includeOutro: true,
+    },
+    episodeFrequency: 'weekly',
+    publicationSchedule: {
+      dayOfWeek: 1,
+      timeOfDay: '09:00',
+    },
+    hostCasterId: 1,
+    guestCasterIds: [2],
+    contentAreaIds: [1],
+    isPublic: false,
+    isActive: true,
+    createdDate: '2025-01-01T00:00:00Z',
+  };
+
+  const mockOnSave = vi.fn().mockResolvedValue({});
+  const mockOnCancel = vi.fn();
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    // Reset mock implementations to default values
+    mockedUseCasters.mockReturnValue({
+      data: {
+        items: [
+          { casterId: 1, casterName: 'Host Alice', languageCode: 'en', role: 'host' },
+          { casterId: 2, casterName: 'Guest Bob', languageCode: 'en', role: 'guest' },
+          { casterId: 3, casterName: 'Guest Carol', languageCode: 'en', role: 'guest' },
+        ],
+        totalCount: 3,
+        page: 1,
+        pageSize: 20,
+      },
+      isLoading: false,
+    } as any);
+    mockedUseContentAreas.mockReturnValue({
+      data: [
+        { contentAreaId: 1, name: 'Technology', slug: 'technology', isActive: true },
+        { contentAreaId: 2, name: 'Science', slug: 'science', isActive: true },
+      ],
+      isLoading: false,
+    } as any);
+  });
+
+  describe('Basic Information Section', () => {
+    it('should render title input with current value', () => {
+      render(
+        <PodcastEditForm
+          podcast={mockPodcast}
+          onSave={mockOnSave}
+          onCancel={mockOnCancel}
+        />,
+        { wrapper: createWrapper() }
+      );
+
+      const titleInput = screen.getByLabelText(/podcast title/i);
+      expect(titleInput).toBeInTheDocument();
+      expect(titleInput).toHaveValue('Test Podcast');
+    });
+
+    it('should render description textarea with current value', () => {
+      render(
+        <PodcastEditForm
+          podcast={mockPodcast}
+          onSave={mockOnSave}
+          onCancel={mockOnCancel}
+        />,
+        { wrapper: createWrapper() }
+      );
+
+      const descInput = screen.getByLabelText(/description/i);
+      expect(descInput).toBeInTheDocument();
+      expect(descInput).toHaveValue('Test Description');
+    });
+
+    it('should show error for title less than 3 characters', async () => {
+      render(
+        <PodcastEditForm
+          podcast={mockPodcast}
+          onSave={mockOnSave}
+          onCancel={mockOnCancel}
+        />,
+        { wrapper: createWrapper() }
+      );
+
+      const titleInput = screen.getByLabelText(/podcast title/i);
+      fireEvent.change(titleInput, { target: { value: 'AB' } });
+
+      // Submit form to trigger validation
+      const saveButton = screen.getByRole('button', { name: /save changes/i });
+      fireEvent.click(saveButton);
+
+      await waitFor(() => {
+        expect(screen.getByText(/title must be at least 3 characters/i)).toBeInTheDocument();
+      });
+    });
+  });
+
+  describe('Host & Guests Section', () => {
+    it('should render Host & Guests section header', () => {
+      render(
+        <PodcastEditForm
+          podcast={mockPodcast}
+          onSave={mockOnSave}
+          onCancel={mockOnCancel}
+        />,
+        { wrapper: createWrapper() }
+      );
+
+      expect(screen.getByText('Podcast Hosts & Guests')).toBeInTheDocument();
+      expect(screen.getByText('Select the voices for your podcast')).toBeInTheDocument();
+    });
+
+    it('should render Host Caster selection', () => {
+      render(
+        <PodcastEditForm
+          podcast={mockPodcast}
+          onSave={mockOnSave}
+          onCancel={mockOnCancel}
+        />,
+        { wrapper: createWrapper() }
+      );
+
+      expect(screen.getByText('Host Caster')).toBeInTheDocument();
+    });
+
+    it('should render Guest Casters selection', () => {
+      render(
+        <PodcastEditForm
+          podcast={mockPodcast}
+          onSave={mockOnSave}
+          onCancel={mockOnCancel}
+        />,
+        { wrapper: createWrapper() }
+      );
+
+      expect(screen.getByText('Guest Casters')).toBeInTheDocument();
+      expect(screen.getByText(/select up to 10 guests/i)).toBeInTheDocument();
+    });
+
+    it('should display available casters from hook', () => {
+      render(
+        <PodcastEditForm
+          podcast={mockPodcast}
+          onSave={mockOnSave}
+          onCancel={mockOnCancel}
+        />,
+        { wrapper: createWrapper() }
+      );
+
+      // Casters appear in both host and guest sections, so use getAllByText
+      expect(screen.getAllByText('Host Alice').length).toBeGreaterThan(0);
+      expect(screen.getAllByText('Guest Bob').length).toBeGreaterThan(0);
+      expect(screen.getAllByText('Guest Carol').length).toBeGreaterThan(0);
+    });
+
+    it('should show loading state when casters are loading', () => {
+      mockedUseCasters.mockReturnValue({
+        data: undefined,
+        isLoading: true,
+      } as any);
+
+      render(
+        <PodcastEditForm
+          podcast={mockPodcast}
+          onSave={mockOnSave}
+          onCancel={mockOnCancel}
+        />,
+        { wrapper: createWrapper() }
+      );
+
+      expect(screen.getByText('Loading casters...')).toBeInTheDocument();
+    });
+
+    it('should show guest count badge', () => {
+      render(
+        <PodcastEditForm
+          podcast={mockPodcast}
+          onSave={mockOnSave}
+          onCancel={mockOnCancel}
+        />,
+        { wrapper: createWrapper() }
+      );
+
+      // The podcast has 1 guest selected - check for the badge format "N/10 selected"
+      expect(screen.getByText(/\/10 selected/i)).toBeInTheDocument();
+    });
+  });
+
+  describe('Target Duration Section', () => {
+    it('should render Target Duration section header', () => {
+      render(
+        <PodcastEditForm
+          podcast={mockPodcast}
+          onSave={mockOnSave}
+          onCancel={mockOnCancel}
+        />,
+        { wrapper: createWrapper() }
+      );
+
+      expect(screen.getByText('Target Duration')).toBeInTheDocument();
+      expect(screen.getByText('Set the target length for your episodes')).toBeInTheDocument();
+    });
+
+    it('should display current duration value', () => {
+      render(
+        <PodcastEditForm
+          podcast={mockPodcast}
+          onSave={mockOnSave}
+          onCancel={mockOnCancel}
+        />,
+        { wrapper: createWrapper() }
+      );
+
+      expect(screen.getByText('30 min')).toBeInTheDocument();
+    });
+
+    it('should render duration slider', () => {
+      render(
+        <PodcastEditForm
+          podcast={mockPodcast}
+          onSave={mockOnSave}
+          onCancel={mockOnCancel}
+        />,
+        { wrapper: createWrapper() }
+      );
+
+      // Multiple sliders exist (target duration + segment durations), check at least one exists
+      const sliders = screen.getAllByRole('slider');
+      expect(sliders.length).toBeGreaterThan(0);
+    });
+
+    it('should show min and max duration labels', () => {
+      render(
+        <PodcastEditForm
+          podcast={mockPodcast}
+          onSave={mockOnSave}
+          onCancel={mockOnCancel}
+        />,
+        { wrapper: createWrapper() }
+      );
+
+      // Min and max labels are shown for target duration slider
+      expect(screen.getAllByText('10 min').length).toBeGreaterThan(0);
+      expect(screen.getAllByText('60 min').length).toBeGreaterThan(0);
+    });
+  });
+
+  describe('Episode Segments Section', () => {
+    it('should render Episode Segments section header', () => {
+      render(
+        <PodcastEditForm
+          podcast={mockPodcast}
+          onSave={mockOnSave}
+          onCancel={mockOnCancel}
+        />,
+        { wrapper: createWrapper() }
+      );
+
+      expect(screen.getByText('Episode Segments')).toBeInTheDocument();
+      expect(screen.getByText('Configure which segments to include')).toBeInTheDocument();
+    });
+
+    it('should render Intro segment toggle', () => {
+      render(
+        <PodcastEditForm
+          podcast={mockPodcast}
+          onSave={mockOnSave}
+          onCancel={mockOnCancel}
+        />,
+        { wrapper: createWrapper() }
+      );
+
+      expect(screen.getByLabelText(/intro/i)).toBeInTheDocument();
+    });
+
+    it('should render News Updates segment toggle', () => {
+      render(
+        <PodcastEditForm
+          podcast={mockPodcast}
+          onSave={mockOnSave}
+          onCancel={mockOnCancel}
+        />,
+        { wrapper: createWrapper() }
+      );
+
+      expect(screen.getByLabelText(/news updates/i)).toBeInTheDocument();
+    });
+
+    it('should render Main Topics segment toggle', () => {
+      render(
+        <PodcastEditForm
+          podcast={mockPodcast}
+          onSave={mockOnSave}
+          onCancel={mockOnCancel}
+        />,
+        { wrapper: createWrapper() }
+      );
+
+      expect(screen.getByLabelText(/main topics/i)).toBeInTheDocument();
+    });
+
+    it('should render Outro segment toggle', () => {
+      render(
+        <PodcastEditForm
+          podcast={mockPodcast}
+          onSave={mockOnSave}
+          onCancel={mockOnCancel}
+        />,
+        { wrapper: createWrapper() }
+      );
+
+      expect(screen.getByLabelText(/outro/i)).toBeInTheDocument();
+    });
+
+    it('should show total content duration note', () => {
+      render(
+        <PodcastEditForm
+          podcast={mockPodcast}
+          onSave={mockOnSave}
+          onCancel={mockOnCancel}
+        />,
+        { wrapper: createWrapper() }
+      );
+
+      expect(screen.getByText(/total content is/i)).toBeInTheDocument();
+    });
+  });
+
+  describe('Form Actions', () => {
+    it('should render Save Changes button', () => {
+      render(
+        <PodcastEditForm
+          podcast={mockPodcast}
+          onSave={mockOnSave}
+          onCancel={mockOnCancel}
+        />,
+        { wrapper: createWrapper() }
+      );
+
+      expect(screen.getByRole('button', { name: /save changes/i })).toBeInTheDocument();
+    });
+
+    it('should render Cancel button', () => {
+      render(
+        <PodcastEditForm
+          podcast={mockPodcast}
+          onSave={mockOnSave}
+          onCancel={mockOnCancel}
+        />,
+        { wrapper: createWrapper() }
+      );
+
+      expect(screen.getByRole('button', { name: /cancel/i })).toBeInTheDocument();
+    });
+
+    it('should call onCancel when Cancel button is clicked', () => {
+      render(
+        <PodcastEditForm
+          podcast={mockPodcast}
+          onSave={mockOnSave}
+          onCancel={mockOnCancel}
+        />,
+        { wrapper: createWrapper() }
+      );
+
+      const cancelButton = screen.getByRole('button', { name: /cancel/i });
+      fireEvent.click(cancelButton);
+
+      expect(mockOnCancel).toHaveBeenCalled();
+    });
+
+    it('should call onSave with form data when Save button is clicked', async () => {
+      render(
+        <PodcastEditForm
+          podcast={mockPodcast}
+          onSave={mockOnSave}
+          onCancel={mockOnCancel}
+        />,
+        { wrapper: createWrapper() }
+      );
+
+      const saveButton = screen.getByRole('button', { name: /save changes/i });
+      fireEvent.click(saveButton);
+
+      await waitFor(() => {
+        expect(mockOnSave).toHaveBeenCalled();
+      });
+    });
+  });
+
+  describe('Podcast Actions Section', () => {
+    it('should render Archive button', () => {
+      render(
+        <PodcastEditForm
+          podcast={mockPodcast}
+          onSave={mockOnSave}
+          onCancel={mockOnCancel}
+        />,
+        { wrapper: createWrapper() }
+      );
+
+      expect(screen.getByRole('button', { name: /archive/i })).toBeInTheDocument();
+    });
+
+    it('should render Delete button', () => {
+      render(
+        <PodcastEditForm
+          podcast={mockPodcast}
+          onSave={mockOnSave}
+          onCancel={mockOnCancel}
+        />,
+        { wrapper: createWrapper() }
+      );
+
+      expect(screen.getByRole('button', { name: /delete/i })).toBeInTheDocument();
+    });
+  });
+
+  describe('Content Areas Section', () => {
+    it('should render Content Areas section', () => {
+      render(
+        <PodcastEditForm
+          podcast={mockPodcast}
+          onSave={mockOnSave}
+          onCancel={mockOnCancel}
+        />,
+        { wrapper: createWrapper() }
+      );
+
+      expect(screen.getByText('Content Areas')).toBeInTheDocument();
+      expect(screen.getByText('Choose up to 5 topics for your podcast')).toBeInTheDocument();
+    });
+
+    it('should show loading state when content areas are loading', () => {
+      mockedUseContentAreas.mockReturnValue({
+        data: undefined,
+        isLoading: true,
+      } as any);
+      mockedUseCasters.mockReturnValue({
+        data: {
+          items: [],
+          totalCount: 0,
+          page: 1,
+          pageSize: 20,
+        },
+        isLoading: false,
+      } as any);
+
+      render(
+        <PodcastEditForm
+          podcast={mockPodcast}
+          onSave={mockOnSave}
+          onCancel={mockOnCancel}
+        />,
+        { wrapper: createWrapper() }
+      );
+
+      expect(screen.getByText('Loading content areas...')).toBeInTheDocument();
+    });
+  });
+
+  describe('Schedule Section', () => {
+    it('should render Episode Schedule section', () => {
+      render(
+        <PodcastEditForm
+          podcast={mockPodcast}
+          onSave={mockOnSave}
+          onCancel={mockOnCancel}
+        />,
+        { wrapper: createWrapper() }
+      );
+
+      expect(screen.getByText('Episode Schedule')).toBeInTheDocument();
+      expect(screen.getByText('When to generate new episodes')).toBeInTheDocument();
+    });
+  });
+
+  describe('Cover Art Section', () => {
+    it('should render Cover Art section', () => {
+      render(
+        <PodcastEditForm
+          podcast={mockPodcast}
+          onSave={mockOnSave}
+          onCancel={mockOnCancel}
+        />,
+        { wrapper: createWrapper() }
+      );
+
+      expect(screen.getByText('Cover Art')).toBeInTheDocument();
+      expect(screen.getByText('Upload your podcast artwork')).toBeInTheDocument();
+    });
+  });
+});

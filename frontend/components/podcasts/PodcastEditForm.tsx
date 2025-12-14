@@ -4,11 +4,13 @@
  * Modern Spotify-inspired slide-over drawer for podcast editing.
  * Features card-based sections, green accent colors, smooth animations,
  * and proper scrolling for all viewport sizes.
+ *
+ * Now includes: Casters selection, Target Duration, and Segment configuration
  */
 
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -16,10 +18,14 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
+import { Slider } from '@/components/ui/slider';
+import { Badge } from '@/components/ui/badge';
 import { ScheduleSelector } from './ScheduleSelector';
 import { ContentAreaChipSelector } from './ContentAreaChipSelector';
 import { CoverImageUpload } from './CoverImageUpload';
 import { useContentAreas } from '@/lib/hooks/useContentAreas';
+import { useCasters } from '@/lib/hooks/useCasters';
 import {
   Save,
   X,
@@ -32,11 +38,24 @@ import {
   AlertCircle,
   Archive,
   Trash2,
+  Users,
+  Clock,
+  Layers,
+  Mic,
+  Check,
 } from 'lucide-react';
-import type { Podcast } from '@/lib/types/wizard';
+import type { Podcast, SegmentMixConfiguration } from '@/lib/types/wizard';
+import { getDefaultSegmentMix } from '@/lib/types/wizard';
+import type { CasterResponse } from '@/lib/types/caster';
 import { cn } from '@/lib/utils';
 
-// Form validation schema
+// Segment config schema
+const segmentConfigSchema = z.object({
+  enabled: z.boolean(),
+  targetDuration: z.number().min(0.5).max(30),
+});
+
+// Form validation schema - extended with casters, duration, and segments
 const podcastEditSchema = z.object({
   title: z.string().min(3, 'Title must be at least 3 characters').max(200),
   description: z.string().max(2000).optional(),
@@ -46,6 +65,19 @@ const podcastEditSchema = z.object({
     time_of_day: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable().optional(),
   }),
   content_area_ids: z.array(z.number()).max(5).optional(),
+  // New fields
+  host_caster_id: z.number().nullable().optional(),
+  guest_caster_ids: z.array(z.number()).max(10).optional(),
+  target_duration_minutes: z.number().min(10).max(60).optional(),
+  segment_mix: z.object({
+    totalTargetDuration: z.number(),
+    segments: z.object({
+      introSegment: segmentConfigSchema.optional(),
+      newsSegment: segmentConfigSchema.optional(),
+      topicSegments: z.array(segmentConfigSchema),
+      outroSegment: segmentConfigSchema.optional(),
+    }),
+  }).optional(),
 });
 
 type PodcastEditFormData = z.infer<typeof podcastEditSchema>;
@@ -106,6 +138,7 @@ function SectionCard({
 
 export function PodcastEditForm({ podcast, onSave, onCancel }: PodcastEditFormProps) {
   const { data: contentAreas, isLoading: isLoadingAreas } = useContentAreas();
+  const { data: castersData, isLoading: isLoadingCasters } = useCasters({ isActive: true });
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'success' | 'error'>('idle');
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
@@ -114,6 +147,25 @@ export function PodcastEditForm({ podcast, onSave, onCancel }: PodcastEditFormPr
   const existingCoverUrl = podcast.coverImageUrl
     ? `/api/podcasts/${podcast.podcastId}/cover`
     : null;
+
+  // Get default segment mix or use podcast's existing segment mix
+  // Note: The Podcast type uses legacy segmentMix format (includeIntro, etc.)
+  const getInitialSegmentMix = (): SegmentMixConfiguration => {
+    // Check if podcast has a segmentMix with the legacy format
+    if (podcast.segmentMix) {
+      const legacy = podcast.segmentMix;
+      return {
+        totalTargetDuration: podcast.targetDurationMinutes || 30,
+        segments: {
+          introSegment: { enabled: legacy.includeIntro ?? true, targetDuration: 2 },
+          newsSegment: { enabled: legacy.includeNews ?? true, targetDuration: 10 },
+          topicSegments: [{ enabled: legacy.includeTopics ?? true, targetDuration: 15 }],
+          outroSegment: { enabled: legacy.includeOutro ?? true, targetDuration: 1 },
+        },
+      };
+    }
+    return getDefaultSegmentMix();
+  };
 
   const form = useForm<PodcastEditFormData>({
     resolver: zodResolver(podcastEditSchema),
@@ -126,10 +178,69 @@ export function PodcastEditForm({ podcast, onSave, onCancel }: PodcastEditFormPr
         time_of_day: podcast.publicationSchedule?.timeOfDay ?? '09:00',
       },
       content_area_ids: podcast.contentAreaIds || [],
+      // New fields
+      host_caster_id: podcast.hostCasterId || null,
+      guest_caster_ids: podcast.guestCasterIds || [],
+      target_duration_minutes: podcast.targetDurationMinutes || 30,
+      segment_mix: getInitialSegmentMix(),
     },
   });
 
   const { handleSubmit, formState: { errors, isSubmitting }, register, setValue, watch } = form;
+
+  // Watch values for controlled components
+  const watchedHostCasterId = watch('host_caster_id');
+  const watchedGuestCasterIds = watch('guest_caster_ids') || [];
+  const watchedDuration = watch('target_duration_minutes') || 30;
+  const watchedSegmentMix = watch('segment_mix') || getInitialSegmentMix();
+
+  // Get casters list
+  const casters: CasterResponse[] = castersData?.items || [];
+
+  // Filter casters for selection (exclude current host from guest selection)
+  const availableGuestCasters = useMemo(() => {
+    return casters.filter((c: CasterResponse) => c.casterId !== watchedHostCasterId);
+  }, [casters, watchedHostCasterId]);
+
+  // Calculate total content duration from segments
+  const totalContentDuration = useMemo(() => {
+    const segments = watchedSegmentMix?.segments;
+    if (!segments) return 0;
+    let total = 0;
+    if (segments.introSegment?.enabled) total += segments.introSegment.targetDuration;
+    if (segments.newsSegment?.enabled) total += segments.newsSegment.targetDuration;
+    segments.topicSegments?.forEach(seg => {
+      if (seg.enabled) total += seg.targetDuration;
+    });
+    if (segments.outroSegment?.enabled) total += segments.outroSegment.targetDuration;
+    return total;
+  }, [watchedSegmentMix]);
+
+  // Update segment helper
+  const updateSegment = (segmentKey: 'introSegment' | 'newsSegment' | 'outroSegment', updates: { enabled?: boolean; targetDuration?: number }) => {
+    const currentMix = watchedSegmentMix || getInitialSegmentMix();
+    const currentSegment = currentMix.segments[segmentKey] || { enabled: false, targetDuration: 2 };
+    setValue('segment_mix', {
+      ...currentMix,
+      segments: {
+        ...currentMix.segments,
+        [segmentKey]: { ...currentSegment, ...updates },
+      },
+    }, { shouldDirty: true });
+  };
+
+  // Update topic segment helper
+  const updateTopicSegment = (updates: { enabled?: boolean; targetDuration?: number }) => {
+    const currentMix = watchedSegmentMix || getInitialSegmentMix();
+    const currentTopic = currentMix.segments.topicSegments?.[0] || { enabled: true, targetDuration: 15 };
+    setValue('segment_mix', {
+      ...currentMix,
+      segments: {
+        ...currentMix.segments,
+        topicSegments: [{ ...currentTopic, ...updates }],
+      },
+    }, { shouldDirty: true });
+  };
 
   // Reset save status after success
   useEffect(() => {
@@ -361,6 +472,287 @@ export function PodcastEditForm({ podcast, onSave, onCancel }: PodcastEditFormPr
                   {errors.content_area_ids.message}
                 </p>
               )}
+            </SectionCard>
+
+            {/* Host & Guests Section */}
+            <SectionCard
+              icon={Users}
+              title="Podcast Hosts & Guests"
+              description="Select the voices for your podcast"
+              delay={450}
+            >
+              {isLoadingCasters ? (
+                <div className="flex items-center justify-center py-8">
+                  <div className="flex items-center gap-3 text-muted-foreground">
+                    <div className="w-5 h-5 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
+                    <span className="text-sm">Loading casters...</span>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-6">
+                  {/* Host Selection */}
+                  <div className="space-y-3">
+                    <div className="flex items-center gap-2">
+                      <Mic className="w-4 h-4 text-primary" />
+                      <Label className="text-sm font-medium">Host Caster</Label>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 max-h-[200px] overflow-y-auto p-1">
+                      {casters.map((caster: CasterResponse) => {
+                        const isSelected = watchedHostCasterId === caster.casterId;
+                        return (
+                          <button
+                            key={caster.casterId}
+                            type="button"
+                            onClick={() => {
+                              setValue('host_caster_id', caster.casterId, { shouldDirty: true });
+                              // Remove from guests if selected as host
+                              if (watchedGuestCasterIds.includes(caster.casterId)) {
+                                setValue('guest_caster_ids', watchedGuestCasterIds.filter(id => id !== caster.casterId), { shouldDirty: true });
+                              }
+                            }}
+                            className={cn(
+                              "flex items-center gap-2 p-2.5 rounded-lg border transition-all text-left",
+                              isSelected
+                                ? "border-primary bg-primary/10 text-primary"
+                                : "border-border/50 hover:border-primary/30 hover:bg-secondary/50"
+                            )}
+                          >
+                            <div className={cn(
+                              "w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold flex-shrink-0",
+                              isSelected ? "bg-primary text-primary-foreground" : "bg-secondary text-foreground"
+                            )}>
+                              {caster.casterName?.charAt(0) || 'C'}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm font-medium truncate">{caster.casterName}</p>
+                              <p className="text-xs text-muted-foreground truncate">{caster.languageCode?.toUpperCase()}</p>
+                            </div>
+                            {isSelected && <Check className="w-4 h-4 text-primary flex-shrink-0" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Guest Selection */}
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <Users className="w-4 h-4 text-muted-foreground" />
+                        <Label className="text-sm font-medium">Guest Casters</Label>
+                      </div>
+                      <Badge variant="secondary" className="text-xs">
+                        {watchedGuestCasterIds.length}/10 selected
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Select up to 10 guests who may appear in your episodes
+                    </p>
+                    <div className="grid grid-cols-2 gap-2 max-h-[200px] overflow-y-auto p-1">
+                      {availableGuestCasters.map((caster: CasterResponse) => {
+                        const isSelected = watchedGuestCasterIds.includes(caster.casterId);
+                        const isDisabled = !isSelected && watchedGuestCasterIds.length >= 10;
+                        return (
+                          <button
+                            key={caster.casterId}
+                            type="button"
+                            disabled={isDisabled}
+                            onClick={() => {
+                              if (isSelected) {
+                                setValue('guest_caster_ids', watchedGuestCasterIds.filter(id => id !== caster.casterId), { shouldDirty: true });
+                              } else if (watchedGuestCasterIds.length < 10) {
+                                setValue('guest_caster_ids', [...watchedGuestCasterIds, caster.casterId], { shouldDirty: true });
+                              }
+                            }}
+                            className={cn(
+                              "flex items-center gap-2 p-2.5 rounded-lg border transition-all text-left",
+                              isSelected
+                                ? "border-primary bg-primary/10 text-primary"
+                                : "border-border/50 hover:border-primary/30 hover:bg-secondary/50",
+                              isDisabled && "opacity-50 cursor-not-allowed"
+                            )}
+                          >
+                            <div className={cn(
+                              "w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold flex-shrink-0",
+                              isSelected ? "bg-primary text-primary-foreground" : "bg-secondary text-foreground"
+                            )}>
+                              {caster.casterName?.charAt(0) || 'C'}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm font-medium truncate">{caster.casterName}</p>
+                              <p className="text-xs text-muted-foreground truncate">{caster.languageCode?.toUpperCase()}</p>
+                            </div>
+                            {isSelected && <Check className="w-4 h-4 text-primary flex-shrink-0" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </SectionCard>
+
+            {/* Target Duration Section */}
+            <SectionCard
+              icon={Clock}
+              title="Target Duration"
+              description="Set the target length for your episodes"
+              delay={500}
+            >
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <Label className="text-sm font-medium">Episode Duration</Label>
+                  <Badge variant="outline" className="text-lg px-4 py-1 font-semibold">
+                    {watchedDuration} min
+                  </Badge>
+                </div>
+                <Slider
+                  value={[watchedDuration]}
+                  onValueChange={(values) => setValue('target_duration_minutes', values[0], { shouldDirty: true })}
+                  min={10}
+                  max={60}
+                  step={5}
+                  className="w-full"
+                />
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span>10 min</span>
+                  <span className="flex items-center gap-1">
+                    <Clock className="w-3 h-3" />
+                    Content: {totalContentDuration} min • Overhead: ~{watchedDuration - totalContentDuration} min
+                  </span>
+                  <span>60 min</span>
+                </div>
+              </div>
+            </SectionCard>
+
+            {/* Segment Configuration Section */}
+            <SectionCard
+              icon={Layers}
+              title="Episode Segments"
+              description="Configure which segments to include"
+              delay={550}
+            >
+              <div className="space-y-3">
+                {/* Intro Segment */}
+                <div className="flex items-center justify-between p-3 rounded-lg bg-background/50 border border-border/30">
+                  <div className="flex items-center gap-3">
+                    <Switch
+                      id="intro-segment"
+                      checked={watchedSegmentMix?.segments?.introSegment?.enabled || false}
+                      onCheckedChange={(enabled) => updateSegment('introSegment', { enabled })}
+                    />
+                    <Label htmlFor="intro-segment" className="text-sm font-medium cursor-pointer">
+                      Intro
+                    </Label>
+                  </div>
+                  {watchedSegmentMix?.segments?.introSegment?.enabled && (
+                    <div className="flex items-center gap-2">
+                      <Slider
+                        value={[watchedSegmentMix.segments.introSegment.targetDuration]}
+                        onValueChange={(values) => updateSegment('introSegment', { targetDuration: values[0] })}
+                        min={0.5}
+                        max={5}
+                        step={0.5}
+                        className="w-24"
+                      />
+                      <span className="text-xs text-muted-foreground w-12">
+                        {watchedSegmentMix.segments.introSegment.targetDuration} min
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {/* News Segment */}
+                <div className="flex items-center justify-between p-3 rounded-lg bg-background/50 border border-border/30">
+                  <div className="flex items-center gap-3">
+                    <Switch
+                      id="news-segment"
+                      checked={watchedSegmentMix?.segments?.newsSegment?.enabled || false}
+                      onCheckedChange={(enabled) => updateSegment('newsSegment', { enabled })}
+                    />
+                    <Label htmlFor="news-segment" className="text-sm font-medium cursor-pointer">
+                      News Updates
+                    </Label>
+                  </div>
+                  {watchedSegmentMix?.segments?.newsSegment?.enabled && (
+                    <div className="flex items-center gap-2">
+                      <Slider
+                        value={[watchedSegmentMix.segments.newsSegment.targetDuration]}
+                        onValueChange={(values) => updateSegment('newsSegment', { targetDuration: values[0] })}
+                        min={3}
+                        max={20}
+                        step={1}
+                        className="w-24"
+                      />
+                      <span className="text-xs text-muted-foreground w-12">
+                        {watchedSegmentMix.segments.newsSegment.targetDuration} min
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Main Topics Segment */}
+                <div className="flex items-center justify-between p-3 rounded-lg bg-background/50 border border-border/30">
+                  <div className="flex items-center gap-3">
+                    <Switch
+                      id="topic-segment"
+                      checked={watchedSegmentMix?.segments?.topicSegments?.[0]?.enabled || false}
+                      onCheckedChange={(enabled) => updateTopicSegment({ enabled })}
+                    />
+                    <Label htmlFor="topic-segment" className="text-sm font-medium cursor-pointer">
+                      Main Topics <span className="text-destructive">*</span>
+                    </Label>
+                  </div>
+                  {watchedSegmentMix?.segments?.topicSegments?.[0]?.enabled && (
+                    <div className="flex items-center gap-2">
+                      <Slider
+                        value={[watchedSegmentMix.segments.topicSegments[0].targetDuration]}
+                        onValueChange={(values) => updateTopicSegment({ targetDuration: values[0] })}
+                        min={3}
+                        max={30}
+                        step={1}
+                        className="w-24"
+                      />
+                      <span className="text-xs text-muted-foreground w-12">
+                        {watchedSegmentMix.segments.topicSegments[0].targetDuration} min
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Outro Segment */}
+                <div className="flex items-center justify-between p-3 rounded-lg bg-background/50 border border-border/30">
+                  <div className="flex items-center gap-3">
+                    <Switch
+                      id="outro-segment"
+                      checked={watchedSegmentMix?.segments?.outroSegment?.enabled || false}
+                      onCheckedChange={(enabled) => updateSegment('outroSegment', { enabled })}
+                    />
+                    <Label htmlFor="outro-segment" className="text-sm font-medium cursor-pointer">
+                      Outro
+                    </Label>
+                  </div>
+                  {watchedSegmentMix?.segments?.outroSegment?.enabled && (
+                    <div className="flex items-center gap-2">
+                      <Slider
+                        value={[watchedSegmentMix.segments.outroSegment.targetDuration]}
+                        onValueChange={(values) => updateSegment('outroSegment', { targetDuration: values[0] })}
+                        min={0.5}
+                        max={3}
+                        step={0.5}
+                        className="w-24"
+                      />
+                      <span className="text-xs text-muted-foreground w-12">
+                        {watchedSegmentMix.segments.outroSegment.targetDuration} min
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                <p className="text-xs text-muted-foreground mt-2">
+                  <strong>Note:</strong> Total content is {totalContentDuration} minutes. The remaining time is used for transitions and buffer.
+                </p>
+              </div>
             </SectionCard>
 
             {/* Podcast Actions Section */}
