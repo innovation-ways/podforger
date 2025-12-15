@@ -135,17 +135,14 @@ function formatTime(minutes: number): { value: string; unit: string } {
  * - Remaining quota with circular progress
  * - A-la-carte minutes if any
  * - Subtle upgrade options
+ *
+ * Note: This card is non-clickable - navigation removed per design update
  */
 export function UsageCard({ className }: UsageCardProps) {
   const { tierData, isLoading, error } = useTierData();
   const router = useRouter();
 
-  const handleCardClick = () => {
-    router.push("/usage");
-  };
-
-  const handleUpgradeClick = (e: React.MouseEvent) => {
-    e.stopPropagation();
+  const handleUpgradeClick = () => {
     router.push("/dashboard/settings/billing");
   };
 
@@ -213,8 +210,7 @@ export function UsageCard({ className }: UsageCardProps) {
 
   return (
     <Card
-      className={cn("group cursor-pointer dashboard-card-elevated", className)}
-      onClick={handleCardClick}
+      className={cn("group dashboard-card-elevated", className)}
       data-testid="usage-card"
     >
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -265,7 +261,7 @@ export function UsageCard({ className }: UsageCardProps) {
         </div>
       </CardContent>
 
-      <CardFooter className="pt-0 flex gap-2" onClick={(e) => e.stopPropagation()}>
+      <CardFooter className="pt-0 flex gap-2">
         {/* Manage Plan button - only for paid tiers (free tier uses the upgrade banner) */}
         {!isFree && (
           <Button

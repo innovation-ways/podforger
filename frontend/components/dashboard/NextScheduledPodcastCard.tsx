@@ -117,7 +117,7 @@ export function NextScheduledPodcastCard() {
 
   return (
     <Card
-      className="group cursor-pointer dashboard-card-elevated"
+      className="group dashboard-card-elevated"
       data-testid="next-scheduled-podcast-card"
     >
       <CardHeader className="pb-3">
@@ -129,7 +129,10 @@ export function NextScheduledPodcastCard() {
       <CardContent className="space-y-4">
         {/* Podcast Info */}
         <div className="flex items-center gap-4">
-          <div className="relative w-16 h-16 rounded-lg overflow-hidden flex-shrink-0 ring-2 ring-primary/10">
+          <Link
+            href={`/podcasts/${nextSchedule.podcastId}`}
+            className="relative w-16 h-16 rounded-lg overflow-hidden flex-shrink-0 ring-2 ring-primary/10 transition-all hover:ring-primary/40 hover:scale-105"
+          >
             {shouldUseDefaultLogo ? (
               <div className="w-full h-full bg-gradient-to-br from-primary/80 to-primary flex items-center justify-center">
                 <Mic className="w-8 h-8 text-white" />
@@ -143,11 +146,16 @@ export function NextScheduledPodcastCard() {
                 onError={() => setImageError(true)}
               />
             )}
-          </div>
+          </Link>
           <div className="flex-1 min-w-0">
-            <h3 className="text-xl font-semibold truncate">
-              {nextSchedule.podcastTitle}
-            </h3>
+            <Link
+              href={`/podcasts/${nextSchedule.podcastId}`}
+              className="block"
+            >
+              <h3 className="text-xl font-semibold truncate hover:text-primary transition-colors">
+                {nextSchedule.podcastTitle}
+              </h3>
+            </Link>
             <p className="text-sm text-muted-foreground truncate">
               {nextSchedule.description || cronToHuman(nextSchedule.cronExpression)}
             </p>
