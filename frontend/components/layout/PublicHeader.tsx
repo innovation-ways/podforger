@@ -3,7 +3,8 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, X, Headphones } from "lucide-react";
+import { Menu, X } from "lucide-react";
+import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/shared/ThemeToggle";
 import { cn } from "@/lib/utils";
@@ -73,8 +74,14 @@ export function PublicHeader({ className }: PublicHeaderProps) {
           >
             {/* Animated Logo Icon */}
             <div className="relative">
-              <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center transition-all duration-300 group-hover:scale-105 group-hover:glow-green">
-                <Headphones className="w-5 h-5 text-primary-foreground" aria-hidden="true" />
+              <div className="w-10 h-10 rounded-xl overflow-hidden transition-all duration-300 group-hover:scale-105 group-hover:glow-green">
+                <Image
+                  src="/assets/default_podcast_logo.png"
+                  alt="PodForger Logo"
+                  width={40}
+                  height={40}
+                  className="object-cover"
+                />
               </div>
               {/* Pulse ring on hover */}
               <div className="absolute inset-0 rounded-xl bg-primary/30 scale-100 opacity-0 group-hover:scale-150 group-hover:opacity-100 transition-all duration-500 pointer-events-none" />

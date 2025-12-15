@@ -51,6 +51,7 @@ function isPublicPath(pathname: string): boolean {
     '/_next/', // Next.js internals
     '/favicon', // Favicon
     '/images/', // Public images
+    '/assets/', // Public assets (logos, icons)
     '/api/public/', // Public API endpoints
     '/api/v1/public/', // Public API v1 endpoints (no auth required)
     // NOTE: /library removed - now requires authentication at /dashboard/library

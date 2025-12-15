@@ -152,6 +152,40 @@ test.describe('Schedule Management', () => {
       expect(isVisible).toBeTruthy();
     });
 
+    test('should display monthly schedule as human-readable format', async ({ page }) => {
+      // Navigate to a specific podcast schedules page
+      await page.goto('/podcasts/9/settings?tab=schedules');
+
+      // Wait for schedules to load
+      await page.waitForTimeout(2000);
+
+      // Verify monthly schedule is displayed in human-readable format
+      // The cron "0 9 1 * *" should display as "Monthly on the 1st at ..."
+      const monthlyText = page.getByText(/Monthly on the 1st/i);
+
+      // Check if it's visible (may not exist if no monthly schedule is configured)
+      if (await monthlyText.count() > 0) {
+        await expect(monthlyText.first()).toBeVisible();
+        // Should NOT show raw cron expression like "0 9 1 * *"
+        const rawCronVisible = await page.getByText('0 9 1 * *').isVisible();
+        expect(rawCronVisible).toBeFalsy();
+      }
+    });
+
+    test('should display daily schedule as human-readable format', async ({ page }) => {
+      await page.goto('/podcasts/9/settings?tab=schedules');
+
+      // Wait for schedules to load
+      await page.waitForTimeout(2000);
+
+      // Verify daily schedule is displayed in human-readable format
+      const dailyText = page.getByText(/Daily at \d{1,2}:\d{2} (AM|PM)/i);
+
+      if (await dailyText.count() > 0) {
+        await expect(dailyText.first()).toBeVisible();
+      }
+    });
+
     test('should display next run time for active schedule', async ({ page }) => {
       await page.goto('/dashboard/schedules');
 

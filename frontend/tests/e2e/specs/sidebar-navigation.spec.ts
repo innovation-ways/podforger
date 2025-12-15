@@ -75,4 +75,18 @@ test.describe('Dashboard Navigation', () => {
     const logoLink = header.getByRole('link', { name: /podforger/i });
     await expect(logoLink).toBeVisible();
   });
+
+  test('should display PodForger logo image in sidebar', async ({ page }) => {
+    // The sidebar should have the PodForger logo image (not a headphones icon)
+    const sidebar = page.getByTestId('sidebar');
+    await expect(sidebar).toBeVisible();
+
+    // Find the logo image within the sidebar
+    const logoImage = sidebar.locator('img[alt="PodForger Logo"]');
+    await expect(logoImage).toBeVisible();
+
+    // Verify the logo image source is the correct PodForger logo
+    const src = await logoImage.getAttribute('src');
+    expect(src).toContain('default_podcast_logo');
+  });
 });

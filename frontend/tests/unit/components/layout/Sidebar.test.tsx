@@ -42,12 +42,16 @@ vi.mock('next/image', () => ({
     fill?: boolean;
     className?: string;
     unoptimized?: boolean;
+    width?: number;
+    height?: number;
   }) =>
     React.createElement('img', {
       src: props.src,
       alt: props.alt,
       className: props.className,
-      'data-testid': 'sidebar-avatar',
+      width: props.width,
+      height: props.height,
+      'data-testid': props.alt === 'PodForger Logo' ? 'podforger-logo' : 'sidebar-avatar',
     }),
 }));
 
@@ -244,10 +248,19 @@ describe('Sidebar', () => {
       expect(screen.getByTestId('sidebar-logout-button')).toBeInTheDocument();
     });
 
-    it('should render the PodForger logo', () => {
+    it('should render the PodForger brand name text', () => {
       render(<Sidebar />);
 
       expect(screen.getByText('PodForger')).toBeInTheDocument();
+    });
+
+    it('should render the PodForger logo image with correct source', () => {
+      render(<Sidebar />);
+
+      const logoImage = screen.getByTestId('podforger-logo');
+      expect(logoImage).toBeInTheDocument();
+      expect(logoImage).toHaveAttribute('src', '/assets/default_podcast_logo.png');
+      expect(logoImage).toHaveAttribute('alt', 'PodForger Logo');
     });
 
     it('should render monthly stats section', () => {

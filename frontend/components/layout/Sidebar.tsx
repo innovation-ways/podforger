@@ -13,7 +13,6 @@ import {
   ChevronLeft,
   ChevronRight,
   User as UserIcon,
-  Headphones,
   TrendingUp,
   LogOut,
   MessageSquare,
@@ -167,14 +166,20 @@ export function Sidebar({ className }: SidebarProps) {
         className
       )}
     >
-      {/* Logo Header */}
+      {/* Logo Header - Uses PodForger logo image */}
       <div className={cn(
         "h-16 flex items-center border-b border-sidebar-border px-4",
         collapsed && "justify-center"
       )}>
         <Link href="/dashboard" className="flex items-center gap-3 group">
-          <div className="w-9 h-9 rounded-lg bg-primary flex items-center justify-center transition-all duration-300 group-hover:scale-105">
-            <Headphones className="w-5 h-5 text-primary-foreground" />
+          <div className="w-9 h-9 rounded-lg overflow-hidden transition-all duration-300 group-hover:scale-105">
+            <Image
+              src="/assets/default_podcast_logo.png"
+              alt="PodForger Logo"
+              width={36}
+              height={36}
+              className="object-cover"
+            />
           </div>
           {!collapsed && (
             <span className="text-lg font-semibold" style={{ fontFamily: 'var(--font-clash)' }}>

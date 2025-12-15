@@ -1,7 +1,8 @@
 'use client';
 
 import Link from "next/link";
-import { Headphones, Github, Mail, Twitter, Linkedin, ArrowUpRight } from "lucide-react";
+import { Github, Mail, Twitter, Linkedin, ArrowUpRight } from "lucide-react";
+import Image from "next/image";
 import { cn } from "@/lib/utils";
 import { NewsletterSubscription } from "./NewsletterSubscription";
 
@@ -81,8 +82,14 @@ export function Footer({ className }: FooterProps) {
           {/* Brand Column */}
           <div className="lg:col-span-4">
             <Link href="/" className="flex items-center gap-3 group mb-6">
-              <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center transition-all duration-300 group-hover:scale-105 group-hover:glow-green">
-                <Headphones className="w-5 h-5 text-primary-foreground" />
+              <div className="w-10 h-10 rounded-xl overflow-hidden transition-all duration-300 group-hover:scale-105 group-hover:glow-green">
+                <Image
+                  src="/assets/default_podcast_logo.png"
+                  alt="PodForger Logo"
+                  width={40}
+                  height={40}
+                  className="object-cover"
+                />
               </div>
               <span className="text-xl font-semibold" style={{ fontFamily: 'var(--font-clash)' }}>
                 PodForger
