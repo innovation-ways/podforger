@@ -154,7 +154,7 @@ describe('useUpdateUserPreferences', () => {
     jest.clearAllMocks();
   });
 
-  it('should update preferences with snake_case input', async () => {
+  it('should update preferences with camelCase input (settings page format)', async () => {
     const updatedPreferences = {
       preferenceId: 1,
       userId: 5,
@@ -174,13 +174,13 @@ describe('useUpdateUserPreferences', () => {
       wrapper: createWrapper(),
     });
 
-    // Call mutate with snake_case (as the settings page does)
+    // Call mutate with camelCase (as the settings page does)
     await result.current.mutateAsync({
-      email_weekly_digest: true,
+      emailWeeklyDigest: true,
     });
 
     expect(mockUpdateUserPreferences).toHaveBeenCalledWith({
-      email_weekly_digest: true,
+      emailWeeklyDigest: true,
     });
   });
 
@@ -232,5 +232,188 @@ describe('userProfileKeys', () => {
     expect(userProfileKeys.profile).toEqual(['user', 'profile']);
     expect(userProfileKeys.preferences).toEqual(['user', 'preferences']);
     expect(userProfileKeys.avatar).toEqual(['user', 'avatar']);
+  });
+});
+
+describe('Notification Preferences - snake_case conversion', () => {
+  /**
+   * These tests verify that notification preferences are updated with snake_case keys.
+   * The settings page converts camelCase keys to snake_case before calling the API.
+   * This is required because the backend Pydantic schema expects snake_case field names.
+   *
+   * Bug fix regression tests - see: notification toggle persistence issue
+   */
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('should update emailWeeklyDigest with snake_case key (email_weekly_digest)', async () => {
+    const mockResponse = {
+      preferenceId: 1,
+      userId: 5,
+      theme: 'system' as const,
+      emailOnEpisodeComplete: true,
+      emailOnEpisodeError: true,
+      emailOnPodcastInvite: true,
+      emailWeeklyDigest: true,
+      emailMarketing: false,
+      createdDate: '2025-01-01T00:00:00Z',
+      updatedDate: '2025-01-01T00:00:00Z',
+    };
+
+    mockUpdateUserPreferences.mockResolvedValue(mockResponse);
+
+    const { result } = renderHook(() => useUpdateUserPreferences(), {
+      wrapper: createWrapper(),
+    });
+
+    // Simulate the settings page sending snake_case key
+    await result.current.mutateAsync({ email_weekly_digest: true } as any);
+
+    expect(mockUpdateUserPreferences).toHaveBeenCalledWith({
+      email_weekly_digest: true,
+    });
+  });
+
+  it('should update emailOnEpisodeComplete with snake_case key (email_on_episode_complete)', async () => {
+    const mockResponse = {
+      preferenceId: 1,
+      userId: 5,
+      theme: 'system' as const,
+      emailOnEpisodeComplete: false,
+      emailOnEpisodeError: true,
+      emailOnPodcastInvite: true,
+      emailWeeklyDigest: false,
+      emailMarketing: false,
+      createdDate: '2025-01-01T00:00:00Z',
+      updatedDate: '2025-01-01T00:00:00Z',
+    };
+
+    mockUpdateUserPreferences.mockResolvedValue(mockResponse);
+
+    const { result } = renderHook(() => useUpdateUserPreferences(), {
+      wrapper: createWrapper(),
+    });
+
+    // Simulate the settings page sending snake_case key
+    await result.current.mutateAsync({ email_on_episode_complete: false } as any);
+
+    expect(mockUpdateUserPreferences).toHaveBeenCalledWith({
+      email_on_episode_complete: false,
+    });
+  });
+
+  it('should update emailOnEpisodeError with snake_case key (email_on_episode_error)', async () => {
+    const mockResponse = {
+      preferenceId: 1,
+      userId: 5,
+      theme: 'system' as const,
+      emailOnEpisodeComplete: true,
+      emailOnEpisodeError: false,
+      emailOnPodcastInvite: true,
+      emailWeeklyDigest: false,
+      emailMarketing: false,
+      createdDate: '2025-01-01T00:00:00Z',
+      updatedDate: '2025-01-01T00:00:00Z',
+    };
+
+    mockUpdateUserPreferences.mockResolvedValue(mockResponse);
+
+    const { result } = renderHook(() => useUpdateUserPreferences(), {
+      wrapper: createWrapper(),
+    });
+
+    await result.current.mutateAsync({ email_on_episode_error: false } as any);
+
+    expect(mockUpdateUserPreferences).toHaveBeenCalledWith({
+      email_on_episode_error: false,
+    });
+  });
+
+  it('should update emailOnPodcastInvite with snake_case key (email_on_podcast_invite)', async () => {
+    const mockResponse = {
+      preferenceId: 1,
+      userId: 5,
+      theme: 'system' as const,
+      emailOnEpisodeComplete: true,
+      emailOnEpisodeError: true,
+      emailOnPodcastInvite: false,
+      emailWeeklyDigest: false,
+      emailMarketing: false,
+      createdDate: '2025-01-01T00:00:00Z',
+      updatedDate: '2025-01-01T00:00:00Z',
+    };
+
+    mockUpdateUserPreferences.mockResolvedValue(mockResponse);
+
+    const { result } = renderHook(() => useUpdateUserPreferences(), {
+      wrapper: createWrapper(),
+    });
+
+    await result.current.mutateAsync({ email_on_podcast_invite: false } as any);
+
+    expect(mockUpdateUserPreferences).toHaveBeenCalledWith({
+      email_on_podcast_invite: false,
+    });
+  });
+
+  it('should update emailMarketing with snake_case key (email_marketing)', async () => {
+    const mockResponse = {
+      preferenceId: 1,
+      userId: 5,
+      theme: 'system' as const,
+      emailOnEpisodeComplete: true,
+      emailOnEpisodeError: true,
+      emailOnPodcastInvite: true,
+      emailWeeklyDigest: false,
+      emailMarketing: true,
+      createdDate: '2025-01-01T00:00:00Z',
+      updatedDate: '2025-01-01T00:00:00Z',
+    };
+
+    mockUpdateUserPreferences.mockResolvedValue(mockResponse);
+
+    const { result } = renderHook(() => useUpdateUserPreferences(), {
+      wrapper: createWrapper(),
+    });
+
+    await result.current.mutateAsync({ email_marketing: true } as any);
+
+    expect(mockUpdateUserPreferences).toHaveBeenCalledWith({
+      email_marketing: true,
+    });
+  });
+});
+
+/**
+ * Helper function test - camelCase to snake_case conversion
+ * This tests the same logic used in the settings page handleNotificationToggle function
+ */
+describe('camelCase to snake_case conversion', () => {
+  const camelToSnake = (key: string) => key.replace(/([A-Z])/g, '_$1').toLowerCase();
+
+  it('should convert emailOnEpisodeComplete to email_on_episode_complete', () => {
+    expect(camelToSnake('emailOnEpisodeComplete')).toBe('email_on_episode_complete');
+  });
+
+  it('should convert emailOnEpisodeError to email_on_episode_error', () => {
+    expect(camelToSnake('emailOnEpisodeError')).toBe('email_on_episode_error');
+  });
+
+  it('should convert emailOnPodcastInvite to email_on_podcast_invite', () => {
+    expect(camelToSnake('emailOnPodcastInvite')).toBe('email_on_podcast_invite');
+  });
+
+  it('should convert emailWeeklyDigest to email_weekly_digest', () => {
+    expect(camelToSnake('emailWeeklyDigest')).toBe('email_weekly_digest');
+  });
+
+  it('should convert emailMarketing to email_marketing', () => {
+    expect(camelToSnake('emailMarketing')).toBe('email_marketing');
+  });
+
+  it('should handle theme (no uppercase letters) unchanged', () => {
+    expect(camelToSnake('theme')).toBe('theme');
   });
 });

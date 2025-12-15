@@ -72,25 +72,25 @@ export interface UserUpdateRequest {
 export type ThemeType = 'light' | 'dark' | 'system';
 
 export interface UserPreferences {
-  preference_id: number;
-  user_id: number;
+  preferenceId: number;
+  userId: number;
   theme: ThemeType;
-  email_on_episode_complete: boolean;
-  email_on_episode_error: boolean;
-  email_on_podcast_invite: boolean;
-  email_weekly_digest: boolean;
-  email_marketing: boolean;
-  created_date: string;
-  updated_date: string;
+  emailOnEpisodeComplete: boolean;
+  emailOnEpisodeError: boolean;
+  emailOnPodcastInvite: boolean;
+  emailWeeklyDigest: boolean;
+  emailMarketing: boolean;
+  createdDate: string;
+  updatedDate: string;
 }
 
 export interface UserPreferencesUpdate {
   theme?: ThemeType;
-  email_on_episode_complete?: boolean;
-  email_on_episode_error?: boolean;
-  email_on_podcast_invite?: boolean;
-  email_weekly_digest?: boolean;
-  email_marketing?: boolean;
+  emailOnEpisodeComplete?: boolean;
+  emailOnEpisodeError?: boolean;
+  emailOnPodcastInvite?: boolean;
+  emailWeeklyDigest?: boolean;
+  emailMarketing?: boolean;
 }
 
 // Avatar

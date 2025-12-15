@@ -111,6 +111,7 @@ async def get_user_activity(
 @router.get(
     "/preferences",
     response_model=UserPreferencesRead,
+    response_model_by_alias=True,
     summary="Get user preferences",
     description="Get all user preferences (theme + notifications)",
 )
@@ -131,6 +132,7 @@ async def get_user_preferences(
 @router.patch(
     "/preferences",
     response_model=UserPreferencesRead,
+    response_model_by_alias=True,
     summary="Update user preferences (partial)",
     description="Partially update user preferences (only provided fields)",
 )
@@ -140,6 +142,19 @@ async def update_user_preferences(
     current_user: User = Depends(get_current_user),
 ) -> UserPreferencesRead:
     """Update user preferences (partial update)."""
+    # Debug logging to see what values are received
+    logger.info(
+        "update_preferences_received",
+        user_id=current_user.user_id,
+        updates_dict=updates.model_dump(),
+        theme=updates.theme,
+        email_on_episode_complete=updates.email_on_episode_complete,
+        email_on_episode_error=updates.email_on_episode_error,
+        email_on_podcast_invite=updates.email_on_podcast_invite,
+        email_weekly_digest=updates.email_weekly_digest,
+        email_marketing=updates.email_marketing,
+    )
+
     service = UserProfileService(session)
 
     try:
@@ -164,6 +179,7 @@ async def update_user_preferences(
 @router.put(
     "/preferences",
     response_model=UserPreferencesRead,
+    response_model_by_alias=True,
     summary="Replace user preferences (full)",
     description="Replace all user preferences with new values",
 )

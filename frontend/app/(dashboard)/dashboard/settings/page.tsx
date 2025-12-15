@@ -206,6 +206,10 @@ export default function SettingsPage() {
   const { user, isLoading: userLoading } = useAuth();
   const { data: profile, isLoading: profileLoading } = useUserProfile();
   const { data: preferences, isLoading: preferencesLoading } = useUserPreferences();
+
+  // DEBUG: Log preferences to find the issue
+  console.log('DEBUG preferences:', { preferences, preferencesLoading, emailOnEpisodeComplete: preferences?.emailOnEpisodeComplete });
+
   const { data: avatarInfo } = useAvatarInfo();
   const updateProfile = useUpdateUserProfile();
   const updatePreferences = useUpdateUserPreferences();
@@ -617,9 +621,14 @@ export default function SettingsPage() {
 
   const handleNotificationToggle = async (key: string, value: boolean) => {
     try {
-      await updatePreferences.mutateAsync({ [key]: value });
+      // Convert camelCase to snake_case for API compatibility
+      // e.g., emailOnEpisodeComplete -> email_on_episode_complete
+      const snakeCaseKey = key.replace(/([A-Z])/g, '_$1').toLowerCase();
+      console.log('Sending preference update:', { key, snakeCaseKey, value, payload: { [snakeCaseKey]: value } });
+      await updatePreferences.mutateAsync({ [snakeCaseKey]: value });
       toast.success('Notification preferences updated');
-    } catch {
+    } catch (err) {
+      console.error('Preference update error:', err);
       toast.error('Failed to update notification preferences');
     }
   };
@@ -996,51 +1005,51 @@ export default function SettingsPage() {
 
           <div className="space-y-1">
             <NotificationRow
-              id="email_on_episode_complete"
+              id="emailOnEpisodeComplete"
               label="Episode Complete"
               description="When an episode finishes generating"
-              checked={preferences?.email_on_episode_complete ?? true}
-              onCheckedChange={(checked) => handleNotificationToggle('email_on_episode_complete', checked)}
+              checked={preferences?.emailOnEpisodeComplete ?? true}
+              onCheckedChange={(checked) => handleNotificationToggle('emailOnEpisodeComplete', checked)}
               disabled={updatePreferences.isPending}
               testId="notification-episode-complete"
             />
 
             <NotificationRow
-              id="email_on_episode_error"
+              id="emailOnEpisodeError"
               label="Episode Error"
               description="When an episode generation fails"
-              checked={preferences?.email_on_episode_error ?? true}
-              onCheckedChange={(checked) => handleNotificationToggle('email_on_episode_error', checked)}
+              checked={preferences?.emailOnEpisodeError ?? true}
+              onCheckedChange={(checked) => handleNotificationToggle('emailOnEpisodeError', checked)}
               disabled={updatePreferences.isPending}
               testId="notification-episode-error"
             />
 
             <NotificationRow
-              id="email_on_podcast_invite"
+              id="emailOnPodcastInvite"
               label="Podcast Invite"
               description="When someone invites you to a podcast"
-              checked={preferences?.email_on_podcast_invite ?? true}
-              onCheckedChange={(checked) => handleNotificationToggle('email_on_podcast_invite', checked)}
+              checked={preferences?.emailOnPodcastInvite ?? true}
+              onCheckedChange={(checked) => handleNotificationToggle('emailOnPodcastInvite', checked)}
               disabled={updatePreferences.isPending}
               testId="notification-podcast-invite"
             />
 
             <NotificationRow
-              id="email_weekly_digest"
+              id="emailWeeklyDigest"
               label="Weekly Digest"
               description="Weekly summary of your podcast activity"
-              checked={preferences?.email_weekly_digest ?? false}
-              onCheckedChange={(checked) => handleNotificationToggle('email_weekly_digest', checked)}
+              checked={preferences?.emailWeeklyDigest ?? false}
+              onCheckedChange={(checked) => handleNotificationToggle('emailWeeklyDigest', checked)}
               disabled={updatePreferences.isPending}
               testId="notification-weekly-digest"
             />
 
             <NotificationRow
-              id="email_marketing"
+              id="emailMarketing"
               label="Marketing"
               description="News, updates, and special offers"
-              checked={preferences?.email_marketing ?? false}
-              onCheckedChange={(checked) => handleNotificationToggle('email_marketing', checked)}
+              checked={preferences?.emailMarketing ?? false}
+              onCheckedChange={(checked) => handleNotificationToggle('emailMarketing', checked)}
               disabled={updatePreferences.isPending}
               testId="notification-marketing"
             />

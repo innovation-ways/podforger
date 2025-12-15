@@ -595,6 +595,185 @@ class TestUserPreferences:
         assert result is None
 
 
+class TestNotificationPreferencesToggle:
+    """
+    Test individual notification toggle updates.
+
+    These tests verify that each notification preference can be updated
+    independently using snake_case field names (as sent by the frontend
+    after the camelCase to snake_case conversion fix).
+
+    Bug fix regression tests - see: notification toggle persistence issue
+    """
+
+    @pytest.mark.asyncio
+    async def test_toggle_email_on_episode_complete(self, sample_user, sample_preferences):
+        """Test toggling email_on_episode_complete notification."""
+        session = AsyncMock(spec=AsyncSession)
+        sample_user.preferences = sample_preferences
+
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = sample_user
+        session.execute = AsyncMock(return_value=mock_result)
+        session.commit = AsyncMock()
+        session.refresh = AsyncMock()
+
+        service = UserProfileService(session)
+
+        # Toggle from True to False
+        updated = await service.update_user_preferences(
+            user_id=sample_user.id,
+            email_on_episode_complete=False,
+        )
+
+        assert updated is not None
+        assert updated["email_on_episode_complete"] is False
+        # Other notification settings should remain unchanged
+        assert updated["email_on_episode_error"] is True
+        assert updated["email_on_podcast_invite"] is True
+        session.commit.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_toggle_email_on_episode_error(self, sample_user, sample_preferences):
+        """Test toggling email_on_episode_error notification."""
+        session = AsyncMock(spec=AsyncSession)
+        sample_user.preferences = sample_preferences
+
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = sample_user
+        session.execute = AsyncMock(return_value=mock_result)
+        session.commit = AsyncMock()
+        session.refresh = AsyncMock()
+
+        service = UserProfileService(session)
+
+        # Toggle from True to False
+        updated = await service.update_user_preferences(
+            user_id=sample_user.id,
+            email_on_episode_error=False,
+        )
+
+        assert updated is not None
+        assert updated["email_on_episode_error"] is False
+        assert updated["email_on_episode_complete"] is True
+        session.commit.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_toggle_email_on_podcast_invite(self, sample_user, sample_preferences):
+        """Test toggling email_on_podcast_invite notification."""
+        session = AsyncMock(spec=AsyncSession)
+        sample_user.preferences = sample_preferences
+
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = sample_user
+        session.execute = AsyncMock(return_value=mock_result)
+        session.commit = AsyncMock()
+        session.refresh = AsyncMock()
+
+        service = UserProfileService(session)
+
+        # Toggle from True to False
+        updated = await service.update_user_preferences(
+            user_id=sample_user.id,
+            email_on_podcast_invite=False,
+        )
+
+        assert updated is not None
+        assert updated["email_on_podcast_invite"] is False
+        assert updated["email_on_episode_complete"] is True
+        session.commit.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_toggle_email_weekly_digest(self, sample_user, sample_preferences):
+        """Test toggling email_weekly_digest notification."""
+        session = AsyncMock(spec=AsyncSession)
+        sample_user.preferences = sample_preferences
+
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = sample_user
+        session.execute = AsyncMock(return_value=mock_result)
+        session.commit = AsyncMock()
+        session.refresh = AsyncMock()
+
+        service = UserProfileService(session)
+
+        # Toggle from False to True
+        updated = await service.update_user_preferences(
+            user_id=sample_user.id,
+            email_weekly_digest=True,
+        )
+
+        assert updated is not None
+        assert updated["email_weekly_digest"] is True
+        assert updated["email_marketing"] is False  # Should remain unchanged
+        session.commit.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_toggle_email_marketing(self, sample_user, sample_preferences):
+        """Test toggling email_marketing notification."""
+        session = AsyncMock(spec=AsyncSession)
+        sample_user.preferences = sample_preferences
+
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = sample_user
+        session.execute = AsyncMock(return_value=mock_result)
+        session.commit = AsyncMock()
+        session.refresh = AsyncMock()
+
+        service = UserProfileService(session)
+
+        # Toggle from False to True
+        updated = await service.update_user_preferences(
+            user_id=sample_user.id,
+            email_marketing=True,
+        )
+
+        assert updated is not None
+        assert updated["email_marketing"] is True
+        assert updated["email_weekly_digest"] is False  # Should remain unchanged
+        session.commit.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_toggle_multiple_notifications_sequentially(self, sample_user, sample_preferences):
+        """Test toggling multiple notifications one at a time (like the UI does)."""
+        session = AsyncMock(spec=AsyncSession)
+        sample_user.preferences = sample_preferences
+
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = sample_user
+        session.execute = AsyncMock(return_value=mock_result)
+        session.commit = AsyncMock()
+        session.refresh = AsyncMock()
+
+        service = UserProfileService(session)
+
+        # First toggle: email_weekly_digest True
+        updated = await service.update_user_preferences(
+            user_id=sample_user.id,
+            email_weekly_digest=True,
+        )
+        assert updated["email_weekly_digest"] is True
+
+        # Second toggle: email_marketing True
+        updated = await service.update_user_preferences(
+            user_id=sample_user.id,
+            email_marketing=True,
+        )
+        assert updated["email_marketing"] is True
+        # email_weekly_digest should still be True
+        assert updated["email_weekly_digest"] is True
+
+        # Third toggle: email_on_episode_complete False
+        updated = await service.update_user_preferences(
+            user_id=sample_user.id,
+            email_on_episode_complete=False,
+        )
+        assert updated["email_on_episode_complete"] is False
+        # Previous changes should persist
+        assert updated["email_weekly_digest"] is True
+        assert updated["email_marketing"] is True
+
+
 class TestAvatarOperations:
     """Test avatar upload, retrieval, and deletion."""
 

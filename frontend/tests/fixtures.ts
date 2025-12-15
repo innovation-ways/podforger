@@ -383,7 +383,7 @@ async function setupMockRoutes(page: Page, state: TestState) {
     });
   });
 
-  // Mock user preferences
+  // Mock user preferences (camelCase to match API response)
   await page.route(`${API_BASE_URL}/user-preferences*`, async (route) => {
     if (route.request().method() === 'GET') {
       return route.fulfill({
@@ -391,11 +391,11 @@ async function setupMockRoutes(page: Page, state: TestState) {
         contentType: 'application/json',
         body: JSON.stringify({
           theme: 'system',
-          email_on_episode_complete: true,
-          email_on_episode_error: true,
-          email_on_podcast_invite: true,
-          email_weekly_digest: false,
-          email_marketing: false,
+          emailOnEpisodeComplete: true,
+          emailOnEpisodeError: true,
+          emailOnPodcastInvite: true,
+          emailWeeklyDigest: false,
+          emailMarketing: false,
         }),
       });
     }
