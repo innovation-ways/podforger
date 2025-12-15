@@ -393,7 +393,9 @@ function EpisodeRow({ episode, onClick }: EpisodeRowProps) {
     <div
       className={cn(
         'group flex items-center gap-3 p-3 rounded-lg cursor-pointer transition-all duration-200',
-        'hover:bg-white/5 active:bg-white/10'
+        'hover:bg-primary/5 hover:border-primary/20 border border-transparent',
+        'dark:hover:shadow-[0_0_20px_rgba(29,185,84,0.08)]',
+        'active:bg-primary/10'
       )}
       onClick={onClick}
       data-testid={`episode-row-${episode.episodeId}`}

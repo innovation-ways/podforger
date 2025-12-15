@@ -69,11 +69,11 @@ export function NotificationItem({
   const content = (
     <div
       className={cn(
-        'flex items-start gap-3 p-3 rounded-lg transition-colors',
+        'flex items-start gap-3 p-3 rounded-lg transition-all duration-300',
         notification.is_read
           ? 'bg-transparent'
-          : 'bg-blue-50 dark:bg-blue-950/30',
-        notification.action_url && 'cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800'
+          : 'bg-primary/5 dark:bg-primary/10 border-l-2 border-primary',
+        notification.action_url && 'cursor-pointer hover:bg-primary/10 dark:hover:bg-primary/15 hover:shadow-md dark:hover:shadow-[0_4px_20px_rgba(29,185,84,0.1)]'
       )}
       onClick={handleClick}
     >
@@ -122,7 +122,7 @@ export function NotificationItem({
 
       {!notification.is_read && (
         <div className="flex-shrink-0 mt-2">
-          <span className="inline-block w-2 h-2 rounded-full bg-blue-500" />
+          <span className="inline-block w-2 h-2 rounded-full bg-primary animate-pulse" />
         </div>
       )}
     </div>

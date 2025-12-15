@@ -130,8 +130,8 @@ function QuickActionButton({
       disabled={isLoading}
       className={cn(
         "flex items-center gap-3 w-full p-4 rounded-xl",
-        "bg-white/[0.02] border border-white/[0.06]",
-        "hover:bg-white/[0.04] hover:border-primary/30",
+        "bg-white/[0.02] border border-primary/20",
+        "hover:bg-white/[0.04] hover:border-primary/40",
         "transition-all duration-200 group",
         "disabled:opacity-50 disabled:cursor-not-allowed"
       )}
@@ -263,7 +263,7 @@ export default function BillingPage() {
   return (
     <div className="p-6 md:p-8 max-w-5xl mx-auto space-y-8" data-testid="billing-page">
       {/* Hero Section: Plan + Usage */}
-      <section className="relative overflow-hidden rounded-2xl border border-white/[0.06] bg-gradient-to-br from-white/[0.02] to-transparent">
+      <section className="relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-br from-white/[0.02] to-transparent">
         {/* Ambient glow */}
         <div className="absolute top-0 right-0 w-96 h-96 bg-primary/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2" />
 
@@ -393,7 +393,7 @@ export default function BillingPage() {
             </div>
           )}
 
-          {/* Monthly Switch - Very subtle */}
+          {/* Monthly Switch - Styled as proper button */}
           {canSwitchToMonthly && (
             <div className="mt-6 pt-6 border-t border-white/[0.06]">
               <div className="flex items-center justify-between gap-4">
@@ -401,11 +401,10 @@ export default function BillingPage() {
                   Want to switch to monthly? Change takes effect at period end.
                 </p>
                 <Button
-                  variant="ghost"
+                  variant="secondary"
                   size="sm"
                   onClick={() => handleSwitchInterval('month')}
                   disabled={isSwitching}
-                  className="text-muted-foreground hover:text-foreground"
                 >
                   {isSwitching ? 'Scheduling...' : 'Switch to Monthly'}
                 </Button>
@@ -438,7 +437,7 @@ export default function BillingPage() {
           />
 
           {/* Email info - minimal */}
-          <div className="mt-6 p-4 rounded-xl bg-white/[0.02] border border-white/[0.06]">
+          <div className="mt-6 p-4 rounded-xl bg-white/[0.02] border border-primary/20">
             <p className="text-xs text-muted-foreground">Receipts sent to</p>
             <p className="text-sm font-medium truncate">{user?.email}</p>
           </div>
@@ -459,15 +458,6 @@ export default function BillingPage() {
         </section>
       </div>
 
-      {/* Footer */}
-      <footer className="text-center pt-4">
-        <p className="text-xs text-muted-foreground">
-          Questions? Contact{' '}
-          <a href="mailto:support@podforger.com" className="text-primary hover:underline">
-            support@podforger.com
-          </a>
-        </p>
-      </footer>
     </div>
   );
 }

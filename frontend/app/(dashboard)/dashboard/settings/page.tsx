@@ -5,6 +5,8 @@
  *
  * Streamlined settings management with dark premium aesthetic
  * matching the Spotify-inspired design system.
+ *
+ * Updated: 2025-12-15 - Button styling improvements
  */
 
 import { useState, useEffect, useRef, useMemo } from 'react';
@@ -77,8 +79,10 @@ function SettingsCard({
   return (
     <div
       className={cn(
-        "rounded-xl border border-white/[0.06] bg-white/[0.02]",
-        "transition-colors duration-200",
+        "rounded-xl border border-primary/20 bg-white/[0.02]",
+        "transition-all duration-300",
+        "hover:border-primary/30",
+        "dark:hover:shadow-[0_0_30px_rgba(29,185,84,0.05)]",
         className
       )}
     >
@@ -150,7 +154,7 @@ function NotificationRow({
         checked={checked}
         onCheckedChange={onCheckedChange}
         disabled={disabled}
-        className="data-[state=checked]:bg-primary"
+        className="data-[state=checked]:bg-primary data-[state=unchecked]:bg-white/[0.1] data-[state=unchecked]:border data-[state=unchecked]:border-primary/30"
         data-testid={testId ? `${testId}-switch` : undefined}
       />
     </div>
@@ -182,7 +186,7 @@ function ThemeOption({
         "relative flex flex-col items-center gap-2 p-4 rounded-xl border transition-all duration-200",
         isSelected
           ? "border-primary bg-primary/10 text-foreground"
-          : "border-white/[0.06] bg-white/[0.02] text-muted-foreground hover:border-white/[0.12] hover:bg-white/[0.04]"
+          : "border-primary/20 bg-white/[0.02] text-muted-foreground hover:border-primary/40 hover:bg-white/[0.04]"
       )}
     >
       <Icon className={cn("w-5 h-5", isSelected && "text-primary")} />
@@ -718,7 +722,7 @@ export default function SettingsPage() {
                     variant="outline"
                     onClick={() => fileInputRef.current?.click()}
                     size="sm"
-                    className="border-white/[0.1] hover:bg-white/[0.05]"
+                    className="border-primary/30 hover:border-primary/50 hover:bg-primary/10"
                   >
                     Choose Photo
                   </Button>
@@ -774,7 +778,7 @@ export default function SettingsPage() {
                 placeholder="your.email@example.com"
                 required
                 data-testid="settings-email-input"
-                className="mt-1.5 bg-white/[0.03] border-white/[0.08] focus:border-primary/50"
+                className="mt-1.5 bg-white/[0.03] border-primary/20 focus:border-primary/50"
               />
             </div>
 
@@ -789,7 +793,7 @@ export default function SettingsPage() {
                   value={formData.first_name}
                   onChange={(e) => setFormData({ ...formData, first_name: e.target.value })}
                   data-testid="settings-firstname-input"
-                  className="mt-1.5 bg-white/[0.03] border-white/[0.08] focus:border-primary/50"
+                  className="mt-1.5 bg-white/[0.03] border-primary/20 focus:border-primary/50"
                 />
               </div>
 
@@ -803,7 +807,7 @@ export default function SettingsPage() {
                   value={formData.last_name}
                   onChange={(e) => setFormData({ ...formData, last_name: e.target.value })}
                   data-testid="settings-lastname-input"
-                  className="mt-1.5 bg-white/[0.03] border-white/[0.08] focus:border-primary/50"
+                  className="mt-1.5 bg-white/[0.03] border-primary/20 focus:border-primary/50"
                 />
               </div>
             </div>
@@ -823,7 +827,7 @@ export default function SettingsPage() {
                   <SelectTrigger
                     id="country"
                     data-testid="settings-country-select"
-                    className="mt-1.5 bg-white/[0.03] border-white/[0.08]"
+                    className="mt-1.5 bg-white/[0.03] border-primary/20 focus:border-primary/50"
                   >
                     <SelectValue placeholder="Select country">
                       {effectiveCountry && getCountryByCode(effectiveCountry) ? (
@@ -871,7 +875,7 @@ export default function SettingsPage() {
                   <SelectTrigger
                     id="preferred_language"
                     data-testid="settings-language-select"
-                    className="mt-1.5 bg-white/[0.03] border-white/[0.08]"
+                    className="mt-1.5 bg-white/[0.03] border-primary/20 focus:border-primary/50"
                   >
                     <SelectValue placeholder="Select language" />
                   </SelectTrigger>
@@ -902,7 +906,7 @@ export default function SettingsPage() {
                   data-testid="settings-timezone-select"
                   data-effective-timezone={effectiveTimezone}
                   data-effective-country={effectiveCountry}
-                  className="mt-1.5 bg-white/[0.03] border-white/[0.08]"
+                  className="mt-1.5 bg-white/[0.03] border-primary/20 focus:border-primary/50"
                 >
                   <SelectValue placeholder="Select timezone" />
                 </SelectTrigger>
@@ -1053,10 +1057,9 @@ export default function SettingsPage() {
 
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             onClick={() => setIsPasswordDialogOpen(true)}
             data-testid="change-password-btn"
-            className="border-white/[0.1] hover:bg-white/[0.05]"
           >
             <KeyRound className="w-4 h-4 mr-2" />
             Change Password

@@ -48,7 +48,7 @@ export function FeedEpisodeCard({ episode, onView }: FeedEpisodeCardProps) {
       onClick={onView}
       data-testid="feed-episode-card"
     >
-      <Card className="hover:bg-accent/50 transition-colors duration-200 cursor-pointer">
+      <Card variant="interactive" className="hover:bg-primary/5">
         <CardContent className="flex gap-4 p-4">
           {/* Podcast cover image */}
           <div className="relative h-20 w-20 shrink-0 rounded-md overflow-hidden bg-muted">

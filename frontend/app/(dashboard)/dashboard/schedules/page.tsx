@@ -186,7 +186,8 @@ export default function SchedulesDashboardPage() {
       {/* Stats Cards */}
       <div className="grid grid-cols-3 gap-4 mb-8">
         <Card
-          className={`cursor-pointer transition-all ${statusFilter === 'all' ? 'ring-2 ring-purple-500' : ''}`}
+          variant="interactive"
+          className={`${statusFilter === 'all' ? 'ring-2 ring-primary border-primary/50 bg-primary/5' : ''}`}
           onClick={() => setStatusFilter('all')}
         >
           <CardContent className="pt-6">
@@ -195,18 +196,20 @@ export default function SchedulesDashboardPage() {
           </CardContent>
         </Card>
         <Card
-          className={`cursor-pointer transition-all ${statusFilter === 'active' ? 'ring-2 ring-green-500' : ''}`}
+          variant="interactive"
+          className={`${statusFilter === 'active' ? 'ring-2 ring-primary border-primary/50 bg-primary/5' : ''}`}
           onClick={() => setStatusFilter('active')}
         >
           <CardContent className="pt-6">
-            <div className="text-3xl font-bold text-green-600 dark:text-green-400">
+            <div className="text-3xl font-bold text-primary">
               {stats.active}
             </div>
             <div className="text-sm text-gray-500">Active</div>
           </CardContent>
         </Card>
         <Card
-          className={`cursor-pointer transition-all ${statusFilter === 'paused' ? 'ring-2 ring-yellow-500' : ''}`}
+          variant="interactive"
+          className={`${statusFilter === 'paused' ? 'ring-2 ring-yellow-500 border-yellow-500/50 bg-yellow-500/5' : ''}`}
           onClick={() => setStatusFilter('paused')}
         >
           <CardContent className="pt-6">
@@ -288,7 +291,7 @@ export default function SchedulesDashboardPage() {
                         className="rounded-lg object-cover"
                       />
                     ) : (
-                      <div className="w-12 h-12 bg-gradient-to-br from-purple-500 to-pink-500 rounded-lg flex items-center justify-center">
+                      <div className="w-12 h-12 bg-gradient-to-br from-primary to-primary/70 rounded-lg flex items-center justify-center">
                         <Mic className="w-6 h-6 text-white" />
                       </div>
                     )}
@@ -296,7 +299,7 @@ export default function SchedulesDashboardPage() {
                       <CardTitle className="text-lg">
                         <Link
                           href={`/podcasts/${podcastId}`}
-                          className="hover:text-purple-600 dark:hover:text-purple-400"
+                          className="hover:text-primary transition-colors"
                         >
                           {firstSchedule.podcastTitle}
                         </Link>
@@ -479,7 +482,7 @@ function ScheduleCard({
                   className="rounded-lg object-cover"
                 />
               ) : (
-                <div className="w-12 h-12 bg-gradient-to-br from-purple-500 to-pink-500 rounded-lg flex items-center justify-center flex-shrink-0">
+                <div className="w-12 h-12 bg-gradient-to-br from-primary to-primary/70 rounded-lg flex items-center justify-center flex-shrink-0">
                   <Mic className="w-6 h-6 text-white" />
                 </div>
               )}
@@ -490,7 +493,7 @@ function ScheduleCard({
             {showPodcast && (
               <Link
                 href={`/podcasts/${schedule.podcastId}`}
-                className="text-sm font-medium text-purple-600 dark:text-purple-400 hover:underline"
+                className="text-sm font-medium text-primary hover:underline"
               >
                 {schedule.podcastTitle}
               </Link>

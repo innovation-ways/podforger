@@ -117,7 +117,7 @@ export function NextScheduledPodcastCard() {
 
   return (
     <Card
-      className="group hover:shadow-lg transition-shadow duration-200"
+      className="group cursor-pointer dashboard-card-elevated"
       data-testid="next-scheduled-podcast-card"
     >
       <CardHeader className="pb-3">

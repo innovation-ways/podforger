@@ -1,15 +1,66 @@
 import * as React from "react"
+import { cva, type VariantProps } from "class-variance-authority"
 
 import { cn } from "@/lib/utils"
 
-function Card({ className, ...props }: React.ComponentProps<"div">) {
+/**
+ * Card variants for consistent styling across the application
+ *
+ * - default: Standard card with subtle hover effect
+ * - interactive: Cards that are clickable/hoverable with green glow effect
+ * - elevated: Cards with more prominent shadow and glow
+ * - ghost: Minimal styling, transparent background
+ */
+const cardVariants = cva(
+  "bg-card text-card-foreground flex flex-col gap-6 rounded-xl border py-6 transition-all duration-300",
+  {
+    variants: {
+      variant: {
+        default: [
+          "shadow-sm",
+          "hover:border-primary/30",
+          "hover:shadow-md",
+          "dark:hover:shadow-[0_8px_30px_rgba(0,0,0,0.3),0_0_20px_rgba(29,185,84,0.1)]",
+        ],
+        interactive: [
+          "shadow-sm cursor-pointer",
+          "hover:border-primary/50",
+          "hover:-translate-y-0.5",
+          "hover:shadow-lg",
+          "dark:hover:shadow-[0_20px_40px_rgba(0,0,0,0.4),0_0_40px_rgba(29,185,84,0.15)]",
+        ],
+        elevated: [
+          "shadow-md",
+          "border-2",
+          "dark:border-[rgba(29,185,84,0.5)]",
+          "hover:dark:border-[rgba(29,185,84,0.7)]",
+          "hover:-translate-y-1",
+          "hover:shadow-xl",
+          "dark:shadow-[0_8px_30px_rgba(0,0,0,0.3),0_0_20px_rgba(29,185,84,0.15)]",
+          "dark:hover:shadow-[0_20px_50px_rgba(0,0,0,0.5),0_0_60px_rgba(29,185,84,0.3)]",
+        ],
+        ghost: [
+          "bg-transparent border-transparent shadow-none",
+          "hover:bg-accent/50",
+          "hover:border-border/50",
+        ],
+      },
+    },
+    defaultVariants: {
+      variant: "default",
+    },
+  }
+)
+
+export interface CardProps
+  extends React.ComponentProps<"div">,
+    VariantProps<typeof cardVariants> {}
+
+function Card({ className, variant, ...props }: CardProps) {
   return (
     <div
       data-slot="card"
-      className={cn(
-        "bg-card text-card-foreground flex flex-col gap-6 rounded-xl border py-6 shadow-sm",
-        className
-      )}
+      className={cn(cardVariants({ variant }), className)}
       {...props}
     />
   )
@@ -89,4 +140,5 @@ export {
   CardAction,
   CardDescription,
   CardContent,
+  cardVariants,
 }

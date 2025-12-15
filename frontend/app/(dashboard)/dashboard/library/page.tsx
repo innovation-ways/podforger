@@ -106,8 +106,8 @@ function LibraryContent() {
 
       {/* Main Content with Tabs */}
       <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
-        {/* Spotify-style Tab List */}
-        <TabsList className="h-auto p-1.5 bg-card/50 backdrop-blur-sm border border-border/50 rounded-xl mb-6 w-fit">
+        {/* Spotify-style Tab List - Green themed */}
+        <TabsList className="h-auto p-1 bg-white/[0.02] backdrop-blur-sm border border-primary/20 rounded-xl mb-6 w-fit">
           {TABS.map((tab, index) => {
             const Icon = tab.icon;
             const isSubscribed = tab.value === 'subscribed';
@@ -119,8 +119,9 @@ function LibraryContent() {
                 className={cn(
                   "relative px-4 py-2.5 rounded-lg transition-all duration-300",
                   "data-[state=active]:bg-primary data-[state=active]:text-primary-foreground",
-                  "data-[state=active]:shadow-lg data-[state=active]:shadow-primary/25",
-                  "hover:bg-muted/50"
+                  "data-[state=active]:shadow-lg data-[state=active]:shadow-primary/30",
+                  "data-[state=inactive]:text-muted-foreground",
+                  "hover:text-foreground hover:bg-primary/10"
                 )}
                 style={{
                   animationDelay: `${index * 50}ms`,

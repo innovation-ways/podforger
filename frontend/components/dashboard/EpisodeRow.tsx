@@ -56,12 +56,14 @@ export function EpisodeRow({ episode, isPlaying = false }: EpisodeRowProps) {
 
   return (
     <Card
+      variant="ghost"
       className={cn(
-        "group cursor-pointer border-0 bg-card/50 backdrop-blur-sm",
+        "group cursor-pointer bg-card/50 backdrop-blur-sm",
         "transition-all duration-300 ease-out",
-        "hover:bg-card/80 hover:shadow-lg hover:shadow-primary/5",
-        "hover:scale-[1.01] hover:-translate-y-0.5",
-        isPlaying && "ring-2 ring-primary/50 bg-primary/5"
+        "hover:bg-primary/5 hover:border-primary/30",
+        "hover:shadow-lg dark:hover:shadow-[0_8px_30px_rgba(0,0,0,0.3),0_0_20px_rgba(29,185,84,0.1)]",
+        "hover:scale-[1.005] hover:-translate-y-0.5",
+        isPlaying && "ring-2 ring-primary/50 bg-primary/5 border-primary/30"
       )}
       onClick={handleRowClick}
       onMouseEnter={() => setIsHovered(true)}

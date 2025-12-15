@@ -158,4 +158,91 @@ describe('PackageCard', () => {
     const button = screen.getByRole('button', { name: /buy now/i });
     expect(button).toBeInTheDocument();
   });
+
+  // Tests for card alignment fixes
+  describe('card alignment and styling', () => {
+    it('applies h-full class for equal height cards', () => {
+      const { container } = renderWithProviders(<PackageCard {...defaultProps} />);
+
+      // Card wrapper should have h-full for grid items-stretch alignment
+      expect(container.firstChild).toHaveClass('h-full');
+    });
+
+    it('applies min-height to content container', () => {
+      const { container } = renderWithProviders(<PackageCard {...defaultProps} />);
+
+      // Content container should have min-h-[320px] for consistent card height
+      const contentContainer = container.querySelector('.min-h-\\[320px\\]');
+      expect(contentContainer).toBeInTheDocument();
+    });
+
+    it('has flex-grow on features list for proper spacing', () => {
+      const { container } = renderWithProviders(<PackageCard {...defaultProps} />);
+
+      // Features list should have flex-grow to push button to bottom
+      const featuresList = container.querySelector('ul.flex-grow');
+      expect(featuresList).toBeInTheDocument();
+    });
+
+    it('positions badges absolutely for consistent card alignment', () => {
+      const { container } = renderWithProviders(
+        <PackageCard {...defaultProps} isPopular={true} savingsPercent={20} />
+      );
+
+      // Badges container should be positioned absolutely
+      const badgesContainer = container.querySelector('.absolute.top-3.right-3');
+      expect(badgesContainer).toBeInTheDocument();
+    });
+
+    it('has fixed height header section for alignment', () => {
+      const { container } = renderWithProviders(<PackageCard {...defaultProps} />);
+
+      // Header should have fixed height h-[56px] for consistent alignment
+      const header = container.querySelector('.h-\\[56px\\]');
+      expect(header).toBeInTheDocument();
+    });
+  });
+
+  // Tests for button styling fixes
+  describe('button styling', () => {
+    it('non-popular card has green outline button styling', () => {
+      renderWithProviders(<PackageCard {...defaultProps} isPopular={false} />);
+
+      const button = screen.getByRole('button', { name: /buy now/i });
+      // Non-popular buttons should have green outline styling
+      expect(button).toHaveClass('border');
+      expect(button).toHaveClass('border-primary/30');
+    });
+
+    it('popular card has solid green button styling', () => {
+      renderWithProviders(<PackageCard {...defaultProps} isPopular={true} />);
+
+      const button = screen.getByRole('button', { name: /buy now/i });
+      // Popular buttons should have solid primary background
+      expect(button).toHaveClass('bg-primary');
+    });
+  });
+
+  // Tests for popular card gradient border
+  describe('popular card styling', () => {
+    it('popular card has gradient top border', () => {
+      const { container } = renderWithProviders(
+        <PackageCard {...defaultProps} isPopular={true} />
+      );
+
+      // Popular cards should have gradient border element at top
+      const gradientBorder = container.querySelector('.bg-gradient-to-r');
+      expect(gradientBorder).toBeInTheDocument();
+    });
+
+    it('non-popular card does not have gradient top border', () => {
+      const { container } = renderWithProviders(
+        <PackageCard {...defaultProps} isPopular={false} />
+      );
+
+      // Non-popular cards should not have gradient border
+      const gradientBorder = container.querySelector('.bg-gradient-to-r');
+      expect(gradientBorder).not.toBeInTheDocument();
+    });
+  });
 });

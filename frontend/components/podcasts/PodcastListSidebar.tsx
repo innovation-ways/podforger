@@ -175,8 +175,10 @@ export function PodcastListSidebar({
               key={podcast.podcastId}
               href={`/dashboard/podcasts/${podcast.podcastId}`}
               className={cn(
-                'flex gap-3 p-3 rounded-lg hover:bg-muted transition-colors',
-                isSelected && 'bg-primary/10 border-2 border-primary'
+                'flex gap-3 p-3 rounded-lg transition-all duration-300',
+                isSelected
+                  ? 'bg-primary/10 border-2 border-primary shadow-[0_0_20px_rgba(29,185,84,0.15)]'
+                  : 'border border-primary/20 hover:border-primary/50 hover:bg-primary/5 dark:hover:shadow-[0_0_25px_rgba(29,185,84,0.15)]'
               )}
             >
               {/* Thumbnail */}

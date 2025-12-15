@@ -86,13 +86,13 @@ export function NotificationList({
   return (
     <div className="flex flex-col">
       {showMarkAllRead && hasUnread && (
-        <div className="flex justify-end px-3 py-2 border-b border-gray-200 dark:border-gray-700">
+        <div className="flex justify-end px-3 py-2 border-b border-border/50">
           <Button
             variant="ghost"
             size="sm"
             onClick={handleMarkAllRead}
             disabled={markAllReadMutation.isPending}
-            className="text-xs text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100"
+            className="text-xs text-muted-foreground hover:text-primary"
           >
             {markAllReadMutation.isPending ? (
               <Loader2 className="w-3 h-3 mr-1 animate-spin" />
@@ -105,7 +105,7 @@ export function NotificationList({
       )}
 
       <ScrollArea style={{ maxHeight }}>
-        <div className="divide-y divide-gray-100 dark:divide-gray-800">
+        <div className="divide-y divide-border/30">
           {notifications.map((notification) => (
             <NotificationItem
               key={notification.notification_id}
@@ -119,8 +119,8 @@ export function NotificationList({
       </ScrollArea>
 
       {data && data.total > notifications.length && (
-        <div className="px-3 py-2 border-t border-gray-200 dark:border-gray-700 text-center">
-          <p className="text-xs text-gray-500 dark:text-gray-400">
+        <div className="px-3 py-2 border-t border-border/50 text-center">
+          <p className="text-xs text-muted-foreground">
             Showing {notifications.length} of {data.total} notifications
           </p>
         </div>

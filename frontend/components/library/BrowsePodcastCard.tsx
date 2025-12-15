@@ -79,7 +79,8 @@ export function BrowsePodcastCard({ podcast }: BrowsePodcastCardProps) {
 
   return (
     <Card
-      className="overflow-hidden group hover:shadow-md transition-all duration-200 hover:border-primary/30"
+      variant="default"
+      className="overflow-hidden group"
       data-testid="browse-podcast-card"
     >
       <Link href={`/dashboard/library/podcasts/${podcast.id}`}>

@@ -77,7 +77,10 @@ export function useUpdateUserPreferences() {
   return useMutation({
     mutationFn: (updates: UserPreferencesUpdate) => updateUserPreferences(updates),
     onSuccess: (updatedPreferences) => {
+      // Update cache with new data
       queryClient.setQueryData(userProfileKeys.preferences, updatedPreferences);
+      // Also invalidate and refetch to ensure UI is in sync
+      queryClient.invalidateQueries({ queryKey: userProfileKeys.preferences });
     },
   });
 }

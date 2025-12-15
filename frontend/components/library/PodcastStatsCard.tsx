@@ -60,7 +60,7 @@ export function PodcastStatsCard({ podcast }: PodcastStatsCardProps) {
   const coverImageUrl = `/api/podcasts/${podcast.podcastId}/cover`;
 
   return (
-    <Card className="group hover:shadow-md transition-shadow">
+    <Card variant="default" className="group">
       <Link href={`/dashboard/library/podcasts/${podcast.podcastId}`}>
         <CardHeader className="flex flex-row items-center gap-4 pb-4 cursor-pointer">
           {/* Podcast cover */}

@@ -184,7 +184,7 @@ export function UsageCard({ className }: UsageCardProps) {
           <Button
             variant="ghost"
             size="sm"
-            className="mt-2 text-purple-400"
+            className="mt-2 text-primary hover:text-primary/80"
             onClick={() => window.location.reload()}
           >
             Retry
@@ -213,13 +213,7 @@ export function UsageCard({ className }: UsageCardProps) {
 
   return (
     <Card
-      className={cn(
-        "cursor-pointer transition-all duration-300",
-        "hover:shadow-lg hover:shadow-purple-500/10",
-        "hover:border-purple-500/30",
-        "group",
-        className
-      )}
+      className={cn("group cursor-pointer dashboard-card-elevated", className)}
       onClick={handleCardClick}
       data-testid="usage-card"
     >
@@ -278,8 +272,8 @@ export function UsageCard({ className }: UsageCardProps) {
             variant="ghost"
             size="sm"
             className={cn(
-              "flex-1 text-gray-400 hover:text-purple-400",
-              "hover:bg-purple-500/10",
+              "flex-1 text-gray-400 hover:text-primary",
+              "hover:bg-primary/10",
               "transition-all duration-200"
             )}
             onClick={handleUpgradeClick}
@@ -295,8 +289,8 @@ export function UsageCard({ className }: UsageCardProps) {
           size="sm"
           className={cn(
             isFree ? "flex-1" : "",
-            "text-gray-500 hover:text-purple-400",
-            "hover:bg-purple-500/10",
+            "text-gray-500 hover:text-primary",
+            "hover:bg-primary/10",
             "transition-all duration-200",
             "text-xs"
           )}

@@ -233,10 +233,13 @@ export function Sidebar({ className }: SidebarProps) {
             ))}
           </ul>
         </div>
+      </nav>
 
+      {/* Bottom Section */}
+      <div className="mt-auto">
         {/* Quick Stats - Only when expanded */}
         {!collapsed && (
-          <div className="px-3 mb-4">
+          <div className="px-3 mb-2">
             <div className="p-4 rounded-xl glass">
               <div className="flex items-center gap-2 mb-3">
                 <TrendingUp className="w-4 h-4 text-primary" />
@@ -265,10 +268,7 @@ export function Sidebar({ className }: SidebarProps) {
             </div>
           </div>
         )}
-      </nav>
 
-      {/* Bottom Section */}
-      <div className="mt-auto">
         {/* User Profile */}
         <div className={cn(
           "border-t border-sidebar-border p-3",

@@ -33,14 +33,11 @@ export function EnhancedEpisodeCard({
 
   return (
     <Card
+      variant="default"
       data-testid="episode-card"
       data-featured={featured}
       className={`
         episode-card group relative overflow-hidden
-        bg-[var(--color-bg-tertiary)] border-[var(--color-border-subtle)]
-        transition-all duration-300 ease-out
-        hover:border-[var(--color-accent-primary)]
-        hover:shadow-[0_0_30px_rgba(99,102,241,0.2)]
         ${featured ? 'featured' : ''}
       `}
       onMouseEnter={() => setIsHovered(true)}
@@ -197,7 +194,7 @@ export function EnhancedEpisodeCard({
       <div
         className="
           absolute bottom-0 left-0 right-0 h-1
-          bg-gradient-to-r from-[var(--color-accent-primary)] via-[var(--color-accent-secondary)] to-[var(--color-accent-tertiary)]
+          bg-gradient-to-r from-primary via-primary/80 to-primary/60
           opacity-0 group-hover:opacity-100
           transition-opacity duration-500
         "

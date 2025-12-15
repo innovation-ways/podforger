@@ -91,7 +91,7 @@ export default function NotificationsPage() {
       </div>
 
       {/* Filters */}
-      <Card className="mb-6">
+      <Card variant="default" className="mb-6">
         <CardContent className="pt-6">
           <div className="flex flex-wrap gap-4 items-center">
             <div className="flex items-center gap-2">
@@ -131,7 +131,7 @@ export default function NotificationsPage() {
       </Card>
 
       {/* Notifications List */}
-      <Card>
+      <Card variant="default">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Bell className="w-5 h-5" />
@@ -174,14 +174,15 @@ export default function NotificationsPage() {
 
           {/* Pagination */}
           {totalPages > 1 && (
-            <div className="flex items-center justify-between pt-6 border-t border-gray-200 dark:border-gray-700 mt-4">
-              <p className="text-sm text-gray-500 dark:text-gray-400">
+            <div className="flex items-center justify-between pt-6 border-t border-border/50 mt-4">
+              <p className="text-sm text-muted-foreground">
                 Page {currentPage + 1} of {totalPages}
               </p>
               <div className="flex gap-2">
                 <Button
                   variant="outline"
                   size="sm"
+                  className="hover:border-primary/50 hover:text-primary"
                   onClick={() => setCurrentPage((p) => Math.max(0, p - 1))}
                   disabled={currentPage === 0}
                 >
@@ -190,6 +191,7 @@ export default function NotificationsPage() {
                 <Button
                   variant="outline"
                   size="sm"
+                  className="hover:border-primary/50 hover:text-primary"
                   onClick={() => setCurrentPage((p) => Math.min(totalPages - 1, p + 1))}
                   disabled={currentPage >= totalPages - 1}
                 >
