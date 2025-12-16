@@ -293,3 +293,11 @@ class TestAudioGenerationService:
         s3_uris = await service.generate_all_segments(episode_id=100)
 
         assert s3_uris == []
+
+
+# NOTE: Mutagen dependency tests are in unit tests:
+# tests/unit/services/test_audio_generation_service.py::TestMutagenDependency
+# tests/unit/services/test_audio_generation_service.py::TestMP3DurationExtraction
+#
+# This file is in collect_ignore (integration/conftest.py) due to mock issues,
+# so unit tests are the appropriate location for dependency validation.

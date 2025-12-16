@@ -19,11 +19,13 @@ DEFAULT_LOGO_PATH = Path(__file__).parent.parent / "static" / "default_podcast_l
 
 class InvalidImageError(Exception):
     """Raised when image validation fails"""
+
     pass
 
 
 class ImageTooLargeError(Exception):
     """Raised when image exceeds size limit"""
+
     pass
 
 
@@ -34,10 +36,7 @@ class CoverImageService:
         pass
 
     async def validate_cover_image(
-        self,
-        image_bytes: bytes,
-        content_type: str,
-        max_size_mb: int = 4
+        self, image_bytes: bytes, content_type: str, max_size_mb: int = 4
     ) -> None:
         """
         Validate cover image.
@@ -54,12 +53,16 @@ class CoverImageService:
         # Check content type
         valid_types = ["image/jpeg", "image/png", "image/webp"]
         if content_type not in valid_types:
-            raise InvalidImageError(f"Unsupported image type: {content_type}. Must be one of {valid_types}")
+            raise InvalidImageError(
+                f"Unsupported image type: {content_type}. Must be one of {valid_types}"
+            )
 
         # Check file size
         size_mb = len(image_bytes) / (1024 * 1024)
         if size_mb > max_size_mb:
-            raise ImageTooLargeError(f"Image size ({size_mb:.2f}MB) exceeds maximum ({max_size_mb}MB)")
+            raise ImageTooLargeError(
+                f"Image size ({size_mb:.2f}MB) exceeds maximum ({max_size_mb}MB)"
+            )
 
         # Validate image can be opened and is valid
         try:
@@ -72,7 +75,7 @@ class CoverImageService:
         try:
             img = Image.open(io.BytesIO(image_bytes))
             width, height = img.size
-            min_dimension = 400
+            min_dimension = 200
             if width < min_dimension or height < min_dimension:
                 raise InvalidImageError(
                     f"Image dimensions ({width}x{height}) below minimum dimensions ({min_dimension}x{min_dimension})"
@@ -94,7 +97,7 @@ def encode_image_to_base64(image_bytes: bytes, content_type: str) -> str:
     Returns:
         Base64 data URL string (e.g., "data:image/jpeg;base64,/9j/4AAQ...")
     """
-    b64_encoded = base64.b64encode(image_bytes).decode('utf-8')
+    b64_encoded = base64.b64encode(image_bytes).decode("utf-8")
     data_url = f"data:{content_type};base64,{b64_encoded}"
     return data_url
 
@@ -137,11 +140,11 @@ def generate_placeholder_image() -> tuple[bytes, str]:
         Tuple of (image_bytes, content_type)
     """
     # Create 1200x1200 placeholder with gradient
-    img = Image.new('RGB', (1200, 1200), color='#667eea')
+    img = Image.new("RGB", (1200, 1200), color="#667eea")
 
     # Convert to bytes
     buffer = io.BytesIO()
-    img.save(buffer, format='PNG', optimize=True)
+    img.save(buffer, format="PNG", optimize=True)
     image_bytes = buffer.getvalue()
 
     return image_bytes, "image/png"
@@ -167,9 +170,7 @@ def get_default_podcast_logo() -> tuple[bytes, str]:
 
 
 def resize_image_if_needed(
-    image_bytes: bytes,
-    max_width: int = 2000,
-    max_height: int = 2000
+    image_bytes: bytes, max_width: int = 2000, max_height: int = 2000
 ) -> bytes:
     """
     Resize image if dimensions exceed maximum.
@@ -193,7 +194,7 @@ def resize_image_if_needed(
 
     # Save to bytes
     buffer = io.BytesIO()
-    img_format = img.format or 'JPEG'
+    img_format = img.format or "JPEG"
     img.save(buffer, format=img_format, optimize=True)
 
     return buffer.getvalue()
@@ -205,7 +206,7 @@ def crop_and_resize(
     crop_y: int | None = None,
     crop_width: int | None = None,
     crop_height: int | None = None,
-    target_size: tuple[int, int] = (1200, 1200)
+    target_size: tuple[int, int] = (1200, 1200),
 ) -> bytes:
     """
     Crop and resize image for cover image upload.
@@ -227,7 +228,12 @@ def crop_and_resize(
     img = Image.open(io.BytesIO(image_bytes))
 
     # Apply crop if parameters provided
-    if crop_x is not None and crop_y is not None and crop_width is not None and crop_height is not None:
+    if (
+        crop_x is not None
+        and crop_y is not None
+        and crop_width is not None
+        and crop_height is not None
+    ):
         # Validate crop bounds
         if crop_x < 0 or crop_y < 0:
             raise InvalidImageError("Crop coordinates cannot be negative")
@@ -247,18 +253,18 @@ def crop_and_resize(
 
     # Save to bytes
     buffer = io.BytesIO()
-    img_format = img.format or 'JPEG'
+    img_format = img.format or "JPEG"
 
     # Convert RGBA to RGB if saving as JPEG (JPEG doesn't support alpha channel)
-    if img_format == 'JPEG' and img.mode == 'RGBA':
+    if img_format == "JPEG" and img.mode == "RGBA":
         # Create white background and paste the image onto it
-        background = Image.new('RGB', img.size, (255, 255, 255))
+        background = Image.new("RGB", img.size, (255, 255, 255))
         background.paste(img, mask=img.split()[3])  # Use alpha channel as mask
         img = background
-    elif img_format == 'JPEG' and img.mode != 'RGB':
-        img = img.convert('RGB')
+    elif img_format == "JPEG" and img.mode != "RGB":
+        img = img.convert("RGB")
 
-    if img_format == 'JPEG':
+    if img_format == "JPEG":
         img.save(buffer, format=img_format, quality=85, optimize=True)
     else:
         img.save(buffer, format=img_format, optimize=True)
@@ -267,9 +273,7 @@ def crop_and_resize(
 
 
 def optimize_image_size(
-    image_bytes: bytes,
-    content_type: str,
-    target_size_mb: float = 1.0
+    image_bytes: bytes, content_type: str, target_size_mb: float = 1.0
 ) -> bytes:
     """
     Optimize image to reduce file size.
@@ -316,11 +320,7 @@ def optimize_image_size(
     return optimized_bytes
 
 
-async def validate_cover_image(
-    db: AsyncSession,
-    image_bytes: bytes,
-    content_type: str
-) -> None:
+async def validate_cover_image(db: AsyncSession, image_bytes: bytes, content_type: str) -> None:
     """
     Standalone function to validate cover image with config-based size limit.
 
@@ -336,7 +336,7 @@ async def validate_cover_image(
     # Get max size from config (default 4MB)
     max_size_mb = 4
     if db:
-        max_size_mb = await get_config_value(db, 'global', 'max_cover_image_size_mb', 4)
+        max_size_mb = await get_config_value(db, "global", "max_cover_image_size_mb", 4)
 
     service = CoverImageService()
     await service.validate_cover_image(image_bytes, content_type, max_size_mb)

@@ -2,6 +2,9 @@
  * Episodes List Page
  * Displays only completed episodes for a podcast with date filtering
  * Layout matches dashboard/episodes page design
+ *
+ * Fixed: Server-side filtering with status=completed for proper pagination
+ * Fixed: Cover image URL conversion via getCoverImageUrl() utility
  */
 
 'use client';
@@ -48,6 +51,7 @@ import {
 import type { EpisodeListItem } from '@/lib/types/episode';
 import { formatDuration } from '@/lib/types/episode';
 import { cn } from '@/lib/utils';
+import { getCoverImageUrl } from '@/lib/utils/cover-image';
 import { format, subDays, isWithinInterval, startOfDay, endOfDay } from 'date-fns';
 
 const DEFAULT_PODCAST_COVER = '/assets/default_podcast_logo.png';
@@ -122,25 +126,19 @@ export default function EpisodesPage() {
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const [visibilityFilter, setVisibilityFilter] = useState<VisibilityFilter>('all');
 
-  // Fetch all episodes (we'll filter to completed on client side)
+  // Fetch completed episodes from API (server-side filtering for proper pagination)
   const {
-    data: allEpisodes,
+    data: completedEpisodes,
     isLoading: isEpisodesLoading,
     error,
   } = useEpisodes(podcastId, {
-    status: 'all',
+    status: 'completed',
     sortBy: selectedSort,
   });
 
-  // Filter to only show completed episodes
-  const completedEpisodes = useMemo(() => {
-    if (!allEpisodes) return [];
-    return allEpisodes.filter(ep => ep.status === 'completed');
-  }, [allEpisodes]);
-
   // Apply date and visibility filtering
   const filteredEpisodes = useMemo(() => {
-    let filtered = completedEpisodes;
+    let filtered = completedEpisodes || [];
 
     // Filter by visibility
     if (visibilityFilter !== 'all') {
@@ -152,6 +150,8 @@ export default function EpisodesPage() {
     }
 
     // Filter by date
+    // Use completedDate for completed episodes, fallback to createdDate
+    // Field names from EpisodeListItem: createdDate, completedDate, publishedAt
     if (datePreset !== 'all') {
       const now = new Date();
       let startDate: Date;
@@ -171,10 +171,16 @@ export default function EpisodesPage() {
       }
 
       filtered = filtered.filter(ep => {
-        const epDate = new Date((ep as EpisodeListItem & { createdAt?: string }).createdAt ||
-                                (ep as EpisodeListItem & { publishedDate?: string }).publishedDate ||
-                                '');
-        if (!epDate || isNaN(epDate.getTime())) return false;
+        // Use correct field names from EpisodeListItem schema
+        const epWithDates = ep as EpisodeListItem & {
+          completedDate?: string | null;
+          createdDate?: string | null;
+          publishedAt?: string | null;
+        };
+        // Prefer completedDate for completed episodes, then createdDate
+        const dateString = epWithDates.completedDate || epWithDates.createdDate || '';
+        const epDate = new Date(dateString);
+        if (!dateString || isNaN(epDate.getTime())) return false;
         return isWithinInterval(epDate, { start: startDate, end: endDate });
       });
     }
@@ -255,7 +261,7 @@ export default function EpisodesPage() {
   }
 
   const podcastTitle = podcast?.title || 'Podcast';
-  const podcastCover = podcast?.coverImageUrl || DEFAULT_PODCAST_COVER;
+  const podcastCover = getCoverImageUrl(podcast?.coverImageUrl) || DEFAULT_PODCAST_COVER;
 
   return (
     <div className="h-full flex flex-col">
@@ -529,17 +535,20 @@ interface EpisodeRowProps {
 
 function EpisodeRow({ episode, podcastId, podcastCover, podcastTitle }: EpisodeRowProps) {
   const router = useRouter();
+  // Use correct field names from EpisodeListItem schema
   const ep = episode as EpisodeListItem & {
     audioFilePath?: string;
     thumbnailUrl?: string;
-    publishedDate?: string;
-    createdAt?: string;
+    completedDate?: string | null;
+    createdDate?: string | null;
+    publishedAt?: string | null;
     episodeNumber?: number;
     isPublic?: boolean;
   };
 
   const isPublic = ep.isPublic ?? false;
-  const dateString = ep.publishedDate || ep.createdAt;
+  // Prefer completedDate for completed episodes, fallback to createdDate
+  const dateString = ep.completedDate || ep.createdDate;
 
   const handleClick = () => {
     router.push(`/podcasts/${podcastId}/episodes/${episode.episodeId}`);
@@ -571,7 +580,7 @@ function EpisodeRow({ episode, podcastId, podcastCover, podcastTitle }: EpisodeR
           {dateString && (
             <>
               <span className="opacity-40">•</span>
-              <span className="shrink-0">{formatRelativeDate(dateString)}</span>
+              <span className="shrink-0">{format(new Date(dateString), 'MMM d, yyyy')}</span>
             </>
           )}
         </div>

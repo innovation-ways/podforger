@@ -145,6 +145,10 @@ services:
       # JWT
       SECRET_KEY: ${SECRET_KEY:-dev-secret-key-change-in-production}
 
+      # NextAuth.js - MUST match NEXTAUTH_SECRET in frontend/.env.local
+      # Required for validating session cookies from frontend
+      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:-podforger-dev-secret-key-change-in-production-2024}
+
       # Stripe Payment Integration
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       STRIPE_PUBLISHABLE_KEY: ${STRIPE_PUBLISHABLE_KEY:-}

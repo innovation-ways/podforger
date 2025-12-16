@@ -5,7 +5,7 @@ from io import BytesIO
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
 from fastapi.responses import Response
 from PIL import Image
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -113,6 +113,77 @@ async def update_user_profile(
     user_with_prefs = result.scalar_one()
 
     return user_with_prefs
+
+
+# ============================================================================
+# Change Password Endpoint
+# ============================================================================
+
+
+class ChangePasswordRequest(BaseModel):
+    """Schema for changing password."""
+
+    current_password: str = Field(..., min_length=1, description="Current password for verification")
+    new_password: str = Field(..., min_length=12, max_length=128, description="New password")
+
+
+class ChangePasswordResponse(BaseModel):
+    """Response for password change."""
+
+    success: bool
+    message: str
+
+
+@router.post("/me/change-password", response_model=ChangePasswordResponse)
+async def change_password(
+    password_data: ChangePasswordRequest,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """
+    Change the current user's password.
+
+    Requires the current password for verification before allowing the change.
+    Uses NextAuth.js cookie-based authentication.
+
+    Args:
+        password_data: Current and new password
+        request: FastAPI request object
+        db: Database session
+        user: Current authenticated user
+
+    Returns:
+        ChangePasswordResponse: Success message
+
+    Raises:
+        HTTPException: 400 if current password is incorrect
+        HTTPException: 400 if new password doesn't meet requirements
+    """
+    from app.auth.password import hash_password, verify_password
+
+    # Verify current password
+    if not verify_password(password_data.current_password, user.hashed_password):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Current password is incorrect",
+        )
+
+    # Validate new password is different from current
+    if password_data.current_password == password_data.new_password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="New password must be different from current password",
+        )
+
+    # Hash and update the password
+    user.hashed_password = hash_password(password_data.new_password)
+    await db.commit()
+
+    return ChangePasswordResponse(
+        success=True,
+        message="Password changed successfully",
+    )
 
 
 class UserPreferencesUpdate(BaseModel):

@@ -31,6 +31,33 @@ export async function updateUserProfile(updates: UserUpdateRequest): Promise<Use
 }
 
 // ============================================================================
+// Change Password
+// ============================================================================
+
+export interface ChangePasswordRequest {
+  current_password: string;
+  new_password: string;
+}
+
+export interface ChangePasswordResponse {
+  success: boolean;
+  message: string;
+}
+
+export async function changePassword(
+  currentPassword: string,
+  newPassword: string
+): Promise<ChangePasswordResponse> {
+  return apiClient<ChangePasswordResponse>(USER_ENDPOINTS.CHANGE_PASSWORD, {
+    method: 'POST',
+    body: JSON.stringify({
+      current_password: currentPassword,
+      new_password: newPassword,
+    }),
+  });
+}
+
+// ============================================================================
 // User Preferences
 // ============================================================================
 

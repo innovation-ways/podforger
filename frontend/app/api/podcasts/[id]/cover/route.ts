@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
-import { authOptions } from '@/app/api/auth/[...nextauth]/route';
+import { getToken } from 'next-auth/jwt';
 
 /**
  * Proxy route for podcast cover images.
@@ -23,29 +22,27 @@ export async function GET(
   const apiUrlWithSuffix = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
   const apiBaseUrl = apiUrlWithSuffix.replace(/\/api\/v1$/, '');
 
-  // Get the session to verify user is authenticated
-  const session = await getServerSession(authOptions);
+  // FIX: Use getToken() instead of getServerSession() to directly access JWT token
+  // getServerSession doesn't properly pass accessToken in all scenarios
+  const token = await getToken({
+    req: request,
+    secret: process.env.NEXTAUTH_SECRET,
+  });
 
-  // F071: Forward cookies from request (no Bearer token needed)
-  const cookies = request.headers.get('cookie') || '';
+  // F071 FIX: Use Bearer token (FastAPI JWT) instead of encrypted NextAuth cookie
+  // The NextAuth session cookie is JWE encrypted and can't be decoded by the backend.
+  // The token.accessToken contains the FastAPI JWT which the backend can validate.
+  const headers: HeadersInit = {};
 
-  // Build headers for backend request
-  const headers: HeadersInit = {
-    'Cookie': cookies,
-  };
-
-  if (session?.user) {
-    console.log(`[CoverProxy] Using cookies for podcast ${id}, user: ${session.user?.email}`);
-  } else {
-    console.log(`[CoverProxy] No session found for podcast ${id}`);
+  if (token?.accessToken) {
+    headers['Authorization'] = `Bearer ${token.accessToken}`;
   }
 
   try {
     // Fetch the cover image from the backend
+    // Note: credentials not needed since we're using Bearer token
     const response = await fetch(`${apiBaseUrl}/api/v1/podcasts/${id}/cover`, {
       headers,
-      credentials: 'include',
-      // Don't cache at fetch level - let backend control caching
       cache: 'no-store',
     });
 
@@ -58,7 +55,6 @@ export async function GET(
     const imageBuffer = await response.arrayBuffer();
     const contentType = response.headers.get('content-type') || 'image/png';
     const cacheControl = response.headers.get('cache-control') || 'public, max-age=86400';
-    console.log(`[CoverProxy] Got image for podcast ${id}: ${imageBuffer.byteLength} bytes, ${contentType}`);
 
     // Return the image with appropriate headers
     return new NextResponse(imageBuffer, {

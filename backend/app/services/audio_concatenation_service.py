@@ -205,8 +205,24 @@ class AudioConcatenationService:
             return final_uri
 
         except Exception as e:
-            episode.status = "failed"
-            await self.db.commit()
+            # Use EpisodeService.transition_state to ensure cleanup of article/topic associations
+            from app.services.episode_service import EpisodeService
+            from app.services.episode_state_machine import EpisodeStatus
+            episode_service = EpisodeService(self.db)
+            try:
+                await episode_service.transition_state(
+                    episode_id=episode_id,
+                    new_state=EpisodeStatus.FAILED.value
+                )
+            except Exception as transition_error:
+                # If transition fails, fall back to direct update
+                logger.warning(
+                    "transition_state_failed_fallback_to_direct",
+                    episode_id=episode_id,
+                    error=str(transition_error)
+                )
+                episode.status = "failed"
+                await self.db.commit()
 
             logger.error(
                 "episode_concatenation_failed",

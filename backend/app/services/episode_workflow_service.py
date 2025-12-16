@@ -18,6 +18,7 @@ from app.models.rss import RSSArticle
 from app.models.topic import EpisodeTopic, Topic
 from app.services.article_selection_service import ArticleSelectionService
 from app.services.caster_matching_service import CasterMatchingService
+from app.services.episode_state_machine import EpisodeStatus
 from app.services.script_generation_service import ScriptGenerationService
 from app.services.topic_discovery_service import TopicDiscoveryService
 
@@ -96,7 +97,23 @@ class EpisodeWorkflowService:
 
         except Exception as e:
             logger.error("Episode generation failed", episode_id=episode_id, error=str(e))
-            episode.status = "failed"
+            # Use EpisodeService.transition_state to ensure cleanup of article/topic associations
+            from app.services.episode_service import EpisodeService
+            episode_service = EpisodeService(self.db)
+            try:
+                await episode_service.transition_state(
+                    episode_id=episode_id,
+                    new_state=EpisodeStatus.FAILED.value
+                )
+            except Exception as transition_error:
+                # If transition fails, fall back to direct update
+                logger.warning(
+                    "transition_state_failed_fallback_to_direct",
+                    episode_id=episode_id,
+                    error=str(transition_error)
+                )
+                episode.status = "failed"
+                await self.db.commit()
             episode.error_message = str(e)
             await self.db.commit()
             raise
@@ -314,7 +331,23 @@ class EpisodeWorkflowService:
 
         except Exception as e:
             logger.error("Script generation failed", episode_id=episode_id, error=str(e))
-            episode.status = "failed"
+            # Use EpisodeService.transition_state to ensure cleanup of article/topic associations
+            from app.services.episode_service import EpisodeService
+            episode_service = EpisodeService(self.db)
+            try:
+                await episode_service.transition_state(
+                    episode_id=episode_id,
+                    new_state=EpisodeStatus.FAILED.value
+                )
+            except Exception as transition_error:
+                # If transition fails, fall back to direct update
+                logger.warning(
+                    "transition_state_failed_fallback_to_direct",
+                    episode_id=episode_id,
+                    error=str(transition_error)
+                )
+                episode.status = "failed"
+                await self.db.commit()
             episode.error_message = str(e)
             await self.db.commit()
             raise

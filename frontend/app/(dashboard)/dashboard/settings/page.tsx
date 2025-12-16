@@ -39,6 +39,7 @@ import {
   Camera,
   Check,
 } from 'lucide-react';
+import { changePassword } from '@/lib/api/userProfile';
 import Image from 'next/image';
 import { getOrderedCountries, getTimezonesForCountry, TOP_COUNTRIES, getCountryByCode } from '@/lib/data/countries';
 import { ChangePasswordDialog } from '@/components/settings/ChangePasswordDialog';
@@ -231,6 +232,7 @@ export default function SettingsPage() {
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isPasswordDialogOpen, setIsPasswordDialogOpen] = useState(false);
+  const [isPasswordChanging, setIsPasswordChanging] = useState(false);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [showUnsavedDialog, setShowUnsavedDialog] = useState(false);
   const [pendingAction, setPendingAction] = useState<'cancel' | 'navigate' | null>(null);
@@ -544,8 +546,13 @@ export default function SettingsPage() {
     setPendingNavigationUrl(null);
   };
 
-  const handlePasswordChange = async (_currentPassword: string, newPassword: string) => {
-    await updateProfile.mutateAsync({ password: newPassword });
+  const handlePasswordChange = async (currentPassword: string, newPassword: string) => {
+    setIsPasswordChanging(true);
+    try {
+      await changePassword(currentPassword, newPassword);
+    } finally {
+      setIsPasswordChanging(false);
+    }
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1122,7 +1129,7 @@ export default function SettingsPage() {
         open={isPasswordDialogOpen}
         onOpenChange={setIsPasswordDialogOpen}
         onPasswordChange={handlePasswordChange}
-        isLoading={updateProfile.isPending}
+        isLoading={isPasswordChanging}
       />
 
       {/* Unsaved Changes Dialog */}
