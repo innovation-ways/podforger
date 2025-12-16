@@ -10,7 +10,7 @@ This file provides essential context and guidance for Claude Code when working w
 **Architecture**: Hybrid cloud (Cloud VPS for API/Frontend, Home GPU server for TTS via Tailscale VPN)
 **Key Constraint**: Cost optimization through self-hosted GPU workloads (~$300-500/month savings)
 
-**Phase Completion Status** (as of 2025-12-09):
+**Phase Completion Status** (as of 2025-12-16):
 - Phase 1 (Backend Core): ✅ 100% (40/40 tasks)
 - Phase 2 (Frontend): 🔄 90% (27/30 tasks)
 - Phase 3 (Distribution): 🔄 53% (10/19 tasks)
@@ -33,7 +33,7 @@ This file provides essential context and guidance for Claude Code when working w
 - NEVER modify schema without Alembic migration first
 - ALWAYS update `db_datamodel.md` in the SAME commit as migration
 - Update table count in header when adding/removing tables
-- 54 Alembic migrations in `backend/alembic/versions/`
+- 57 Alembic migrations in `backend/alembic/versions/`
 
 ### Contract-First API Development
 - ALL APIs require OpenAPI contracts BEFORE implementation
@@ -42,13 +42,15 @@ This file provides essential context and guidance for Claude Code when working w
 - Backend: Pydantic models in `backend/app/schemas/`
 - Contract changes = Workflow A (9-phase validation pipeline)
 
-### TTS Architecture (DD-16 Async Pattern)
-- **Standalone Docker service** on home server (NOT in backend monolith)
+### TTS Architecture (DD-16 Async Pattern + F085/F090 Multi-Provider)
+- **Multi-provider architecture**: `tts_common/`, `tts_vibevoice/`, `tts_chatterbox/`
+- **Standalone Docker services** on home server (NOT in backend monolith)
 - Async job queue via `tts_jobs` table
 - Backend submits jobs → TTS worker processes → polls for completion
 - ❌ NEVER use blocking TTS calls (legacy methods DEPRECATED)
 - Communication: Tailscale VPN (prod), localhost (dev)
 - DB user: `tts_user` with limited permissions (read podcasts/episodes/casters, read/write tts_jobs)
+- **Providers**: VibeVoice (default, RTX 5090), Chatterbox (alternative)
 
 ### Prompt Management (DD-18)
 - ALL LLM prompts in `prompt_templates` table (NOT hardcoded)
@@ -71,7 +73,7 @@ This file provides essential context and guidance for Claude Code when working w
   - Google OAuth support
 - API client: `frontend/lib/api/client.ts`
 - **Remaining 10%**: Settings refinements, production polish
-- **Stats**: 88 UI components, 27 page files, 47 E2E tests
+- **Stats**: 187 UI components, 44 page files, 69 E2E tests, 32 custom hooks
 
 ### Prompt Injection Detection
 - REQUIRED for all user-facing text inputs
@@ -235,7 +237,7 @@ Non-blocking backend (job submission <1s vs 30-90s blocking), retry logic, progr
 | `docs/api-design.md` | REST API standards, endpoint docs |
 | `docs/workflows/WORKFLOW_A_FULL_PIPELINE.md` | 9-phase complex feature workflow |
 | `docs/workflows/WORKFLOW_B_FAST_TRACK.md` | 6-phase bug fix workflow |
-| `docs/design/DD-*.md` | Design documents for features (F001-F085+) |
+| `docs/design/DD-*.md` | Design documents for features (F001-F090) |
 | `docs/project_roadmap.md` | Feature phases, task tracking |
 
 **Need workflow help?** → `AI_DEVELOPMENT_STRATEGY.md` Section 2 (Decision Tree)
@@ -268,7 +270,7 @@ Non-blocking backend (job submission <1s vs 30-90s blocking), retry logic, progr
 
 ---
 
-## Recent Features Implemented (F080-F085)
+## Recent Features Implemented (F080-F090)
 
 | Feature | Status | Description |
 |---------|--------|-------------|
@@ -278,18 +280,24 @@ Non-blocking backend (job submission <1s vs 30-90s blocking), retry logic, progr
 | F083 | ✅ | Public library subscriptions |
 | F084 | ✅ | Minute packages (à la carte credits) |
 | F085 | ✅ | Multiple TTS provider support |
+| F086 | ✅ | Tavily search integration (infrastructure) |
+| F087 | ✅ | Chatterbox TTS provider |
+| F088 | ✅ | Integrated classification system |
+| F089 | ✅ | Unified upgrade flow |
+| F090 | 🔄 | TTS architecture refactor (in progress) |
 
 ---
 
 ## Codebase Statistics
 
-- **Backend**: 26 API files (~11K lines), 70 services (~24K lines), 34 models
-- **Frontend**: 27 pages, 88 components, 47 E2E tests
-- **Database**: 59 tables, 54 migrations
-- **Tests**: 316 backend test files, 112 frontend test files
+- **Backend**: 51 API files (~11.6K lines in v1), 84 services (~26.8K lines), 34 models
+- **Frontend**: 44 pages, 187 components, 69 E2E tests, 52 unit tests
+- **Database**: 59 tables, 57 migrations
+- **Tests**: 378 backend test files, 121 frontend test files
+- **TTS Services**: 4 directories (tts_common, tts_vibevoice, tts_chatterbox, tts_service)
 
 ---
 
-**Version**: 3.0
-**Last Updated**: 2025-12-09
+**Version**: 3.1
+**Last Updated**: 2025-12-16
 **For AI Development Strategy Details**: See `docs/AI_DEVELOPMENT_STRATEGY.md`

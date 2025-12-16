@@ -1,7 +1,7 @@
 # PodForger Features Roadmap
 
 **Purpose**: Comprehensive feature tracking for all planned PodForger functionality
-**Last Updated**: 2025-12-09
+**Last Updated**: 2025-12-16
 **Status**: Pre-Launch Phase (~65% complete)
 **Current Phase**: Core features implemented, external API integrations pending
 
@@ -9,21 +9,21 @@
 
 ## 📊 Overview
 
-**Total Features**: 38+ (F020-F085 and beyond)
-**Recently Completed**: F080-F085 (Feedback, Credit Consumption, Subscriptions, Packages, Multi-TTS)
-**Blocking Launch**: Tavily API, Stripe API registrations, Security audit, Production setup
+**Total Features**: 44+ (F020-F090 and beyond)
+**Recently Completed**: F080-F090 (Feedback, Credit Consumption, Subscriptions, Packages, Multi-TTS, Tavily, Chatterbox, Classification, Upgrade Flow, TTS Refactor)
+**Blocking Launch**: Security audit, Production setup, Final testing
 
 ### Status Summary
 
 | Phase | Features | Status | Timeline |
 |-------|----------|--------|----------|
-| **Recently Completed (F080-F085)** | 6 | ✅ All Complete | Done |
+| **Recently Completed (F080-F090)** | 11 | ✅ All Complete | Done |
 | **Pre-Launch Mandatory** | ~10 | ~65% Complete | 2-3 weeks |
 | **Post-Launch Week 1-2** | 3 | Partially complete | Week 1-2 after launch |
 | **Post-Launch Month 1** | 8 | Some complete | Month 1 after launch |
 | **Post-Launch Month 2+** | 11 | Not started | Month 2+ after launch |
 
-### Recently Implemented Features (F080-F085)
+### Recently Implemented Features (F080-F090)
 
 | ID   | Feature                      | Status      | Description                              |
 |------|------------------------------|-------------|------------------------------------------|
@@ -33,6 +33,11 @@
 | F083 | Public Library Subscriptions | ✅ Complete | Follow/unfollow public podcasts          |
 | F084 | Minute Packages              | ✅ Complete | À la carte credit purchases              |
 | F085 | Multiple TTS Support         | ✅ Complete | Multi-provider TTS selection             |
+| F086 | Tavily Integration           | ✅ Complete | Web research API for topic discovery     |
+| F087 | Chatterbox TTS               | ✅ Complete | Chatterbox TTS provider integration      |
+| F088 | Integrated Classification    | ✅ Complete | Enhanced article classification pipeline |
+| F089 | Unified Upgrade Flow         | ✅ Complete | Streamlined tier upgrade experience      |
+| F090 | TTS Architecture Refactor    | ✅ Complete | Multi-provider TTS architecture          |
 
 ---
 
@@ -644,7 +649,7 @@ Distribution via Spotify for Podcasters. **Note**: Complex, RSS feed (F036) enab
 4. Backup/Recovery - Procedures documentation
 5. Production environment - Setup and configuration
 
-**Recently Completed** (F070, F080-F085):
+**Recently Completed** (F070, F080-F090):
 - F070: NextAuth.js Migration (httpOnly cookies)
 - F080: Feedback System
 - F081: Credit Consumption Priority
@@ -652,6 +657,11 @@ Distribution via Spotify for Podcasters. **Note**: Complex, RSS feed (F036) enab
 - F083: Public Library Subscriptions
 - F084: Minute Packages
 - F085: Multiple TTS Support
+- F086: Tavily Integration
+- F087: Chatterbox TTS
+- F088: Integrated Classification
+- F089: Unified Upgrade Flow
+- F090: TTS Architecture Refactor
 
 **In Progress**:
 1. F020 (API Integration) - 85% complete
@@ -663,8 +673,8 @@ Distribution via Spotify for Podcasters. **Note**: Complex, RSS feed (F036) enab
 
 ---
 
-**Document Version**: 2.0
+**Document Version**: 2.1
 **Created**: 2025-11-18
-**Last Updated**: 2025-12-09
+**Last Updated**: 2025-12-16
 **Owner**: PodForger Team
 **Review Frequency**: Weekly during pre-launch, monthly post-launch

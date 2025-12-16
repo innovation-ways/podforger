@@ -2,15 +2,17 @@
 
 **Purpose**: Complete system architecture documentation including components, data flows, and technology decisions
 
-**Last Updated**: 2025-11-07
-**Status**: Phase 1 Complete (Backend 100%), Phase 2 UI Complete (Frontend 100% UI, 75% Functional)
-**Version**: 1.2
+**Last Updated**: 2025-12-16
+**Status**: Pre-Launch (~65% complete) - Core features functional, preparing for production
+**Version**: 1.3
 **Recent Changes**:
-- ✅ Phase 1 Complete: 197 API endpoints, 38 services, 56 models
+- ✅ Phase 1 Complete: 51 API files (~11.6K lines), 84 services (~26.8K lines), 34 models
+- ✅ Phase 2: 90% complete with 187 UI components, 44 pages, 69 E2E tests
 - ✅ DD-16: Async TTS Job Architecture (production-ready)
-- ✅ DD-F004: Podcast Creation Wizard (13 endpoints)
-- ✅ DD-F005: Advanced Admin Dashboard (18 analytics endpoints)
-- ⚠️ Phase 2: Frontend UI complete but using mock data (backend integration pending)
+- ✅ DD-F004: Podcast Creation Wizard (fully integrated)
+- ✅ DD-F005: Advanced Admin Dashboard (React Admin, fully integrated)
+- ✅ F085/F090: Multi-provider TTS architecture (tts_common, tts_vibevoice, tts_chatterbox)
+- ✅ F070: NextAuth.js authentication with httpOnly cookies (secure)
 
 ---
 
@@ -41,10 +43,10 @@
 │  │   FRONTEND       │◄────────┤   BACKEND API    │                 │
 │  │   (Next.js 16)   │  HTTPS  │   (FastAPI)      │                 │
 │  │   (React 19)     │         │                  │                 │
-│  │  - User UI ✅    │         │  - 197 Endpoints │                 │
-│  │  - Admin UI ✅   │         │  - 38 Services   │                 │
+│  │  - User UI ✅    │         │  - 51 API files  │                 │
+│  │  - Admin UI ✅   │         │  - 84 Services   │                 │
 │  │  - Audio Player  │         │  - Auth/RBAC     │                 │
-│  │  ⚠️ Mock Data    │         │  - Multi-LLM     │                 │
+│  │  - 187 components│         │  - Multi-LLM     │                 │
 │  └──────────────────┘         └────────┬─────────┘                 │
 │                                         │                            │
 │                                         │                            │
@@ -52,9 +54,9 @@
 │  │   WORKER         │◄────────┤   POSTGRESQL     │                 │
 │  │   (Background)   │         │   (Database)     │                 │
 │  │                  │         │                  │                 │
-│  │  - RSS Fetch     │         │  - 56 Models     │◄────────────┐   │
+│  │  - RSS Fetch     │         │  - 34 Models     │◄────────────┐   │
 │  │  - Classification│         │  - Task Queue    │             │   │
-│  │  - Episode Gen   │         │  - 17 Migrations │             │   │
+│  │  - Episode Gen   │         │  - 57 Migrations │             │   │
 │  └──────────────────┘         └──────────────────┘             │   │
 │                                                                  │   │
 │                                                                  │   │
@@ -252,12 +254,14 @@ Key Libraries:
   - recharts: Charts/graphs
   - date-fns: Date manipulation
   - class-variance-authority: Component variants
-  - playwright: E2E testing (47 tests)
+  - playwright: E2E testing (69 E2E specs)
 
 Implementation Status:
-  - 88 UI components implemented
-  - 27 page files created
-  - ⚠️ CRITICAL GAP: Uses mock data, NOT connected to backend APIs
+  - 187 UI components implemented
+  - 44 page files created
+  - 32 custom hooks for API integration
+  - 121 test files (69 E2E + 52 unit)
+  - ✅ ~90% connected to backend APIs (F070 auth migration complete)
 ```
 
 **Rationale**:
@@ -1508,8 +1512,8 @@ External:
 ---
 
 **Document Control**:
-- Version: 1.2
-- Last Updated: 2025-11-07
-- Previous Review: Phase 1 completion ✅ (197 endpoints, 38 services, 56 models)
-- Next Review: After Phase 2 backend integration completion
+- Version: 1.3
+- Last Updated: 2025-12-16
+- Previous Review: Phase 2 near completion ✅ (51 API files, 84 services, 34 models, 187 components)
+- Next Review: After production launch
 - Owner: Development Team

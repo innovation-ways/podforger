@@ -158,7 +158,19 @@ export async function apiClient<T>(
                                   currentPath.startsWith('/usage') ||
                                   currentPath.startsWith('/admin');
 
-          if (!isAuthPage && !isProtectedPage) {
+          // Don't redirect on public pages that don't require authentication
+          // These pages should be accessible without login
+          const isPublicPage = currentPath === '/' ||
+                               currentPath === '/privacy' ||
+                               currentPath === '/terms' ||
+                               currentPath === '/cookies' ||
+                               currentPath === '/about' ||
+                               currentPath === '/blog' ||
+                               currentPath === '/contact' ||
+                               currentPath === '/careers' ||
+                               currentPath === '/library';
+
+          if (!isAuthPage && !isProtectedPage && !isPublicPage) {
             const callbackUrl = encodeURIComponent(currentPath);
             window.location.href = `/auth/signin?callbackUrl=${callbackUrl}`;
           }

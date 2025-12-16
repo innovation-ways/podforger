@@ -142,20 +142,21 @@ PodForger pioneers an **AI-agent-driven development workflow** where the vast ma
 - **LLM**: Ollama (self-hosted multiple models), OpenAI, Anthropic
 
 ### Frontend
-- **Framework**: TBD
-- **UI**: TBD
-- **State**: TBD
-- **Forms**: TBD
+- **Framework**: Next.js 16 (App Router)
+- **UI**: React 19 + Tailwind CSS 4 + shadcn/ui
+- **State**: TanStack Query v5
+- **Forms**: React Hook Form + Zod
 
 ### Testing
-- **Unit**: pytest (Python), vitest (JavaScript)
-- **Integration**: pytest + testcontainers
-- **Contract**: TBD
-- **E2E**: TBD
-- **Load**: TBD
+- **Unit**: pytest (Python), Jest/Vitest (TypeScript)
+- **Integration**: pytest with async support
+- **E2E**: Playwright (69 E2E specs, 52 unit tests)
+- **Coverage**: 80%+ backend target
 
 ### Observability
-TBD
+- **LLM Tracking**: Langfuse (traces, costs, prompts)
+- **Logging**: Structlog (structured JSON logs)
+- **Metrics**: Prometheus-compatible endpoints (planned)
 
 ---
 
@@ -164,7 +165,7 @@ TBD
 ### Prerequisites
 - Docker & Docker Compose
 - Python 3.11+
-- Ollama with Gemma 3 models (`gemma3:12b`, `gemma3:4b`)
+- Ollama with LLM models (`qwen2.5`, `llama3`, `mistral`)
 
 ### Installation & Setup
 
@@ -282,14 +283,26 @@ After running `deploy`, you'll have:
 
 ## Roadmap
 
-TBD
+**Current Status**: Pre-Launch (~65% complete)
 
-### Upcoming Phases
+### Phase Overview (as of 2025-12-16)
 
-| Phase   | Milestone | Timeline | Status  |
-|---------|-----------|----------|---------|
-| Phase 0 | AI-First Foundation | Months 1-3 | ⚪ Not Started |
-| TBD
+| Phase | Focus | Status | Progress |
+|-------|-------|--------|----------|
+| Phase 0 | Foundation & Documentation | ✅ Complete | 8/8 (100%) |
+| Phase 1 | Core Backend Implementation | ✅ Complete | 40/40 (100%) |
+| Phase 2 | Frontend & Admin UI | 🔄 Near Complete | 27/30 (90%) |
+| Phase 3 | Distribution & Advanced | 🔄 In Progress | 10/19 (53%) |
+| Phase 4 | Payments & Monetization | 🔄 Substantially Complete | 14/16 (88%) |
+| Phase 5 | Polish & Launch | 🔄 In Progress | 9/15 (60%) |
+
+### Go-Live Blockers
+
+1. Tavily Search API integration (pending)
+2. Stripe Payment API integration (pending)
+3. Security audit
+4. Backup/recovery procedures
+5. Production environment setup
 
 See [project_roadmap.md](docs/project_roadmap.md) for detailed task breakdown.
 

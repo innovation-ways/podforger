@@ -11,6 +11,7 @@
  * - /login, /register
  * - /auth/* (NextAuth routes)
  * - /api/auth/* (NextAuth API routes)
+ * - /privacy, /terms, /cookies (legal pages)
  *
  * Protected routes (auth required):
  * - /dashboard/* (including /dashboard/library)
@@ -36,6 +37,10 @@ function isPublicPath(pathname: string): boolean {
     '/forgot-password',
     '/reset-password',
     '/verify-email',
+    // Legal pages - must be publicly accessible
+    '/privacy',
+    '/terms',
+    '/cookies',
   ];
 
   if (publicPaths.includes(pathname)) {

@@ -272,14 +272,14 @@ python podforger_cli.py status    # Check status
 
 The project is in active development with core features functional, preparing for production.
 
-### Phase Overview (as of 2025-12-09)
+### Phase Overview (as of 2025-12-16)
 
 | Phase    | Focus                 | Status         | Progress           |
 |---------|------------------------|----------------|--------------------|
 | Phase 1 | Backend Core           | ✅ Complete    | 40/40 tasks (100%) |
-| Phase 2 | Frontend & Integration | 🔄 In Progress | 27/30 tasks (90%)  |
+| Phase 2 | Frontend & Integration | 🔄 Near Complete | 27/30 tasks (90%)  |
 | Phase 3 | Distribution           | 🔄 In Progress | 10/19 tasks (53%)  |
-| Phase 4 | Payments (Stripe)      | 🔄 In Progress | 14/16 tasks (88%)  |
+| Phase 4 | Payments (Stripe)      | 🔄 Substantially Complete | 14/16 tasks (88%)  |
 | Phase 5 | Polish & Launch        | 🔄 In Progress | 9/15 tasks (60%)   |
 
 ### Go-Live Blockers (Immediate Priorities)
@@ -290,7 +290,7 @@ The project is in active development with core features functional, preparing fo
 4. **Backup/Recovery** - Procedures need documentation
 5. **Production Environment** - Setup and configuration
 
-### Recent Features Implemented (F080-F085)
+### Recent Features Implemented (F080-F090)
 
 | Feature | Description | Status |
 |---------|-------------|--------|
@@ -300,6 +300,11 @@ The project is in active development with core features functional, preparing fo
 | F083 | Public library subscriptions | ✅ Complete |
 | F084 | Minute packages (à la carte credits) | ✅ Complete |
 | F085 | Multiple TTS provider support | ✅ Complete |
+| F086 | Tavily search integration (infrastructure) | ✅ Complete |
+| F087 | Chatterbox TTS provider | ✅ Complete |
+| F088 | Integrated classification system | ✅ Complete |
+| F089 | Unified upgrade flow | ✅ Complete |
+| F090 | TTS architecture refactor | 🔄 In Progress |
 
 See `docs/LAUNCH_CRITICAL_PATH.md` for detailed requirements.
 
@@ -307,14 +312,16 @@ See `docs/LAUNCH_CRITICAL_PATH.md` for detailed requirements.
 
 | Component | Count | Details |
 |-----------|-------|---------|
-| API Endpoints | 26 files | ~11,167 lines across backend/app/api/v1/ |
-| Services | 70 files | ~24,121 lines of business logic |
+| API Endpoints | 51 files | ~11,600 lines across backend/app/api/v1/ |
+| Services | 84 files | ~26,800 lines of business logic |
 | Database Tables | 59 | Across 8 categories |
-| Alembic Migrations | 54 | Full schema history |
-| Backend Tests | 316 files | pytest with 80%+ coverage target |
-| Frontend Tests | 112 files | Playwright E2E + unit tests |
-| UI Components | 88 | shadcn/ui + custom components |
-| Page Files | 27 | Next.js App Router pages |
+| Alembic Migrations | 57 | Full schema history |
+| Backend Tests | 378 files | pytest with 80%+ coverage target |
+| Frontend Tests | 121 files | Playwright E2E (69) + unit tests (52) |
+| UI Components | 187 | shadcn/ui + custom components |
+| Page Files | 44 | Next.js App Router pages |
+| Custom Hooks | 32 | TanStack Query hooks + utilities |
+| TTS Services | 4 dirs | tts_common, tts_vibevoice, tts_chatterbox, tts_service |
 
 ---
 
@@ -349,10 +356,17 @@ podforger/
 │   │   └── types/           # TypeScript types
 │   └── tests/               # E2E tests
 │
-├── tts_service/             # TTS Docker service
-│   ├── provider/            # VibeVoice engine
-│   ├── worker/              # Job processor
-│   └── models/              # TTS models
+├── tts_common/              # Shared TTS infrastructure
+│   └── src/tts_common/      # Common models, worker base, DB
+│
+├── tts_vibevoice/           # VibeVoice TTS service
+│   ├── src/vibevoice_service/  # API, worker, config
+│   └── vibevoice_src/       # VibeVoice model code
+│
+├── tts_chatterbox/          # Chatterbox TTS service
+│   └── src/chatterbox_service/  # API, worker, config
+│
+├── tts_service/             # Legacy TTS service (deprecated)
 │
 ├── docs/                    # Documentation
 ├── scripts/                 # Automation scripts
@@ -476,6 +490,11 @@ Design documents (DD-*) are stored in `docs/design/` and provide detailed specif
 | DD-F083 | Public Library Subscriptions |
 | DD-F084 | Minute Packages |
 | DD-F085 | Multiple TTS Support |
+| DD-F086 | Tavily Search Integration |
+| DD-F087 | Chatterbox TTS Provider |
+| DD-F088 | Integrated Classification System |
+| DD-F089 | Unified Upgrade Flow |
+| DD-F090 | TTS Architecture Refactor |
 
 ---
 
@@ -734,6 +753,6 @@ Copyright (c) 2024 Innovation Ways. All rights reserved.
 
 ---
 
-**Document Version**: 2.0
-**Last Updated**: 2025-12-09
+**Document Version**: 2.1
+**Last Updated**: 2025-12-16
 **Maintainer**: PodForger Team

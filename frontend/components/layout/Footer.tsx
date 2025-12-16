@@ -182,11 +182,11 @@ export function Footer({ className }: FooterProps) {
 
             {/* Contact */}
             <a
-              href="mailto:hello@podforger.ai"
+              href="mailto:info@podforger.com"
               className="mt-4 inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-primary transition-colors"
             >
               <Mail className="w-4 h-4" />
-              hello@podforger.ai
+              info@podforger.com
             </a>
           </div>
         </div>

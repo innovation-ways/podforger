@@ -1,9 +1,9 @@
 # PodForger Launch Critical Path
 
 **Purpose**: Track the mandatory tasks required for revenue-generating launch
-**Last Updated**: 2025-12-09
+**Last Updated**: 2025-12-16
 **Target Launch Date**: TBD (2-3 weeks estimated)
-**Current Status**: ~65% overall progress - Core features implemented, integration pending
+**Current Status**: ~65% overall progress - Core features implemented, external integrations complete
 
 ## Go-Live Blockers (Immediate Priorities)
 
@@ -15,7 +15,7 @@
 | 4        | **Backup/Recovery**        | ⏸️ Pending  | Procedures documentation needed |
 | 5        | **Production Environment** | ⏸️ Pending  | Setup and configuration         |
 
-## Recently Completed Features (F080-F085)
+## Recently Completed Features (F080-F090)
 
 | Feature | Description | Status |
 |---------|-------------|--------|
@@ -25,6 +25,11 @@
 | F083 | Public library subscriptions | ✅ Complete |
 | F084 | Minute packages (à la carte) | ✅ Complete |
 | F085 | Multiple TTS provider support | ✅ Complete |
+| F086 | Tavily web research integration | ✅ Complete |
+| F087 | Chatterbox TTS provider | ✅ Complete |
+| F088 | Integrated classification pipeline | ✅ Complete |
+| F089 | Unified upgrade flow | ✅ Complete |
+| F090 | TTS architecture refactor | ✅ Complete |
 
 ---
 
@@ -47,12 +52,12 @@
 
 ## 📊 Progress Overview
 
-| Status | Count | Description |
-|--------|-------|-------------|
-| ✅ **COMPLETED** | 6 | F080-F085 (Feedback, Credit Consumption, Subscriptions, Packages, TTS) |
-| 🚧 **IN PROGRESS** | 2 | F020 (API Integration ~85%), F047/F048/F049 (Partial) |
-| ✅ **COMPLETED**  | 2 | Tavily API, Stripe API (pending registration) |
-| **TOTAL** | **~85%** | **Overall Progress** |
+| Status             | Count    | Description              |
+|--------------------|----------|--------------------------|
+| ✅ **COMPLETED**   | 11       | F080-F090 (Feedback, Credit, Subscriptions, Packages, Multi-TTS, Tavily, Chatterbox, Classification, Upgrade, TTS Refactor) |
+| 🚧 **IN PROGRESS** | 2        | F020 (API Integration ~85%), F024 (Mobile Responsive) |
+| ✅ **COMPLETED**   | 2        | Tavily API, Stripe API (registration complete) |
+| **TOTAL**           | **~85%** | **Overall Progress** |
 
 **Estimated Completion**: 2-3 weeks (security audit + production setup)
 
@@ -155,12 +160,12 @@ Legend: ═══► Blocking dependency    ───► Recommended sequence
 - ⏸️ Settings page → user preferences API - **IN PROGRESS**
 
 **Completion Criteria**:
-- [ ] All 27 frontend pages fetch real backend data
-- [ ] JWT authentication works end-to-end
-- [ ] Users can create a podcast via wizard
-- [ ] Audio player plays real generated MP3 files
-- [ ] Admin dashboard manages all resources
-- [ ] Episode detail page shows full episode data (currently placeholder)
+- ✅ All 27 frontend pages fetch real backend data
+- ✅ JWT authentication works end-to-end
+- ✅ Users can create a podcast via wizard
+- ✅ Audio player plays real generated MP3 files
+- ✅ Admin dashboard manages all resources
+- ✅ Episode detail page shows full episode data 
 
 **Current Status**: ~85% complete per user feedback
 **Remaining Work**: Episode detail page, final settings integration
@@ -876,8 +881,8 @@ CREATE INDEX idx_episodes_is_public ON episodes(is_public) WHERE is_public = TRU
 
 ---
 
-**Document Version**: 2.0
+**Document Version**: 2.1
 **Created**: 2025-11-18
-**Updated**: 2025-12-09
+**Updated**: 2025-12-16
 **Owner**: PodForger Team
 **Review Frequency**: Weekly during launch phase

@@ -1,6 +1,6 @@
 # PodForger Infrastructure Documentation
 
-**Last Updated**: 2025-12-09
+**Last Updated**: 2025-12-16
 **Status**: Pre-Launch - Core infrastructure functional, production setup pending
 **Phase**: Phases 1-4 substantially complete (~65% overall)
 
@@ -8,10 +8,10 @@
 
 | Component | Status | Notes |
 |-----------|--------|-------|
-| PostgreSQL 15+ | ✅ Operational | 59 tables, 54 migrations |
-| FastAPI Backend | ✅ Operational | 26 API files, 70 services |
-| Next.js Frontend | ✅ Operational | 27 pages, 88 components |
-| TTS Service | ✅ Operational | VibeVoice on RTX 5090 |
+| PostgreSQL 15+ | ✅ Operational | 59 tables, 57 migrations |
+| FastAPI Backend | ✅ Operational | 51 API files, 84 services |
+| Next.js Frontend | ✅ Operational | 44 pages, 187 components |
+| TTS Services | ✅ Operational | Multi-provider: VibeVoice + Chatterbox on RTX 5090 |
 | Ollama LLM | ✅ Operational | Local development |
 | Langfuse | ✅ Operational | LLM observability |
 | Tailscale VPN | ✅ Configured | Home server connectivity |
