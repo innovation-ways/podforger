@@ -22,6 +22,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api/client';
 import { AUTH_ENDPOINTS, USER_ENDPOINTS } from '@/lib/api/endpoints';
 import type {
+  ConfirmResetPasswordRequest,
   RegisterRequest,
   ResetPasswordRequest,
   User,
@@ -242,13 +243,30 @@ export function useLogout() {
 }
 
 /**
- * Reset password mutation hook
+ * Request password reset mutation hook
  *
- * Initiates password reset flow.
+ * Initiates password reset flow by sending email with reset link.
+ * Calls POST /auth/forgot-password with email.
  */
 export function useResetPassword() {
   return useMutation({
     mutationFn: (data: ResetPasswordRequest) =>
+      apiClient(AUTH_ENDPOINTS.FORGOT_PASSWORD, {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+  });
+}
+
+/**
+ * Confirm password reset mutation hook
+ *
+ * Resets password using a valid token from reset email.
+ * Calls POST /auth/reset-password with token and new_password.
+ */
+export function useConfirmResetPassword() {
+  return useMutation({
+    mutationFn: (data: ConfirmResetPasswordRequest) =>
       apiClient(AUTH_ENDPOINTS.RESET_PASSWORD, {
         method: 'POST',
         body: JSON.stringify(data),

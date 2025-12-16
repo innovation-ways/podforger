@@ -39,8 +39,9 @@ vi.mock('@/lib/api/client', () => ({
 }));
 
 // Import after mocks
-import { useAuth, useLogin, useLogout, useRegister } from '@/lib/hooks/useAuth';
+import { useAuth, useLogin, useLogout, useRegister, useResetPassword, useConfirmResetPassword } from '@/lib/hooks/useAuth';
 import type { AuthUser } from '@/lib/hooks/useAuth';
+import { AUTH_ENDPOINTS } from '@/lib/api/endpoints';
 
 describe('useAuth hook', () => {
   let queryClient: QueryClient;
@@ -331,6 +332,129 @@ describe('useAuth hook', () => {
       await waitFor(() => {
         expect(clearSpy).toHaveBeenCalled();
       });
+    });
+  });
+
+  describe('useResetPassword mutation (forgot password)', () => {
+    it('calls forgot-password endpoint with email', async () => {
+      const { apiClient } = await import('@/lib/api/client');
+      vi.mocked(apiClient).mockResolvedValue({ message: 'If that email exists, a password reset link was sent.' });
+
+      const { result } = renderHook(() => useResetPassword(), {
+        wrapper: createWrapper(),
+      });
+
+      await act(async () => {
+        await result.current.mutateAsync({ email: 'test@example.com' });
+      });
+
+      expect(vi.mocked(apiClient)).toHaveBeenCalledWith(
+        AUTH_ENDPOINTS.FORGOT_PASSWORD,
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({ email: 'test@example.com' }),
+        })
+      );
+    });
+
+    it('succeeds even if email does not exist (prevents enumeration)', async () => {
+      const { apiClient } = await import('@/lib/api/client');
+      // Backend always returns success to prevent email enumeration
+      vi.mocked(apiClient).mockResolvedValue({ message: 'If that email exists, a password reset link was sent.' });
+
+      const { result } = renderHook(() => useResetPassword(), {
+        wrapper: createWrapper(),
+      });
+
+      await act(async () => {
+        const response = await result.current.mutateAsync({ email: 'nonexistent@example.com' });
+        expect(response).toBeDefined();
+      });
+
+      expect(result.current.isSuccess).toBe(true);
+    });
+  });
+
+  describe('useConfirmResetPassword mutation (reset with token)', () => {
+    it('calls reset-password endpoint with token and new password', async () => {
+      const { apiClient } = await import('@/lib/api/client');
+      vi.mocked(apiClient).mockResolvedValue({ message: 'Password reset successful.' });
+
+      const { result } = renderHook(() => useConfirmResetPassword(), {
+        wrapper: createWrapper(),
+      });
+
+      await act(async () => {
+        await result.current.mutateAsync({
+          token: 'valid-reset-token-12345678901234567890',
+          new_password: 'NewSecure123!',
+        });
+      });
+
+      expect(vi.mocked(apiClient)).toHaveBeenCalledWith(
+        AUTH_ENDPOINTS.RESET_PASSWORD,
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({
+            token: 'valid-reset-token-12345678901234567890',
+            new_password: 'NewSecure123!',
+          }),
+        })
+      );
+    });
+
+    it('throws error when token is invalid', async () => {
+      const { apiClient } = await import('@/lib/api/client');
+      vi.mocked(apiClient).mockRejectedValue(new Error('Invalid or expired token'));
+
+      const { result } = renderHook(() => useConfirmResetPassword(), {
+        wrapper: createWrapper(),
+      });
+
+      await expect(
+        act(async () => {
+          await result.current.mutateAsync({
+            token: 'invalid-token-123456789012345678901',
+            new_password: 'NewSecure123!',
+          });
+        })
+      ).rejects.toThrow('Invalid or expired token');
+    });
+
+    it('throws error when token is expired', async () => {
+      const { apiClient } = await import('@/lib/api/client');
+      vi.mocked(apiClient).mockRejectedValue(new Error('Token has expired'));
+
+      const { result } = renderHook(() => useConfirmResetPassword(), {
+        wrapper: createWrapper(),
+      });
+
+      await expect(
+        act(async () => {
+          await result.current.mutateAsync({
+            token: 'expired-token-12345678901234567890',
+            new_password: 'NewSecure123!',
+          });
+        })
+      ).rejects.toThrow('Token has expired');
+    });
+
+    it('returns success state after successful password reset', async () => {
+      const { apiClient } = await import('@/lib/api/client');
+      vi.mocked(apiClient).mockResolvedValue({ message: 'Password reset successful.' });
+
+      const { result } = renderHook(() => useConfirmResetPassword(), {
+        wrapper: createWrapper(),
+      });
+
+      await act(async () => {
+        await result.current.mutateAsync({
+          token: 'valid-reset-token-12345678901234567890',
+          new_password: 'NewSecure123!',
+        });
+      });
+
+      expect(result.current.isSuccess).toBe(true);
     });
   });
 
