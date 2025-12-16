@@ -267,6 +267,9 @@ export const authOptions: NextAuthOptions = {
           user.tier = backendUser.tier || 'free';
           user.isVerified = backendUser.is_verified ?? true;
           user.role = backendUser.role || 'user';
+          // F071 FIX: Store accessToken for backend API authentication
+          user.accessToken = backendUser.access_token;
+          user.isSuperuser = backendUser.is_superuser ?? false;
         } catch (error) {
           console.error('Google OAuth backend sync error:', error);
           return false;

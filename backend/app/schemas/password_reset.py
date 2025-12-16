@@ -95,6 +95,18 @@ class GoogleOAuthResponse(BaseModel):
         default=True,
         description="Email verification status (always True for OAuth)"
     )
+    role: str = Field(
+        default="user",
+        description="User's role (user or admin)"
+    )
+    is_superuser: bool = Field(
+        default=False,
+        description="Whether user is a superuser/admin"
+    )
+    access_token: str = Field(
+        ...,
+        description="JWT access token for backend API authentication"
+    )
 
 
 class SessionResponse(BaseModel):

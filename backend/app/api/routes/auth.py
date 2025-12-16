@@ -405,8 +405,10 @@ async def google_oauth_callback(
         db: Database session
 
     Returns:
-        GoogleOAuthResponse: User data for NextAuth.js session
+        GoogleOAuthResponse: User data + access_token for NextAuth.js session
     """
+    from app.auth.jwt_manager import JWTManager
+
     # First, try to find user by google_id
     result = await db.execute(
         select(User).where(User.google_id == request_data.sub)
@@ -422,12 +424,19 @@ async def google_oauth_callback(
         subscription = result_sub.scalar_one_or_none()
         tier = subscription.tier if subscription else "free"
 
+        # Generate access token for backend API authentication
+        jwt_manager = JWTManager()
+        access_token = jwt_manager.create_access_token(user_id=user.id)
+
         return GoogleOAuthResponse(
             id=user.id,
             email=user.email,
             name=user.full_name,
             tier=tier,
             is_verified=True,
+            role="admin" if user.is_superuser else user.role,
+            is_superuser=user.is_superuser,
+            access_token=access_token,
         )
 
     # Try to find user by email
@@ -451,12 +460,19 @@ async def google_oauth_callback(
         subscription = result_sub.scalar_one_or_none()
         tier = subscription.tier if subscription else "free"
 
+        # Generate access token for backend API authentication
+        jwt_manager = JWTManager()
+        access_token = jwt_manager.create_access_token(user_id=user.id)
+
         return GoogleOAuthResponse(
             id=user.id,
             email=user.email,
             name=user.full_name,
             tier=tier,
             is_verified=True,
+            role="admin" if user.is_superuser else user.role,
+            is_superuser=user.is_superuser,
+            access_token=access_token,
         )
 
     # Create new user
@@ -481,12 +497,19 @@ async def google_oauth_callback(
     await db.commit()
     await db.refresh(new_user)
 
+    # Generate access token for backend API authentication
+    jwt_manager = JWTManager()
+    access_token = jwt_manager.create_access_token(user_id=new_user.id)
+
     return GoogleOAuthResponse(
         id=new_user.id,
         email=new_user.email,
         name=new_user.full_name,
         tier="free",  # New users start on free tier
         is_verified=True,
+        role=new_user.role,
+        is_superuser=new_user.is_superuser,
+        access_token=access_token,
     )
 
 

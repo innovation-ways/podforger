@@ -100,6 +100,108 @@ class TestGoogleOAuthCallback:
         })
         assert response.status_code == 422
 
+    @pytest.mark.asyncio
+    async def test_returns_valid_access_token(self, client: AsyncClient):
+        """Test Google OAuth returns a valid JWT access token."""
+        from app.auth.jwt_manager import JWTManager
+
+        response = await client.post("/auth/oauth/google", json={
+            "email": "newoauthuser@gmail.com",
+            "name": "OAuth Test User",
+            "picture": "https://lh3.googleusercontent.com/photo.jpg",
+            "sub": "google-access-token-test-123"
+        })
+
+        assert response.status_code == 200
+        data = response.json()
+
+        # Verify access_token is returned
+        assert "access_token" in data
+        assert data["access_token"] is not None
+        assert len(data["access_token"]) > 0
+
+        # Verify access_token is a valid JWT
+        jwt_manager = JWTManager()
+        token_data = jwt_manager.verify_token(data["access_token"])
+        assert token_data["sub"] == str(data["id"])
+
+    @pytest.mark.asyncio
+    async def test_returns_role_and_is_superuser_for_new_user(
+        self, client: AsyncClient
+    ):
+        """Test Google OAuth returns role and is_superuser for new user."""
+        response = await client.post("/auth/oauth/google", json={
+            "email": "newroletest@gmail.com",
+            "name": "Role Test User",
+            "sub": "google-role-test-456"
+        })
+
+        assert response.status_code == 200
+        data = response.json()
+
+        # New users should have default role and not be superuser
+        assert data["role"] == "user"
+        assert data["is_superuser"] is False
+
+    @pytest.mark.asyncio
+    async def test_returns_role_for_existing_user(
+        self, client: AsyncClient, test_user
+    ):
+        """Test Google OAuth returns correct role for existing user."""
+        response = await client.post("/auth/oauth/google", json={
+            "email": test_user.email,
+            "name": "Existing User",
+            "sub": "google-existing-role-789"
+        })
+
+        assert response.status_code == 200
+        data = response.json()
+
+        # Should return correct role from existing user
+        assert "role" in data
+        assert data["role"] == test_user.role
+
+    @pytest.mark.asyncio
+    async def test_returns_admin_role_for_superuser(
+        self, client: AsyncClient, admin_user
+    ):
+        """Test Google OAuth returns admin role for superuser."""
+        response = await client.post("/auth/oauth/google", json={
+            "email": admin_user.email,
+            "name": "Admin User",
+            "sub": "google-admin-test-101"
+        })
+
+        assert response.status_code == 200
+        data = response.json()
+
+        # Admin users should have admin role and is_superuser
+        assert data["role"] == "admin"
+        assert data["is_superuser"] is True
+
+    @pytest.mark.asyncio
+    async def test_access_token_works_for_api_authentication(
+        self, client: AsyncClient
+    ):
+        """Test that the returned access_token works for API authentication."""
+        # Create user via Google OAuth
+        oauth_response = await client.post("/auth/oauth/google", json={
+            "email": "apitest@gmail.com",
+            "name": "API Test User",
+            "sub": "google-api-test-202"
+        })
+
+        assert oauth_response.status_code == 200
+        access_token = oauth_response.json()["access_token"]
+
+        # Use the token to access a protected endpoint
+        client.headers["Authorization"] = f"Bearer {access_token}"
+        session_response = await client.get("/auth/session")
+
+        assert session_response.status_code == 200
+        session_data = session_response.json()
+        assert session_data["email"] == "apitest@gmail.com"
+
 
 class TestForgotPassword:
     """Integration tests for forgot password endpoint."""
