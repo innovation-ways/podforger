@@ -276,3 +276,19 @@ async def get_all_config(
     """
     service = ConfigService(db)
     return await service.get_all_config(module)
+
+
+async def get_default_tts_provider(db: AsyncSession) -> str:
+    """
+    Get the default TTS provider from configuration.
+
+    Reads from podforger_config table where module='tts' and config_key='default_provider'.
+    Falls back to 'chatterbox' if not configured.
+
+    Args:
+        db: Database session
+
+    Returns:
+        Default TTS provider name (e.g., 'chatterbox', 'vibevoice')
+    """
+    return await get_config_value(db, "tts", "default_provider", "chatterbox")

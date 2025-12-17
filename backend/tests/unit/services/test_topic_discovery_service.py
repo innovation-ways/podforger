@@ -1107,3 +1107,504 @@ class TestCreateLLMClient:
 
         with pytest.raises(ValueError, match="Unsupported provider: unknown_provider"):
             service._create_llm_client(config)
+
+
+class TestDiscoverTopicsWithoutArticles:
+    """Test discover_topics_without_articles method for topics-only podcasts"""
+
+    @pytest.mark.asyncio
+    async def test_discover_standalone_topics_basic(self):
+        """Test basic standalone topic discovery without articles"""
+        mock_db = AsyncMock()
+        mock_db.commit = AsyncMock()
+        mock_db.refresh = AsyncMock()
+        mock_db.add = Mock()
+
+        service = TopicDiscoveryService(mock_db)
+
+        topic_data = {
+            "title": "AI Business Models: The Future of Revenue",
+            "description": "Exploring innovative AI-driven business strategies"
+        }
+
+        with patch('app.services.topic_discovery_service.langfuse_client') as mock_langfuse, \
+             patch.object(service, '_get_recent_topics', return_value=[]), \
+             patch.object(service, '_call_llm_for_standalone_topic', return_value=topic_data), \
+             patch.object(service, 'is_duplicate_topic', return_value=False):
+
+            mock_langfuse.create_trace.return_value = Mock(id="trace-123")
+
+            result = await service.discover_topics_without_articles(
+                podcast_id=13,
+                content_areas=["Tech & AI", "Business & Entrepreneurship"],
+                topic_focus=None,
+                target_count=3
+            )
+
+            assert len(result) == 3
+            assert mock_db.add.call_count == 3
+
+            # Verify topic properties
+            added_topic = mock_db.add.call_args_list[0][0][0]
+            assert isinstance(added_topic, Topic)
+            assert added_topic.podcast_id == 13
+            assert added_topic.topic_source == "llm"
+            assert added_topic.source_article_count == 0  # No articles
+            assert added_topic.status == "active"
+            assert added_topic.is_used is False
+
+    @pytest.mark.asyncio
+    async def test_discover_standalone_topics_with_topic_focus(self):
+        """Test standalone topic discovery with specific topic focus"""
+        mock_db = AsyncMock()
+        mock_db.commit = AsyncMock()
+        mock_db.refresh = AsyncMock()
+        mock_db.add = Mock()
+
+        service = TopicDiscoveryService(mock_db)
+
+        topic_data = {"title": "Test Topic", "description": "Test description"}
+
+        with patch('app.services.topic_discovery_service.langfuse_client') as mock_langfuse, \
+             patch.object(service, '_get_recent_topics', return_value=[]), \
+             patch.object(service, '_call_llm_for_standalone_topic', return_value=topic_data) as mock_llm, \
+             patch.object(service, 'is_duplicate_topic', return_value=False):
+
+            mock_langfuse.create_trace.return_value = Mock(id="trace-123")
+
+            await service.discover_topics_without_articles(
+                podcast_id=13,
+                content_areas=["Tech & AI"],
+                topic_focus="Startup funding and venture capital",
+                target_count=1
+            )
+
+            # Verify topic_focus is passed to LLM call
+            call_args = mock_llm.call_args[1]
+            assert call_args['topic_focus'] == "Startup funding and venture capital"
+
+    @pytest.mark.asyncio
+    async def test_discover_standalone_topics_avoids_recent_topics(self):
+        """Test that recent topics are passed to LLM to avoid repetition"""
+        mock_db = AsyncMock()
+        mock_db.commit = AsyncMock()
+        mock_db.refresh = AsyncMock()
+        mock_db.add = Mock()
+
+        service = TopicDiscoveryService(mock_db)
+
+        # Existing recent topics
+        recent_topics = [
+            Topic(topic_id=1, topic_title="AI in Healthcare"),
+            Topic(topic_id=2, topic_title="Machine Learning Trends"),
+        ]
+
+        topic_data = {"title": "New Topic", "description": "Description"}
+
+        with patch('app.services.topic_discovery_service.langfuse_client') as mock_langfuse, \
+             patch.object(service, '_get_recent_topics', return_value=recent_topics), \
+             patch.object(service, '_call_llm_for_standalone_topic', return_value=topic_data) as mock_llm, \
+             patch.object(service, 'is_duplicate_topic', return_value=False):
+
+            mock_langfuse.create_trace.return_value = Mock(id="trace-123")
+
+            await service.discover_topics_without_articles(
+                podcast_id=13,
+                content_areas=["Tech & AI"],
+                target_count=1
+            )
+
+            # Verify recent topics are passed to LLM
+            call_args = mock_llm.call_args[1]
+            assert "AI in Healthcare" in call_args['recent_topics']
+            assert "Machine Learning Trends" in call_args['recent_topics']
+
+    @pytest.mark.asyncio
+    async def test_discover_standalone_topics_skips_duplicates(self):
+        """Test that duplicate topics are not created"""
+        mock_db = AsyncMock()
+        mock_db.commit = AsyncMock()
+        mock_db.add = Mock()
+
+        service = TopicDiscoveryService(mock_db)
+
+        topic_data = {"title": "Duplicate Topic", "description": "Description"}
+
+        with patch('app.services.topic_discovery_service.langfuse_client') as mock_langfuse, \
+             patch.object(service, '_get_recent_topics', return_value=[]), \
+             patch.object(service, '_call_llm_for_standalone_topic', return_value=topic_data), \
+             patch.object(service, 'is_duplicate_topic', return_value=True):
+
+            mock_langfuse.create_trace.return_value = Mock(id="trace-123")
+
+            result = await service.discover_topics_without_articles(
+                podcast_id=13,
+                content_areas=["Tech & AI"],
+                target_count=3
+            )
+
+            # All topics were duplicates, so none created
+            assert len(result) == 0
+            mock_db.add.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_discover_standalone_topics_creates_langfuse_trace(self):
+        """Test that Langfuse trace is created with correct metadata"""
+        mock_db = AsyncMock()
+        mock_db.commit = AsyncMock()
+        mock_db.refresh = AsyncMock()
+        mock_db.add = Mock()
+
+        service = TopicDiscoveryService(mock_db)
+
+        topic_data = {"title": "Test", "description": "Test"}
+
+        with patch('app.services.topic_discovery_service.langfuse_client') as mock_langfuse, \
+             patch.object(service, '_get_recent_topics', return_value=[]), \
+             patch.object(service, '_call_llm_for_standalone_topic', return_value=topic_data), \
+             patch.object(service, 'is_duplicate_topic', return_value=False):
+
+            mock_langfuse.create_trace.return_value = Mock(id="trace-123")
+
+            await service.discover_topics_without_articles(
+                podcast_id=42,
+                content_areas=["Tech & AI", "Business"],
+                topic_focus="Startups",
+                target_count=3
+            )
+
+            mock_langfuse.create_trace.assert_called_once()
+            call_args = mock_langfuse.create_trace.call_args[1]
+            assert call_args['name'] == 'topic_discovery_standalone'
+            assert call_args['metadata']['podcast_id'] == 42
+            assert call_args['metadata']['content_areas'] == ["Tech & AI", "Business"]
+            assert call_args['metadata']['topic_focus'] == "Startups"
+            assert call_args['metadata']['target_count'] == 3
+            assert 'standalone' in call_args['tags']
+
+    @pytest.mark.asyncio
+    async def test_discover_standalone_topics_empty_content_areas(self):
+        """Test discovery with empty content areas"""
+        mock_db = AsyncMock()
+        mock_db.commit = AsyncMock()
+        mock_db.refresh = AsyncMock()
+        mock_db.add = Mock()
+
+        service = TopicDiscoveryService(mock_db)
+
+        topic_data = {"title": "General Topic", "description": "Description"}
+
+        with patch('app.services.topic_discovery_service.langfuse_client') as mock_langfuse, \
+             patch.object(service, '_get_recent_topics', return_value=[]), \
+             patch.object(service, '_call_llm_for_standalone_topic', return_value=topic_data) as mock_llm, \
+             patch.object(service, 'is_duplicate_topic', return_value=False):
+
+            mock_langfuse.create_trace.return_value = Mock(id="trace-123")
+
+            await service.discover_topics_without_articles(
+                podcast_id=13,
+                content_areas=[],  # Empty
+                target_count=1
+            )
+
+            # Should still work with empty content areas
+            call_args = mock_llm.call_args[1]
+            assert call_args['content_areas'] == []
+
+
+class TestGetRecentTopics:
+    """Test _get_recent_topics method"""
+
+    @pytest.mark.asyncio
+    async def test_get_recent_topics_basic(self):
+        """Test fetching recent topics for a podcast"""
+        mock_db = AsyncMock()
+
+        recent_topics = [
+            Topic(topic_id=1, podcast_id=13, topic_title="Topic 1"),
+            Topic(topic_id=2, podcast_id=13, topic_title="Topic 2"),
+        ]
+
+        mock_result = Mock()
+        mock_result.scalars.return_value.all.return_value = recent_topics
+        mock_db.execute = AsyncMock(return_value=mock_result)
+
+        service = TopicDiscoveryService(mock_db)
+
+        result = await service._get_recent_topics(podcast_id=13, limit=10)
+
+        assert len(result) == 2
+        assert result[0].topic_title == "Topic 1"
+
+    @pytest.mark.asyncio
+    async def test_get_recent_topics_empty(self):
+        """Test when no recent topics exist"""
+        mock_db = AsyncMock()
+
+        mock_result = Mock()
+        mock_result.scalars.return_value.all.return_value = []
+        mock_db.execute = AsyncMock(return_value=mock_result)
+
+        service = TopicDiscoveryService(mock_db)
+
+        result = await service._get_recent_topics(podcast_id=13, limit=10)
+
+        assert result == []
+
+    @pytest.mark.asyncio
+    async def test_get_recent_topics_respects_limit(self):
+        """Test that limit parameter is applied"""
+        mock_db = AsyncMock()
+        mock_execute = AsyncMock()
+        mock_db.execute = mock_execute
+
+        mock_result = Mock()
+        mock_result.scalars.return_value.all.return_value = []
+        mock_execute.return_value = mock_result
+
+        service = TopicDiscoveryService(mock_db)
+
+        await service._get_recent_topics(podcast_id=13, limit=5)
+
+        # Verify query was executed
+        mock_execute.assert_called_once()
+
+
+class TestCallLLMForStandaloneTopic:
+    """Test _call_llm_for_standalone_topic method"""
+
+    @pytest.mark.asyncio
+    async def test_call_llm_standalone_success(self):
+        """Test successful LLM call for standalone topic"""
+        mock_db = AsyncMock()
+        service = TopicDiscoveryService(mock_db)
+
+        mock_llm_config = Mock(
+            spec=LLMConfiguration,
+            provider_name="ollama",
+            model_name="llama3.2",
+            temperature=0.7,
+            max_tokens=500
+        )
+
+        mock_llm_selector = AsyncMock()
+        mock_llm_selector.select_config.return_value = mock_llm_config
+        service.llm_selector = mock_llm_selector
+
+        mock_prompt_service = AsyncMock()
+        mock_prompt_service.get_prompt.return_value = "Generate topic..."
+        service.prompt_service = mock_prompt_service
+
+        mock_client = AsyncMock()
+        mock_client.chat_completion.return_value = {
+            "content": '{"title": "AI Future Trends", "description": "Exploring upcoming AI developments"}',
+            "tokens_input": 100,
+            "tokens_output": 50
+        }
+
+        with patch.object(service, '_create_llm_client', return_value=mock_client):
+            result = await service._call_llm_for_standalone_topic(
+                content_areas=["Tech & AI", "Business"],
+                topic_focus="Startup funding",
+                recent_topics=["Previous Topic 1", "Previous Topic 2"]
+            )
+
+        assert result["title"] == "AI Future Trends"
+        assert result["description"] == "Exploring upcoming AI developments"
+
+    @pytest.mark.asyncio
+    async def test_call_llm_standalone_no_config_fallback(self):
+        """Test fallback when no LLM config available"""
+        mock_db = AsyncMock()
+        service = TopicDiscoveryService(mock_db)
+
+        mock_llm_selector = AsyncMock()
+        mock_llm_selector.select_config.return_value = None
+        service.llm_selector = mock_llm_selector
+
+        result = await service._call_llm_for_standalone_topic(
+            content_areas=["Tech & AI"],
+            topic_focus=None,
+            recent_topics=[]
+        )
+
+        assert "Tech & AI" in result["title"]
+        assert result["description"] is not None
+
+    @pytest.mark.asyncio
+    async def test_call_llm_standalone_exception_fallback(self):
+        """Test fallback when LLM call raises exception"""
+        mock_db = AsyncMock()
+        service = TopicDiscoveryService(mock_db)
+
+        mock_llm_config = Mock(
+            spec=LLMConfiguration,
+            provider_name="ollama",
+            model_name="llama3.2",
+            temperature=0.7,
+            max_tokens=500
+        )
+
+        mock_llm_selector = AsyncMock()
+        mock_llm_selector.select_config.return_value = mock_llm_config
+        service.llm_selector = mock_llm_selector
+
+        mock_prompt_service = AsyncMock()
+        mock_prompt_service.get_prompt.side_effect = Exception("Prompt not found")
+        service.prompt_service = mock_prompt_service
+
+        mock_client = AsyncMock()
+        mock_client.chat_completion.side_effect = Exception("LLM API error")
+
+        with patch.object(service, '_create_llm_client', return_value=mock_client):
+            result = await service._call_llm_for_standalone_topic(
+                content_areas=["Tech & AI"],
+                topic_focus=None,
+                recent_topics=[]
+            )
+
+        # Should return fallback topic
+        assert result["title"] is not None
+        assert result["description"] is not None
+
+    @pytest.mark.asyncio
+    async def test_call_llm_standalone_uses_database_prompt(self):
+        """Test that database-driven prompts are used when available"""
+        mock_db = AsyncMock()
+        service = TopicDiscoveryService(mock_db)
+
+        mock_llm_config = Mock(
+            spec=LLMConfiguration,
+            provider_name="ollama",
+            model_name="llama3.2",
+            temperature=0.7,
+            max_tokens=500
+        )
+
+        mock_llm_selector = AsyncMock()
+        mock_llm_selector.select_config.return_value = mock_llm_config
+        service.llm_selector = mock_llm_selector
+
+        mock_prompt_service = AsyncMock()
+        mock_prompt_service.get_prompt.return_value = "Database prompt: {content_areas}"
+        service.prompt_service = mock_prompt_service
+
+        mock_client = AsyncMock()
+        mock_client.chat_completion.return_value = {
+            "content": '{"title": "Test", "description": "Test"}',
+            "tokens_input": 100,
+            "tokens_output": 50
+        }
+
+        with patch.object(service, '_create_llm_client', return_value=mock_client):
+            await service._call_llm_for_standalone_topic(
+                content_areas=["Tech & AI"],
+                topic_focus="Startups",
+                recent_topics=["Old Topic"]
+            )
+
+        mock_prompt_service.get_prompt.assert_called_once()
+        call_args = mock_prompt_service.get_prompt.call_args[1]
+        assert call_args['template_name'] == 'topic_generation_standalone'
+        assert 'variables' in call_args
+        assert 'content_areas' in call_args['variables']
+        assert 'topic_focus' in call_args['variables']
+        assert 'recent_topics' in call_args['variables']
+
+    @pytest.mark.asyncio
+    async def test_call_llm_standalone_fallback_prompt_when_template_missing(self):
+        """Test inline fallback prompt when database template is missing"""
+        mock_db = AsyncMock()
+        service = TopicDiscoveryService(mock_db)
+
+        mock_llm_config = Mock(
+            spec=LLMConfiguration,
+            provider_name="ollama",
+            model_name="llama3.2",
+            temperature=0.7,
+            max_tokens=500
+        )
+
+        mock_llm_selector = AsyncMock()
+        mock_llm_selector.select_config.return_value = mock_llm_config
+        service.llm_selector = mock_llm_selector
+
+        mock_prompt_service = AsyncMock()
+        mock_prompt_service.get_prompt.side_effect = Exception("Template not found")
+        service.prompt_service = mock_prompt_service
+
+        mock_client = AsyncMock()
+        captured_messages = None
+
+        async def capture_chat(**kwargs):
+            nonlocal captured_messages
+            captured_messages = kwargs.get('messages', [])
+            return {
+                "content": '{"title": "Test Topic", "description": "Test description"}',
+                "tokens_input": 100,
+                "tokens_output": 50
+            }
+
+        mock_client.chat_completion.side_effect = capture_chat
+
+        with patch.object(service, '_create_llm_client', return_value=mock_client):
+            result = await service._call_llm_for_standalone_topic(
+                content_areas=["Tech & AI"],
+                topic_focus="AI startups",
+                recent_topics=["Previous Topic"]
+            )
+
+        # Should use inline fallback prompt
+        assert captured_messages is not None
+        prompt = captured_messages[0]["content"]
+        assert "Tech & AI" in prompt
+        assert "AI startups" in prompt
+        assert "Previous Topic" in prompt
+        assert "DO NOT repeat" in prompt
+
+    @pytest.mark.asyncio
+    async def test_call_llm_standalone_empty_content_areas(self):
+        """Test handling of empty content areas"""
+        mock_db = AsyncMock()
+        service = TopicDiscoveryService(mock_db)
+
+        mock_llm_config = Mock(
+            spec=LLMConfiguration,
+            provider_name="ollama",
+            model_name="llama3.2",
+            temperature=0.7,
+            max_tokens=500
+        )
+
+        mock_llm_selector = AsyncMock()
+        mock_llm_selector.select_config.return_value = mock_llm_config
+        service.llm_selector = mock_llm_selector
+
+        mock_prompt_service = AsyncMock()
+        mock_prompt_service.get_prompt.side_effect = Exception("Template not found")
+        service.prompt_service = mock_prompt_service
+
+        mock_client = AsyncMock()
+        captured_messages = None
+
+        async def capture_chat(**kwargs):
+            nonlocal captured_messages
+            captured_messages = kwargs.get('messages', [])
+            return {
+                "content": '{"title": "General Discussion", "description": "A general topic"}',
+                "tokens_input": 100,
+                "tokens_output": 50
+            }
+
+        mock_client.chat_completion.side_effect = capture_chat
+
+        with patch.object(service, '_create_llm_client', return_value=mock_client):
+            result = await service._call_llm_for_standalone_topic(
+                content_areas=[],  # Empty
+                topic_focus=None,
+                recent_topics=[]
+            )
+
+        # Should handle empty content areas gracefully
+        prompt = captured_messages[0]["content"]
+        assert "General interest topics" in prompt

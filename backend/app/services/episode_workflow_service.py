@@ -179,14 +179,101 @@ class EpisodeWorkflowService:
 
         return selected_topics
 
+    def _get_segment_config(self, podcast: Podcast) -> dict:
+        """
+        Extract segment configuration from podcast's segment_mix.
+
+        Handles both legacy and new segment_mix formats:
+        - Legacy: {"includeIntro": true, "includeNews": true, ...}
+        - New: {"segments": {"introSegment": {"enabled": true, "targetDuration": 2}, ...}}
+
+        Returns:
+            Dict with segment configs containing 'enabled' and 'targetDuration' for each segment
+        """
+        segment_mix = podcast.segment_mix or {}
+
+        # Default durations (in minutes)
+        defaults = {
+            "intro": {"enabled": True, "targetDuration": 2},
+            "news": {"enabled": True, "targetDuration": 10},
+            "topics": {"enabled": True, "targetDuration": 15},
+            "outro": {"enabled": True, "targetDuration": 1},
+        }
+
+        # Check for new structure
+        segments = segment_mix.get("segments", {})
+        if segments:
+            # New structure: {"segments": {"introSegment": {"enabled": bool, "targetDuration": int}}}
+            config = {
+                "intro": {
+                    "enabled": segments.get("introSegment", {}).get("enabled", defaults["intro"]["enabled"]),
+                    "targetDuration": segments.get("introSegment", {}).get("targetDuration", defaults["intro"]["targetDuration"]),
+                },
+                "news": {
+                    "enabled": segments.get("newsSegment", {}).get("enabled", defaults["news"]["enabled"]),
+                    "targetDuration": segments.get("newsSegment", {}).get("targetDuration", defaults["news"]["targetDuration"]),
+                },
+                "topics": {
+                    "enabled": True,  # Topics always required
+                    "targetDuration": segments.get("topicSegments", [{}])[0].get("targetDuration", defaults["topics"]["targetDuration"]) if segments.get("topicSegments") else defaults["topics"]["targetDuration"],
+                },
+                "outro": {
+                    "enabled": segments.get("outroSegment", {}).get("enabled", defaults["outro"]["enabled"]),
+                    "targetDuration": segments.get("outroSegment", {}).get("targetDuration", defaults["outro"]["targetDuration"]),
+                },
+            }
+        else:
+            # Legacy structure: {"includeIntro": bool, "includeNews": bool, ...}
+            config = {
+                "intro": {
+                    "enabled": segment_mix.get("includeIntro", segment_mix.get("include_intro", defaults["intro"]["enabled"])),
+                    "targetDuration": defaults["intro"]["targetDuration"],
+                },
+                "news": {
+                    "enabled": segment_mix.get("includeNews", segment_mix.get("include_news", defaults["news"]["enabled"])),
+                    "targetDuration": defaults["news"]["targetDuration"],
+                },
+                "topics": {
+                    "enabled": segment_mix.get("includeTopics", segment_mix.get("include_topics", defaults["topics"]["enabled"])),
+                    "targetDuration": defaults["topics"]["targetDuration"],
+                },
+                "outro": {
+                    "enabled": segment_mix.get("includeOutro", segment_mix.get("include_outro", defaults["outro"]["enabled"])),
+                    "targetDuration": defaults["outro"]["targetDuration"],
+                },
+            }
+
+        logger.debug(
+            "segment_config_extracted",
+            podcast_id=podcast.podcast_id,
+            config=config,
+        )
+
+        return config
+
     async def _generate_all_scripts(
         self,
         episode: Episode,
         topics: list[Topic],
         articles: list[tuple[RSSArticle, RSSArticleClassification]],
     ) -> list[EpisodeSegment]:
-        """Generate all episode segment scripts."""
+        """Generate all episode segment scripts using podcast's segment configuration."""
         segments = []
+
+        # Get podcast to read segment configuration
+        podcast = await self.db.get(Podcast, episode.podcast_id)
+        if not podcast:
+            raise ValueError(f"Podcast {episode.podcast_id} not found")
+
+        # Extract segment configuration from podcast
+        segment_config = self._get_segment_config(podcast)
+
+        logger.info(
+            "generating_scripts_with_config",
+            episode_id=episode.episode_id,
+            podcast_id=episode.podcast_id,
+            segment_config=segment_config,
+        )
 
         # Get casters for podcast
         result = await self.db.execute(
@@ -199,17 +286,18 @@ class EpisodeWorkflowService:
         if not all_casters:
             raise ValueError(f"No active casters found for podcast {episode.podcast_id}")
 
-        # 1. Intro
-        intro_casters = await self.caster_service.match_casters_to_segment(
-            podcast_id=episode.podcast_id, segment_type="intro"
-        )
-        intro = await self.script_service.generate_intro_segment(
-            episode_id=episode.episode_id, casters=intro_casters or all_casters
-        )
-        segments.append(intro)
+        # 1. Intro (if enabled)
+        if segment_config["intro"]["enabled"]:
+            intro_casters = await self.caster_service.match_casters_to_segment(
+                podcast_id=episode.podcast_id, segment_type="intro"
+            )
+            intro = await self.script_service.generate_intro_segment(
+                episode_id=episode.episode_id, casters=intro_casters or all_casters
+            )
+            segments.append(intro)
 
-        # 2. News segment (if enough articles)
-        if len(articles) >= 3:
+        # 2. News segment (if enabled and enough articles)
+        if segment_config["news"]["enabled"] and len(articles) >= 3:
             news_casters = await self.caster_service.match_casters_to_segment(
                 podcast_id=episode.podcast_id, segment_type="news"
             )
@@ -217,7 +305,7 @@ class EpisodeWorkflowService:
                 episode_id=episode.episode_id,
                 articles=articles[:5],
                 casters=news_casters or all_casters,
-                target_duration_minutes=2,
+                target_duration_minutes=segment_config["news"]["targetDuration"],
             )
             segments.append(news)
 
@@ -231,7 +319,11 @@ class EpisodeWorkflowService:
             )
             segments.append(transition)
 
-        # 3. Topic segments
+        # 3. Topic segments (always enabled, duration from config)
+        # Distribute topic duration across all topics
+        topic_count = max(len(topics), 1)
+        per_topic_duration = segment_config["topics"]["targetDuration"] // topic_count
+
         for i, topic in enumerate(topics):
             topic_casters = await self.caster_service.match_casters_to_segment(
                 podcast_id=episode.podcast_id, segment_type="topic", topic=topic
@@ -245,7 +337,7 @@ class EpisodeWorkflowService:
                 topic=topic,
                 articles=topic_articles,
                 casters=topic_casters or all_casters,
-                target_duration_minutes=5,
+                target_duration_minutes=max(per_topic_duration, 3),  # Minimum 3 minutes per topic
             )
             segments.append(topic_segment)
 
@@ -260,14 +352,15 @@ class EpisodeWorkflowService:
                 )
                 segments.append(quick_trans)
 
-        # 4. Outro
-        outro_casters = await self.caster_service.match_casters_to_segment(
-            podcast_id=episode.podcast_id, segment_type="outro"
-        )
-        outro = await self.script_service.generate_outro_segment(
-            episode_id=episode.episode_id, casters=outro_casters or all_casters
-        )
-        segments.append(outro)
+        # 4. Outro (if enabled)
+        if segment_config["outro"]["enabled"]:
+            outro_casters = await self.caster_service.match_casters_to_segment(
+                podcast_id=episode.podcast_id, segment_type="outro"
+            )
+            outro = await self.script_service.generate_outro_segment(
+                episode_id=episode.episode_id, casters=outro_casters or all_casters
+            )
+            segments.append(outro)
 
         await self.db.commit()
 

@@ -1306,3 +1306,284 @@ class TestTopicDiscoveryService:
             # Should use LLM-generated title and description
             assert topics[0].topic_title == custom_title
             assert topics[0].topic_description == custom_description
+
+
+class TestDiscoverTopicsWithoutArticlesIntegration:
+    """Integration tests for standalone topic discovery (topics-only podcasts)"""
+
+    @pytest.mark.asyncio
+    async def test_discover_standalone_topics_integration(
+        self, session: AsyncSession
+    ):
+        """
+        Integration test: Discover topics without articles for topics-only podcasts.
+
+        This tests the new feature where podcasts configured with
+        segment_mix.news.included=false generate topics based on
+        content areas and topic_focus instead of from articles.
+        """
+        service = TopicDiscoveryService(session)
+        factory = TestDataFactory()
+
+        # Create user and podcast
+        user = await factory.create_user(session, email="topics_only_test@example.com")
+        podcast = await factory.create_podcast(
+            session,
+            user=user,
+            title="Topics Only Podcast",
+            description="A podcast that only uses LLM-generated topics",
+        )
+
+        # Mock LLM response
+        mock_llm_response = {
+            "content": '{"title": "AI Business Strategies", "description": "Exploring how businesses leverage AI"}',
+            "tokens_input": 200,
+            "tokens_output": 50,
+        }
+
+        with patch("app.services.topic_discovery_service.langfuse_client") as mock_langfuse, \
+             patch("app.services.topic_discovery_service.OllamaClient") as mock_ollama:
+
+            mock_langfuse.create_trace.return_value = Mock(id="trace-standalone")
+
+            mock_instance = AsyncMock()
+            mock_instance.chat_completion.return_value = mock_llm_response
+            mock_ollama.return_value = mock_instance
+
+            topics = await service.discover_topics_without_articles(
+                podcast_id=podcast.podcast_id,
+                content_areas=["Tech & AI", "Business & Entrepreneurship"],
+                topic_focus="Startup funding and AI applications",
+                target_count=3,
+            )
+
+            # Verify topics were created
+            assert len(topics) == 3
+            for topic in topics:
+                assert topic.topic_source == "llm"
+                assert topic.source_article_count == 0  # No articles used
+                assert topic.status == "active"
+                assert topic.is_used is False
+                assert topic.podcast_id == podcast.podcast_id
+
+    @pytest.mark.asyncio
+    async def test_standalone_topics_avoid_duplicates(
+        self, session: AsyncSession
+    ):
+        """Test that standalone topic discovery avoids creating duplicates."""
+        service = TopicDiscoveryService(session)
+        factory = TestDataFactory()
+
+        user = await factory.create_user(session, email="dup_test@example.com")
+        podcast = await factory.create_podcast(session, user=user, title="Duplicate Test Podcast")
+
+        # Create existing topic
+        existing_topic = await factory.create_topic(
+            session,
+            podcast=podcast,
+            topic_title="AI Business Strategies",
+            topic_description="About AI in business",
+            topic_source="llm",
+            status="active",
+        )
+
+        # Verify is_duplicate_topic detects it
+        is_dup = await service.is_duplicate_topic(
+            podcast_id=podcast.podcast_id,
+            title="AI Business Strategies",
+            similarity_threshold=0.8,
+        )
+        assert is_dup is True
+
+        # Verify different topic is not detected as duplicate
+        is_dup_different = await service.is_duplicate_topic(
+            podcast_id=podcast.podcast_id,
+            title="Quantum Computing Advances",
+            similarity_threshold=0.8,
+        )
+        assert is_dup_different is False
+
+    @pytest.mark.asyncio
+    async def test_standalone_topics_get_recent_topics(
+        self, session: AsyncSession
+    ):
+        """Test _get_recent_topics helper method."""
+        service = TopicDiscoveryService(session)
+        factory = TestDataFactory()
+
+        user = await factory.create_user(session, email="recent_test@example.com")
+        podcast = await factory.create_podcast(session, user=user, title="Recent Test Podcast")
+
+        # Create some topics
+        for i in range(5):
+            await factory.create_topic(
+                session,
+                podcast=podcast,
+                topic_title=f"Topic {i}",
+                topic_description=f"Description {i}",
+                topic_source="llm",
+                status="active",
+            )
+
+        recent = await service._get_recent_topics(podcast_id=podcast.podcast_id, limit=10)
+
+        assert len(recent) == 5
+        for topic in recent:
+            assert topic.podcast_id == podcast.podcast_id
+
+    @pytest.mark.asyncio
+    async def test_standalone_topics_respects_content_areas(
+        self, session: AsyncSession
+    ):
+        """Test that standalone topic generation uses content areas in prompt."""
+        service = TopicDiscoveryService(session)
+        factory = TestDataFactory()
+
+        user = await factory.create_user(session, email="content_area_test@example.com")
+        podcast = await factory.create_podcast(session, user=user, title="Content Area Test Podcast")
+
+        captured_messages = None
+
+        async def capture_chat(**kwargs):
+            nonlocal captured_messages
+            captured_messages = kwargs.get('messages', [])
+            return {
+                "content": '{"title": "Tech Innovation", "description": "Latest tech trends"}',
+                "tokens_input": 100,
+                "tokens_output": 50,
+            }
+
+        with patch("app.services.topic_discovery_service.langfuse_client") as mock_langfuse, \
+             patch("app.services.topic_discovery_service.OllamaClient") as mock_ollama:
+
+            mock_langfuse.create_trace.return_value = Mock(id="trace-content-areas")
+
+            mock_instance = AsyncMock()
+            mock_instance.chat_completion.side_effect = capture_chat
+            mock_ollama.return_value = mock_instance
+
+            topics = await service.discover_topics_without_articles(
+                podcast_id=podcast.podcast_id,
+                content_areas=["Technology", "Innovation", "Startups"],
+                topic_focus="Focus on emerging tech startups",
+                target_count=1,
+            )
+
+            # Verify content areas were included in the prompt
+            assert captured_messages is not None
+            prompt = captured_messages[0]["content"]
+            assert "Technology" in prompt or "Innovation" in prompt or "Startups" in prompt
+
+    @pytest.mark.asyncio
+    async def test_standalone_topics_with_no_llm_config(
+        self, session: AsyncSession
+    ):
+        """Test fallback when no LLM config is available."""
+        service = TopicDiscoveryService(session)
+        factory = TestDataFactory()
+
+        user = await factory.create_user(session, email="no_llm_test@example.com")
+        podcast = await factory.create_podcast(session, user=user, title="No LLM Test Podcast")
+
+        with patch("app.services.topic_discovery_service.langfuse_client") as mock_langfuse, \
+             patch.object(service.llm_selector, "select_config", return_value=None):
+
+            mock_langfuse.create_trace.return_value = Mock(id="trace-no-llm")
+
+            topics = await service.discover_topics_without_articles(
+                podcast_id=podcast.podcast_id,
+                content_areas=["Tech & AI"],
+                target_count=1,
+            )
+
+            # Should still create topics using fallback
+            assert len(topics) == 1
+            assert topics[0].topic_source == "llm"
+            assert "Tech & AI" in topics[0].topic_title
+
+    @pytest.mark.asyncio
+    async def test_standalone_topics_persisted_to_database(
+        self, session: AsyncSession
+    ):
+        """Test that standalone topics are properly persisted to database."""
+        service = TopicDiscoveryService(session)
+        factory = TestDataFactory()
+
+        user = await factory.create_user(session, email="persist_test@example.com")
+        podcast = await factory.create_podcast(session, user=user, title="Persist Test Podcast")
+
+        mock_llm_response = {
+            "content": '{"title": "Database Persistence Test", "description": "Testing persistence"}',
+            "tokens_input": 100,
+            "tokens_output": 50,
+        }
+
+        with patch("app.services.topic_discovery_service.langfuse_client") as mock_langfuse, \
+             patch("app.services.topic_discovery_service.OllamaClient") as mock_ollama:
+
+            mock_langfuse.create_trace.return_value = Mock(id="trace-persist")
+
+            mock_instance = AsyncMock()
+            mock_instance.chat_completion.return_value = mock_llm_response
+            mock_ollama.return_value = mock_instance
+
+            topics = await service.discover_topics_without_articles(
+                podcast_id=podcast.podcast_id,
+                content_areas=["Testing"],
+                target_count=1,
+            )
+
+        # Verify topic exists in database
+        from sqlalchemy import select
+
+        result = await session.execute(
+            select(Topic).where(
+                Topic.podcast_id == podcast.podcast_id,
+                Topic.source_article_count == 0
+            )
+        )
+        persisted_topics = result.scalars().all()
+
+        assert len(persisted_topics) >= 1
+        assert any(t.topic_title == "Database Persistence Test" for t in persisted_topics)
+
+    @pytest.mark.asyncio
+    async def test_standalone_topics_langfuse_trace(
+        self, session: AsyncSession
+    ):
+        """Test that Langfuse trace is created with correct metadata for standalone discovery."""
+        service = TopicDiscoveryService(session)
+        factory = TestDataFactory()
+
+        user = await factory.create_user(session, email="trace_test@example.com")
+        podcast = await factory.create_podcast(session, user=user, title="Trace Test Podcast")
+
+        with patch("app.services.topic_discovery_service.langfuse_client") as mock_langfuse, \
+             patch("app.services.topic_discovery_service.OllamaClient") as mock_ollama:
+
+            mock_langfuse.create_trace.return_value = Mock(id="trace-metadata")
+
+            mock_instance = AsyncMock()
+            mock_instance.chat_completion.return_value = {
+                "content": '{"title": "Test", "description": "Test"}',
+                "tokens_input": 50,
+                "tokens_output": 25,
+            }
+            mock_ollama.return_value = mock_instance
+
+            await service.discover_topics_without_articles(
+                podcast_id=podcast.podcast_id,
+                content_areas=["AI", "Business"],
+                topic_focus="Startups",
+                target_count=2,
+            )
+
+            # Verify trace was created with correct metadata
+            mock_langfuse.create_trace.assert_called_once()
+            call_kwargs = mock_langfuse.create_trace.call_args[1]
+            assert call_kwargs["name"] == "topic_discovery_standalone"
+            assert call_kwargs["metadata"]["podcast_id"] == podcast.podcast_id
+            assert call_kwargs["metadata"]["content_areas"] == ["AI", "Business"]
+            assert call_kwargs["metadata"]["topic_focus"] == "Startups"
+            assert call_kwargs["metadata"]["target_count"] == 2
+            assert "standalone" in call_kwargs["tags"]

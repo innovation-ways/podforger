@@ -474,6 +474,113 @@ class TestDiscoverAndAssignTopics:
 
 
 @pytest.mark.unit
+class TestGetSegmentConfig:
+    """Test segment configuration extraction from podcast"""
+
+    def test_get_segment_config_new_format(self, mock_db_session):
+        """Should extract config from new segment_mix format"""
+        mock_podcast = MagicMock(spec=Podcast)
+        mock_podcast.podcast_id = 1
+        mock_podcast.segment_mix = {
+            "segments": {
+                "introSegment": {"enabled": True, "targetDuration": 3},
+                "newsSegment": {"enabled": True, "targetDuration": 12},
+                "topicSegments": [{"enabled": True, "targetDuration": 20}],
+                "outroSegment": {"enabled": False, "targetDuration": 2},
+            }
+        }
+
+        service = EpisodeWorkflowService(mock_db_session)
+        config = service._get_segment_config(mock_podcast)
+
+        assert config["intro"]["enabled"] is True
+        assert config["intro"]["targetDuration"] == 3
+        assert config["news"]["enabled"] is True
+        assert config["news"]["targetDuration"] == 12
+        assert config["topics"]["enabled"] is True
+        assert config["topics"]["targetDuration"] == 20
+        assert config["outro"]["enabled"] is False
+        assert config["outro"]["targetDuration"] == 2
+
+    def test_get_segment_config_legacy_format(self, mock_db_session):
+        """Should extract config from legacy segment_mix format"""
+        mock_podcast = MagicMock(spec=Podcast)
+        mock_podcast.podcast_id = 1
+        mock_podcast.segment_mix = {
+            "includeIntro": True,
+            "includeNews": False,
+            "includeTopics": True,
+            "includeOutro": True,
+        }
+
+        service = EpisodeWorkflowService(mock_db_session)
+        config = service._get_segment_config(mock_podcast)
+
+        assert config["intro"]["enabled"] is True
+        assert config["news"]["enabled"] is False
+        assert config["topics"]["enabled"] is True
+        assert config["outro"]["enabled"] is True
+        # Legacy format uses default durations
+        assert config["intro"]["targetDuration"] == 2
+        assert config["news"]["targetDuration"] == 10
+
+    def test_get_segment_config_empty_segment_mix(self, mock_db_session):
+        """Should return defaults when segment_mix is empty"""
+        mock_podcast = MagicMock(spec=Podcast)
+        mock_podcast.podcast_id = 1
+        mock_podcast.segment_mix = {}
+
+        service = EpisodeWorkflowService(mock_db_session)
+        config = service._get_segment_config(mock_podcast)
+
+        # Should use default values
+        assert config["intro"]["enabled"] is True
+        assert config["intro"]["targetDuration"] == 2
+        assert config["news"]["enabled"] is True
+        assert config["news"]["targetDuration"] == 10
+        assert config["topics"]["enabled"] is True
+        assert config["topics"]["targetDuration"] == 15
+        assert config["outro"]["enabled"] is True
+        assert config["outro"]["targetDuration"] == 1
+
+    def test_get_segment_config_none_segment_mix(self, mock_db_session):
+        """Should return defaults when segment_mix is None"""
+        mock_podcast = MagicMock(spec=Podcast)
+        mock_podcast.podcast_id = 1
+        mock_podcast.segment_mix = None
+
+        service = EpisodeWorkflowService(mock_db_session)
+        config = service._get_segment_config(mock_podcast)
+
+        # Should use default values
+        assert config["intro"]["enabled"] is True
+        assert config["news"]["enabled"] is True
+        assert config["topics"]["enabled"] is True
+        assert config["outro"]["enabled"] is True
+
+    def test_get_segment_config_partial_new_format(self, mock_db_session):
+        """Should handle partial segment configuration in new format"""
+        mock_podcast = MagicMock(spec=Podcast)
+        mock_podcast.podcast_id = 1
+        mock_podcast.segment_mix = {
+            "segments": {
+                "newsSegment": {"enabled": True, "targetDuration": 15},
+                # Missing intro, topics, outro
+            }
+        }
+
+        service = EpisodeWorkflowService(mock_db_session)
+        config = service._get_segment_config(mock_podcast)
+
+        # Should use defaults for missing segments
+        assert config["intro"]["enabled"] is True
+        assert config["intro"]["targetDuration"] == 2
+        assert config["news"]["enabled"] is True
+        assert config["news"]["targetDuration"] == 15
+        assert config["topics"]["targetDuration"] == 15  # default
+
+
+@pytest.mark.unit
 class TestGenerateAllScripts:
     """Test episode script generation for all segments"""
 
@@ -484,6 +591,21 @@ class TestGenerateAllScripts:
         episode.episode_id = 1
         episode.podcast_id = 1
         return episode
+
+    @pytest.fixture
+    def mock_podcast(self):
+        """Create mock podcast with segment config"""
+        podcast = MagicMock(spec=Podcast)
+        podcast.podcast_id = 1
+        podcast.segment_mix = {
+            "segments": {
+                "introSegment": {"enabled": True, "targetDuration": 2},
+                "newsSegment": {"enabled": True, "targetDuration": 10},
+                "topicSegments": [{"enabled": True, "targetDuration": 15}],
+                "outroSegment": {"enabled": True, "targetDuration": 1},
+            }
+        }
+        return podcast
 
     @pytest.fixture
     def mock_casters(self):
@@ -514,10 +636,11 @@ class TestGenerateAllScripts:
 
     @pytest.mark.asyncio
     async def test_generate_all_scripts_complete_workflow(
-        self, mock_db_session, mock_episode, mock_casters, mock_topics, mock_articles
+        self, mock_db_session, mock_episode, mock_podcast, mock_casters, mock_topics, mock_articles
     ):
-        """Should generate all segments in correct order"""
-        # Setup database query mock for casters
+        """Should generate all segments in correct order using podcast config"""
+        # Setup database query mock for podcast and casters
+        mock_db_session.get = AsyncMock(return_value=mock_podcast)
         mock_result = MagicMock()
         mock_result.scalars.return_value.all.return_value = mock_casters
         mock_db_session.execute = AsyncMock(return_value=mock_result)
@@ -551,6 +674,9 @@ class TestGenerateAllScripts:
             mock_episode, mock_topics, mock_articles
         )
 
+        # Verify podcast was fetched to get segment config
+        mock_db_session.get.assert_called_once_with(Podcast, 1)
+
         # Verify all segments generated
         # Expected: intro + news + main_trans + (topic + quick_trans) * 2 + topic + outro
         # = 1 + 1 + 1 + 2 + 2 + 1 + 1 = 9 segments
@@ -572,12 +698,17 @@ class TestGenerateAllScripts:
         # 3 topics = 2 quick transitions (between topics, not after last)
         assert service.script_service.generate_transition_segment.call_count == 3
 
+        # Verify news segment was called with config duration (10 min)
+        news_call = service.script_service.generate_news_segment.call_args
+        assert news_call[1]["target_duration_minutes"] == 10
+
     @pytest.mark.asyncio
     async def test_generate_all_scripts_no_casters_raises_error(
-        self, mock_db_session, mock_episode, mock_topics, mock_articles
+        self, mock_db_session, mock_episode, mock_podcast, mock_topics, mock_articles
     ):
         """Should raise error when no active casters found"""
-        # Setup database query mock to return no casters
+        # Setup database query mock for podcast and casters
+        mock_db_session.get = AsyncMock(return_value=mock_podcast)
         mock_result = MagicMock()
         mock_result.scalars.return_value.all.return_value = []
         mock_db_session.execute = AsyncMock(return_value=mock_result)
@@ -591,7 +722,7 @@ class TestGenerateAllScripts:
 
     @pytest.mark.asyncio
     async def test_generate_all_scripts_insufficient_articles_skips_news(
-        self, mock_db_session, mock_episode, mock_casters, mock_topics
+        self, mock_db_session, mock_episode, mock_podcast, mock_casters, mock_topics
     ):
         """Should skip news segment when insufficient articles"""
         # Only 2 articles (less than 3 required)
@@ -600,6 +731,7 @@ class TestGenerateAllScripts:
             for _ in range(2)
         ]
 
+        mock_db_session.get = AsyncMock(return_value=mock_podcast)
         mock_result = MagicMock()
         mock_result.scalars.return_value.all.return_value = mock_casters
         mock_db_session.execute = AsyncMock(return_value=mock_result)
@@ -638,9 +770,11 @@ class TestGenerateAllScripts:
 
     @pytest.mark.asyncio
     async def test_generate_all_scripts_uses_matched_casters(
-        self, mock_db_session, mock_episode, mock_casters, mock_topics, mock_articles
+        self, mock_db_session, mock_episode, mock_podcast, mock_casters, mock_topics, mock_articles
     ):
         """Should use matched casters for each segment type"""
+        # Setup database query mock for podcast and casters
+        mock_db_session.get = AsyncMock(return_value=mock_podcast)
         mock_result = MagicMock()
         mock_result.scalars.return_value.all.return_value = mock_casters
         mock_db_session.execute = AsyncMock(return_value=mock_result)
@@ -685,9 +819,11 @@ class TestGenerateAllScripts:
 
     @pytest.mark.asyncio
     async def test_generate_all_scripts_fallback_to_all_casters(
-        self, mock_db_session, mock_episode, mock_casters, mock_topics, mock_articles
+        self, mock_db_session, mock_episode, mock_podcast, mock_casters, mock_topics, mock_articles
     ):
         """Should fallback to all casters when matching returns None"""
+        # Setup database query mock for podcast and casters
+        mock_db_session.get = AsyncMock(return_value=mock_podcast)
         mock_result = MagicMock()
         mock_result.scalars.return_value.all.return_value = mock_casters
         mock_db_session.execute = AsyncMock(return_value=mock_result)

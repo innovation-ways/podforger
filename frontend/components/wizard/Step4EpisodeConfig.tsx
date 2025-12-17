@@ -1,16 +1,16 @@
 /**
  * Step 4: Episode Configuration Component
  *
- * Configures:
- * - Target duration
- * - Segment mix (intro, news, topics, outro)
- * - Episode frequency
- * - Publication schedule
+ * Redesigned with per-segment duration control:
+ * - Each segment has its own duration slider
+ * - Target duration is auto-calculated (read-only)
+ * - Rich descriptions explain each segment type
+ * - Spotify-inspired Sonic Noir aesthetic
  */
 
 'use client';
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
@@ -22,9 +22,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Clock, Calendar, Zap } from 'lucide-react';
+import {
+  Clock,
+  Calendar,
+  Mic2,
+  Newspaper,
+  MessageSquare,
+  Radio,
+  Timer
+} from 'lucide-react';
 import type { WizardFormData, EpisodeFrequency, SegmentConfig } from '@/lib/types/wizard';
 import { COMMON_TIMEZONES, getDefaultSegmentMix } from '@/lib/types/wizard';
 import { getDayName } from '@/lib/utils/date-utils';
@@ -33,6 +40,191 @@ export interface Step4EpisodeConfigProps {
   formData: WizardFormData;
   onChange: (updates: Partial<WizardFormData>) => void;
   errors?: Record<string, string[]>;
+}
+
+/**
+ * Segment type descriptions for user guidance
+ */
+interface SegmentInfoConfig {
+  title: string;
+  icon: typeof Mic2;
+  description: string;
+  minDuration: number;
+  maxDuration: number;
+  step: number;
+  defaultDuration: number;
+  color: string;
+  accentColor: string;
+  borderColor: string;
+  required?: boolean;
+}
+
+const SEGMENT_INFO: Record<'intro' | 'news' | 'topics' | 'outro', SegmentInfoConfig> = {
+  intro: {
+    title: 'Intro',
+    icon: Mic2,
+    description: 'Welcome listeners and set the stage for today\'s episode. Your hosts introduce themselves, establish the tone, and give a preview of the exciting content ahead.',
+    minDuration: 0.5,
+    maxDuration: 5,
+    step: 0.5,
+    defaultDuration: 2,
+    color: 'from-emerald-500/20 to-emerald-600/10',
+    accentColor: 'text-emerald-400',
+    borderColor: 'border-emerald-500/30',
+  },
+  news: {
+    title: 'News Updates',
+    icon: Newspaper,
+    description: 'Present and discuss the latest headlines and breaking stories from your selected content areas. Your casters deliver timely information with engaging commentary and analysis.',
+    minDuration: 3,
+    maxDuration: 20,
+    step: 1,
+    defaultDuration: 10,
+    color: 'from-blue-500/20 to-blue-600/10',
+    accentColor: 'text-blue-400',
+    borderColor: 'border-blue-500/30',
+  },
+  topics: {
+    title: 'Main Topics',
+    icon: MessageSquare,
+    description: 'Deep dive into featured subjects with expert analysis and engaging discussion. This is the heart of your episode where ideas are explored in depth and insights are shared.',
+    minDuration: 3,
+    maxDuration: 30,
+    step: 1,
+    defaultDuration: 15,
+    color: 'from-purple-500/20 to-purple-600/10',
+    accentColor: 'text-purple-400',
+    borderColor: 'border-purple-500/30',
+    required: true,
+  },
+  outro: {
+    title: 'Outro',
+    icon: Radio,
+    description: 'Wrap up the episode with key takeaways, calls to action, and a warm goodbye. Leave your listeners looking forward to the next episode.',
+    minDuration: 0.5,
+    maxDuration: 3,
+    step: 0.5,
+    defaultDuration: 1,
+    color: 'from-amber-500/20 to-amber-600/10',
+    accentColor: 'text-amber-400',
+    borderColor: 'border-amber-500/30',
+  },
+};
+
+interface SegmentCardProps {
+  segmentKey: 'intro' | 'news' | 'topics' | 'outro';
+  enabled: boolean;
+  duration: number;
+  onToggle: (enabled: boolean) => void;
+  onDurationChange: (duration: number) => void;
+}
+
+function SegmentCard({
+  segmentKey,
+  enabled,
+  duration,
+  onToggle,
+  onDurationChange
+}: SegmentCardProps) {
+  const info = SEGMENT_INFO[segmentKey];
+  const Icon = info.icon;
+
+  return (
+    <div
+      className={`
+        relative overflow-hidden rounded-xl border transition-all duration-300
+        ${enabled
+          ? `bg-gradient-to-br ${info.color} ${info.borderColor} shadow-lg`
+          : 'bg-card/30 border-border/50 opacity-60'
+        }
+      `}
+    >
+      {/* Header */}
+      <div className="p-5 pb-4">
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className={`
+              p-2.5 rounded-lg transition-colors duration-300
+              ${enabled
+                ? `bg-background/20 ${info.accentColor}`
+                : 'bg-muted/50 text-muted-foreground'
+              }
+            `}>
+              <Icon className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className={`font-semibold text-base ${enabled ? 'text-foreground' : 'text-muted-foreground'}`}>
+                  {info.title}
+                </h3>
+                {info.required && (
+                  <Badge variant="outline" className="text-xs px-1.5 py-0 border-primary/50 text-primary">
+                    Required
+                  </Badge>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            {enabled && (
+              <Badge
+                variant="secondary"
+                className={`
+                  font-mono text-sm px-3 py-1
+                  bg-background/30 border ${info.borderColor}
+                  ${info.accentColor}
+                `}
+              >
+                {duration} min
+              </Badge>
+            )}
+            <Switch
+              checked={enabled}
+              onCheckedChange={onToggle}
+              disabled={info.required && enabled}
+              className="data-[state=checked]:bg-primary"
+            />
+          </div>
+        </div>
+
+        {/* Description */}
+        <p className={`
+          mt-3 text-sm leading-relaxed transition-colors duration-300
+          ${enabled ? 'text-muted-foreground' : 'text-muted-foreground/60'}
+        `}>
+          {info.description}
+        </p>
+      </div>
+
+      {/* Duration Slider - Always visible when enabled */}
+      {enabled && (
+        <div className="px-5 pb-5 pt-2">
+          <div className="flex items-center gap-4">
+            <span className="text-xs text-muted-foreground w-12">{info.minDuration}m</span>
+            <div className="flex-1 relative">
+              <Slider
+                value={[duration]}
+                onValueChange={(values) => onDurationChange(values[0])}
+                min={info.minDuration}
+                max={info.maxDuration}
+                step={info.step}
+                className="cursor-pointer"
+              />
+              {/* Progress indicator */}
+              <div
+                className="absolute -bottom-1 left-0 h-0.5 bg-gradient-to-r from-primary/50 to-primary rounded-full transition-all duration-300"
+                style={{
+                  width: `${((duration - info.minDuration) / (info.maxDuration - info.minDuration)) * 100}%`
+                }}
+              />
+            </div>
+            <span className="text-xs text-muted-foreground w-12 text-right">{info.maxDuration}m</span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function Step4EpisodeConfig({
@@ -44,263 +236,179 @@ export function Step4EpisodeConfig({
   const rawSegmentMix = formData.segmentMix || getDefaultSegmentMix();
   const segmentMix = 'segments' in rawSegmentMix ? rawSegmentMix : getDefaultSegmentMix();
 
-  const updateSegment = (
-    segmentKey: keyof typeof segmentMix.segments,
-    updates: Partial<SegmentConfig>
-  ) => {
-    const currentSegment = segmentMix.segments[segmentKey];
-    if (!currentSegment && !updates.enabled) return;
-
-    onChange({
-      segmentMix: {
-        ...segmentMix,
-        segments: {
-          ...segmentMix.segments,
-          [segmentKey]: {
-            ...(currentSegment || { enabled: false, targetDuration: 5 }),
-            ...updates,
-          },
-        },
-      },
-    });
-  };
-
-  const calculateTotalDuration = () => {
+  // Calculate total duration from enabled segments
+  const totalDuration = useMemo(() => {
     let total = 0;
     const segments = segmentMix.segments;
     if (segments.introSegment?.enabled) total += segments.introSegment.targetDuration;
     if (segments.newsSegment?.enabled) total += segments.newsSegment.targetDuration;
-    segments.topicSegments.forEach(seg => {
+    segments.topicSegments?.forEach(seg => {
       if (seg.enabled) total += seg.targetDuration;
     });
     if (segments.outroSegment?.enabled) total += segments.outroSegment.targetDuration;
     return total;
+  }, [segmentMix.segments]);
+
+  // Update segment config helper
+  const updateSegment = (
+    segmentKey: 'introSegment' | 'newsSegment' | 'outroSegment',
+    updates: Partial<SegmentConfig>
+  ) => {
+    const currentSegment = segmentMix.segments[segmentKey];
+    const defaultDuration = segmentKey === 'introSegment' ? 2
+      : segmentKey === 'newsSegment' ? 10
+      : 1;
+
+    onChange({
+      segmentMix: {
+        ...segmentMix,
+        totalTargetDuration: totalDuration,
+        segments: {
+          ...segmentMix.segments,
+          [segmentKey]: {
+            ...(currentSegment || { enabled: false, targetDuration: defaultDuration }),
+            ...updates,
+          },
+        },
+      },
+      targetDurationMinutes: totalDuration,
+    });
   };
 
-  const totalContentDuration = calculateTotalDuration();
+  // Update topic segment
+  const updateTopicSegment = (updates: Partial<SegmentConfig>) => {
+    const currentTopics = segmentMix.segments.topicSegments || [];
+    const currentTopic = currentTopics[0] || { enabled: true, targetDuration: 15 };
+
+    onChange({
+      segmentMix: {
+        ...segmentMix,
+        totalTargetDuration: totalDuration,
+        segments: {
+          ...segmentMix.segments,
+          topicSegments: [
+            {
+              ...currentTopic,
+              ...updates,
+            },
+          ],
+        },
+      },
+      targetDurationMinutes: totalDuration,
+    });
+  };
+
+  // Sync totalTargetDuration whenever segments change
+  React.useEffect(() => {
+    if (segmentMix.totalTargetDuration !== totalDuration) {
+      onChange({
+        segmentMix: {
+          ...segmentMix,
+          totalTargetDuration: totalDuration,
+        },
+        targetDurationMinutes: totalDuration,
+      });
+    }
+  }, [totalDuration, segmentMix, onChange]);
 
   return (
     <div className="space-y-8">
-      {/* Target Duration */}
-      <div className="space-y-4">
-        <div>
-          <Label className="text-base">
-            Target Episode Duration <span className="text-red-500">*</span>
-          </Label>
-          <p className="text-sm text-gray-600 mt-1">
-            Total duration including segments and overhead
-          </p>
+      {/* Total Duration Display - READ ONLY */}
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-primary/10 via-background to-primary/5 border border-primary/20 p-6">
+        <div className="absolute top-0 right-0 w-32 h-32 bg-primary/10 rounded-full blur-3xl -mr-16 -mt-16" />
+        <div className="relative flex items-center justify-between">
+          <div className="flex items-center gap-4">
+            <div className="p-3 rounded-xl bg-primary/20 text-primary">
+              <Timer className="w-6 h-6" />
+            </div>
+            <div>
+              <h2 className="text-lg font-semibold text-foreground">
+                Total Episode Duration
+              </h2>
+              <p className="text-sm text-muted-foreground mt-0.5">
+                Calculated from your segment configuration below
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <div className="text-right">
+              <div className="text-4xl font-bold font-display tracking-tight text-primary">
+                {totalDuration}
+              </div>
+              <div className="text-sm text-muted-foreground">minutes</div>
+            </div>
+          </div>
         </div>
 
-        <div className="flex items-center gap-4">
-          <Slider
-            value={[formData.targetDurationMinutes]}
-            onValueChange={(values) =>
-              onChange({ targetDurationMinutes: values[0] })
-            }
-            min={15}
-            max={60}
-            step={5}
-            className="flex-1"
-          />
-          <Badge variant="outline" className="text-lg px-4 py-2">
-            {formData.targetDurationMinutes} min
-          </Badge>
-        </div>
-
-        <div className="flex items-center gap-2 text-sm text-gray-600">
-          <Clock className="w-4 h-4" />
-          <span>Content: {totalContentDuration} min</span>
-          <span className="text-gray-400">•</span>
-          <span>
-            Overhead: ~{formData.targetDurationMinutes - totalContentDuration}{' '}
-            min
-          </span>
+        {/* Duration breakdown */}
+        <div className="mt-4 pt-4 border-t border-border/50">
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Clock className="w-4 h-4" />
+            <span>
+              {segmentMix.segments.introSegment?.enabled && `Intro: ${segmentMix.segments.introSegment.targetDuration}m`}
+              {segmentMix.segments.introSegment?.enabled && segmentMix.segments.newsSegment?.enabled && ' • '}
+              {segmentMix.segments.newsSegment?.enabled && `News: ${segmentMix.segments.newsSegment.targetDuration}m`}
+              {(segmentMix.segments.introSegment?.enabled || segmentMix.segments.newsSegment?.enabled) && segmentMix.segments.topicSegments?.[0]?.enabled && ' • '}
+              {segmentMix.segments.topicSegments?.[0]?.enabled && `Topics: ${segmentMix.segments.topicSegments[0].targetDuration}m`}
+              {(segmentMix.segments.introSegment?.enabled || segmentMix.segments.newsSegment?.enabled || segmentMix.segments.topicSegments?.[0]?.enabled) && segmentMix.segments.outroSegment?.enabled && ' • '}
+              {segmentMix.segments.outroSegment?.enabled && `Outro: ${segmentMix.segments.outroSegment.targetDuration}m`}
+            </span>
+          </div>
         </div>
       </div>
 
-      {/* Segment Mix */}
+      {/* Segment Configuration */}
       <div className="space-y-4">
         <div>
-          <Label className="text-base">
-            Segment Configuration <span className="text-red-500">*</span>
-          </Label>
-          <p className="text-sm text-gray-600 mt-1">
-            Configure which segments to include and their durations
+          <h3 className="text-base font-semibold text-foreground">
+            Configure Your Segments
+          </h3>
+          <p className="text-sm text-muted-foreground mt-1">
+            Enable segments and set their duration. At least the Main Topics segment is required.
           </p>
         </div>
 
-        <div className="space-y-3">
-          {/* Intro */}
-          <Card className="p-4">
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-3">
-                <Switch
-                  checked={segmentMix.segments.introSegment?.enabled || false}
-                  onCheckedChange={(enabled) =>
-                    updateSegment('introSegment', { enabled })
-                  }
-                  id="intro-segment"
-                />
-                <Label htmlFor="intro-segment" className="text-base">
-                  Intro
-                </Label>
-              </div>
-              {segmentMix.segments.introSegment?.enabled && (
-                <span className="text-sm text-gray-600">
-                  {segmentMix.segments.introSegment.targetDuration} min
-                </span>
-              )}
-            </div>
-            {segmentMix.segments.introSegment?.enabled && (
-              <Slider
-                value={[segmentMix.segments.introSegment.targetDuration]}
-                onValueChange={(values) =>
-                  updateSegment('introSegment', { targetDuration: values[0] })
-                }
-                min={1}
-                max={5}
-                step={0.5}
-              />
-            )}
-          </Card>
+        <div className="grid gap-4">
+          {/* Intro Segment */}
+          <SegmentCard
+            segmentKey="intro"
+            enabled={segmentMix.segments.introSegment?.enabled || false}
+            duration={segmentMix.segments.introSegment?.targetDuration || 2}
+            onToggle={(enabled) => updateSegment('introSegment', { enabled })}
+            onDurationChange={(targetDuration) => updateSegment('introSegment', { targetDuration })}
+          />
 
-          {/* News */}
-          <Card className="p-4">
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-3">
-                <Switch
-                  checked={segmentMix.segments.newsSegment?.enabled || false}
-                  onCheckedChange={(enabled) =>
-                    updateSegment('newsSegment', { enabled })
-                  }
-                  id="news-segment"
-                />
-                <Label htmlFor="news-segment" className="text-base">
-                  News Updates
-                </Label>
-              </div>
-              {segmentMix.segments.newsSegment?.enabled && (
-                <span className="text-sm text-gray-600">
-                  {segmentMix.segments.newsSegment.targetDuration} min
-                </span>
-              )}
-            </div>
-            {segmentMix.segments.newsSegment?.enabled && (
-              <Slider
-                value={[segmentMix.segments.newsSegment.targetDuration]}
-                onValueChange={(values) =>
-                  updateSegment('newsSegment', { targetDuration: values[0] })
-                }
-                min={3}
-                max={20}
-                step={1}
-              />
-            )}
-          </Card>
+          {/* News Segment */}
+          <SegmentCard
+            segmentKey="news"
+            enabled={segmentMix.segments.newsSegment?.enabled || false}
+            duration={segmentMix.segments.newsSegment?.targetDuration || 10}
+            onToggle={(enabled) => updateSegment('newsSegment', { enabled })}
+            onDurationChange={(targetDuration) => updateSegment('newsSegment', { targetDuration })}
+          />
 
-          {/* Topics */}
-          <Card className="p-4">
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-3">
-                <Switch
-                  checked={
-                    segmentMix.segments.topicSegments?.[0]?.enabled || false
-                  }
-                  onCheckedChange={(enabled) => {
-                    const currentTopics = segmentMix.segments.topicSegments || [];
-                    onChange({
-                      segmentMix: {
-                        ...segmentMix,
-                        segments: {
-                          ...segmentMix.segments,
-                          topicSegments: [
-                            {
-                              enabled,
-                              targetDuration:
-                                currentTopics[0]?.targetDuration || 15,
-                            },
-                          ],
-                        },
-                      },
-                    });
-                  }}
-                  id="topic-segment"
-                />
-                <Label htmlFor="topic-segment" className="text-base">
-                  Main Topics <span className="text-red-500">*</span>
-                </Label>
-              </div>
-              {segmentMix.segments.topicSegments?.[0]?.enabled && (
-                <span className="text-sm text-gray-600">
-                  {segmentMix.segments.topicSegments[0].targetDuration} min
-                </span>
-              )}
-            </div>
-            {segmentMix.segments.topicSegments?.[0]?.enabled && (
-              <Slider
-                value={[segmentMix.segments.topicSegments[0].targetDuration]}
-                onValueChange={(values) => {
-                  onChange({
-                    segmentMix: {
-                      ...segmentMix,
-                      segments: {
-                        ...segmentMix.segments,
-                        topicSegments: [
-                          {
-                            enabled: true,
-                            targetDuration: values[0],
-                          },
-                        ],
-                      },
-                    },
-                  });
-                }}
-                min={3}
-                max={30}
-                step={1}
-              />
-            )}
-          </Card>
+          {/* Main Topics Segment */}
+          <SegmentCard
+            segmentKey="topics"
+            enabled={segmentMix.segments.topicSegments?.[0]?.enabled ?? true}
+            duration={segmentMix.segments.topicSegments?.[0]?.targetDuration || 15}
+            onToggle={(enabled) => updateTopicSegment({ enabled })}
+            onDurationChange={(targetDuration) => updateTopicSegment({ targetDuration })}
+          />
 
-          {/* Outro */}
-          <Card className="p-4">
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-3">
-                <Switch
-                  checked={segmentMix.segments.outroSegment?.enabled || false}
-                  onCheckedChange={(enabled) =>
-                    updateSegment('outroSegment', { enabled })
-                  }
-                  id="outro-segment"
-                />
-                <Label htmlFor="outro-segment" className="text-base">
-                  Outro
-                </Label>
-              </div>
-              {segmentMix.segments.outroSegment?.enabled && (
-                <span className="text-sm text-gray-600">
-                  {segmentMix.segments.outroSegment.targetDuration} min
-                </span>
-              )}
-            </div>
-            {segmentMix.segments.outroSegment?.enabled && (
-              <Slider
-                value={[segmentMix.segments.outroSegment.targetDuration]}
-                onValueChange={(values) =>
-                  updateSegment('outroSegment', { targetDuration: values[0] })
-                }
-                min={0.5}
-                max={3}
-                step={0.5}
-              />
-            )}
-          </Card>
+          {/* Outro Segment */}
+          <SegmentCard
+            segmentKey="outro"
+            enabled={segmentMix.segments.outroSegment?.enabled || false}
+            duration={segmentMix.segments.outroSegment?.targetDuration || 1}
+            onToggle={(enabled) => updateSegment('outroSegment', { enabled })}
+            onDurationChange={(targetDuration) => updateSegment('outroSegment', { targetDuration })}
+          />
         </div>
 
         {errors.segmentMix && (
-          <div className="p-4 bg-red-50 border border-red-200 rounded-md">
-            <p className="text-sm text-red-800">{errors.segmentMix[0]}</p>
+          <div className="p-4 bg-destructive/10 border border-destructive/20 rounded-lg">
+            <p className="text-sm text-destructive">{errors.segmentMix[0]}</p>
           </div>
         )}
       </div>
@@ -308,10 +416,10 @@ export function Step4EpisodeConfig({
       {/* Episode Frequency */}
       <div className="space-y-4">
         <div>
-          <Label className="text-base">
-            Episode Frequency <span className="text-red-500">*</span>
+          <Label className="text-base font-semibold">
+            Episode Frequency <span className="text-destructive">*</span>
           </Label>
-          <p className="text-sm text-gray-600 mt-1">
+          <p className="text-sm text-muted-foreground mt-1">
             How often should episodes be generated?
           </p>
         </div>
@@ -322,7 +430,7 @@ export function Step4EpisodeConfig({
             onChange({ episodeFrequency: value })
           }
         >
-          <SelectTrigger>
+          <SelectTrigger className="bg-background/50">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -341,10 +449,10 @@ export function Step4EpisodeConfig({
       {formData.episodeFrequency !== 'manual' && (
         <div className="space-y-4">
           <div>
-            <Label className="text-base">
-              Publication Schedule <span className="text-red-500">*</span>
+            <Label className="text-base font-semibold">
+              Publication Schedule <span className="text-destructive">*</span>
             </Label>
-            <p className="text-sm text-gray-600 mt-1">
+            <p className="text-sm text-muted-foreground mt-1">
               When should episodes be published?
             </p>
           </div>
@@ -352,7 +460,7 @@ export function Step4EpisodeConfig({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* Time of Day */}
             <div className="space-y-2">
-              <Label htmlFor="timeOfDay">Time</Label>
+              <Label htmlFor="timeOfDay" className="text-sm">Time</Label>
               <Input
                 id="timeOfDay"
                 type="time"
@@ -368,12 +476,13 @@ export function Step4EpisodeConfig({
                     },
                   })
                 }
+                className="bg-background/50"
               />
             </div>
 
             {/* Timezone */}
             <div className="space-y-2">
-              <Label htmlFor="timezone">Timezone</Label>
+              <Label htmlFor="timezone" className="text-sm">Timezone</Label>
               <Select
                 value={formData.publicationSchedule?.timezone || 'America/New_York'}
                 onValueChange={(value) =>
@@ -387,7 +496,7 @@ export function Step4EpisodeConfig({
                   })
                 }
               >
-                <SelectTrigger id="timezone">
+                <SelectTrigger id="timezone" className="bg-background/50">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -404,7 +513,7 @@ export function Step4EpisodeConfig({
           {/* Day of Week (weekly) */}
           {formData.episodeFrequency === 'weekly' && (
             <div className="space-y-2">
-              <Label htmlFor="dayOfWeek">Day of Week</Label>
+              <Label htmlFor="dayOfWeek" className="text-sm">Day of Week</Label>
               <Select
                 value={formData.publicationSchedule?.dayOfWeek?.toString() || ''}
                 onValueChange={(value) =>
@@ -416,7 +525,7 @@ export function Step4EpisodeConfig({
                   })
                 }
               >
-                <SelectTrigger id="dayOfWeek">
+                <SelectTrigger id="dayOfWeek" className="bg-background/50">
                   <SelectValue placeholder="Select day" />
                 </SelectTrigger>
                 <SelectContent>
@@ -433,7 +542,7 @@ export function Step4EpisodeConfig({
           {/* Day of Month (monthly) */}
           {formData.episodeFrequency === 'monthly' && (
             <div className="space-y-2">
-              <Label htmlFor="dayOfMonth">Day of Month</Label>
+              <Label htmlFor="dayOfMonth" className="text-sm">Day of Month</Label>
               <Input
                 id="dayOfMonth"
                 type="number"
@@ -448,6 +557,7 @@ export function Step4EpisodeConfig({
                     },
                   })
                 }
+                className="bg-background/50"
               />
             </div>
           )}

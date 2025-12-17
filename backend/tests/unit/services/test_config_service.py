@@ -13,6 +13,7 @@ from app.services.config_service import (
     get_config_value,
     set_config_value,
     get_all_config,
+    get_default_tts_provider,
 )
 
 
@@ -537,3 +538,67 @@ class TestStandaloneFunctions:
         result = await get_all_config(mock_db)
 
         assert result == mock_configs
+
+
+class TestGetDefaultTTSProvider:
+    """Tests for get_default_tts_provider function."""
+
+    def _create_mock_config(self, value):
+        """Helper to create mock config object with string value."""
+        config = MagicMock()
+        config.config_value = value
+        config.value_type = "string"
+        config.typed_value = value
+        return config
+
+    @pytest.mark.asyncio
+    async def test_returns_configured_provider(self):
+        """Test that get_default_tts_provider returns configured value."""
+        mock_db = AsyncMock()
+        mock_config = self._create_mock_config("chatterbox")
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = mock_config
+        mock_db.execute.return_value = mock_result
+
+        result = await get_default_tts_provider(mock_db)
+
+        assert result == "chatterbox"
+
+    @pytest.mark.asyncio
+    async def test_returns_vibevoice_when_configured(self):
+        """Test that get_default_tts_provider returns vibevoice if configured."""
+        mock_db = AsyncMock()
+        mock_config = self._create_mock_config("vibevoice")
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = mock_config
+        mock_db.execute.return_value = mock_result
+
+        result = await get_default_tts_provider(mock_db)
+
+        assert result == "vibevoice"
+
+    @pytest.mark.asyncio
+    async def test_returns_default_chatterbox_when_not_configured(self):
+        """Test that get_default_tts_provider returns chatterbox when config not found."""
+        mock_db = AsyncMock()
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = None  # Config not found
+        mock_db.execute.return_value = mock_result
+
+        result = await get_default_tts_provider(mock_db)
+
+        assert result == "chatterbox"
+
+    @pytest.mark.asyncio
+    async def test_queries_correct_module_and_key(self):
+        """Test that get_default_tts_provider queries correct module and key."""
+        mock_db = AsyncMock()
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = None
+        mock_db.execute.return_value = mock_result
+
+        await get_default_tts_provider(mock_db)
+
+        # Verify execute was called (which contains the query)
+        mock_db.execute.assert_called_once()
+        # The query should be for module='tts' and config_key='default_provider'

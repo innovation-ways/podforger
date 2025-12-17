@@ -59,8 +59,8 @@ export function CoverImageUpload({ value, preview, onChange, className }: CoverI
 
       img.onload = () => {
         URL.revokeObjectURL(url);
-        if (img.width < 400 || img.height < 400) {
-          resolve('Image must be at least 400x400 pixels');
+        if (img.width < 100 || img.height < 100) {
+          resolve('Image must be at least 100x100 pixels');
         } else {
           resolve(null);
         }
@@ -69,6 +69,67 @@ export function CoverImageUpload({ value, preview, onChange, className }: CoverI
       img.onerror = () => {
         URL.revokeObjectURL(url);
         resolve('Invalid image file');
+      };
+
+      img.src = url;
+    });
+  };
+
+  // Crop image to 400x400 if larger
+  const cropImageIfNeeded = (file: File): Promise<{ file: File; previewUrl: string }> => {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+
+        // If image is within acceptable size, return original
+        if (img.width <= 400 && img.height <= 400) {
+          const previewUrl = URL.createObjectURL(file);
+          resolve({ file, previewUrl });
+          return;
+        }
+
+        // Crop to 400x400 from center
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('Could not get canvas context'));
+          return;
+        }
+
+        const targetSize = 400;
+        canvas.width = targetSize;
+        canvas.height = targetSize;
+
+        // Calculate crop area (center crop)
+        const sourceSize = Math.min(img.width, img.height);
+        const sourceX = (img.width - sourceSize) / 2;
+        const sourceY = (img.height - sourceSize) / 2;
+
+        // Draw cropped and resized image
+        ctx.drawImage(
+          img,
+          sourceX, sourceY, sourceSize, sourceSize, // source rectangle
+          0, 0, targetSize, targetSize // destination rectangle
+        );
+
+        // Convert canvas to blob and create new file
+        canvas.toBlob((blob) => {
+          if (!blob) {
+            reject(new Error('Could not create cropped image'));
+            return;
+          }
+          const croppedFile = new File([blob], file.name, { type: file.type });
+          const previewUrl = URL.createObjectURL(blob);
+          resolve({ file: croppedFile, previewUrl });
+        }, file.type, 0.9);
+      };
+
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error('Could not load image for cropping'));
       };
 
       img.src = url;
@@ -97,9 +158,15 @@ export function CoverImageUpload({ value, preview, onChange, className }: CoverI
       return;
     }
 
-    const previewUrl = URL.createObjectURL(file);
-    setError(null);
-    onChange(file, previewUrl);
+    try {
+      // Crop image if larger than 400x400
+      const { file: processedFile, previewUrl } = await cropImageIfNeeded(file);
+      setError(null);
+      onChange(processedFile, previewUrl);
+    } catch (err) {
+      setError('Failed to process image');
+      onChange(null, null);
+    }
   };
 
   const handleClick = () => {
@@ -165,7 +232,7 @@ export function CoverImageUpload({ value, preview, onChange, className }: CoverI
                 JPEG, PNG, or WebP (max 5MB)
               </p>
               <p className="text-xs text-muted-foreground mt-1">
-                Recommended: 1400x1400 pixels (min: 400x400)
+                Recommended: 1400x1400 pixels (min: 100x100, auto-cropped if larger than 400x400)
               </p>
             </div>
           </div>

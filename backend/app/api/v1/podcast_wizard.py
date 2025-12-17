@@ -46,6 +46,7 @@ from app.services.caster_reference_service import (
     get_casters_by_content_areas,
     validate_casters_exist,
 )
+from app.services.config_service import get_default_tts_provider
 from app.services.caster_reference_service import (
     get_caster_avatar as get_caster_avatar_bytes,
 )
@@ -194,6 +195,9 @@ async def create_podcast(
         cover_image_bytes, cover_image_type = decode_base64_image(request.coverImageData)
         await validate_cover_image(db, cover_image_bytes, cover_image_type)
 
+    # Get the default TTS provider from configuration
+    default_tts_provider = await get_default_tts_provider(db)
+
     # Create podcast
     podcast = Podcast(
         user_id=current_user.user_id,
@@ -208,6 +212,7 @@ async def create_podcast(
         publication_schedule=request.publicationSchedule.model_dump() if request.publicationSchedule else None,
         eligible_host_casters=[request.hostCasterId],
         eligible_guest_casters=request.guestCasterIds,
+        tts_provider=default_tts_provider,
         status='active',
         is_public=False,
         is_active=True
@@ -216,7 +221,9 @@ async def create_podcast(
     await db.flush()
 
     # Create caster instances
-    await create_podcast_casters(db, podcast, request.hostCasterId, request.guestCasterIds)
+    await create_podcast_casters(
+        db, podcast, request.hostCasterId, request.guestCasterIds, default_tts_provider
+    )
 
     # Link content areas
     for content_area_id in request.contentAreaIds:
@@ -608,9 +615,18 @@ async def create_podcast_casters(
     db: AsyncSession,
     podcast: Podcast,
     host_ref_id: int,
-    guest_ref_ids: list[int]
+    guest_ref_ids: list[int],
+    tts_provider: str = "chatterbox"
 ) -> None:
-    """Create Caster instances for podcast from caster references"""
+    """Create Caster instances for podcast from caster references.
+
+    Args:
+        db: Database session
+        podcast: The podcast to create casters for
+        host_ref_id: Reference ID for the host caster
+        guest_ref_ids: Reference IDs for guest casters
+        tts_provider: TTS provider to use for voice generation (from config)
+    """
     # Create host caster
     host_ref = await get_caster_ref_by_id(db, host_ref_id)
     host_caster = Caster(
@@ -621,7 +637,7 @@ async def create_podcast_casters(
         role='host',
         personality_traits=host_ref.personality_traits,
         expertise_areas=host_ref.expertise_areas,
-        voice_provider='vibevoice',
+        voice_provider=tts_provider,
         voice_filename=host_ref.voice_filename,
         language_code=host_ref.language_code,
         is_active=True
@@ -639,7 +655,7 @@ async def create_podcast_casters(
             role='guest',
             personality_traits=guest_ref.personality_traits,
             expertise_areas=guest_ref.expertise_areas,
-            voice_provider='vibevoice',
+            voice_provider=tts_provider,
             voice_filename=guest_ref.voice_filename,
             language_code=guest_ref.language_code,
             is_active=True

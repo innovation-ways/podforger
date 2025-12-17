@@ -12,7 +12,6 @@ import { useCreatePodcast, useUploadCoverImage } from '@/lib/hooks/usePodcasts';
 import { castersApi, contentAreasApi } from '@/lib/api/wizard-api';
 import { WizardFormData, PodcastCreateRequest, LANGUAGE_OPTIONS, DAY_OF_WEEK_OPTIONS } from '@/lib/types/wizard';
 import { Loader2, Edit, CheckCircle } from 'lucide-react';
-import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 
@@ -73,12 +72,13 @@ export function ReviewStep({ data, onEditStep }: ReviewStepProps) {
 
   const handleCreatePodcast = async () => {
     try {
-      let coverImageUrl = data.coverImageUrl;
+      let coverImageData: string | undefined = undefined;
 
-      // Upload cover image first if exists
+      // Upload cover image first if exists and get base64 data URL
       if (data.coverImageFile) {
         const uploadResult = await uploadMutation.mutateAsync(data.coverImageFile);
-        coverImageUrl = uploadResult.url;
+        // The upload endpoint returns a base64 data URL in the 'url' field
+        coverImageData = uploadResult.url;
       }
 
       // Prepare podcast data
@@ -86,7 +86,7 @@ export function ReviewStep({ data, onEditStep }: ReviewStepProps) {
         title: data.title,
         description: data.description,
         language: data.language,
-        coverImageUrl,
+        coverImageData, // Use coverImageData (base64) instead of coverImageUrl
         targetDurationMinutes: data.targetDurationMinutes,
         segmentMix: transformSegmentMix(data.segmentMix, data.targetDurationMinutes),
         episodeFrequency: data.episodeFrequency,
@@ -104,41 +104,6 @@ export function ReviewStep({ data, onEditStep }: ReviewStepProps) {
     } catch (error) {
       // Error handling done in mutation callbacks
       console.error('Failed to create podcast:', error);
-    }
-  };
-
-  const handleSaveAsDraft = async () => {
-    try {
-      let coverImageUrl = data.coverImageUrl;
-
-      // Upload cover image first if exists
-      if (data.coverImageFile) {
-        const uploadResult = await uploadMutation.mutateAsync(data.coverImageFile);
-        coverImageUrl = uploadResult.url;
-      }
-
-      // Prepare podcast data with draft status
-      const podcastData: PodcastCreateRequest = {
-        title: data.title,
-        description: data.description,
-        language: data.language,
-        coverImageUrl,
-        targetDurationMinutes: data.targetDurationMinutes,
-        segmentMix: transformSegmentMix(data.segmentMix, data.targetDurationMinutes),
-        episodeFrequency: data.episodeFrequency,
-        publicationSchedule: data.publicationSchedule,
-        hostCasterId: data.hostCasterId!,
-        guestCasterIds: data.guestCasterIds,
-        contentAreaIds: data.contentAreaIds,
-        status: 'archived', // Using archived status for draft
-      };
-
-      await createMutation.mutateAsync(podcastData);
-
-      // Success - redirect to podcasts list
-      router.push('/dashboard/podcasts');
-    } catch (error) {
-      console.error('Failed to save draft:', error);
     }
   };
 
@@ -331,15 +296,6 @@ export function ReviewStep({ data, onEditStep }: ReviewStepProps) {
               Create Podcast
             </>
           )}
-        </Button>
-
-        <Button
-          variant="outline"
-          onClick={handleSaveAsDraft}
-          disabled={isSubmitting}
-          data-testid="save-draft-button"
-        >
-          Save as Draft
         </Button>
       </div>
     </div>

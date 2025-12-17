@@ -384,6 +384,236 @@ class TopicDiscoveryService:
                 "description": cluster["topic_description"],
             }
 
+    async def discover_topics_without_articles(
+        self,
+        podcast_id: int,
+        content_areas: list[str],
+        topic_focus: str | None = None,
+        target_count: int = 3,
+    ) -> list[Topic]:
+        """
+        Discover topics using LLM without requiring articles.
+
+        This method is used for "topics only" podcasts where the user wants
+        discussion topics generated based on their interests (content areas
+        and topic focus) rather than from news articles.
+
+        The LLM generates original topics relevant to the user's interests
+        while avoiding repetition of recent topics.
+
+        Args:
+            podcast_id: Podcast ID
+            content_areas: List of content area names the user is interested in
+            topic_focus: Optional specific topic focus from user
+            target_count: Number of topics to discover
+
+        Returns:
+            List of discovered Topic objects
+        """
+        # Log to Langfuse if enabled
+        trace = langfuse_client.create_trace(
+            name="topic_discovery_standalone",
+            metadata={
+                "podcast_id": podcast_id,
+                "content_areas": content_areas,
+                "topic_focus": topic_focus,
+                "target_count": target_count,
+            },
+            tags=["topic_discovery", "standalone", f"podcast_{podcast_id}"],
+        )
+
+        logger.info(
+            "Starting standalone topic discovery",
+            podcast_id=podcast_id,
+            content_areas=content_areas,
+            topic_focus=topic_focus,
+            target_count=target_count,
+        )
+
+        # Get recent topics to avoid repetition
+        recent_topics = await self._get_recent_topics(podcast_id, limit=10)
+        recent_topic_titles = [t.topic_title for t in recent_topics]
+
+        topics = []
+        for i in range(target_count):
+            # Include already-generated topics in this batch to avoid duplicates
+            all_recent_titles = recent_topic_titles + [t.topic_title for t in topics]
+
+            topic_data = await self._call_llm_for_standalone_topic(
+                content_areas=content_areas,
+                topic_focus=topic_focus,
+                recent_topics=all_recent_titles,
+            )
+
+            # Check for duplicates
+            is_dup = await self.is_duplicate_topic(
+                podcast_id=podcast_id,
+                title=topic_data["title"],
+                similarity_threshold=0.8,
+            )
+
+            if not is_dup:
+                topic = Topic(
+                    podcast_id=podcast_id,
+                    topic_title=topic_data["title"],
+                    topic_description=topic_data["description"],
+                    relevance_score=75,  # Default relevance score for LLM-generated topics
+                    source_article_count=0,  # No articles for standalone topics
+                    topic_source="llm",
+                    status="active",
+                    is_used=False,
+                )
+                self.db.add(topic)
+                topics.append(topic)
+
+        await self.db.commit()
+
+        for topic in topics:
+            await self.db.refresh(topic)
+
+        # F086: Research each topic via Tavily web search (optional enhancement)
+        from app.services.topic_research_service import TopicResearchService
+
+        research_service = TopicResearchService(self.db)
+
+        for topic in topics:
+            try:
+                await research_service.research_topic(topic.topic_id)
+            except Exception as e:
+                # Log but don't fail - research is enhancement, not requirement
+                logger.warning(
+                    "topic_research_failed",
+                    topic_id=topic.topic_id,
+                    error=str(e),
+                )
+
+        logger.info(
+            "Standalone topic discovery completed",
+            podcast_id=podcast_id,
+            topics_discovered=len(topics),
+        )
+
+        return topics
+
+    async def _get_recent_topics(
+        self,
+        podcast_id: int,
+        limit: int = 10,
+    ) -> list[Topic]:
+        """
+        Get recent topics for a podcast to avoid repetition.
+
+        Args:
+            podcast_id: Podcast ID
+            limit: Maximum number of topics to return
+
+        Returns:
+            List of recent Topic objects
+        """
+        result = await self.db.execute(
+            select(Topic)
+            .where(Topic.podcast_id == podcast_id)
+            .order_by(Topic.created_date.desc())
+            .limit(limit)
+        )
+        return list(result.scalars().all())
+
+    async def _call_llm_for_standalone_topic(
+        self,
+        content_areas: list[str],
+        topic_focus: str | None,
+        recent_topics: list[str],
+    ) -> dict:
+        """
+        Call LLM to generate a topic based on user interests (without articles).
+
+        Args:
+            content_areas: List of content area names
+            topic_focus: Optional specific focus area
+            recent_topics: List of recent topic titles to avoid
+
+        Returns:
+            Dictionary with title and description
+        """
+        # Get LLM config for topic generation
+        llm_config = await self.llm_selector.select_config(usage_context="topic_generation")
+
+        if not llm_config:
+            # Fallback to generic topic
+            logger.warning("No LLM config found for topic generation, using fallback")
+            return {
+                "title": f"Discussion on {content_areas[0] if content_areas else 'General Topics'}",
+                "description": "An engaging discussion on current trends and developments.",
+            }
+
+        # Build context for the prompt
+        content_areas_text = ", ".join(content_areas) if content_areas else "General interest topics"
+        topic_focus_text = topic_focus if topic_focus else "No specific focus"
+        recent_topics_text = "\n".join(f"- {t}" for t in recent_topics) if recent_topics else "None"
+
+        # DD-18: Load prompt from database using PromptTemplateService
+        # Try standalone template first, fall back to inline prompt if not found
+        try:
+            prompt = await self.prompt_service.get_prompt(
+                template_name="topic_generation_standalone",
+                variables={
+                    "content_areas": content_areas_text,
+                    "topic_focus": topic_focus_text,
+                    "recent_topics": recent_topics_text,
+                },
+            )
+        except Exception:
+            # Fallback to inline prompt if template not found
+            prompt = f"""Generate a compelling podcast discussion topic based on the following interests.
+
+User Interests (Content Areas): {content_areas_text}
+Specific Focus: {topic_focus_text}
+
+Recent Topics (DO NOT repeat or create topics too similar to these):
+{recent_topics_text}
+
+Generate a fresh, engaging topic that:
+1. Is relevant to the user's interests and content areas
+2. Is DIFFERENT from the recent topics listed above
+3. Would make for an interesting podcast discussion
+4. Is timely and relevant to current trends
+
+Respond in JSON format:
+{{
+    "title": "Topic Title Here (5-10 words, engaging and specific)",
+    "description": "Brief description here (1-2 sentences explaining what this topic covers)"
+}}"""
+
+        # Get LLM client
+        llm_client = self._create_llm_client(llm_config)
+
+        try:
+            # Call LLM
+            response = await llm_client.chat_completion(
+                messages=[{"role": "user", "content": prompt}],
+                temperature=llm_config.temperature or 0.7,
+                max_tokens=llm_config.max_tokens or 500,
+                response_format="json",
+            )
+
+            # Parse JSON response
+            import json
+
+            topic_data = json.loads(response["content"])
+
+            return {
+                "title": topic_data.get("title", "Discussion Topic"),
+                "description": topic_data.get("description", "An engaging discussion."),
+            }
+
+        except Exception as e:
+            logger.error("LLM call failed for standalone topic generation", error=str(e))
+            # Fallback to generic topic
+            return {
+                "title": f"Exploring {content_areas[0] if content_areas else 'Current Trends'}",
+                "description": "A thought-provoking discussion on recent developments and insights.",
+            }
+
     def _create_llm_client(self, config: LLMConfiguration) -> Any:
         """Create LLM client based on provider (same pattern as classification service)."""
         if config.provider_name == "ollama":

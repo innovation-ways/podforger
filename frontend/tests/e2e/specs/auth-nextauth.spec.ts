@@ -194,6 +194,81 @@ test.describe('NextAuth.js Authentication Flow', () => {
   });
 });
 
+test.describe('Google OAuth Button Visibility', () => {
+  /**
+   * Tests for Google OAuth button visibility fix
+   *
+   * Issue: The "Continue with Google" button was displayed even when
+   * GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET were not configured,
+   * causing nothing to happen when clicked.
+   *
+   * Fix: The button is now conditionally rendered based on whether the
+   * Google provider is available from the /api/auth/providers endpoint.
+   */
+
+  test('sign in page does not show Google button when provider is not configured', async ({ page }) => {
+    await page.goto(SIGNIN_URL);
+
+    // Wait for providers to load (the loading spinner to disappear)
+    await page.waitForLoadState('networkidle');
+
+    // Check the providers API to see what's configured
+    const providersResponse = await page.evaluate(async () => {
+      const res = await fetch('/api/auth/providers');
+      return res.json();
+    });
+
+    // If Google is not in the providers, the button should NOT be visible
+    if (!providersResponse.google) {
+      // Google button should NOT be present
+      await expect(page.getByRole('button', { name: /continue with google/i })).not.toBeVisible();
+
+      // Divider should say "Sign in with email" instead of "or continue with email"
+      await expect(page.getByText(/sign in with email/i)).toBeVisible();
+    } else {
+      // Google IS configured, button should be visible
+      await expect(page.getByRole('button', { name: /continue with google/i })).toBeVisible();
+      await expect(page.getByText(/or continue with email/i)).toBeVisible();
+    }
+  });
+
+  test('register page does not show Google button when provider is not configured', async ({ page }) => {
+    await page.goto('/register');
+
+    // Wait for providers to load
+    await page.waitForLoadState('networkidle');
+
+    // Check the providers API
+    const providersResponse = await page.evaluate(async () => {
+      const res = await fetch('/api/auth/providers');
+      return res.json();
+    });
+
+    // If Google is not configured, button should NOT be visible
+    if (!providersResponse.google) {
+      await expect(page.getByRole('button', { name: /continue with google/i })).not.toBeVisible();
+      await expect(page.getByTestId('google-signup-button')).not.toBeVisible();
+
+      // Divider should say "Sign up with email"
+      await expect(page.getByText(/sign up with email/i)).toBeVisible();
+    } else {
+      // Google IS configured, button should be visible
+      await expect(page.getByTestId('google-signup-button')).toBeVisible();
+      await expect(page.getByText(/or continue with email/i)).toBeVisible();
+    }
+  });
+
+  test('email/password form is always visible regardless of Google config', async ({ page }) => {
+    await page.goto(SIGNIN_URL);
+    await page.waitForLoadState('networkidle');
+
+    // Email and password fields should always be present
+    await expect(page.getByLabel(/email address/i)).toBeVisible();
+    await expect(page.getByLabel(/password/i)).toBeVisible();
+    await expect(page.getByRole('button', { name: /^sign in$/i })).toBeVisible();
+  });
+});
+
 test.describe('Security Verification', () => {
   test('localStorage does not contain any authentication tokens', async ({ page }) => {
     // Navigate through the app
