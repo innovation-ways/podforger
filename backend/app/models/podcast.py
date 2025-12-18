@@ -138,3 +138,54 @@ class Podcast(Base):
 
     def __repr__(self) -> str:
         return f"<Podcast(id={self.podcast_id}, title='{self.title}', status={self.status})>"
+
+    def get_calculated_duration_minutes(self) -> int:
+        """
+        Calculate the actual episode duration from segment_mix configuration.
+
+        Handles multiple segment_mix formats:
+        - Format A (Database/API): {"segments": {"intro": {"included": true, "targetMinutes": 2}, ...}}
+        - Format B (Frontend): {"segments": {"introSegment": {"enabled": true, "targetDuration": 2}, ...}}
+
+        Returns:
+            Calculated total duration in minutes based on enabled segments.
+            Falls back to target_duration_minutes if segment_mix is invalid/missing.
+        """
+        if not self.segment_mix:
+            return self.target_duration_minutes or 20
+
+        segments = self.segment_mix.get("segments", {})
+        if not segments:
+            return self.target_duration_minutes or 20
+
+        total_duration = 0
+
+        # Detect format
+        is_format_a = any(key in segments for key in ["intro", "news", "topics", "outro"])
+        is_format_b = any(key in segments for key in ["introSegment", "newsSegment", "topicSegments", "outroSegment"])
+
+        if is_format_a:
+            # Format A (Database/API format)
+            for segment_key in ["intro", "news", "topics", "outro"]:
+                segment = segments.get(segment_key, {})
+                if segment.get("included", False):
+                    total_duration += segment.get("targetMinutes", 0)
+        elif is_format_b:
+            # Format B (Frontend format)
+            for segment_key in ["introSegment", "newsSegment", "outroSegment"]:
+                segment = segments.get(segment_key, {})
+                if segment.get("enabled", False):
+                    total_duration += segment.get("targetDuration", 0)
+            # Handle topic segments (array format)
+            topic_segments = segments.get("topicSegments", [])
+            for topic in topic_segments:
+                if topic.get("enabled", False):
+                    total_duration += topic.get("targetDuration", 0)
+
+        # If no duration calculated (all segments disabled or invalid), use fallback
+        if total_duration <= 0:
+            return self.target_duration_minutes or 20
+
+        # Round up to nearest integer
+        import math
+        return math.ceil(total_duration)

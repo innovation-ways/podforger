@@ -97,10 +97,13 @@ async def verify_podcast_ownership(
         Podcast if found and user is owner
 
     Raises:
-        HTTPException: 404 if not found, 403 if not owner
+        HTTPException: 404 if not found/deleted, 403 if not owner
     """
     result = await session.execute(
-        select(Podcast).where(Podcast.podcast_id == podcast_id)
+        select(Podcast).where(
+            Podcast.podcast_id == podcast_id,
+            Podcast.status != 'deleted'
+        )
     )
     podcast = result.scalar_one_or_none()
 

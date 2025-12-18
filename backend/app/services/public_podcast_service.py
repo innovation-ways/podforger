@@ -48,8 +48,11 @@ class PublicPodcastService:
         Returns:
             Dict with keys: podcasts (list), total (int)
         """
-        # Base query - only public podcasts
-        query = select(Podcast).where(Podcast.is_public == True)
+        # Base query - only public, non-deleted podcasts
+        query = select(Podcast).where(
+            Podcast.is_public == True,
+            Podcast.status != 'deleted'
+        )
 
         # Exclude podcasts owned by the specified user (for "hide own podcasts" feature)
         if exclude_user_id is not None:
@@ -185,10 +188,12 @@ class PublicPodcastService:
             podcast_id: Podcast ID
 
         Returns:
-            Podcast dict or None if not found/not public
+            Podcast dict or None if not found/not public/deleted
         """
         query = select(Podcast).where(
-            Podcast.podcast_id == podcast_id, Podcast.is_public == True
+            Podcast.podcast_id == podcast_id,
+            Podcast.is_public == True,
+            Podcast.status != 'deleted'
         )
 
         result = await self.session.execute(query)
@@ -307,12 +312,13 @@ class PublicPodcastService:
             offset: Pagination offset
 
         Returns:
-            Dict with episodes list and total count, or None if podcast not public
+            Dict with episodes list and total count, or None if podcast not public/deleted
         """
-        # First verify the podcast is public
+        # First verify the podcast is public and not deleted
         podcast_query = select(Podcast).where(
             Podcast.podcast_id == podcast_id,
             Podcast.is_public == True,
+            Podcast.status != 'deleted',
         )
         podcast_result = await self.session.execute(podcast_query)
         podcast = podcast_result.scalar_one_or_none()
@@ -383,6 +389,7 @@ class PublicPodcastService:
         from app.models.topic import Topic
 
         # Verify podcast is public AND episode belongs to it AND episode is published
+        # Also ensure podcast is not deleted
         query = (
             select(Episode)
             .join(Podcast, Episode.podcast_id == Podcast.podcast_id)
@@ -392,6 +399,7 @@ class PublicPodcastService:
                 Episode.is_public == True,
                 Episode.status == "completed",
                 Podcast.is_public == True,
+                Podcast.status != 'deleted',
             )
         )
         result = await self.session.execute(query)
@@ -400,8 +408,11 @@ class PublicPodcastService:
         if not episode:
             return None
 
-        # Get podcast title
-        podcast_query = select(Podcast.title).where(Podcast.podcast_id == podcast_id)
+        # Get podcast title (exclude deleted)
+        podcast_query = select(Podcast.title).where(
+            Podcast.podcast_id == podcast_id,
+            Podcast.status != 'deleted'
+        )
         podcast_result = await self.session.execute(podcast_query)
         podcast_title = podcast_result.scalar_one_or_none() or "Unknown Podcast"
 

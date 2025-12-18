@@ -471,8 +471,11 @@ class PodcastSubscriptionService:
     # Private helper methods
 
     async def _get_podcast(self, podcast_id: int) -> Podcast | None:
-        """Get a podcast by ID."""
-        query = select(Podcast).where(Podcast.podcast_id == podcast_id)
+        """Get a podcast by ID (excludes deleted podcasts)."""
+        query = select(Podcast).where(
+            Podcast.podcast_id == podcast_id,
+            Podcast.status != 'deleted'
+        )
         result = await self.db.execute(query)
         return result.scalar_one_or_none()
 

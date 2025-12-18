@@ -93,7 +93,7 @@ class PodcastStatsService:
         """
         logger.info("get_my_public_podcasts_stats", user_id=user_id)
 
-        # Get all public podcasts owned by user
+        # Get all public podcasts owned by user (exclude deleted)
         query = (
             select(Podcast)
             .where(
@@ -101,6 +101,7 @@ class PodcastStatsService:
                     Podcast.user_id == user_id,
                     Podcast.is_public == True,
                     Podcast.is_active == True,
+                    Podcast.status != 'deleted',
                 )
             )
             .order_by(Podcast.subscriber_count.desc())
@@ -340,7 +341,10 @@ class PodcastStatsService:
         Raises:
             ValueError: If podcast not found or user is not owner
         """
-        query = select(Podcast).where(Podcast.podcast_id == podcast_id)
+        query = select(Podcast).where(
+            Podcast.podcast_id == podcast_id,
+            Podcast.status != 'deleted'
+        )
         result = await self.db.execute(query)
         podcast = result.scalar_one_or_none()
 

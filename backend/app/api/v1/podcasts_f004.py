@@ -170,10 +170,15 @@ async def get_podcasts(
 ):
     """
     Get all user's podcasts with optional status filter.
+
+    Deleted podcasts are never returned.
     """
     stmt = (
         select(Podcast)
-        .where(Podcast.user_id == current_user.id)
+        .where(
+            Podcast.user_id == current_user.id,
+            Podcast.status != 'deleted'
+        )
         .options(selectinload(Podcast.content_areas))
     )
 
@@ -196,12 +201,15 @@ async def get_podcast(
 ):
     """
     Get single podcast with full details including episode statistics.
+
+    Deleted podcasts return 404.
     """
     stmt = (
         select(Podcast)
         .where(
             Podcast.podcast_id == podcast_id,
-            Podcast.user_id == current_user.id
+            Podcast.user_id == current_user.id,
+            Podcast.status != 'deleted'
         )
         .options(selectinload(Podcast.content_areas))
     )
@@ -236,10 +244,13 @@ async def update_podcast(
 ):
     """
     Update existing podcast.
+
+    Deleted podcasts cannot be updated.
     """
     stmt = select(Podcast).where(
         Podcast.podcast_id == podcast_id,
-        Podcast.user_id == current_user.id
+        Podcast.user_id == current_user.id,
+        Podcast.status != 'deleted'
     )
     result = await db.execute(stmt)
     podcast = result.scalar_one_or_none()
@@ -309,10 +320,13 @@ async def toggle_podcast_status(
 ):
     """
     Toggle podcast status between active and archived.
+
+    Deleted podcasts cannot have their status changed.
     """
     stmt = select(Podcast).where(
         Podcast.podcast_id == podcast_id,
-        Podcast.user_id == current_user.id
+        Podcast.user_id == current_user.id,
+        Podcast.status != 'deleted'
     )
     result = await db.execute(stmt)
     podcast = result.scalar_one_or_none()
@@ -351,10 +365,12 @@ async def delete_podcast(
     Soft delete podcast by setting is_active=False and status='deleted'.
 
     Does NOT remove the record from the database.
+    Already deleted podcasts return 404.
     """
     stmt = select(Podcast).where(
         Podcast.podcast_id == podcast_id,
-        Podcast.user_id == current_user.id
+        Podcast.user_id == current_user.id,
+        Podcast.status != 'deleted'
     )
     result = await db.execute(stmt)
     podcast = result.scalar_one_or_none()

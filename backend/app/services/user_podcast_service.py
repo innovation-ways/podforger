@@ -124,10 +124,16 @@ class UserPodcastService:
         if not user_podcast or user_podcast.role != "owner":
             raise ValueError("owner permission required")
 
-        # Update podcast
-        podcast_query = select(Podcast).where(Podcast.podcast_id == podcast_id)
+        # Update podcast (exclude deleted)
+        podcast_query = select(Podcast).where(
+            Podcast.podcast_id == podcast_id,
+            Podcast.status != 'deleted'
+        )
         podcast_result = await self.session.execute(podcast_query)
-        podcast = podcast_result.scalar_one()
+        podcast = podcast_result.scalar_one_or_none()
+
+        if not podcast:
+            raise ValueError("Podcast not found")
 
         podcast.is_public = is_public
         await self.session.commit()

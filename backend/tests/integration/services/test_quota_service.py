@@ -550,3 +550,152 @@ async def test_f091_episode_generation_alacarte_only_no_monthly(
     assert result["will_use_alacarte"] is True
     assert result["remaining_monthly_minutes"] == 0
     assert result["remaining_alacarte_minutes"] == 35
+
+
+# =============================================================================
+# CRITICAL: Segment Mix Duration Calculation Tests
+# =============================================================================
+
+
+@pytest.mark.asyncio
+async def test_podcast_calculated_duration_uses_segment_mix_not_target_duration(
+    session, test_user, free_tier_config
+):
+    """
+    CRITICAL: Quota check should use calculated duration from segment_mix,
+    NOT the stale target_duration_minutes field.
+
+    This was a production bug where podcast_id=13 had:
+    - target_duration_minutes: 20 (stale value)
+    - segment_mix with only topics enabled: 4 minutes
+
+    The quota check was incorrectly using 20 minutes instead of 4.
+    """
+    # Create podcast with mismatched target_duration_minutes and segment_mix
+    podcast = Podcast(
+        podcast_id=13,
+        user_id=test_user.id,
+        title="Test short podcast",
+        target_duration_minutes=20,  # Stale value - should be ignored
+        segment_mix={
+            "segments": {
+                "intro": {"included": False, "targetMinutes": 0.5},
+                "news": {"included": False, "targetMinutes": 0},
+                "topics": {"included": True, "targetMinutes": 4},
+                "outro": {"included": False, "targetMinutes": 0},
+            },
+            "totalDurationMinutes": 20  # Also stale
+        }
+    )
+    session.add(podcast)
+    await session.commit()
+
+    # Verify calculated duration is 4, not 20
+    calculated_duration = podcast.get_calculated_duration_minutes()
+    assert calculated_duration == 4, (
+        f"Expected 4 minutes from segment_mix but got {calculated_duration}. "
+        "Quota check would incorrectly block users with insufficient minutes."
+    )
+
+
+@pytest.mark.asyncio
+async def test_quota_check_with_segment_mix_duration_allows_short_episode(
+    session, test_user, free_tier_config, mocker
+):
+    """
+    CRITICAL: User with 18 minutes should be able to generate 4-minute episode.
+
+    Production bug scenario:
+    - User has 18 a la carte minutes
+    - Podcast configured for 4-minute topics only via segment_mix
+    - target_duration_minutes incorrectly set to 20
+    - Quota check was blocking with "Insufficient minutes... Requested: 20"
+
+    Expected: ALLOWED (18 available > 4 requested)
+    """
+    # Mock 18 a la carte minutes (user's actual balance)
+    mocker.patch.object(QuotaService, "_get_alacarte_balance", return_value=18)
+    mocker.patch.object(QuotaService, "_get_monthly_usage", return_value=0)
+
+    tier_service = TierService(session)
+    quota_service = QuotaService(session, tier_service)
+
+    # Use the CORRECT calculated duration (4 minutes from segment_mix)
+    # This simulates what episodes.py now does after the fix
+    calculated_duration = 4  # From segment_mix, not target_duration_minutes=20
+
+    result = await quota_service.can_generate_episode(
+        user_id=test_user.id,
+        requested_duration_minutes=calculated_duration
+    )
+
+    assert result["allowed"] is True, (
+        f"Expected allowed=True for 4-minute episode with 18 minutes available. "
+        f"Got: {result}"
+    )
+    assert result["will_use_alacarte"] is True
+
+
+@pytest.mark.asyncio
+async def test_quota_check_fails_when_stale_target_duration_used(
+    session, test_user, free_tier_config, mocker
+):
+    """
+    Demonstrates the bug: using stale target_duration_minutes blocks valid requests.
+
+    This test documents the incorrect behavior before the fix.
+    """
+    # Mock 18 a la carte minutes
+    mocker.patch.object(QuotaService, "_get_alacarte_balance", return_value=18)
+    mocker.patch.object(QuotaService, "_get_monthly_usage", return_value=0)
+
+    tier_service = TierService(session)
+    quota_service = QuotaService(session, tier_service)
+
+    # Use the STALE target_duration_minutes (20 minutes) - this was the bug
+    stale_duration = 20
+
+    result = await quota_service.can_generate_episode(
+        user_id=test_user.id,
+        requested_duration_minutes=stale_duration
+    )
+
+    # This SHOULD fail because 20 > 18 available
+    assert result["allowed"] is False, (
+        "Using stale 20-minute duration should fail with only 18 minutes available"
+    )
+    assert "Insufficient minutes" in result["reason"]
+
+
+@pytest.mark.asyncio
+async def test_podcast_calculated_duration_format_b_frontend(
+    session, test_user, free_tier_config
+):
+    """
+    Test calculated duration with Format B (frontend) segment_mix.
+    """
+    podcast = Podcast(
+        podcast_id=14,
+        user_id=test_user.id,
+        title="Frontend format podcast",
+        target_duration_minutes=30,  # Should be ignored
+        segment_mix={
+            "segments": {
+                "introSegment": {"enabled": True, "targetDuration": 2},
+                "newsSegment": {"enabled": False, "targetDuration": 10},
+                "topicSegments": [
+                    {"enabled": True, "targetDuration": 5},
+                    {"enabled": True, "targetDuration": 5},
+                ],
+                "outroSegment": {"enabled": True, "targetDuration": 1},
+            }
+        }
+    )
+    session.add(podcast)
+    await session.commit()
+
+    # 2 + 5 + 5 + 1 = 13 (news disabled)
+    calculated_duration = podcast.get_calculated_duration_minutes()
+    assert calculated_duration == 13, (
+        f"Expected 13 minutes from Format B segment_mix but got {calculated_duration}"
+    )

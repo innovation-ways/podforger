@@ -82,6 +82,47 @@ class EpisodeService:
 
         return audio_path
 
+    def _get_news_duration_from_segment_mix(self, podcast: Podcast) -> int:
+        """
+        Get news segment duration from segment_mix configuration.
+
+        Handles multiple segment_mix formats:
+        - Format A (Database/API): {"segments": {"news": {"included": true, "targetMinutes": 10}, ...}}
+        - Format B (Frontend): {"segments": {"newsSegment": {"enabled": true, "targetDuration": 10}, ...}}
+
+        Returns:
+            News segment duration in minutes.
+            Falls back to 66% of calculated total duration if news not configured.
+        """
+        if not podcast.segment_mix:
+            # Fallback: 66% of total duration for news
+            return int(podcast.get_calculated_duration_minutes() * 0.66)
+
+        segments = podcast.segment_mix.get("segments", {})
+        if not segments:
+            return int(podcast.get_calculated_duration_minutes() * 0.66)
+
+        # Format A (Database/API format)
+        if "news" in segments:
+            news_config = segments.get("news", {})
+            if news_config.get("included", False):
+                return int(news_config.get("targetMinutes", 10))
+            else:
+                # News disabled - return 0 (no articles needed)
+                return 0
+
+        # Format B (Frontend format)
+        if "newsSegment" in segments:
+            news_config = segments.get("newsSegment", {})
+            if news_config.get("enabled", False):
+                return int(news_config.get("targetDuration", 10))
+            else:
+                # News disabled - return 0
+                return 0
+
+        # Fallback
+        return int(podcast.get_calculated_duration_minutes() * 0.66)
+
     async def create_episode(
         self,
         podcast_id: int,
@@ -319,8 +360,8 @@ class EpisodeService:
 
         # Calculate target count if not provided
         if target_count is None:
-            # Use 2/3 of episode duration for news segment
-            news_segment_duration = int(podcast.target_duration_minutes * 0.66)
+            # Get news segment duration from segment_mix if available
+            news_segment_duration = self._get_news_duration_from_segment_mix(podcast)
             target_count = self.article_selector.calculate_target_article_count(
                 target_duration_minutes=news_segment_duration
             )

@@ -179,12 +179,15 @@ class PodcastService:
             podcast_id: Podcast ID
 
         Returns:
-            Podcast if found, None otherwise
+            Podcast if found, None otherwise (deleted podcasts return None)
         """
         result = await self.session.execute(
             select(Podcast)
             .options(selectinload(Podcast.content_areas))
-            .where(Podcast.podcast_id == podcast_id)
+            .where(
+                Podcast.podcast_id == podcast_id,
+                Podcast.status != 'deleted'
+            )
         )
         return result.scalar_one_or_none()
 
@@ -262,8 +265,8 @@ class PodcastService:
                 "page_size": int
             }
         """
-        # Build query
-        query = select(Podcast)
+        # Build query - always exclude deleted podcasts
+        query = select(Podcast).where(Podcast.status != 'deleted')
         filters = []
 
         # Filter by user ownership via UserPodcast
@@ -279,8 +282,8 @@ class PodcastService:
         if filters:
             query = query.where(and_(*filters))
 
-        # Get total count
-        count_query = select(func.count()).select_from(Podcast)
+        # Get total count - always exclude deleted podcasts
+        count_query = select(func.count()).select_from(Podcast).where(Podcast.status != 'deleted')
         if user_id is not None:
             count_query = count_query.join(
                 UserPodcast, Podcast.podcast_id == UserPodcast.podcast_id
@@ -681,11 +684,14 @@ class PodcastService:
                 "has_podcasts": bool
             }
         """
-        # Count podcasts owned by user
+        # Count podcasts owned by user (exclude deleted)
         count_result = await self.session.execute(
             select(func.count())
             .select_from(Podcast)
-            .where(Podcast.user_id == user_id)
+            .where(
+                Podcast.user_id == user_id,
+                Podcast.status != 'deleted'
+            )
         )
         count = count_result.scalar() or 0
 
@@ -820,11 +826,14 @@ class PodcastService:
         from sqlalchemy.orm import selectinload
 
 
-        # Load podcast with eager loading
+        # Load podcast with eager loading (exclude deleted)
         result = await self.session.execute(
             select(Podcast)
             .options(selectinload(Podcast.content_areas))
-            .where(Podcast.podcast_id == podcast_id)
+            .where(
+                Podcast.podcast_id == podcast_id,
+                Podcast.status != 'deleted'
+            )
         )
         podcast = result.scalar_one_or_none()
 

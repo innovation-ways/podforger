@@ -18,8 +18,22 @@ depends_on = None
 
 
 def upgrade() -> None:
-    # Drop the existing check constraint
-    op.drop_constraint('ck_podcasts_status', 'podcasts', type_='check')
+    # Drop existing check constraints (there may be multiple from different migrations)
+    # Try dropping both possible constraint names
+    try:
+        op.drop_constraint('ck_podcasts_status', 'podcasts', type_='check')
+    except Exception:
+        pass  # Constraint may not exist
+
+    try:
+        op.drop_constraint('podcasts_status_check', 'podcasts', type_='check')
+    except Exception:
+        pass  # Constraint may not exist
+
+    try:
+        op.drop_constraint('ck_podcasts_podcasts_status_check', 'podcasts', type_='check')
+    except Exception:
+        pass  # Constraint may not exist
 
     # Create new check constraint with 'deleted' added
     op.create_check_constraint(

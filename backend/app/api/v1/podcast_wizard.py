@@ -113,7 +113,10 @@ async def get_podcast_cover(
     current_user = await get_optional_current_user(request, db)
 
     result = await db.execute(
-        select(Podcast).where(Podcast.podcast_id == podcast_id)
+        select(Podcast).where(
+            Podcast.podcast_id == podcast_id,
+            Podcast.status != 'deleted'
+        )
     )
     podcast = result.scalar_one_or_none()
 
@@ -271,9 +274,13 @@ async def list_podcasts(
 ):
     """List podcasts for current user with pagination"""
     # Use user_podcasts association table to find podcasts owned by the user
+    # Never return deleted podcasts
     query = select(Podcast).join(
         UserPodcast, Podcast.podcast_id == UserPodcast.podcast_id
-    ).where(UserPodcast.user_id == current_user.user_id)
+    ).where(
+        UserPodcast.user_id == current_user.user_id,
+        Podcast.status != 'deleted'
+    )
 
     if status:
         query = query.where(Podcast.status == status)
@@ -501,10 +508,16 @@ async def publish_podcast(
 # ========== Helper Functions ==========
 
 async def get_podcast_or_404(db: AsyncSession, podcast_id: int, user_id: int) -> Podcast:
-    """Get podcast or raise 404, verify ownership via user_podcasts association"""
-    # First get the podcast
+    """Get podcast or raise 404, verify ownership via user_podcasts association.
+
+    Deleted podcasts are not returned.
+    """
+    # First get the podcast (exclude deleted)
     result = await db.execute(
-        select(Podcast).where(Podcast.podcast_id == podcast_id)
+        select(Podcast).where(
+            Podcast.podcast_id == podcast_id,
+            Podcast.status != 'deleted'
+        )
     )
     podcast = result.scalar_one_or_none()
 

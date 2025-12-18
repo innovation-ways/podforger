@@ -767,12 +767,15 @@ async def trigger_episode_generation(
         )
 
     # F048: Check quota before generation
-    # Get podcast to determine requested duration
+    # Get podcast to determine requested duration (exclude deleted)
     from sqlalchemy import select
 
     from app.models.podcast import Podcast
 
-    stmt = select(Podcast).where(Podcast.podcast_id == request.podcast_id)
+    stmt = select(Podcast).where(
+        Podcast.podcast_id == request.podcast_id,
+        Podcast.status != 'deleted'
+    )
     result_podcast = await db.execute(stmt)
     podcast = result_podcast.scalar_one_or_none()
 
@@ -799,8 +802,9 @@ async def trigger_episode_generation(
             }
         )
 
-    # Check episode generation quota
-    requested_duration = podcast.target_duration_minutes
+    # Check episode generation quota using calculated duration from segment_mix
+    # This ensures quota check uses actual configured duration, not stale target_duration_minutes
+    requested_duration = podcast.get_calculated_duration_minutes()
     await check_episode_quota(
         user_id=current_user.user_id,
         requested_duration_minutes=requested_duration,

@@ -237,12 +237,15 @@ class ScheduleExecutionService:
         }
 
     async def _get_podcast(self, podcast_id: int | None) -> Podcast | None:
-        """Fetch podcast by ID."""
+        """Fetch podcast by ID (excludes deleted podcasts)."""
         if not podcast_id:
             return None
 
         result = await self.session.execute(
-            select(Podcast).where(Podcast.podcast_id == podcast_id)
+            select(Podcast).where(
+                Podcast.podcast_id == podcast_id,
+                Podcast.status != 'deleted'
+            )
         )
         return result.scalar_one_or_none()
 
@@ -273,7 +276,8 @@ class ScheduleExecutionService:
 
             # DD-F060 FR-04: Apply RTF formula for quota calculation
             # required_minutes = target_duration × rtf_schedule_value
-            target_duration = podcast.target_duration_minutes or 15
+            # Use calculated duration from segment_mix, not stale target_duration_minutes
+            target_duration = podcast.get_calculated_duration_minutes()
             rtf_value = settings.RTF_SCHEDULE_VALUE
             required = int(target_duration * rtf_value)
 

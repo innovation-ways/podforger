@@ -133,7 +133,8 @@ async def scheduled_episode_creation_task(payload: dict) -> dict[str, Any]:
             tier_service = TierService(session)
             quota_service = QuotaService(session, tier_service)
 
-            target_duration = podcast.target_duration_minutes
+            # Use calculated duration from segment_mix, not stale target_duration_minutes
+            target_duration = podcast.get_calculated_duration_minutes()
             quota_check = await quota_service.can_generate_episode(
                 user_id=user_id,
                 requested_duration_minutes=target_duration

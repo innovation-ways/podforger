@@ -752,3 +752,129 @@ class TestCalculateEpisodeStatistics:
             await service.calculate_episode_statistics(episode_id=999)
 
         assert "Episode 999 not found" in str(exc_info.value)
+
+
+class TestGetNewsDurationFromSegmentMix:
+    """Tests for _get_news_duration_from_segment_mix method.
+
+    This is critical for ensuring article selection uses the correct
+    news segment duration from segment_mix configuration.
+    """
+
+    @pytest.fixture
+    def service(self):
+        """Create EpisodeService with mocked dependencies."""
+        mock_session = AsyncMock()
+        with patch("app.services.episode_service.EpisodeStateMachine"), \
+             patch("app.services.episode_service.ArticleSelectionService"), \
+             patch("app.services.episode_service.create_storage_service"):
+            service = EpisodeService(mock_session)
+            return service
+
+    def test_format_a_news_enabled(self, service):
+        """Test Format A with news segment enabled."""
+        mock_podcast = MagicMock()
+        mock_podcast.segment_mix = {
+            "segments": {
+                "intro": {"included": True, "targetMinutes": 2},
+                "news": {"included": True, "targetMinutes": 10},
+                "topics": {"included": True, "targetMinutes": 15},
+                "outro": {"included": True, "targetMinutes": 1},
+            }
+        }
+
+        result = service._get_news_duration_from_segment_mix(mock_podcast)
+        assert result == 10
+
+    def test_format_a_news_disabled(self, service):
+        """Test Format A with news segment disabled returns 0."""
+        mock_podcast = MagicMock()
+        mock_podcast.segment_mix = {
+            "segments": {
+                "intro": {"included": False, "targetMinutes": 0.5},
+                "news": {"included": False, "targetMinutes": 0},
+                "topics": {"included": True, "targetMinutes": 4},
+                "outro": {"included": False, "targetMinutes": 0},
+            }
+        }
+
+        result = service._get_news_duration_from_segment_mix(mock_podcast)
+        assert result == 0
+
+    def test_format_b_news_enabled(self, service):
+        """Test Format B with news segment enabled."""
+        mock_podcast = MagicMock()
+        mock_podcast.segment_mix = {
+            "segments": {
+                "introSegment": {"enabled": True, "targetDuration": 2},
+                "newsSegment": {"enabled": True, "targetDuration": 8},
+                "topicSegments": [{"enabled": True, "targetDuration": 15}],
+                "outroSegment": {"enabled": True, "targetDuration": 1},
+            }
+        }
+
+        result = service._get_news_duration_from_segment_mix(mock_podcast)
+        assert result == 8
+
+    def test_format_b_news_disabled(self, service):
+        """Test Format B with news segment disabled returns 0."""
+        mock_podcast = MagicMock()
+        mock_podcast.segment_mix = {
+            "segments": {
+                "introSegment": {"enabled": True, "targetDuration": 2},
+                "newsSegment": {"enabled": False, "targetDuration": 10},
+                "topicSegments": [{"enabled": True, "targetDuration": 5}],
+                "outroSegment": {"enabled": True, "targetDuration": 1},
+            }
+        }
+
+        result = service._get_news_duration_from_segment_mix(mock_podcast)
+        assert result == 0
+
+    def test_no_segment_mix_fallback(self, service):
+        """Test fallback to 66% of calculated duration when no segment_mix."""
+        mock_podcast = MagicMock()
+        mock_podcast.segment_mix = None
+        mock_podcast.get_calculated_duration_minutes.return_value = 15
+
+        result = service._get_news_duration_from_segment_mix(mock_podcast)
+        # 15 * 0.66 = 9.9 -> int = 9
+        assert result == 9
+
+    def test_empty_segment_mix_fallback(self, service):
+        """Test fallback when segment_mix is empty dict."""
+        mock_podcast = MagicMock()
+        mock_podcast.segment_mix = {}
+        mock_podcast.get_calculated_duration_minutes.return_value = 20
+
+        result = service._get_news_duration_from_segment_mix(mock_podcast)
+        # 20 * 0.66 = 13.2 -> int = 13
+        assert result == 13
+
+    def test_no_segments_key_fallback(self, service):
+        """Test fallback when segment_mix has no 'segments' key."""
+        mock_podcast = MagicMock()
+        mock_podcast.segment_mix = {"totalDurationMinutes": 30}
+        mock_podcast.get_calculated_duration_minutes.return_value = 30
+
+        result = service._get_news_duration_from_segment_mix(mock_podcast)
+        # 30 * 0.66 = 19.8 -> int = 19
+        assert result == 19
+
+    def test_podcast_13_scenario(self, service):
+        """Test the exact podcast_id=13 scenario that caused the bug."""
+        mock_podcast = MagicMock()
+        mock_podcast.target_duration_minutes = 20  # Stale value
+        mock_podcast.segment_mix = {
+            "segments": {
+                "intro": {"included": False, "targetMinutes": 0.5},
+                "news": {"included": False, "targetMinutes": 0},
+                "topics": {"included": True, "targetMinutes": 4},
+                "outro": {"included": False, "targetMinutes": 0},
+            },
+            "totalDurationMinutes": 20
+        }
+
+        result = service._get_news_duration_from_segment_mix(mock_podcast)
+        # News is disabled, should return 0 (not articles needed)
+        assert result == 0
