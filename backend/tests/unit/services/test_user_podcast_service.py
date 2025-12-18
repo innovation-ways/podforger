@@ -304,8 +304,8 @@ class TestSetPodcastPrivacy:
         user_podcast_result.scalar_one_or_none.return_value = user_podcast
 
         # Mock podcast query
-        podcast_result = Mock()  # scalar_one is NOT async
-        podcast_result.scalar_one.return_value = podcast
+        podcast_result = Mock()  # scalar_one_or_none is NOT async
+        podcast_result.scalar_one_or_none.return_value = podcast
 
         mock_db_session.execute.side_effect = [
             user_podcast_result,

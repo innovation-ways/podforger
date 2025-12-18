@@ -34,6 +34,7 @@ class TestScheduledEpisodeCreationTask:
         podcast.podcast_id = 1
         podcast.title = "Test Podcast"
         podcast.target_duration_minutes = 15
+        podcast.get_calculated_duration_minutes = MagicMock(return_value=15)
         podcast.status = "active"
         podcast.read_only = False
         return podcast
@@ -758,6 +759,7 @@ class TestScheduledEpisodeCreationSuccessPath:
         podcast.podcast_id = 1
         podcast.title = "Test Podcast"
         podcast.target_duration_minutes = 15
+        podcast.get_calculated_duration_minutes = MagicMock(return_value=15)
         podcast.status = "active"
         podcast.read_only = False
         return podcast

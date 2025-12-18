@@ -51,6 +51,41 @@ def podcast_factory():
     return _create_podcast
 
 
+def create_per_podcast_mocks(episode_count=5, num_podcasts=1):
+    """
+    Create mock results for per-podcast queries (episode_count, last_episode, owner).
+
+    For each podcast, the service executes 3 queries:
+    1. episode_count_query
+    2. last_episode_query
+    3. owner_query
+
+    Returns list of mock results for all podcasts.
+    """
+    mocks = []
+    for _ in range(num_podcasts):
+        # Episode count
+        episode_count_result = MagicMock()
+        episode_count_result.scalar_one.return_value = episode_count
+        mocks.append(episode_count_result)
+
+        # Last episode date
+        last_episode_result = MagicMock()
+        last_episode_result.scalar_one_or_none.return_value = datetime(2025, 1, 15, tzinfo=timezone.utc)
+        mocks.append(last_episode_result)
+
+        # Owner info
+        owner_result = MagicMock()
+        owner_row = MagicMock()
+        owner_row.first_name = "Test"
+        owner_row.last_name = "User"
+        owner_row.email = "test@example.com"
+        owner_result.first.return_value = owner_row
+        mocks.append(owner_result)
+
+    return mocks
+
+
 # ============================================================================
 # Test get_public_podcasts - Basic Functionality
 # ============================================================================
@@ -83,17 +118,12 @@ class TestGetPublicPodcastsBasic:
             podcast3,
         ]
 
-        # Mock episode count queries (3 podcasts = 3 episode count queries)
-        episode_count_result = MagicMock()
-        episode_count_result.scalar_one.return_value = 5
-
         # Mock session.execute to return different results based on call order
+        # For each podcast: episode_count, last_episode, owner (3 queries per podcast)
         mock_session.execute.side_effect = [
             count_result,  # First call: count query
             podcasts_result,  # Second call: podcasts query
-            episode_count_result,  # Third call: episode count for podcast 1
-            episode_count_result,  # Fourth call: episode count for podcast 2
-            episode_count_result,  # Fifth call: episode count for podcast 3
+            *create_per_podcast_mocks(episode_count=5, num_podcasts=3),
         ]
 
         # Act
@@ -125,14 +155,10 @@ class TestGetPublicPodcastsBasic:
         podcasts_result = MagicMock()
         podcasts_result.scalars.return_value.all.return_value = [podcast]
 
-        # Mock episode count query
-        episode_count_result = MagicMock()
-        episode_count_result.scalar_one.return_value = 10
-
         mock_session.execute.side_effect = [
             count_result,
             podcasts_result,
-            episode_count_result,
+            *create_per_podcast_mocks(episode_count=10, num_podcasts=1),
         ]
 
         # Act
@@ -160,14 +186,10 @@ class TestGetPublicPodcastsBasic:
         podcasts_result = MagicMock()
         podcasts_result.scalars.return_value.all.return_value = [podcast]
 
-        # Mock episode count
-        episode_count_result = MagicMock()
-        episode_count_result.scalar_one.return_value = 5
-
         mock_session.execute.side_effect = [
             count_result,
             podcasts_result,
-            episode_count_result,
+            *create_per_podcast_mocks(episode_count=5, num_podcasts=1),
         ]
 
         # Act
@@ -198,14 +220,10 @@ class TestGetPublicPodcastsBasic:
         podcasts_result = MagicMock()
         podcasts_result.scalars.return_value.all.return_value = [podcast]
 
-        # Mock episode count
-        episode_count_result = MagicMock()
-        episode_count_result.scalar_one.return_value = 0
-
         mock_session.execute.side_effect = [
             count_result,
             podcasts_result,
-            episode_count_result,
+            *create_per_podcast_mocks(episode_count=0, num_podcasts=1),
         ]
 
         # Act
@@ -316,14 +334,10 @@ class TestGetPublicPodcastsFiltering:
         podcasts_result = MagicMock()
         podcasts_result.scalars.return_value.all.return_value = [podcast]
 
-        # Mock episode count
-        episode_count_result = MagicMock()
-        episode_count_result.scalar_one.return_value = 5
-
         mock_session.execute.side_effect = [
             count_result,
             podcasts_result,
-            episode_count_result,
+            *create_per_podcast_mocks(episode_count=5, num_podcasts=1),
         ]
 
         # Act
@@ -333,7 +347,7 @@ class TestGetPublicPodcastsFiltering:
         assert result["total"] == 1
         assert len(result["podcasts"]) == 1
         # Verify session.execute was called (query was built with search filter)
-        assert mock_session.execute.call_count == 3
+        assert mock_session.execute.call_count == 5
 
     @pytest.mark.asyncio
     async def test_get_public_podcasts_filters_by_language(
@@ -353,15 +367,10 @@ class TestGetPublicPodcastsFiltering:
         podcasts_result = MagicMock()
         podcasts_result.scalars.return_value.all.return_value = [podcast1, podcast2]
 
-        # Mock episode counts
-        episode_count_result = MagicMock()
-        episode_count_result.scalar_one.return_value = 3
-
         mock_session.execute.side_effect = [
             count_result,
             podcasts_result,
-            episode_count_result,
-            episode_count_result,
+            *create_per_podcast_mocks(episode_count=3, num_podcasts=2),
         ]
 
         # Act
@@ -390,14 +399,10 @@ class TestGetPublicPodcastsFiltering:
         podcasts_result = MagicMock()
         podcasts_result.scalars.return_value.all.return_value = [podcast]
 
-        # Mock episode count
-        episode_count_result = MagicMock()
-        episode_count_result.scalar_one.return_value = 5
-
         mock_session.execute.side_effect = [
             count_result,
             podcasts_result,
-            episode_count_result,
+            *create_per_podcast_mocks(episode_count=5, num_podcasts=1),
         ]
 
         # Act
@@ -405,7 +410,7 @@ class TestGetPublicPodcastsFiltering:
 
         # Assert
         assert result["total"] == 1
-        assert mock_session.execute.call_count == 3
+        assert mock_session.execute.call_count == 5
 
     @pytest.mark.asyncio
     async def test_get_public_podcasts_combines_multiple_filters(
@@ -429,14 +434,10 @@ class TestGetPublicPodcastsFiltering:
         podcasts_result = MagicMock()
         podcasts_result.scalars.return_value.all.return_value = [podcast]
 
-        # Mock episode count
-        episode_count_result = MagicMock()
-        episode_count_result.scalar_one.return_value = 5
-
         mock_session.execute.side_effect = [
             count_result,
             podcasts_result,
-            episode_count_result,
+            *create_per_podcast_mocks(episode_count=5, num_podcasts=1),
         ]
 
         # Act
@@ -473,15 +474,10 @@ class TestGetPublicPodcastsPagination:
         podcasts_result = MagicMock()
         podcasts_result.scalars.return_value.all.return_value = [podcast1, podcast2]
 
-        # Mock episode counts
-        episode_count_result = MagicMock()
-        episode_count_result.scalar_one.return_value = 5
-
         mock_session.execute.side_effect = [
             count_result,
             podcasts_result,
-            episode_count_result,
-            episode_count_result,
+            *create_per_podcast_mocks(episode_count=5, num_podcasts=2),
         ]
 
         # Act
@@ -507,15 +503,10 @@ class TestGetPublicPodcastsPagination:
         podcasts_result = MagicMock()
         podcasts_result.scalars.return_value.all.return_value = [podcast3, podcast4]
 
-        # Mock episode counts
-        episode_count_result = MagicMock()
-        episode_count_result.scalar_one.return_value = 5
-
         mock_session.execute.side_effect = [
             count_result,
             podcasts_result,
-            episode_count_result,
-            episode_count_result,
+            *create_per_podcast_mocks(episode_count=5, num_podcasts=2),
         ]
 
         # Act
@@ -524,7 +515,7 @@ class TestGetPublicPodcastsPagination:
         # Assert
         assert len(result["podcasts"]) == 2
         # Note: We can't verify exact IDs with mocks, but we verify the call was made
-        assert mock_session.execute.call_count == 4
+        assert mock_session.execute.call_count == 8
 
     @pytest.mark.asyncio
     async def test_get_public_podcasts_orders_by_created_date_desc(
@@ -555,16 +546,10 @@ class TestGetPublicPodcastsPagination:
             podcast3,
         ]
 
-        # Mock episode counts
-        episode_count_result = MagicMock()
-        episode_count_result.scalar_one.return_value = 5
-
         mock_session.execute.side_effect = [
             count_result,
             podcasts_result,
-            episode_count_result,
-            episode_count_result,
-            episode_count_result,
+            *create_per_podcast_mocks(episode_count=5, num_podcasts=3),
         ]
 
         # Act
@@ -602,16 +587,10 @@ class TestGetPublicPodcastsPagination:
             podcast3,
         ]
 
-        # Mock episode counts
-        episode_count_result = MagicMock()
-        episode_count_result.scalar_one.return_value = 5
-
         mock_session.execute.side_effect = [
             count_result,
             podcasts_result,
-            episode_count_result,
-            episode_count_result,
-            episode_count_result,
+            *create_per_podcast_mocks(episode_count=5, num_podcasts=3),
         ]
 
         # Act
@@ -839,15 +818,10 @@ class TestSearchPublicPodcasts:
         podcasts_result = MagicMock()
         podcasts_result.scalars.return_value.all.return_value = [podcast1, podcast2]
 
-        # Mock episode counts
-        episode_count_result = MagicMock()
-        episode_count_result.scalar_one.return_value = 5
-
         mock_session.execute.side_effect = [
             count_result,
             podcasts_result,
-            episode_count_result,
-            episode_count_result,
+            *create_per_podcast_mocks(episode_count=5, num_podcasts=2),
         ]
 
         # Act
@@ -884,14 +858,11 @@ class TestSearchPublicPodcasts:
         podcasts_result = MagicMock()
         podcasts_result.scalars.return_value.all.return_value = podcasts
 
-        # Mock episode counts (5 podcasts)
-        episode_count_result = MagicMock()
-        episode_count_result.scalar_one.return_value = 3
-
         mock_session.execute.side_effect = [
             count_result,
             podcasts_result,
-        ] + [episode_count_result] * 5
+            *create_per_podcast_mocks(episode_count=3, num_podcasts=5),
+        ]
 
         # Act
         result = await service.search_public_podcasts()
@@ -1009,14 +980,10 @@ class TestEdgeCasesAndErrorHandling:
         podcasts_result = MagicMock()
         podcasts_result.scalars.return_value.all.return_value = [podcast]
 
-        # Mock episode count
-        episode_count_result = MagicMock()
-        episode_count_result.scalar_one.return_value = 5
-
         mock_session.execute.side_effect = [
             count_result,
             podcasts_result,
-            episode_count_result,
+            *create_per_podcast_mocks(episode_count=5, num_podcasts=1),
         ]
 
         # Act
@@ -1043,16 +1010,10 @@ class TestEdgeCasesAndErrorHandling:
         podcasts_result = MagicMock()
         podcasts_result.scalars.return_value.all.return_value = podcasts
 
-        # Mock episode counts
-        episode_count_result = MagicMock()
-        episode_count_result.scalar_one.return_value = 5
-
         mock_session.execute.side_effect = [
             count_result,
             podcasts_result,
-            episode_count_result,
-            episode_count_result,
-            episode_count_result,
+            *create_per_podcast_mocks(episode_count=5, num_podcasts=3),
         ]
 
         # Act
@@ -1082,14 +1043,10 @@ class TestEdgeCasesAndErrorHandling:
         podcasts_result = MagicMock()
         podcasts_result.scalars.return_value.all.return_value = [podcast]
 
-        # Mock episode count
-        episode_count_result = MagicMock()
-        episode_count_result.scalar_one.return_value = 5
-
         mock_session.execute.side_effect = [
             count_result,
             podcasts_result,
-            episode_count_result,
+            *create_per_podcast_mocks(episode_count=5, num_podcasts=1),
         ]
 
         # Act

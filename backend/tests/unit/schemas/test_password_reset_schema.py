@@ -188,23 +188,27 @@ class TestGoogleOAuthResponse:
             email="user@gmail.com",
             name="John Doe",
             tier="pro",
-            is_verified=True
+            is_verified=True,
+            access_token="test_jwt_token"
         )
         assert response.id == 1
         assert response.email == "user@gmail.com"
         assert response.name == "John Doe"
         assert response.tier == "pro"
         assert response.is_verified is True
+        assert response.access_token == "test_jwt_token"
 
     def test_default_values(self):
         """Test default values are applied."""
         response = GoogleOAuthResponse(
             id=1,
-            email="user@gmail.com"
+            email="user@gmail.com",
+            access_token="test_jwt_token"
         )
         assert response.name is None
         assert response.tier == "free"
         assert response.is_verified is True  # Always True for OAuth
+        assert response.access_token == "test_jwt_token"
 
     def test_missing_required_fields(self):
         """Test missing required fields raise error."""

@@ -2,7 +2,7 @@
 
 **Last Updated**: 2025-11-17
 **Status**: ✅ Implementation Complete - Phase 1 (100% + EXCEEDS EXPECTATIONS)
-**Implemented Endpoints**: 216 (201 + 11 F058 + 2 Audio Streaming + 2 F084 Minute Packages)
+**Implemented Endpoints**: 217 (201 + 11 F058 + 2 Audio Streaming + 2 F084 Minute Packages + 1 F091 Landing Page)
 **Phase**: Phase 1 Complete - Backend Implementation
 **API Version**: v1
 
@@ -362,6 +362,7 @@ The following table provides a comprehensive overview of all API endpoints, thei
 | **Podcast Management**                                                                                                  |
 | GET    | `/api/v1/public/podcasts`                 | Retrieve paginated list of public podcasts | Public                |
 | GET    | `/api/v1/public/podcasts/{podcast_id}`    | Get detailed info for single public podcast| Public                |
+| GET    | `/api/v1/public/podcasts/landing-page`    | Get landing page featured podcasts (F091)  | Public                |
 | GET    | `/api/v1/podcasts`                        | List Users Podcasta                        | Authenticated (Owner) |
 | GET    | `/api/v1/podcasts/{podcast_id}`           | Details for User Podcasts                  | Authenticated (Owner) |
 | POST   | `/api/v1/podcasts/{podcast_id}/privacy`   | Update podcast public/private status       | Authenticated (Owner) |
@@ -2461,6 +2462,56 @@ Retrieve detailed information about a single public podcast.
 **Response** (404): Podcast not found or not public
 
 **Security Note**: This endpoint NEVER returns user association data (`owner_username`, `user_id`) per DD-17 security requirements.
+
+---
+
+### Get Landing Page Podcasts (F091)
+
+**GET** `/api/v1/public/podcasts/landing-page`
+
+Retrieve podcasts featured on the landing page with their most recent completed episode. Returns podcasts where `landing_page_eligible = TRUE`, `is_public = TRUE`, and `status = 'active'`.
+
+**Authentication**: None required
+
+**Query Parameters**: None
+
+**Response** (200):
+```json
+{
+  "podcasts": [
+    {
+      "podcast_id": 123,
+      "title": "Tech Daily Digest",
+      "description": "Your daily tech news briefing",
+      "cover_image_url": "/api/podcasts/123/cover",
+      "subscriber_count": 150,
+      "total_play_count": 2500,
+      "latest_episode": {
+        "episode_id": 456,
+        "title": "AI Trends in 2025",
+        "description": "Exploring the latest AI developments",
+        "duration_seconds": 900,
+        "audio_url": "/api/episodes/456/audio",
+        "published_at": "2025-12-18T08:00:00Z"
+      }
+    }
+  ],
+  "total": 5
+}
+```
+
+**Response Notes**:
+- Returns empty `podcasts` array if no eligible podcasts exist
+- Maximum 10 podcasts returned
+- Ordered by most recently updated
+- Only includes podcasts with at least one completed episode
+
+**Example**:
+```bash
+curl "http://localhost:8000/api/v1/public/podcasts/landing-page"
+```
+
+**Security Note**: This endpoint NEVER returns user association data per DD-17 security requirements.
 
 ---
 

@@ -141,10 +141,12 @@ class TestGenerateCompleteEpisode:
             await service.generate_complete_episode(episode_id=999)
 
     @pytest.mark.asyncio
+    @patch("app.services.episode_service.create_storage_service")
     async def test_generate_complete_episode_article_selection_fails(
-        self, mock_db_session, mock_episode
+        self, mock_create_storage, mock_db_session, mock_episode
     ):
         """Should handle article selection failure and update episode status"""
+        mock_create_storage.return_value = MagicMock()
         mock_db_session.get = AsyncMock(return_value=mock_episode)
         mock_db_session.commit = AsyncMock()
 
@@ -162,10 +164,12 @@ class TestGenerateCompleteEpisode:
         mock_db_session.commit.assert_called()
 
     @pytest.mark.asyncio
+    @patch("app.services.episode_service.create_storage_service")
     async def test_generate_complete_episode_topic_discovery_fails(
-        self, mock_db_session, mock_episode, mock_articles
+        self, mock_create_storage, mock_db_session, mock_episode, mock_articles
     ):
         """Should handle topic discovery failure and update episode status"""
+        mock_create_storage.return_value = MagicMock()
         mock_db_session.get = AsyncMock(return_value=mock_episode)
         mock_db_session.commit = AsyncMock()
 
@@ -182,10 +186,12 @@ class TestGenerateCompleteEpisode:
         assert "Topic discovery failed" in mock_episode.error_message
 
     @pytest.mark.asyncio
+    @patch("app.services.episode_service.create_storage_service")
     async def test_generate_complete_episode_script_generation_fails(
-        self, mock_db_session, mock_episode, mock_articles, mock_topics
+        self, mock_create_storage, mock_db_session, mock_episode, mock_articles, mock_topics
     ):
         """Should handle script generation failure and update episode status"""
+        mock_create_storage.return_value = MagicMock()
         mock_db_session.get = AsyncMock(return_value=mock_episode)
         mock_db_session.commit = AsyncMock()
 
@@ -978,10 +984,12 @@ class TestGenerateScriptsForExistingEpisode:
             await service.generate_scripts_for_existing_episode(episode_id=999)
 
     @pytest.mark.asyncio
+    @patch("app.services.episode_service.create_storage_service")
     async def test_generate_scripts_for_existing_episode_no_topics(
-        self, mock_db_session, mock_episode
+        self, mock_create_storage, mock_db_session, mock_episode
     ):
         """Should raise error when no topics assigned"""
+        mock_create_storage.return_value = MagicMock()
         mock_db_session.get = AsyncMock(return_value=mock_episode)
 
         # Mock empty topic query
@@ -995,10 +1003,12 @@ class TestGenerateScriptsForExistingEpisode:
             await service.generate_scripts_for_existing_episode(episode_id=1)
 
     @pytest.mark.asyncio
+    @patch("app.services.episode_service.create_storage_service")
     async def test_generate_scripts_for_existing_episode_handles_errors(
-        self, mock_db_session, mock_episode, mock_topics
+        self, mock_create_storage, mock_db_session, mock_episode, mock_topics
     ):
         """Should handle errors and update episode status"""
+        mock_create_storage.return_value = MagicMock()
         mock_db_session.get = AsyncMock(return_value=mock_episode)
         mock_db_session.commit = AsyncMock()
 

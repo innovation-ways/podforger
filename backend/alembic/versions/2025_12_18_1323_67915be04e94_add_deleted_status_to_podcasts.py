@@ -18,26 +18,30 @@ depends_on = None
 
 
 def upgrade() -> None:
-    # Drop existing check constraints (there may be multiple from different migrations)
-    # Try dropping both possible constraint names
-    try:
-        op.drop_constraint('ck_podcasts_status', 'podcasts', type_='check')
-    except Exception:
-        pass  # Constraint may not exist
+    # Drop existing check constraints using raw SQL with IF EXISTS
+    # This avoids transaction abort when constraints don't exist
+    #
+    # Note: The naming convention in database.py is:
+    # "ck": "ck_%(table_name)s_%(constraint_name)s"
+    # So 'ck_podcasts_status' becomes 'ck_podcasts_ck_podcasts_status'
+    # And 'status' becomes 'ck_podcasts_status'
+    conn = op.get_bind()
 
-    try:
-        op.drop_constraint('podcasts_status_check', 'podcasts', type_='check')
-    except Exception:
-        pass  # Constraint may not exist
+    # Known possible constraint names from different migrations
+    constraint_names = [
+        'ck_podcasts_status',  # If created with name='status'
+        'ck_podcasts_ck_podcasts_status',  # If created with name='ck_podcasts_status'
+        'podcasts_status_check',  # Alternative naming
+        'ck_podcasts_podcasts_status_check',  # Other possible naming
+    ]
 
-    try:
-        op.drop_constraint('ck_podcasts_podcasts_status_check', 'podcasts', type_='check')
-    except Exception:
-        pass  # Constraint may not exist
+    for name in constraint_names:
+        conn.execute(sa.text(f'ALTER TABLE podcasts DROP CONSTRAINT IF EXISTS "{name}"'))
 
     # Create new check constraint with 'deleted' added
+    # Using 'status' as the name, which will become 'ck_podcasts_status' per naming convention
     op.create_check_constraint(
-        'ck_podcasts_status',
+        'status',
         'podcasts',
         "status IN ('active', 'archived', 'deleted')"
     )
@@ -47,12 +51,13 @@ def downgrade() -> None:
     # First update any 'deleted' podcasts to 'archived' before reverting constraint
     op.execute("UPDATE podcasts SET status = 'archived' WHERE status = 'deleted'")
 
-    # Drop the new constraint
-    op.drop_constraint('ck_podcasts_status', 'podcasts', type_='check')
+    # Drop the constraint (named 'ck_podcasts_status' per naming convention)
+    conn = op.get_bind()
+    conn.execute(sa.text('ALTER TABLE podcasts DROP CONSTRAINT IF EXISTS "ck_podcasts_status"'))
 
     # Restore original constraint
     op.create_check_constraint(
-        'ck_podcasts_status',
+        'status',
         'podcasts',
         "status IN ('active', 'archived')"
     )

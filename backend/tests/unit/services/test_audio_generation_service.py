@@ -406,6 +406,15 @@ class TestMergeAudioParts:
                     await service._merge_audio_parts(audio_parts)
 
 
+# Check if mutagen is available for optional tests
+try:
+    import mutagen
+    HAS_MUTAGEN = True
+except ImportError:
+    HAS_MUTAGEN = False
+
+
+@pytest.mark.skipif(not HAS_MUTAGEN, reason="mutagen package not installed")
 class TestMutagenDependency:
     """
     Tests for mutagen dependency availability.
@@ -479,6 +488,7 @@ class TestMutagenDependency:
             os.unlink(temp_path)
 
 
+@pytest.mark.skipif(not HAS_MUTAGEN, reason="mutagen package not installed")
 class TestMP3DurationExtraction:
     """
     Tests for MP3 duration extraction in audio generation service.

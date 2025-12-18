@@ -134,14 +134,31 @@ async def test_get_alacarte_balance_no_purchases(mock_db_session, mock_tier_serv
 @pytest.mark.asyncio
 async def test_get_alacarte_balance_with_purchase(mock_db_session, mock_tier_service):
     """User with active a la carte purchase should have positive balance."""
-    # Arrange: Mock credits query (60) and consumed query (0)
-    mock_credits_result = MagicMock()
-    mock_credits_result.scalar_one.return_value = 60
+    # Arrange: Mock purchase record
+    mock_purchase = MagicMock()
+    mock_purchase.usage_record_id = 100
+    mock_purchase.minutes = 60
+    mock_purchase.expires_at = None
+    mock_purchase.description = "Test purchase"
+    mock_purchase.created_at = datetime(2025, 1, 1)
 
+    # Query 1: _get_available_purchases_fifo -> scalars().all() returns [purchase]
+    mock_purchases_result = MagicMock()
+    mock_purchases_result.scalars.return_value.all.return_value = [mock_purchase]
+
+    # Query 2: _get_purchase_remaining -> get purchase amount -> scalar_one_or_none
+    mock_purchase_amount_result = MagicMock()
+    mock_purchase_amount_result.scalar_one_or_none.return_value = 60
+
+    # Query 3: _get_purchase_remaining -> get consumed -> scalar_one
     mock_consumed_result = MagicMock()
     mock_consumed_result.scalar_one.return_value = 0
 
-    mock_db_session.execute.side_effect = [mock_credits_result, mock_consumed_result]
+    mock_db_session.execute.side_effect = [
+        mock_purchases_result,
+        mock_purchase_amount_result,
+        mock_consumed_result,
+    ]
 
     # Act
     usage_service = UsageService(mock_db_session, mock_tier_service)
@@ -154,14 +171,48 @@ async def test_get_alacarte_balance_with_purchase(mock_db_session, mock_tier_ser
 @pytest.mark.asyncio
 async def test_get_alacarte_balance_includes_manual_grants(mock_db_session, mock_tier_service):
     """Balance should include both purchases and manual grants."""
-    # Arrange: Mock credits query (90 = 60 purchase + 30 manual_grant) and consumed (0)
-    mock_credits_result = MagicMock()
-    mock_credits_result.scalar_one.return_value = 90
+    # Arrange: Mock two records - 60 purchase + 30 manual_grant
+    mock_purchase = MagicMock()
+    mock_purchase.usage_record_id = 100
+    mock_purchase.minutes = 60
+    mock_purchase.expires_at = None
+    mock_purchase.description = "Purchase"
+    mock_purchase.created_at = datetime(2025, 1, 1)
 
-    mock_consumed_result = MagicMock()
-    mock_consumed_result.scalar_one.return_value = 0
+    mock_grant = MagicMock()
+    mock_grant.usage_record_id = 101
+    mock_grant.minutes = 30
+    mock_grant.expires_at = None
+    mock_grant.description = "Manual grant"
+    mock_grant.created_at = datetime(2025, 1, 2)
 
-    mock_db_session.execute.side_effect = [mock_credits_result, mock_consumed_result]
+    # Query 1: _get_available_purchases_fifo -> returns both records
+    mock_purchases_result = MagicMock()
+    mock_purchases_result.scalars.return_value.all.return_value = [mock_purchase, mock_grant]
+
+    # Query 2: _get_purchase_remaining for purchase -> amount
+    mock_purchase_amount_result = MagicMock()
+    mock_purchase_amount_result.scalar_one_or_none.return_value = 60
+
+    # Query 3: _get_purchase_remaining for purchase -> consumed
+    mock_purchase_consumed_result = MagicMock()
+    mock_purchase_consumed_result.scalar_one.return_value = 0
+
+    # Query 4: _get_purchase_remaining for grant -> amount
+    mock_grant_amount_result = MagicMock()
+    mock_grant_amount_result.scalar_one_or_none.return_value = 30
+
+    # Query 5: _get_purchase_remaining for grant -> consumed
+    mock_grant_consumed_result = MagicMock()
+    mock_grant_consumed_result.scalar_one.return_value = 0
+
+    mock_db_session.execute.side_effect = [
+        mock_purchases_result,
+        mock_purchase_amount_result,
+        mock_purchase_consumed_result,
+        mock_grant_amount_result,
+        mock_grant_consumed_result,
+    ]
 
     # Act
     usage_service = UsageService(mock_db_session, mock_tier_service)
@@ -174,14 +225,31 @@ async def test_get_alacarte_balance_includes_manual_grants(mock_db_session, mock
 @pytest.mark.asyncio
 async def test_get_alacarte_balance_excludes_expired(mock_db_session, mock_tier_service):
     """Expired a la carte minutes should NOT be included."""
-    # Arrange: Mock credits query (60 - expired 30 already excluded) and consumed (0)
-    mock_credits_result = MagicMock()
-    mock_credits_result.scalar_one.return_value = 60
+    # Arrange: Only non-expired purchase (60 min) - expired ones filtered by query
+    mock_purchase = MagicMock()
+    mock_purchase.usage_record_id = 100
+    mock_purchase.minutes = 60
+    mock_purchase.expires_at = None  # Non-expiring
+    mock_purchase.description = "Active purchase"
+    mock_purchase.created_at = datetime(2025, 1, 1)
 
+    # Query 1: _get_available_purchases_fifo -> returns only non-expired (60 min)
+    mock_purchases_result = MagicMock()
+    mock_purchases_result.scalars.return_value.all.return_value = [mock_purchase]
+
+    # Query 2: _get_purchase_remaining -> get purchase amount
+    mock_purchase_amount_result = MagicMock()
+    mock_purchase_amount_result.scalar_one_or_none.return_value = 60
+
+    # Query 3: _get_purchase_remaining -> get consumed
     mock_consumed_result = MagicMock()
     mock_consumed_result.scalar_one.return_value = 0
 
-    mock_db_session.execute.side_effect = [mock_credits_result, mock_consumed_result]
+    mock_db_session.execute.side_effect = [
+        mock_purchases_result,
+        mock_purchase_amount_result,
+        mock_consumed_result,
+    ]
 
     # Act
     usage_service = UsageService(mock_db_session, mock_tier_service)

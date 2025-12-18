@@ -18,6 +18,7 @@ from app.schemas.tier import (
     UserTierResponse,
     AffectedPodcast,
     DowngradePreviewResponse,
+    AlacarteBreakdown,
 )
 
 
@@ -318,6 +319,11 @@ class TestUserTierResponse:
             podcasts=podcasts,
             monthly_minutes=monthly_minutes,
             alacarte_minutes=60,
+            alacarte_breakdown=AlacarteBreakdown(
+                total_purchased=60,
+                total_remaining=60,
+                packages=[]
+            ),
             billing_period=billing_period,
             billing_interval="month",
             features=features,
@@ -326,6 +332,7 @@ class TestUserTierResponse:
         assert response.tier == "pro"
         assert response.tier_display_name == "Pro"
         assert response.alacarte_minutes == 60
+        assert response.alacarte_breakdown.total_remaining == 60
         assert response.podcasts.current == 5
 
     def test_serialization_to_camelcase(self):
@@ -344,6 +351,7 @@ class TestUserTierResponse:
                 used=0, quota=60, remaining=60, percentage_used=0.0
             ),
             alacarte_minutes=0,
+            alacarte_breakdown=None,
             billing_period=BillingPeriod(
                 start=datetime(2025, 11, 1),
                 end=datetime(2025, 12, 1),
@@ -356,6 +364,7 @@ class TestUserTierResponse:
         assert "tierDisplayName" in data
         assert "monthlyMinutes" in data
         assert "alacarteMinutes" in data
+        assert "alacarteBreakdown" in data
         assert "billingPeriod" in data
         assert "tier_display_name" not in data
 

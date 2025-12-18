@@ -438,7 +438,7 @@ class TestCheckQuota:
         """Test quota check with sufficient quota."""
         mock_podcast = MagicMock()
         mock_podcast.user_id = 5
-        mock_podcast.target_duration_minutes = 15
+        mock_podcast.get_calculated_duration_minutes = MagicMock(return_value=15)
 
         with patch(
             "app.services.quota_service.QuotaService"
@@ -460,7 +460,7 @@ class TestCheckQuota:
         """Test quota check with insufficient quota."""
         mock_podcast = MagicMock()
         mock_podcast.user_id = 5
-        mock_podcast.target_duration_minutes = 20
+        mock_podcast.get_calculated_duration_minutes = MagicMock(return_value=20)
 
         with patch(
             "app.services.quota_service.QuotaService"

@@ -65,6 +65,7 @@
 | read_only               | BOOLEAN                  | NO       | false             | Read-only flag for tier downgrade             |
 | subscriber_count        | INTEGER                  | NO       | 0                 | Denormalized subscriber count for performance |
 | total_play_count        | INTEGER                  | NO       | 0                 | Denormalized total play count across episodes |
+| landing_page_eligible   | BOOLEAN                  | NO       | false             | Whether podcast appears on public landing page **[F091]** |
 
 **Indexes**:
 - PRIMARY KEY: `pk_podcasts` on (podcast_id)
@@ -72,6 +73,7 @@
 - INDEX: `idx_podcasts_user_id` on (user_id)
 - INDEX: `idx_podcasts_read_only` on (read_only) WHERE read_only = TRUE **[F048]**
 - INDEX: `idx_podcasts_subscriber_count` on (subscriber_count) WHERE is_public = TRUE **[F083]**
+- INDEX: `idx_podcasts_landing_eligible` on (landing_page_eligible) WHERE landing_page_eligible = TRUE **[F091]**
 
 **Constraints**:
 - CHECK: `ck_podcasts_status` - status IN ('active', 'archived', 'deleted')
@@ -1745,7 +1747,7 @@ idle/processing/error → offline (on shutdown or heartbeat timeout)
 
 **Constraints**:
 - CHECK: `valid_status` - status IN ('active', 'past_due', 'canceled', 'incomplete', 'trialing', 'unpaid')
-- CHECK: `valid_tier` - tier IN ('free', 'pro')
+- ~~CHECK: `valid_tier` - tier IN ('free', 'pro')~~ **[REMOVED in F091 - tiers now flexible via database]**
 - CHECK: `period_dates_valid` - current_period_end > current_period_start
 
 **Foreign Keys**:
