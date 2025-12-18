@@ -57,7 +57,7 @@
 | topic_focus             | TEXT                     | YES      | NULL              | Topic focus description (free text)           |
 | eligible_host_casters   | INTEGER[]                | YES      | NULL              | Array of caster IDs for hosts                 |
 | eligible_guest_casters  | INTEGER[]                | YES      | NULL              | Array of caster IDs for guests                |
-| status                  | VARCHAR(20)              | NO       | 'active'          | Status: active/archived (DD-F004)             |
+| status                  | VARCHAR(20)              | NO       | 'active'          | Status: active/archived/deleted (DD-F004)     |
 | is_public               | BOOLEAN                  | NO       | false             | Public visibility for discovery               |
 | is_active               | BOOLEAN                  | NO       | true              | Active status                                 |
 | created_date            | TIMESTAMP WITH TIME ZONE | NO       | now()             | Creation timestamp                            |
@@ -74,6 +74,7 @@
 - INDEX: `idx_podcasts_subscriber_count` on (subscriber_count) WHERE is_public = TRUE **[F083]**
 
 **Constraints**:
+- CHECK: `ck_podcasts_status` - status IN ('active', 'archived', 'deleted')
 - CHECK: `ck_podcasts_episode_frequency` - episode_frequency IN ('daily', 'weekly', 'weekly_custom', 'monthly', 'manual')
 - CHECK: `ck_podcasts_tts_provider` - tts_provider IN ('vibevoice', 'chatterbox', 'elevenlabs', 'openai', 'azure', 'custom') **[DD-F007 Phase 3, F085]**
 

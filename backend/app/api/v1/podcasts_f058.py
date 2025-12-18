@@ -119,7 +119,11 @@ async def update_podcast(
             description=request.description,
             episode_frequency=request.episode_frequency,
             publication_schedule=request.publication_schedule,
-            content_area_ids=request.content_area_ids
+            content_area_ids=request.content_area_ids,
+            target_duration_minutes=request.target_duration_minutes,
+            segment_mix=request.segment_mix,
+            eligible_host_casters=[request.host_caster_id] if request.host_caster_id else None,
+            eligible_guest_casters=request.guest_caster_ids,
         )
 
         return PodcastResponse.model_validate(podcast)

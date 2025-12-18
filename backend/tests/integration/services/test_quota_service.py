@@ -339,3 +339,214 @@ async def test_alacarte_balance_excludes_expired(session, test_user, free_tier_c
     balance = await quota_service._get_alacarte_balance(test_user.id)
 
     assert balance == 60
+
+
+# =============================================================================
+# F091 CRITICAL REGRESSION TESTS: Historical Over-Consumption Fix
+# =============================================================================
+
+
+@pytest.mark.asyncio
+async def test_f091_alacarte_balance_with_historical_overconsumption(
+    session, test_user, free_tier_config
+):
+    """
+    F091 CRITICAL: Per-package calculation handles historical over-consumption.
+
+    Scenario from production bug:
+    - Package 10: 5 min purchased, 82 min consumed (data corruption, excluded)
+    - Package 32: 30 min purchased, 0 consumed (30 remaining)
+
+    Old aggregate method: 35 - 82 = -47 → 0 (WRONG - lost user's minutes)
+    New per-package method: 0 + 30 = 30 (CORRECT)
+    """
+    from app.models.billing import UsageRecord
+    from app.models.consumption_record import ConsumptionRecord
+
+    # Package 10: Over-consumed (5 min purchased, 82 min consumed)
+    old_package = UsageRecord(
+        user_id=test_user.id,
+        record_type="purchase",
+        minutes=5,
+        description="Package 10 - historical over-consumption",
+        expires_at=datetime.utcnow() + timedelta(days=365),
+        created_at=datetime.utcnow() - timedelta(days=30),  # Older
+    )
+    session.add(old_package)
+    await session.flush()  # Get usage_record_id
+
+    # Create consumption that over-consumes this package (82 min from 5 min package)
+    consumption = UsageRecord(
+        user_id=test_user.id,
+        record_type="consumption",
+        minutes=-82,
+        description="Historical over-consumption bug",
+        created_at=datetime.utcnow() - timedelta(days=20),
+    )
+    session.add(consumption)
+    await session.flush()
+
+    consumption_record = ConsumptionRecord(
+        usage_record_id=consumption.usage_record_id,
+        source_type="alacarte",
+        source_usage_record_id=old_package.usage_record_id,
+        minutes=82,
+    )
+    session.add(consumption_record)
+
+    # Package 32: New purchase (30 min, no consumption)
+    new_package = UsageRecord(
+        user_id=test_user.id,
+        record_type="purchase",
+        minutes=30,
+        description="Package 32 - new purchase",
+        expires_at=datetime.utcnow() + timedelta(days=365),
+        created_at=datetime.utcnow(),  # Newer
+    )
+    session.add(new_package)
+    await session.commit()
+
+    tier_service = TierService(session)
+    quota_service = QuotaService(session, tier_service)
+
+    # Get balance - should be 30, not 0
+    balance = await quota_service._get_alacarte_balance(test_user.id)
+
+    # F091 FIX: Per-package calculation should return 30 (new package only)
+    # NOT 0 (which old aggregate method would return: 35 - 82 = -47 → 0)
+    assert balance == 30, f"Expected 30 but got {balance}. F091 fix may have regressed."
+
+
+@pytest.mark.asyncio
+async def test_f091_episode_generation_uses_alacarte_when_monthly_exhausted(
+    session, test_user, free_tier_config
+):
+    """
+    F091 CRITICAL: Episode generation allowed when monthly exhausted but à la carte available.
+
+    This is the exact user-reported bug: user had 6 monthly + 30 à la carte,
+    but got "Insufficient monthly minutes" when requesting 20-minute episode.
+
+    Expected: ALLOWED (use 6 from monthly + 14 from à la carte)
+    """
+    from app.models.billing import UsageRecord
+    from app.models.consumption_record import ConsumptionRecord
+
+    # Create a podcast for the episode
+    podcast = Podcast(podcast_id=1, user_id=test_user.id, title="Test Podcast")
+    session.add(podcast)
+
+    # Simulate 24 minutes used from monthly quota (Free tier has 30)
+    consumption_record = UsageRecord(
+        user_id=test_user.id,
+        record_type="consumption",
+        minutes=-24,
+        description="Previous episode consumption",
+        created_at=datetime.utcnow() - timedelta(days=1),
+    )
+    session.add(consumption_record)
+    await session.flush()
+
+    monthly_consumption = ConsumptionRecord(
+        usage_record_id=consumption_record.usage_record_id,
+        source_type="monthly",
+        source_usage_record_id=None,
+        minutes=24,
+    )
+    session.add(monthly_consumption)
+
+    # Create à la carte package (30 minutes)
+    alacarte_package = UsageRecord(
+        user_id=test_user.id,
+        record_type="purchase",
+        minutes=30,
+        description="30-minute package",
+        expires_at=datetime.utcnow() + timedelta(days=365),
+        created_at=datetime.utcnow(),
+    )
+    session.add(alacarte_package)
+    await session.commit()
+
+    tier_service = TierService(session)
+    quota_service = QuotaService(session, tier_service)
+
+    # Request 20-minute episode (exceeds 6 monthly remaining, but within 36 total)
+    result = await quota_service.can_generate_episode(
+        user_id=test_user.id, requested_duration_minutes=20
+    )
+
+    # F091 FIX: Should be ALLOWED because total available is 36 (6 monthly + 30 alacarte)
+    assert result["allowed"] is True, (
+        f"Expected allowed=True but got {result}. "
+        "F091 fix may have regressed - à la carte should be considered."
+    )
+    assert result["will_use_alacarte"] is True
+    assert result["remaining_monthly_minutes"] == 6  # 30 - 24
+    assert result["remaining_alacarte_minutes"] == 30
+
+
+@pytest.mark.asyncio
+async def test_f091_episode_generation_alacarte_only_no_monthly(
+    session, test_user, free_tier_config
+):
+    """
+    F091: Episode generation allowed when monthly fully exhausted.
+
+    Scenario:
+    - 0 monthly minutes remaining
+    - 35 à la carte minutes available
+    - Request 20-minute episode
+
+    Expected: ALLOWED (all from à la carte)
+    """
+    from app.models.billing import UsageRecord
+    from app.models.consumption_record import ConsumptionRecord
+
+    # Create a podcast
+    podcast = Podcast(podcast_id=1, user_id=test_user.id, title="Test Podcast")
+    session.add(podcast)
+
+    # Fully exhaust monthly quota (30 minutes used = Free tier limit)
+    consumption_record = UsageRecord(
+        user_id=test_user.id,
+        record_type="consumption",
+        minutes=-30,
+        description="Monthly fully consumed",
+        created_at=datetime.utcnow() - timedelta(days=1),
+    )
+    session.add(consumption_record)
+    await session.flush()
+
+    monthly_consumption = ConsumptionRecord(
+        usage_record_id=consumption_record.usage_record_id,
+        source_type="monthly",
+        source_usage_record_id=None,
+        minutes=30,
+    )
+    session.add(monthly_consumption)
+
+    # Create à la carte package (35 minutes)
+    alacarte_package = UsageRecord(
+        user_id=test_user.id,
+        record_type="purchase",
+        minutes=35,
+        description="35-minute package",
+        expires_at=datetime.utcnow() + timedelta(days=365),
+        created_at=datetime.utcnow(),
+    )
+    session.add(alacarte_package)
+    await session.commit()
+
+    tier_service = TierService(session)
+    quota_service = QuotaService(session, tier_service)
+
+    # Request 20-minute episode
+    result = await quota_service.can_generate_episode(
+        user_id=test_user.id, requested_duration_minutes=20
+    )
+
+    # Should be ALLOWED - 0 monthly + 35 alacarte = 35 total > 20 requested
+    assert result["allowed"] is True
+    assert result["will_use_alacarte"] is True
+    assert result["remaining_monthly_minutes"] == 0
+    assert result["remaining_alacarte_minutes"] == 35

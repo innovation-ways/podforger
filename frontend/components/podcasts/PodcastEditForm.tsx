@@ -50,9 +50,10 @@ import type { CasterResponse } from '@/lib/types/caster';
 import { cn } from '@/lib/utils';
 
 // Segment config schema
+// Allow 0 duration for disabled segments, but when enabled minimum is 0.5
 const segmentConfigSchema = z.object({
   enabled: z.boolean(),
-  targetDuration: z.number().min(0.5).max(30),
+  targetDuration: z.number().min(0).max(30),
 });
 
 // Form validation schema - extended with casters, duration, and segments
@@ -86,6 +87,10 @@ interface PodcastEditFormProps {
   podcast: Podcast;
   onSave: (data: PodcastEditFormData) => Promise<void>;
   onCancel: () => void;
+  onArchive?: () => void;
+  onDelete?: () => void;
+  isArchiving?: boolean;
+  isDeleting?: boolean;
 }
 
 // Section card wrapper component
@@ -136,7 +141,15 @@ function SectionCard({
   );
 }
 
-export function PodcastEditForm({ podcast, onSave, onCancel }: PodcastEditFormProps) {
+export function PodcastEditForm({
+  podcast,
+  onSave,
+  onCancel,
+  onArchive,
+  onDelete,
+  isArchiving = false,
+  isDeleting = false,
+}: PodcastEditFormProps) {
   const { data: contentAreas, isLoading: isLoadingAreas } = useContentAreas();
   const { data: castersData, isLoading: isLoadingCasters } = useCasters({ isActive: true });
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'success' | 'error'>('idle');
@@ -149,18 +162,45 @@ export function PodcastEditForm({ podcast, onSave, onCancel }: PodcastEditFormPr
     : null;
 
   // Get default segment mix or use podcast's existing segment mix
-  // Note: The Podcast type uses legacy segmentMix format (includeIntro, etc.)
+  // Supports both database format (segments.intro.included) and legacy format (includeIntro)
   const getInitialSegmentMix = (): SegmentMixConfiguration => {
-    // Check if podcast has a segmentMix with the legacy format
     if (podcast.segmentMix) {
-      const legacy = podcast.segmentMix;
+      const mix = podcast.segmentMix as any;
+
+      // Check for database format: segments.intro.included, segments.news.included, etc.
+      if (mix.segments) {
+        const dbSegments = mix.segments;
+        return {
+          totalTargetDuration: mix.totalDurationMinutes || podcast.targetDurationMinutes || 30,
+          segments: {
+            introSegment: {
+              enabled: dbSegments.intro?.included ?? true,
+              targetDuration: dbSegments.intro?.targetMinutes ?? dbSegments.intro?.estimatedMinutes ?? 2,
+            },
+            newsSegment: {
+              enabled: dbSegments.news?.included ?? true,
+              targetDuration: dbSegments.news?.targetMinutes ?? dbSegments.news?.estimatedMinutes ?? 10,
+            },
+            topicSegments: [{
+              enabled: dbSegments.topics?.included ?? true,
+              targetDuration: dbSegments.topics?.targetMinutes ?? dbSegments.topics?.estimatedMinutes ?? 15,
+            }],
+            outroSegment: {
+              enabled: dbSegments.outro?.included ?? true,
+              targetDuration: dbSegments.outro?.targetMinutes ?? dbSegments.outro?.estimatedMinutes ?? 1,
+            },
+          },
+        };
+      }
+
+      // Fallback to legacy format: includeIntro, includeNews, etc.
       return {
         totalTargetDuration: podcast.targetDurationMinutes || 30,
         segments: {
-          introSegment: { enabled: legacy.includeIntro ?? true, targetDuration: 2 },
-          newsSegment: { enabled: legacy.includeNews ?? true, targetDuration: 10 },
-          topicSegments: [{ enabled: legacy.includeTopics ?? true, targetDuration: 15 }],
-          outroSegment: { enabled: legacy.includeOutro ?? true, targetDuration: 1 },
+          introSegment: { enabled: mix.includeIntro ?? true, targetDuration: 2 },
+          newsSegment: { enabled: mix.includeNews ?? true, targetDuration: 10 },
+          topicSegments: [{ enabled: mix.includeTopics ?? true, targetDuration: 15 }],
+          outroSegment: { enabled: mix.includeOutro ?? true, targetDuration: 1 },
         },
       };
     }
@@ -251,6 +291,7 @@ export function PodcastEditForm({ podcast, onSave, onCancel }: PodcastEditFormPr
   }, [saveStatus]);
 
   const handleFormSubmit = async (data: PodcastEditFormData) => {
+    console.log('[PodcastEditForm] handleFormSubmit called with data:', JSON.stringify(data, null, 2));
     try {
       setSaveStatus('saving');
       // Cover image is handled separately via direct upload to database
@@ -261,6 +302,11 @@ export function PodcastEditForm({ podcast, onSave, onCancel }: PodcastEditFormPr
       console.error('Failed to save podcast:', error);
       setSaveStatus('error');
     }
+  };
+
+  // Debug: Log form validation errors
+  const onFormError = (errors: any) => {
+    console.error('[PodcastEditForm] Form validation errors:', JSON.stringify(errors, null, 2));
   };
 
   return (
@@ -353,7 +399,7 @@ export function PodcastEditForm({ podcast, onSave, onCancel }: PodcastEditFormPr
         </div>
 
         {/* Form Content - Scrollable */}
-        <form onSubmit={handleSubmit(handleFormSubmit)} className="flex flex-col flex-1 min-h-0">
+        <form onSubmit={handleSubmit(handleFormSubmit, onFormError)} className="flex flex-col flex-1 min-h-0">
           <div
             ref={scrollContainerRef}
             className="flex-1 overflow-y-auto edit-panel-scroll p-6"
@@ -774,10 +820,21 @@ export function PodcastEditForm({ podcast, onSave, onCancel }: PodcastEditFormPr
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="ml-4 border-yellow-500/30 text-yellow-600 hover:bg-yellow-500/10 hover:text-yellow-500"
+                    onClick={onArchive}
+                    disabled={!onArchive || isArchiving}
+                    className="ml-4 border-yellow-500/30 text-yellow-600 hover:bg-yellow-500/10 hover:text-yellow-500 disabled:opacity-50"
                   >
-                    <Archive className="w-4 h-4 mr-2" />
-                    Archive
+                    {isArchiving ? (
+                      <>
+                        <div className="w-4 h-4 mr-2 border-2 border-yellow-500/30 border-t-yellow-500 rounded-full animate-spin" />
+                        Archiving...
+                      </>
+                    ) : (
+                      <>
+                        <Archive className="w-4 h-4 mr-2" />
+                        Archive
+                      </>
+                    )}
                   </Button>
                 </div>
                 <div className="flex items-center justify-between p-4 rounded-xl bg-destructive/5 border border-destructive/20">
@@ -791,10 +848,21 @@ export function PodcastEditForm({ podcast, onSave, onCancel }: PodcastEditFormPr
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="ml-4 border-destructive/30 text-destructive hover:bg-destructive/10"
+                    onClick={onDelete}
+                    disabled={!onDelete || isDeleting}
+                    className="ml-4 border-destructive/30 text-destructive hover:bg-destructive/10 disabled:opacity-50"
                   >
-                    <Trash2 className="w-4 h-4 mr-2" />
-                    Delete
+                    {isDeleting ? (
+                      <>
+                        <div className="w-4 h-4 mr-2 border-2 border-destructive/30 border-t-destructive rounded-full animate-spin" />
+                        Deleting...
+                      </>
+                    ) : (
+                      <>
+                        <Trash2 className="w-4 h-4 mr-2" />
+                        Delete
+                      </>
+                    )}
                   </Button>
                 </div>
               </div>

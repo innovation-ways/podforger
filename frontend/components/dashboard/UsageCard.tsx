@@ -1,11 +1,13 @@
 "use client";
 
+import { useState } from "react";
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { useTierData } from "@/hooks/useTierData";
 import { Sparkles, Zap, Clock, ArrowUpRight } from "lucide-react";
+import { UsageDetailPopup } from "./UsageDetailPopup";
 
 interface UsageCardProps {
   className?: string;
@@ -141,6 +143,7 @@ function formatTime(minutes: number): { value: string; unit: string } {
 export function UsageCard({ className }: UsageCardProps) {
   const { tierData, isLoading, error } = useTierData();
   const router = useRouter();
+  const [showDetailPopup, setShowDetailPopup] = useState(false);
 
   const handleUpgradeClick = () => {
     router.push("/dashboard/settings/billing");
@@ -191,15 +194,18 @@ export function UsageCard({ className }: UsageCardProps) {
     );
   }
 
-  const { monthlyMinutes, tier, tierDisplayName, alacarteMinutes, billingPeriod } = tierData;
+  const { monthlyMinutes, tier, tierDisplayName, alacarteMinutes, alacarteBreakdown, billingPeriod } = tierData;
+
+  // F091: Use per-package breakdown if available (correct calculation), fallback to legacy aggregate
+  const effectiveAlacarteMinutes = alacarteBreakdown?.totalRemaining ?? alacarteMinutes;
 
   // Total Available = Monthly Remaining + A La Carte Balance
-  const totalAvailable = monthlyMinutes.remaining + alacarteMinutes;
+  const totalAvailable = monthlyMinutes.remaining + effectiveAlacarteMinutes;
   const timeRemaining = formatTime(totalAvailable);
   const isFree = tier === "free";
 
   // Calculate percentage used based on total available pool
-  const totalPool = monthlyMinutes.quota + alacarteMinutes;
+  const totalPool = monthlyMinutes.quota + effectiveAlacarteMinutes;
   const totalUsed = monthlyMinutes.used;
   const totalPercentageUsed = totalPool > 0 ? (totalUsed / totalPool) * 100 : 0;
 
@@ -219,8 +225,13 @@ export function UsageCard({ className }: UsageCardProps) {
       </CardHeader>
 
       <CardContent className="flex flex-col items-center pt-2 pb-4">
-        {/* Circular Progress with centered text */}
-        <div className="relative">
+        {/* Circular Progress with centered text - clickable for details popup */}
+        <button
+          onClick={() => setShowDetailPopup(true)}
+          className="relative cursor-pointer transition-transform duration-200 hover:scale-105 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:ring-offset-2 focus:ring-offset-gray-900 rounded-full"
+          aria-label="View usage details"
+          data-testid="usage-circle-button"
+        >
           <CircularProgress
             percentage={totalPercentageUsed}
             size={120}
@@ -239,7 +250,7 @@ export function UsageCard({ className }: UsageCardProps) {
             )}
             <span className="text-[10px] text-gray-500 mt-0.5">remaining</span>
           </div>
-        </div>
+        </button>
 
         {/* Usage details */}
         <div className="mt-4 text-center space-y-1">
@@ -249,8 +260,8 @@ export function UsageCard({ className }: UsageCardProps) {
 
           {/* Breakdown: monthly + bonus */}
           <p className="text-[10px] text-gray-600">
-            ({monthlyMinutes.remaining} monthly{alacarteMinutes > 0 && (
-              <span className="text-purple-400"> + {alacarteMinutes} bonus</span>
+            ({monthlyMinutes.remaining} monthly{effectiveAlacarteMinutes > 0 && (
+              <span className="text-purple-400"> + {effectiveAlacarteMinutes} bonus</span>
             )})
           </p>
 
@@ -295,6 +306,13 @@ export function UsageCard({ className }: UsageCardProps) {
           Buy Minutes
         </Button>
       </CardFooter>
+
+      {/* F091: Usage Detail Popup - shows dual circles and package breakdown */}
+      <UsageDetailPopup
+        isOpen={showDetailPopup}
+        onClose={() => setShowDetailPopup(false)}
+        tierData={tierData}
+      />
     </Card>
   );
 }

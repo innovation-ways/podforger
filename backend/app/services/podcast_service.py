@@ -363,6 +363,7 @@ class PodcastService:
         publication_schedule: dict | None = None,
         content_area_ids: list[int] | None = None,
         is_active: bool | None = None,
+        segment_mix: dict | None = None,
     ) -> Podcast:
         """
         Update podcast with validation (enhanced for F058).
@@ -487,6 +488,15 @@ class PodcastService:
                 "podcast_active_status_changed",
                 podcast_id=podcast_id,
                 is_active=is_active
+            )
+
+        # Handle segment_mix update
+        if segment_mix is not None:
+            podcast.segment_mix = segment_mix
+            logger.info(
+                "podcast_segment_mix_updated",
+                podcast_id=podcast_id,
+                segment_mix=segment_mix
             )
 
         await self.session.commit()

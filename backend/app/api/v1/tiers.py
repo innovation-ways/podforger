@@ -15,6 +15,8 @@ from app.core.database import get_db
 from app.models.user import User
 from app.schemas.tier import (
     AffectedPodcast,
+    AlacarteBreakdown,
+    AlacartePackage,
     BillingPeriod,
     DowngradePreviewResponse,
     MonthlyMinutesQuota,
@@ -27,6 +29,7 @@ from app.services.downgrade_service import DowngradeService
 from app.services.quota_service import QuotaService
 from app.services.subscription_service import SubscriptionService
 from app.services.tier_service import TierService
+from app.services.usage_service import UsageService
 
 router = APIRouter(tags=["tiers"])
 
@@ -125,6 +128,7 @@ async def get_my_tier(
     tier_service = TierService(db)
     quota_service = QuotaService(db, tier_service)
     subscription_service = SubscriptionService()
+    usage_service = UsageService(db, tier_service)
 
     # Get tier configuration
     tier_name = await tier_service.get_user_tier(current_user.id)
@@ -132,6 +136,27 @@ async def get_my_tier(
 
     # Get quota summary
     quota_summary = await quota_service.get_quota_summary(current_user.id)
+
+    # F091: Get detailed a la carte breakdown
+    alacarte_data = await usage_service.get_alacarte_breakdown(current_user.id)
+    alacarte_breakdown = None
+    if alacarte_data["packages"]:
+        alacarte_breakdown = AlacarteBreakdown(
+            total_purchased=alacarte_data["total_purchased"],
+            total_remaining=alacarte_data["total_remaining"],
+            packages=[
+                AlacartePackage(
+                    usage_record_id=pkg["usage_record_id"],
+                    original_minutes=pkg["original_minutes"],
+                    remaining_minutes=pkg["remaining_minutes"],
+                    expires_at=pkg["expires_at"],
+                    days_until_expiry=pkg["days_until_expiry"],
+                    description=pkg["description"],
+                    purchased_at=pkg["purchased_at"]
+                )
+                for pkg in alacarte_data["packages"]
+            ]
+        )
 
     # F082: Get billing interval from subscription
     billing_interval = "month"  # Default for free tier
@@ -156,6 +181,7 @@ async def get_my_tier(
             percentage_used=quota_summary["monthly_minutes"]["percentage_used"]
         ),
         alacarte_minutes=quota_summary["alacarte_minutes"],
+        alacarte_breakdown=alacarte_breakdown,
         billing_period=BillingPeriod(
             start=quota_summary["billing_period"]["start"],
             end=quota_summary["billing_period"]["end"]

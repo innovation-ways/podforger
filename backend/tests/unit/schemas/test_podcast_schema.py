@@ -174,6 +174,103 @@ class TestPodcastUpdate:
         with pytest.raises(ValidationError):
             PodcastUpdate(targetDurationMinutes=150)  # Too high
 
+    def test_segment_mix_valid(self):
+        """Test that valid segment_mix is accepted (F058)."""
+        segment_mix = {
+            "totalDurationMinutes": 30,
+            "segments": {
+                "intro": {"included": True, "targetMinutes": 2, "estimatedMinutes": 2},
+                "news": {"included": False, "targetMinutes": 0, "estimatedMinutes": 0},
+                "topics": {"included": True, "targetMinutes": 15, "estimatedMinutes": 15},
+                "outro": {"included": True, "targetMinutes": 1, "estimatedMinutes": 1},
+            },
+        }
+        update = PodcastUpdate(segmentMix=segment_mix)
+        assert update.segment_mix == segment_mix
+
+    def test_segment_mix_camelcase_alias(self):
+        """Test that segmentMix camelCase alias works (F058)."""
+        segment_mix = {
+            "totalDurationMinutes": 20,
+            "segments": {
+                "intro": {"included": True, "targetMinutes": 2},
+                "news": {"included": True, "targetMinutes": 5},
+                "topics": {"included": True, "targetMinutes": 10},
+                "outro": {"included": True, "targetMinutes": 1},
+            },
+        }
+        # Test using camelCase alias
+        update = PodcastUpdate(segmentMix=segment_mix)
+        assert update.segment_mix is not None
+        assert update.segment_mix["totalDurationMinutes"] == 20
+
+    def test_segment_mix_disabled_segments(self):
+        """Test segment_mix with disabled segments (F058)."""
+        segment_mix = {
+            "totalDurationMinutes": 15,
+            "segments": {
+                "intro": {"included": True, "targetMinutes": 2},
+                "news": {"included": False, "targetMinutes": 0},  # Disabled
+                "topics": {"included": True, "targetMinutes": 10},
+                "outro": {"included": False, "targetMinutes": 0},  # Disabled
+            },
+        }
+        update = PodcastUpdate(segmentMix=segment_mix)
+        assert update.segment_mix["segments"]["news"]["included"] is False
+        assert update.segment_mix["segments"]["outro"]["included"] is False
+
+    def test_episode_frequency_valid(self):
+        """Test that episode_frequency is accepted (F058)."""
+        update = PodcastUpdate(episodeFrequency="weekly")
+        assert update.episode_frequency == "weekly"
+
+        update = PodcastUpdate(episodeFrequency="manual")
+        assert update.episode_frequency == "manual"
+
+    def test_publication_schedule_valid(self):
+        """Test that publication_schedule is accepted (F058)."""
+        schedule = {"dayOfWeek": 1, "timeOfDay": "09:00"}
+        update = PodcastUpdate(publicationSchedule=schedule)
+        assert update.publication_schedule == schedule
+
+    def test_host_caster_id_valid(self):
+        """Test that host_caster_id is accepted (F058)."""
+        update = PodcastUpdate(hostCasterId=16)
+        assert update.host_caster_id == 16
+
+    def test_guest_caster_ids_valid(self):
+        """Test that guest_caster_ids is accepted (F058)."""
+        update = PodcastUpdate(guestCasterIds=[17, 18, 19])
+        assert update.guest_caster_ids == [17, 18, 19]
+
+    def test_full_f058_update(self):
+        """Test a complete F058 podcast update with all new fields."""
+        segment_mix = {
+            "totalDurationMinutes": 25,
+            "segments": {
+                "intro": {"included": True, "targetMinutes": 2, "estimatedMinutes": 2},
+                "news": {"included": True, "targetMinutes": 5, "estimatedMinutes": 5},
+                "topics": {"included": True, "targetMinutes": 15, "estimatedMinutes": 15},
+                "outro": {"included": True, "targetMinutes": 1, "estimatedMinutes": 1},
+            },
+        }
+        update = PodcastUpdate(
+            title="Updated Podcast",
+            segmentMix=segment_mix,
+            episodeFrequency="weekly",
+            publicationSchedule={"dayOfWeek": 2, "timeOfDay": "10:00"},
+            hostCasterId=16,
+            guestCasterIds=[17, 18],
+            targetDurationMinutes=25,
+        )
+        assert update.title == "Updated Podcast"
+        assert update.segment_mix is not None
+        assert update.episode_frequency == "weekly"
+        assert update.publication_schedule["dayOfWeek"] == 2
+        assert update.host_caster_id == 16
+        assert update.guest_caster_ids == [17, 18]
+        assert update.target_duration_minutes == 25
+
 
 class TestEpisodeStats:
     """Tests for EpisodeStats schema."""

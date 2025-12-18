@@ -22,8 +22,11 @@ import {
   Clock,
   ArrowRight,
   Zap,
-  Package
+  Package,
+  AlertCircle
 } from 'lucide-react';
+import { DualUsageCircles } from '@/components/dashboard/DualUsageCircles';
+import type { AlacartePackage } from '@/lib/types/api/tiers.generated';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -151,6 +154,77 @@ function QuickActionButton({
   );
 }
 
+/**
+ * F091: BonusPackageCard - Display individual bonus package with expiry
+ */
+function BonusPackageCard({ pkg }: { pkg: AlacartePackage }) {
+  // Format date
+  const formatDate = (dateStr: string) =>
+    new Date(dateStr).toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+
+  // Get expiry styling based on days remaining
+  const getExpiryStyle = () => {
+    const days = pkg.daysUntilExpiry;
+    if (days === null) {
+      return { textClass: 'text-gray-400', bgClass: 'bg-gray-700/30', label: 'Never expires' };
+    }
+    if (days <= 7) {
+      return { textClass: 'text-red-400', bgClass: 'bg-red-500/20', label: `${days} day${days !== 1 ? 's' : ''} left` };
+    }
+    if (days <= 30) {
+      return { textClass: 'text-amber-400', bgClass: 'bg-amber-500/20', label: `${days} days left` };
+    }
+    return { textClass: 'text-green-400', bgClass: 'bg-green-500/20', label: `${days} days left` };
+  };
+
+  const expiryStyle = getExpiryStyle();
+  const displayDescription = pkg.description?.replace(/^Package purchase:\s*/i, '') || 'Bonus Minutes';
+
+  return (
+    <div className="p-4 rounded-xl bg-white/[0.02] border border-emerald-500/20 hover:border-emerald-500/40 transition-colors">
+      {/* Header: Package name + Icon */}
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex-1 min-w-0">
+          <p className="font-medium text-foreground truncate">{displayDescription}</p>
+          <p className="text-sm text-emerald-400 font-medium mt-1">
+            {pkg.remainingMinutes} minutes remaining
+          </p>
+        </div>
+        <div className="p-2 rounded-lg bg-emerald-500/10">
+          <Package className="w-4 h-4 text-emerald-400" />
+        </div>
+      </div>
+
+      {/* Date info section */}
+      <div className="mt-3 pt-3 border-t border-white/[0.06] space-y-2">
+        {/* Purchase and Expiration dates */}
+        <div className="flex flex-col gap-1 text-xs text-muted-foreground">
+          <div className="flex justify-between">
+            <span>Purchased:</span>
+            <span>{formatDate(pkg.purchasedAt)}</span>
+          </div>
+          {pkg.expiresAt && (
+            <div className="flex justify-between">
+              <span>Expires:</span>
+              <span>{formatDate(pkg.expiresAt)}</span>
+            </div>
+          )}
+        </div>
+
+        {/* Days left badge */}
+        <div className={cn("flex items-center justify-center gap-1.5 py-1.5 rounded text-xs", expiryStyle.bgClass, expiryStyle.textClass)}>
+          <Clock className="w-3.5 h-3.5" />
+          <span className="font-medium">{expiryStyle.label}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function BillingPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -248,10 +322,13 @@ export default function BillingPage() {
   const canSwitchToMonthly = isAnnual && hasPlanGroupId;
 
   // Usage calculations
-  const monthlyMinutes = tierData?.monthlyMinutes ?? { used: 0, remaining: 0, quota: 30 };
+  const monthlyMinutes = tierData?.monthlyMinutes ?? { used: 0, remaining: 0, quota: 30, percentageUsed: 0 };
+  const alacarteBreakdown = tierData?.alacarteBreakdown ?? null;
   const alacarteMinutes = tierData?.alacarteMinutes ?? 0;
-  const totalAvailable = monthlyMinutes.remaining + alacarteMinutes;
-  const totalPool = monthlyMinutes.quota + alacarteMinutes;
+  // F091: Use per-package breakdown if available (correct calculation), fallback to legacy aggregate
+  const effectiveAlacarteMinutes = alacarteBreakdown?.totalRemaining ?? alacarteMinutes;
+  const totalAvailable = monthlyMinutes.remaining + effectiveAlacarteMinutes;
+  const totalPool = monthlyMinutes.quota + effectiveAlacarteMinutes;
   const percentageUsed = totalPool > 0 ? (monthlyMinutes.used / totalPool) * 100 : 0;
 
   // Days until reset
@@ -327,29 +404,21 @@ export default function BillingPage() {
               )}
             </div>
 
-            {/* Usage Ring */}
+            {/* F091: Dual Usage Circles - Monthly Plan + A La Carte */}
             <div className="flex flex-col items-center lg:items-end">
-              <div className="relative">
-                <CircularProgress percentage={percentageUsed} size={140} strokeWidth={10} />
-                <div className="absolute inset-0 flex flex-col items-center justify-center">
-                  <span className="text-3xl font-bold tracking-tight">{totalAvailable}</span>
-                  <span className="text-xs text-muted-foreground uppercase tracking-wider">
-                    min left
-                  </span>
-                </div>
-              </div>
-              <div className="mt-3 text-center lg:text-right">
+              <DualUsageCircles
+                monthlyMinutes={monthlyMinutes}
+                alacarteBreakdown={alacarteBreakdown}
+                alacarteMinutes={alacarteMinutes}
+                size="md"
+              />
+              <div className="mt-3 text-center">
                 <p className="text-xs text-muted-foreground">
-                  {monthlyMinutes.used} of {totalPool} used
+                  {monthlyMinutes.used} of {monthlyMinutes.quota} monthly used
                 </p>
-                {alacarteMinutes > 0 && (
-                  <p className="text-xs text-primary/70">
-                    +{alacarteMinutes} bonus minutes
-                  </p>
-                )}
                 {daysUntilReset > 0 && (
                   <p className="text-xs text-muted-foreground mt-1">
-                    Resets in {daysUntilReset} {daysUntilReset === 1 ? 'day' : 'days'}
+                    Monthly quota resets in {daysUntilReset} {daysUntilReset === 1 ? 'day' : 'days'}
                   </p>
                 )}
               </div>
@@ -413,6 +482,21 @@ export default function BillingPage() {
           )}
         </div>
       </section>
+
+      {/* F091: Bonus Packages Section - Show when packages exist */}
+      {alacarteBreakdown && alacarteBreakdown.packages.length > 0 && (
+        <section className="rounded-2xl border border-emerald-500/20 bg-gradient-to-br from-emerald-500/[0.02] to-transparent p-6">
+          <h2 className="text-sm font-medium text-muted-foreground uppercase tracking-wider mb-4 flex items-center gap-2">
+            <Package className="w-4 h-4 text-emerald-400" />
+            Your Bonus Packages
+          </h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {alacarteBreakdown.packages.map((pkg) => (
+              <BonusPackageCard key={pkg.usageRecordId} pkg={pkg} />
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Two Column Layout: Quick Actions + Packages */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

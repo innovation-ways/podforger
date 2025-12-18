@@ -24,6 +24,34 @@ class TierFeatures(BaseModel):
     has_rss_feeds: bool
 
 
+class AlacartePackage(BaseModel):
+    """Individual a la carte package details with remaining balance."""
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        populate_by_name=True
+    )
+
+    usage_record_id: int
+    original_minutes: int  # Amount purchased
+    remaining_minutes: int  # After consumption (0 if fully used)
+    expires_at: datetime | None
+    days_until_expiry: int | None  # NULL if no expiration
+    description: str | None
+    purchased_at: datetime
+
+
+class AlacarteBreakdown(BaseModel):
+    """Detailed breakdown of a la carte minutes with per-package tracking."""
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        populate_by_name=True
+    )
+
+    total_purchased: int  # Sum of valid packages with remaining minutes
+    total_remaining: int  # Sum of remaining across all packages
+    packages: list[AlacartePackage]  # Individual package details
+
+
 class TierDetails(BaseModel):
     """Tier configuration details."""
     model_config = ConfigDict(
@@ -98,7 +126,8 @@ class UserTierResponse(BaseModel):
     tier_display_name: str
     podcasts: PodcastQuota
     monthly_minutes: MonthlyMinutesQuota
-    alacarte_minutes: int
+    alacarte_minutes: int  # Legacy aggregate balance (kept for backward compatibility)
+    alacarte_breakdown: AlacarteBreakdown | None  # F091: Detailed per-package breakdown
     billing_period: BillingPeriod
     billing_interval: str  # F082: 'month' or 'year'
     features: TierFeatures

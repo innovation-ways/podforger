@@ -348,7 +348,9 @@ async def delete_podcast(
     current_user: User = Depends(get_current_user)
 ):
     """
-    Delete podcast (cascades to episodes, segments, etc.).
+    Soft delete podcast by setting is_active=False and status='deleted'.
+
+    Does NOT remove the record from the database.
     """
     stmt = select(Podcast).where(
         Podcast.podcast_id == podcast_id,
@@ -360,7 +362,9 @@ async def delete_podcast(
     if not podcast:
         raise HTTPException(status_code=404, detail="Podcast not found")
 
-    await db.delete(podcast)
+    # Soft delete: mark as inactive and set status to deleted
+    podcast.is_active = False
+    podcast.status = 'deleted'
     await db.commit()
 
 

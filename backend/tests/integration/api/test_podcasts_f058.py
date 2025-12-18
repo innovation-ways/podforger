@@ -879,3 +879,251 @@ class TestFileUploadSecurity:
         if response.status_code == 400:
             # If it fails, should not be due to content type
             assert "Invalid content type" not in response.text
+
+
+class TestSegmentMixUpdate:
+    """Test segment_mix update functionality (F058 bug fix verification)."""
+
+    @pytest.mark.asyncio
+    async def test_update_segment_mix_saves_to_database(
+        self,
+        client: AsyncClient,
+        session: AsyncSession,
+        regular_user,
+        user_token: str,
+    ):
+        """Test that segment_mix updates are properly saved to database."""
+        # Create podcast owned by regular_user
+        podcast = Podcast(
+            user_id=regular_user.user_id,
+            title="Segment Test Podcast",
+            description="Test for segment_mix update",
+            language_code="en",
+            target_duration_minutes=30,
+            is_active=True,
+            segment_mix={
+                "totalDurationMinutes": 30,
+                "segments": {
+                    "intro": {"included": True, "targetMinutes": 2},
+                    "news": {"included": False, "targetMinutes": 0},
+                    "topics": {"included": True, "targetMinutes": 15},
+                    "outro": {"included": False, "targetMinutes": 0},
+                }
+            }
+        )
+        session.add(podcast)
+        await session.commit()
+        await session.refresh(podcast)
+
+        user_podcast = UserPodcast(
+            user_id=regular_user.user_id,
+            podcast_id=podcast.podcast_id,
+            role="owner"
+        )
+        session.add(user_podcast)
+        await session.commit()
+
+        # Verify initial state - outro is disabled
+        assert podcast.segment_mix["segments"]["outro"]["included"] is False
+
+        # Update segment_mix to enable outro
+        new_segment_mix = {
+            "totalDurationMinutes": 30,
+            "segments": {
+                "intro": {"included": True, "targetMinutes": 2, "estimatedMinutes": 2},
+                "news": {"included": False, "targetMinutes": 0, "estimatedMinutes": 0},
+                "topics": {"included": True, "targetMinutes": 15, "estimatedMinutes": 15},
+                "outro": {"included": True, "targetMinutes": 1, "estimatedMinutes": 1},  # Enable outro
+            }
+        }
+
+        response = await client.put(
+            f"/api/v1/podcasts/{podcast.podcast_id}",
+            json={"segmentMix": new_segment_mix},
+            headers={"Authorization": f"Bearer {user_token}"}
+        )
+
+        assert response.status_code == 200
+
+        # Verify database was updated
+        await session.refresh(podcast)
+        assert podcast.segment_mix is not None
+        assert podcast.segment_mix["segments"]["outro"]["included"] is True
+
+    @pytest.mark.asyncio
+    async def test_update_segment_mix_with_all_segments_disabled(
+        self,
+        client: AsyncClient,
+        session: AsyncSession,
+        regular_user,
+        user_token: str,
+    ):
+        """Test that we can disable all optional segments (except topics which is required)."""
+        # Create podcast
+        podcast = Podcast(
+            user_id=regular_user.user_id,
+            title="Minimal Segment Podcast",
+            description="Test",
+            language_code="en",
+            target_duration_minutes=20,
+            is_active=True,
+            segment_mix={
+                "totalDurationMinutes": 20,
+                "segments": {
+                    "intro": {"included": True, "targetMinutes": 2},
+                    "news": {"included": True, "targetMinutes": 5},
+                    "topics": {"included": True, "targetMinutes": 10},
+                    "outro": {"included": True, "targetMinutes": 1},
+                }
+            }
+        )
+        session.add(podcast)
+        await session.commit()
+        await session.refresh(podcast)
+
+        user_podcast = UserPodcast(
+            user_id=regular_user.user_id,
+            podcast_id=podcast.podcast_id,
+            role="owner"
+        )
+        session.add(user_podcast)
+        await session.commit()
+
+        # Disable all segments except topics
+        minimal_segment_mix = {
+            "totalDurationMinutes": 15,
+            "segments": {
+                "intro": {"included": False, "targetMinutes": 0, "estimatedMinutes": 0},
+                "news": {"included": False, "targetMinutes": 0, "estimatedMinutes": 0},
+                "topics": {"included": True, "targetMinutes": 12, "estimatedMinutes": 12},
+                "outro": {"included": False, "targetMinutes": 0, "estimatedMinutes": 0},
+            }
+        }
+
+        response = await client.put(
+            f"/api/v1/podcasts/{podcast.podcast_id}",
+            json={"segmentMix": minimal_segment_mix},
+            headers={"Authorization": f"Bearer {user_token}"}
+        )
+
+        assert response.status_code == 200
+
+        # Verify only topics is enabled
+        await session.refresh(podcast)
+        assert podcast.segment_mix["segments"]["intro"]["included"] is False
+        assert podcast.segment_mix["segments"]["news"]["included"] is False
+        assert podcast.segment_mix["segments"]["topics"]["included"] is True
+        assert podcast.segment_mix["segments"]["outro"]["included"] is False
+
+    @pytest.mark.asyncio
+    async def test_segment_mix_persists_across_reads(
+        self,
+        client: AsyncClient,
+        session: AsyncSession,
+        regular_user,
+        user_token: str,
+    ):
+        """Test that segment_mix is correctly returned when reading podcast."""
+        # Create podcast with specific segment configuration
+        segment_mix = {
+            "totalDurationMinutes": 25,
+            "segments": {
+                "intro": {"included": True, "targetMinutes": 3, "estimatedMinutes": 3},
+                "news": {"included": True, "targetMinutes": 5, "estimatedMinutes": 5},
+                "topics": {"included": True, "targetMinutes": 12, "estimatedMinutes": 12},
+                "outro": {"included": True, "targetMinutes": 2, "estimatedMinutes": 2},
+            }
+        }
+
+        podcast = Podcast(
+            user_id=regular_user.user_id,
+            title="Persistence Test Podcast",
+            description="Test",
+            language_code="en",
+            target_duration_minutes=25,
+            is_active=True,
+            segment_mix=segment_mix
+        )
+        session.add(podcast)
+        await session.commit()
+        await session.refresh(podcast)
+
+        user_podcast = UserPodcast(
+            user_id=regular_user.user_id,
+            podcast_id=podcast.podcast_id,
+            role="owner"
+        )
+        session.add(user_podcast)
+        await session.commit()
+
+        # Read podcast via API
+        response = await client.get(
+            f"/api/v1/podcasts/{podcast.podcast_id}",
+            headers={"Authorization": f"Bearer {user_token}"}
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+
+        # Verify segment_mix is returned correctly
+        assert "segmentMix" in data
+        assert data["segmentMix"]["totalDurationMinutes"] == 25
+        assert data["segmentMix"]["segments"]["intro"]["included"] is True
+        assert data["segmentMix"]["segments"]["intro"]["targetMinutes"] == 3
+
+    @pytest.mark.asyncio
+    async def test_update_segment_mix_with_camelcase_keys(
+        self,
+        client: AsyncClient,
+        session: AsyncSession,
+        regular_user,
+        user_token: str,
+    ):
+        """Test that camelCase keys work for segment_mix updates."""
+        # Create podcast
+        podcast = Podcast(
+            user_id=regular_user.user_id,
+            title="CamelCase Test Podcast",
+            description="Test",
+            language_code="en",
+            target_duration_minutes=30,
+            is_active=True
+        )
+        session.add(podcast)
+        await session.commit()
+        await session.refresh(podcast)
+
+        user_podcast = UserPodcast(
+            user_id=regular_user.user_id,
+            podcast_id=podcast.podcast_id,
+            role="owner"
+        )
+        session.add(user_podcast)
+        await session.commit()
+
+        # Use camelCase for the API call
+        response = await client.put(
+            f"/api/v1/podcasts/{podcast.podcast_id}",
+            json={
+                "segmentMix": {
+                    "totalDurationMinutes": 30,
+                    "segments": {
+                        "intro": {"included": True, "targetMinutes": 2},
+                        "news": {"included": False, "targetMinutes": 0},
+                        "topics": {"included": True, "targetMinutes": 20},
+                        "outro": {"included": True, "targetMinutes": 1},
+                    }
+                },
+                "episodeFrequency": "weekly",
+                "publicationSchedule": {"day_of_week": 1, "time_of_day": "09:00"},
+            },
+            headers={"Authorization": f"Bearer {user_token}"}
+        )
+
+        assert response.status_code == 200
+
+        # Verify segment_mix was saved
+        await session.refresh(podcast)
+        assert podcast.segment_mix is not None
+        assert podcast.segment_mix["segments"]["outro"]["included"] is True
+        assert podcast.episode_frequency == "weekly"

@@ -7,6 +7,8 @@
  * - Edit mode toggle functionality
  * - Episode click navigation
  * - Save handling
+ * - Archive functionality with confirmation dialog
+ * - Delete functionality with confirmation dialog
  */
 
 import React from 'react';
@@ -44,7 +46,7 @@ vi.mock('@/components/podcasts/EpisodesList', () => ({
 }));
 
 vi.mock('@/components/podcasts/PodcastEditForm', () => ({
-  PodcastEditForm: ({ podcast, onSave, onCancel }: any) => (
+  PodcastEditForm: ({ podcast, onSave, onCancel, onArchive, onDelete, isArchiving, isDeleting }: any) => (
     <div data-testid="podcast-edit-form">
       <span data-testid="form-podcast-title">{podcast.title}</span>
       <button data-testid="save-button" onClick={() => onSave({
@@ -62,14 +64,49 @@ vi.mock('@/components/podcasts/PodcastEditForm', () => ({
       <button data-testid="cancel-button" onClick={onCancel}>
         Cancel
       </button>
+      <button
+        data-testid="archive-button"
+        onClick={onArchive}
+        disabled={!onArchive || isArchiving}
+      >
+        {isArchiving ? 'Archiving...' : 'Archive'}
+      </button>
+      <button
+        data-testid="delete-button"
+        onClick={onDelete}
+        disabled={!onDelete || isDeleting}
+      >
+        {isDeleting ? 'Deleting...' : 'Delete'}
+      </button>
     </div>
   ),
 }));
 
-// Mock the useUpdatePodcast hook
+vi.mock('@/components/podcasts/ConfirmationDialog', () => ({
+  ConfirmationDialog: ({ open, title, onConfirm, onCancel, isLoading }: any) =>
+    open ? (
+      <div data-testid="confirmation-dialog">
+        <span data-testid="dialog-title">{title}</span>
+        <button data-testid="dialog-confirm" onClick={onConfirm} disabled={isLoading}>
+          {isLoading ? 'Processing...' : 'Confirm'}
+        </button>
+        <button data-testid="dialog-cancel" onClick={onCancel}>Cancel</button>
+      </div>
+    ) : null,
+}));
+
+// Mock the usePodcasts hooks
 vi.mock('@/lib/hooks/usePodcasts', () => ({
   useUpdatePodcast: vi.fn(() => ({
     mutateAsync: vi.fn().mockResolvedValue({}),
+    isPending: false,
+  })),
+  useTogglePodcastStatus: vi.fn(() => ({
+    mutate: vi.fn(),
+    isPending: false,
+  })),
+  useDeletePodcast: vi.fn(() => ({
+    mutate: vi.fn(),
     isPending: false,
   })),
 }));
@@ -83,11 +120,13 @@ vi.mock('next/navigation', () => ({
 }));
 
 import { PodcastDetailView } from '@/components/podcasts/PodcastDetailView';
-import { useUpdatePodcast } from '@/lib/hooks/usePodcasts';
+import { useUpdatePodcast, useTogglePodcastStatus, useDeletePodcast } from '@/lib/hooks/usePodcasts';
 import type { Podcast } from '@/lib/types/wizard';
 import type { EpisodeListItem } from '@/lib/types/episode';
 
 const mockedUseUpdatePodcast = vi.mocked(useUpdatePodcast);
+const mockedUseTogglePodcastStatus = vi.mocked(useTogglePodcastStatus);
+const mockedUseDeletePodcast = vi.mocked(useDeletePodcast);
 
 // Helper to wrap component with QueryClient
 const createWrapper = () => {
@@ -147,11 +186,21 @@ describe('PodcastDetailView', () => {
   ];
 
   const mockMutateAsync = vi.fn().mockResolvedValue({});
+  const mockToggleStatusMutate = vi.fn();
+  const mockDeleteMutate = vi.fn();
 
   beforeEach(() => {
     vi.clearAllMocks();
     mockedUseUpdatePodcast.mockReturnValue({
       mutateAsync: mockMutateAsync,
+      isPending: false,
+    } as any);
+    mockedUseTogglePodcastStatus.mockReturnValue({
+      mutate: mockToggleStatusMutate,
+      isPending: false,
+    } as any);
+    mockedUseDeletePodcast.mockReturnValue({
+      mutate: mockDeleteMutate,
       isPending: false,
     } as any);
   });
@@ -362,6 +411,199 @@ describe('PodcastDetailView', () => {
       // Should be back in view mode
       expect(screen.queryByTestId('podcast-edit-form')).not.toBeInTheDocument();
       expect(screen.getByTestId('episodes-list')).toBeInTheDocument();
+    });
+  });
+
+  describe('Archive Functionality', () => {
+    it('should show confirmation dialog when archive button is clicked', () => {
+      render(
+        <PodcastDetailView
+          podcast={mockPodcast}
+          episodes={mockEpisodes}
+          isLoadingEpisodes={false}
+          podcastId={1}
+        />,
+        { wrapper: createWrapper() }
+      );
+
+      // Enter edit mode
+      fireEvent.click(screen.getByTestId('toggle-edit'));
+
+      // Click archive button
+      fireEvent.click(screen.getByTestId('archive-button'));
+
+      // Confirmation dialog should appear
+      expect(screen.getByTestId('confirmation-dialog')).toBeInTheDocument();
+      expect(screen.getByTestId('dialog-title')).toHaveTextContent('Archive Podcast');
+    });
+
+    it('should call toggleStatus.mutate with archived status when confirmed', () => {
+      render(
+        <PodcastDetailView
+          podcast={mockPodcast}
+          episodes={mockEpisodes}
+          isLoadingEpisodes={false}
+          podcastId={1}
+        />,
+        { wrapper: createWrapper() }
+      );
+
+      // Enter edit mode
+      fireEvent.click(screen.getByTestId('toggle-edit'));
+
+      // Click archive button
+      fireEvent.click(screen.getByTestId('archive-button'));
+
+      // Confirm the archive
+      fireEvent.click(screen.getByTestId('dialog-confirm'));
+
+      expect(mockToggleStatusMutate).toHaveBeenCalledWith(
+        { status: 'archived' },
+        expect.any(Object)
+      );
+    });
+
+    it('should close dialog when cancel is clicked', () => {
+      render(
+        <PodcastDetailView
+          podcast={mockPodcast}
+          episodes={mockEpisodes}
+          isLoadingEpisodes={false}
+          podcastId={1}
+        />,
+        { wrapper: createWrapper() }
+      );
+
+      // Enter edit mode
+      fireEvent.click(screen.getByTestId('toggle-edit'));
+
+      // Click archive button
+      fireEvent.click(screen.getByTestId('archive-button'));
+      expect(screen.getByTestId('confirmation-dialog')).toBeInTheDocument();
+
+      // Cancel the dialog
+      fireEvent.click(screen.getByTestId('dialog-cancel'));
+
+      // Dialog should be closed
+      expect(screen.queryByTestId('confirmation-dialog')).not.toBeInTheDocument();
+    });
+
+    it('should pass isArchiving state to edit form', () => {
+      mockedUseTogglePodcastStatus.mockReturnValue({
+        mutate: mockToggleStatusMutate,
+        isPending: true,
+      } as any);
+
+      render(
+        <PodcastDetailView
+          podcast={mockPodcast}
+          episodes={mockEpisodes}
+          isLoadingEpisodes={false}
+          podcastId={1}
+        />,
+        { wrapper: createWrapper() }
+      );
+
+      // Enter edit mode
+      fireEvent.click(screen.getByTestId('toggle-edit'));
+
+      // Archive button should show loading state
+      expect(screen.getByTestId('archive-button')).toHaveTextContent('Archiving...');
+    });
+  });
+
+  describe('Delete Functionality', () => {
+    it('should show confirmation dialog when delete button is clicked', () => {
+      render(
+        <PodcastDetailView
+          podcast={mockPodcast}
+          episodes={mockEpisodes}
+          isLoadingEpisodes={false}
+          podcastId={1}
+        />,
+        { wrapper: createWrapper() }
+      );
+
+      // Enter edit mode
+      fireEvent.click(screen.getByTestId('toggle-edit'));
+
+      // Click delete button
+      fireEvent.click(screen.getByTestId('delete-button'));
+
+      // Confirmation dialog should appear
+      expect(screen.getByTestId('confirmation-dialog')).toBeInTheDocument();
+      expect(screen.getByTestId('dialog-title')).toHaveTextContent('Delete Podcast');
+    });
+
+    it('should call deletePodcast.mutate with podcastId when confirmed', () => {
+      render(
+        <PodcastDetailView
+          podcast={mockPodcast}
+          episodes={mockEpisodes}
+          isLoadingEpisodes={false}
+          podcastId={1}
+        />,
+        { wrapper: createWrapper() }
+      );
+
+      // Enter edit mode
+      fireEvent.click(screen.getByTestId('toggle-edit'));
+
+      // Click delete button
+      fireEvent.click(screen.getByTestId('delete-button'));
+
+      // Confirm the delete
+      fireEvent.click(screen.getByTestId('dialog-confirm'));
+
+      expect(mockDeleteMutate).toHaveBeenCalledWith(1, expect.any(Object));
+    });
+
+    it('should close dialog when cancel is clicked', () => {
+      render(
+        <PodcastDetailView
+          podcast={mockPodcast}
+          episodes={mockEpisodes}
+          isLoadingEpisodes={false}
+          podcastId={1}
+        />,
+        { wrapper: createWrapper() }
+      );
+
+      // Enter edit mode
+      fireEvent.click(screen.getByTestId('toggle-edit'));
+
+      // Click delete button
+      fireEvent.click(screen.getByTestId('delete-button'));
+      expect(screen.getByTestId('confirmation-dialog')).toBeInTheDocument();
+
+      // Cancel the dialog
+      fireEvent.click(screen.getByTestId('dialog-cancel'));
+
+      // Dialog should be closed
+      expect(screen.queryByTestId('confirmation-dialog')).not.toBeInTheDocument();
+    });
+
+    it('should pass isDeleting state to edit form', () => {
+      mockedUseDeletePodcast.mockReturnValue({
+        mutate: mockDeleteMutate,
+        isPending: true,
+      } as any);
+
+      render(
+        <PodcastDetailView
+          podcast={mockPodcast}
+          episodes={mockEpisodes}
+          isLoadingEpisodes={false}
+          podcastId={1}
+        />,
+        { wrapper: createWrapper() }
+      );
+
+      // Enter edit mode
+      fireEvent.click(screen.getByTestId('toggle-edit'));
+
+      // Delete button should show loading state
+      expect(screen.getByTestId('delete-button')).toHaveTextContent('Deleting...');
     });
   });
 });

@@ -145,6 +145,12 @@ async def get_podcast_with_access_check(
         "created_date": podcast.created_date,
         "episode_stats": episode_stats,
         "cover_image_url": cover_image_url,
+        # Additional fields for segment editing (F058)
+        "segment_mix": podcast.segment_mix,
+        "episode_frequency": podcast.episode_frequency,
+        "publication_schedule": podcast.publication_schedule,
+        "host_caster_id": podcast.eligible_host_casters[0] if podcast.eligible_host_casters else None,
+        "guest_caster_ids": podcast.eligible_guest_casters,
     }
 
     logger.debug("podcast_dict_content_areas", content_areas_in_dict=len(podcast_dict["content_areas"]), content_area_names=[ca.name for ca in podcast_dict["content_areas"]])
@@ -366,6 +372,17 @@ async def update_podcast(
         )
 
     try:
+        # Handle host_caster_id → eligible_host_casters mapping
+        # Frontend sends hostCasterId, but service expects eligible_host_casters as list
+        eligible_host_casters = podcast_data.eligible_host_casters
+        if podcast_data.host_caster_id is not None:
+            eligible_host_casters = [podcast_data.host_caster_id]
+
+        # Handle guest_caster_ids → eligible_guest_casters mapping
+        eligible_guest_casters = podcast_data.eligible_guest_casters
+        if podcast_data.guest_caster_ids is not None:
+            eligible_guest_casters = podcast_data.guest_caster_ids
+
         podcast = await service.update_podcast(
             podcast_id=podcast_id,
             title=podcast_data.title,
@@ -373,10 +390,14 @@ async def update_podcast(
             language_code=podcast_data.language_code,
             target_duration_minutes=podcast_data.target_duration_minutes,
             topic_focus=podcast_data.topic_focus,
-            eligible_host_casters=podcast_data.eligible_host_casters,
-            eligible_guest_casters=podcast_data.eligible_guest_casters,
+            eligible_host_casters=eligible_host_casters,
+            eligible_guest_casters=eligible_guest_casters,
             content_area_ids=podcast_data.content_area_ids,
             is_active=podcast_data.is_active,
+            # F058: Additional fields for segment editing and scheduling
+            segment_mix=podcast_data.segment_mix,
+            episode_frequency=podcast_data.episode_frequency,
+            publication_schedule=podcast_data.publication_schedule,
         )
 
         logger.info("api_podcast_updated", podcast_id=podcast_id, user_id=current_user.user_id)
@@ -429,6 +450,16 @@ async def update_podcast_details(
         )
 
     try:
+        # Handle host_caster_id → eligible_host_casters mapping
+        eligible_host_casters = podcast_data.eligible_host_casters
+        if podcast_data.host_caster_id is not None:
+            eligible_host_casters = [podcast_data.host_caster_id]
+
+        # Handle guest_caster_ids → eligible_guest_casters mapping
+        eligible_guest_casters = podcast_data.eligible_guest_casters
+        if podcast_data.guest_caster_ids is not None:
+            eligible_guest_casters = podcast_data.guest_caster_ids
+
         podcast = await service.update_podcast(
             podcast_id=podcast_id,
             title=podcast_data.title,
@@ -436,10 +467,14 @@ async def update_podcast_details(
             language_code=podcast_data.language_code,
             target_duration_minutes=podcast_data.target_duration_minutes,
             topic_focus=podcast_data.topic_focus,
-            eligible_host_casters=podcast_data.eligible_host_casters,
-            eligible_guest_casters=podcast_data.eligible_guest_casters,
+            eligible_host_casters=eligible_host_casters,
+            eligible_guest_casters=eligible_guest_casters,
             content_area_ids=podcast_data.content_area_ids,
             is_active=podcast_data.is_active,
+            # F058: Additional fields for segment editing and scheduling
+            segment_mix=podcast_data.segment_mix,
+            episode_frequency=podcast_data.episode_frequency,
+            publication_schedule=podcast_data.publication_schedule,
         )
 
         logger.info("api_podcast_details_updated", podcast_id=podcast_id, user_id=current_user.user_id)

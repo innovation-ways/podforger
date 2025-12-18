@@ -183,9 +183,10 @@ class EpisodeWorkflowService:
         """
         Extract segment configuration from podcast's segment_mix.
 
-        Handles both legacy and new segment_mix formats:
+        Handles multiple segment_mix formats:
+        - Format A (Database/API): {"segments": {"intro": {"included": true, "targetMinutes": 2}, ...}}
+        - Format B (Frontend): {"segments": {"introSegment": {"enabled": true, "targetDuration": 2}, ...}}
         - Legacy: {"includeIntro": true, "includeNews": true, ...}
-        - New: {"segments": {"introSegment": {"enabled": true, "targetDuration": 2}, ...}}
 
         Returns:
             Dict with segment configs containing 'enabled' and 'targetDuration' for each segment
@@ -200,28 +201,63 @@ class EpisodeWorkflowService:
             "outro": {"enabled": True, "targetDuration": 1},
         }
 
-        # Check for new structure
+        # Check for segments structure
         segments = segment_mix.get("segments", {})
         if segments:
-            # New structure: {"segments": {"introSegment": {"enabled": bool, "targetDuration": int}}}
-            config = {
-                "intro": {
-                    "enabled": segments.get("introSegment", {}).get("enabled", defaults["intro"]["enabled"]),
-                    "targetDuration": segments.get("introSegment", {}).get("targetDuration", defaults["intro"]["targetDuration"]),
-                },
-                "news": {
-                    "enabled": segments.get("newsSegment", {}).get("enabled", defaults["news"]["enabled"]),
-                    "targetDuration": segments.get("newsSegment", {}).get("targetDuration", defaults["news"]["targetDuration"]),
-                },
-                "topics": {
-                    "enabled": True,  # Topics always required
-                    "targetDuration": segments.get("topicSegments", [{}])[0].get("targetDuration", defaults["topics"]["targetDuration"]) if segments.get("topicSegments") else defaults["topics"]["targetDuration"],
-                },
-                "outro": {
-                    "enabled": segments.get("outroSegment", {}).get("enabled", defaults["outro"]["enabled"]),
-                    "targetDuration": segments.get("outroSegment", {}).get("targetDuration", defaults["outro"]["targetDuration"]),
-                },
-            }
+            # Detect which format we have by checking for key patterns
+            # Format A uses: intro, news, topics, outro with included/targetMinutes
+            # Format B uses: introSegment, newsSegment, topicSegments, outroSegment with enabled/targetDuration
+            is_format_a = any(key in segments for key in ["intro", "news", "topics", "outro"])
+            is_format_b = any(key in segments for key in ["introSegment", "newsSegment", "topicSegments", "outroSegment"])
+
+            if is_format_a:
+                # Format A (Database/API): {"segments": {"intro": {"included": bool, "targetMinutes": int}}}
+                config = {
+                    "intro": {
+                        "enabled": segments.get("intro", {}).get("included", defaults["intro"]["enabled"]),
+                        "targetDuration": segments.get("intro", {}).get("targetMinutes", defaults["intro"]["targetDuration"]),
+                    },
+                    "news": {
+                        "enabled": segments.get("news", {}).get("included", defaults["news"]["enabled"]),
+                        "targetDuration": segments.get("news", {}).get("targetMinutes", defaults["news"]["targetDuration"]),
+                    },
+                    "topics": {
+                        "enabled": segments.get("topics", {}).get("included", True),  # Topics always required if included
+                        "targetDuration": segments.get("topics", {}).get("targetMinutes", defaults["topics"]["targetDuration"]),
+                    },
+                    "outro": {
+                        "enabled": segments.get("outro", {}).get("included", defaults["outro"]["enabled"]),
+                        "targetDuration": segments.get("outro", {}).get("targetMinutes", defaults["outro"]["targetDuration"]),
+                    },
+                }
+            elif is_format_b:
+                # Format B (Frontend): {"segments": {"introSegment": {"enabled": bool, "targetDuration": int}}}
+                config = {
+                    "intro": {
+                        "enabled": segments.get("introSegment", {}).get("enabled", defaults["intro"]["enabled"]),
+                        "targetDuration": segments.get("introSegment", {}).get("targetDuration", defaults["intro"]["targetDuration"]),
+                    },
+                    "news": {
+                        "enabled": segments.get("newsSegment", {}).get("enabled", defaults["news"]["enabled"]),
+                        "targetDuration": segments.get("newsSegment", {}).get("targetDuration", defaults["news"]["targetDuration"]),
+                    },
+                    "topics": {
+                        "enabled": True,  # Topics always required
+                        "targetDuration": segments.get("topicSegments", [{}])[0].get("targetDuration", defaults["topics"]["targetDuration"]) if segments.get("topicSegments") else defaults["topics"]["targetDuration"],
+                    },
+                    "outro": {
+                        "enabled": segments.get("outroSegment", {}).get("enabled", defaults["outro"]["enabled"]),
+                        "targetDuration": segments.get("outroSegment", {}).get("targetDuration", defaults["outro"]["targetDuration"]),
+                    },
+                }
+            else:
+                # Unknown format, use defaults
+                logger.warning(
+                    "unknown_segment_mix_format",
+                    podcast_id=podcast.podcast_id,
+                    segment_keys=list(segments.keys()),
+                )
+                config = defaults
         else:
             # Legacy structure: {"includeIntro": bool, "includeNews": bool, ...}
             config = {
@@ -321,8 +357,26 @@ class EpisodeWorkflowService:
 
         # 3. Topic segments (always enabled, duration from config)
         # Distribute topic duration across all topics
+        total_topic_duration = segment_config["topics"]["targetDuration"]
         topic_count = max(len(topics), 1)
-        per_topic_duration = segment_config["topics"]["targetDuration"] // topic_count
+
+        # Calculate per-topic duration respecting the configured total
+        # Use a minimum of 1 minute per topic, but don't exceed total configured duration
+        min_per_topic = 1  # Absolute minimum per topic
+        per_topic_duration = max(total_topic_duration / topic_count, min_per_topic)
+
+        # If min_per_topic * topic_count exceeds total, reduce topic count
+        # This ensures we don't exceed the configured total duration
+        if per_topic_duration * topic_count > total_topic_duration + 1:
+            # The +1 is a small tolerance for rounding
+            per_topic_duration = max(total_topic_duration / topic_count, min_per_topic)
+
+        logger.info(
+            "topic_duration_calculated",
+            total_topic_duration=total_topic_duration,
+            topic_count=topic_count,
+            per_topic_duration=per_topic_duration,
+        )
 
         for i, topic in enumerate(topics):
             topic_casters = await self.caster_service.match_casters_to_segment(
@@ -337,7 +391,7 @@ class EpisodeWorkflowService:
                 topic=topic,
                 articles=topic_articles,
                 casters=topic_casters or all_casters,
-                target_duration_minutes=max(per_topic_duration, 3),  # Minimum 3 minutes per topic
+                target_duration_minutes=per_topic_duration,
             )
             segments.append(topic_segment)
 

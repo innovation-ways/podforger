@@ -94,6 +94,28 @@ class PodcastUpdateRequest(BaseModel):
         max_length=5,
         description="Max 5 content areas"
     )
+    target_duration_minutes: int | None = Field(
+        None,
+        alias="targetDurationMinutes",
+        ge=5,
+        le=120,
+        description="Target episode duration in minutes"
+    )
+    segment_mix: dict | None = Field(
+        None,
+        alias="segmentMix",
+        description="Segment configuration (intro, news, topics, outro)"
+    )
+    host_caster_id: int | None = Field(
+        None,
+        alias="hostCasterId",
+        description="Host caster ID"
+    )
+    guest_caster_ids: list[int] | None = Field(
+        None,
+        alias="guestCasterIds",
+        description="Guest caster IDs"
+    )
 
     model_config = ConfigDict(
         populate_by_name=True,
@@ -102,7 +124,19 @@ class PodcastUpdateRequest(BaseModel):
                 "title": "Updated Podcast Title",
                 "episodeFrequency": "weekly",
                 "publicationSchedule": {"dayOfWeek": "monday", "timeOfDay": "09:00"},
-                "contentAreaIds": [1, 2, 3]
+                "contentAreaIds": [1, 2, 3],
+                "targetDurationMinutes": 30,
+                "segmentMix": {
+                    "totalDurationMinutes": 30,
+                    "segments": {
+                        "intro": {"included": True, "targetMinutes": 2},
+                        "news": {"included": True, "targetMinutes": 10},
+                        "topics": {"included": True, "targetMinutes": 15},
+                        "outro": {"included": True, "targetMinutes": 1}
+                    }
+                },
+                "hostCasterId": 1,
+                "guestCasterIds": [2, 3]
             }
         }
     )

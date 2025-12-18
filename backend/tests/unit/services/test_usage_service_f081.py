@@ -248,50 +248,71 @@ class TestUsageServiceF081:
         )
 
     # =========================================================================
-    # Balance Calculation Tests
+    # Balance Calculation Tests (F091: Per-Package Calculation)
     # =========================================================================
 
     @pytest.mark.asyncio
-    async def test_get_alacarte_balance_with_consumption(self, usage_service, mock_db):
-        """A-la-carte balance = purchases - alacarte consumption."""
-        # Create explicit mock results for each execute call
-        # First call returns credits (100), second returns consumed (40)
-        mock_result1 = MagicMock()
-        mock_result1.scalar_one.return_value = 100
-        mock_result2 = MagicMock()
-        mock_result2.scalar_one.return_value = 40
-        mock_db.execute.side_effect = [mock_result1, mock_result2]
+    async def test_get_alacarte_balance_delegates_to_breakdown(self, usage_service, mock_db):
+        """F091: get_alacarte_balance delegates to get_alacarte_breakdown."""
+        # Mock get_alacarte_breakdown to return a breakdown
+        usage_service.get_alacarte_breakdown = AsyncMock(return_value={
+            "total_purchased": 100,
+            "total_remaining": 60,
+            "packages": []
+        })
 
         balance = await usage_service.get_alacarte_balance(user_id=1)
 
         assert balance == 60
+        usage_service.get_alacarte_breakdown.assert_called_once_with(1)
 
     @pytest.mark.asyncio
-    async def test_get_alacarte_balance_no_consumption(self, usage_service, mock_db):
-        """A-la-carte balance = full purchases when no consumption."""
-        mock_result1 = MagicMock()
-        mock_result1.scalar_one.return_value = 100
-        mock_result2 = MagicMock()
-        mock_result2.scalar_one.return_value = 0
-        mock_db.execute.side_effect = [mock_result1, mock_result2]
+    async def test_get_alacarte_balance_no_packages(self, usage_service, mock_db):
+        """F091: get_alacarte_balance returns 0 when no packages."""
+        usage_service.get_alacarte_breakdown = AsyncMock(return_value={
+            "total_purchased": 0,
+            "total_remaining": 0,
+            "packages": []
+        })
 
         balance = await usage_service.get_alacarte_balance(user_id=1)
 
-        assert balance == 100
+        assert balance == 0
 
     @pytest.mark.asyncio
-    async def test_get_alacarte_balance_overconsumption_returns_zero(self, usage_service, mock_db):
-        """A-la-carte balance never goes negative."""
-        # Edge case: consumed more than credits (shouldn't happen but be safe)
-        mock_result1 = MagicMock()
-        mock_result1.scalar_one.return_value = 50
-        mock_result2 = MagicMock()
-        mock_result2.scalar_one.return_value = 60
-        mock_db.execute.side_effect = [mock_result1, mock_result2]
+    async def test_get_alacarte_balance_historical_overconsumption(self, usage_service, mock_db):
+        """
+        F091: Per-package calculation handles historical over-consumption.
+
+        Scenario: User has two packages:
+        - Package 10: 5 min purchased, 82 min consumed (over-consumed, excluded)
+        - Package 32: 30 min purchased, 0 consumed (30 remaining)
+
+        Old aggregate method: 35 - 82 = -47 → 0 (WRONG)
+        New per-package method: 0 + 30 = 30 (CORRECT)
+        """
+        # Mock get_alacarte_breakdown with correct per-package calculation
+        # Package 10 is excluded (depleted), Package 32 has 30 remaining
+        usage_service.get_alacarte_breakdown = AsyncMock(return_value={
+            "total_purchased": 30,  # Only Package 32 (Package 10 excluded)
+            "total_remaining": 30,
+            "packages": [
+                {
+                    "usage_record_id": 32,
+                    "original_minutes": 30,
+                    "remaining_minutes": 30,
+                    "expires_at": None,
+                    "days_until_expiry": None,
+                    "description": "Package purchase: 30 Minutes",
+                    "purchased_at": datetime.utcnow()
+                }
+            ]
+        })
 
         balance = await usage_service.get_alacarte_balance(user_id=1)
 
-        assert balance == 0  # max(0, 50-60)
+        # Should return 30, not 0
+        assert balance == 30
 
 
 class TestUsageServiceF081Helpers:

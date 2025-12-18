@@ -261,39 +261,94 @@ class UsageService:
             user_id: User ID
 
         Returns:
-            Net a-la-carte minutes available (purchases - consumption)
+            Net a-la-carte minutes available (sum of remaining per-package)
 
         Note:
-            Correctly deducts a-la-carte consumption from purchases.
-            Only counts non-expired purchases.
+            F091 Fix: Uses per-package calculation to correctly handle historical
+            over-consumption. Each package's remaining balance is calculated
+            individually, and packages with 0 or negative balance are excluded.
+
+            This fixes the bug where aggregate calculation (total_purchased - total_consumed)
+            would return 0 when historical over-consumption existed on depleted packages.
         """
-        # Sum of all a-la-carte credits (purchases + manual grants, not expired)
-        credits_stmt = select(
-            func.coalesce(func.sum(UsageRecord.minutes), 0)
-        ).where(
-            UsageRecord.user_id == user_id,
-            UsageRecord.record_type.in_(["purchase", "manual_grant"]),
-            or_(
-                UsageRecord.expires_at.is_(None),
-                UsageRecord.expires_at > datetime.utcnow()
-            )
-        )
-        credits_result = await self.db.execute(credits_stmt)
-        total_credits = credits_result.scalar_one()
+        breakdown = await self.get_alacarte_breakdown(user_id)
+        return breakdown["total_remaining"]
 
-        # Sum of a-la-carte consumption (from consumption_records)
-        consumed_stmt = select(
-            func.coalesce(func.sum(ConsumptionRecord.minutes), 0)
-        ).join(
-            UsageRecord, ConsumptionRecord.usage_record_id == UsageRecord.usage_record_id
-        ).where(
-            UsageRecord.user_id == user_id,
-            ConsumptionRecord.source_type == "alacarte"
-        )
-        consumed_result = await self.db.execute(consumed_stmt)
-        total_consumed = consumed_result.scalar_one()
+    async def get_alacarte_breakdown(self, user_id: int) -> dict[str, Any]:
+        """
+        Get detailed breakdown of a la carte packages with remaining minutes.
 
-        return int(max(0, total_credits - total_consumed))
+        Uses per-package calculation which correctly handles historical
+        over-consumption by excluding depleted packages.
+
+        Args:
+            user_id: User ID
+
+        Returns:
+            {
+                "total_purchased": 35,  # Sum of valid packages with remaining minutes
+                "total_remaining": 35,  # Sum of remaining across all packages
+                "packages": [
+                    {
+                        "usage_record_id": 32,
+                        "original_minutes": 30,
+                        "remaining_minutes": 30,
+                        "expires_at": datetime or None,
+                        "days_until_expiry": 365 or None,
+                        "description": "Package purchase: 30 Minutes",
+                        "purchased_at": datetime
+                    }
+                ]
+            }
+
+        Note:
+            Unlike get_alacarte_balance() which uses aggregate calculation,
+            this method calculates remaining per-package and only includes
+            packages with positive remaining balance.
+        """
+        # Get all non-expired purchases (oldest first)
+        purchases = await self._get_available_purchases_fifo(user_id)
+
+        packages = []
+        total_purchased = 0
+        total_remaining = 0
+        from datetime import timezone
+        now = datetime.now(timezone.utc)
+
+        for purchase in purchases:
+            remaining = await self._get_purchase_remaining(purchase.usage_record_id)
+
+            # Skip fully consumed or over-consumed packages
+            if remaining <= 0:
+                continue
+
+            days_until = None
+            if purchase.expires_at:
+                # Ensure expires_at is timezone-aware for comparison
+                expires_at = purchase.expires_at
+                if expires_at.tzinfo is None:
+                    expires_at = expires_at.replace(tzinfo=timezone.utc)
+                delta = expires_at - now
+                days_until = max(0, delta.days)
+
+            packages.append({
+                "usage_record_id": purchase.usage_record_id,
+                "original_minutes": purchase.minutes,
+                "remaining_minutes": remaining,
+                "expires_at": purchase.expires_at,
+                "days_until_expiry": days_until,
+                "description": purchase.description,
+                "purchased_at": purchase.created_at
+            })
+
+            total_purchased += purchase.minutes
+            total_remaining += remaining
+
+        return {
+            "total_purchased": total_purchased,
+            "total_remaining": total_remaining,
+            "packages": packages
+        }
 
     async def get_quota_balance(self, user_id: int) -> dict[str, Any]:
         """

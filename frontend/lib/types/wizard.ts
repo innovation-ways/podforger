@@ -424,10 +424,19 @@ export interface Podcast {
   status: 'active' | 'archived';
   targetDurationMinutes: number;
   segmentMix: {
-    includeIntro: boolean;
-    includeNews: boolean;
-    includeTopics: boolean;
-    includeOutro: boolean;
+    // Legacy format
+    includeIntro?: boolean;
+    includeNews?: boolean;
+    includeTopics?: boolean;
+    includeOutro?: boolean;
+    // Database format
+    segments?: {
+      intro?: { included: boolean; targetMinutes?: number; estimatedMinutes?: number };
+      news?: { included: boolean; targetMinutes?: number; estimatedMinutes?: number };
+      topics?: { included: boolean; targetMinutes?: number; estimatedMinutes?: number };
+      outro?: { included: boolean; targetMinutes?: number; estimatedMinutes?: number };
+    };
+    totalDurationMinutes?: number;
   } | null;
   episodeFrequency: EpisodeFrequency;
   publicationSchedule?: {

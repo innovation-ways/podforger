@@ -154,6 +154,65 @@ async def test_can_generate_episode_insufficient_monthly_quota(mock_db_session, 
 
 
 @pytest.mark.asyncio
+async def test_can_generate_episode_monthly_exhausted_alacarte_available_f091(mock_db_session, mock_tier_service):
+    """
+    F091 CRITICAL REGRESSION TEST: Episode generation allowed when monthly exhausted but à la carte available.
+
+    Scenario:
+    - User has 6 minutes remaining monthly (30 quota - 24 used)
+    - User has 30 minutes à la carte
+    - Request 20-minute episode (exceeds monthly but within total)
+
+    Expected: ALLOWED (use 6 monthly + 14 à la carte)
+    Bug before F091: "Insufficient monthly minutes" error
+    """
+    # Arrange: 6 monthly remaining, 30 alacarte available
+    quota_service = QuotaService(mock_db_session, mock_tier_service)
+
+    with patch.object(quota_service, '_get_alacarte_balance', return_value=30):
+        with patch.object(quota_service, '_get_monthly_usage', return_value=24):
+            # Act: Request 20-minute episode
+            result = await quota_service.can_generate_episode(
+                user_id=1, requested_duration_minutes=20
+            )
+
+    # Assert: Should be ALLOWED - total available is 36 (6 monthly + 30 alacarte)
+    assert result["allowed"] is True
+    assert result["will_use_alacarte"] is True
+    assert result["remaining_monthly_minutes"] == 6
+    assert result["remaining_alacarte_minutes"] == 30
+
+
+@pytest.mark.asyncio
+async def test_can_generate_episode_no_monthly_alacarte_only_f091(mock_db_session, mock_tier_service):
+    """
+    F091: Episode generation allowed when monthly fully exhausted but à la carte available.
+
+    Scenario:
+    - User has 0 minutes remaining monthly
+    - User has 35 minutes à la carte
+    - Request 20-minute episode
+
+    Expected: ALLOWED (all from à la carte)
+    """
+    # Arrange: 0 monthly remaining, 35 alacarte available
+    quota_service = QuotaService(mock_db_session, mock_tier_service)
+
+    with patch.object(quota_service, '_get_alacarte_balance', return_value=35):
+        with patch.object(quota_service, '_get_monthly_usage', return_value=30):  # Full quota used
+            # Act: Request 20-minute episode
+            result = await quota_service.can_generate_episode(
+                user_id=1, requested_duration_minutes=20
+            )
+
+    # Assert: Should be ALLOWED
+    assert result["allowed"] is True
+    assert result["will_use_alacarte"] is True
+    assert result["remaining_monthly_minutes"] == 0
+    assert result["remaining_alacarte_minutes"] == 35
+
+
+@pytest.mark.asyncio
 async def test_can_generate_episode_within_limits(mock_db_session, mock_tier_service):
     """Test episode generation allowed when within all limits."""
     # Arrange: No a la carte, 10 minutes used

@@ -478,7 +478,7 @@ class TestGetSegmentConfig:
     """Test segment configuration extraction from podcast"""
 
     def test_get_segment_config_new_format(self, mock_db_session):
-        """Should extract config from new segment_mix format"""
+        """Should extract config from new segment_mix format (Format B - Frontend)"""
         mock_podcast = MagicMock(spec=Podcast)
         mock_podcast.podcast_id = 1
         mock_podcast.segment_mix = {
@@ -501,6 +501,65 @@ class TestGetSegmentConfig:
         assert config["topics"]["targetDuration"] == 20
         assert config["outro"]["enabled"] is False
         assert config["outro"]["targetDuration"] == 2
+
+    def test_get_segment_config_database_format(self, mock_db_session):
+        """Should extract config from database segment_mix format (Format A - API/Database).
+
+        This format uses 'included' and 'targetMinutes' keys with simple segment names
+        (intro, news, topics, outro) instead of the frontend format.
+
+        This is the actual format stored in the database by the podcast wizard API.
+        """
+        mock_podcast = MagicMock(spec=Podcast)
+        mock_podcast.podcast_id = 13
+        mock_podcast.segment_mix = {
+            "segments": {
+                "intro": {"included": False, "targetMinutes": 0.5, "estimatedMinutes": 0.5},
+                "news": {"included": False, "targetMinutes": 0, "estimatedMinutes": 0},
+                "topics": {"included": True, "targetMinutes": 4, "estimatedMinutes": 4},
+                "outro": {"included": False, "targetMinutes": 0, "estimatedMinutes": 0},
+            },
+            "totalDurationMinutes": 20,
+        }
+
+        service = EpisodeWorkflowService(mock_db_session)
+        config = service._get_segment_config(mock_podcast)
+
+        # Format A uses 'included' and 'targetMinutes', should be converted correctly
+        assert config["intro"]["enabled"] is False
+        assert config["intro"]["targetDuration"] == 0.5
+        assert config["news"]["enabled"] is False
+        assert config["news"]["targetDuration"] == 0
+        assert config["topics"]["enabled"] is True
+        assert config["topics"]["targetDuration"] == 4  # This is the key test - should be 4, not 15!
+        assert config["outro"]["enabled"] is False
+        assert config["outro"]["targetDuration"] == 0
+
+    def test_get_segment_config_database_format_all_enabled(self, mock_db_session):
+        """Should extract config from database format with all segments enabled."""
+        mock_podcast = MagicMock(spec=Podcast)
+        mock_podcast.podcast_id = 1
+        mock_podcast.segment_mix = {
+            "segments": {
+                "intro": {"included": True, "targetMinutes": 2},
+                "news": {"included": True, "targetMinutes": 10},
+                "topics": {"included": True, "targetMinutes": 15},
+                "outro": {"included": True, "targetMinutes": 1},
+            },
+            "totalDurationMinutes": 28,
+        }
+
+        service = EpisodeWorkflowService(mock_db_session)
+        config = service._get_segment_config(mock_podcast)
+
+        assert config["intro"]["enabled"] is True
+        assert config["intro"]["targetDuration"] == 2
+        assert config["news"]["enabled"] is True
+        assert config["news"]["targetDuration"] == 10
+        assert config["topics"]["enabled"] is True
+        assert config["topics"]["targetDuration"] == 15
+        assert config["outro"]["enabled"] is True
+        assert config["outro"]["targetDuration"] == 1
 
     def test_get_segment_config_legacy_format(self, mock_db_session):
         """Should extract config from legacy segment_mix format"""

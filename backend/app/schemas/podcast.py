@@ -81,6 +81,22 @@ class PodcastUpdate(BaseModel):
     is_active: bool | None = Field(
         None, description="Enable/disable automatic episode generation", alias="isActive"
     )
+    # F058: Additional fields for segment editing and scheduling
+    segment_mix: dict | None = Field(
+        None, description="Segment configuration (intro, news, topics, outro)", alias="segmentMix"
+    )
+    episode_frequency: str | None = Field(
+        None, description="Episode generation frequency (daily, weekly, manual)", alias="episodeFrequency"
+    )
+    publication_schedule: dict | None = Field(
+        None, description="Publication schedule configuration", alias="publicationSchedule"
+    )
+    host_caster_id: int | None = Field(
+        None, description="Host caster ID", alias="hostCasterId"
+    )
+    guest_caster_ids: list[int] | None = Field(
+        None, description="Guest caster IDs", alias="guestCasterIds"
+    )
 
     model_config = ConfigDict(
         populate_by_name=True,
@@ -151,6 +167,31 @@ class PodcastResponse(BaseModel):
     episode_stats: EpisodeStats | None = Field(
         None, description="Episode statistics", serialization_alias="episodeStats"
     )
+    segment_mix: dict | None = Field(
+        None,
+        description="Segment configuration (intro, news, topics, outro)",
+        serialization_alias="segmentMix",
+    )
+    episode_frequency: str | None = Field(
+        None,
+        description="Episode generation frequency",
+        serialization_alias="episodeFrequency",
+    )
+    publication_schedule: dict | None = Field(
+        None,
+        description="Publication schedule configuration",
+        serialization_alias="publicationSchedule",
+    )
+    host_caster_id: int | None = Field(
+        None,
+        description="Host caster ID",
+        serialization_alias="hostCasterId",
+    )
+    guest_caster_ids: list[int] | None = Field(
+        None,
+        description="Guest caster IDs",
+        serialization_alias="guestCasterIds",
+    )
 
     model_config = ConfigDict(
         from_attributes=True,
@@ -168,6 +209,15 @@ class PodcastResponse(BaseModel):
                 "contentAreaIds": [],
                 "isActive": True,
                 "createdDate": "2025-10-25T10:00:00Z",
+                "segmentMix": {
+                    "totalDurationMinutes": 30,
+                    "segments": {
+                        "intro": {"included": True, "targetMinutes": 2},
+                        "news": {"included": True, "targetMinutes": 10},
+                        "topics": {"included": True, "targetMinutes": 15},
+                        "outro": {"included": True, "targetMinutes": 1}
+                    }
+                },
             }
         },
     )
