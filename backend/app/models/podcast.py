@@ -102,6 +102,15 @@ class Podcast(Base):
         comment="Total plays across all episodes",
     )
 
+    # F091: Landing Page Eligibility
+    landing_page_eligible = Column(
+        Boolean,
+        nullable=False,
+        default=False,
+        server_default="false",
+        comment="F091: Whether podcast appears on public landing page",
+    )
+
     # Timestamps
     created_date = Column(
         TIMESTAMP(timezone=True), nullable=False, server_default=func.now()

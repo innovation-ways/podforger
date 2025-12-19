@@ -477,3 +477,85 @@ class PublicPodcastService:
             ],
             "topics": topics_with_sources,
         }
+
+    # =========================================================================
+    # F091: Landing Page Podcasts
+    # =========================================================================
+
+    async def get_landing_page_podcasts(self, limit: int = 10) -> list[dict]:
+        """
+        Get podcasts marked for landing page display with their latest completed episode.
+
+        Criteria:
+        - landing_page_eligible = TRUE
+        - is_public = TRUE
+        - status = 'active'
+
+        Args:
+            limit: Maximum number of podcasts to return (default 10)
+
+        Returns:
+            List of dicts matching LandingPagePodcast schema:
+            - podcast_id, title, description
+            - cover_image_url, subscriber_count, total_play_count
+            - latest_episode (if exists): episode_id, title, description,
+              duration_seconds, audio_url, published_at
+        """
+        # Query podcasts eligible for landing page
+        query = select(Podcast).where(
+            Podcast.landing_page_eligible == True,
+            Podcast.is_public == True,
+            Podcast.status == "active",
+        ).order_by(
+            Podcast.updated_at.desc()
+        ).limit(limit)
+
+        result = await self.session.execute(query)
+        podcasts = result.scalars().all()
+
+        # Build response for each podcast
+        landing_page_podcasts = []
+        for podcast in podcasts:
+            # Get latest completed episode
+            latest_episode = None
+            episode_query = (
+                select(Episode)
+                .where(
+                    Episode.podcast_id == podcast.podcast_id,
+                    Episode.status == "completed",
+                    Episode.is_public == True,
+                )
+                .order_by(Episode.published_at.desc().nulls_last())
+                .limit(1)
+            )
+            episode_result = await self.session.execute(episode_query)
+            episode = episode_result.scalar_one_or_none()
+
+            if episode:
+                # Build audio URL
+                audio_url = f"/api/episodes/{episode.episode_id}/audio"
+                latest_episode = {
+                    "episode_id": episode.episode_id,
+                    "title": episode.title,
+                    "description": episode.description,
+                    "duration_seconds": episode.audio_duration_seconds,
+                    "audio_url": audio_url,
+                    "published_at": episode.published_at,
+                }
+
+            # Build cover image URL if image exists
+            cover_image_url = None
+            if podcast.cover_image:
+                cover_image_url = f"/api/podcasts/{podcast.podcast_id}/cover"
+
+            landing_page_podcasts.append({
+                "podcast_id": podcast.podcast_id,
+                "title": podcast.title,
+                "description": podcast.description,
+                "cover_image_url": cover_image_url,
+                "subscriber_count": podcast.subscriber_count or 0,
+                "total_play_count": podcast.total_play_count or 0,
+                "latest_episode": latest_episode,
+            })
+
+        return landing_page_podcasts

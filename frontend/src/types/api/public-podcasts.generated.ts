@@ -112,3 +112,34 @@ export interface PublicEpisodeDetailResponse {
   segments: PublicSegment[];
   topics: PublicTopic[];
 }
+
+// =============================================================================
+// F091: Landing Page Podcasts Types
+// =============================================================================
+
+// Latest episode info for landing page
+export interface LandingPageEpisode {
+  episode_id: number;
+  title: string;
+  description: string | null;
+  duration_seconds: number | null;
+  audio_url: string | null;
+  published_at: string | null;
+}
+
+// Podcast for landing page display
+export interface LandingPagePodcast {
+  podcast_id: number;
+  title: string;
+  description: string | null;
+  cover_image_url: string | null;
+  subscriber_count: number;
+  total_play_count: number;
+  latest_episode: LandingPageEpisode | null;
+}
+
+// Landing page podcasts response
+export interface LandingPageResponse {
+  podcasts: LandingPagePodcast[];
+  total: number;
+}

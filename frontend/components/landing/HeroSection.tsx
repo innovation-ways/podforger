@@ -1,17 +1,34 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
-import { Play, Sparkles, ArrowRight } from "lucide-react";
+import { Play, Sparkles, ArrowRight, Pause, Volume2 } from "lucide-react";
 
 interface HeroSectionProps {
   className?: string;
 }
 
+const VALUE_PROPS = [
+  {
+    headline: "Personalized to your interests",
+    description: "Topics and news curated just for you",
+  },
+  {
+    headline: "Scheduled delivery, your time",
+    description: "Listen when and where you want",
+  },
+  {
+    headline: "Fresh content, always current",
+    description: "New stories every day",
+  },
+];
+
 export function HeroSection({ className }: HeroSectionProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const [isPlaying, setIsPlaying] = useState(false);
 
   // Mouse parallax effect for background elements
   useEffect(() => {
@@ -36,6 +53,27 @@ export function HeroSection({ className }: HeroSectionProps) {
     return () => window.removeEventListener('mousemove', handleMouseMove);
   }, []);
 
+  const handlePlayPause = () => {
+    if (audioRef.current) {
+      if (isPlaying) {
+        audioRef.current.pause();
+      } else {
+        audioRef.current.play();
+      }
+      setIsPlaying(!isPlaying);
+    }
+  };
+
+  // Handle audio end
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    const handleEnded = () => setIsPlaying(false);
+    audio.addEventListener('ended', handleEnded);
+    return () => audio.removeEventListener('ended', handleEnded);
+  }, []);
+
   return (
     <section
       ref={containerRef}
@@ -43,7 +81,11 @@ export function HeroSection({ className }: HeroSectionProps) {
         "relative min-h-[90vh] flex items-center justify-center overflow-hidden",
         className
       )}
+      data-testid="hero-section"
     >
+      {/* Hidden Audio Element */}
+      <audio ref={audioRef} src="/assets/sample-podcast.mp3" preload="none" />
+
       {/* Background Effects */}
       <div className="absolute inset-0 bg-hero-gradient" />
 
@@ -94,10 +136,16 @@ export function HeroSection({ className }: HeroSectionProps) {
           <span className="text-gradient">Engaging Podcasts</span>
         </h1>
 
-        {/* Subheadline */}
-        <p className="text-body-xl text-muted-foreground max-w-2xl mx-auto mb-10 animate-fade-in-up delay-200">
-          Transform RSS feeds into professional multi-speaker podcasts with AI.
-          No recording, no editing—just pure audio magic.
+        {/* New Subheadline */}
+        <p className="text-body-xl text-muted-foreground max-w-2xl mx-auto mb-6 animate-fade-in-up delay-200">
+          Stay informed with personalized AI podcasts. We gather and curate the latest news
+          and topics you care about—delivered as engaging audio you can listen to anywhere.
+        </p>
+
+        {/* Library Hint */}
+        <p className="text-body-md text-muted-foreground/80 max-w-xl mx-auto mb-10 animate-fade-in-up delay-250">
+          Sign up and instantly access our library of curated podcasts—tech news, science updates,
+          market insights and more.
         </p>
 
         {/* CTA Buttons */}
@@ -115,21 +163,38 @@ export function HeroSection({ className }: HeroSectionProps) {
           <Button
             size="lg"
             variant="outline"
-            asChild
+            onClick={handlePlayPause}
             className="btn-secondary h-14 px-8 text-base group"
+            data-testid="audio-preview-button"
           >
-            <Link href="#demo" className="flex items-center gap-2">
-              <Play className="w-4 h-4 transition-transform group-hover:scale-110" />
-              Watch Demo
-            </Link>
+            <span className="flex items-center gap-2">
+              {isPlaying ? (
+                <>
+                  <Pause className="w-4 h-4 transition-transform group-hover:scale-110" />
+                  Pause Sample
+                </>
+              ) : (
+                <>
+                  <Volume2 className="w-4 h-4 transition-transform group-hover:scale-110" />
+                  Listen to a Sample
+                </>
+              )}
+            </span>
           </Button>
         </div>
 
-        {/* Stats Row */}
-        <div className="mt-16 grid grid-cols-3 gap-8 max-w-lg mx-auto animate-fade-in-up delay-400">
-          <StatItem value="10K+" label="Episodes Created" />
-          <StatItem value="500+" label="Happy Creators" />
-          <StatItem value="4.9" label="User Rating" />
+        {/* Value Props Row - Replaces Stats */}
+        <div className="mt-16 grid grid-cols-1 sm:grid-cols-3 gap-8 max-w-2xl mx-auto animate-fade-in-up delay-400">
+          {VALUE_PROPS.map((prop) => (
+            <div key={prop.headline} className="text-center" data-testid="value-prop">
+              <p className="text-primary font-semibold text-sm md:text-base mb-1">
+                {prop.headline}
+              </p>
+              <p className="text-muted-foreground text-xs md:text-sm">
+                {prop.description}
+              </p>
+            </div>
+          ))}
         </div>
       </div>
 
@@ -154,20 +219,6 @@ function SoundWaveVisual() {
           }}
         />
       ))}
-    </div>
-  );
-}
-
-// Stat Item Component
-function StatItem({ value, label }: { value: string; label: string }) {
-  return (
-    <div className="text-center">
-      <div className="text-2xl md:text-3xl font-bold text-primary mb-1" style={{ fontFamily: 'var(--font-clash)' }}>
-        {value}
-      </div>
-      <div className="text-xs text-muted-foreground uppercase tracking-wider">
-        {label}
-      </div>
     </div>
   );
 }

@@ -86,7 +86,7 @@ export function PricingSection({ className }: PricingSectionProps) {
 
         {/* Pricing Grid */}
         {pricing && !isLoading && (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8 max-w-4xl mx-auto">
             {pricing.tiers.map((tier, index) => (
               <PricingCard
                 key={tier.tierName}
@@ -95,20 +95,8 @@ export function PricingSection({ className }: PricingSectionProps) {
                 billingInterval={billingInterval}
               />
             ))}
-            {/* Enterprise card - static since not in API */}
-            <EnterpriseCard index={pricing.tiers.length} />
           </div>
         )}
-
-        {/* Trust Badges */}
-        <div className="mt-16 text-center">
-          <p className="text-sm text-muted-foreground mb-4">Trusted by creators worldwide</p>
-          <div className="flex justify-center items-center gap-8 opacity-50">
-            <div className="text-2xl font-bold">TechCrunch</div>
-            <div className="text-2xl font-bold">Product Hunt</div>
-            <div className="text-2xl font-bold">Forbes</div>
-          </div>
-        </div>
       </div>
     </section>
   );
@@ -306,78 +294,6 @@ function generateFeatureList(tier: PricingTier): string[] {
   return features;
 }
 
-/**
- * Enterprise card - static since not in API pricing response
- */
-function EnterpriseCard({ index }: { index: number }) {
-  return (
-    <div
-      data-testid="pricing-card-enterprise"
-      data-pricing-card="true"
-      className={cn(
-        "pricing-card",
-        "relative p-8 rounded-2xl transition-all duration-500",
-        "border flex flex-col",
-        "bg-card/50 border-border/50 hover:border-primary/30",
-        "hover:-translate-y-1"
-      )}
-      style={{
-        animationDelay: `${index * 100}ms`,
-      }}
-    >
-      <div className="relative flex-1">
-        <h3
-          className="text-lg font-medium text-muted-foreground mb-4"
-          style={{ fontFamily: 'var(--font-clash)' }}
-        >
-          Enterprise
-        </h3>
-
-        <div className="mb-4">
-          <span className="text-5xl font-bold" style={{ fontFamily: 'var(--font-clash)' }}>
-            Custom
-          </span>
-          <span className="text-muted-foreground ml-1">pricing</span>
-        </div>
-
-        <p className="text-muted-foreground text-sm mb-8">
-          For teams and organizations
-        </p>
-
-        <ul className="space-y-4 mb-8">
-          {[
-            'Everything in Pro',
-            'Unlimited episodes',
-            'Unlimited AI casters',
-            'Custom voice cloning',
-            'White-label options',
-            'Dedicated support',
-            'SLA guarantee',
-            'API access',
-          ].map((feature, i) => (
-            <li key={i} className="flex items-start gap-3">
-              <div className="w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5 bg-primary/10 text-primary">
-                <Check className="w-3 h-3" />
-              </div>
-              <span className="text-sm">{feature}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      <Button
-        asChild
-        size="lg"
-        className="w-full rounded-full h-12 group transition-all duration-300 bg-secondary text-secondary-foreground hover:bg-primary hover:text-primary-foreground"
-      >
-        <Link href="/contact" className="flex items-center justify-center gap-2">
-          Contact Sales
-          <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
-        </Link>
-      </Button>
-    </div>
-  );
-}
 
 /**
  * Loading skeleton for pricing cards

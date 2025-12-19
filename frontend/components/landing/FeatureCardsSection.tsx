@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Sparkles, Users, Calendar, Zap, Globe, Shield } from "lucide-react";
+import { Target, Users, Sunrise, Sliders, Link } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface Feature {
@@ -14,45 +14,38 @@ interface Feature {
 
 const FEATURES: Feature[] = [
   {
-    id: "ai-powered",
-    icon: Sparkles,
-    title: "AI-Powered Generation",
-    description: "Advanced AI transforms news articles into natural, engaging podcast scripts with multiple speakers.",
+    id: "personalized",
+    icon: Target,
+    title: "News that matters to you",
+    description: "We find and curate stories based on your interests",
     gradient: "from-emerald-500/20 to-green-500/10",
   },
   {
     id: "multi-voice",
     icon: Users,
-    title: "Multi-Voice Conversations",
-    description: "Create dynamic discussions with multiple AI hosts, each with unique personalities and voices.",
+    title: "Conversations, not monotone",
+    description: "Multiple AI voices create engaging dialogue",
     gradient: "from-cyan-500/20 to-teal-500/10",
   },
   {
-    id: "easy-scheduling",
-    icon: Calendar,
-    title: "Automated Scheduling",
-    description: "Set it and forget it—PodForger generates episodes automatically on your schedule.",
+    id: "wake-up",
+    icon: Sunrise,
+    title: "Wake up to your podcast",
+    description: "New episodes ready when you are",
     gradient: "from-violet-500/20 to-purple-500/10",
   },
   {
-    id: "instant-generation",
-    icon: Zap,
-    title: "Instant Generation",
-    description: "From RSS feed to fully produced podcast in minutes, not hours. No editing required.",
+    id: "your-rules",
+    icon: Sliders,
+    title: "Your podcast, your rules",
+    description: "Choose how long, what topics, what news",
     gradient: "from-amber-500/20 to-orange-500/10",
   },
   {
-    id: "multi-language",
-    icon: Globe,
-    title: "Multi-Language Support",
-    description: "Generate podcasts in multiple languages with native-sounding voices and accurate pronunciations.",
-    gradient: "from-rose-500/20 to-pink-500/10",
-  },
-  {
-    id: "secure",
-    icon: Shield,
-    title: "Enterprise Security",
-    description: "SOC 2 compliant infrastructure with encrypted data storage and secure API access.",
+    id: "verify",
+    icon: Link,
+    title: "Verify any story",
+    description: "Every fact links to original sources",
     gradient: "from-blue-500/20 to-indigo-500/10",
   },
 ];

@@ -156,12 +156,13 @@ class Subscription(Base):
     payment_methods = relationship("PaymentMethod", back_populates="subscription")
 
     # Check constraints
+    # NOTE: F091 removed CheckConstraint("tier IN ('free', 'pro')", name="valid_tier")
+    # to allow flexible tier management via database. New tiers can be added without code changes.
     __table_args__ = (
         CheckConstraint(
             "status IN ('active', 'past_due', 'canceled', 'incomplete', 'trialing', 'unpaid')",
             name="valid_status"
         ),
-        CheckConstraint("tier IN ('free', 'pro')", name="valid_tier"),
         CheckConstraint("current_period_end > current_period_start", name="period_dates_valid"),
         Index("idx_subscriptions_user", "user_id"),
         Index("idx_subscriptions_plan", "plan_id"),

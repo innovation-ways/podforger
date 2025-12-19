@@ -16,6 +16,8 @@ from app.api.dependencies import get_current_user, get_optional_current_user
 from app.core.database import get_db
 from app.models.user import User
 from app.schemas.public_podcast import (
+    LandingPagePodcast,
+    LandingPageResponse,
     PublicEpisodeDetailResponse,
     PublicEpisodeListItem,
     PublicEpisodeListResponse,
@@ -117,6 +119,68 @@ async def list_public_podcasts(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to retrieve public podcasts",
+        )
+
+
+# =============================================================================
+# F091: Landing Page Podcasts
+# IMPORTANT: This route MUST be defined BEFORE /{podcast_id} routes to avoid
+# FastAPI matching "landing-page" as a podcast_id parameter.
+# =============================================================================
+
+
+@router.get(
+    "/landing-page",
+    status_code=status.HTTP_200_OK,
+    response_model=LandingPageResponse,
+    summary="Get landing page featured podcasts",
+    description="""
+    Get podcasts featured on the landing page with their latest episodes.
+
+    **No authentication required** - this endpoint is publicly accessible.
+
+    **Filters**:
+    - Only podcasts where landing_page_eligible=TRUE
+    - Only public podcasts (is_public=TRUE)
+    - Only active podcasts (status='active')
+
+    **Returns**:
+    - List of featured podcasts with subscriber/play counts
+    - Latest completed episode for each podcast (if any)
+    - Maximum 10 podcasts, ordered by most recently updated
+
+    **Business Logic**:
+    1. Query podcasts with landing_page_eligible=TRUE, is_public=TRUE, status='active'
+    2. For each podcast, fetch the most recent episode with status='completed'
+    3. Order by updated_at DESC
+    4. Limit to 10 podcasts
+    """,
+    response_description="Featured podcasts for landing page",
+)
+async def get_landing_page_podcasts(
+    session: AsyncSession = Depends(get_db),
+) -> LandingPageResponse:
+    """Get podcasts featured on the landing page with their latest episodes."""
+    logger.info("api_get_landing_page_podcasts")
+
+    service = PublicPodcastService(session)
+
+    try:
+        podcasts = await service.get_landing_page_podcasts()
+
+        return LandingPageResponse(
+            podcasts=[LandingPagePodcast.model_validate(p) for p in podcasts],
+            total=len(podcasts),
+        )
+
+    except Exception as e:
+        logger.error(
+            "api_get_landing_page_podcasts_error",
+            error=str(e),
+        )
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to retrieve landing page podcasts",
         )
 
 

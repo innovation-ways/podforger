@@ -15,6 +15,7 @@ import type {
   PublicEpisodeListItem,
   PublicEpisodeListResponse,
   PublicEpisodeDetailResponse,
+  LandingPageResponse,
 } from '@/src/types/api/public-podcasts.generated';
 
 // Call backend directly for public endpoints (no auth required)
@@ -243,4 +244,26 @@ export async function getPublicEpisodeDetail(
     segments: data.segments,
     topics: data.topics,
   };
+}
+
+
+// =============================================================================
+// F091: Landing Page Podcasts
+// =============================================================================
+
+/**
+ * Get podcasts featured on the landing page with their latest episodes
+ *
+ * This is a public endpoint that doesn't require authentication.
+ *
+ * @returns List of landing page podcasts with latest episode info
+ */
+export async function getLandingPagePodcasts(): Promise<LandingPageResponse> {
+  const response = await fetch(`${API_BASE}/public/podcasts/landing-page`);
+
+  if (!response.ok) {
+    throw new Error(`Failed to fetch landing page podcasts: ${response.statusText}`);
+  }
+
+  return response.json();
 }

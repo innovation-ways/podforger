@@ -276,3 +276,99 @@ class PublicEpisodeDetailResponse(BaseModel):
             }
         },
     )
+
+
+# =============================================================================
+# F091: Landing Page Podcast Schemas
+# =============================================================================
+
+
+class LandingPageEpisode(BaseModel):
+    """Episode info for landing page podcast display."""
+
+    episode_id: int = Field(..., description="Episode ID", serialization_alias="episodeId")
+    title: str | None = Field(None, description="Episode title")
+    description: str | None = Field(None, description="Episode description")
+    duration_seconds: int | None = Field(None, description="Audio duration in seconds", serialization_alias="durationSeconds")
+    audio_url: str | None = Field(None, description="Audio playback URL", serialization_alias="audioUrl")
+    published_at: datetime | None = Field(None, description="When episode was published", serialization_alias="publishedAt")
+
+    model_config = ConfigDict(
+        from_attributes=True,
+        json_schema_extra={
+            "example": {
+                "episodeId": 456,
+                "title": "AI Trends in 2025",
+                "description": "Exploring the latest AI developments",
+                "durationSeconds": 900,
+                "audioUrl": "/api/episodes/456/audio",
+                "publishedAt": "2025-12-18T08:00:00Z",
+            }
+        },
+    )
+
+
+class LandingPagePodcast(BaseModel):
+    """Podcast info for landing page display with latest episode."""
+
+    podcast_id: int = Field(..., description="Podcast ID", serialization_alias="podcastId")
+    title: str = Field(..., description="Podcast title")
+    description: str | None = Field(None, description="Podcast description")
+    cover_image_url: str | None = Field(None, description="Cover image URL", serialization_alias="coverImageUrl")
+    subscriber_count: int = Field(0, description="Number of subscribers", serialization_alias="subscriberCount")
+    total_play_count: int = Field(0, description="Total play count", serialization_alias="totalPlayCount")
+    latest_episode: LandingPageEpisode | None = Field(None, description="Most recent completed episode", serialization_alias="latestEpisode")
+
+    model_config = ConfigDict(
+        from_attributes=True,
+        json_schema_extra={
+            "example": {
+                "podcastId": 123,
+                "title": "Tech Daily Digest",
+                "description": "Your daily tech news briefing",
+                "coverImageUrl": "/api/podcasts/123/cover",
+                "subscriberCount": 150,
+                "totalPlayCount": 2500,
+                "latestEpisode": {
+                    "episodeId": 456,
+                    "title": "AI Trends in 2025",
+                    "description": "Exploring the latest AI developments",
+                    "durationSeconds": 900,
+                    "audioUrl": "/api/episodes/456/audio",
+                    "publishedAt": "2025-12-18T08:00:00Z",
+                },
+            }
+        },
+    )
+
+
+class LandingPageResponse(BaseModel):
+    """Response for landing page podcasts endpoint."""
+
+    podcasts: list[LandingPagePodcast] = Field(..., description="List of featured podcasts")
+    total: int = Field(..., description="Total number of featured podcasts")
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "podcasts": [
+                    {
+                        "podcastId": 123,
+                        "title": "Tech Daily Digest",
+                        "description": "Your daily tech news briefing",
+                        "coverImageUrl": "/api/podcasts/123/cover",
+                        "subscriberCount": 150,
+                        "totalPlayCount": 2500,
+                        "latestEpisode": {
+                            "episodeId": 456,
+                            "title": "AI Trends in 2025",
+                            "durationSeconds": 900,
+                            "audioUrl": "/api/episodes/456/audio",
+                            "publishedAt": "2025-12-18T08:00:00Z",
+                        },
+                    }
+                ],
+                "total": 5,
+            }
+        }
+    )

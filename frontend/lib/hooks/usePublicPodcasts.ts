@@ -13,6 +13,7 @@ import {
   getPublicPodcast,
   listPublicPodcastEpisodes,
   getPublicEpisodeDetail,
+  getLandingPagePodcasts,
 } from '@/lib/api/public-podcasts';
 import type { PublicPodcastListParams } from '@/src/types/api/public-podcasts.generated';
 
@@ -119,5 +120,36 @@ export function usePublicEpisodeDetail(podcastId: number, episodeId: number) {
     queryFn: () => getPublicEpisodeDetail(podcastId, episodeId),
     enabled: podcastId > 0 && episodeId > 0,
     staleTime: 5 * 60 * 1000,
+  });
+}
+
+
+// =============================================================================
+// F091: Landing Page Podcasts Hook
+// =============================================================================
+
+/**
+ * Query key factory for landing page podcasts
+ */
+export const landingPageKeys = {
+  all: ['landing-page-podcasts'] as const,
+};
+
+/**
+ * Hook to fetch podcasts for the landing page
+ *
+ * Fetches podcasts marked as landing_page_eligible with their latest episodes.
+ * This is a public endpoint that doesn't require authentication.
+ *
+ * @returns Query result with landing page podcasts
+ *
+ * @example
+ * const { data, isLoading } = useLandingPagePodcasts();
+ */
+export function useLandingPagePodcasts() {
+  return useQuery({
+    queryKey: landingPageKeys.all,
+    queryFn: getLandingPagePodcasts,
+    staleTime: 5 * 60 * 1000, // 5 minutes
   });
 }

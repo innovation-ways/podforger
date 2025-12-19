@@ -3,7 +3,6 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, X } from "lucide-react";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/shared/ThemeToggle";
@@ -24,9 +23,15 @@ export function PublicHeader({ className }: PublicHeaderProps) {
   // Handle scroll for header background
   useEffect(() => {
     const handleScroll = () => {
-      setScrolled(window.scrollY > 20);
+      const isScrolled = window.scrollY > 20;
+      setScrolled(isScrolled);
     };
-    window.addEventListener('scroll', handleScroll);
+
+    // Check initial scroll position on mount
+    handleScroll();
+
+    // Use passive listener for better performance
+    window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
@@ -56,9 +61,13 @@ export function PublicHeader({ className }: PublicHeaderProps) {
     <>
       <header
         role="banner"
+        data-testid="public-header"
+        data-scrolled={scrolled ? "true" : "false"}
         className={cn(
-          "fixed top-0 left-0 right-0 z-50 transition-all duration-500",
-          scrolled ? "glass-header py-3" : "py-5 bg-transparent",
+          "fixed top-0 left-0 right-0 z-50 transition-all duration-300",
+          scrolled
+            ? "bg-background/80 backdrop-blur-lg border-b border-border/50 py-3"
+            : "bg-transparent py-5",
           className
         )}
       >
@@ -198,6 +207,7 @@ export function PublicHeader({ className }: PublicHeaderProps) {
                 href="/#features"
                 className={cn(
                   "text-3xl font-semibold transition-all duration-300 hover:text-primary",
+                  "focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded-lg px-2",
                   "animate-fade-in-up delay-100"
                 )}
                 style={{ fontFamily: 'var(--font-clash)' }}
@@ -209,6 +219,7 @@ export function PublicHeader({ className }: PublicHeaderProps) {
                 href="/#explore"
                 className={cn(
                   "text-3xl font-semibold transition-all duration-300 hover:text-primary",
+                  "focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded-lg px-2",
                   "animate-fade-in-up delay-200"
                 )}
                 style={{ fontFamily: 'var(--font-clash)' }}
@@ -220,6 +231,7 @@ export function PublicHeader({ className }: PublicHeaderProps) {
                 href="/#pricing"
                 className={cn(
                   "text-3xl font-semibold transition-all duration-300 hover:text-primary",
+                  "focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded-lg px-2",
                   "animate-fade-in-up delay-300"
                 )}
                 style={{ fontFamily: 'var(--font-clash)' }}
