@@ -58,6 +58,8 @@ if not in_docker:
 from app.models.podcast import Podcast
 from app.models.episode import Episode, EpisodeStatus
 from app.models.task_queue import TaskQueue
+from app.services.quota_service import QuotaService
+from app.services.tier_service import TierService
 
 
 # ============================================================================
@@ -143,6 +145,56 @@ async def get_podcast(session: AsyncSession, podcast_id: int) -> Optional[Podcas
         .where(Podcast.podcast_id == podcast_id)
     )
     return result.scalar_one_or_none()
+
+
+async def validate_quota(
+    session: AsyncSession,
+    podcast: Podcast,
+    logger: Logger
+) -> tuple[bool, str, int]:
+    """
+    Validate that the podcast owner has sufficient quota for episode generation.
+
+    Returns:
+        Tuple of (is_allowed, reason_message, required_duration_minutes)
+    """
+    # Calculate expected episode duration
+    duration_minutes = podcast.get_calculated_duration_minutes()
+
+    # Get the podcast owner's user_id
+    user_id = podcast.user_id
+
+    # Check quota using the same services as the API
+    tier_service = TierService(session)
+    quota_service = QuotaService(session, tier_service)
+
+    # Check single episode limit first (prevents concurrent generation)
+    single_episode_check = await quota_service.check_single_episode_limit(user_id)
+    if not single_episode_check["allowed"]:
+        return (
+            False,
+            f"Single episode limit: {single_episode_check['reason']} "
+            f"(processing: {single_episode_check.get('processing_count', 0)})",
+            duration_minutes
+        )
+
+    # Check quota availability
+    quota_check = await quota_service.can_generate_episode(
+        user_id=user_id,
+        requested_duration_minutes=duration_minutes
+    )
+
+    if not quota_check["allowed"]:
+        return (
+            False,
+            f"Quota exceeded: {quota_check['reason']} "
+            f"(available: {quota_check.get('remaining_monthly_minutes', 0)} monthly + "
+            f"{quota_check.get('remaining_alacarte_minutes', 0)} a la carte, "
+            f"requested: {duration_minutes} minutes)",
+            duration_minutes
+        )
+
+    return (True, "Quota check passed", duration_minutes)
 
 
 async def create_episode_task(
@@ -458,6 +510,24 @@ async def main(args: argparse.Namespace) -> int:
             logger.normal(f"✓ Found podcast: {podcast.title}")
             logger.normal(f"📅 Episode date: {episode_date}")
 
+            # Validate quota before creating episode (unless skipped)
+            if args.skip_quota_check:
+                logger.normal(f"\n⚠️  Skipping quota validation (--skip-quota-check)")
+                duration = podcast.get_calculated_duration_minutes()
+                logger.normal(f"  Episode duration: {duration} minutes")
+            else:
+                logger.normal(f"\n🔒 Validating quota...")
+                is_allowed, reason, duration = await validate_quota(session, podcast, logger)
+
+                if not is_allowed:
+                    logger.quiet(f"❌ {reason}")
+                    logger.quiet(f"\n💡 TIP: The user does not have sufficient quota for this episode.")
+                    logger.quiet(f"  - Required: {duration} minutes")
+                    logger.quiet(f"  - Check user's subscription tier and available minutes")
+                    return 3  # Validation error
+
+                logger.normal(f"✓ Quota validated ({duration} minutes available)")
+
             # Create episode generation task
             logger.normal(f"\n📋 Creating episode generation task...")
             task_id = await create_episode_task(session, args.podcast_id, episode_date, logger)
@@ -543,6 +613,12 @@ Exit Codes:
         "--quiet",
         action="store_true",
         help="Suppress output except for errors and final summary"
+    )
+
+    parser.add_argument(
+        "--skip-quota-check",
+        action="store_true",
+        help="Skip quota validation (admin use only - will consume minutes without checking)"
     )
 
     args = parser.parse_args()

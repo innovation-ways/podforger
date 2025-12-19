@@ -14,7 +14,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Download, Clock, Users, FileText, Pin, PinOff, BookOpen } from 'lucide-react';
+import { Download, Clock, Users, FileText, PinOff, BookOpen, ChevronRight, Newspaper, Link2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -23,6 +23,11 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@/components/ui/collapsible';
 import {
   formatDuration,
   formatSegmentType,
@@ -57,25 +62,21 @@ const SCRIPT_PREVIEW_LENGTH = 200;
 
 /**
  * Get human-readable segment title
- * F093: Topic segments show topic title, non-topic segments show descriptive labels
+ * F093: Topic segments show topic title, non-topic segments return null (only badge shown)
  */
-function getSegmentTitle(segment: SegmentWithTiming): string {
+function getSegmentTitle(segment: SegmentWithTiming): string | null {
   // Topic segments: use topic title if available
-  if (segment.segmentType === 'topic' && segment.topicInfo?.topicTitle) {
-    return segment.topicInfo.topicTitle;
+  if (segment.segmentType === 'topic' && segment.topicInfo?.title) {
+    return segment.topicInfo.title;
   }
 
-  // Non-topic segments: use human-readable type name
-  const typeLabels: Record<string, string> = {
-    intro: 'Introduction',
-    news: 'News Headlines',
-    main_transition: 'Transition',
-    quick_transition: 'Transition',
-    outro: 'Closing',
-    topic: 'Topic Discussion',
-  };
+  // For topic segments without title, show fallback
+  if (segment.segmentType === 'topic') {
+    return 'Topic Discussion';
+  }
 
-  return typeLabels[segment.segmentType || ''] || formatSegmentType(segment.segmentType as SegmentType);
+  // Non-topic segments: return null to only show badge (no duplicate text)
+  return null;
 }
 
 /**
@@ -158,15 +159,17 @@ export function SegmentDetailPanel({
       data-testid="segment-detail-panel"
       className={`bg-card rounded-lg border-2 p-6 ${colors.border}`}
     >
-      {/* Header - F093: Show topic title or descriptive label instead of "Segment X" */}
+      {/* Header - F093: Show topic title for topic segments, only badge for others */}
       <div className="flex items-start justify-between mb-4">
-        <div className="flex items-start gap-3 flex-1 min-w-0">
+        <div className="flex items-center gap-3 flex-1 min-w-0">
           <div className={`px-3 py-1 rounded-md ${colors.bg} ${colors.text} font-medium text-sm flex-shrink-0`}>
             {getTypeBadge(segment.segmentType)}
           </div>
-          <h3 className="text-lg font-semibold leading-snug line-clamp-2">
-            {getSegmentTitle(segment)}
-          </h3>
+          {getSegmentTitle(segment) && (
+            <h3 className="text-xl font-semibold leading-snug line-clamp-2">
+              {getSegmentTitle(segment)}
+            </h3>
+          )}
         </div>
 
         <div className="flex items-center gap-2 flex-shrink-0 ml-2">
@@ -209,80 +212,98 @@ export function SegmentDetailPanel({
         </div>
       </div>
 
-      {/* Casters */}
+      {/* Casters - Collapsible */}
       {segmentCasters.length > 0 && (
-        <div className="mb-4">
-          <div className="flex items-center gap-2 mb-2">
+        <Collapsible className="mb-4">
+          <CollapsibleTrigger className="flex items-center gap-2 w-full hover:bg-muted/50 rounded-md p-1 -ml-1 transition-colors group">
+            <ChevronRight className="h-4 w-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-90" />
             <Users className="h-4 w-4 text-muted-foreground" />
             <span className="text-sm font-medium">Casters</span>
-          </div>
-          <div className="flex items-center gap-2 flex-wrap">
-            {segmentCasters.map((caster) => (
-              <CasterPopover key={caster.casterId} caster={caster} />
-            ))}
-          </div>
-        </div>
+            <span className="text-xs text-muted-foreground">({segmentCasters.length})</span>
+          </CollapsibleTrigger>
+          <CollapsibleContent className="pt-2 pl-6">
+            <div className="flex items-center gap-2 flex-wrap">
+              {segmentCasters.map((caster) => (
+                <CasterPopover key={caster.casterId} caster={caster} />
+              ))}
+            </div>
+          </CollapsibleContent>
+        </Collapsible>
       )}
 
-      {/* F093: Topic Description (for topic segments only) */}
-      {segment.segmentType === 'topic' && segment.topicInfo?.topicDescription && (
-        <div className="mb-4">
-          <div className="flex items-center gap-2 mb-2">
+      {/* F093: Topic Description - Collapsible */}
+      {segment.segmentType === 'topic' && segment.topicInfo?.description && (
+        <Collapsible className="mb-4">
+          <CollapsibleTrigger className="flex items-center gap-2 w-full hover:bg-muted/50 rounded-md p-1 -ml-1 transition-colors group">
+            <ChevronRight className="h-4 w-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-90" />
             <BookOpen className="h-4 w-4 text-muted-foreground" />
             <span className="text-sm font-medium">About This Topic</span>
-          </div>
-          <p className="text-sm text-muted-foreground pl-6 leading-relaxed">
-            {segment.topicInfo.topicDescription}
-          </p>
-        </div>
+          </CollapsibleTrigger>
+          <CollapsibleContent className="pt-2 pl-6">
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              {segment.topicInfo.description}
+            </p>
+          </CollapsibleContent>
+        </Collapsible>
       )}
 
-      {/* F093: References Section (for topic segments only) */}
-      {segment.segmentType === 'topic' && segment.references && segment.references.length > 0 && (
-        <div className="mb-4">
-          <ReferencesSection references={segment.references} />
-        </div>
+      {/* F093: References Section - Collapsible */}
+      {segment.segmentType === 'topic' && segment.topicInfo?.references && segment.topicInfo.references.length > 0 && (
+        <Collapsible className="mb-4">
+          <CollapsibleTrigger className="flex items-center gap-2 w-full hover:bg-muted/50 rounded-md p-1 -ml-1 transition-colors group">
+            <ChevronRight className="h-4 w-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-90" />
+            <Link2 className="h-4 w-4 text-muted-foreground" />
+            <span className="text-sm font-medium">References</span>
+            <span className="text-xs text-muted-foreground">({segment.topicInfo.references.length})</span>
+          </CollapsibleTrigger>
+          <CollapsibleContent className="pt-2 pl-6">
+            <ReferencesSection references={segment.topicInfo.references} />
+          </CollapsibleContent>
+        </Collapsible>
       )}
 
-      {/* F093: News Articles Section (for news segments only) */}
+      {/* F093: News Articles (Sources) Section - Collapsible */}
       {segment.segmentType === 'news' && segment.newsArticles && segment.newsArticles.length > 0 && (
-        <div className="mb-4">
-          <NewsArticlesSection articles={segment.newsArticles} />
-        </div>
+        <Collapsible className="mb-4">
+          <CollapsibleTrigger className="flex items-center gap-2 w-full hover:bg-muted/50 rounded-md p-1 -ml-1 transition-colors group">
+            <ChevronRight className="h-4 w-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-90" />
+            <Newspaper className="h-4 w-4 text-muted-foreground" />
+            <span className="text-sm font-medium">Sources</span>
+            <span className="text-xs text-muted-foreground">({segment.newsArticles.length})</span>
+          </CollapsibleTrigger>
+          <CollapsibleContent className="pt-2 pl-6">
+            <NewsArticlesSection articles={segment.newsArticles} />
+          </CollapsibleContent>
+        </Collapsible>
       )}
 
-      {/* Script Section - F093: Use ScriptDisplay for enhanced caster name display */}
+      {/* Script Section - Collapsible */}
       {scriptText && (
-        <div>
-          <div className="flex items-center gap-2 mb-2">
+        <Collapsible className="mb-4">
+          <CollapsibleTrigger className="flex items-center gap-2 w-full hover:bg-muted/50 rounded-md p-1 -ml-1 transition-colors group">
+            <ChevronRight className="h-4 w-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-90" />
             <FileText className="h-4 w-4 text-muted-foreground" />
             <span className="text-sm font-medium">Script</span>
-          </div>
-          <div className="bg-muted/50 rounded-md p-4">
-            {/* Preview mode: still show raw preview for performance */}
-            <div className="text-sm whitespace-pre-wrap">
-              <ScriptDisplay
-                scriptText={scriptPreview}
-                participatingCasters={segment.participatingCasters || null}
-                casters={casters}
-              />
-            </div>
-            {hasLongScript && (
+          </CollapsibleTrigger>
+          <CollapsibleContent className="pt-2 pl-6">
+            {/* For topic segments: Just show View Script button (description replaces preview) */}
+            {segment.segmentType === 'topic' ? (
               <Dialog open={isScriptDialogOpen} onOpenChange={setIsScriptDialogOpen}>
                 <DialogTrigger asChild>
                   <Button
-                    variant="link"
+                    variant="outline"
                     size="sm"
-                    className="mt-2 p-0 h-auto text-primary"
+                    className="gap-2"
                     data-testid="view-full-script-button"
                   >
-                    View full script
+                    <FileText className="h-4 w-4" />
+                    View Script
                   </Button>
                 </DialogTrigger>
                 <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
                   <DialogHeader>
                     <DialogTitle>
-                      {getSegmentTitle(segment)}
+                      {getSegmentTitle(segment) || getTypeBadge(segment.segmentType)}
                     </DialogTitle>
                   </DialogHeader>
                   <div className="mt-4 bg-muted/50 rounded-md p-4">
@@ -294,9 +315,48 @@ export function SegmentDetailPanel({
                   </div>
                 </DialogContent>
               </Dialog>
+            ) : (
+              /* For non-topic segments: Show script preview with "View full script" link */
+              <div className="bg-muted/50 rounded-md p-4">
+                <div className="text-sm whitespace-pre-wrap">
+                  <ScriptDisplay
+                    scriptText={scriptPreview}
+                    participatingCasters={segment.participatingCasters || null}
+                    casters={casters}
+                  />
+                </div>
+                {hasLongScript && (
+                  <Dialog open={isScriptDialogOpen} onOpenChange={setIsScriptDialogOpen}>
+                    <DialogTrigger asChild>
+                      <Button
+                        variant="link"
+                        size="sm"
+                        className="mt-2 p-0 h-auto text-primary"
+                        data-testid="view-full-script-button"
+                      >
+                        View full script
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
+                      <DialogHeader>
+                        <DialogTitle>
+                          {getSegmentTitle(segment) || getTypeBadge(segment.segmentType)}
+                        </DialogTitle>
+                      </DialogHeader>
+                      <div className="mt-4 bg-muted/50 rounded-md p-4">
+                        <ScriptDisplay
+                          scriptText={scriptText}
+                          participatingCasters={segment.participatingCasters || null}
+                          casters={casters}
+                        />
+                      </div>
+                    </DialogContent>
+                  </Dialog>
+                )}
+              </div>
             )}
-          </div>
-        </div>
+          </CollapsibleContent>
+        </Collapsible>
       )}
 
       {/* No script message */}

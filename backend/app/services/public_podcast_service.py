@@ -422,7 +422,9 @@ class PublicPodcastService:
                 "article_id": article.article_id,
                 "title": article.title,
                 "url": article.url,
-                "domain": extract_domain_from_url(article.url),
+                "source": extract_domain_from_url(article.url),
+                "author": article.author,
+                "summary": article.summary,
                 "published_date": article.published_date,
                 "article_order": idx,
             })
@@ -507,6 +509,8 @@ class PublicPodcastService:
             return None
 
         # Get filtered search results
+        import json
+
         refs_result = await self.session.execute(
             select(TopicSearchResult)
             .where(
@@ -517,17 +521,27 @@ class PublicPodcastService:
         )
         search_results = refs_result.scalars().all()
 
-        references = [
-            {
+        references = []
+        for sr in search_results:
+            # Extract summary from JSON result_summary field
+            summary = None
+            if sr.result_summary:
+                try:
+                    summary_data = json.loads(sr.result_summary)
+                    if isinstance(summary_data, dict):
+                        summary = summary_data.get("summary")
+                except (json.JSONDecodeError, TypeError):
+                    summary = sr.result_snippet
+
+            references.append({
                 "result_id": sr.result_id,
                 "title": sr.result_title,
                 "url": sr.result_url,
-                "domain": extract_domain_from_url(sr.result_url),
-                "snippet": sr.result_snippet,
+                "source": extract_domain_from_url(sr.result_url),
+                "summary": summary,
+                "fetched_date": sr.fetched_date.isoformat() if sr.fetched_date else None,
                 "relevance_score": sr.relevance_score,
-            }
-            for sr in search_results
-        ]
+            })
 
         return {
             "topic_id": topic.topic_id,

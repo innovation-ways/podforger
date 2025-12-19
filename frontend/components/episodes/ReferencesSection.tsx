@@ -6,7 +6,6 @@
  * Hidden if references array is empty.
  */
 
-import { BookOpen } from 'lucide-react';
 import { ReferencePopover } from './ReferencePopover';
 import type { TopicReference } from '@/lib/types/episode';
 
@@ -21,17 +20,10 @@ export function ReferencesSection({ references }: ReferencesSectionProps) {
   }
 
   return (
-    <div className="space-y-2" data-testid="references-section">
-      <div className="flex items-center gap-2 text-muted-foreground">
-        <BookOpen className="h-4 w-4" />
-        <span className="text-sm font-medium">References</span>
-        <span className="text-xs">({references.length})</span>
-      </div>
-      <div className="space-y-1 pl-6">
-        {references.map((ref) => (
-          <ReferencePopover key={ref.resultId} reference={ref} />
-        ))}
-      </div>
+    <div className="space-y-1" data-testid="references-section">
+      {references.map((ref) => (
+        <ReferencePopover key={ref.resultId} reference={ref} />
+      ))}
     </div>
   );
 }

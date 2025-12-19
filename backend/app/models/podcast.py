@@ -178,18 +178,21 @@ class Podcast(Base):
             for segment_key in ["intro", "news", "topics", "outro"]:
                 segment = segments.get(segment_key, {})
                 if segment.get("included", False):
-                    total_duration += segment.get("targetMinutes", 0)
+                    # Use 'or 0' to handle None values (not just missing keys)
+                    total_duration += segment.get("targetMinutes") or 0
         elif is_format_b:
             # Format B (Frontend format)
             for segment_key in ["introSegment", "newsSegment", "outroSegment"]:
                 segment = segments.get(segment_key, {})
                 if segment.get("enabled", False):
-                    total_duration += segment.get("targetDuration", 0)
+                    # Use 'or 0' to handle None values (not just missing keys)
+                    total_duration += segment.get("targetDuration") or 0
             # Handle topic segments (array format)
             topic_segments = segments.get("topicSegments", [])
             for topic in topic_segments:
                 if topic.get("enabled", False):
-                    total_duration += topic.get("targetDuration", 0)
+                    # Use 'or 0' to handle None values (not just missing keys)
+                    total_duration += topic.get("targetDuration") or 0
 
         # If no duration calculated (all segments disabled or invalid), use fallback
         if total_duration <= 0:

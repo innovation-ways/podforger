@@ -5,7 +5,7 @@ Tests helper methods for topic info, references, and news articles.
 TDD RED phase - write tests before implementation.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -21,9 +21,11 @@ class TestGetTopicInfo:
         from app.services.episode_service import EpisodeService
 
         mock_session = AsyncMock()
-        with patch("app.services.episode_service.EpisodeStateMachine"), \
-             patch("app.services.episode_service.ArticleSelectionService"), \
-             patch("app.services.episode_service.create_storage_service"):
+        with (
+            patch("app.services.episode_service.EpisodeStateMachine"),
+            patch("app.services.episode_service.ArticleSelectionService"),
+            patch("app.services.episode_service.create_storage_service"),
+        ):
             service = EpisodeService(mock_session)
             return service
 
@@ -60,9 +62,7 @@ class TestGetTopicInfo:
         mock_refs_result = MagicMock()
         mock_refs_result.scalars.return_value.all.return_value = []
 
-        service.session.execute = AsyncMock(
-            side_effect=[mock_topic_result, mock_refs_result]
-        )
+        service.session.execute = AsyncMock(side_effect=[mock_topic_result, mock_refs_result])
 
         # Mock config service
         with patch("app.services.episode_service.get_config_value", new=AsyncMock(return_value=75)):
@@ -90,7 +90,8 @@ class TestGetTopicInfo:
         mock_search_result.result_id = 10
         mock_search_result.result_title = "AI Advances"
         mock_search_result.result_url = "https://example.com/article"
-        mock_search_result.result_snippet = "Snippet text"
+        mock_search_result.result_summary = "Summary text"
+        mock_search_result.result_fetched_date = date(2025, 1, 15)
         mock_search_result.relevance_score = 85
 
         # Mock the queries
@@ -100,13 +101,13 @@ class TestGetTopicInfo:
         mock_refs_result = MagicMock()
         mock_refs_result.scalars.return_value.all.return_value = [mock_search_result]
 
-        service.session.execute = AsyncMock(
-            side_effect=[mock_topic_result, mock_refs_result]
-        )
+        service.session.execute = AsyncMock(side_effect=[mock_topic_result, mock_refs_result])
 
         # Mock config service and domain extraction
-        with patch("app.services.episode_service.get_config_value", new=AsyncMock(return_value=75)), \
-             patch("app.core.utils.extract_domain_from_url", return_value="example.com"):
+        with (
+            patch("app.services.episode_service.get_config_value", new=AsyncMock(return_value=75)),
+            patch("app.core.utils.extract_domain_from_url", return_value="example.com"),
+        ):
             result = await service._get_topic_info(topic_id=1)
 
         assert result is not None
@@ -126,9 +127,11 @@ class TestGetTopicReferences:
         from app.services.episode_service import EpisodeService
 
         mock_session = AsyncMock()
-        with patch("app.services.episode_service.EpisodeStateMachine"), \
-             patch("app.services.episode_service.ArticleSelectionService"), \
-             patch("app.services.episode_service.create_storage_service"):
+        with (
+            patch("app.services.episode_service.EpisodeStateMachine"),
+            patch("app.services.episode_service.ArticleSelectionService"),
+            patch("app.services.episode_service.create_storage_service"),
+        ):
             service = EpisodeService(mock_session)
             return service
 
@@ -196,9 +199,11 @@ class TestGetNewsArticles:
         from app.services.episode_service import EpisodeService
 
         mock_session = AsyncMock()
-        with patch("app.services.episode_service.EpisodeStateMachine"), \
-             patch("app.services.episode_service.ArticleSelectionService"), \
-             patch("app.services.episode_service.create_storage_service"):
+        with (
+            patch("app.services.episode_service.EpisodeStateMachine"),
+            patch("app.services.episode_service.ArticleSelectionService"),
+            patch("app.services.episode_service.create_storage_service"),
+        ):
             service = EpisodeService(mock_session)
             return service
 
@@ -261,9 +266,7 @@ class TestGetNewsArticles:
         mock_article3.published_date = now
 
         mock_result = MagicMock()
-        mock_result.all.return_value = [
-            (mock_article1,), (mock_article2,), (mock_article3,)
-        ]
+        mock_result.all.return_value = [(mock_article1,), (mock_article2,), (mock_article3,)]
         service.session.execute = AsyncMock(return_value=mock_result)
 
         with patch("app.core.utils.extract_domain_from_url", return_value="example.com"):
@@ -284,9 +287,11 @@ class TestEnhancedEpisodeDetail:
         from app.services.episode_service import EpisodeService
 
         mock_session = AsyncMock()
-        with patch("app.services.episode_service.EpisodeStateMachine"), \
-             patch("app.services.episode_service.ArticleSelectionService"), \
-             patch("app.services.episode_service.create_storage_service"):
+        with (
+            patch("app.services.episode_service.EpisodeStateMachine"),
+            patch("app.services.episode_service.ArticleSelectionService"),
+            patch("app.services.episode_service.create_storage_service"),
+        ):
             service = EpisodeService(mock_session)
             return service
 
@@ -383,9 +388,11 @@ class TestGetCastersForSegment:
         from app.services.episode_service import EpisodeService
 
         mock_session = AsyncMock()
-        with patch("app.services.episode_service.EpisodeStateMachine"), \
-             patch("app.services.episode_service.ArticleSelectionService"), \
-             patch("app.services.episode_service.create_storage_service"):
+        with (
+            patch("app.services.episode_service.EpisodeStateMachine"),
+            patch("app.services.episode_service.ArticleSelectionService"),
+            patch("app.services.episode_service.create_storage_service"),
+        ):
             service = EpisodeService(mock_session)
             return service
 

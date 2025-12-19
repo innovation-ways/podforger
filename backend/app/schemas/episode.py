@@ -403,8 +403,9 @@ class TopicReferenceResponse(BaseModel):
     result_id: int = Field(..., serialization_alias="resultId")
     title: str
     url: str
-    domain: str
-    snippet: str | None = None
+    source: str  # Extracted domain (e.g., "mckinsey.com")
+    summary: str | None = None  # Extracted from JSON result_summary
+    fetched_date: datetime = Field(..., serialization_alias="fetchedDate")
     relevance_score: int | None = Field(None, serialization_alias="relevanceScore")
 
     model_config = ConfigDict(from_attributes=True)
@@ -427,7 +428,9 @@ class NewsArticleResponse(BaseModel):
     article_id: int = Field(..., serialization_alias="articleId")
     title: str
     url: str
-    domain: str
+    source: str  # Extracted domain (e.g., "techcrunch.com")
+    author: str | None = None
+    summary: str | None = None
     published_date: datetime | None = Field(None, serialization_alias="publishedDate")
     article_order: int = Field(..., serialization_alias="articleOrder")
 

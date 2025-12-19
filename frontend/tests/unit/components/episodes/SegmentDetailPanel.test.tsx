@@ -123,10 +123,23 @@ describe('SegmentDetailPanel', () => {
   });
 
   describe('Script Preview', () => {
-    test('should show script preview with truncation', () => {
+    // F093: Non-topic segments show script preview, topic segments show only "View Script" button
+    // Note: Sections are now collapsible and start collapsed
+    const nonTopicSegment = {
+      ...mockSegment,
+      segmentType: 'intro', // Non-topic to test preview behavior
+    };
+
+    // Helper to expand a collapsible section by clicking its trigger
+    const expandSection = (sectionName: string) => {
+      const trigger = screen.getByRole('button', { name: new RegExp(sectionName, 'i') });
+      fireEvent.click(trigger);
+    };
+
+    test('should show script section trigger (collapsed by default)', () => {
       render(
         <SegmentDetailPanel
-          segment={mockSegment as any}
+          segment={nonTopicSegment as any}
           casters={mockCasters}
           episodeId={1}
           isPinned={false}
@@ -134,13 +147,47 @@ describe('SegmentDetailPanel', () => {
         />
       );
 
-      // Should show truncated script (200 chars + ...)
-      // F093: Script is now rendered through ScriptDisplay component
+      // Script trigger should be visible (collapsible header)
+      expect(screen.getByText('Script')).toBeInTheDocument();
+    });
+
+    test('should show script preview after expanding section (non-topic)', () => {
+      render(
+        <SegmentDetailPanel
+          segment={nonTopicSegment as any}
+          casters={mockCasters}
+          episodeId={1}
+          isPinned={false}
+          onUnpin={mockOnUnpin}
+        />
+      );
+
+      // Expand the Script section
+      expandSection('Script');
+
+      // Should show truncated script
       expect(screen.getByTestId('script-display')).toBeInTheDocument();
       expect(screen.getByText(/This is a test script/)).toBeInTheDocument();
     });
 
-    test('should show "View full script" button for long scripts', () => {
+    test('should show "View full script" button after expanding (non-topic)', () => {
+      render(
+        <SegmentDetailPanel
+          segment={nonTopicSegment as any}
+          casters={mockCasters}
+          episodeId={1}
+          isPinned={false}
+          onUnpin={mockOnUnpin}
+        />
+      );
+
+      // Expand the Script section
+      expandSection('Script');
+
+      expect(screen.getByTestId('view-full-script-button')).toBeInTheDocument();
+    });
+
+    test('topic segments show "View Script" button after expanding', () => {
       render(
         <SegmentDetailPanel
           segment={mockSegment as any}
@@ -151,7 +198,12 @@ describe('SegmentDetailPanel', () => {
         />
       );
 
+      // Expand the Script section
+      expandSection('Script');
+
+      // F093: Topic segments show "View Script" button, no preview in main panel
       expect(screen.getByTestId('view-full-script-button')).toBeInTheDocument();
+      expect(screen.getByText('View Script')).toBeInTheDocument();
     });
 
     test('should open full script dialog when button clicked', async () => {
@@ -165,14 +217,21 @@ describe('SegmentDetailPanel', () => {
         />
       );
 
+      // First expand the Script section
+      expandSection('Script');
+
       const viewButton = screen.getByTestId('view-full-script-button');
       fireEvent.click(viewButton);
 
       // Dialog should open with full script
       // F093: Dialog title now shows the segment title (Topic Discussion for topic without topicInfo)
       await waitFor(() => {
-        expect(screen.getByRole('dialog')).toBeInTheDocument();
-        expect(screen.getByText('Topic Discussion')).toBeInTheDocument();
+        const dialog = screen.getByRole('dialog');
+        expect(dialog).toBeInTheDocument();
+        // Check that dialog contains a heading with the segment title
+        // Using getAllByText since "Topic Discussion" appears in both panel and dialog
+        const titles = screen.getAllByText('Topic Discussion');
+        expect(titles.length).toBeGreaterThanOrEqual(2); // One in panel, one in dialog
       });
     });
 
@@ -194,7 +253,13 @@ describe('SegmentDetailPanel', () => {
   });
 
   describe('Caster Display', () => {
-    test('should display participating casters', () => {
+    // Helper to expand a collapsible section
+    const expandSection = (sectionName: string) => {
+      const trigger = screen.getByRole('button', { name: new RegExp(sectionName, 'i') });
+      fireEvent.click(trigger);
+    };
+
+    test('should show casters section trigger (collapsed by default)', () => {
       render(
         <SegmentDetailPanel
           segment={mockSegment as any}
@@ -204,12 +269,31 @@ describe('SegmentDetailPanel', () => {
           onUnpin={mockOnUnpin}
         />
       );
+
+      // Casters trigger should be visible with count
+      expect(screen.getByText('Casters')).toBeInTheDocument();
+      expect(screen.getByText('(2)')).toBeInTheDocument();
+    });
+
+    test('should display participating casters after expanding', () => {
+      render(
+        <SegmentDetailPanel
+          segment={mockSegment as any}
+          casters={mockCasters}
+          episodeId={1}
+          isPinned={false}
+          onUnpin={mockOnUnpin}
+        />
+      );
+
+      // Expand the Casters section
+      expandSection('Casters');
 
       expect(screen.getByText('Alex Johnson')).toBeInTheDocument();
       expect(screen.getByText('Sam Smith')).toBeInTheDocument();
     });
 
-    test('should show caster roles', () => {
+    test('should show caster roles after expanding', () => {
       render(
         <SegmentDetailPanel
           segment={mockSegment as any}
@@ -219,6 +303,9 @@ describe('SegmentDetailPanel', () => {
           onUnpin={mockOnUnpin}
         />
       );
+
+      // Expand the Casters section
+      expandSection('Casters');
 
       expect(screen.getByText(/host/i)).toBeInTheDocument();
       expect(screen.getByText(/guest/i)).toBeInTheDocument();
@@ -239,6 +326,8 @@ describe('SegmentDetailPanel', () => {
 
       // Should not crash, casters section should not be visible
       expect(screen.queryByText('Alex Johnson')).not.toBeInTheDocument();
+      // No Casters trigger should appear
+      expect(screen.queryByRole('button', { name: /Casters/i })).not.toBeInTheDocument();
     });
   });
 
@@ -357,25 +446,31 @@ describe('SegmentDetailPanel', () => {
 
   // F093: Episode Segment Enhancement Tests
   describe('F093 - Topic Segments', () => {
+    // Helper to expand a collapsible section
+    const expandSection = (sectionName: string) => {
+      const trigger = screen.getByRole('button', { name: new RegExp(sectionName, 'i') });
+      fireEvent.click(trigger);
+    };
+
     const topicSegmentWithInfo = {
       ...mockSegment,
       segmentType: 'topic',
       topicInfo: {
         topicId: 45,
-        topicTitle: 'Energy Drinks: A Dangerous Jolt?',
-        topicDescription: 'An exploration of health risks associated with energy drink consumption.',
+        title: 'Energy Drinks: A Dangerous Jolt?',
+        description: 'An exploration of health risks associated with energy drink consumption.',
+        references: [
+          {
+            resultId: 101,
+            title: 'Research Article',
+            source: 'example.com',
+            url: 'https://example.com/article',
+            summary: 'Article summary text',
+            fetchedDate: '2025-12-17T10:00:00Z',
+            relevanceScore: 85,
+          },
+        ],
       },
-      references: [
-        {
-          resultId: 101,
-          title: 'Research Article',
-          source: 'example.com',
-          url: 'https://example.com/article',
-          summary: 'Article summary text',
-          fetchedDate: '2025-12-17T10:00:00Z',
-          relevanceScore: 85,
-        },
-      ],
     };
 
     test('should display topic title instead of Segment X', () => {
@@ -392,7 +487,7 @@ describe('SegmentDetailPanel', () => {
       expect(screen.getByText('Energy Drinks: A Dangerous Jolt?')).toBeInTheDocument();
     });
 
-    test('should display topic description section', () => {
+    test('should show topic description section trigger', () => {
       render(
         <SegmentDetailPanel
           segment={topicSegmentWithInfo as any}
@@ -403,11 +498,28 @@ describe('SegmentDetailPanel', () => {
         />
       );
 
+      // Trigger should be visible (collapsed by default)
       expect(screen.getByText('About This Topic')).toBeInTheDocument();
+    });
+
+    test('should display topic description after expanding', () => {
+      render(
+        <SegmentDetailPanel
+          segment={topicSegmentWithInfo as any}
+          casters={mockCasters}
+          episodeId={1}
+          isPinned={false}
+          onUnpin={mockOnUnpin}
+        />
+      );
+
+      // Expand the section
+      expandSection('About This Topic');
+
       expect(screen.getByText(/An exploration of health risks/)).toBeInTheDocument();
     });
 
-    test('should display references section when references exist', () => {
+    test('should show references section trigger with count', () => {
       render(
         <SegmentDetailPanel
           segment={topicSegmentWithInfo as any}
@@ -418,15 +530,36 @@ describe('SegmentDetailPanel', () => {
         />
       );
 
-      expect(screen.getByTestId('references-section')).toBeInTheDocument();
+      // References trigger should be visible with count
       expect(screen.getByText('References')).toBeInTheDocument();
+      expect(screen.getByText('(1)')).toBeInTheDocument();
+    });
+
+    test('should display references after expanding', () => {
+      render(
+        <SegmentDetailPanel
+          segment={topicSegmentWithInfo as any}
+          casters={mockCasters}
+          episodeId={1}
+          isPinned={false}
+          onUnpin={mockOnUnpin}
+        />
+      );
+
+      // Expand the References section
+      expandSection('References');
+
+      expect(screen.getByTestId('references-section')).toBeInTheDocument();
       expect(screen.getByText('Research Article')).toBeInTheDocument();
     });
 
     test('should hide references section when empty', () => {
       const segmentNoRefs = {
         ...topicSegmentWithInfo,
-        references: [],
+        topicInfo: {
+          ...topicSegmentWithInfo.topicInfo,
+          references: [],
+        },
       };
 
       render(
@@ -439,11 +572,18 @@ describe('SegmentDetailPanel', () => {
         />
       );
 
-      expect(screen.queryByTestId('references-section')).not.toBeInTheDocument();
+      // No References trigger should appear
+      expect(screen.queryByRole('button', { name: /References/i })).not.toBeInTheDocument();
     });
   });
 
   describe('F093 - News Segments', () => {
+    // Helper to expand a collapsible section
+    const expandSection = (sectionName: string) => {
+      const trigger = screen.getByRole('button', { name: new RegExp(sectionName, 'i') });
+      fireEvent.click(trigger);
+    };
+
     const newsSegmentWithArticles = {
       ...mockSegment,
       segmentType: 'news',
@@ -461,7 +601,7 @@ describe('SegmentDetailPanel', () => {
       ],
     };
 
-    test('should display news articles section', () => {
+    test('should show sources section trigger with count', () => {
       render(
         <SegmentDetailPanel
           segment={newsSegmentWithArticles as any}
@@ -472,8 +612,26 @@ describe('SegmentDetailPanel', () => {
         />
       );
 
-      expect(screen.getByTestId('news-articles-section')).toBeInTheDocument();
+      // Sources trigger should be visible with count
       expect(screen.getByText('Sources')).toBeInTheDocument();
+      expect(screen.getByText('(1)')).toBeInTheDocument();
+    });
+
+    test('should display news articles after expanding', () => {
+      render(
+        <SegmentDetailPanel
+          segment={newsSegmentWithArticles as any}
+          casters={mockCasters}
+          episodeId={1}
+          isPinned={false}
+          onUnpin={mockOnUnpin}
+        />
+      );
+
+      // Expand the Sources section
+      expandSection('Sources');
+
+      expect(screen.getByTestId('news-articles-section')).toBeInTheDocument();
       expect(screen.getByText('AI Breakthrough')).toBeInTheDocument();
     });
 
@@ -493,28 +651,38 @@ describe('SegmentDetailPanel', () => {
         />
       );
 
-      expect(screen.queryByTestId('news-articles-section')).not.toBeInTheDocument();
+      // No Sources trigger should appear
+      expect(screen.queryByRole('button', { name: /Sources/i })).not.toBeInTheDocument();
     });
   });
 
   describe('F093 - Script Enhancement', () => {
-    const segmentWithSpeakers = {
-      ...mockSegment,
-      scriptText: 'Speaker 1: Hello everyone.\nSpeaker 2: Thanks for joining us.',
-      topicInfo: { topicId: 1, topicTitle: 'Test', topicDescription: null },
-      references: [],
+    // Helper to expand a collapsible section
+    const expandSection = (sectionName: string) => {
+      const trigger = screen.getByRole('button', { name: new RegExp(sectionName, 'i') });
+      fireEvent.click(trigger);
     };
 
-    test('should replace Speaker X with caster names', () => {
+    // Use non-topic segment to test preview with speaker replacement
+    const nonTopicSegmentWithSpeakers = {
+      ...mockSegment,
+      segmentType: 'intro', // Non-topic to show preview in main panel
+      scriptText: 'Speaker 1: Hello everyone.\nSpeaker 2: Thanks for joining us.',
+    };
+
+    test('should replace Speaker X with caster names after expanding script', () => {
       render(
         <SegmentDetailPanel
-          segment={segmentWithSpeakers as any}
+          segment={nonTopicSegmentWithSpeakers as any}
           casters={mockCasters}
           episodeId={1}
           isPinned={false}
           onUnpin={mockOnUnpin}
         />
       );
+
+      // Expand the Script section
+      expandSection('Script');
 
       expect(screen.getByText(/Alex Johnson:/)).toBeInTheDocument();
       expect(screen.getByText(/Sam Smith:/)).toBeInTheDocument();
@@ -525,7 +693,7 @@ describe('SegmentDetailPanel', () => {
     test('should style caster names with primary color and bold', () => {
       render(
         <SegmentDetailPanel
-          segment={segmentWithSpeakers as any}
+          segment={nonTopicSegmentWithSpeakers as any}
           casters={mockCasters}
           episodeId={1}
           isPinned={false}
@@ -533,14 +701,52 @@ describe('SegmentDetailPanel', () => {
         />
       );
 
+      // Expand the Script section
+      expandSection('Script');
+
       const casterName = screen.getByText(/Alex Johnson:/);
       expect(casterName).toHaveClass('text-primary');
       expect(casterName).toHaveClass('font-bold');
     });
+
+    test('should replace Speaker X in dialog for topic segments', async () => {
+      const topicSegmentWithSpeakers = {
+        ...mockSegment,
+        segmentType: 'topic',
+        scriptText: 'Speaker 1: Hello everyone.\nSpeaker 2: Thanks for joining us.',
+        topicInfo: { topicId: 1, title: 'Test Topic', description: null, references: [] },
+      };
+
+      render(
+        <SegmentDetailPanel
+          segment={topicSegmentWithSpeakers as any}
+          casters={mockCasters}
+          episodeId={1}
+          isPinned={false}
+          onUnpin={mockOnUnpin}
+        />
+      );
+
+      // Expand the Script section first
+      expandSection('Script');
+
+      // Open the script dialog
+      const viewButton = screen.getByTestId('view-full-script-button');
+      fireEvent.click(viewButton);
+
+      // Verify speaker names are replaced in dialog
+      await waitFor(() => {
+        expect(screen.getByText(/Alex Johnson:/)).toBeInTheDocument();
+        expect(screen.getByText(/Sam Smith:/)).toBeInTheDocument();
+      });
+    });
   });
 
   describe('F093 - Non-Topic Segments', () => {
-    test('intro segment shows Introduction not Segment X', () => {
+    // F093 update: Non-topic segments now show only badge (no separate title text)
+    // This prevents duplicate labels like "Intro" badge + "Introduction" text
+
+    test('intro segment shows only Intro badge (no duplicate title)', () => {
       const introSegment = {
         ...mockSegment,
         segmentType: 'intro',
@@ -557,10 +763,14 @@ describe('SegmentDetailPanel', () => {
         />
       );
 
-      expect(screen.getByText('Introduction')).toBeInTheDocument();
+      // Should have Intro badge
+      expect(screen.getByText('Intro')).toBeInTheDocument();
+      // Should NOT have separate title like "Introduction" or "Segment 1"
+      expect(screen.queryByText('Introduction')).not.toBeInTheDocument();
+      expect(screen.queryByText('Segment 1')).not.toBeInTheDocument();
     });
 
-    test('outro segment shows Closing not Segment X', () => {
+    test('outro segment shows only Outro badge (no duplicate title)', () => {
       const outroSegment = {
         ...mockSegment,
         segmentType: 'outro',
@@ -577,10 +787,14 @@ describe('SegmentDetailPanel', () => {
         />
       );
 
-      expect(screen.getByText('Closing')).toBeInTheDocument();
+      // Should have Outro badge
+      expect(screen.getByText('Outro')).toBeInTheDocument();
+      // Should NOT have separate title like "Closing" or "Segment 5"
+      expect(screen.queryByText('Closing')).not.toBeInTheDocument();
+      expect(screen.queryByText('Segment 5')).not.toBeInTheDocument();
     });
 
-    test('news segment shows News Headlines', () => {
+    test('news segment shows only News badge (no duplicate title)', () => {
       const newsSegment = {
         ...mockSegment,
         segmentType: 'news',
@@ -597,10 +811,14 @@ describe('SegmentDetailPanel', () => {
         />
       );
 
-      expect(screen.getByText('News Headlines')).toBeInTheDocument();
+      // Should have News badge
+      expect(screen.getByText('News')).toBeInTheDocument();
+      // Should NOT have separate title like "News Headlines" or "Segment 2"
+      expect(screen.queryByText('News Headlines')).not.toBeInTheDocument();
+      expect(screen.queryByText('Segment 2')).not.toBeInTheDocument();
     });
 
-    test('transition segment shows Transition', () => {
+    test('transition segment shows only Transition badge (no duplicate title)', () => {
       const transitionSegment = {
         ...mockSegment,
         segmentType: 'main_transition',
@@ -617,7 +835,10 @@ describe('SegmentDetailPanel', () => {
         />
       );
 
+      // Should have Transition badge
       expect(screen.getByText('Transition')).toBeInTheDocument();
+      // Should NOT have duplicate text or "Segment 3"
+      expect(screen.queryByText('Segment 3')).not.toBeInTheDocument();
     });
   });
 });

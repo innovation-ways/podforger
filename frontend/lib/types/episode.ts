@@ -431,8 +431,9 @@ export function getTopicVariantColor(topicIndex: number): { bg: string; border: 
  */
 export interface TopicInfo {
   topicId: number;
-  topicTitle: string;
-  topicDescription: string | null;
+  title: string;  // Changed from topicTitle to match backend
+  description: string | null;  // Changed from topicDescription to match backend
+  references: TopicReference[];  // References are nested inside topicInfo
 }
 
 /**
@@ -467,9 +468,9 @@ export interface NewsArticle {
 /**
  * Enhanced episode segment with topic/news details.
  * F093: Episode Segment Enhancement
+ * Note: references are nested inside topicInfo, not at segment level
  */
 export interface EpisodeSegmentEnhanced extends EpisodeSegmentResponse {
   topicInfo?: TopicInfo | null;
-  references?: TopicReference[] | null;
   newsArticles?: NewsArticle[] | null;
 }

@@ -1745,6 +1745,7 @@ class EpisodeService:
         Get filtered topic search results above relevance threshold.
 
         F093: Queries topic_search_results table and filters by relevance_score.
+        Extracts summary from JSON result_summary field.
 
         Args:
             topic_id: Topic ID
@@ -1753,6 +1754,8 @@ class EpisodeService:
         Returns:
             List of TopicReferenceResponse
         """
+        import json
+
         from app.core.utils import extract_domain_from_url
         from app.models.llm_extended import TopicSearchResult
         from app.schemas.episode import TopicReferenceResponse
@@ -1770,13 +1773,26 @@ class EpisodeService:
 
         references = []
         for sr in search_results:
+            # Extract summary from JSON result_summary field
+            # Format is: {"summary": "Summary text..."} or may contain error
+            summary = None
+            if sr.result_summary:
+                try:
+                    summary_data = json.loads(sr.result_summary)
+                    if isinstance(summary_data, dict):
+                        summary = summary_data.get("summary")
+                except (json.JSONDecodeError, TypeError):
+                    # If parsing fails, use result_snippet as fallback
+                    summary = sr.result_snippet
+
             references.append(
                 TopicReferenceResponse(
                     result_id=sr.result_id,
                     title=sr.result_title,
                     url=sr.result_url,
-                    domain=extract_domain_from_url(sr.result_url),
-                    snippet=sr.result_snippet,
+                    source=extract_domain_from_url(sr.result_url),
+                    summary=summary,
+                    fetched_date=sr.fetched_date,
                     relevance_score=sr.relevance_score,
                 )
             )
@@ -1791,6 +1807,7 @@ class EpisodeService:
 
         F093: Queries episode_articles junction table and joins with rss_articles.
         Orders by assigned_date and assigns sequential article_order.
+        Includes author and summary for display in popover.
 
         Args:
             episode_id: Episode ID
@@ -1819,7 +1836,9 @@ class EpisodeService:
                     article_id=article.article_id,
                     title=article.title,
                     url=article.url,
-                    domain=extract_domain_from_url(article.url),
+                    source=extract_domain_from_url(article.url),
+                    author=article.author,
+                    summary=article.summary,
                     published_date=article.published_date,
                     article_order=idx,
                 )

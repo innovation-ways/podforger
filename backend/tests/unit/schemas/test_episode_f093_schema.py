@@ -5,7 +5,7 @@ Tests TopicInfoResponse, TopicReferenceResponse, NewsArticleResponse.
 TDD RED phase - write tests before implementation.
 """
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 import pytest
 from pydantic import ValidationError
@@ -22,8 +22,9 @@ class TestTopicReferenceResponse:
             "result_id": 1,
             "title": "AI advances in healthcare",
             "url": "https://example.com/article",
-            "domain": "example.com",
-            "snippet": "This article discusses...",
+            "source": "example.com",
+            "summary": "This article discusses...",
+            "fetched_date": "2025-01-15",
             "relevance_score": 85,
         }
         ref = TopicReferenceResponse(**data)
@@ -31,24 +32,25 @@ class TestTopicReferenceResponse:
         assert ref.result_id == 1
         assert ref.title == "AI advances in healthcare"
         assert ref.url == "https://example.com/article"
-        assert ref.domain == "example.com"
-        assert ref.snippet == "This article discusses..."
+        assert ref.source == "example.com"
+        assert ref.summary == "This article discusses..."
         assert ref.relevance_score == 85
 
-    def test_optional_snippet(self):
-        """Snippet is optional."""
+    def test_optional_summary(self):
+        """summary is optional."""
         from app.schemas.episode import TopicReferenceResponse
 
         data = {
             "result_id": 1,
             "title": "Title",
             "url": "https://example.com",
-            "domain": "example.com",
+            "source": "example.com",
+            "fetched_date": "2025-01-15",
             "relevance_score": 75,
         }
         ref = TopicReferenceResponse(**data)
 
-        assert ref.snippet is None
+        assert ref.summary is None
 
     def test_optional_relevance_score(self):
         """Relevance score is optional."""
@@ -58,7 +60,8 @@ class TestTopicReferenceResponse:
             "result_id": 1,
             "title": "Title",
             "url": "https://example.com",
-            "domain": "example.com",
+            "source": "example.com",
+            "fetched_date": "2025-01-15",
         }
         ref = TopicReferenceResponse(**data)
 
@@ -72,8 +75,9 @@ class TestTopicReferenceResponse:
             "result_id": 1,
             "title": "Title",
             "url": "https://example.com",
-            "domain": "example.com",
-            "snippet": "Snippet text",
+            "source": "example.com",
+            "fetched_date": "2025-01-15",
+            "summary": "summary text",
             "relevance_score": 90,
         }
         ref = TopicReferenceResponse(**data)
@@ -94,8 +98,9 @@ class TestTopicInfoResponse:
             result_id=1,
             title="Ref Title",
             url="https://example.com",
-            domain="example.com",
-            snippet="Snippet",
+            source="example.com",
+            fetched_date=date(2025, 1, 15),
+            summary="summary",
             relevance_score=80,
         )
 
@@ -180,7 +185,7 @@ class TestNewsArticleResponse:
             "article_id": 1,
             "title": "Breaking News",
             "url": "https://news.example.com/article",
-            "domain": "news.example.com",
+            "source": "news.example.com",
             "published_date": now,
             "article_order": 1,
         }
@@ -189,7 +194,7 @@ class TestNewsArticleResponse:
         assert article.article_id == 1
         assert article.title == "Breaking News"
         assert article.url == "https://news.example.com/article"
-        assert article.domain == "news.example.com"
+        assert article.source == "news.example.com"
         assert article.published_date == now
         assert article.article_order == 1
 
@@ -201,7 +206,7 @@ class TestNewsArticleResponse:
             "article_id": 1,
             "title": "Title",
             "url": "https://example.com",
-            "domain": "example.com",
+            "source": "example.com",
             "article_order": 1,
         }
         article = NewsArticleResponse(**data)
@@ -217,7 +222,7 @@ class TestNewsArticleResponse:
             "article_id": 1,
             "title": "Title",
             "url": "https://example.com",
-            "domain": "example.com",
+            "source": "example.com",
             "published_date": now,
             "article_order": 1,
         }
@@ -245,8 +250,8 @@ class TestEnhancedSegmentDetailResponse:
             result_id=1,
             title="Ref Title",
             url="https://example.com",
-            domain="example.com",
-            snippet="Snippet",
+            source="example.com",
+            summary="summary",
             relevance_score=80,
         )
         topic_info = TopicInfoResponse(
@@ -296,7 +301,7 @@ class TestEnhancedSegmentDetailResponse:
             article_id=1,
             title="Breaking News",
             url="https://news.example.com",
-            domain="news.example.com",
+            source="news.example.com",
             published_date=now,
             article_order=1,
         )
