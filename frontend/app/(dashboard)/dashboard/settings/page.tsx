@@ -43,6 +43,7 @@ import { changePassword } from '@/lib/api/userProfile';
 import Image from 'next/image';
 import { getOrderedCountries, getTimezonesForCountry, TOP_COUNTRIES, getCountryByCode } from '@/lib/data/countries';
 import { ChangePasswordDialog } from '@/components/settings/ChangePasswordDialog';
+import { DeleteAccountSection } from '@/components/settings/DeleteAccountSection';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import {
@@ -1123,6 +1124,9 @@ export default function SettingsPage() {
           </div>
         </div>
       </form>
+
+      {/* Danger Zone - Delete Account (F092) */}
+      <DeleteAccountSection className="mt-8" />
 
       {/* Change Password Dialog */}
       <ChangePasswordDialog

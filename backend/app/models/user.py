@@ -14,6 +14,7 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     Column,
+    Enum,
     Integer,
     LargeBinary,
     String,
@@ -29,6 +30,14 @@ class UserRole(str, enum.Enum):
 
     ADMIN = "admin"
     USER = "user"
+
+
+class UserStatus(str, enum.Enum):
+    """User account status for soft delete (F092)."""
+
+    ACTIVE = "active"
+    DELETED = "deleted"
+    SUSPENDED = "suspended"
 
 
 class User(SQLAlchemyBaseUserTable[int], Base):
@@ -85,6 +94,25 @@ class User(SQLAlchemyBaseUserTable[int], Base):
         nullable=False,
         server_default=func.now(),
         onupdate=func.now(),
+    )
+
+    # F092: User Account Status (soft delete)
+    status = Column(
+        Enum(
+            UserStatus,
+            name='user_status',
+            values_callable=lambda obj: [e.value for e in obj]
+        ),
+        nullable=False,
+        server_default='active',
+        index=True,
+        comment='F092: User account status for soft delete'
+    )
+    deleted_at = Column(
+        TIMESTAMP(timezone=True),
+        nullable=True,
+        index=True,
+        comment='F092: Timestamp when user was soft deleted'
     )
 
     # Relationships
@@ -161,3 +189,8 @@ class User(SQLAlchemyBaseUserTable[int], Base):
     def has_avatar(self) -> bool:
         """Check if user has an avatar uploaded."""
         return self.avatar_data is not None
+
+    @property
+    def is_deleted(self) -> bool:
+        """Check if user has been soft deleted (F092)."""
+        return self.status == UserStatus.DELETED

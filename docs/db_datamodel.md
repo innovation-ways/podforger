@@ -2,8 +2,8 @@
 
 **Purpose**: Central source of truth for all database objects in the PodForger system.
 
-**Last Updated**: 2025-12-11
-**Status**: ✅ Aligned with Alembic migrations (F070 NextAuth migration pending implementation)
+**Last Updated**: 2025-12-19
+**Status**: ✅ Aligned with Alembic migrations (F092 User Profile Deletion added)
 
 **Table Count**: 59 tables (excluding alembic_version) across 8 categories:
 - Core Platform: 9 tables (podcasts, casters, casters_ref, content_areas, podcast_content_areas, content_area_rss_sources, scheduled_episodes, scheduled_tasks, **schedule_run_history**)
@@ -1051,15 +1051,20 @@ idle/processing/error → offline (on shutdown or heartbeat timeout)
 | last_login           | TIMESTAMP WITH TIME ZONE | YES      | NULL    | Last login timestamp                |
 | created_date         | TIMESTAMP WITH TIME ZONE | NO       | now()   | Creation timestamp                  |
 | updated_date         | TIMESTAMP WITH TIME ZONE | NO       | now()   | Last update timestamp               |
+| status               | ENUM(user_status)        | NO       | 'active'| Account status (active/deleted/suspended) **[F092]** |
+| deleted_at           | TIMESTAMP WITH TIME ZONE | YES      | NULL    | Soft deletion timestamp **[F092]**  |
 
 **Indexes**:
 - PRIMARY KEY: `pk_users` on (user_id)
 - UNIQUE INDEX: `ix_users_email` on (email)
 - UNIQUE INDEX: `ix_users_google_id` on (google_id) WHERE google_id IS NOT NULL **[F070]**
+- INDEX: `ix_users_status` on (status) **[F092]**
+- INDEX: `ix_users_deleted_at` on (deleted_at) WHERE deleted_at IS NOT NULL **[F092]**
 
 **Constraints**:
 - CHECK: `ck_users_ck_user_email_format` - email LIKE '%_@_%.__%'
 - CHECK: `ck_users_ck_user_role` - role IN ('user', 'admin')
+- ENUM: `user_status` - ('active', 'deleted', 'suspended') **[F092]**
 
 **Referenced By**:
 - `audit_logs` (user_id)

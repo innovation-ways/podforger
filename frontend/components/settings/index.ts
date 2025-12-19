@@ -1,5 +1,5 @@
 /**
- * Settings Components (DD-F060)
+ * Settings Components (DD-F060, F092)
  *
  * Components for user settings and preferences.
  */
@@ -12,3 +12,7 @@ export {
   TIMEZONE_GROUPS,
   ALL_TIMEZONES,
 } from './TimezoneSelector';
+
+// F092: User Profile Deletion
+export { DeleteAccountSection } from './DeleteAccountSection';
+export { ChangePasswordDialog } from './ChangePasswordDialog';

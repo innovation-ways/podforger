@@ -638,25 +638,7 @@ class EpisodeService:
             "created_date": episode.created_date.isoformat() if episode.created_date else None,
             "completed_date": episode.completed_date.isoformat() if episode.completed_date else None,
             "published_date": episode.published_date.isoformat() if episode.published_date else None,
-            "segments": [
-                EpisodeSegmentResponse(
-                    segment_id=seg.segment_id,
-                    episode_id=seg.episode_id,
-                    topic_id=seg.topic_id,
-                    segment_type=seg.segment_type,
-                    segment_order=seg.segment_order,
-                    script_text=seg.script_text,
-                    participating_casters=seg.participating_casters or [],
-                    audio_file_path=self._convert_audio_path_to_url(seg.audio_file_path),
-                    duration_seconds=seg.audio_duration_seconds,
-                    status=seg.status,
-                    llm_config_id=seg.llm_config_id,
-                    llm_cost=seg.llm_cost,
-                    created_at=seg.created_date,
-                    updated_at=seg.created_date,  # Use created_date as fallback
-                )
-                for seg in segments
-            ],
+            "segments": await self._build_enhanced_segments(segments, episode_id),
             "topics": [
                 {
                     "topic_id": topic.topic_id,
@@ -1632,3 +1614,253 @@ class EpisodeService:
             "classification_ran": classification_ran,
             "relevant_count": relevant_count,
         }
+
+    # ==================== F093: Episode Segment Enhancement ====================
+
+    async def _build_enhanced_segments(
+        self, segments: list, episode_id: int
+    ) -> list["EpisodeSegmentDetailResponse"]:
+        """
+        Build enhanced segment responses with topic info and news articles.
+
+        F093: Constructs EpisodeSegmentDetailResponse objects with:
+        - topic_info for topic segments (segment_type == 'topic')
+        - news_articles for news segments (segment_type == 'news')
+        - casters for all segments with participating_casters
+        - start_time_seconds calculated from cumulative durations
+
+        Args:
+            segments: List of EpisodeSegment model instances
+            episode_id: Episode ID for news article lookup
+
+        Returns:
+            List of EpisodeSegmentDetailResponse
+        """
+        from app.schemas.episode import EpisodeSegmentDetailResponse
+
+        # Get news articles once for the entire episode (used by news segments)
+        news_articles = await self._get_news_articles(episode_id)
+
+        enhanced_segments = []
+        cumulative_time = 0
+
+        for seg in segments:
+            # Get topic info if this is a topic segment
+            topic_info = None
+            if seg.topic_id:
+                topic_info = await self._get_topic_info(seg.topic_id)
+
+            # Get casters for this segment
+            casters = await self._get_casters_for_segment(
+                seg.participating_casters or []
+            )
+
+            # Determine which news articles to include (only for news segments)
+            segment_news_articles = []
+            if seg.segment_type == "news":
+                segment_news_articles = news_articles
+
+            # Build enhanced segment response
+            enhanced_segments.append(
+                EpisodeSegmentDetailResponse(
+                    segment_id=seg.segment_id,
+                    episode_id=seg.episode_id,
+                    topic_id=seg.topic_id,
+                    segment_type=seg.segment_type,
+                    segment_order=seg.segment_order,
+                    script_text=seg.script_text,
+                    participating_casters=seg.participating_casters or [],
+                    audio_file_path=self._convert_audio_path_to_url(seg.audio_file_path),
+                    audio_stream_url=(
+                        f"/api/v1/episodes/{episode_id}/segments/{seg.segment_id}/audio"
+                        if seg.audio_file_path
+                        else None
+                    ),
+                    duration_seconds=seg.audio_duration_seconds,
+                    start_time_seconds=cumulative_time,
+                    status=seg.status,
+                    llm_config_id=seg.llm_config_id,
+                    llm_cost=seg.llm_cost,
+                    created_at=seg.created_date,
+                    updated_at=seg.created_date,  # Use created_date as fallback
+                    casters=casters,
+                    topic_info=topic_info,
+                    news_articles=segment_news_articles,
+                )
+            )
+
+            # Update cumulative time for next segment
+            if seg.audio_duration_seconds:
+                cumulative_time += seg.audio_duration_seconds
+
+        return enhanced_segments
+
+    async def _get_topic_info(
+        self, topic_id: int
+    ) -> "TopicInfoResponse | None":
+        """
+        Get topic information with research references.
+
+        F093: Fetches topic details and associated search results with
+        relevance filtering.
+
+        Args:
+            topic_id: Topic ID to fetch
+
+        Returns:
+            TopicInfoResponse or None if topic not found
+        """
+        from app.core.utils import extract_domain_from_url
+        from app.models.llm_extended import TopicSearchResult
+        from app.models.topic import Topic
+        from app.schemas.episode import TopicInfoResponse, TopicReferenceResponse
+
+        # Get topic
+        result = await self.session.execute(
+            select(Topic).where(Topic.topic_id == topic_id)
+        )
+        topic = result.scalar_one_or_none()
+
+        if not topic:
+            return None
+
+        # Get references with relevance filtering
+        min_relevance = await get_config_value(
+            self.session, "research", "research_min_relevance", default=75
+        )
+
+        references = await self._get_topic_references(topic_id, min_relevance)
+
+        return TopicInfoResponse(
+            topic_id=topic.topic_id,
+            title=topic.topic_title,
+            description=topic.topic_description,
+            references=references,
+        )
+
+    async def _get_topic_references(
+        self, topic_id: int, min_relevance: int
+    ) -> list["TopicReferenceResponse"]:
+        """
+        Get filtered topic search results above relevance threshold.
+
+        F093: Queries topic_search_results table and filters by relevance_score.
+
+        Args:
+            topic_id: Topic ID
+            min_relevance: Minimum relevance score (0-100)
+
+        Returns:
+            List of TopicReferenceResponse
+        """
+        from app.core.utils import extract_domain_from_url
+        from app.models.llm_extended import TopicSearchResult
+        from app.schemas.episode import TopicReferenceResponse
+
+        # Query search results above min_relevance
+        result = await self.session.execute(
+            select(TopicSearchResult)
+            .where(
+                TopicSearchResult.topic_id == topic_id,
+                TopicSearchResult.relevance_score >= min_relevance,
+            )
+            .order_by(TopicSearchResult.relevance_score.desc())
+        )
+        search_results = result.scalars().all()
+
+        references = []
+        for sr in search_results:
+            references.append(
+                TopicReferenceResponse(
+                    result_id=sr.result_id,
+                    title=sr.result_title,
+                    url=sr.result_url,
+                    domain=extract_domain_from_url(sr.result_url),
+                    snippet=sr.result_snippet,
+                    relevance_score=sr.relevance_score,
+                )
+            )
+
+        return references
+
+    async def _get_news_articles(
+        self, episode_id: int
+    ) -> list["NewsArticleResponse"]:
+        """
+        Get news articles associated with an episode.
+
+        F093: Queries episode_articles junction table and joins with rss_articles.
+        Orders by assigned_date and assigns sequential article_order.
+
+        Args:
+            episode_id: Episode ID
+
+        Returns:
+            List of NewsArticleResponse with sequential article_order
+        """
+        from app.core.utils import extract_domain_from_url
+        from app.models.rss import RSSArticle
+        from app.models.topic import EpisodeArticle
+        from app.schemas.episode import NewsArticleResponse
+
+        # Query episode articles joined with RSS articles
+        result = await self.session.execute(
+            select(RSSArticle)
+            .join(EpisodeArticle, RSSArticle.article_id == EpisodeArticle.article_id)
+            .where(EpisodeArticle.episode_id == episode_id)
+            .order_by(EpisodeArticle.assigned_date)
+        )
+        articles = result.all()
+
+        news_articles = []
+        for idx, (article,) in enumerate(articles, start=1):
+            news_articles.append(
+                NewsArticleResponse(
+                    article_id=article.article_id,
+                    title=article.title,
+                    url=article.url,
+                    domain=extract_domain_from_url(article.url),
+                    published_date=article.published_date,
+                    article_order=idx,
+                )
+            )
+
+        return news_articles
+
+    async def _get_casters_for_segment(
+        self, caster_ids: list[int]
+    ) -> list["SegmentCasterInfo"]:
+        """
+        Get caster information for segment participating casters.
+
+        F093: Fetches caster details from casters table for display in segment.
+
+        Args:
+            caster_ids: List of caster IDs participating in segment
+
+        Returns:
+            List of SegmentCasterInfo
+        """
+        from app.models.caster import Caster
+        from app.schemas.episode import SegmentCasterInfo
+
+        if not caster_ids:
+            return []
+
+        result = await self.session.execute(
+            select(Caster).where(Caster.caster_id.in_(caster_ids))
+        )
+        casters = result.scalars().all()
+
+        return [
+            SegmentCasterInfo(
+                caster_id=c.caster_id,
+                caster_name=c.caster_name,
+                caster_bio=c.caster_bio,
+                role=c.role or "guest",
+                personality_traits=c.personality_traits,
+                expertise_areas=c.expertise_areas,  # Already a list (ARRAY in DB)
+                avatar_url=f"/api/v1/casters/{c.caster_id}/avatar" if c.avatar else None,
+            )
+            for c in casters
+        ]

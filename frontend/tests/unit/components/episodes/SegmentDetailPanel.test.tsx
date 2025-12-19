@@ -88,7 +88,8 @@ describe('SegmentDetailPanel', () => {
       expect(screen.getByText('Topic')).toBeInTheDocument();
     });
 
-    test('should display segment order', () => {
+    test('should display segment title based on type', () => {
+      // F093: Topic segments now show topic title or "Topic Discussion" instead of "Segment X"
       render(
         <SegmentDetailPanel
           segment={mockSegment as any}
@@ -99,7 +100,8 @@ describe('SegmentDetailPanel', () => {
         />
       );
 
-      expect(screen.getByText(/Segment 1/i)).toBeInTheDocument();
+      // Since no topicInfo is provided, it falls back to "Topic Discussion"
+      expect(screen.getByText('Topic Discussion')).toBeInTheDocument();
     });
 
     test('should display timing information', () => {
@@ -133,9 +135,9 @@ describe('SegmentDetailPanel', () => {
       );
 
       // Should show truncated script (200 chars + ...)
-      const scriptPreview = screen.getByText(/This is a test script/);
-      expect(scriptPreview).toBeInTheDocument();
-      expect(scriptPreview.textContent).toContain('...');
+      // F093: Script is now rendered through ScriptDisplay component
+      expect(screen.getByTestId('script-display')).toBeInTheDocument();
+      expect(screen.getByText(/This is a test script/)).toBeInTheDocument();
     });
 
     test('should show "View full script" button for long scripts', () => {
@@ -167,9 +169,10 @@ describe('SegmentDetailPanel', () => {
       fireEvent.click(viewButton);
 
       // Dialog should open with full script
+      // F093: Dialog title now shows the segment title (Topic Discussion for topic without topicInfo)
       await waitFor(() => {
         expect(screen.getByRole('dialog')).toBeInTheDocument();
-        expect(screen.getByText(/Topic Script/)).toBeInTheDocument();
+        expect(screen.getByText('Topic Discussion')).toBeInTheDocument();
       });
     });
 
@@ -349,6 +352,272 @@ describe('SegmentDetailPanel', () => {
       );
 
       expect(screen.getByText('Intro')).toBeInTheDocument();
+    });
+  });
+
+  // F093: Episode Segment Enhancement Tests
+  describe('F093 - Topic Segments', () => {
+    const topicSegmentWithInfo = {
+      ...mockSegment,
+      segmentType: 'topic',
+      topicInfo: {
+        topicId: 45,
+        topicTitle: 'Energy Drinks: A Dangerous Jolt?',
+        topicDescription: 'An exploration of health risks associated with energy drink consumption.',
+      },
+      references: [
+        {
+          resultId: 101,
+          title: 'Research Article',
+          source: 'example.com',
+          url: 'https://example.com/article',
+          summary: 'Article summary text',
+          fetchedDate: '2025-12-17T10:00:00Z',
+          relevanceScore: 85,
+        },
+      ],
+    };
+
+    test('should display topic title instead of Segment X', () => {
+      render(
+        <SegmentDetailPanel
+          segment={topicSegmentWithInfo as any}
+          casters={mockCasters}
+          episodeId={1}
+          isPinned={false}
+          onUnpin={mockOnUnpin}
+        />
+      );
+
+      expect(screen.getByText('Energy Drinks: A Dangerous Jolt?')).toBeInTheDocument();
+    });
+
+    test('should display topic description section', () => {
+      render(
+        <SegmentDetailPanel
+          segment={topicSegmentWithInfo as any}
+          casters={mockCasters}
+          episodeId={1}
+          isPinned={false}
+          onUnpin={mockOnUnpin}
+        />
+      );
+
+      expect(screen.getByText('About This Topic')).toBeInTheDocument();
+      expect(screen.getByText(/An exploration of health risks/)).toBeInTheDocument();
+    });
+
+    test('should display references section when references exist', () => {
+      render(
+        <SegmentDetailPanel
+          segment={topicSegmentWithInfo as any}
+          casters={mockCasters}
+          episodeId={1}
+          isPinned={false}
+          onUnpin={mockOnUnpin}
+        />
+      );
+
+      expect(screen.getByTestId('references-section')).toBeInTheDocument();
+      expect(screen.getByText('References')).toBeInTheDocument();
+      expect(screen.getByText('Research Article')).toBeInTheDocument();
+    });
+
+    test('should hide references section when empty', () => {
+      const segmentNoRefs = {
+        ...topicSegmentWithInfo,
+        references: [],
+      };
+
+      render(
+        <SegmentDetailPanel
+          segment={segmentNoRefs as any}
+          casters={mockCasters}
+          episodeId={1}
+          isPinned={false}
+          onUnpin={mockOnUnpin}
+        />
+      );
+
+      expect(screen.queryByTestId('references-section')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('F093 - News Segments', () => {
+    const newsSegmentWithArticles = {
+      ...mockSegment,
+      segmentType: 'news',
+      newsArticles: [
+        {
+          articleId: 501,
+          title: 'AI Breakthrough',
+          source: 'techcrunch.com',
+          url: 'https://techcrunch.com/article',
+          author: 'John Doe',
+          publishedDate: '2025-12-15T08:00:00Z',
+          summary: 'Summary of the article',
+          articleOrder: 1,
+        },
+      ],
+    };
+
+    test('should display news articles section', () => {
+      render(
+        <SegmentDetailPanel
+          segment={newsSegmentWithArticles as any}
+          casters={mockCasters}
+          episodeId={1}
+          isPinned={false}
+          onUnpin={mockOnUnpin}
+        />
+      );
+
+      expect(screen.getByTestId('news-articles-section')).toBeInTheDocument();
+      expect(screen.getByText('Sources')).toBeInTheDocument();
+      expect(screen.getByText('AI Breakthrough')).toBeInTheDocument();
+    });
+
+    test('should hide news articles section when empty', () => {
+      const segmentNoArticles = {
+        ...newsSegmentWithArticles,
+        newsArticles: [],
+      };
+
+      render(
+        <SegmentDetailPanel
+          segment={segmentNoArticles as any}
+          casters={mockCasters}
+          episodeId={1}
+          isPinned={false}
+          onUnpin={mockOnUnpin}
+        />
+      );
+
+      expect(screen.queryByTestId('news-articles-section')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('F093 - Script Enhancement', () => {
+    const segmentWithSpeakers = {
+      ...mockSegment,
+      scriptText: 'Speaker 1: Hello everyone.\nSpeaker 2: Thanks for joining us.',
+      topicInfo: { topicId: 1, topicTitle: 'Test', topicDescription: null },
+      references: [],
+    };
+
+    test('should replace Speaker X with caster names', () => {
+      render(
+        <SegmentDetailPanel
+          segment={segmentWithSpeakers as any}
+          casters={mockCasters}
+          episodeId={1}
+          isPinned={false}
+          onUnpin={mockOnUnpin}
+        />
+      );
+
+      expect(screen.getByText(/Alex Johnson:/)).toBeInTheDocument();
+      expect(screen.getByText(/Sam Smith:/)).toBeInTheDocument();
+      expect(screen.queryByText(/Speaker 1:/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Speaker 2:/)).not.toBeInTheDocument();
+    });
+
+    test('should style caster names with primary color and bold', () => {
+      render(
+        <SegmentDetailPanel
+          segment={segmentWithSpeakers as any}
+          casters={mockCasters}
+          episodeId={1}
+          isPinned={false}
+          onUnpin={mockOnUnpin}
+        />
+      );
+
+      const casterName = screen.getByText(/Alex Johnson:/);
+      expect(casterName).toHaveClass('text-primary');
+      expect(casterName).toHaveClass('font-bold');
+    });
+  });
+
+  describe('F093 - Non-Topic Segments', () => {
+    test('intro segment shows Introduction not Segment X', () => {
+      const introSegment = {
+        ...mockSegment,
+        segmentType: 'intro',
+        segmentOrder: 1,
+      };
+
+      render(
+        <SegmentDetailPanel
+          segment={introSegment as any}
+          casters={mockCasters}
+          episodeId={1}
+          isPinned={false}
+          onUnpin={mockOnUnpin}
+        />
+      );
+
+      expect(screen.getByText('Introduction')).toBeInTheDocument();
+    });
+
+    test('outro segment shows Closing not Segment X', () => {
+      const outroSegment = {
+        ...mockSegment,
+        segmentType: 'outro',
+        segmentOrder: 5,
+      };
+
+      render(
+        <SegmentDetailPanel
+          segment={outroSegment as any}
+          casters={mockCasters}
+          episodeId={1}
+          isPinned={false}
+          onUnpin={mockOnUnpin}
+        />
+      );
+
+      expect(screen.getByText('Closing')).toBeInTheDocument();
+    });
+
+    test('news segment shows News Headlines', () => {
+      const newsSegment = {
+        ...mockSegment,
+        segmentType: 'news',
+        segmentOrder: 2,
+      };
+
+      render(
+        <SegmentDetailPanel
+          segment={newsSegment as any}
+          casters={mockCasters}
+          episodeId={1}
+          isPinned={false}
+          onUnpin={mockOnUnpin}
+        />
+      );
+
+      expect(screen.getByText('News Headlines')).toBeInTheDocument();
+    });
+
+    test('transition segment shows Transition', () => {
+      const transitionSegment = {
+        ...mockSegment,
+        segmentType: 'main_transition',
+        segmentOrder: 3,
+      };
+
+      render(
+        <SegmentDetailPanel
+          segment={transitionSegment as any}
+          casters={mockCasters}
+          episodeId={1}
+          isPinned={false}
+          onUnpin={mockOnUnpin}
+        />
+      );
+
+      expect(screen.getByText('Transition')).toBeInTheDocument();
     });
   });
 });

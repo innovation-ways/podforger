@@ -23,6 +23,7 @@ export const USER_ENDPOINTS = {
   CHANGE_EMAIL: '/users/me/change-email', // Request email change
   VERIFY_EMAIL_CHANGE: (token: string) => `/users/email-change/verify/${token}`, // Verify new email
   CANCEL_EMAIL_CHANGE: (token: string) => `/users/email-change/cancel/${token}`, // Cancel email change
+  DELETE_ACCOUNT: '/users/me/account', // Delete user account (DELETE) - F092
 } as const;
 
 export const PODCAST_ENDPOINTS = {

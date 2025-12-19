@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.associations import UserPodcast
 from app.models.episode import Episode
 from app.models.podcast import Podcast
-from app.models.user import User
+from app.models.user import User, UserStatus
 
 
 class PublicPodcastService:
@@ -135,12 +135,14 @@ class PublicPodcastService:
             last_episode_date = last_episode_result.scalar_one_or_none()
 
             # Get owner name (first_name + last_name, fallback to username)
+            # F092: Exclude deleted users from owner display
             owner_query = (
                 select(User.first_name, User.last_name, User.email)
                 .select_from(UserPodcast)
                 .join(User, UserPodcast.user_id == User.id)
                 .where(UserPodcast.podcast_id == podcast.podcast_id)
                 .where(UserPodcast.role == "owner")
+                .where(User.status != UserStatus.DELETED)
                 .limit(1)
             )
             owner_result = await self.session.execute(owner_query)
@@ -203,12 +205,14 @@ class PublicPodcastService:
             return None
 
         # Get owner username (email) via UserPodcast junction table
+        # F092: Exclude deleted users from owner display
         owner_query = (
             select(User.email)
             .select_from(UserPodcast)
             .join(User, UserPodcast.user_id == User.id)
             .where(UserPodcast.podcast_id == podcast.podcast_id)
             .where(UserPodcast.role == "owner")
+            .where(User.status != UserStatus.DELETED)
             .limit(1)
         )
         owner_result = await self.session.execute(owner_query)
@@ -370,6 +374,168 @@ class PublicPodcastService:
             "total": total,
         }
 
+    # =========================================================================
+    # F093: Enhanced Segment Data Helpers
+    # =========================================================================
+
+    async def _build_enhanced_segments_public(
+        self, segments: list, episode_id: int
+    ) -> list[dict]:
+        """
+        Build enhanced segment data for public episode display.
+
+        F093: Adds topic_info, news_articles, casters, and start_time to segments.
+
+        Args:
+            segments: List of EpisodeSegment objects
+            episode_id: Episode ID for fetching articles
+
+        Returns:
+            List of segment dicts with enhanced data
+        """
+        from app.core.utils import extract_domain_from_url
+        from app.models.caster import Caster
+        from app.models.llm_extended import TopicSearchResult
+        from app.models.rss import RSSArticle
+        from app.models.topic import EpisodeArticle, Topic
+        from app.services.config_service import get_config_value
+
+        enhanced_segments = []
+        cumulative_duration = 0
+
+        # Get min relevance threshold from config
+        min_relevance = await get_config_value(
+            self.session, "research", "research_min_relevance", default=75
+        )
+
+        # Pre-fetch all news articles for this episode
+        articles_result = await self.session.execute(
+            select(RSSArticle)
+            .join(EpisodeArticle, RSSArticle.article_id == EpisodeArticle.article_id)
+            .where(EpisodeArticle.episode_id == episode_id)
+            .order_by(EpisodeArticle.assigned_date)
+        )
+        articles = articles_result.all()
+        news_articles_data = []
+        for idx, (article,) in enumerate(articles, start=1):
+            news_articles_data.append({
+                "article_id": article.article_id,
+                "title": article.title,
+                "url": article.url,
+                "domain": extract_domain_from_url(article.url),
+                "published_date": article.published_date,
+                "article_order": idx,
+            })
+
+        for seg in segments:
+            segment_data = {
+                "segment_id": seg.segment_id,
+                "segment_type": seg.segment_type,
+                "segment_order": seg.segment_order,
+                "script_text": seg.script_text,
+                "participating_casters": seg.participating_casters or [],
+                "audio_duration_seconds": seg.audio_duration_seconds,
+                "topic_id": seg.topic_id,
+                "start_time_seconds": cumulative_duration,
+                "topic_info": None,
+                "news_articles": [],
+                "casters": [],
+            }
+
+            # Add topic_info for topic segments
+            if seg.topic_id:
+                topic_info = await self._get_topic_info_public(
+                    seg.topic_id, min_relevance
+                )
+                if topic_info:
+                    segment_data["topic_info"] = topic_info
+
+            # Add news_articles for news segments
+            if seg.segment_type == "news":
+                segment_data["news_articles"] = news_articles_data
+
+            # Add caster info
+            if seg.participating_casters:
+                casters_result = await self.session.execute(
+                    select(Caster).where(Caster.caster_id.in_(seg.participating_casters))
+                )
+                casters = casters_result.scalars().all()
+                segment_data["casters"] = [
+                    {
+                        "caster_id": c.caster_id,
+                        "caster_name": c.caster_name,
+                        "caster_bio": c.caster_bio,
+                        "role": c.role or "guest",
+                        "personality_traits": c.personality_traits,
+                        "expertise_areas": c.expertise_areas,  # Already a list (ARRAY in DB)
+                        "avatar_url": f"/api/v1/casters/{c.caster_id}/avatar" if c.avatar else None,
+                    }
+                    for c in casters
+                ]
+
+            enhanced_segments.append(segment_data)
+            cumulative_duration += seg.audio_duration_seconds or 0
+
+        return enhanced_segments
+
+    async def _get_topic_info_public(
+        self, topic_id: int, min_relevance: int
+    ) -> dict | None:
+        """
+        Get topic information with filtered research references.
+
+        F093: Fetches topic details and search results above relevance threshold.
+
+        Args:
+            topic_id: Topic ID
+            min_relevance: Minimum relevance score for references
+
+        Returns:
+            Dict with topic info and references, or None if not found
+        """
+        from app.core.utils import extract_domain_from_url
+        from app.models.llm_extended import TopicSearchResult
+        from app.models.topic import Topic
+
+        # Get topic
+        result = await self.session.execute(
+            select(Topic).where(Topic.topic_id == topic_id)
+        )
+        topic = result.scalar_one_or_none()
+
+        if not topic:
+            return None
+
+        # Get filtered search results
+        refs_result = await self.session.execute(
+            select(TopicSearchResult)
+            .where(
+                TopicSearchResult.topic_id == topic_id,
+                TopicSearchResult.relevance_score >= min_relevance,
+            )
+            .order_by(TopicSearchResult.relevance_score.desc())
+        )
+        search_results = refs_result.scalars().all()
+
+        references = [
+            {
+                "result_id": sr.result_id,
+                "title": sr.result_title,
+                "url": sr.result_url,
+                "domain": extract_domain_from_url(sr.result_url),
+                "snippet": sr.result_snippet,
+                "relevance_score": sr.relevance_score,
+            }
+            for sr in search_results
+        ]
+
+        return {
+            "topic_id": topic.topic_id,
+            "title": topic.topic_title,
+            "description": topic.topic_description,
+            "references": references,
+        }
+
     async def get_public_episode_detail(
         self,
         podcast_id: int,
@@ -452,6 +618,11 @@ class PublicPodcastService:
             for topic in topics
         ]
 
+        # F093: Build enhanced segments with topic_info, news_articles, casters, start_time
+        enhanced_segments = await self._build_enhanced_segments_public(
+            segments, episode_id
+        )
+
         return {
             "episode_id": episode.episode_id,
             "podcast_id": episode.podcast_id,
@@ -463,18 +634,7 @@ class PublicPodcastService:
             "audio_duration_seconds": episode.audio_duration_seconds,
             "published_at": episode.published_at,
             "created_at": episode.created_date,
-            "segments": [
-                {
-                    "segment_id": seg.segment_id,
-                    "segment_type": seg.segment_type,
-                    "segment_order": seg.segment_order,
-                    "script_text": seg.script_text,
-                    "participating_casters": seg.participating_casters or [],
-                    "audio_duration_seconds": seg.audio_duration_seconds,
-                    "topic_id": seg.topic_id,
-                }
-                for seg in segments
-            ],
+            "segments": enhanced_segments,
             "topics": topics_with_sources,
         }
 

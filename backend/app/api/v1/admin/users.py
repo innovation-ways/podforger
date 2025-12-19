@@ -16,6 +16,8 @@ from app.models.email_verification_event import EmailVerificationEvent
 from app.models.podcast import Podcast
 from app.models.user import User
 from app.schemas.admin_user import AdminUserSummary
+from app.schemas.user_deletion import DeletionStatusResponse
+from app.services.user_deletion_service import UserDeletionService
 
 logger = structlog.get_logger()
 
@@ -448,3 +450,50 @@ async def verify_user(
         "message": "User verified successfully",
         "email": user.email,
     }
+
+
+@router.get("/{user_id}/deletion-status", response_model=DeletionStatusResponse)
+async def get_user_deletion_status(
+    user_id: int,
+    session: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """
+    Get deletion status and recovery information for a user (F092).
+
+    Returns detailed information about a deleted user including:
+    - Original and current email
+    - Deletion timestamp
+    - Whether account can be recovered
+    - Count of affected podcasts and episodes
+
+    Args:
+        user_id: ID of user to check
+        session: Database session
+        admin: Current admin user
+
+    Returns:
+        DeletionStatusResponse with user deletion details
+
+    Raises:
+        HTTPException: If user not found
+    """
+    deletion_service = UserDeletionService(session)
+
+    try:
+        status_info = await deletion_service.get_deletion_status(user_id)
+
+        logger.info(
+            "admin_viewed_deletion_status",
+            user_id=user_id,
+            admin_id=admin.id,
+            user_status=status_info["status"],
+        )
+
+        return DeletionStatusResponse(**status_info)
+
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(e)
+        ) from e

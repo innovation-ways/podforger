@@ -34,6 +34,7 @@ function SignInForm() {
   const callbackUrl = (rawCallbackUrl && !isAuthPath) ? rawCallbackUrl : '/dashboard';
   const errorParam = searchParams.get('error');
   const verifiedParam = searchParams.get('verified');
+  const deletedParam = searchParams.get('deleted');
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -150,6 +151,16 @@ function SignInForm() {
           <CheckCircle className="h-4 w-4 text-green-500" />
           <AlertDescription className="text-green-700 dark:text-green-400">
             Your email has been verified! Please sign in to continue.
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {/* Info Alert - Account Deleted (F092) */}
+      {deletedParam === 'true' && (
+        <Alert className="mb-6 border-blue-500/50 bg-blue-500/10">
+          <CheckCircle className="h-4 w-4 text-blue-500" />
+          <AlertDescription className="text-blue-700 dark:text-blue-400">
+            Your account has been successfully deleted. We&apos;re sorry to see you go.
           </AlertDescription>
         </Alert>
       )}

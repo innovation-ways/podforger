@@ -22,7 +22,12 @@ from app.schemas.user import (
     UserRead,
     UserUpdate,
 )
+from app.schemas.user_deletion import (
+    DeleteAccountRequest,
+    DeleteAccountResponse,
+)
 from app.services.email_change_service import EmailChangeService
+from app.services.user_deletion_service import UserDeletionService
 
 router = APIRouter(prefix="/users", tags=["Users"])
 
@@ -678,4 +683,76 @@ async def cancel_email_change(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to cancel email change: {str(e)}",
+        ) from e
+
+
+# ============================================================================
+# Account Deletion Endpoint (F092)
+# ============================================================================
+
+
+@router.delete("/me/account", response_model=DeleteAccountResponse)
+async def delete_account(
+    deletion_request: DeleteAccountRequest,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """
+    Soft delete the current user's account (F092).
+
+    This endpoint performs a soft delete:
+    - User status set to 'deleted'
+    - Email modified with _delYYMMDD suffix (allows reuse)
+    - Password cleared
+    - Podcasts cascade to 'deleted' status
+    - Episodes cascade to 'deleted' status
+    - Schedules disabled
+    - Subscriptions removed
+
+    Requires password confirmation and blocks if active Stripe subscription exists.
+
+    Uses NextAuth.js cookie-based authentication.
+
+    Args:
+        deletion_request: Contains password for confirmation
+        request: FastAPI request object
+        db: Database session
+        user: Current authenticated user
+
+    Returns:
+        DeleteAccountResponse: Success confirmation with timestamp
+
+    Raises:
+        HTTPException: 400 if has active subscription
+        HTTPException: 403 if password is incorrect
+    """
+    deletion_service = UserDeletionService(db)
+
+    try:
+        result = await deletion_service.soft_delete_user(
+            user_id=user.id,
+            password=deletion_request.password,
+        )
+
+        return DeleteAccountResponse(
+            success=result["success"],
+            message=result["message"],
+            deleted_at=result["deleted_at"],
+        )
+
+    except PermissionError as e:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=str(e),
+        ) from e
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e),
+        ) from e
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to delete account: {str(e)}",
         ) from e

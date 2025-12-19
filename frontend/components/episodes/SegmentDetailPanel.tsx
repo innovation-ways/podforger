@@ -3,12 +3,18 @@
  *
  * Episode Detail Redesign: Single active segment detail panel.
  * Shows segment info, script preview (200 chars), caster avatars, and download button.
+ *
+ * F093 Enhancements:
+ * - Topic segments: Show topic title (not "Segment X"), description, and references
+ * - News segments: Show articles list below casters
+ * - Script: Display caster names instead of "Speaker X"
+ * - Non-topic segments (Intro, Transition, Outro): Remove "Segment X" label
  */
 
 'use client';
 
 import { useState } from 'react';
-import { Download, Clock, Users, FileText, Pin, PinOff } from 'lucide-react';
+import { Download, Clock, Users, FileText, Pin, PinOff, BookOpen } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -25,11 +31,15 @@ import {
   type EpisodeSegmentResponse,
   type SegmentType,
   type CasterInfo,
+  type EpisodeSegmentEnhanced,
 } from '@/lib/types/episode';
 import { getSegmentAudioUrl } from '@/lib/api/episodes';
 import { CasterPopover } from './CasterPopover';
+import { ReferencesSection } from './ReferencesSection';
+import { NewsArticlesSection } from './NewsArticlesSection';
+import { ScriptDisplay } from './ScriptDisplay';
 
-interface SegmentWithTiming extends EpisodeSegmentResponse {
+interface SegmentWithTiming extends EpisodeSegmentEnhanced {
   startTimeSeconds: number;
   endTimeSeconds: number;
   topicIndex?: number;
@@ -44,6 +54,41 @@ interface SegmentDetailPanelProps {
 }
 
 const SCRIPT_PREVIEW_LENGTH = 200;
+
+/**
+ * Get human-readable segment title
+ * F093: Topic segments show topic title, non-topic segments show descriptive labels
+ */
+function getSegmentTitle(segment: SegmentWithTiming): string {
+  // Topic segments: use topic title if available
+  if (segment.segmentType === 'topic' && segment.topicInfo?.topicTitle) {
+    return segment.topicInfo.topicTitle;
+  }
+
+  // Non-topic segments: use human-readable type name
+  const typeLabels: Record<string, string> = {
+    intro: 'Introduction',
+    news: 'News Headlines',
+    main_transition: 'Transition',
+    quick_transition: 'Transition',
+    outro: 'Closing',
+    topic: 'Topic Discussion',
+  };
+
+  return typeLabels[segment.segmentType || ''] || formatSegmentType(segment.segmentType as SegmentType);
+}
+
+/**
+ * Get segment type badge text
+ */
+function getTypeBadge(segmentType: string | undefined): string {
+  if (segmentType === 'topic') return 'Topic';
+  if (segmentType === 'news') return 'News';
+  if (segmentType === 'intro') return 'Intro';
+  if (segmentType === 'outro') return 'Outro';
+  if (segmentType === 'main_transition' || segmentType === 'quick_transition') return 'Transition';
+  return segmentType || 'Unknown';
+}
 
 export function SegmentDetailPanel({
   segment,
@@ -113,18 +158,18 @@ export function SegmentDetailPanel({
       data-testid="segment-detail-panel"
       className={`bg-card rounded-lg border-2 p-6 ${colors.border}`}
     >
-      {/* Header */}
+      {/* Header - F093: Show topic title or descriptive label instead of "Segment X" */}
       <div className="flex items-start justify-between mb-4">
-        <div className="flex items-center gap-3">
-          <div className={`px-3 py-1 rounded-md ${colors.bg} ${colors.text} font-medium`}>
-            {formatSegmentType(segment.segmentType as SegmentType)}
+        <div className="flex items-start gap-3 flex-1 min-w-0">
+          <div className={`px-3 py-1 rounded-md ${colors.bg} ${colors.text} font-medium text-sm flex-shrink-0`}>
+            {getTypeBadge(segment.segmentType)}
           </div>
-          <div className="text-sm text-muted-foreground">
-            Segment {segment.segmentOrder}
-          </div>
+          <h3 className="text-lg font-semibold leading-snug line-clamp-2">
+            {getSegmentTitle(segment)}
+          </h3>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-shrink-0 ml-2">
           {isPinned && (
             <Button
               variant="ghost"
@@ -179,7 +224,34 @@ export function SegmentDetailPanel({
         </div>
       )}
 
-      {/* Script Preview */}
+      {/* F093: Topic Description (for topic segments only) */}
+      {segment.segmentType === 'topic' && segment.topicInfo?.topicDescription && (
+        <div className="mb-4">
+          <div className="flex items-center gap-2 mb-2">
+            <BookOpen className="h-4 w-4 text-muted-foreground" />
+            <span className="text-sm font-medium">About This Topic</span>
+          </div>
+          <p className="text-sm text-muted-foreground pl-6 leading-relaxed">
+            {segment.topicInfo.topicDescription}
+          </p>
+        </div>
+      )}
+
+      {/* F093: References Section (for topic segments only) */}
+      {segment.segmentType === 'topic' && segment.references && segment.references.length > 0 && (
+        <div className="mb-4">
+          <ReferencesSection references={segment.references} />
+        </div>
+      )}
+
+      {/* F093: News Articles Section (for news segments only) */}
+      {segment.segmentType === 'news' && segment.newsArticles && segment.newsArticles.length > 0 && (
+        <div className="mb-4">
+          <NewsArticlesSection articles={segment.newsArticles} />
+        </div>
+      )}
+
+      {/* Script Section - F093: Use ScriptDisplay for enhanced caster name display */}
       {scriptText && (
         <div>
           <div className="flex items-center gap-2 mb-2">
@@ -187,7 +259,14 @@ export function SegmentDetailPanel({
             <span className="text-sm font-medium">Script</span>
           </div>
           <div className="bg-muted/50 rounded-md p-4">
-            <p className="text-sm whitespace-pre-wrap">{scriptPreview}</p>
+            {/* Preview mode: still show raw preview for performance */}
+            <div className="text-sm whitespace-pre-wrap">
+              <ScriptDisplay
+                scriptText={scriptPreview}
+                participatingCasters={segment.participatingCasters || null}
+                casters={casters}
+              />
+            </div>
             {hasLongScript && (
               <Dialog open={isScriptDialogOpen} onOpenChange={setIsScriptDialogOpen}>
                 <DialogTrigger asChild>
@@ -203,13 +282,15 @@ export function SegmentDetailPanel({
                 <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
                   <DialogHeader>
                     <DialogTitle>
-                      {formatSegmentType(segment.segmentType as SegmentType)} Script
+                      {getSegmentTitle(segment)}
                     </DialogTitle>
                   </DialogHeader>
-                  <div className="mt-4">
-                    <pre className="text-sm whitespace-pre-wrap font-sans bg-muted/50 rounded-md p-4">
-                      {scriptText}
-                    </pre>
+                  <div className="mt-4 bg-muted/50 rounded-md p-4">
+                    <ScriptDisplay
+                      scriptText={scriptText}
+                      participatingCasters={segment.participatingCasters || null}
+                      casters={casters}
+                    />
                   </div>
                 </DialogContent>
               </Dialog>

@@ -420,3 +420,56 @@ export function getTopicVariantColor(topicIndex: number): { bg: string; border: 
   ];
   return variants[topicIndex % variants.length];
 }
+
+// ========================================
+// F093: Episode Segment Enhancement Types
+// ========================================
+
+/**
+ * Topic information for topic segments.
+ * F093: Episode Segment Enhancement
+ */
+export interface TopicInfo {
+  topicId: number;
+  topicTitle: string;
+  topicDescription: string | null;
+}
+
+/**
+ * Research reference from topic_search_results.
+ * F093: Episode Segment Enhancement
+ */
+export interface TopicReference {
+  resultId: number;
+  title: string;
+  source: string; // Extracted domain (e.g., "mckinsey.com")
+  url: string;
+  summary: string | null;
+  fetchedDate: string; // ISO date string
+  relevanceScore: number | null;
+}
+
+/**
+ * RSS article used in news segment.
+ * F093: Episode Segment Enhancement
+ */
+export interface NewsArticle {
+  articleId: number;
+  title: string;
+  source: string; // Extracted domain (e.g., "techcrunch.com")
+  url: string;
+  author: string | null;
+  publishedDate: string | null; // ISO date string
+  summary: string | null;
+  articleOrder: number;
+}
+
+/**
+ * Enhanced episode segment with topic/news details.
+ * F093: Episode Segment Enhancement
+ */
+export interface EpisodeSegmentEnhanced extends EpisodeSegmentResponse {
+  topicInfo?: TopicInfo | null;
+  references?: TopicReference[] | null;
+  newsArticles?: NewsArticle[] | null;
+}

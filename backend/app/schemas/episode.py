@@ -134,7 +134,8 @@ class EpisodeDetailResponse(BaseModel):
     # F025: Public/Private Episode Publishing
     is_public: bool = Field(False, serialization_alias="isPublic")
     published_at: datetime | None = Field(None, serialization_alias="publishedAt")
-    segments: list[EpisodeSegmentResponse]
+    # F093: Enhanced segments with topic_info and news_articles
+    segments: list["EpisodeSegmentDetailResponse"]
     articles: list[EpisodeArticleResponse]
 
     model_config = ConfigDict(from_attributes=True)
@@ -384,5 +385,50 @@ class EpisodeSegmentDetailResponse(BaseModel):
     created_at: datetime = Field(..., serialization_alias="createdAt")
     updated_at: datetime = Field(..., serialization_alias="updatedAt")
     casters: list[SegmentCasterInfo] = Field(default_factory=list)
+    # F093: Enhanced segment data
+    topic_info: "TopicInfoResponse | None" = Field(None, serialization_alias="topicInfo")
+    news_articles: list["NewsArticleResponse"] = Field(
+        default_factory=list, serialization_alias="newsArticles"
+    )
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+# F093: Episode Segment Enhancement Schemas
+
+
+class TopicReferenceResponse(BaseModel):
+    """Reference source for a topic from search results."""
+
+    result_id: int = Field(..., serialization_alias="resultId")
+    title: str
+    url: str
+    domain: str
+    snippet: str | None = None
+    relevance_score: int | None = Field(None, serialization_alias="relevanceScore")
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class TopicInfoResponse(BaseModel):
+    """Topic information with research references."""
+
+    topic_id: int = Field(..., serialization_alias="topicId")
+    title: str
+    description: str | None = None
+    references: list[TopicReferenceResponse] = Field(default_factory=list)
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class NewsArticleResponse(BaseModel):
+    """News article used in episode generation."""
+
+    article_id: int = Field(..., serialization_alias="articleId")
+    title: str
+    url: str
+    domain: str
+    published_date: datetime | None = Field(None, serialization_alias="publishedDate")
+    article_order: int = Field(..., serialization_alias="articleOrder")
 
     model_config = ConfigDict(from_attributes=True)

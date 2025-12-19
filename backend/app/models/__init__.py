@@ -30,7 +30,7 @@ from app.models.podforger_config import PodforgerConfig
 
 # RSS models
 from app.models.rss import RSSArticle, RSSFetchJob, RSSSource
-from app.models.user import User
+from app.models.user import User, UserStatus
 from app.models.user_preference import UserPreference
 
 # Alias for compatibility
@@ -112,6 +112,7 @@ __all__ = [
     "SegmentType",
     "EpisodeStatusMapping",
     "User",
+    "UserStatus",
     "UserPreference",
     "ContentArea",
     "PodcastContentArea",
