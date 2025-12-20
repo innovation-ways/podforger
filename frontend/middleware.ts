@@ -53,6 +53,7 @@ function isPublicPath(pathname: string): boolean {
     '/api/auth', // Also match /api/auth without trailing slash
     '/api/test-auth', // Test auth endpoint (temporary debug)
     '/api/podcasts/', // Podcast cover image proxy - handles own auth
+    '/api/casters/', // Caster voice samples - proxied via next.config.ts rewrites
     '/_next/', // Next.js internals
     '/favicon', // Favicon
     '/images/', // Public images

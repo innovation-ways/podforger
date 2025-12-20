@@ -38,6 +38,7 @@ from app.api.v1 import (
     subscriptions,
     tiers,
     topics,
+    usage,
     user_podcasts,
     webhooks,
 )
@@ -157,6 +158,7 @@ app.include_router(notifications.router, prefix="/api/v1")  # DD-F060: User noti
 app.include_router(schedule_history.router, prefix="/api/v1")  # DD-F060: Schedule run history
 app.include_router(feedback.router, prefix="/api/v1")  # F080: User feedback and communication
 app.include_router(subscriptions.router, prefix="/api/v1")  # F083: Public library subscriptions
+app.include_router(usage.router, prefix="/api/v1")  # F094: Usage history view
 
 # Simple admin routers (for authorization testing)
 app.include_router(admin.router)  # Simple admin endpoints at /admin prefix

@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
-import { User as UserIcon, Settings, CreditCard, ChevronLeft } from 'lucide-react';
+import { User as UserIcon, Settings, CreditCard, BarChart3, ChevronLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/lib/hooks/useAuth';
 import { useAvatarInfo } from '@/lib/hooks/useUserProfile';
@@ -24,6 +24,12 @@ const SETTINGS_TABS = [
     href: '/dashboard/settings/billing',
     label: 'Billing',
     icon: CreditCard,
+    exact: false,
+  },
+  {
+    href: '/dashboard/settings/usage',
+    label: 'Usage',
+    icon: BarChart3,
     exact: false,
   },
 ];

@@ -134,6 +134,8 @@ export interface CasterReference {
   voiceFilename: string;
   languageCode: string;
   isActive: boolean;
+  hasAvatar: boolean;
+  hasVoiceSample: boolean;
   avatarUrl?: string;
   voiceSampleUrl?: string;
   createdAt: string;

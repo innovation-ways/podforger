@@ -136,7 +136,8 @@ const getComponentOverrides = (mode: 'light' | 'dark') => {
   return {
     MuiCssBaseline: {
       styleOverrides: `
-        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Sora:wght@400;500;600;700&display=swap');
+        /* Note: Fonts (Sora, JetBrains Mono) are loaded via <link> tags in app/admin/layout.tsx
+           to avoid @import conflicts with MUI/emotion CSS injection order */
 
         :root {
           --font-mono: "JetBrains Mono", "Fira Code", monospace;

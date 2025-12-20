@@ -5,12 +5,56 @@ Helper functions for casters_ref table operations.
 Used by the podcast wizard API for caster selection.
 """
 
+from pathlib import Path
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.models.caster_ref import CasterRef
 from app.schemas.podcast_wizard import CasterReferenceResponse
+
+
+def get_voice_sample_path(voice_filename: str) -> Path | None:
+    """
+    Get the filesystem path for a voice sample file.
+
+    Args:
+        voice_filename: Voice filename without extension (e.g., 'en-Carter_man')
+
+    Returns:
+        Path to the voice sample file, or None if not found
+    """
+    if not voice_filename:
+        return None
+
+    voices_dir = Path(settings.VOICES_DIR)
+
+    # Try .wav extension first (most common)
+    wav_path = voices_dir / f"{voice_filename}.wav"
+    if wav_path.exists():
+        return wav_path
+
+    # Try other supported formats
+    for ext in [".mp3", ".ogg"]:
+        path = voices_dir / f"{voice_filename}{ext}"
+        if path.exists():
+            return path
+
+    return None
+
+
+def has_voice_sample_file(voice_filename: str) -> bool:
+    """
+    Check if a voice sample file exists on disk.
+
+    Args:
+        voice_filename: Voice filename without extension
+
+    Returns:
+        True if voice sample file exists, False otherwise
+    """
+    return get_voice_sample_path(voice_filename) is not None
 
 
 async def get_casters_by_content_areas(
@@ -69,8 +113,10 @@ def build_caster_response(caster: CasterRef, base_url: str) -> CasterReferenceRe
     if caster.has_avatar:
         avatar_url = f"{base_url}/casters/references/{caster.caster_ref_id}/avatar"
 
+    # Check for voice sample file on filesystem (not database)
+    has_voice_sample = has_voice_sample_file(caster.voice_filename)
     voice_sample_url = None
-    if caster.has_voice_sample:
+    if has_voice_sample:
         voice_sample_url = f"{base_url}/casters/references/{caster.caster_ref_id}/voice-sample"
 
     return CasterReferenceResponse(
@@ -84,7 +130,7 @@ def build_caster_response(caster: CasterRef, base_url: str) -> CasterReferenceRe
         languageCode=caster.language_code,
         isActive=caster.is_active,
         hasAvatar=caster.has_avatar,
-        hasVoiceSample=caster.has_voice_sample,
+        hasVoiceSample=has_voice_sample,
         avatarUrl=avatar_url,
         voiceSampleUrl=voice_sample_url
     )
@@ -134,7 +180,7 @@ async def get_caster_avatar(db: AsyncSession, caster_ref_id: int) -> tuple[bytes
 
 async def get_caster_voice_sample(db: AsyncSession, caster_ref_id: int) -> tuple[bytes, str]:
     """
-    Get caster voice sample binary data.
+    Get caster voice sample binary data from filesystem.
 
     Args:
         db: Database session
@@ -151,10 +197,24 @@ async def get_caster_voice_sample(db: AsyncSession, caster_ref_id: int) -> tuple
     if not caster:
         raise ValueError(f"Caster reference {caster_ref_id} not found")
 
-    if not caster.voice_sample:
+    # Get voice sample from filesystem
+    voice_path = get_voice_sample_path(caster.voice_filename)
+    if not voice_path:
         raise ValueError(f"Caster reference {caster_ref_id} has no voice sample")
 
-    return caster.voice_sample, caster.voice_sample_content_type
+    # Determine content type from file extension
+    ext = voice_path.suffix.lower()
+    content_type_map = {
+        ".wav": "audio/wav",
+        ".mp3": "audio/mpeg",
+        ".ogg": "audio/ogg",
+    }
+    content_type = content_type_map.get(ext, "audio/wav")
+
+    # Read file content
+    voice_bytes = voice_path.read_bytes()
+
+    return voice_bytes, content_type
 
 
 async def validate_casters_exist(db: AsyncSession, caster_ids: list[int]) -> bool:

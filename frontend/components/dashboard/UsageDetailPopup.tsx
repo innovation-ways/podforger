@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import {
   Dialog,
   DialogContent,
@@ -8,7 +9,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { DualUsageCircles } from "./DualUsageCircles";
-import { Clock, Package, AlertCircle } from "lucide-react";
+import { Clock, Package, AlertCircle, ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { UserTierResponse, AlacartePackage } from "@/lib/types/api/tiers.generated";
 
@@ -184,6 +185,19 @@ export function UsageDetailPopup({
               </div>
             </div>
           )}
+        </div>
+
+        {/* View Full History Link - F094 */}
+        <div className="mt-4 pt-4 border-t border-gray-700/50">
+          <Link
+            href="/dashboard/settings/usage"
+            className="flex items-center justify-center gap-2 w-full py-2 text-sm text-primary hover:text-primary/80 transition-colors"
+            onClick={onClose}
+            data-testid="view-history-link"
+          >
+            View full history
+            <ArrowRight className="w-4 h-4" />
+          </Link>
         </div>
       </DialogContent>
     </Dialog>

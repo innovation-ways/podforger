@@ -117,6 +117,7 @@ services:
       - ./app:/app/app
       - ./alembic:/app/alembic
       - audio_files:/app/audio_files
+      - ../tts_vibevoice/voices:/voices:ro  # Voice samples for caster preview
     depends_on:
       postgres:
         condition: service_healthy

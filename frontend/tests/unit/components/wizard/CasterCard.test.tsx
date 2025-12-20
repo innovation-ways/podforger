@@ -32,7 +32,8 @@ vi.mock('next/image', () => ({
 vi.mock('@/lib/api/wizard-api', () => ({
   castersApi: {
     getAvatarUrl: (id: number) => `/api/v1/podcasts/casters/references/${id}/avatar`,
-    getVoiceSampleUrl: (id: number) => `/api/v1/podcasts/casters/references/${id}/voice-sample`,
+    // Voice sample uses Next.js proxy at /api/casters/:id/voice-sample (configured in next.config.ts rewrites)
+    getVoiceSampleUrl: (id: number) => `/api/casters/${id}/voice-sample`,
   },
 }));
 
@@ -46,6 +47,7 @@ const mockCaster = {
   voiceSampleUrl: '/api/v1/casters/1/voice-sample',
   languageCode: 'en',
   voiceProvider: 'vibevoice',
+  hasVoiceSample: true,  // Required for voice sample button to appear
 };
 
 // Helper to render with Toaster for toast messages
@@ -389,10 +391,95 @@ describe('CasterCard', () => {
   });
 
   describe('Audio Play Button', () => {
-    test('should render play button with testid when hovered', () => {
+    test('should render play button with testid when hovered and hasVoiceSample is true', () => {
+      const casterWithVoiceSample = { ...mockCaster, hasVoiceSample: true };
       render(
         <CasterCard
-          caster={mockCaster}
+          caster={casterWithVoiceSample}
+          mode="host"
+          selected={false}
+          onSelect={mockOnSelect}
+        />
+      );
+
+      // Hover to show play button
+      const card = screen.getByTestId('caster-card-1');
+      fireEvent.mouseEnter(card);
+
+      expect(screen.getByTestId('play-voice-1')).toBeInTheDocument();
+    });
+
+    test('should NOT render play button when hasVoiceSample is false', () => {
+      const casterNoVoiceSample = { ...mockCaster, hasVoiceSample: false };
+      render(
+        <CasterCard
+          caster={casterNoVoiceSample}
+          mode="host"
+          selected={false}
+          onSelect={mockOnSelect}
+        />
+      );
+
+      // Hover to try to show play button
+      const card = screen.getByTestId('caster-card-1');
+      fireEvent.mouseEnter(card);
+
+      // Play button should NOT be present
+      expect(screen.queryByTestId('play-voice-1')).not.toBeInTheDocument();
+    });
+
+    test('should NOT render play button when hasVoiceSample is undefined', () => {
+      const casterUndefinedVoiceSample = { ...mockCaster, hasVoiceSample: undefined };
+      render(
+        <CasterCard
+          caster={casterUndefinedVoiceSample}
+          mode="host"
+          selected={false}
+          onSelect={mockOnSelect}
+        />
+      );
+
+      // Hover to try to show play button
+      const card = screen.getByTestId('caster-card-1');
+      fireEvent.mouseEnter(card);
+
+      // Play button should NOT be present (undefined treated as false)
+      expect(screen.queryByTestId('play-voice-1')).not.toBeInTheDocument();
+    });
+
+    test('should show "No preview" when hasVoiceSample is false', () => {
+      const casterNoVoiceSample = { ...mockCaster, hasVoiceSample: false };
+      render(
+        <CasterCard
+          caster={casterNoVoiceSample}
+          mode="host"
+          selected={false}
+          onSelect={mockOnSelect}
+        />
+      );
+
+      expect(screen.getByText('No preview')).toBeInTheDocument();
+    });
+
+    test('should show "Preview voice" when hasVoiceSample is true', () => {
+      const casterWithVoiceSample = { ...mockCaster, hasVoiceSample: true };
+      render(
+        <CasterCard
+          caster={casterWithVoiceSample}
+          mode="host"
+          selected={false}
+          onSelect={mockOnSelect}
+        />
+      );
+
+      expect(screen.getByText('Preview voice')).toBeInTheDocument();
+    });
+
+    test('should render play button with testid when hovered', () => {
+      const casterWithVoiceSample = { ...mockCaster, hasVoiceSample: true };
+      render(
+        <CasterCard
+          caster={casterWithVoiceSample}
           mode="host"
           selected={false}
           onSelect={mockOnSelect}
@@ -407,9 +494,10 @@ describe('CasterCard', () => {
     });
 
     test('should have correct aria-label for play state', () => {
+      const casterWithVoiceSample = { ...mockCaster, hasVoiceSample: true };
       render(
         <CasterCard
-          caster={mockCaster}
+          caster={casterWithVoiceSample}
           mode="host"
           selected={false}
           onSelect={mockOnSelect}
@@ -423,10 +511,11 @@ describe('CasterCard', () => {
       expect(playButton).toHaveAttribute('aria-label', 'Play voice sample');
     });
 
-    test('should not show play button when disabled', () => {
+    test('should not show play button when disabled even if hasVoiceSample is true', () => {
+      const casterWithVoiceSample = { ...mockCaster, hasVoiceSample: true };
       render(
         <CasterCard
-          caster={mockCaster}
+          caster={casterWithVoiceSample}
           mode="host"
           selected={false}
           disabled={true}
@@ -442,10 +531,11 @@ describe('CasterCard', () => {
   });
 
   describe('Voice Hint', () => {
-    test('should show preview voice hint', () => {
+    test('should show preview voice hint when hasVoiceSample is true', () => {
+      const casterWithVoiceSample = { ...mockCaster, hasVoiceSample: true };
       render(
         <CasterCard
-          caster={mockCaster}
+          caster={casterWithVoiceSample}
           mode="host"
           selected={false}
           onSelect={mockOnSelect}
@@ -453,6 +543,20 @@ describe('CasterCard', () => {
       );
 
       expect(screen.getByText('Preview voice')).toBeInTheDocument();
+    });
+
+    test('should show "No preview" hint when hasVoiceSample is false', () => {
+      const casterNoVoiceSample = { ...mockCaster, hasVoiceSample: false };
+      render(
+        <CasterCard
+          caster={casterNoVoiceSample}
+          mode="host"
+          selected={false}
+          onSelect={mockOnSelect}
+        />
+      );
+
+      expect(screen.getByText('No preview')).toBeInTheDocument();
     });
   });
 

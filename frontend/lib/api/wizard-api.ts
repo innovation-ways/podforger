@@ -199,10 +199,11 @@ export const castersApi = {
 
   /**
    * Get voice sample URL
+   * Uses Next.js API route proxy to avoid CORS issues with audio elements
    */
   getVoiceSampleUrl: (casterRefId: number): string => {
-    const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
-    return `${baseUrl}/podcasts/casters/references/${casterRefId}/voice-sample`;
+    // Use relative URL to hit Next.js API route proxy at /api/casters/[id]/voice-sample
+    return `/api/casters/${casterRefId}/voice-sample`;
   },
 };
 

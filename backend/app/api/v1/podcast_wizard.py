@@ -340,7 +340,7 @@ async def list_caster_references(
     else:
         casters = await get_all_active_casters(db)
 
-    base_url = "/api/v1"
+    base_url = "/api/v1/podcasts"
     return [build_caster_response(c, base_url) for c in casters]
 
 

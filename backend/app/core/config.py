@@ -94,6 +94,11 @@ class Settings(BaseSettings):
     # File Upload Configuration
     UPLOAD_DIR: str = "./uploads"  # Base directory for all uploads (relative to project root)
 
+    # Voice Samples Directory
+    # Path to directory containing voice sample WAV files (referenced by voice_filename)
+    # Default /voices for Docker, override via env var for local development
+    VOICES_DIR: str = "/voices"
+
     # Brevo Email Service (F021)
     BREVO_API_KEY: str | None = None
     BREVO_FROM_EMAIL: str = "noreply@podforger.com"

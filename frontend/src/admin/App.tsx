@@ -6,23 +6,45 @@
 
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useLayoutEffect, useRef } from 'react';
 import { Admin, Resource } from 'react-admin';
 import { useTheme } from 'next-themes';
 import { CacheProvider } from '@emotion/react';
-import createCache from '@emotion/cache';
+import createCache, { EmotionCache } from '@emotion/cache';
 import { dataProvider } from './dataProvider';
 import { authProvider } from './authProvider';
 import { lightTheme, darkTheme } from './theme';
 import { CustomLoginPage, CustomLayout } from './components';
 
-// Create emotion cache with prepend:true to minimize CSS ordering conflicts with Tailwind
-// Note: A browser warning about "@import rules" may appear - this is a known limitation
-// with Next.js Turbopack + MUI/emotion and does not affect functionality
-const emotionCache = createCache({
-  key: 'admin-mui',
-  prepend: true,
-});
+// Singleton emotion cache - created once and reused
+// Uses insertionPoint to control where MUI styles are injected
+let emotionCacheSingleton: EmotionCache | null = null;
+
+function getOrCreateEmotionCache(): EmotionCache {
+  if (emotionCacheSingleton) {
+    return emotionCacheSingleton;
+  }
+
+  // Create insertion point element in document head
+  // This must happen before Tailwind/other CSS is processed
+  let insertionPoint = document.querySelector<HTMLStyleElement>(
+    'style[data-emotion-insertion-point]'
+  );
+
+  if (!insertionPoint) {
+    insertionPoint = document.createElement('style');
+    insertionPoint.setAttribute('data-emotion-insertion-point', '');
+    // Insert at the very beginning of head
+    document.head.insertBefore(insertionPoint, document.head.firstChild);
+  }
+
+  emotionCacheSingleton = createCache({
+    key: 'admin-mui',
+    insertionPoint,
+  });
+
+  return emotionCacheSingleton;
+}
 
 // Resource components
 import { RSSSourceList, RSSSourceCreate, RSSSourceEdit, RSSSourceShow } from './resources/rssSources';
@@ -57,6 +79,12 @@ export const AdminApp = () => {
   const { theme: currentTheme, resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   const [preferencesLoaded, setPreferencesLoaded] = useState(false);
+  const [emotionCache, setEmotionCache] = useState<EmotionCache | null>(null);
+
+  // Initialize emotion cache after mount to ensure DOM is available
+  useLayoutEffect(() => {
+    setEmotionCache(getOrCreateEmotionCache());
+  }, []);
 
   // Fetch user preferences from database and apply theme ONLY on initial load
   // User's manual theme changes during the session should persist (not revert to profile)
@@ -118,7 +146,7 @@ export const AdminApp = () => {
   const activeTheme = mounted && (resolvedTheme === 'dark' || currentTheme === 'dark') ? 'dark' : 'light';
 
   // Don't render Admin until mounted (prevents SSR issues with react-admin's router)
-  if (!mounted) {
+  if (!mounted || !emotionCache) {
     return null;
   }
 
