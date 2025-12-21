@@ -2,11 +2,13 @@
 Audio Concatenation Service
 
 Concatenates episode segments with crossfade transitions into final episode audio.
+Supports configurable silence delays per segment type via podforger_config.
 """
 
 import shutil
 import subprocess
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path
 
 import structlog
@@ -16,11 +18,30 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.episode import Episode, EpisodeSegment
 from app.models.podcast import Podcast
 from app.services.audio_storage_service import AudioStorageService
+from app.services.config_service import ConfigService
 from app.services.local_audio_storage_service import LocalAudioStorageService
 from app.services.storage_factory import create_storage_service
 from app.utils.audio_paths import ensure_directory_exists, get_episode_audio_path
 
 logger = structlog.get_logger(__name__)
+
+
+@dataclass
+class SegmentInfo:
+    """Container for segment audio URI and type for concatenation"""
+    uri: str
+    segment_type: str
+
+
+# Mapping of segment types to their delay config keys in podforger_config
+SEGMENT_DELAY_CONFIG_MAP: dict[str, str] = {
+    "intro": "intro_delay",
+    "news": "news_delay",
+    "main_transition": "main_trans_delay",
+    "topic": "topics_delay",
+    "quick_transition": "quick_trans_delay",
+    "outro": "outro_delay",
+}
 
 
 class ConcatenationError(Exception):
@@ -90,6 +111,33 @@ class AudioConcatenationService:
         # For S3, assume raw paths are S3 URIs (shouldn't happen, but handle gracefully)
         return uri
 
+    async def _get_segment_delays(self) -> dict[str, int]:
+        """
+        Fetch segment delay configs from podforger_config table.
+
+        Returns:
+            Dictionary mapping segment types to delay in milliseconds.
+            Missing configs default to 0.
+        """
+        config_service = ConfigService(self.db)
+        delays = {}
+
+        for segment_type, config_key in SEGMENT_DELAY_CONFIG_MAP.items():
+            delay_ms = await config_service.get_config_value(
+                module="tts",
+                config_key=config_key,
+                default=0
+            )
+            # Ensure we have an integer
+            delays[segment_type] = int(delay_ms) if delay_ms else 0
+
+        logger.debug(
+            "segment_delays_loaded",
+            delays=delays,
+        )
+
+        return delays
+
     async def concatenate_episode(
         self,
         episode_id: int,
@@ -127,8 +175,11 @@ class AudioConcatenationService:
         if not segments:
             raise ConcatenationError(f"No completed segments for episode {episode_id}")
 
-        # Validate all segments have audio and collect URIs
-        segment_uris = []
+        # Fetch segment delay configs from podforger_config
+        segment_delays = await self._get_segment_delays()
+
+        # Validate all segments have audio and collect SegmentInfo
+        segment_infos: list[SegmentInfo] = []
         for segment in segments:
             audio_uri = segment.audio_file_path
             if not audio_uri:
@@ -137,24 +188,32 @@ class AudioConcatenationService:
                 )
 
             # Check for processed version (supports both .wav and .mp3)
+            final_uri = None
             for ext in [".wav", ".mp3"]:
                 if audio_uri.endswith(ext):
                     processed_uri = audio_uri.replace(ext, f"_processed{ext}")
                     normalized_processed_uri = self._normalize_uri(processed_uri)
                     if self.storage.file_exists(normalized_processed_uri):
-                        segment_uris.append(normalized_processed_uri)
+                        final_uri = normalized_processed_uri
                     else:
-                        segment_uris.append(self._normalize_uri(audio_uri))
+                        final_uri = self._normalize_uri(audio_uri)
                     break
-            else:
+
+            if final_uri is None:
                 # No extension found, use as-is
-                segment_uris.append(self._normalize_uri(audio_uri))
+                final_uri = self._normalize_uri(audio_uri)
+
+            segment_infos.append(SegmentInfo(
+                uri=final_uri,
+                segment_type=segment.segment_type
+            ))
 
         logger.info(
             "concatenation_started",
             episode_id=episode_id,
-            segment_count=len(segment_uris),
+            segment_count=len(segment_infos),
             crossfade_ms=self.crossfade_ms,
+            segment_delays=segment_delays,
         )
 
         # Update episode status
@@ -162,10 +221,11 @@ class AudioConcatenationService:
         await self.db.commit()
 
         try:
-            # Concatenate with crossfades and convert to MP3
+            # Concatenate with crossfades, delays, and convert to MP3
             final_audio_mp3 = await self._concatenate_with_crossfades(
-                segment_uris,
+                segment_infos,
                 crossfade_ms=self.crossfade_ms,
+                segment_delays=segment_delays,
             )
 
             # Generate standardized path for final episode
@@ -233,15 +293,18 @@ class AudioConcatenationService:
 
     async def _concatenate_with_crossfades(
         self,
-        audio_uris: list[str],
+        segment_infos: list[SegmentInfo],
         crossfade_ms: int = 500,
+        segment_delays: dict[str, int] | None = None,
     ) -> bytes:
         """
-        Concatenate audio files with crossfade transitions using FFmpeg
+        Concatenate audio files with crossfade transitions using FFmpeg.
+        Prepends silence to each segment based on segment type delay config.
 
         Args:
-            audio_uris: List of S3 URIs for audio files (in order)
+            segment_infos: List of SegmentInfo (uri and segment_type) in order
             crossfade_ms: Crossfade duration in milliseconds
+            segment_delays: Dictionary mapping segment types to delay in ms
 
         Returns:
             Concatenated audio as bytes
@@ -249,45 +312,85 @@ class AudioConcatenationService:
         Raises:
             RuntimeError: If FFmpeg fails
         """
-        if not audio_uris:
+        if not segment_infos:
             raise ValueError("No audio files to concatenate")
 
-        if len(audio_uris) == 1:
-            # Single file - just download and return
-            # URI is already normalized from concatenate_episode()
-            return await self.storage.download_audio(audio_uris[0])
+        segment_delays = segment_delays or {}
+
+        if len(segment_infos) == 1:
+            # Single file - download, apply delay if needed, and return
+            audio_data = await self.storage.download_audio(segment_infos[0].uri)
+            delay_ms = segment_delays.get(segment_infos[0].segment_type, 0)
+
+            if delay_ms <= 0:
+                return audio_data
+
+            # Apply delay using FFmpeg for single segment
+            temp_dir = Path(tempfile.mkdtemp())
+            try:
+                input_file = temp_dir / "input.wav"
+                output_file = temp_dir / "output.mp3"
+                input_file.write_bytes(audio_data)
+
+                cmd = [
+                    "ffmpeg",
+                    "-i", str(input_file),
+                    "-af", f"adelay={delay_ms}:all=1",
+                    "-codec:a", "libmp3lame",
+                    "-b:a", "192k",
+                    "-y",
+                    str(output_file),
+                ]
+                subprocess.run(cmd, capture_output=True, text=True, check=True)
+                return output_file.read_bytes()
+            finally:
+                shutil.rmtree(temp_dir, ignore_errors=True)
 
         # Download all audio files to temp directory
         temp_dir = Path(tempfile.mkdtemp())
         temp_files = []
 
         try:
-            for i, uri in enumerate(audio_uris):
-                # URI is already normalized from concatenate_episode()
-                audio_data = await self.storage.download_audio(uri)
+            for i, seg_info in enumerate(segment_infos):
+                audio_data = await self.storage.download_audio(seg_info.uri)
                 temp_file = temp_dir / f"segment_{i}.wav"
                 temp_file.write_bytes(audio_data)
                 temp_files.append(temp_file)
 
-            # Build FFmpeg filter chain for crossfades
+            # Build FFmpeg filter chain with delays and crossfades
             crossfade_seconds = crossfade_ms / 1000.0
 
-            # Create input list
-            inputs = " ".join([f"-i {f}" for f in temp_files])
+            # Step 1: Apply adelay filter to each segment that needs it
+            # Format: [0]adelay=500:all=1[d0];[1]adelay=300:all=1[d1];...
+            delay_parts = []
+            delayed_labels = []
 
-            # Build crossfade filter chain
-            # For N files: [0][1]acrossfade=d=0.5[a01];[a01][2]acrossfade=d=0.5[a02];...
-            filter_parts = []
-            last_label = "0"
+            for i, seg_info in enumerate(segment_infos):
+                delay_ms = segment_delays.get(seg_info.segment_type, 0)
+                if delay_ms > 0:
+                    output_label = f"d{i}"
+                    delay_parts.append(f"[{i}]adelay={delay_ms}:all=1[{output_label}]")
+                    delayed_labels.append(output_label)
+                else:
+                    # No delay needed, use input directly
+                    delayed_labels.append(str(i))
 
-            for i in range(1, len(temp_files)):
-                current_label = f"a{i-1}{i}" if i < len(temp_files) - 1 else "out"
-                filter_parts.append(
-                    f"[{last_label}][{i}]acrossfade=d={crossfade_seconds}[{current_label}]"
+            # Step 2: Chain crossfade filters using delayed labels
+            # Format: [d0][d1]acrossfade=d=0.5[a01];[a01][d2]acrossfade=d=0.5[a02];...
+            crossfade_parts = []
+            last_label = delayed_labels[0]
+
+            for i in range(1, len(delayed_labels)):
+                is_last = i == len(delayed_labels) - 1
+                current_label = "out" if is_last else f"a{i-1}{i}"
+                crossfade_parts.append(
+                    f"[{last_label}][{delayed_labels[i]}]acrossfade=d={crossfade_seconds}[{current_label}]"
                 )
                 last_label = current_label
 
-            filter_complex = ";".join(filter_parts)
+            # Combine delay and crossfade filters
+            all_filter_parts = delay_parts + crossfade_parts
+            filter_complex = ";".join(all_filter_parts)
 
             # Output file (MP3)
             output_file = temp_dir / "final.mp3"
@@ -308,6 +411,7 @@ class AudioConcatenationService:
                 "ffmpeg_concatenation_command",
                 cmd=" ".join(cmd),
                 file_count=len(temp_files),
+                segment_delays=segment_delays,
             )
 
             # Run FFmpeg
@@ -323,7 +427,7 @@ class AudioConcatenationService:
 
             logger.info(
                 "crossfade_concatenation_completed",
-                segments_concatenated=len(audio_uris),
+                segments_concatenated=len(segment_infos),
                 final_size_bytes=len(final_audio),
             )
 

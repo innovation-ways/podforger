@@ -104,7 +104,16 @@ class ScriptGenerationService:
             target_duration=target_duration_minutes,
         )
 
-        prompt = await self._build_news_prompt(articles, casters, target_duration_minutes)
+        # F095: Get podcast LLM instructions from episode's podcast
+        podcast_llm_instructions = "N/A"
+        episode = await self.db.get(Episode, episode_id)
+        if episode and hasattr(episode, 'podcast') and episode.podcast:
+            podcast_llm_instructions = episode.podcast.description_llm or "N/A"
+
+        prompt = await self._build_news_prompt(
+            articles, casters, target_duration_minutes,
+            podcast_llm_instructions=podcast_llm_instructions
+        )
         script_data = await self._call_llm_for_script(prompt, casters)
 
         casters_used = script_data.get("casters_used", len(casters))
@@ -208,8 +217,15 @@ class ScriptGenerationService:
             transition_type=transition_type,
         )
 
+        # F095: Get podcast LLM instructions from episode's podcast
+        podcast_llm_instructions = "N/A"
+        episode = await self.db.get(Episode, episode_id)
+        if episode and hasattr(episode, 'podcast') and episode.podcast:
+            podcast_llm_instructions = episode.podcast.description_llm or "N/A"
+
         prompt = await self._build_transition_prompt(
-            transition_type, from_segment_type, to_segment_type, casters
+            transition_type, from_segment_type, to_segment_type, casters,
+            podcast_llm_instructions=podcast_llm_instructions
         )
         script_data = await self._call_llm_for_script(prompt, casters[:1])  # Single caster
 
@@ -278,9 +294,18 @@ class ScriptGenerationService:
         """Build prompt for intro segment from database template (DD-18)."""
         caster_info = self._format_casters_for_prompt(casters)
 
+        # F095: Get podcast LLM instructions
+        podcast_llm_instructions = "N/A"
+        if hasattr(episode, 'podcast') and episode.podcast:
+            podcast_llm_instructions = episode.podcast.description_llm or "N/A"
+
         return await self.prompt_service.get_prompt(
             template_name="script_intro",
-            variables={"episode_title": episode.title, "caster_info": caster_info},
+            variables={
+                "episode_title": episode.title,
+                "caster_info": caster_info,
+                "podcast_llm_instructions": podcast_llm_instructions,  # F095
+            },
         )
 
     async def _build_news_prompt(
@@ -288,6 +313,7 @@ class ScriptGenerationService:
         articles: list[tuple[RSSArticle, RSSArticleClassification]],
         casters: list[Caster],
         target_duration: int,
+        podcast_llm_instructions: str = "N/A",  # F095
     ) -> str:
         """Build prompt for news segment from database template (DD-18)."""
         caster_info = self._format_casters_for_prompt(casters)
@@ -305,6 +331,7 @@ class ScriptGenerationService:
                 "target_words": target_words,
                 "caster_info": caster_info,
                 "articles_text": articles_text,
+                "podcast_llm_instructions": podcast_llm_instructions,  # F095
             },
         )
 
@@ -324,6 +351,11 @@ class ScriptGenerationService:
 
         target_words = target_duration * 150
 
+        # F095: Get podcast LLM instructions from topic's podcast
+        podcast_llm_instructions = "N/A"
+        if hasattr(topic, 'podcast') and topic.podcast:
+            podcast_llm_instructions = topic.podcast.description_llm or "N/A"
+
         return await self.prompt_service.get_prompt(
             template_name="script_topic",
             variables={
@@ -332,11 +364,17 @@ class ScriptGenerationService:
                 "caster_info": caster_info,
                 "articles_text": articles_text,
                 "target_words": target_words,
+                "podcast_llm_instructions": podcast_llm_instructions,  # F095
             },
         )
 
     async def _build_transition_prompt(
-        self, transition_type: str, from_type: str, to_type: str, casters: list[Caster]
+        self,
+        transition_type: str,
+        from_type: str,
+        to_type: str,
+        casters: list[Caster],
+        podcast_llm_instructions: str = "N/A",  # F095
     ) -> str:
         """Build prompt for transition from database template (DD-18)."""
         caster_info = self._format_casters_for_prompt(casters[:1])
@@ -348,21 +386,34 @@ class ScriptGenerationService:
                     "from_type": from_type,
                     "to_type": to_type,
                     "caster_info": caster_info,
+                    "podcast_llm_instructions": podcast_llm_instructions,  # F095
                 },
             )
         else:  # quick_transition
             return await self.prompt_service.get_prompt(
                 template_name="script_quick_transition",
-                variables={"caster_info": caster_info},
+                variables={
+                    "caster_info": caster_info,
+                    "podcast_llm_instructions": podcast_llm_instructions,  # F095
+                },
             )
 
     async def _build_outro_prompt(self, episode: Episode, casters: list[Caster]) -> str:
         """Build prompt for outro segment from database template (DD-18)."""
         caster_info = self._format_casters_for_prompt(casters)
 
+        # F095: Get podcast LLM instructions
+        podcast_llm_instructions = "N/A"
+        if hasattr(episode, 'podcast') and episode.podcast:
+            podcast_llm_instructions = episode.podcast.description_llm or "N/A"
+
         return await self.prompt_service.get_prompt(
             template_name="script_outro",
-            variables={"episode_title": episode.title, "caster_info": caster_info},
+            variables={
+                "episode_title": episode.title,
+                "caster_info": caster_info,
+                "podcast_llm_instructions": podcast_llm_instructions,  # F095
+            },
         )
 
     def _format_casters_for_prompt(self, casters: list[Caster]) -> str:

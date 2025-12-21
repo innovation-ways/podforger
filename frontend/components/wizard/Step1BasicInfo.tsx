@@ -8,6 +8,7 @@
  * - Category
  * - Topic Keywords
  * - Cover Image (optional)
+ * - AI Generation Instructions (F095: descriptionLlm, optional, 0-5000 chars)
  */
 
 'use client';
@@ -24,7 +25,12 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
-import { Upload, X, Image as ImageIcon } from 'lucide-react';
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@/components/ui/collapsible';
+import { Upload, X, Image as ImageIcon, ChevronDown, ChevronUp, Info } from 'lucide-react';
 import type { WizardFormData } from '@/lib/types/wizard';
 import { SUPPORTED_LANGUAGES, PODCAST_CATEGORIES } from '@/lib/types/wizard';
 import { validateImageFile } from '@/lib/api/wizard-api';
@@ -41,6 +47,7 @@ export function Step1BasicInfo({
   errors = {},
 }: Step1BasicInfoProps) {
   const [keywordInput, setKeywordInput] = React.useState('');
+  const [isAdvancedOpen, setIsAdvancedOpen] = React.useState(false);
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -267,10 +274,10 @@ export function Step1BasicInfo({
         ) : (
           <label
             htmlFor="coverImage"
-            className="flex flex-col items-center justify-center w-48 h-48 border-2 border-dashed border-gray-300 rounded-lg cursor-pointer hover:border-blue-500 hover:bg-blue-50 transition-colors"
+            className="flex flex-col items-center justify-center w-48 h-48 border-2 border-dashed border-gray-300 rounded-lg cursor-pointer hover:border-blue-500 hover:bg-blue-50 dark:hover:bg-blue-950 transition-colors"
           >
             <ImageIcon className="w-12 h-12 text-gray-400 mb-2" />
-            <span className="text-sm text-gray-600">Click to upload</span>
+            <span className="text-sm text-gray-600 dark:text-gray-400">Click to upload</span>
             <input
               id="coverImage"
               type="file"
@@ -281,6 +288,65 @@ export function Step1BasicInfo({
           </label>
         )}
       </div>
+
+      {/* F095: Advanced Settings - Collapsible Section */}
+      <Collapsible open={isAdvancedOpen} onOpenChange={setIsAdvancedOpen}>
+        <CollapsibleTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            className="flex w-full items-center justify-between p-4 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+          >
+            <span className="font-medium text-gray-700 dark:text-gray-300">
+              Advanced Settings
+            </span>
+            {isAdvancedOpen ? (
+              <ChevronUp className="w-5 h-5 text-gray-500" />
+            ) : (
+              <ChevronDown className="w-5 h-5 text-gray-500" />
+            )}
+          </Button>
+        </CollapsibleTrigger>
+        <CollapsibleContent className="mt-4 space-y-4">
+          {/* AI Generation Instructions (descriptionLlm) */}
+          <div className="space-y-2">
+            <Label htmlFor="descriptionLlm">
+              AI Generation Instructions
+            </Label>
+
+            {/* Info Box */}
+            <div className="flex items-start gap-2 p-3 rounded-lg bg-blue-50 dark:bg-blue-950 border border-blue-200 dark:border-blue-800">
+              <Info className="w-4 h-4 text-blue-600 dark:text-blue-400 mt-0.5 flex-shrink-0" />
+              <p className="text-sm text-blue-700 dark:text-blue-300">
+                Private instructions for AI episode generation. This content is only visible to you
+                and will never be shown to subscribers or in public views.
+              </p>
+            </div>
+
+            <Textarea
+              id="descriptionLlm"
+              aria-label="AI Generation Instructions"
+              value={formData.descriptionLlm || ''}
+              onChange={(e) => onChange({ descriptionLlm: e.target.value })}
+              placeholder="Add specific instructions for AI generation, such as preferred tone, style guidelines, topics to emphasize or avoid, example phrases, or any other guidance for content creation..."
+              rows={6}
+              maxLength={5000}
+              className="resize-y min-h-[120px]"
+            />
+            <div className="flex justify-between text-xs text-gray-500 dark:text-gray-400">
+              <span>Optional - helps customize AI-generated content</span>
+              <span>
+                {(formData.descriptionLlm || '').length} / 5000 characters
+              </span>
+            </div>
+            {errors.descriptionLlm && (
+              <p className="text-sm text-red-600 dark:text-red-400">
+                {errors.descriptionLlm[0]}
+              </p>
+            )}
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
     </div>
   );
 }

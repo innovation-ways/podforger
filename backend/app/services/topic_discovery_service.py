@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.langfuse_client import langfuse_client
 from app.models.classification import RSSArticleClassification
 from app.models.llm import LLMConfiguration
+from app.models.podcast import Podcast
 from app.models.rss import RSSArticle
 from app.models.topic import Topic
 from app.services.llm_clients.anthropic_client import AnthropicClient
@@ -77,7 +78,7 @@ class TopicDiscoveryService:
         # Generate topics from clusters
         topics = []
         for i, cluster in enumerate(clusters[:target_count]):
-            topic_data = await self._call_llm_for_topics(cluster)
+            topic_data = await self._call_llm_for_topics(cluster, podcast_id)
 
             # Check for duplicates
             is_dup = await self.is_duplicate_topic(
@@ -319,12 +320,13 @@ class TopicDiscoveryService:
 
         return clusters
 
-    async def _call_llm_for_topics(self, cluster: dict) -> dict:
+    async def _call_llm_for_topics(self, cluster: dict, podcast_id: int) -> dict:
         """
         Call LLM to generate topic from article cluster.
 
         Args:
             cluster: Cluster dictionary with articles
+            podcast_id: Podcast ID to get LLM instructions from
 
         Returns:
             Dictionary with title and description
@@ -340,6 +342,12 @@ class TopicDiscoveryService:
                 "description": cluster["topic_description"],
             }
 
+        # F095: Get podcast LLM instructions
+        podcast_llm_instructions = "N/A"
+        podcast = await self.db.get(Podcast, podcast_id)
+        if podcast and podcast.description_llm:
+            podcast_llm_instructions = podcast.description_llm
+
         # Build prompt from cluster articles
         articles_text = "\n\n".join(
             [
@@ -351,7 +359,10 @@ class TopicDiscoveryService:
         # DD-18: Load prompt from database using PromptTemplateService
         prompt = await self.prompt_service.get_prompt(
             template_name="topic_generation",
-            variables={"articles_text": articles_text},
+            variables={
+                "articles_text": articles_text,
+                "podcast_llm_instructions": podcast_llm_instructions,  # F095
+            },
         )
 
         # Get LLM client

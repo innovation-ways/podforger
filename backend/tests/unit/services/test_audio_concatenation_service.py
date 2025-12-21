@@ -324,7 +324,7 @@ class TestConcatenateWithCrossfades:
     @pytest.mark.asyncio
     async def test_concatenate_empty_list_raises_error(self):
         """
-        GIVEN an empty list of audio URIs
+        GIVEN an empty list of SegmentInfo
         WHEN _concatenate_with_crossfades is called
         THEN raises ValueError
         """
@@ -347,9 +347,9 @@ class TestConcatenateWithCrossfades:
                 await service._concatenate_with_crossfades([])
 
     @pytest.mark.asyncio
-    async def test_concatenate_single_file_returns_downloaded(self):
+    async def test_concatenate_single_file_no_delay_returns_downloaded(self):
         """
-        GIVEN a single audio URI
+        GIVEN a single SegmentInfo with no delay configured
         WHEN _concatenate_with_crossfades is called
         THEN returns downloaded audio without processing
         """
@@ -358,7 +358,10 @@ class TestConcatenateWithCrossfades:
                 stdout="ffmpeg version 5.0 acrossfade",
                 returncode=0,
             )
-            from app.services.audio_concatenation_service import AudioConcatenationService
+            from app.services.audio_concatenation_service import (
+                AudioConcatenationService,
+                SegmentInfo,
+            )
 
             mock_session = AsyncMock()
             mock_storage = AsyncMock()
@@ -370,17 +373,71 @@ class TestConcatenateWithCrossfades:
                 storage_service=mock_storage,
             )
 
-            result = await service._concatenate_with_crossfades(
-                ["s3://bucket/segment1.wav"]
-            )
+            segment_infos = [
+                SegmentInfo(uri="s3://bucket/segment1.wav", segment_type="intro")
+            ]
+
+            result = await service._concatenate_with_crossfades(segment_infos)
 
             assert result == expected_audio
             mock_storage.download_audio.assert_called_once_with("s3://bucket/segment1.wav")
 
     @pytest.mark.asyncio
+    async def test_concatenate_single_file_with_delay_applies_ffmpeg(self, tmp_path):
+        """
+        GIVEN a single SegmentInfo with delay configured
+        WHEN _concatenate_with_crossfades is called
+        THEN FFmpeg adelay filter is applied
+        """
+        with patch("app.services.audio_concatenation_service.subprocess.run") as mock_run:
+            mock_run.return_value = MagicMock(
+                stdout="ffmpeg version 5.0 acrossfade",
+                returncode=0,
+            )
+            from app.services.audio_concatenation_service import (
+                AudioConcatenationService,
+                SegmentInfo,
+            )
+
+            mock_session = AsyncMock()
+            mock_storage = AsyncMock()
+            mock_storage.download_audio = AsyncMock(return_value=b"audio content")
+
+            service = AudioConcatenationService(
+                db_session=mock_session,
+                storage_service=mock_storage,
+            )
+
+            # Reset mock to track the adelay FFmpeg call
+            mock_run.reset_mock()
+
+            temp_dir = tmp_path / "delay_test"
+            temp_dir.mkdir()
+            output_file = temp_dir / "output.mp3"
+            output_file.write_bytes(b"delayed audio")
+
+            mock_run.return_value = MagicMock(returncode=0)
+
+            segment_infos = [
+                SegmentInfo(uri="s3://bucket/segment1.wav", segment_type="intro")
+            ]
+            segment_delays = {"intro": 500}
+
+            with patch("app.services.audio_concatenation_service.tempfile.mkdtemp", return_value=str(temp_dir)):
+                result = await service._concatenate_with_crossfades(
+                    segment_infos, segment_delays=segment_delays
+                )
+
+                # Verify FFmpeg was called with adelay
+                assert mock_run.called
+                call_args = mock_run.call_args[0][0]
+                assert "ffmpeg" in call_args
+                assert "adelay=500:all=1" in str(call_args)
+
+    @pytest.mark.asyncio
     async def test_concatenate_multiple_files_calls_ffmpeg(self, tmp_path):
         """
-        GIVEN multiple audio URIs
+        GIVEN multiple SegmentInfo objects
         WHEN _concatenate_with_crossfades is called
         THEN FFmpeg is invoked with acrossfade filter
         """
@@ -389,7 +446,10 @@ class TestConcatenateWithCrossfades:
                 stdout="ffmpeg version 5.0 acrossfade",
                 returncode=0,
             )
-            from app.services.audio_concatenation_service import AudioConcatenationService
+            from app.services.audio_concatenation_service import (
+                AudioConcatenationService,
+                SegmentInfo,
+            )
 
             mock_session = AsyncMock()
             mock_storage = AsyncMock()
@@ -411,17 +471,15 @@ class TestConcatenateWithCrossfades:
             output_file = temp_dir / "final.mp3"
             output_file.write_bytes(b"merged audio")
 
-            # Mock FFmpeg to succeed and create output file
-            def run_ffmpeg_mock(*args, **kwargs):
-                # Create output file when FFmpeg is "called"
-                return MagicMock(returncode=0)
-
             mock_run.return_value = MagicMock(returncode=0)
 
+            segment_infos = [
+                SegmentInfo(uri="s3://bucket/segment1.wav", segment_type="intro"),
+                SegmentInfo(uri="s3://bucket/segment2.wav", segment_type="outro"),
+            ]
+
             with patch("app.services.audio_concatenation_service.tempfile.mkdtemp", return_value=str(temp_dir)):
-                result = await service._concatenate_with_crossfades(
-                    ["s3://bucket/segment1.wav", "s3://bucket/segment2.wav"]
-                )
+                result = await service._concatenate_with_crossfades(segment_infos)
 
                 # Verify FFmpeg was called
                 assert mock_run.called
@@ -429,6 +487,165 @@ class TestConcatenateWithCrossfades:
                 assert "ffmpeg" in call_args
                 assert "-filter_complex" in call_args
                 assert "acrossfade" in str(call_args)
+
+    @pytest.mark.asyncio
+    async def test_concatenate_multiple_files_with_delays(self, tmp_path):
+        """
+        GIVEN multiple SegmentInfo objects with delays configured
+        WHEN _concatenate_with_crossfades is called
+        THEN FFmpeg is invoked with adelay and acrossfade filters
+        """
+        with patch("app.services.audio_concatenation_service.subprocess.run") as mock_run:
+            mock_run.return_value = MagicMock(
+                stdout="ffmpeg version 5.0 acrossfade",
+                returncode=0,
+            )
+            from app.services.audio_concatenation_service import (
+                AudioConcatenationService,
+                SegmentInfo,
+            )
+
+            mock_session = AsyncMock()
+            mock_storage = AsyncMock()
+            mock_storage.download_audio = AsyncMock(return_value=b"audio content")
+
+            service = AudioConcatenationService(
+                db_session=mock_session,
+                storage_service=mock_storage,
+            )
+
+            mock_run.reset_mock()
+
+            temp_dir = tmp_path / "concat_delay_test"
+            temp_dir.mkdir()
+            output_file = temp_dir / "final.mp3"
+            output_file.write_bytes(b"merged audio with delays")
+
+            mock_run.return_value = MagicMock(returncode=0)
+
+            segment_infos = [
+                SegmentInfo(uri="s3://bucket/segment1.wav", segment_type="intro"),
+                SegmentInfo(uri="s3://bucket/segment2.wav", segment_type="news"),
+                SegmentInfo(uri="s3://bucket/segment3.wav", segment_type="outro"),
+            ]
+            segment_delays = {"intro": 500, "news": 300, "outro": 500}
+
+            with patch("app.services.audio_concatenation_service.tempfile.mkdtemp", return_value=str(temp_dir)):
+                result = await service._concatenate_with_crossfades(
+                    segment_infos, segment_delays=segment_delays
+                )
+
+                # Verify FFmpeg was called with adelay filters
+                assert mock_run.called
+                call_args = mock_run.call_args[0][0]
+                filter_complex_idx = call_args.index("-filter_complex")
+                filter_string = call_args[filter_complex_idx + 1]
+
+                # Check adelay filters are present
+                assert "adelay=500:all=1" in filter_string
+                assert "adelay=300:all=1" in filter_string
+                # Check acrossfade is also present
+                assert "acrossfade" in filter_string
+
+
+class TestSegmentDelayConfig:
+    """Tests for segment delay configuration."""
+
+    def test_segment_delay_config_map_contains_all_types(self):
+        """
+        GIVEN the SEGMENT_DELAY_CONFIG_MAP constant
+        WHEN checking its contents
+        THEN it contains mappings for all 6 segment types
+        """
+        from app.services.audio_concatenation_service import SEGMENT_DELAY_CONFIG_MAP
+
+        expected_types = {
+            "intro", "news", "main_transition",
+            "topic", "quick_transition", "outro"
+        }
+        assert set(SEGMENT_DELAY_CONFIG_MAP.keys()) == expected_types
+
+    def test_segment_info_dataclass(self):
+        """
+        GIVEN SegmentInfo dataclass
+        WHEN instantiated
+        THEN stores uri and segment_type correctly
+        """
+        from app.services.audio_concatenation_service import SegmentInfo
+
+        seg = SegmentInfo(uri="s3://test/audio.wav", segment_type="intro")
+        assert seg.uri == "s3://test/audio.wav"
+        assert seg.segment_type == "intro"
+
+    @pytest.mark.asyncio
+    async def test_get_segment_delays_returns_dict(self):
+        """
+        GIVEN a database with delay configs
+        WHEN _get_segment_delays is called
+        THEN returns a dictionary with segment type to delay mapping
+        """
+        with patch("app.services.audio_concatenation_service.subprocess.run") as mock_run:
+            mock_run.return_value = MagicMock(
+                stdout="ffmpeg version 5.0 acrossfade",
+                returncode=0,
+            )
+            from app.services.audio_concatenation_service import AudioConcatenationService
+
+            mock_session = AsyncMock()
+            mock_storage = MagicMock()
+
+            # Mock ConfigService to return delay values
+            with patch("app.services.audio_concatenation_service.ConfigService") as MockConfigService:
+                mock_config_service = AsyncMock()
+                mock_config_service.get_config_value = AsyncMock(return_value=500)
+                MockConfigService.return_value = mock_config_service
+
+                service = AudioConcatenationService(
+                    db_session=mock_session,
+                    storage_service=mock_storage,
+                )
+
+                delays = await service._get_segment_delays()
+
+                # Should have all 6 segment types
+                assert len(delays) == 6
+                assert delays["intro"] == 500
+                assert delays["news"] == 500
+                assert delays["outro"] == 500
+
+    @pytest.mark.asyncio
+    async def test_get_segment_delays_defaults_to_zero(self):
+        """
+        GIVEN a database with no delay configs
+        WHEN _get_segment_delays is called
+        THEN returns 0 for missing configs
+        """
+        with patch("app.services.audio_concatenation_service.subprocess.run") as mock_run:
+            mock_run.return_value = MagicMock(
+                stdout="ffmpeg version 5.0 acrossfade",
+                returncode=0,
+            )
+            from app.services.audio_concatenation_service import AudioConcatenationService
+
+            mock_session = AsyncMock()
+            mock_storage = MagicMock()
+
+            # Mock ConfigService to return None (not configured)
+            with patch("app.services.audio_concatenation_service.ConfigService") as MockConfigService:
+                mock_config_service = AsyncMock()
+                mock_config_service.get_config_value = AsyncMock(return_value=None)
+                MockConfigService.return_value = mock_config_service
+
+                service = AudioConcatenationService(
+                    db_session=mock_session,
+                    storage_service=mock_storage,
+                )
+
+                delays = await service._get_segment_delays()
+
+                # All delays should be 0
+                for segment_type, delay in delays.items():
+                    assert delay == 0
 
 
 class TestValidateSegmentOrder:

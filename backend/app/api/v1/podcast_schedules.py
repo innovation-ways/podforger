@@ -3,6 +3,8 @@ Podcast Scheduling API endpoints (DD-15 Phase 2).
 
 User-level podcast scheduling - users can create recurring episode generation
 schedules for their own podcasts only.
+
+F096: Enhanced with timezone conversion and RTF offset calculation.
 """
 
 from datetime import UTC
@@ -21,6 +23,14 @@ from app.schemas.scheduled_task import (
     PodcastScheduleCreateRequest,
     PodcastScheduleResponse,
     PodcastScheduleUpdateRequest,
+)
+from app.services.schedule_utils import (
+    apply_rtf_offset,
+    build_cron_expression,
+    convert_local_hour_to_utc,
+    get_rtf_value,
+    get_user_timezone,
+    parse_cron_expression,
 )
 from app.services.task_scheduler import TaskScheduler
 
@@ -170,14 +180,80 @@ async def create_podcast_schedule(
     current_user: User = Depends(get_current_user),
 ) -> PodcastScheduleResponse:
     """Create episode schedule for podcast."""
-    # Verify ownership
-    await verify_podcast_ownership(podcast_id, current_user, session)
+    # Verify ownership and get podcast for duration calculation
+    podcast = await verify_podcast_ownership(podcast_id, current_user, session)
 
     logger.info(
         "api_create_podcast_schedule",
         podcast_id=podcast_id,
         user_id=current_user.user_id,
-        cron=request.cron_expression
+        cron=request.cron_expression,
+    )
+
+    # F096: Get user timezone from preferences
+    user_timezone = await get_user_timezone(session, current_user.user_id)
+
+    # F096: Parse cron to extract hour/minute and schedule type
+    try:
+        parsed = parse_cron_expression(request.cron_expression)
+    except ValueError as e:
+        logger.error(
+            "f096_invalid_cron",
+            cron=request.cron_expression,
+            error=str(e),
+        )
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e),
+        ) from None
+
+    # F096: Get podcast duration for RTF calculation
+    target_duration = podcast.get_calculated_duration_minutes()
+
+    # F096: Apply RTF offset (same logic as EpisodeSchedulingService)
+    rtf = await get_rtf_value(session)
+    offset_minutes = int(target_duration * rtf)
+    adjusted_hour, adjusted_minute = apply_rtf_offset(
+        parsed.hour, parsed.minute, offset_minutes
+    )
+
+    logger.debug(
+        "f096_rtf_offset_applied",
+        original_hour=parsed.hour,
+        original_minute=parsed.minute,
+        target_duration=target_duration,
+        rtf=rtf,
+        offset_minutes=offset_minutes,
+        adjusted_hour=adjusted_hour,
+        adjusted_minute=adjusted_minute,
+    )
+
+    # F096: Convert adjusted local time to UTC
+    utc_hour, utc_minute = convert_local_hour_to_utc(
+        adjusted_hour, adjusted_minute, user_timezone
+    )
+
+    logger.debug(
+        "f096_timezone_conversion",
+        user_timezone=user_timezone,
+        local_hour=adjusted_hour,
+        local_minute=adjusted_minute,
+        utc_hour=utc_hour,
+        utc_minute=utc_minute,
+    )
+
+    # F096: Build new cron expression in UTC
+    utc_cron = build_cron_expression(
+        utc_minute, utc_hour, parsed.day_of_week, parsed.day_of_month
+    )
+
+    logger.info(
+        "f096_cron_transformed",
+        podcast_id=podcast_id,
+        original_cron=request.cron_expression,
+        utc_cron=utc_cron,
+        user_timezone=user_timezone,
+        rtf_offset_minutes=offset_minutes,
     )
 
     # Create schedule (task_type fixed to scheduled_episode_creation)
@@ -188,11 +264,12 @@ async def create_podcast_schedule(
             task_type="scheduled_episode_creation",  # Full episode creation workflow
             payload_template={
                 "podcast_id": podcast_id,
-                "schedule_id": "{schedule_id}"  # Placeholder for tracking
+                "schedule_id": "{schedule_id}",  # Placeholder for tracking
             },
-            cron_expression=request.cron_expression,
+            cron_expression=utc_cron,  # F096: Now in UTC with RTF offset
             description=request.description,
-            is_active=request.is_active
+            is_active=request.is_active,
+            user_timezone=user_timezone,  # F096: Store for display
         )
 
         # Fetch created schedule

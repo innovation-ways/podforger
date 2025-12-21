@@ -16,10 +16,12 @@ INSERT INTO podforger_config ("module",config_key,config_value,value_type,descri
 	 ('research','tavily_results_count','5','integer','Number of search results to fetch per topic (1-10)',true,CURRENT_DATE, CURRENT_DATE),
 	 ('research','tavily_search_depth','advanced','string','Tavily search depth: basic or advanced',true,CURRENT_DATE, CURRENT_DATE);
 
+-- Segment delay configs: silence (in ms) prepended to each segment type during audio concatenation
 INSERT INTO podforger_config ("module",config_key,config_value,value_type,description,is_editable,created_date,updated_date) VALUES
-	 ('tts','intro_delay','500','integer','Delay in milisecs for the intro segment',true,CURRENT_DATE, CURRENT_DATE),
-	 ('tts','news_delay','500','integer','Delay in milisecs for the news segment',true,CURRENT_DATE, CURRENT_DATE),
-	 ('tts','topics_delay','500','integer','Delay in milisecs for the topics segment',true,CURRENT_DATE, CURRENT_DATE),
-	 ('tts','outro_delay','500','integer','Delay in milisecs for the outro segment',true,CURRENT_DATE, CURRENT_DATE);
-
+	 ('tts','intro_delay','500','integer','Delay in ms prepended to intro segment audio',true,CURRENT_DATE, CURRENT_DATE),
+	 ('tts','news_delay','500','integer','Delay in ms prepended to news segment audio',true,CURRENT_DATE, CURRENT_DATE),
+	 ('tts','main_trans_delay','500','integer','Delay in ms prepended to main transition segment audio',true,CURRENT_DATE, CURRENT_DATE),
+	 ('tts','topics_delay','500','integer','Delay in ms prepended to topic segment audio',true,CURRENT_DATE, CURRENT_DATE),
+	 ('tts','quick_trans_delay','500','integer','Delay in ms prepended to quick transition segment audio',true,CURRENT_DATE, CURRENT_DATE),
+	 ('tts','outro_delay','500','integer','Delay in ms prepended to outro segment audio',true,CURRENT_DATE, CURRENT_DATE);
      

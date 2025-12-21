@@ -2,8 +2,8 @@
 
 **Purpose**: Central source of truth for all database objects in the PodForger system.
 
-**Last Updated**: 2025-12-19
-**Status**: ✅ Aligned with Alembic migrations (F092 User Profile Deletion added)
+**Last Updated**: 2025-12-21
+**Status**: ✅ Aligned with Alembic migrations (F095 LLM Description added)
 
 **Table Count**: 59 tables (excluding alembic_version) across 8 categories:
 - Core Platform: 9 tables (podcasts, casters, casters_ref, content_areas, podcast_content_areas, content_area_rss_sources, scheduled_episodes, scheduled_tasks, **schedule_run_history**)
@@ -43,7 +43,8 @@
 | podcast_id              | INTEGER (PK)             | NO       | auto              | Primary key                                   |
 | user_id                 | INTEGER (FK)             | NO       | -                 | Owner user ID (DD-F004: now NOT NULL)         |
 | title                   | VARCHAR(200)             | NO       | -                 | Podcast title                                 |
-| description             | TEXT                     | YES      | NULL              | Podcast description                           |
+| description             | TEXT                     | YES      | NULL              | Podcast description (max 500 chars, public)   |
+| description_llm         | TEXT                     | YES      | NULL              | Private AI generation instructions (max 5000 chars) **[F095]** |
 | language_code           | VARCHAR(10)              | NO       | 'en'              | Language code (ISO 639-1)                     |
 | cover_image             | BYTEA                    | YES      | NULL              | Cover image binary (DD-F004)                  |
 | cover_image_content_type| VARCHAR(50)              | YES      | NULL              | Cover image MIME type (DD-F004)               |

@@ -799,4 +799,165 @@ describe('PodcastEditForm', () => {
       expect(screen.getByText('Upload your podcast artwork')).toBeInTheDocument();
     });
   });
+
+  describe('F095 - AI Generation Instructions Section', () => {
+    it('should render Advanced Settings collapsible section', () => {
+      render(
+        <PodcastEditForm
+          podcast={mockPodcast}
+          onSave={mockOnSave}
+          onCancel={mockOnCancel}
+        />,
+        { wrapper: createWrapper() }
+      );
+
+      expect(screen.getByRole('button', { name: /advanced settings/i })).toBeInTheDocument();
+    });
+
+    it('should be collapsed by default - descriptionLlm field not visible', () => {
+      render(
+        <PodcastEditForm
+          podcast={mockPodcast}
+          onSave={mockOnSave}
+          onCancel={mockOnCancel}
+        />,
+        { wrapper: createWrapper() }
+      );
+
+      // The textarea for descriptionLlm should not be visible by default
+      expect(screen.queryByLabelText(/ai generation instructions/i)).not.toBeInTheDocument();
+    });
+
+    it('should expand when clicked to show descriptionLlm field', async () => {
+      render(
+        <PodcastEditForm
+          podcast={mockPodcast}
+          onSave={mockOnSave}
+          onCancel={mockOnCancel}
+        />,
+        { wrapper: createWrapper() }
+      );
+
+      // Click to expand
+      const advancedSettingsButton = screen.getByRole('button', { name: /advanced settings/i });
+      fireEvent.click(advancedSettingsButton);
+
+      await waitFor(() => {
+        expect(screen.getByLabelText(/ai generation instructions/i)).toBeInTheDocument();
+      });
+    });
+
+    it('should have maxLength of 5000 for descriptionLlm field', async () => {
+      render(
+        <PodcastEditForm
+          podcast={mockPodcast}
+          onSave={mockOnSave}
+          onCancel={mockOnCancel}
+        />,
+        { wrapper: createWrapper() }
+      );
+
+      // Expand the section
+      const advancedSettingsButton = screen.getByRole('button', { name: /advanced settings/i });
+      fireEvent.click(advancedSettingsButton);
+
+      await waitFor(() => {
+        const descriptionLlmTextarea = screen.getByLabelText(/ai generation instructions/i);
+        expect(descriptionLlmTextarea).toHaveAttribute('maxLength', '5000');
+      });
+    });
+
+    it('should show character counter for descriptionLlm field', async () => {
+      const podcastWithDescriptionLlm = {
+        ...mockPodcast,
+        descriptionLlm: 'Test instructions',
+      };
+
+      render(
+        <PodcastEditForm
+          podcast={podcastWithDescriptionLlm}
+          onSave={mockOnSave}
+          onCancel={mockOnCancel}
+        />,
+        { wrapper: createWrapper() }
+      );
+
+      // Expand the section
+      const advancedSettingsButton = screen.getByRole('button', { name: /advanced settings/i });
+      fireEvent.click(advancedSettingsButton);
+
+      await waitFor(() => {
+        expect(screen.getByText(/17.*\/.*5000/)).toBeInTheDocument();
+      });
+    });
+
+    it('should display info box explaining the field is private', async () => {
+      render(
+        <PodcastEditForm
+          podcast={mockPodcast}
+          onSave={mockOnSave}
+          onCancel={mockOnCancel}
+        />,
+        { wrapper: createWrapper() }
+      );
+
+      // Expand the section
+      const advancedSettingsButton = screen.getByRole('button', { name: /advanced settings/i });
+      fireEvent.click(advancedSettingsButton);
+
+      await waitFor(() => {
+        expect(screen.getByText(/private instructions|only visible to you/i)).toBeInTheDocument();
+      });
+    });
+
+    it('should mark descriptionLlm field as optional (no asterisk)', async () => {
+      render(
+        <PodcastEditForm
+          podcast={mockPodcast}
+          onSave={mockOnSave}
+          onCancel={mockOnCancel}
+        />,
+        { wrapper: createWrapper() }
+      );
+
+      // Expand the section
+      const advancedSettingsButton = screen.getByRole('button', { name: /advanced settings/i });
+      fireEvent.click(advancedSettingsButton);
+
+      await waitFor(() => {
+        const labelElement = screen.getByText(/ai generation instructions/i);
+        const labelContainer = labelElement.closest('label') || labelElement.parentElement;
+        // Should NOT have red asterisk (required indicator)
+        const asterisk = labelContainer?.querySelector('.text-red-500');
+        expect(asterisk).toBeNull();
+      });
+    });
+
+    it('should include descriptionLlm in save data when provided', async () => {
+      const podcastWithDescriptionLlm = {
+        ...mockPodcast,
+        descriptionLlm: 'Custom AI instructions',
+      };
+
+      render(
+        <PodcastEditForm
+          podcast={podcastWithDescriptionLlm}
+          onSave={mockOnSave}
+          onCancel={mockOnCancel}
+        />,
+        { wrapper: createWrapper() }
+      );
+
+      const saveButton = screen.getByRole('button', { name: /save changes/i });
+      fireEvent.click(saveButton);
+
+      await waitFor(() => {
+        expect(mockOnSave).toHaveBeenCalledWith(
+          expect.objectContaining({
+            description_llm: 'Custom AI instructions',
+          })
+        );
+      });
+    });
+  });
 });

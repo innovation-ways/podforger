@@ -56,6 +56,34 @@ class PromptInjectionValidator:
 
         return True
 
+    async def validate_content(self, content: str, context: str = "user_input") -> bool:
+        """
+        Validate any user-provided content for prompt injection.
+
+        F095: Generic validation method for fields like description_llm.
+
+        Args:
+            content: Content to validate
+            context: Context for logging (e.g., "description_llm", "topic_focus")
+
+        Returns:
+            True if content is safe, False if injection detected
+        """
+        if not content:
+            return True
+
+        for pattern in self.patterns:
+            if pattern.search(content):
+                logger.warning(
+                    "prompt_injection_detected",
+                    pattern=pattern.pattern,
+                    context=context,
+                    content_preview=content[:100],
+                )
+                return False
+
+        return True
+
     def sanitize_content(self, content: str, max_length: int = 10000) -> str:
         """
         Sanitize content by truncating and removing suspicious patterns.

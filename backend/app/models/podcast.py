@@ -41,6 +41,12 @@ class Podcast(Base):
     # Core Fields
     title = Column(String(200), nullable=False)
     description = Column(Text, nullable=True)
+    # F095: LLM Generation Instructions (private, not visible to public)
+    description_llm = Column(
+        Text,
+        nullable=True,
+        comment="F095: Private AI generation instructions for content generation"
+    )
     language_code = Column(String(10), nullable=False, server_default="en")
     target_duration_minutes = Column(Integer, nullable=False, server_default="15")
     topic_focus = Column(Text, nullable=True)

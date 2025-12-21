@@ -84,6 +84,7 @@ export interface SegmentMixConfiguration {
 export interface PodcastCreateRequest {
   title: string;                           // 1-200 chars
   description: string;                     // 1-2000 chars
+  descriptionLlm?: string;                 // F095: Private AI generation instructions (0-5000 chars)
   language: string;                        // ISO 639-1 code (e.g., "en")
   category?: string;                       // Podcast category
   topicKeywords?: string[];                // Search keywords for content discovery
@@ -222,6 +223,7 @@ export interface WizardFormData {
   // Step 1: Basic Info
   title: string;
   description: string;
+  descriptionLlm?: string;                 // F095: Private AI generation instructions
   language: string;
   category?: string;
   topicKeywords?: string[];
@@ -391,6 +393,7 @@ export function getDefaultFormData(): WizardFormData {
   return {
     title: '',
     description: '',
+    descriptionLlm: '',                      // F095: Empty by default
     language: 'en',
     category: 'Technology',
     topicKeywords: [],
@@ -419,6 +422,7 @@ export interface Podcast {
   userId: number;
   title: string;
   description: string;
+  descriptionLlm?: string;                 // F095: Private AI generation instructions (owner-only)
   language: string;
   category?: string;
   topicKeywords?: string[];
@@ -524,6 +528,7 @@ export interface Caster {
 export interface PodcastUpdateRequest {
   title?: string;
   description?: string;
+  descriptionLlm?: string;                 // F095: Private AI generation instructions
   language?: string;
   category?: string;
   topicKeywords?: string[];

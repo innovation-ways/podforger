@@ -60,8 +60,12 @@ from app.services.cover_image_service import (
     validate_cover_image,
 )
 from app.services.episode_scheduling_service import EpisodeSchedulingService
+from app.services.prompt_injection_validator import PromptInjectionValidator
 
 router = APIRouter(prefix="/podcasts", tags=["podcast-wizard"])
+
+# F095: Initialize prompt injection validator
+_prompt_validator = PromptInjectionValidator()
 
 
 # ========== Cover Image Endpoints ==========
@@ -174,6 +178,17 @@ async def create_podcast(
     db: AsyncSession = Depends(get_db)
 ):
     """Create new podcast from wizard data"""
+    # F095: Validate descriptionLlm for prompt injection
+    if request.descriptionLlm:
+        is_safe = await _prompt_validator.validate_content(
+            request.descriptionLlm, context="description_llm"
+        )
+        if not is_safe:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Generation instructions contain potentially harmful patterns"
+            )
+
     # Validate casters exist
     all_caster_ids = [request.hostCasterId] + request.guestCasterIds
     if not await validate_casters_exist(db, all_caster_ids):
@@ -206,6 +221,7 @@ async def create_podcast(
         user_id=current_user.user_id,
         title=request.title,
         description=request.description,
+        description_llm=request.descriptionLlm,  # F095: LLM generation instructions
         language_code=request.language,
         cover_image=cover_image_bytes,
         cover_image_content_type=cover_image_type,
@@ -401,6 +417,17 @@ async def update_podcast(
     db: AsyncSession = Depends(get_db)
 ):
     """Partial update of podcast"""
+    # F095: Validate descriptionLlm for prompt injection if provided
+    if request.descriptionLlm is not None and request.descriptionLlm != "":
+        is_safe = await _prompt_validator.validate_content(
+            request.descriptionLlm, context="description_llm"
+        )
+        if not is_safe:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Generation instructions contain potentially harmful patterns"
+            )
+
     podcast = await get_podcast_or_404(db, podcast_id, current_user.user_id)
 
     # Update fields if provided
@@ -408,6 +435,9 @@ async def update_podcast(
         podcast.title = request.title
     if request.description is not None:
         podcast.description = request.description
+    # F095: Update description_llm if provided (allows setting to None to clear)
+    if request.descriptionLlm is not None:
+        podcast.description_llm = request.descriptionLlm if request.descriptionLlm else None
     if request.language is not None:
         podcast.language_code = request.language
     if request.targetDurationMinutes is not None:
@@ -423,10 +453,62 @@ async def update_podcast(
         await validate_cover_image(db, cover_bytes, cover_type)
         podcast.cover_image = cover_bytes
         podcast.cover_image_content_type = cover_type
+
+    # Handle caster updates - frontend sends caster_ref_id values, but we store caster_id values
+    # in eligible_host_casters/eligible_guest_casters. Need to translate ref_id -> caster_id.
+    from app.models.caster import Caster
+
     if request.hostCasterId is not None:
-        podcast.eligible_host_casters = [request.hostCasterId]
+        # Look up the caster by caster_ref_id for this podcast
+        host_caster_query = select(Caster).where(
+            Caster.caster_ref_id == request.hostCasterId,
+            Caster.podcast_id == podcast.podcast_id
+        )
+        host_result = await db.execute(host_caster_query)
+        host_caster = host_result.scalars().first()
+
+        if host_caster:
+            podcast.eligible_host_casters = [host_caster.caster_id]
+        else:
+            # Caster with this ref_id doesn't exist for this podcast yet
+            # Check if the ref_id itself is a valid caster_id (backward compatibility)
+            existing_caster_query = select(Caster).where(
+                Caster.caster_id == request.hostCasterId,
+                Caster.podcast_id == podcast.podcast_id
+            )
+            existing_result = await db.execute(existing_caster_query)
+            existing_caster = existing_result.scalars().first()
+            if existing_caster:
+                podcast.eligible_host_casters = [existing_caster.caster_id]
+            else:
+                # Invalid caster ID - clear the selection
+                podcast.eligible_host_casters = []
+
     if request.guestCasterIds is not None:
-        podcast.eligible_guest_casters = request.guestCasterIds
+        guest_caster_ids = []
+        for ref_id in request.guestCasterIds:
+            # Look up the caster by caster_ref_id for this podcast
+            guest_caster_query = select(Caster).where(
+                Caster.caster_ref_id == ref_id,
+                Caster.podcast_id == podcast.podcast_id
+            )
+            guest_result = await db.execute(guest_caster_query)
+            guest_caster = guest_result.scalars().first()
+
+            if guest_caster:
+                guest_caster_ids.append(guest_caster.caster_id)
+            else:
+                # Check if ref_id is actually a caster_id (backward compatibility)
+                existing_guest_query = select(Caster).where(
+                    Caster.caster_id == ref_id,
+                    Caster.podcast_id == podcast.podcast_id
+                )
+                existing_guest_result = await db.execute(existing_guest_query)
+                existing_guest = existing_guest_result.scalars().first()
+                if existing_guest:
+                    guest_caster_ids.append(existing_guest.caster_id)
+
+        podcast.eligible_guest_casters = guest_caster_ids
     if request.contentAreaIds is not None:
         # Delete existing links
         await db.execute(
@@ -541,11 +623,35 @@ async def get_podcast_or_404(db: AsyncSession, podcast_id: int, user_id: int) ->
 
 async def build_podcast_response(db: AsyncSession, podcast: Podcast) -> PodcastResponse:
     """Build PodcastResponse from Podcast model with optimized content area loading"""
+    from app.models.caster import Caster
     from app.models.episode import Episode
     from app.schemas.podcast_wizard import EpisodeStats
 
-    host_caster_id = podcast.eligible_host_casters[0] if podcast.eligible_host_casters else None
-    guest_caster_ids = podcast.eligible_guest_casters or []
+    # Look up caster_ref_ids from casters table for frontend display
+    # The frontend expects caster_ref_ids to match against the caster references list
+    host_caster_ref_id = None
+    guest_caster_ref_ids = []
+
+    if podcast.eligible_host_casters:
+        # Fetch host caster to get its caster_ref_id
+        host_caster_query = select(Caster).where(
+            Caster.caster_id.in_(podcast.eligible_host_casters),
+            Caster.podcast_id == podcast.podcast_id
+        )
+        host_result = await db.execute(host_caster_query)
+        host_caster = host_result.scalars().first()
+        if host_caster and host_caster.caster_ref_id:
+            host_caster_ref_id = host_caster.caster_ref_id
+
+    if podcast.eligible_guest_casters:
+        # Fetch guest casters to get their caster_ref_ids
+        guest_casters_query = select(Caster).where(
+            Caster.caster_id.in_(podcast.eligible_guest_casters),
+            Caster.podcast_id == podcast.podcast_id
+        )
+        guest_result = await db.execute(guest_casters_query)
+        guest_casters = guest_result.scalars().all()
+        guest_caster_ref_ids = [c.caster_ref_id for c in guest_casters if c.caster_ref_id]
 
     # Add cache-busting parameter using updated_at timestamp
     cache_buster = int(podcast.updated_at.timestamp()) if podcast.updated_at else ""
@@ -606,6 +712,7 @@ async def build_podcast_response(db: AsyncSession, podcast: Podcast) -> PodcastR
         userId=podcast.user_id,
         title=podcast.title,
         description=podcast.description,
+        descriptionLlm=podcast.description_llm,  # F095: LLM generation instructions
         language=podcast.language_code,
         coverImageUrl=cover_image_url,
         status=podcast.status,
@@ -614,8 +721,8 @@ async def build_podcast_response(db: AsyncSession, podcast: Podcast) -> PodcastR
         segmentMix=podcast.segment_mix,
         episodeFrequency=podcast.episode_frequency,
         publicationSchedule=podcast.publication_schedule,
-        hostCasterId=host_caster_id,
-        guestCasterIds=guest_caster_ids,
+        hostCasterId=host_caster_ref_id,
+        guestCasterIds=guest_caster_ref_ids,
         contentAreaIds=content_area_ids,
         episodeStats=episode_stats,
         isActive=podcast.is_active,

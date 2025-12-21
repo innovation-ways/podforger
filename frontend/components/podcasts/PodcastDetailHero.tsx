@@ -24,6 +24,9 @@ import {
   Play,
   Globe,
   Clock,
+  Info,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { getCoverImageUrl } from '@/lib/utils/cover-image';
 
@@ -69,6 +72,7 @@ export function PodcastDetailHero({
 }: PodcastDetailHeroProps) {
   const router = useRouter();
   const [imageError, setImageError] = useState(false);
+  const [showAiInstructions, setShowAiInstructions] = useState(false);  // F095: Toggle AI instructions visibility
 
   // Determine the cover image URL with fallback
   const resolvedCoverUrl = getCoverImageUrl(podcast.coverImageUrl);
@@ -149,10 +153,41 @@ export function PodcastDetailHero({
             {/* Description */}
             <p
               data-testid="podcast-description"
-              className="text-body-lg text-muted-foreground mb-6 line-clamp-2"
+              className="text-body-lg text-muted-foreground mb-4 line-clamp-2"
             >
               {podcast.description}
             </p>
+
+            {/* F095: AI Generation Instructions (owner-only) */}
+            {podcast.descriptionLlm && (
+              <div className="mb-6" data-testid="ai-instructions-section">
+                <button
+                  type="button"
+                  onClick={() => setShowAiInstructions(!showAiInstructions)}
+                  className="flex items-center gap-2 text-sm text-primary hover:text-primary/80 transition-colors"
+                  aria-expanded={showAiInstructions}
+                  aria-controls="ai-instructions-content"
+                >
+                  <Info className="w-4 h-4" />
+                  <span>AI Generation Instructions</span>
+                  {showAiInstructions ? (
+                    <ChevronUp className="w-4 h-4" />
+                  ) : (
+                    <ChevronDown className="w-4 h-4" />
+                  )}
+                </button>
+                {showAiInstructions && (
+                  <div
+                    id="ai-instructions-content"
+                    className="mt-2 p-3 rounded-lg bg-muted/50 border border-border"
+                  >
+                    <p className="text-sm text-muted-foreground whitespace-pre-wrap">
+                      {podcast.descriptionLlm}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Metadata Row */}
             <div className="flex flex-wrap items-center gap-4 mb-6">

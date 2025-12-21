@@ -130,7 +130,14 @@ class PodcastCreateRequest(BaseModel):
     """Request schema for creating a podcast via wizard"""
 
     title: str = Field(..., alias="title", min_length=1, max_length=200)
-    description: str = Field(..., alias="description", min_length=1)
+    description: str = Field(..., alias="description", min_length=1, max_length=500)
+    # F095: LLM Generation Instructions (private, not visible to public)
+    descriptionLlm: str | None = Field(
+        None,
+        alias="descriptionLlm",
+        max_length=5000,
+        description="Private AI generation instructions (not visible to public)"
+    )
     language: str = Field(..., alias="language", min_length=2, max_length=10)
     coverImageData: str | None = Field(None, alias="coverImageData")
     targetDurationMinutes: int = Field(..., alias="targetDurationMinutes", ge=5, le=120)
@@ -196,7 +203,14 @@ class PodcastUpdateRequest(BaseModel):
     """Request schema for updating a podcast (partial updates)"""
 
     title: str | None = Field(None, alias="title", min_length=1, max_length=200)
-    description: str | None = Field(None, alias="description")
+    description: str | None = Field(None, alias="description", max_length=500)
+    # F095: LLM Generation Instructions (private, not visible to public)
+    descriptionLlm: str | None = Field(
+        None,
+        alias="descriptionLlm",
+        max_length=5000,
+        description="Private AI generation instructions (not visible to public)"
+    )
     language: str | None = Field(None, alias="language", min_length=2, max_length=10)
     coverImageData: str | None = Field(None, alias="coverImageData")
     targetDurationMinutes: int | None = Field(None, alias="targetDurationMinutes", ge=5, le=120)
@@ -254,6 +268,12 @@ class PodcastResponse(BaseModel):
     userId: int = Field(..., alias="userId")
     title: str = Field(..., alias="title")
     description: str | None = Field(None, alias="description")
+    # F095: LLM Generation Instructions (private, not visible to public)
+    descriptionLlm: str | None = Field(
+        None,
+        alias="descriptionLlm",
+        description="Private AI generation instructions (owner only)"
+    )
     language: str = Field(..., alias="language")
     coverImageUrl: str | None = Field(None, alias="coverImageUrl")
     status: str = Field(..., alias="status")

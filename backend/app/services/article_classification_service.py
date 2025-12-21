@@ -253,12 +253,14 @@ class ArticleClassificationService:
         )
 
         # DD-18: Load prompt from database using PromptTemplateService
+        # F095: Include podcast LLM instructions for AI guidance
         prompt = await self.prompt_service.get_prompt(
             template_name="article_classification",
             variables={
                 "podcast_title": podcast.title,
                 "podcast_description": podcast.description or "N/A",
                 "podcast_topics": podcast.topic_focus or "N/A",
+                "podcast_llm_instructions": podcast.description_llm or "N/A",  # F095
                 "article_title": article.title,
                 "article_published": str(article.published_date),
                 "article_content": content,

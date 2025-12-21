@@ -174,19 +174,25 @@ class PodcastService:
 
     async def _process_caster_refs(
         self,
-        caster_ref_ids: list[int],
+        caster_ids_or_refs: list[int],
         podcast_id: int,
         role: str
     ) -> list[int]:
         """
-        Process caster reference IDs and create/update podcast-specific casters.
+        Process caster IDs (existing casters or caster references) and create/update
+        podcast-specific casters.
 
-        Takes caster_ref_ids from the casters_ref table (global templates),
-        validates they exist, and creates corresponding entries in the casters
-        table for this specific podcast.
+        This method handles both cases:
+        1. Existing caster_id values from the casters table (when re-saving existing casters)
+        2. New caster_ref_id values from the casters_ref table (when selecting new casters)
+
+        The method first checks if an ID corresponds to an existing caster for this podcast.
+        If so, it reuses that caster. Otherwise, it treats the ID as a caster_ref_id and
+        creates a new caster from the reference template.
 
         Args:
-            caster_ref_ids: List of caster reference IDs from casters_ref table
+            caster_ids_or_refs: List of caster IDs (from casters table) or
+                               caster reference IDs (from casters_ref table)
             podcast_id: Podcast ID to associate casters with
             role: Caster role (host/guest)
 
@@ -194,19 +200,45 @@ class PodcastService:
             List of caster_id values from the casters table
 
         Raises:
-            ValueError: If any caster reference not found or inactive
+            ValueError: If any ID cannot be resolved to a caster or caster reference
         """
-        if not caster_ref_ids:
+        if not caster_ids_or_refs:
             return []
 
         created_caster_ids = []
 
-        for caster_ref_id in caster_ref_ids:
-            # Validate the caster reference exists in casters_ref table
+        for id_value in caster_ids_or_refs:
+            # First, check if this ID is an existing caster_id for this podcast
+            existing_by_caster_id = await self.session.execute(
+                select(Caster).where(
+                    and_(
+                        Caster.caster_id == id_value,
+                        Caster.podcast_id == podcast_id
+                    )
+                )
+            )
+            existing_caster = existing_by_caster_id.scalar_one_or_none()
+
+            if existing_caster:
+                # This is an existing caster_id - reuse it
+                if existing_caster.role != role:
+                    existing_caster.role = role
+                existing_caster.is_active = True
+                created_caster_ids.append(existing_caster.caster_id)
+                logger.debug(
+                    "reusing_caster_by_id",
+                    caster_id=existing_caster.caster_id,
+                    caster_ref_id=existing_caster.caster_ref_id,
+                    podcast_id=podcast_id,
+                    role=role
+                )
+                continue
+
+            # Not an existing caster_id, try to find it as a caster_ref_id
             result = await self.session.execute(
                 select(CasterRef).where(
                     and_(
-                        CasterRef.caster_ref_id == caster_ref_id,
+                        CasterRef.caster_ref_id == id_value,
                         CasterRef.is_active == True
                     )
                 )
@@ -215,23 +247,23 @@ class PodcastService:
 
             if not caster_ref:
                 logger.warning(
-                    "invalid_caster_ref_id",
-                    caster_ref_id=caster_ref_id,
+                    "invalid_caster_id_or_ref",
+                    id_value=id_value,
                     role=role,
                     podcast_id=podcast_id
                 )
-                raise ValueError(f"Caster reference {caster_ref_id} not found or inactive")
+                raise ValueError(f"Caster reference {id_value} not found or inactive")
 
             # Check if a caster already exists for this podcast+caster_ref combination
-            existing_result = await self.session.execute(
+            existing_by_ref = await self.session.execute(
                 select(Caster).where(
                     and_(
                         Caster.podcast_id == podcast_id,
-                        Caster.caster_ref_id == caster_ref_id
+                        Caster.caster_ref_id == id_value
                     )
                 )
             )
-            existing_caster = existing_result.scalar_one_or_none()
+            existing_caster = existing_by_ref.scalar_one_or_none()
 
             if existing_caster:
                 # Update role if needed and reuse existing caster
@@ -242,14 +274,14 @@ class PodcastService:
                 logger.debug(
                     "reusing_existing_caster",
                     caster_id=existing_caster.caster_id,
-                    caster_ref_id=caster_ref_id,
+                    caster_ref_id=id_value,
                     podcast_id=podcast_id
                 )
             else:
                 # Create a new caster from the reference template
                 new_caster = Caster(
                     podcast_id=podcast_id,
-                    caster_ref_id=caster_ref_id,
+                    caster_ref_id=id_value,
                     caster_name=caster_ref.caster_name,
                     caster_bio=caster_ref.caster_bio,
                     role=role,
@@ -266,7 +298,7 @@ class PodcastService:
                 logger.info(
                     "caster_created_from_ref",
                     caster_id=new_caster.caster_id,
-                    caster_ref_id=caster_ref_id,
+                    caster_ref_id=id_value,
                     podcast_id=podcast_id,
                     role=role
                 )

@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_current_user, require_verified_email
 from app.core.database import get_db
+from app.models.caster import Caster
 from app.models.user import User
 from app.schemas.content_area import ContentAreaResponse
 from app.schemas.podcast import (
@@ -130,6 +131,34 @@ async def get_podcast_with_access_check(
         cache_buster = int(podcast.updated_at.timestamp()) if podcast.updated_at else ""
         cover_image_url = f"/api/v1/podcasts/{podcast.podcast_id}/cover?v={cache_buster}"
 
+    # Fetch casters for this podcast to get caster_ref_ids for frontend display
+    # The frontend expects caster_ref_ids (from casters_ref table) to match against
+    # the caster references list for display. We need to look up the casters and
+    # return their caster_ref_id values.
+    host_caster_ref_id = None
+    guest_caster_ref_ids = []
+
+    if podcast.eligible_host_casters:
+        # Fetch host caster to get its caster_ref_id
+        host_caster_query = select(Caster).where(
+            Caster.caster_id.in_(podcast.eligible_host_casters),
+            Caster.podcast_id == podcast.podcast_id
+        )
+        host_result = await session.execute(host_caster_query)
+        host_caster = host_result.scalars().first()
+        if host_caster and host_caster.caster_ref_id:
+            host_caster_ref_id = host_caster.caster_ref_id
+
+    if podcast.eligible_guest_casters:
+        # Fetch guest casters to get their caster_ref_ids
+        guest_casters_query = select(Caster).where(
+            Caster.caster_id.in_(podcast.eligible_guest_casters),
+            Caster.podcast_id == podcast.podcast_id
+        )
+        guest_result = await session.execute(guest_casters_query)
+        guest_casters = guest_result.scalars().all()
+        guest_caster_ref_ids = [c.caster_ref_id for c in guest_casters if c.caster_ref_id]
+
     podcast_dict = {
         "podcast_id": podcast.podcast_id,
         "title": podcast.title,
@@ -149,8 +178,9 @@ async def get_podcast_with_access_check(
         "segment_mix": podcast.segment_mix,
         "episode_frequency": podcast.episode_frequency,
         "publication_schedule": podcast.publication_schedule,
-        "host_caster_id": podcast.eligible_host_casters[0] if podcast.eligible_host_casters else None,
-        "guest_caster_ids": podcast.eligible_guest_casters,
+        # Return caster_ref_ids for frontend display (caster references matching)
+        "host_caster_id": host_caster_ref_id,
+        "guest_caster_ids": guest_caster_ref_ids,
     }
 
     logger.debug("podcast_dict_content_areas", content_areas_in_dict=len(podcast_dict["content_areas"]), content_area_names=[ca.name for ca in podcast_dict["content_areas"]])

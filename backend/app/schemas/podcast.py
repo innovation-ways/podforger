@@ -15,7 +15,14 @@ class PodcastCreate(BaseModel):
     """Schema for creating a new podcast."""
 
     title: str = Field(..., min_length=1, max_length=200, description="Podcast title")
-    description: str | None = Field(None, max_length=1000, description="Podcast description")
+    description: str | None = Field(None, max_length=500, description="Podcast description")
+    # F095: LLM Generation Instructions (private, not visible to public)
+    description_llm: str | None = Field(
+        None,
+        max_length=5000,
+        description="Private AI generation instructions (not visible to public)",
+        alias="descriptionLlm",
+    )
     language_code: str = Field(
         default="en",
         pattern="^[a-z]{2}$",
@@ -45,6 +52,7 @@ class PodcastCreate(BaseModel):
             "example": {
                 "title": "Tech News Daily",
                 "description": "Daily technology news podcast",
+                "descriptionLlm": "Focus on practical applications. Use accessible language for developers.",
                 "languageCode": "en",
                 "targetDurationMinutes": 20,
                 "topicFocus": "Technology, startups, AI",
@@ -59,7 +67,14 @@ class PodcastUpdate(BaseModel):
     """Schema for updating an existing podcast (partial update)."""
 
     title: str | None = Field(None, min_length=1, max_length=200, description="Podcast title")
-    description: str | None = Field(None, max_length=1000, description="Podcast description")
+    description: str | None = Field(None, max_length=500, description="Podcast description")
+    # F095: LLM Generation Instructions (private, not visible to public)
+    description_llm: str | None = Field(
+        None,
+        max_length=5000,
+        description="Private AI generation instructions (not visible to public)",
+        alias="descriptionLlm",
+    )
     language_code: str | None = Field(
         None, pattern="^[a-z]{2}$", description="ISO 639-1 language code", alias="languageCode"
     )
@@ -101,7 +116,12 @@ class PodcastUpdate(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
         json_schema_extra={
-            "example": {"title": "Updated Podcast Title", "targetDurationMinutes": 30, "isActive": True}
+            "example": {
+                "title": "Updated Podcast Title",
+                "targetDurationMinutes": 30,
+                "isActive": True,
+                "descriptionLlm": "Updated AI generation instructions",
+            }
         },
     )
 
@@ -126,6 +146,12 @@ class PodcastResponse(BaseModel):
     podcast_id: int = Field(..., description="Podcast ID", serialization_alias="podcastId")
     title: str = Field(..., description="Podcast title")
     description: str | None = Field(None, description="Podcast description")
+    # F095: LLM Generation Instructions (private, owner only)
+    description_llm: str | None = Field(
+        None,
+        description="Private AI generation instructions (owner only)",
+        serialization_alias="descriptionLlm",
+    )
     language_code: str = Field(
         ..., description="ISO 639-1 language code", serialization_alias="languageCode"
     )
@@ -200,6 +226,7 @@ class PodcastResponse(BaseModel):
                 "podcastId": 1,
                 "title": "Tech News Daily",
                 "description": "Daily technology news podcast",
+                "descriptionLlm": "Focus on practical applications. Use accessible language for developers.",
                 "languageCode": "en",
                 "targetDurationMinutes": 20,
                 "topicFocus": "Technology, startups, AI",

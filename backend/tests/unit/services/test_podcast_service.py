@@ -725,11 +725,15 @@ class TestPodcastUpdate:
         get_result = MagicMock()
         get_result.scalar_one_or_none.return_value = mock_podcast
 
-        # Second call: validate_casters (not found)
+        # Second call: check if caster_id exists in casters table for this podcast (not found)
+        check_caster_id_result = MagicMock()
+        check_caster_id_result.scalar_one_or_none.return_value = None
+
+        # Third call: validate_casters - check caster_ref_id in casters_ref (not found)
         validate_result = MagicMock()
         validate_result.scalar_one_or_none.return_value = None
 
-        mock_db_session.execute.side_effect = [get_result, validate_result]
+        mock_db_session.execute.side_effect = [get_result, check_caster_id_result, validate_result]
 
         # Act & Assert
         with pytest.raises(ValueError, match="Caster.*not found"):
