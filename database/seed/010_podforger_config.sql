@@ -15,3 +15,11 @@ INSERT INTO podforger_config ("module",config_key,config_value,value_type,descri
 	 ('research','research_enabled','true','boolean','Enable/disable topic research via web search',true,CURRENT_DATE, CURRENT_DATE),
 	 ('research','tavily_results_count','5','integer','Number of search results to fetch per topic (1-10)',true,CURRENT_DATE, CURRENT_DATE),
 	 ('research','tavily_search_depth','advanced','string','Tavily search depth: basic or advanced',true,CURRENT_DATE, CURRENT_DATE);
+
+INSERT INTO podforger_config ("module",config_key,config_value,value_type,description,is_editable,created_date,updated_date) VALUES
+	 ('tts','intro_delay','500','integer','Delay in milisecs for the intro segment',true,CURRENT_DATE, CURRENT_DATE),
+	 ('tts','news_delay','500','integer','Delay in milisecs for the news segment',true,CURRENT_DATE, CURRENT_DATE),
+	 ('tts','topics_delay','500','integer','Delay in milisecs for the topics segment',true,CURRENT_DATE, CURRENT_DATE),
+	 ('tts','outro_delay','500','integer','Delay in milisecs for the outro segment',true,CURRENT_DATE, CURRENT_DATE);
+
+     
