@@ -1,0 +1,17 @@
+
+
+delete from podforger_config where 1=1;
+INSERT INTO podforger_config (module, config_key, config_value, value_type, description, is_editable, created_date, updated_date)
+  VALUES ('global', 'rtf_schedule_value', '1.0', 'float',
+          'Pre-launch offset = target_duration * rtf_value', true, CURRENT_DATE, CURRENT_DATE);
+
+INSERT INTO podforger_config ("module",config_key,config_value,value_type,description,is_editable,created_date,updated_date) VALUES
+	 ('tts','default_provider','chatterbox','string','Default TTS provider for new podcasts. Valid values: vibevoice, chatterbox, elevenlabs, openai, azure, custom',true,CURRENT_DATE, CURRENT_DATE),
+	 ('classification','default_classification_limit','50','integer','Maximum number of articles to classify in a single batch during episode generation',true,CURRENT_DATE, CURRENT_DATE),
+	 ('classification','min_relevant_articles_for_news','3','integer','Minimum number of relevant classified articles required to include news segment in episode',true,CURRENT_DATE, CURRENT_DATE),
+	 ('classification','classification_timeout_seconds','120','integer','Maximum time allowed for classification batch to complete before timing out',true,CURRENT_DATE, CURRENT_DATE),
+	 ('classification','auto_classify_before_generation','true','boolean','Whether to automatically classify unclassified articles before episode generation',true,CURRENT_DATE, CURRENT_DATE),
+	 ('classification','max_article_age_days','7','integer','Maximum age in days for articles to be considered for classification',true,CURRENT_DATE, CURRENT_DATE),
+	 ('research','research_enabled','true','boolean','Enable/disable topic research via web search',true,CURRENT_DATE, CURRENT_DATE),
+	 ('research','tavily_results_count','5','integer','Number of search results to fetch per topic (1-10)',true,CURRENT_DATE, CURRENT_DATE),
+	 ('research','tavily_search_depth','advanced','string','Tavily search depth: basic or advanced',true,CURRENT_DATE, CURRENT_DATE);

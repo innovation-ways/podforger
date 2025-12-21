@@ -23,6 +23,7 @@ from sqlalchemy.orm import selectinload
 
 from app.models.associations import UserPodcast
 from app.models.caster import Caster
+from app.models.caster_ref import CasterRef
 from app.models.episode import Episode
 from app.models.podcast import Podcast
 
@@ -110,13 +111,7 @@ class PodcastService:
                 f"Duration must be between {self.MIN_DURATION} and " f"{self.MAX_DURATION} minutes"
             )
 
-        # Validate caster IDs exist
-        if eligible_host_casters:
-            await self._validate_casters(eligible_host_casters, "host")
-        if eligible_guest_casters:
-            await self._validate_casters(eligible_guest_casters, "guest")
-
-        # Create podcast
+        # Create podcast first (we need the podcast_id to create casters)
         podcast = Podcast(
             user_id=user_id,  # Keep for backward compatibility
             title=title,
@@ -124,13 +119,40 @@ class PodcastService:
             language_code=language_code,
             target_duration_minutes=target_duration_minutes,
             topic_focus=topic_focus,
-            eligible_host_casters=eligible_host_casters or [],
-            eligible_guest_casters=eligible_guest_casters or [],
+            eligible_host_casters=[],  # Will be populated after processing refs
+            eligible_guest_casters=[],  # Will be populated after processing refs
             is_active=True,
         )
 
         self.session.add(podcast)
         await self.session.flush()  # Get podcast_id
+
+        # Process caster references: convert caster_ref_ids to caster_ids
+        # The input contains caster_ref_ids from the casters_ref table.
+        # We create corresponding entries in the casters table for this podcast.
+        if eligible_host_casters:
+            host_caster_ids = await self._process_caster_refs(
+                eligible_host_casters, podcast.podcast_id, "host"
+            )
+            podcast.eligible_host_casters = host_caster_ids
+            logger.info(
+                "host_casters_created",
+                podcast_id=podcast.podcast_id,
+                caster_ref_ids=eligible_host_casters,
+                caster_ids=host_caster_ids
+            )
+
+        if eligible_guest_casters:
+            guest_caster_ids = await self._process_caster_refs(
+                eligible_guest_casters, podcast.podcast_id, "guest"
+            )
+            podcast.eligible_guest_casters = guest_caster_ids
+            logger.info(
+                "guest_casters_created",
+                podcast_id=podcast.podcast_id,
+                caster_ref_ids=eligible_guest_casters,
+                caster_ids=guest_caster_ids
+            )
 
         # Create ownership entry in UserPodcast
         user_podcast = UserPodcast(user_id=user_id, podcast_id=podcast.podcast_id, role="owner")
@@ -150,26 +172,142 @@ class PodcastService:
 
         return podcast
 
-    async def _validate_casters(self, caster_ids: list[int], role: str) -> None:
+    async def _process_caster_refs(
+        self,
+        caster_ref_ids: list[int],
+        podcast_id: int,
+        role: str
+    ) -> list[int]:
         """
-        Validate that caster IDs exist and are active.
+        Process caster reference IDs and create/update podcast-specific casters.
+
+        Takes caster_ref_ids from the casters_ref table (global templates),
+        validates they exist, and creates corresponding entries in the casters
+        table for this specific podcast.
 
         Args:
-            caster_ids: List of caster IDs to validate
-            role: Caster role (host/guest) for logging
+            caster_ref_ids: List of caster reference IDs from casters_ref table
+            podcast_id: Podcast ID to associate casters with
+            role: Caster role (host/guest)
+
+        Returns:
+            List of caster_id values from the casters table
 
         Raises:
-            ValueError: If any caster not found or inactive
+            ValueError: If any caster reference not found or inactive
         """
-        for caster_id in caster_ids:
-            result = await self.session.execute(
-                select(Caster).where(and_(Caster.caster_id == caster_id, Caster.is_active))
-            )
-            caster = result.scalar_one_or_none()
+        if not caster_ref_ids:
+            return []
 
-            if not caster:
-                logger.warning("invalid_caster_id", caster_id=caster_id, role=role)
-                raise ValueError(f"Caster {caster_id} not found or inactive")
+        created_caster_ids = []
+
+        for caster_ref_id in caster_ref_ids:
+            # Validate the caster reference exists in casters_ref table
+            result = await self.session.execute(
+                select(CasterRef).where(
+                    and_(
+                        CasterRef.caster_ref_id == caster_ref_id,
+                        CasterRef.is_active == True
+                    )
+                )
+            )
+            caster_ref = result.scalar_one_or_none()
+
+            if not caster_ref:
+                logger.warning(
+                    "invalid_caster_ref_id",
+                    caster_ref_id=caster_ref_id,
+                    role=role,
+                    podcast_id=podcast_id
+                )
+                raise ValueError(f"Caster reference {caster_ref_id} not found or inactive")
+
+            # Check if a caster already exists for this podcast+caster_ref combination
+            existing_result = await self.session.execute(
+                select(Caster).where(
+                    and_(
+                        Caster.podcast_id == podcast_id,
+                        Caster.caster_ref_id == caster_ref_id
+                    )
+                )
+            )
+            existing_caster = existing_result.scalar_one_or_none()
+
+            if existing_caster:
+                # Update role if needed and reuse existing caster
+                if existing_caster.role != role:
+                    existing_caster.role = role
+                existing_caster.is_active = True
+                created_caster_ids.append(existing_caster.caster_id)
+                logger.debug(
+                    "reusing_existing_caster",
+                    caster_id=existing_caster.caster_id,
+                    caster_ref_id=caster_ref_id,
+                    podcast_id=podcast_id
+                )
+            else:
+                # Create a new caster from the reference template
+                new_caster = Caster(
+                    podcast_id=podcast_id,
+                    caster_ref_id=caster_ref_id,
+                    caster_name=caster_ref.caster_name,
+                    caster_bio=caster_ref.caster_bio,
+                    role=role,
+                    personality_traits=caster_ref.personality_traits,
+                    expertise_areas=caster_ref.expertise_areas,
+                    voice_provider="vibevoice",  # Default provider
+                    voice_filename=caster_ref.voice_filename,
+                    language_code=caster_ref.language_code,
+                    is_active=True,
+                )
+                self.session.add(new_caster)
+                await self.session.flush()  # Get the caster_id
+                created_caster_ids.append(new_caster.caster_id)
+                logger.info(
+                    "caster_created_from_ref",
+                    caster_id=new_caster.caster_id,
+                    caster_ref_id=caster_ref_id,
+                    podcast_id=podcast_id,
+                    role=role
+                )
+
+        return created_caster_ids
+
+    async def _cleanup_old_casters(
+        self,
+        podcast_id: int,
+        new_caster_ids: list[int],
+        role: str
+    ) -> None:
+        """
+        Deactivate old casters that are no longer in the eligible list.
+
+        Args:
+            podcast_id: Podcast ID
+            new_caster_ids: List of caster IDs to keep
+            role: Role to filter (host/guest)
+        """
+        # Find casters for this podcast with the specified role that are not in the new list
+        result = await self.session.execute(
+            select(Caster).where(
+                and_(
+                    Caster.podcast_id == podcast_id,
+                    Caster.role == role,
+                    Caster.is_active == True,
+                    ~Caster.caster_id.in_(new_caster_ids) if new_caster_ids else True
+                )
+            )
+        )
+        old_casters = result.scalars().all()
+
+        for caster in old_casters:
+            caster.is_active = False
+            logger.info(
+                "caster_deactivated",
+                caster_id=caster.caster_id,
+                podcast_id=podcast_id,
+                role=role
+            )
 
     async def get_podcast(self, podcast_id: int) -> Podcast | None:
         """
@@ -432,13 +570,39 @@ class PodcastService:
         if topic_focus is not None:
             podcast.topic_focus = topic_focus
 
+        # Process caster references: convert caster_ref_ids to caster_ids
+        # The input eligible_host_casters/eligible_guest_casters contain caster_ref_ids
+        # from the casters_ref table. We need to create corresponding entries in the
+        # casters table and store those caster_ids.
         if eligible_host_casters is not None:
-            await self._validate_casters(eligible_host_casters, "host")
-            podcast.eligible_host_casters = eligible_host_casters
+            # Process caster refs and get actual caster IDs
+            host_caster_ids = await self._process_caster_refs(
+                eligible_host_casters, podcast_id, "host"
+            )
+            # Clean up old host casters that are no longer in the list
+            await self._cleanup_old_casters(podcast_id, host_caster_ids, "host")
+            podcast.eligible_host_casters = host_caster_ids
+            logger.info(
+                "host_casters_updated",
+                podcast_id=podcast_id,
+                caster_ref_ids=eligible_host_casters,
+                caster_ids=host_caster_ids
+            )
 
         if eligible_guest_casters is not None:
-            await self._validate_casters(eligible_guest_casters, "guest")
-            podcast.eligible_guest_casters = eligible_guest_casters
+            # Process caster refs and get actual caster IDs
+            guest_caster_ids = await self._process_caster_refs(
+                eligible_guest_casters, podcast_id, "guest"
+            )
+            # Clean up old guest casters that are no longer in the list
+            await self._cleanup_old_casters(podcast_id, guest_caster_ids, "guest")
+            podcast.eligible_guest_casters = guest_caster_ids
+            logger.info(
+                "guest_casters_updated",
+                podcast_id=podcast_id,
+                caster_ref_ids=eligible_guest_casters,
+                caster_ids=guest_caster_ids
+            )
 
         # F058: Validate publication schedule based on frequency
         if episode_frequency is not None:

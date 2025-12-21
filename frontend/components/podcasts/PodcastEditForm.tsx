@@ -14,6 +14,7 @@ import { useState, useEffect, useRef, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -24,8 +25,11 @@ import { Badge } from '@/components/ui/badge';
 import { ScheduleSelector } from './ScheduleSelector';
 import { ContentAreaChipSelector } from './ContentAreaChipSelector';
 import { CoverImageUpload } from './CoverImageUpload';
+import { CasterSelectorDialog } from './CasterSelectorDialog';
+import { CasterDisplayCard } from './CasterDisplayCard';
 import { useContentAreas } from '@/lib/hooks/useContentAreas';
-import { useCasters } from '@/lib/hooks/useCasters';
+import { castersApi } from '@/lib/api/wizard-api';
+import type { CasterReference } from '@/lib/types/wizard';
 import {
   Save,
   X,
@@ -44,9 +48,9 @@ import {
   Mic,
   Check,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import type { Podcast, SegmentMixConfiguration } from '@/lib/types/wizard';
 import { getDefaultSegmentMix } from '@/lib/types/wizard';
-import type { CasterResponse } from '@/lib/types/caster';
 import { cn } from '@/lib/utils';
 
 // Segment config schema
@@ -151,8 +155,17 @@ export function PodcastEditForm({
   isDeleting = false,
 }: PodcastEditFormProps) {
   const { data: contentAreas, isLoading: isLoadingAreas } = useContentAreas();
-  const { data: castersData, isLoading: isLoadingCasters } = useCasters({ isActive: true });
+
+  // Fetch caster references using the correct API endpoint
+  const { data: castersData, isLoading: isLoadingCasters } = useQuery({
+    queryKey: ['caster-references'],
+    queryFn: () => castersApi.listReferences(),
+    staleTime: 5 * 60 * 1000, // 5 minutes
+  });
+
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'success' | 'error'>('idle');
+  const [hostDialogOpen, setHostDialogOpen] = useState(false);
+  const [guestDialogOpen, setGuestDialogOpen] = useState(false);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
   // Build the cover image URL using the Next.js proxy route for authentication
@@ -234,13 +247,23 @@ export function PodcastEditForm({
   const watchedDuration = watch('target_duration_minutes') || 30;
   const watchedSegmentMix = watch('segment_mix') || getInitialSegmentMix();
 
-  // Get casters list
-  const casters: CasterResponse[] = castersData?.items || [];
+  // Get casters list from references API
+  const casterReferences: CasterReference[] = castersData?.casters || [];
 
-  // Filter casters for selection (exclude current host from guest selection)
+  // Find the currently selected host caster reference
+  const selectedHostCaster = useMemo(() => {
+    return casterReferences.find(c => c.casterRefId === watchedHostCasterId) || null;
+  }, [casterReferences, watchedHostCasterId]);
+
+  // Find the currently selected guest caster references
+  const selectedGuestCasters = useMemo(() => {
+    return casterReferences.filter(c => watchedGuestCasterIds.includes(c.casterRefId));
+  }, [casterReferences, watchedGuestCasterIds]);
+
+  // Filter casters for guest selection (exclude current host from guest selection)
   const availableGuestCasters = useMemo(() => {
-    return casters.filter((c: CasterResponse) => c.casterId !== watchedHostCasterId);
-  }, [casters, watchedHostCasterId]);
+    return casterReferences.filter(c => c.casterRefId !== watchedHostCasterId);
+  }, [casterReferences, watchedHostCasterId]);
 
   // Calculate total content duration from segments
   const totalContentDuration = useMemo(() => {
@@ -260,6 +283,18 @@ export function PodcastEditForm({
   const updateSegment = (segmentKey: 'introSegment' | 'newsSegment' | 'outroSegment', updates: { enabled?: boolean; targetDuration?: number }) => {
     const currentMix = watchedSegmentMix || getInitialSegmentMix();
     const currentSegment = currentMix.segments[segmentKey] || { enabled: false, targetDuration: 2 };
+
+    // Validation: Either News Updates OR Main Topics must be enabled
+    if (segmentKey === 'newsSegment' && updates.enabled === false) {
+      const topicsEnabled = currentMix.segments.topicSegments?.[0]?.enabled ?? false;
+      if (!topicsEnabled) {
+        toast.error('At least one content segment required', {
+          description: 'Either "News Updates" or "Main Topics" must be enabled.',
+        });
+        return;
+      }
+    }
+
     setValue('segment_mix', {
       ...currentMix,
       segments: {
@@ -273,6 +308,18 @@ export function PodcastEditForm({
   const updateTopicSegment = (updates: { enabled?: boolean; targetDuration?: number }) => {
     const currentMix = watchedSegmentMix || getInitialSegmentMix();
     const currentTopic = currentMix.segments.topicSegments?.[0] || { enabled: true, targetDuration: 15 };
+
+    // Validation: Either News Updates OR Main Topics must be enabled
+    if (updates.enabled === false) {
+      const newsEnabled = currentMix.segments.newsSegment?.enabled ?? false;
+      if (!newsEnabled) {
+        toast.error('At least one content segment required', {
+          description: 'Either "News Updates" or "Main Topics" must be enabled.',
+        });
+        return;
+      }
+    }
+
     setValue('segment_mix', {
       ...currentMix,
       segments: {
@@ -289,6 +336,13 @@ export function PodcastEditForm({
       return () => clearTimeout(timer);
     }
   }, [saveStatus]);
+
+  // Sync target_duration_minutes with calculated totalContentDuration
+  useEffect(() => {
+    if (totalContentDuration > 0 && totalContentDuration !== watch('target_duration_minutes')) {
+      setValue('target_duration_minutes', totalContentDuration, { shouldDirty: true });
+    }
+  }, [totalContentDuration, setValue, watch]);
 
   const handleFormSubmit = async (data: PodcastEditFormData) => {
     console.log('[PodcastEditForm] handleFormSubmit called with data:', JSON.stringify(data, null, 2));
@@ -527,147 +581,129 @@ export function PodcastEditForm({
               description="Select the voices for your podcast"
               delay={450}
             >
-              {isLoadingCasters ? (
-                <div className="flex items-center justify-center py-8">
-                  <div className="flex items-center gap-3 text-muted-foreground">
-                    <div className="w-5 h-5 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
-                    <span className="text-sm">Loading casters...</span>
+              <div className="space-y-6">
+                {/* Host Selection */}
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <Mic className="w-4 h-4 text-primary" />
+                    <Label className="text-sm font-medium">Host Caster</Label>
                   </div>
+                  <CasterDisplayCard
+                    mode="host"
+                    caster={selectedHostCaster}
+                    onEdit={() => setHostDialogOpen(true)}
+                    isLoading={isLoadingCasters}
+                  />
                 </div>
-              ) : (
-                <div className="space-y-6">
-                  {/* Host Selection */}
-                  <div className="space-y-3">
-                    <div className="flex items-center gap-2">
-                      <Mic className="w-4 h-4 text-primary" />
-                      <Label className="text-sm font-medium">Host Caster</Label>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2 max-h-[200px] overflow-y-auto p-1">
-                      {casters.map((caster: CasterResponse) => {
-                        const isSelected = watchedHostCasterId === caster.casterId;
-                        return (
-                          <button
-                            key={caster.casterId}
-                            type="button"
-                            onClick={() => {
-                              setValue('host_caster_id', caster.casterId, { shouldDirty: true });
-                              // Remove from guests if selected as host
-                              if (watchedGuestCasterIds.includes(caster.casterId)) {
-                                setValue('guest_caster_ids', watchedGuestCasterIds.filter(id => id !== caster.casterId), { shouldDirty: true });
-                              }
-                            }}
-                            className={cn(
-                              "flex items-center gap-2 p-2.5 rounded-lg border transition-all text-left",
-                              isSelected
-                                ? "border-primary bg-primary/10 text-primary"
-                                : "border-border/50 hover:border-primary/30 hover:bg-secondary/50"
-                            )}
-                          >
-                            <div className={cn(
-                              "w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold flex-shrink-0",
-                              isSelected ? "bg-primary text-primary-foreground" : "bg-secondary text-foreground"
-                            )}>
-                              {caster.casterName?.charAt(0) || 'C'}
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <p className="text-sm font-medium truncate">{caster.casterName}</p>
-                              <p className="text-xs text-muted-foreground truncate">{caster.languageCode?.toUpperCase()}</p>
-                            </div>
-                            {isSelected && <Check className="w-4 h-4 text-primary flex-shrink-0" />}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
 
-                  {/* Guest Selection */}
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <Users className="w-4 h-4 text-muted-foreground" />
-                        <Label className="text-sm font-medium">Guest Casters</Label>
-                      </div>
-                      <Badge variant="secondary" className="text-xs">
-                        {watchedGuestCasterIds.length}/10 selected
-                      </Badge>
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      Select up to 10 guests who may appear in your episodes
-                    </p>
-                    <div className="grid grid-cols-2 gap-2 max-h-[200px] overflow-y-auto p-1">
-                      {availableGuestCasters.map((caster: CasterResponse) => {
-                        const isSelected = watchedGuestCasterIds.includes(caster.casterId);
-                        const isDisabled = !isSelected && watchedGuestCasterIds.length >= 10;
-                        return (
-                          <button
-                            key={caster.casterId}
-                            type="button"
-                            disabled={isDisabled}
-                            onClick={() => {
-                              if (isSelected) {
-                                setValue('guest_caster_ids', watchedGuestCasterIds.filter(id => id !== caster.casterId), { shouldDirty: true });
-                              } else if (watchedGuestCasterIds.length < 10) {
-                                setValue('guest_caster_ids', [...watchedGuestCasterIds, caster.casterId], { shouldDirty: true });
-                              }
-                            }}
-                            className={cn(
-                              "flex items-center gap-2 p-2.5 rounded-lg border transition-all text-left",
-                              isSelected
-                                ? "border-primary bg-primary/10 text-primary"
-                                : "border-border/50 hover:border-primary/30 hover:bg-secondary/50",
-                              isDisabled && "opacity-50 cursor-not-allowed"
-                            )}
-                          >
-                            <div className={cn(
-                              "w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold flex-shrink-0",
-                              isSelected ? "bg-primary text-primary-foreground" : "bg-secondary text-foreground"
-                            )}>
-                              {caster.casterName?.charAt(0) || 'C'}
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <p className="text-sm font-medium truncate">{caster.casterName}</p>
-                              <p className="text-xs text-muted-foreground truncate">{caster.languageCode?.toUpperCase()}</p>
-                            </div>
-                            {isSelected && <Check className="w-4 h-4 text-primary flex-shrink-0" />}
-                          </button>
-                        );
-                      })}
-                    </div>
+                {/* Guest Selection */}
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <Users className="w-4 h-4 text-muted-foreground" />
+                    <Label className="text-sm font-medium">Guest Casters</Label>
                   </div>
+                  <CasterDisplayCard
+                    mode="guest"
+                    casters={selectedGuestCasters}
+                    onEdit={() => setGuestDialogOpen(true)}
+                    onRemove={(casterId) => {
+                      setValue(
+                        'guest_caster_ids',
+                        watchedGuestCasterIds.filter(id => id !== casterId),
+                        { shouldDirty: true }
+                      );
+                    }}
+                    maxGuests={10}
+                    isLoading={isLoadingCasters}
+                  />
                 </div>
-              )}
+              </div>
+
+              {/* Host Caster Selection Dialog */}
+              <CasterSelectorDialog
+                open={hostDialogOpen}
+                onOpenChange={setHostDialogOpen}
+                mode="host"
+                selectedId={watchedHostCasterId}
+                onSelect={(casterId: number) => {
+                  setValue('host_caster_id', casterId, { shouldDirty: true });
+                  // Remove from guests if selected as host
+                  if (watchedGuestCasterIds.includes(casterId)) {
+                    setValue(
+                      'guest_caster_ids',
+                      watchedGuestCasterIds.filter(id => id !== casterId),
+                      { shouldDirty: true }
+                    );
+                  }
+                }}
+              />
+
+              {/* Guest Casters Selection Dialog */}
+              <CasterSelectorDialog
+                open={guestDialogOpen}
+                onOpenChange={setGuestDialogOpen}
+                mode="guest"
+                selectedIds={watchedGuestCasterIds}
+                excludeIds={watchedHostCasterId ? [watchedHostCasterId] : []}
+                maxSelections={10}
+                onSelect={(casterId: number) => {
+                  // For guest mode, toggle the selection
+                  if (watchedGuestCasterIds.includes(casterId)) {
+                    setValue(
+                      'guest_caster_ids',
+                      watchedGuestCasterIds.filter(id => id !== casterId),
+                      { shouldDirty: true }
+                    );
+                  } else {
+                    setValue(
+                      'guest_caster_ids',
+                      [...watchedGuestCasterIds, casterId],
+                      { shouldDirty: true }
+                    );
+                  }
+                }}
+                onToggle={(casterId: number) => {
+                  // Toggle guest selection
+                  if (watchedGuestCasterIds.includes(casterId)) {
+                    setValue(
+                      'guest_caster_ids',
+                      watchedGuestCasterIds.filter(id => id !== casterId),
+                      { shouldDirty: true }
+                    );
+                  } else {
+                    setValue(
+                      'guest_caster_ids',
+                      [...watchedGuestCasterIds, casterId],
+                      { shouldDirty: true }
+                    );
+                  }
+                }}
+              />
             </SectionCard>
 
             {/* Target Duration Section */}
             <SectionCard
               icon={Clock}
               title="Target Duration"
-              description="Set the target length for your episodes"
+              description="Calculated from your episode segments"
               delay={500}
             >
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <Label className="text-sm font-medium">Episode Duration</Label>
-                  <Badge variant="outline" className="text-lg px-4 py-1 font-semibold">
-                    {watchedDuration} min
+                  <Label className="text-sm font-medium">Total Episode Duration</Label>
+                  <Badge variant="outline" className="text-lg px-4 py-1 font-semibold bg-primary/10 border-primary/30">
+                    {totalContentDuration} min
                   </Badge>
                 </div>
-                <Slider
-                  value={[watchedDuration]}
-                  onValueChange={(values) => setValue('target_duration_minutes', values[0], { shouldDirty: true })}
-                  min={10}
-                  max={60}
-                  step={5}
-                  className="w-full"
-                />
-                <div className="flex items-center justify-between text-xs text-muted-foreground">
-                  <span>10 min</span>
-                  <span className="flex items-center gap-1">
-                    <Clock className="w-3 h-3" />
-                    Content: {totalContentDuration} min • Overhead: ~{watchedDuration - totalContentDuration} min
-                  </span>
-                  <span>60 min</span>
+                <div className="w-full h-2 rounded-full bg-primary/20 overflow-hidden">
+                  <div
+                    className="h-full bg-primary rounded-full transition-all duration-300"
+                    style={{ width: `${Math.min((totalContentDuration / 60) * 100, 100)}%` }}
+                  />
                 </div>
+                <p className="text-xs text-muted-foreground text-center">
+                  Adjust segment durations below to change the total episode length
+                </p>
               </div>
             </SectionCard>
 
@@ -746,7 +782,7 @@ export function PodcastEditForm({
                       onCheckedChange={(enabled) => updateTopicSegment({ enabled })}
                     />
                     <Label htmlFor="topic-segment" className="text-sm font-medium cursor-pointer">
-                      Main Topics <span className="text-destructive">*</span>
+                      Main Topics
                     </Label>
                   </div>
                   {watchedSegmentMix?.segments?.topicSegments?.[0]?.enabled && (
