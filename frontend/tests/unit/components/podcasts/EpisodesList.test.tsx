@@ -137,4 +137,26 @@ describe('EpisodesList', () => {
     const skeletons = screen.getAllByTestId ? [] : document.querySelectorAll('.animate-pulse');
     // Loading state should be shown - we can't easily test skeletons without data-testid
   });
+
+  it('should have cursor-pointer class on episode items for clickability indication', () => {
+    render(
+      <EpisodesList
+        podcastId={9}
+        episodes={mockEpisodes}
+        isLoading={false}
+      />
+    );
+
+    // Get all episode items by their test IDs
+    const episodeButtons = [
+      screen.getByTestId('episode-item-120'),
+      screen.getByTestId('episode-item-119'),
+      screen.getByTestId('episode-item-115'),
+    ];
+
+    // Each episode button should have the cursor-pointer class
+    episodeButtons.forEach((button) => {
+      expect(button).toHaveClass('cursor-pointer');
+    });
+  });
 });

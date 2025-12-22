@@ -88,7 +88,7 @@ export function EpisodesList({
               <button
                 key={episode.episodeId}
                 onClick={() => handleEpisodeClick(episode.episodeId!)}
-                className="w-full text-left p-4 rounded-xl border border-border bg-card hover:border-primary/50 hover:bg-card/80 transition-all duration-200"
+                className="w-full text-left p-4 rounded-xl border border-border bg-card hover:border-primary/50 hover:bg-card/80 transition-all duration-200 cursor-pointer"
                 data-testid={`episode-item-${episode.episodeId}`}
               >
                 <div className="flex items-start justify-between gap-3">

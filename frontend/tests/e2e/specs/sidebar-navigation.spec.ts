@@ -89,4 +89,20 @@ test.describe('Dashboard Navigation', () => {
     const src = await logoImage.getAttribute('src');
     expect(src).toContain('default_podcast_logo');
   });
+
+  test('should not display standalone "CREATE" label in sidebar', async ({ page }) => {
+    // The sidebar should not have a standalone "CREATE" text label
+    const sidebar = page.getByTestId('sidebar');
+    await expect(sidebar).toBeVisible();
+
+    // Check for any standalone "Create" text (case-insensitive)
+    // This regex matches "Create" or "CREATE" as standalone text, not part of "Create Podcast"
+    const standaloneCreateText = sidebar.getByText(/^Create$/i);
+
+    // The standalone "CREATE" text should not exist
+    await expect(standaloneCreateText).toHaveCount(0);
+
+    // But "Create Podcast" link should still exist
+    await expect(page.getByRole('link', { name: /Create Podcast/i })).toBeVisible();
+  });
 });

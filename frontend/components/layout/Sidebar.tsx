@@ -213,11 +213,6 @@ export function Sidebar({ className }: SidebarProps) {
 
         {/* Secondary Nav Section */}
         <div className="px-3 mb-4">
-          {!collapsed && (
-            <span className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider px-3 mb-2 block">
-              Create
-            </span>
-          )}
           <ul className="space-y-1">
             {SECONDARY_NAV_ITEMS.map((item) => (
               <NavItem

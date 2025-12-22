@@ -173,7 +173,7 @@ export function PodcastListSidebar({
           return (
             <Link
               key={podcast.podcastId}
-              href={`/dashboard/podcasts/${podcast.podcastId}`}
+              href={`/dashboard/podcasts/${podcast.podcastId}?filter=${filter}`}
               className={cn(
                 'flex gap-3 p-3 rounded-lg transition-all duration-300',
                 isSelected

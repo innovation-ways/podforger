@@ -158,4 +158,42 @@ test.describe('Podcast Episodes Display', () => {
       }
     }
   });
+
+  test('should have cursor pointer on episode items to indicate clickability', async ({ page }) => {
+    // Navigate to a podcast with completed episodes
+    await page.goto('http://localhost:3000/dashboard/podcasts/9');
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(2000);
+
+    // Wait for episodes to load
+    await page.waitForSelector('text=/Episodes \\(\\d+\\)/');
+
+    // Get all episode buttons/items
+    const episodeItems = page.locator('[data-testid^="episode-item-"]');
+    const itemCount = await episodeItems.count();
+
+    // Ensure there are episodes displayed
+    expect(itemCount).toBeGreaterThan(0);
+
+    // Check that each episode item has the cursor-pointer class
+    for (let i = 0; i < Math.min(itemCount, 5); i++) {
+      const episodeItem = episodeItems.nth(i);
+      const className = await episodeItem.getAttribute('class');
+
+      // Verify cursor-pointer class is present
+      expect(className).toContain('cursor-pointer');
+    }
+
+    // Additionally verify that hovering over an episode item shows pointer cursor
+    const firstEpisode = episodeItems.first();
+    await firstEpisode.hover();
+
+    // Check computed cursor style (this is a best-effort check)
+    const cursorStyle = await firstEpisode.evaluate((el) => {
+      return window.getComputedStyle(el).cursor;
+    });
+
+    // The cursor should be 'pointer'
+    expect(cursorStyle).toBe('pointer');
+  });
 });

@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { SubscribeButton } from '@/components/library/SubscribeButton';
+import { ExpandableDescription } from '@/components/library/ExpandableDescription';
 import { usePublicPodcast, usePublicPodcastEpisodes } from '@/lib/hooks/usePublicPodcasts';
 import {
   ArrowLeft,
@@ -157,9 +158,12 @@ export default function PublicPodcastDetailPage() {
               </h1>
 
               {podcast.description && (
-                <p className="text-muted-foreground mb-6 line-clamp-3 max-w-2xl">
-                  {podcast.description}
-                </p>
+                <div className="mb-6 max-w-2xl">
+                  <ExpandableDescription
+                    text={podcast.description}
+                    dialogTitle={podcast.title}
+                  />
+                </div>
               )}
 
               {/* Stats */}

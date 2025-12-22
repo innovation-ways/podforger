@@ -242,6 +242,20 @@ describe('Sidebar', () => {
       expect(screen.getByRole('link', { name: /Library/i })).toBeInTheDocument();
     });
 
+    it('should not render the "CREATE" section label', () => {
+      render(<Sidebar />);
+
+      // Verify that the standalone "Create" text doesn't appear
+      // (Only "Create Podcast" link should be present)
+      const createElements = screen.queryAllByText(/^Create$/i);
+
+      // There should be no standalone "Create" text
+      expect(createElements).toHaveLength(0);
+
+      // But "Create Podcast" link should still exist
+      expect(screen.getByRole('link', { name: /Create Podcast/i })).toBeInTheDocument();
+    });
+
     it('should render the logout button', () => {
       render(<Sidebar />);
 

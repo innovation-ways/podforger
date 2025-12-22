@@ -14,3 +14,4 @@ export { FeedEpisodeCard } from './FeedEpisodeCard';
 export { PodcastStatsCard } from './PodcastStatsCard';
 export { UpgradeCTA } from './UpgradeCTA';
 export { BrowsePodcastCard } from './BrowsePodcastCard';
+export { ExpandableDescription } from './ExpandableDescription';

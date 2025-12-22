@@ -382,4 +382,124 @@ describe('PodcastListSidebar', () => {
       expect(sidebar).toHaveClass('overflow-y-auto'); // Scrollable
     });
   });
+
+  describe('🔴 RED: Filter Preservation in Navigation', () => {
+    test('should preserve "all" filter in podcast links', async () => {
+      // Arrange
+      const { usePodcasts } = await import('@/lib/hooks/usePodcasts');
+      (usePodcasts as any).mockReturnValue({
+        data: mockPodcasts,
+        isLoading: false,
+        error: null,
+      });
+
+      // Act
+      render(
+        <PodcastListSidebar filter="all" onFilterChange={vi.fn()} selectedPodcastId={null} />,
+        { wrapper: createWrapper() }
+      );
+
+      // Assert
+      await waitFor(() => {
+        const links = screen.getAllByRole('link');
+        // Each podcast link should include ?filter=all
+        links.forEach((link) => {
+          expect(link).toHaveAttribute('href', expect.stringContaining('?filter=all'));
+        });
+      });
+    });
+
+    test('should preserve "active" filter in podcast links', async () => {
+      // Arrange
+      const { usePodcasts } = await import('@/lib/hooks/usePodcasts');
+      (usePodcasts as any).mockReturnValue({
+        data: mockPodcasts.filter((p) => p.is_active),
+        isLoading: false,
+        error: null,
+      });
+
+      // Act
+      render(
+        <PodcastListSidebar filter="active" onFilterChange={vi.fn()} selectedPodcastId={null} />,
+        { wrapper: createWrapper() }
+      );
+
+      // Assert
+      await waitFor(() => {
+        const links = screen.getAllByRole('link');
+        // Each podcast link should include ?filter=active
+        links.forEach((link) => {
+          expect(link).toHaveAttribute('href', expect.stringContaining('?filter=active'));
+        });
+      });
+    });
+
+    test('should preserve "archived" filter in podcast links', async () => {
+      // Arrange
+      const { usePodcasts } = await import('@/lib/hooks/usePodcasts');
+      (usePodcasts as any).mockReturnValue({
+        data: mockPodcasts.filter((p) => !p.is_active),
+        isLoading: false,
+        error: null,
+      });
+
+      // Act
+      render(
+        <PodcastListSidebar filter="archived" onFilterChange={vi.fn()} selectedPodcastId={null} />,
+        { wrapper: createWrapper() }
+      );
+
+      // Assert
+      await waitFor(() => {
+        const links = screen.getAllByRole('link');
+        // Each podcast link should include ?filter=archived
+        links.forEach((link) => {
+          expect(link).toHaveAttribute('href', expect.stringContaining('?filter=archived'));
+        });
+      });
+    });
+
+    test('should maintain correct filter when user changes filters', async () => {
+      // Arrange
+      const { usePodcasts } = await import('@/lib/hooks/usePodcasts');
+      (usePodcasts as any).mockReturnValue({
+        data: mockPodcasts,
+        isLoading: false,
+        error: null,
+      });
+
+      // Act - Initial render with "all" filter
+      const { rerender } = render(
+        <PodcastListSidebar filter="all" onFilterChange={vi.fn()} selectedPodcastId={null} />,
+        { wrapper: createWrapper() }
+      );
+
+      // Verify initial state
+      await waitFor(() => {
+        const links = screen.getAllByRole('link');
+        links.forEach((link) => {
+          expect(link).toHaveAttribute('href', expect.stringContaining('?filter=all'));
+        });
+      });
+
+      // Act - Rerender with "active" filter (simulating filter change)
+      (usePodcasts as any).mockReturnValue({
+        data: mockPodcasts.filter((p) => p.is_active),
+        isLoading: false,
+        error: null,
+      });
+
+      rerender(
+        <PodcastListSidebar filter="active" onFilterChange={vi.fn()} selectedPodcastId={null} />
+      );
+
+      // Assert - Links should now have "active" filter
+      await waitFor(() => {
+        const links = screen.getAllByRole('link');
+        links.forEach((link) => {
+          expect(link).toHaveAttribute('href', expect.stringContaining('?filter=active'));
+        });
+      });
+    });
+  });
 });

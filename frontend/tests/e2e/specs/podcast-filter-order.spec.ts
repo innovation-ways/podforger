@@ -128,4 +128,102 @@ test.describe("Podcast Filter Order and Default Selection", () => {
       await expect(archivedTab).toHaveAttribute('aria-selected', 'true');
     }
   });
+
+  test("should preserve filter in URL when navigating to podcast detail", async ({ page }) => {
+    // Wait for the page to load
+    await page.waitForSelector('[role="tablist"]');
+
+    // Click on All tab
+    const allTab = page.locator('[role="tab"]', { hasText: 'All' });
+    await allTab.click();
+    await page.waitForURL(/filter=all/);
+
+    // Verify All tab is selected
+    await expect(allTab).toHaveAttribute('aria-selected', 'true');
+
+    // Find a podcast link and verify it contains the filter parameter
+    const podcastLink = page.locator('a[href*="/dashboard/podcasts/"]').first();
+    const hasPodcasts = await podcastLink.count() > 0;
+
+    if (hasPodcasts) {
+      // Get the href attribute to verify it contains the filter
+      const href = await podcastLink.getAttribute('href');
+      expect(href).toContain('?filter=all');
+
+      // Click on the podcast
+      await podcastLink.click();
+      await page.waitForLoadState('networkidle');
+
+      // Verify the URL still contains filter=all
+      await expect(page).toHaveURL(/filter=all/);
+
+      // Verify the All tab is still selected on the detail page
+      await expect(allTab).toHaveAttribute('aria-selected', 'true');
+
+      // Verify the Active tab is NOT selected
+      const activeTab = page.locator('[role="tab"]', { hasText: 'Active' });
+      await expect(activeTab).toHaveAttribute('aria-selected', 'false');
+    }
+  });
+
+  test("should preserve 'archived' filter when navigating to podcast detail", async ({ page }) => {
+    // Wait for the page to load
+    await page.waitForSelector('[role="tablist"]');
+
+    // Click on Archived tab
+    const archivedTab = page.locator('[role="tab"]', { hasText: 'Archived' });
+    await archivedTab.click();
+    await page.waitForURL(/filter=archived/);
+
+    // Find a podcast link and verify it contains the filter parameter
+    const podcastLink = page.locator('a[href*="/dashboard/podcasts/"]').first();
+    const hasPodcasts = await podcastLink.count() > 0;
+
+    if (hasPodcasts) {
+      // Get the href attribute to verify it contains the filter
+      const href = await podcastLink.getAttribute('href');
+      expect(href).toContain('?filter=archived');
+
+      // Click on the podcast
+      await podcastLink.click();
+      await page.waitForLoadState('networkidle');
+
+      // Verify the URL still contains filter=archived
+      await expect(page).toHaveURL(/filter=archived/);
+
+      // Verify the Archived tab is still selected on the detail page
+      await expect(archivedTab).toHaveAttribute('aria-selected', 'true');
+    }
+  });
+
+  test("should preserve 'active' filter when navigating to podcast detail", async ({ page }) => {
+    // Wait for the page to load (Active is default)
+    await page.waitForSelector('[role="tablist"]');
+
+    // Active tab should be selected by default
+    const activeTab = page.locator('[role="tab"]', { hasText: 'Active' });
+    await expect(activeTab).toHaveAttribute('aria-selected', 'true');
+
+    // Find a podcast link
+    const podcastLink = page.locator('a[href*="/dashboard/podcasts/"]').first();
+    const hasPodcasts = await podcastLink.count() > 0;
+
+    if (hasPodcasts) {
+      // Get the href attribute to verify it contains the filter
+      const href = await podcastLink.getAttribute('href');
+      // It should contain either ?filter=active or just the podcast ID (active is default)
+      expect(href).toMatch(/\?filter=active|\/dashboard\/podcasts\/\d+\?filter=/);
+
+      // Click on the podcast
+      await podcastLink.click();
+      await page.waitForLoadState('networkidle');
+
+      // Verify the Active tab is still selected on the detail page
+      await expect(activeTab).toHaveAttribute('aria-selected', 'true');
+
+      // Verify the All tab is NOT selected
+      const allTab = page.locator('[role="tab"]', { hasText: 'All' });
+      await expect(allTab).toHaveAttribute('aria-selected', 'false');
+    }
+  });
 });
