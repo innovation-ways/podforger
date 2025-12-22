@@ -8,12 +8,19 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { Calendar, Clock, Plus } from 'lucide-react';
+import { Calendar, Clock, Plus, Globe, Lock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { EpisodeListItem } from '@/lib/types/episode';
 import { formatDuration } from '@/lib/types/episode';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
+import { cn } from '@/lib/utils';
 
 interface EpisodesListProps {
   podcastId: number;
@@ -110,6 +117,31 @@ export function EpisodesList({
                       </span>
                     </div>
                   </div>
+
+                  {/* Public/Private Icon */}
+                  <TooltipProvider delayDuration={300}>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <div className={cn(
+                          "flex items-center gap-1 px-1.5 py-0.5 rounded-full shrink-0 mt-1",
+                          episode.isPublic
+                            ? "bg-emerald-500/15 text-emerald-400"
+                            : "bg-muted/50 text-muted-foreground/70"
+                        )}>
+                          {episode.isPublic ? (
+                            <Globe className="w-3 h-3" />
+                          ) : (
+                            <Lock className="w-3 h-3" />
+                          )}
+                        </div>
+                      </TooltipTrigger>
+                      <TooltipContent side="top" className="text-xs">
+                        {episode.isPublic
+                          ? "Visible in public library"
+                          : "Only visible to you"}
+                      </TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
                 </div>
               </button>
             ))}

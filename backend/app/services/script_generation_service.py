@@ -7,8 +7,10 @@ LLM-based script generation for all episode segment types with multi-caster dial
 from typing import Any
 
 import structlog
+from langfuse import Langfuse
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.models.caster import Caster
 from app.models.classification import RSSArticleClassification
 from app.models.episode import Episode, EpisodeSegment, SegmentType
@@ -34,6 +36,20 @@ class ScriptGenerationService:
         # DD-18: Initialize PromptTemplateService for database-driven prompts
         self.prompt_service = PromptTemplateService(db_session)
 
+        # Initialize Langfuse for LLM observability
+        self.langfuse: Langfuse | None = None
+        if settings.LANGFUSE_PUBLIC_KEY and settings.LANGFUSE_SECRET_KEY:
+            try:
+                self.langfuse = Langfuse(
+                    public_key=settings.LANGFUSE_PUBLIC_KEY,
+                    secret_key=settings.LANGFUSE_SECRET_KEY,
+                    host=settings.LANGFUSE_URL,
+                )
+                logger.info("langfuse_initialized_for_script_generation")
+            except Exception as e:
+                logger.warning("langfuse_initialization_failed", error=str(e))
+                self.langfuse = None
+
     async def generate_intro_segment(
         self, episode_id: int, casters: list[Caster]
     ) -> EpisodeSegment:
@@ -56,7 +72,9 @@ class ScriptGenerationService:
         episode = await self.db.get(Episode, episode_id)
 
         prompt = await self._build_intro_prompt(episode, casters)
-        script_data = await self._call_llm_for_script(prompt, casters)
+        script_data = await self._call_llm_for_script(
+            prompt, casters, context={"segment_type": "intro", "episode_id": episode_id}
+        )
 
         casters_used = script_data.get("casters_used", len(casters))
         segment = EpisodeSegment(
@@ -114,7 +132,9 @@ class ScriptGenerationService:
             articles, casters, target_duration_minutes,
             podcast_llm_instructions=podcast_llm_instructions
         )
-        script_data = await self._call_llm_for_script(prompt, casters)
+        script_data = await self._call_llm_for_script(
+            prompt, casters, context={"segment_type": "news", "episode_id": episode_id}
+        )
 
         casters_used = script_data.get("casters_used", len(casters))
         segment = EpisodeSegment(
@@ -166,7 +186,13 @@ class ScriptGenerationService:
 
         prompt = await self._build_topic_prompt(topic, articles, casters, target_duration_minutes)
         script_data = await self._call_llm_for_script(
-            prompt, casters, context={"topic_title": topic.topic_title}
+            prompt,
+            casters,
+            context={
+                "segment_type": "topic",
+                "topic_title": topic.topic_title,
+                "episode_id": episode_id
+            }
         )
 
         casters_used = script_data.get("casters_used", len(casters))
@@ -227,7 +253,11 @@ class ScriptGenerationService:
             transition_type, from_segment_type, to_segment_type, casters,
             podcast_llm_instructions=podcast_llm_instructions
         )
-        script_data = await self._call_llm_for_script(prompt, casters[:1])  # Single caster
+        script_data = await self._call_llm_for_script(
+            prompt,
+            casters[:1],  # Single caster
+            context={"segment_type": transition_type, "episode_id": episode_id}
+        )
 
         segment_type = (
             SegmentType.MAIN_TRANSITION
@@ -271,7 +301,9 @@ class ScriptGenerationService:
 
         episode = await self.db.get(Episode, episode_id)
         prompt = await self._build_outro_prompt(episode, casters)
-        script_data = await self._call_llm_for_script(prompt, casters)
+        script_data = await self._call_llm_for_script(
+            prompt, casters, context={"segment_type": "outro", "episode_id": episode_id}
+        )
 
         casters_used = script_data.get("casters_used", len(casters))
         segment = EpisodeSegment(
@@ -484,6 +516,42 @@ class ScriptGenerationService:
                 "cost": 0.0,
             }
 
+        # Create Langfuse trace if available
+        context = context or {}
+        segment_type = context.get("segment_type", "unknown")
+        topic_title = context.get("topic_title", "")
+
+        trace = None
+        generation = None
+        if self.langfuse:
+            try:
+                trace = self.langfuse.trace(
+                    name="script_generation",
+                    metadata={
+                        "segment_type": segment_type,
+                        "topic_title": topic_title,
+                        "casters_count": len(casters),
+                        "llm_config_id": llm_config.llm_config_id,
+                        "provider": llm_config.provider_name,
+                        "model": llm_config.model_name,
+                    },
+                    tags=["script_generation", f"segment_{segment_type}"],
+                )
+
+                generation = trace.generation(
+                    name="script_llm_call",
+                    model=llm_config.model_name,
+                    input=prompt,
+                    metadata={
+                        "temperature": llm_config.temperature or 0.8,
+                        "max_tokens": llm_config.max_tokens or 2000,
+                    }
+                )
+            except Exception as e:
+                logger.warning("langfuse_trace_creation_failed", error=str(e))
+                trace = None
+                generation = None
+
         # Get LLM client
         llm_client = self._create_llm_client(llm_config)
 
@@ -522,6 +590,22 @@ class ScriptGenerationService:
                 tokens_input * (llm_config.cost_per_1k_input_tokens or 0) / 1000
                 + tokens_output * (llm_config.cost_per_1k_output_tokens or 0) / 1000
             )
+
+            # Update Langfuse generation if available
+            if generation:
+                try:
+                    generation.end(
+                        output=script,
+                        metadata={
+                            "tokens_input": tokens_input,
+                            "tokens_output": tokens_output,
+                            "cost_eur": cost,
+                            "casters_used": min(casters_used, len(casters)),
+                            "script_length": len(script),
+                        }
+                    )
+                except Exception as e:
+                    logger.warning("langfuse_generation_end_failed", error=str(e))
 
             return {
                 "script": script,

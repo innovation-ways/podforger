@@ -443,7 +443,7 @@ async def update_podcast(
     if request.targetDurationMinutes is not None:
         podcast.target_duration_minutes = request.targetDurationMinutes
     if request.segmentMix is not None:
-        podcast.segment_mix = request.segmentMix.model_dump()
+        podcast.segment_mix = request.segmentMix
     if request.episodeFrequency is not None:
         podcast.episode_frequency = request.episodeFrequency
     if request.publicationSchedule is not None:

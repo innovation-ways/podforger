@@ -30,6 +30,7 @@ const mockPodcasts = [
       last_generated_date: '2025-11-10T10:00:00Z',
     },
     is_active: true,
+    is_public: true,
   },
   {
     podcast_id: 2,
@@ -41,6 +42,7 @@ const mockPodcasts = [
       last_generated_date: '2025-11-09T09:00:00Z',
     },
     is_active: true,
+    is_public: false,
   },
   {
     podcast_id: 3,
@@ -52,6 +54,7 @@ const mockPodcasts = [
       last_generated_date: '2025-10-01T08:00:00Z',
     },
     is_active: false,
+    is_public: true,
   },
 ];
 
@@ -499,6 +502,129 @@ describe('PodcastListSidebar', () => {
         links.forEach((link) => {
           expect(link).toHaveAttribute('href', expect.stringContaining('?filter=active'));
         });
+      });
+    });
+  });
+
+  describe('🔴 RED: Public/Private Icon Display', () => {
+    test('should display Globe icon for public podcasts', async () => {
+      // Arrange
+      const { usePodcasts } = await import('@/lib/hooks/usePodcasts');
+      (usePodcasts as any).mockReturnValue({
+        data: mockPodcasts.filter((p) => p.is_public),
+        isLoading: false,
+        error: null,
+      });
+
+      // Act
+      render(
+        <PodcastListSidebar filter="all" onFilterChange={vi.fn()} selectedPodcastId={null} />,
+        { wrapper: createWrapper() }
+      );
+
+      // Assert
+      await waitFor(() => {
+        const globeIcons = screen.queryAllByTestId('globe-icon');
+        expect(globeIcons.length).toBeGreaterThan(0);
+      });
+    });
+
+    test('should display Lock icon for private podcasts', async () => {
+      // Arrange
+      const { usePodcasts } = await import('@/lib/hooks/usePodcasts');
+      (usePodcasts as any).mockReturnValue({
+        data: mockPodcasts.filter((p) => !p.is_public),
+        isLoading: false,
+        error: null,
+      });
+
+      // Act
+      render(
+        <PodcastListSidebar filter="all" onFilterChange={vi.fn()} selectedPodcastId={null} />,
+        { wrapper: createWrapper() }
+      );
+
+      // Assert
+      await waitFor(() => {
+        const lockIcons = screen.queryAllByTestId('lock-icon');
+        expect(lockIcons.length).toBeGreaterThan(0);
+      });
+    });
+
+    test('should show correct tooltip for public podcasts', async () => {
+      // Arrange
+      const { usePodcasts } = await import('@/lib/hooks/usePodcasts');
+      (usePodcasts as any).mockReturnValue({
+        data: [mockPodcasts[0]], // Tech News Daily - public
+        isLoading: false,
+        error: null,
+      });
+
+      // Act
+      const { container } = render(
+        <PodcastListSidebar filter="all" onFilterChange={vi.fn()} selectedPodcastId={null} />,
+        { wrapper: createWrapper() }
+      );
+
+      // Assert
+      await waitFor(() => {
+        expect(screen.getByText('Tech News Daily')).toBeInTheDocument();
+      });
+
+      // Verify the icon container has the correct styling for public
+      const iconContainer = container.querySelector('.bg-emerald-500\\/15');
+      expect(iconContainer).toBeInTheDocument();
+    });
+
+    test('should show correct tooltip for private podcasts', async () => {
+      // Arrange
+      const { usePodcasts } = await import('@/lib/hooks/usePodcasts');
+      (usePodcasts as any).mockReturnValue({
+        data: [mockPodcasts[1]], // Business Weekly - private
+        isLoading: false,
+        error: null,
+      });
+
+      // Act
+      const { container } = render(
+        <PodcastListSidebar filter="all" onFilterChange={vi.fn()} selectedPodcastId={null} />,
+        { wrapper: createWrapper() }
+      );
+
+      // Assert
+      await waitFor(() => {
+        expect(screen.getByText('Business Weekly')).toBeInTheDocument();
+      });
+
+      // Verify the icon container has the correct styling for private
+      const iconContainer = container.querySelector('.bg-muted\\/50');
+      expect(iconContainer).toBeInTheDocument();
+    });
+
+    test('should display both public and private icons when showing mixed podcasts', async () => {
+      // Arrange
+      const { usePodcasts } = await import('@/lib/hooks/usePodcasts');
+      (usePodcasts as any).mockReturnValue({
+        data: mockPodcasts,
+        isLoading: false,
+        error: null,
+      });
+
+      // Act
+      const { container } = render(
+        <PodcastListSidebar filter="all" onFilterChange={vi.fn()} selectedPodcastId={null} />,
+        { wrapper: createWrapper() }
+      );
+
+      // Assert
+      await waitFor(() => {
+        // Should have at least one public podcast (emerald background)
+        const publicIcons = container.querySelectorAll('.bg-emerald-500\\/15');
+        expect(publicIcons.length).toBeGreaterThan(0);
+
+        // Should have at least one private podcast (muted background)
+        const privateIcons = container.querySelectorAll('.bg-muted\\/50');
+        expect(privateIcons.length).toBeGreaterThan(0);
       });
     });
   });

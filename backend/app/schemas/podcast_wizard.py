@@ -17,13 +17,13 @@ class SegmentConfig(BaseModel):
 
     Attributes:
         included: Whether this segment is included in the episode
-        estimatedMinutes: Fixed overhead time (intro, outro, transitions)
-        targetMinutes: Target content duration (news, topics)
+        estimatedMinutes: Fixed overhead time (intro, outro, transitions) in minutes (supports 0.5 min increments)
+        targetMinutes: Target content duration (news, topics) in minutes (supports 0.5 min increments)
     """
 
     included: bool = Field(..., alias="included")
-    estimatedMinutes: int | None = Field(None, alias="estimatedMinutes", ge=0, le=10)
-    targetMinutes: int | None = Field(None, alias="targetMinutes", ge=0, le=120)
+    estimatedMinutes: float | None = Field(None, alias="estimatedMinutes", ge=0, le=10)
+    targetMinutes: float | None = Field(None, alias="targetMinutes", ge=0, le=120)
 
     model_config = {
         "populate_by_name": True,  # Accept both camelCase and snake_case
@@ -213,8 +213,8 @@ class PodcastUpdateRequest(BaseModel):
     )
     language: str | None = Field(None, alias="language", min_length=2, max_length=10)
     coverImageData: str | None = Field(None, alias="coverImageData")
-    targetDurationMinutes: int | None = Field(None, alias="targetDurationMinutes", ge=5, le=120)
-    segmentMix: SegmentMix | None = Field(None, alias="segmentMix")
+    targetDurationMinutes: int | float | None = Field(None, alias="targetDurationMinutes", ge=5, le=120)
+    segmentMix: dict | None = Field(None, alias="segmentMix", description="Segment configuration (accepts both Format A and Format B)")
     episodeFrequency: str | None = Field(None, alias="episodeFrequency")
     publicationSchedule: PublicationSchedule | None = Field(None, alias="publicationSchedule")
     hostCasterId: int | None = Field(None, alias="hostCasterId", ge=1)
@@ -278,7 +278,7 @@ class PodcastResponse(BaseModel):
     coverImageUrl: str | None = Field(None, alias="coverImageUrl")
     status: str = Field(..., alias="status")
     isPublic: bool = Field(..., alias="isPublic")
-    targetDurationMinutes: int = Field(..., alias="targetDurationMinutes")
+    targetDurationMinutes: int | float = Field(..., alias="targetDurationMinutes")
     segmentMix: dict[str, Any] | None = Field(None, alias="segmentMix")
     episodeFrequency: str = Field(..., alias="episodeFrequency")
     publicationSchedule: dict[str, Any] | None = Field(None, alias="publicationSchedule")

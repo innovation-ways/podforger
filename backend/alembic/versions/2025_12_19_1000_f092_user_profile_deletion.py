@@ -22,8 +22,14 @@ depends_on = None
 
 
 def upgrade() -> None:
-    # Create UserStatus enum type
-    op.execute("CREATE TYPE user_status AS ENUM ('active', 'deleted', 'suspended')")
+    # Create UserStatus enum type (idempotent - check if exists first)
+    op.execute("""
+        DO $$ BEGIN
+            CREATE TYPE user_status AS ENUM ('active', 'deleted', 'suspended');
+        EXCEPTION
+            WHEN duplicate_object THEN null;
+        END $$;
+    """)
 
     # Add status column with default 'active'
     op.add_column(
@@ -74,5 +80,5 @@ def downgrade() -> None:
     op.drop_column('users', 'deleted_at')
     op.drop_column('users', 'status')
 
-    # Drop enum type
-    op.execute("DROP TYPE user_status")
+    # Drop enum type (idempotent - ignore if doesn't exist)
+    op.execute("DROP TYPE IF EXISTS user_status")

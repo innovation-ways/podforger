@@ -252,6 +252,7 @@ class TestEnhancedSegmentDetailResponse:
             url="https://example.com",
             source="example.com",
             summary="summary",
+            fetched_date=now,
             relevance_score=80,
         )
         topic_info = TopicInfoResponse(

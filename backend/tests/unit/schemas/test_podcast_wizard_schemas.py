@@ -55,6 +55,27 @@ class TestSegmentConfig:
         assert "targetMinutes" in data
         assert "estimated_minutes" not in data
 
+    def test_segment_config_accepts_float_target_minutes(self):
+        """Should accept float values for targetMinutes (e.g., 0.5 for 30 seconds)"""
+        segment = SegmentConfig(included=True, targetMinutes=0.5)
+
+        assert segment.targetMinutes == 0.5
+        assert segment.included is True
+
+    def test_segment_config_accepts_float_estimated_minutes(self):
+        """Should accept float values for estimatedMinutes"""
+        segment = SegmentConfig(included=True, estimatedMinutes=0.5)
+
+        assert segment.estimatedMinutes == 0.5
+        assert segment.included is True
+
+    def test_segment_config_accepts_both_float_values(self):
+        """Should accept float values for both estimatedMinutes and targetMinutes"""
+        segment = SegmentConfig(included=True, estimatedMinutes=0.5, targetMinutes=1.5)
+
+        assert segment.estimatedMinutes == 0.5
+        assert segment.targetMinutes == 1.5
+
 
 class TestSegmentMix:
     """Test SegmentMix schema"""

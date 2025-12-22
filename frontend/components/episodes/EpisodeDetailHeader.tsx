@@ -82,28 +82,14 @@ export function EpisodeDetailHeader({ episode, podcastId, podcastTitle }: Episod
         </Link>
       )}
 
-      {/* Episode Number and Status */}
+      {/* Episode Number - Modernized Design */}
       <div className="flex items-center gap-3 mb-2 flex-wrap">
-        <span className="text-sm text-muted-foreground">
-          Episode {episode.episodeNumber}
-        </span>
         <Badge
-          data-testid="episode-status-badge"
-          className={`
-            ${statusColor === 'green' ? 'bg-primary/15 text-primary hover:bg-primary/25' : ''}
-            ${statusColor === 'blue' ? 'bg-primary/10 text-primary/80 hover:bg-primary/20' : ''}
-            ${statusColor === 'red' ? 'bg-destructive/15 text-destructive hover:bg-destructive/25' : ''}
-            ${statusColor === 'gray' ? 'bg-muted text-muted-foreground hover:bg-muted/80' : ''}
-          `}
+          variant="outline"
+          className="px-4 py-2 text-base font-semibold bg-gradient-to-r from-primary/10 to-primary/5 border-primary/20"
         >
-          {statusLabel}
+          Episode {episode.episodeNumber}
         </Badge>
-        {/* F025: Public/Private Indicator */}
-        <PublicPrivateIndicator
-          isPublic={(episode as any).isPublic || false}
-          publishedAt={(episode as any).publishedAt || null}
-          variant="compact"
-        />
       </div>
 
       {/* Episode Title */}
@@ -126,8 +112,8 @@ export function EpisodeDetailHeader({ episode, podcastId, podcastTitle }: Episod
         )}
       </div>
 
-      {/* Action Buttons */}
-      <div className="flex flex-wrap gap-3">
+      {/* Action Buttons and Status */}
+      <div className="flex flex-wrap items-center gap-3">
         {/* F025: Publish/Unpublish Button */}
         <PublishButton
           episodeId={episode.episodeId!}
@@ -153,6 +139,16 @@ export function EpisodeDetailHeader({ episode, podcastId, podcastTitle }: Episod
           title={(episode as any).title || undefined}
           url={typeof window !== 'undefined' ? window.location.href : ''}
         />
+
+        {/* F025: Public/Private Indicator - Clear visibility next to Share button */}
+        <div className="ml-auto">
+          <PublicPrivateIndicator
+            isPublic={(episode as any).isPublic || false}
+            publishedAt={(episode as any).publishedAt || null}
+            variant="compact"
+            className="text-sm font-medium"
+          />
+        </div>
 
         {/* Retry Button (for failed episodes) */}
         {episode.status === 'failed' && (

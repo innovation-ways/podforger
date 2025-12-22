@@ -18,10 +18,16 @@ import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { Skeleton } from '@/components/ui/skeleton';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, Globe, Lock } from 'lucide-react';
 import { usePodcasts } from '@/lib/hooks/usePodcasts';
 import { cn } from '@/lib/utils';
 import { getCoverImageUrlWithFallback } from '@/lib/utils/cover-image';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 
 type FilterValue = 'all' | 'active' | 'archived';
 
@@ -198,14 +204,43 @@ export function PodcastListSidebar({
                 <h3 className="font-semibold text-sm truncate text-foreground">
                   {podcast.title}
                 </h3>
-                <p className="text-xs text-muted-foreground">
-                  {podcast.episodeStats?.total || 0} episodes
-                </p>
-                {podcast.episodeStats?.lastGeneratedDate && (
-                  <p className="text-xs text-muted-foreground/70">
-                    Last: {formatLastGeneratedDate(podcast.episodeStats.lastGeneratedDate)}
-                  </p>
-                )}
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs text-muted-foreground">
+                      {podcast.episodeStats?.total || 0} episodes
+                    </p>
+                    {podcast.episodeStats?.lastGeneratedDate && (
+                      <p className="text-xs text-muted-foreground/70">
+                        Last: {formatLastGeneratedDate(podcast.episodeStats.lastGeneratedDate)}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Public/Private Icon */}
+                  <TooltipProvider delayDuration={300}>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <div className={cn(
+                          "flex items-center gap-1 px-1.5 py-0.5 rounded-full shrink-0",
+                          podcast.isPublic
+                            ? "bg-emerald-500/15 text-emerald-400"
+                            : "bg-muted/50 text-muted-foreground/70"
+                        )}>
+                          {podcast.isPublic ? (
+                            <Globe className="w-3 h-3" />
+                          ) : (
+                            <Lock className="w-3 h-3" />
+                          )}
+                        </div>
+                      </TooltipTrigger>
+                      <TooltipContent side="top" className="text-xs">
+                        {podcast.isPublic
+                          ? "Visible in public library"
+                          : "Only visible to you"}
+                      </TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
+                </div>
               </div>
             </Link>
           );

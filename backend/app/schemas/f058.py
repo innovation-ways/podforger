@@ -94,7 +94,7 @@ class PodcastUpdateRequest(BaseModel):
         max_length=5,
         description="Max 5 content areas"
     )
-    target_duration_minutes: int | None = Field(
+    target_duration_minutes: int | float | None = Field(
         None,
         alias="targetDurationMinutes",
         ge=5,

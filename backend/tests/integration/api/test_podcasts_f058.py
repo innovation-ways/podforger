@@ -1127,3 +1127,123 @@ class TestSegmentMixUpdate:
         assert podcast.segment_mix is not None
         assert podcast.segment_mix["segments"]["outro"]["included"] is True
         assert podcast.episode_frequency == "weekly"
+
+    @pytest.mark.asyncio
+    async def test_update_segment_mix_with_float_durations(
+        self,
+        client: AsyncClient,
+        session: AsyncSession,
+        regular_user,
+        user_token: str,
+    ):
+        """Test that segment_mix accepts float values for targetMinutes and estimatedMinutes (0.5 for 30 seconds)."""
+        # Create podcast
+        podcast = Podcast(
+            user_id=regular_user.user_id,
+            title="Float Duration Test Podcast",
+            description="Test for float segment durations",
+            language_code="en",
+            target_duration_minutes=15,
+            is_active=True,
+            segment_mix={
+                "totalDurationMinutes": 15,
+                "segments": {
+                    "intro": {"included": True, "targetMinutes": 2},
+                    "news": {"included": False, "targetMinutes": 0},
+                    "topics": {"included": True, "targetMinutes": 10},
+                    "outro": {"included": True, "targetMinutes": 1},
+                }
+            }
+        )
+        session.add(podcast)
+        await session.commit()
+        await session.refresh(podcast)
+
+        user_podcast = UserPodcast(
+            user_id=regular_user.user_id,
+            podcast_id=podcast.podcast_id,
+            role="owner"
+        )
+        session.add(user_podcast)
+        await session.commit()
+
+        # Update with float values (0.5 minutes = 30 seconds)
+        float_segment_mix = {
+            "totalDurationMinutes": 15,
+            "segments": {
+                "intro": {"included": True, "targetMinutes": 0.5, "estimatedMinutes": 0.5},  # 30 seconds
+                "news": {"included": False, "targetMinutes": 0, "estimatedMinutes": 0},
+                "topics": {"included": True, "targetMinutes": 12.5, "estimatedMinutes": 12.5},  # 12.5 minutes
+                "outro": {"included": True, "targetMinutes": 1, "estimatedMinutes": 1},
+            }
+        }
+
+        response = await client.put(
+            f"/api/v1/podcasts/{podcast.podcast_id}",
+            json={"segmentMix": float_segment_mix},
+            headers={"Authorization": f"Bearer {user_token}"}
+        )
+
+        # Should accept float values without validation error
+        assert response.status_code == 200
+
+        # Verify database saved float values correctly
+        await session.refresh(podcast)
+        assert podcast.segment_mix is not None
+        assert podcast.segment_mix["segments"]["intro"]["targetMinutes"] == 0.5
+        assert podcast.segment_mix["segments"]["intro"]["estimatedMinutes"] == 0.5
+        assert podcast.segment_mix["segments"]["topics"]["targetMinutes"] == 12.5
+
+        # Verify response JSON contains float values
+        data = response.json()
+        assert "segmentMix" in data
+        assert data["segmentMix"]["segments"]["intro"]["targetMinutes"] == 0.5
+        assert data["segmentMix"]["segments"]["topics"]["targetMinutes"] == 12.5
+
+    @pytest.mark.asyncio
+    async def test_update_target_duration_with_float(
+        self,
+        client: AsyncClient,
+        session: AsyncSession,
+        regular_user,
+        user_token: str,
+    ):
+        """Test that targetDurationMinutes accepts float values."""
+        # Create podcast
+        podcast = Podcast(
+            user_id=regular_user.user_id,
+            title="Float Target Duration Test",
+            description="Test for float target duration",
+            language_code="en",
+            target_duration_minutes=15,
+            is_active=True
+        )
+        session.add(podcast)
+        await session.commit()
+        await session.refresh(podcast)
+
+        user_podcast = UserPodcast(
+            user_id=regular_user.user_id,
+            podcast_id=podcast.podcast_id,
+            role="owner"
+        )
+        session.add(user_podcast)
+        await session.commit()
+
+        # Update with float target duration
+        response = await client.put(
+            f"/api/v1/podcasts/{podcast.podcast_id}",
+            json={"targetDurationMinutes": 15.5},  # 15 minutes 30 seconds
+            headers={"Authorization": f"Bearer {user_token}"}
+        )
+
+        # Should accept float value without validation error
+        assert response.status_code == 200
+
+        # Verify database saved float value correctly
+        await session.refresh(podcast)
+        assert podcast.target_duration_minutes == 15.5
+
+        # Verify response JSON contains float value
+        data = response.json()
+        assert data["targetDurationMinutes"] == 15.5

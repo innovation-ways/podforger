@@ -315,6 +315,7 @@ class TestArticleClassificationService:
                 "podcast_title": mock_podcast.title,
                 "podcast_description": mock_podcast.description,
                 "podcast_topics": mock_podcast.topic_focus,
+                "podcast_llm_instructions": mock_podcast.description_llm,
                 "article_title": mock_article.title,
                 "article_published": str(mock_article.published_date),
                 "article_content": "Sanitized content",

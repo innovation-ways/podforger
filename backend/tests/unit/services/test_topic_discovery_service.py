@@ -774,7 +774,7 @@ class TestCallLLMForTopics:
         }
 
         with patch.object(service, '_create_llm_client', return_value=mock_client):
-            result = await service._call_llm_for_topics(cluster)
+            result = await service._call_llm_for_topics(cluster, podcast_id=1)
 
         assert result["title"] == "AI Revolution"
         assert result["description"] == "The impact of AI"
@@ -796,7 +796,7 @@ class TestCallLLMForTopics:
             "topic_description": "Fallback Description"
         }
 
-        result = await service._call_llm_for_topics(cluster)
+        result = await service._call_llm_for_topics(cluster, podcast_id=1)
 
         assert result["title"] == "Fallback Title"
         assert result["description"] == "Fallback Description"
@@ -833,7 +833,7 @@ class TestCallLLMForTopics:
         }
 
         with patch.object(service, '_create_llm_client', return_value=mock_client):
-            result = await service._call_llm_for_topics(cluster)
+            result = await service._call_llm_for_topics(cluster, podcast_id=1)
 
         assert result["title"] == "Fallback Title"
         assert result["description"] == "Fallback Description"
@@ -874,7 +874,7 @@ class TestCallLLMForTopics:
         }
 
         with patch.object(service, '_create_llm_client', return_value=mock_client):
-            result = await service._call_llm_for_topics(cluster)
+            result = await service._call_llm_for_topics(cluster, podcast_id=1)
 
         assert result["title"] == "Fallback Title"
         assert result["description"] == "Fallback Description"
@@ -915,7 +915,7 @@ class TestCallLLMForTopics:
         }
 
         with patch.object(service, '_create_llm_client', return_value=mock_client):
-            await service._call_llm_for_topics(cluster)
+            await service._call_llm_for_topics(cluster, podcast_id=1)
 
         mock_prompt_service.get_prompt.assert_called_once()
         call_args = mock_prompt_service.get_prompt.call_args[1]
@@ -969,7 +969,7 @@ class TestCallLLMForTopics:
         }
 
         with patch.object(service, '_create_llm_client', return_value=mock_client):
-            await service._call_llm_for_topics(cluster)
+            await service._call_llm_for_topics(cluster, podcast_id=1)
 
         # Verify content was truncated (Title + Summary + 500 chars)
         assert len(captured_articles_text) < len(long_content)
@@ -1024,7 +1024,7 @@ class TestCallLLMForTopics:
         }
 
         with patch.object(service, '_create_llm_client', return_value=mock_client):
-            await service._call_llm_for_topics(cluster)
+            await service._call_llm_for_topics(cluster, podcast_id=1)
 
         # Should only include first 3 articles
         assert "Article 0" in captured_articles_text

@@ -6,7 +6,7 @@ Includes tests for separated queue and processing timeouts.
 """
 
 import pytest
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 
 
@@ -503,9 +503,7 @@ class TestWaitForTTSJobCompletion:
         client = VibeVoiceClient(poll_interval=0.05, queue_timeout=60, processing_timeout=0.1)
 
         # Job started 10 seconds ago (exceeds 0.1s processing timeout)
-        started_at = datetime.now(timezone.utc).replace(
-            second=datetime.now(timezone.utc).second - 10
-        )
+        started_at = datetime.now(timezone.utc) - timedelta(seconds=10)
 
         mock_result = MagicMock()
         mock_result.mappings.return_value.first.return_value = {

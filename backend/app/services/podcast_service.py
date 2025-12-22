@@ -528,7 +528,7 @@ class PodcastService:
         title: str | None = None,
         description: str | None = None,
         language_code: str | None = None,
-        target_duration_minutes: int | None = None,
+        target_duration_minutes: int | float | None = None,
         topic_focus: str | None = None,
         eligible_host_casters: list[int] | None = None,
         eligible_guest_casters: list[int] | None = None,

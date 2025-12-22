@@ -638,6 +638,9 @@ class EpisodeService:
             "created_date": episode.created_date.isoformat() if episode.created_date else None,
             "completed_date": episode.completed_date.isoformat() if episode.completed_date else None,
             "published_date": episode.published_date.isoformat() if episode.published_date else None,
+            # F025: Public/Private Episode Publishing fields
+            "is_public": episode.is_public if episode.is_public is not None else False,
+            "published_at": episode.published_at.isoformat() if episode.published_at else None,
             "segments": await self._build_enhanced_segments(segments, episode_id),
             "topics": [
                 {

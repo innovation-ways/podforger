@@ -117,7 +117,8 @@ class TestVibeVoiceProviderInitialization:
 
         assert isinstance(provider.client, VibeVoiceClient)
         assert provider.client.poll_interval == 5
-        assert provider.client.job_timeout == 300
+        # job_timeout is now mapped to processing_timeout in the refactored implementation
+        assert provider.client._processing_timeout == 300
 
 
 # ============================================================================

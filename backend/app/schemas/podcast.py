@@ -29,7 +29,7 @@ class PodcastCreate(BaseModel):
         description="ISO 639-1 language code",
         alias="languageCode",
     )
-    target_duration_minutes: int = Field(
+    target_duration_minutes: int | float = Field(
         default=15,
         ge=5,
         le=120,
@@ -78,7 +78,7 @@ class PodcastUpdate(BaseModel):
     language_code: str | None = Field(
         None, pattern="^[a-z]{2}$", description="ISO 639-1 language code", alias="languageCode"
     )
-    target_duration_minutes: int | None = Field(
+    target_duration_minutes: int | float | None = Field(
         None, ge=5, le=120, description="Target episode duration", alias="targetDurationMinutes"
     )
     topic_focus: str | None = Field(
@@ -155,7 +155,7 @@ class PodcastResponse(BaseModel):
     language_code: str = Field(
         ..., description="ISO 639-1 language code", serialization_alias="languageCode"
     )
-    target_duration_minutes: int = Field(
+    target_duration_minutes: int | float = Field(
         ...,
         description="Target episode duration in minutes",
         serialization_alias="targetDurationMinutes",

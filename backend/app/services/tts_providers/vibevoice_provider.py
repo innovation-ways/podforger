@@ -38,17 +38,28 @@ class VibeVoiceProvider(TTSProvider):
             config: Provider configuration:
                 - model_version: Model version (default: "7b")
                 - poll_interval: Job poll interval seconds (default: 5)
-                - job_timeout: Job timeout seconds (default: 900)
+                - queue_timeout: Max seconds job can wait in queue (default: None = load from config)
+                - processing_timeout: Max seconds for processing (default: None = load from config)
+                - job_timeout: DEPRECATED - use processing_timeout instead
         """
         super().__init__(config)
 
         self.model_version = config.get("model_version", "7b")
         self._max_speakers = 4
 
+        # Handle legacy job_timeout parameter for backward compatibility
+        queue_timeout = config.get("queue_timeout")
+        processing_timeout = config.get("processing_timeout")
+
+        # If job_timeout is provided but processing_timeout isn't, use job_timeout for processing
+        if "job_timeout" in config and processing_timeout is None:
+            processing_timeout = config.get("job_timeout")
+
         # Create client with config values
         self.client = VibeVoiceClient(
             poll_interval=config.get("poll_interval", 5),
-            job_timeout=config.get("job_timeout", 900),
+            queue_timeout=queue_timeout,
+            processing_timeout=processing_timeout,
         )
 
         logger.info(

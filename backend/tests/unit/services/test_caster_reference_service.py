@@ -4,7 +4,7 @@ Tests caster reference browsing operations for the podcast wizard.
 """
 
 import pytest
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 from app.services.caster_reference_service import (
     get_casters_by_content_areas,
@@ -84,10 +84,12 @@ class TestCasterReferenceHelperFunctions:
 
     def test_build_caster_response_with_media(self, mock_caster_ref):
         """Test build_caster_response builds response with media URLs."""
-        # Act
-        response = build_caster_response(
-            mock_caster_ref, base_url="https://api.example.com"
-        )
+        # Mock has_voice_sample_file to return True
+        with patch("app.services.caster_reference_service.has_voice_sample_file", return_value=True):
+            # Act
+            response = build_caster_response(
+                mock_caster_ref, base_url="https://api.example.com"
+            )
 
         # Assert
         assert isinstance(response, CasterReferenceResponse)
@@ -186,15 +188,23 @@ class TestCasterReferenceHelperFunctions:
         self, mock_session, mock_caster_ref
     ):
         """Test get_caster_voice_sample returns voice sample bytes."""
+        from pathlib import Path
+
         # Arrange
         mock_result = MagicMock()
         mock_result.scalar_one_or_none.return_value = mock_caster_ref
         mock_session.execute.return_value = mock_result
 
-        # Act
-        voice_bytes, content_type = await get_caster_voice_sample(
-            mock_session, caster_ref_id=1
-        )
+        # Mock the voice sample path and file content
+        mock_path = MagicMock(spec=Path)
+        mock_path.suffix = ".wav"
+        mock_path.read_bytes.return_value = b"voice_bytes"
+
+        with patch("app.services.caster_reference_service.get_voice_sample_path", return_value=mock_path):
+            # Act
+            voice_bytes, content_type = await get_caster_voice_sample(
+                mock_session, caster_ref_id=1
+            )
 
         # Assert
         assert voice_bytes == b"voice_bytes"

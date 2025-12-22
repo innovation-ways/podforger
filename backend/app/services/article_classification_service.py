@@ -12,6 +12,7 @@ from langfuse import Langfuse
 from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.models.classification import RSSArticleClassification
 from app.models.llm import LLMConfiguration
 from app.models.podcast import Podcast
@@ -36,14 +37,27 @@ class ArticleClassificationService:
     ) -> None:
         self.session = session
         self.llm_client = llm_client
-        # Make Langfuse optional - only initialize if configured
-        try:
-            self.langfuse = langfuse_client or Langfuse()
-        except ValueError:
-            logger.warning(
-                "langfuse_not_configured", message="Langfuse not configured, tracking disabled"
-            )
-            self.langfuse = None
+
+        # Initialize Langfuse with explicit settings if not provided
+        self.langfuse: Langfuse | None = None
+        if langfuse_client:
+            # Use provided client (for testing)
+            self.langfuse = langfuse_client
+        elif settings.LANGFUSE_PUBLIC_KEY and settings.LANGFUSE_SECRET_KEY:
+            # Initialize with settings
+            try:
+                self.langfuse = Langfuse(
+                    public_key=settings.LANGFUSE_PUBLIC_KEY,
+                    secret_key=settings.LANGFUSE_SECRET_KEY,
+                    host=settings.LANGFUSE_URL,
+                )
+                logger.info("langfuse_initialized_for_classification")
+            except Exception as e:
+                logger.warning("langfuse_initialization_failed", error=str(e))
+                self.langfuse = None
+        else:
+            logger.info("langfuse_disabled_for_classification", reason="missing_credentials")
+
         self.validator = PromptInjectionValidator()
         # DD-18: Initialize PromptTemplateService for database-driven prompts
         self.prompt_service = PromptTemplateService(session)

@@ -90,8 +90,8 @@ class TestGetTopicInfo:
         mock_search_result.result_id = 10
         mock_search_result.result_title = "AI Advances"
         mock_search_result.result_url = "https://example.com/article"
-        mock_search_result.result_summary = "Summary text"
-        mock_search_result.result_fetched_date = date(2025, 1, 15)
+        mock_search_result.result_summary = '{"summary": "Summary text"}'
+        mock_search_result.fetched_date = datetime(2025, 1, 15, tzinfo=UTC)
         mock_search_result.relevance_score = 85
 
         # Mock the queries
@@ -115,7 +115,7 @@ class TestGetTopicInfo:
         assert len(result.references) == 1
         assert result.references[0].result_id == 10
         assert result.references[0].title == "AI Advances"
-        assert result.references[0].domain == "example.com"
+        assert result.references[0].source == "example.com"
 
 
 class TestGetTopicReferences:
@@ -176,7 +176,9 @@ class TestGetTopicReferences:
         mock_search_result.result_id = 1
         mock_search_result.result_title = "Title"
         mock_search_result.result_url = "https://www.techcrunch.com/article"
+        mock_search_result.result_summary = None
         mock_search_result.result_snippet = "Snippet"
+        mock_search_result.fetched_date = datetime(2025, 1, 15, tzinfo=UTC)
         mock_search_result.relevance_score = 80
 
         mock_result = MagicMock()
@@ -187,7 +189,7 @@ class TestGetTopicReferences:
             result = await service._get_topic_references(topic_id=1, min_relevance=75)
 
         assert len(result) == 1
-        assert result[0].domain == "techcrunch.com"
+        assert result[0].source == "techcrunch.com"
 
 
 class TestGetNewsArticles:
@@ -227,6 +229,8 @@ class TestGetNewsArticles:
         mock_article.article_id = 1
         mock_article.title = "Breaking News"
         mock_article.url = "https://www.cnn.com/article"
+        mock_article.author = "John Doe"
+        mock_article.summary = "Article summary"
         mock_article.published_date = now
 
         mock_result = MagicMock()
@@ -239,7 +243,7 @@ class TestGetNewsArticles:
         assert len(result) == 1
         assert result[0].article_id == 1
         assert result[0].title == "Breaking News"
-        assert result[0].domain == "cnn.com"
+        assert result[0].source == "cnn.com"
         assert result[0].article_order == 1
 
     @pytest.mark.asyncio
@@ -251,18 +255,24 @@ class TestGetNewsArticles:
         mock_article1.article_id = 1
         mock_article1.title = "First Article"
         mock_article1.url = "https://example.com/1"
+        mock_article1.author = "Author 1"
+        mock_article1.summary = "Summary 1"
         mock_article1.published_date = now
 
         mock_article2 = MagicMock()
         mock_article2.article_id = 2
         mock_article2.title = "Second Article"
         mock_article2.url = "https://example.com/2"
+        mock_article2.author = "Author 2"
+        mock_article2.summary = "Summary 2"
         mock_article2.published_date = now
 
         mock_article3 = MagicMock()
         mock_article3.article_id = 3
         mock_article3.title = "Third Article"
         mock_article3.url = "https://example.com/3"
+        mock_article3.author = "Author 3"
+        mock_article3.summary = "Summary 3"
         mock_article3.published_date = now
 
         mock_result = MagicMock()
@@ -364,7 +374,7 @@ class TestEnhancedEpisodeDetail:
             article_id=1,
             title="News Article",
             url="https://example.com/news",
-            domain="example.com",
+            source="example.com",
             published_date=now,
             article_order=1,
         )
@@ -416,8 +426,8 @@ class TestGetCastersForSegment:
         mock_caster.caster_bio = "Host bio"
         mock_caster.role = "host"
         mock_caster.personality_traits = "Friendly, knowledgeable"
-        mock_caster.expertise_areas = "tech,science"  # String to be split by implementation
-        mock_caster.avatar_url = None
+        mock_caster.expertise_areas = ["tech", "science"]  # Already a list (ARRAY in DB)
+        mock_caster.avatar = None
 
         mock_result = MagicMock()
         mock_result.scalars.return_value.all.return_value = [mock_caster]

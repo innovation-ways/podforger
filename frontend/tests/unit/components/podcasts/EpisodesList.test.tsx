@@ -33,6 +33,7 @@ describe('EpisodesList', () => {
       status: 'completed',
       audioDurationSeconds: 1193,
       createdDate: '2025-12-13T10:00:00Z',
+      isPublic: true,
     },
     {
       episodeId: 119,
@@ -42,6 +43,7 @@ describe('EpisodesList', () => {
       status: 'completed',
       audioDurationSeconds: 1256,
       createdDate: '2025-12-13T09:00:00Z',
+      isPublic: false,
     },
     {
       episodeId: 115,
@@ -51,6 +53,7 @@ describe('EpisodesList', () => {
       status: 'completed',
       audioDurationSeconds: 1259,
       createdDate: '2025-12-13T08:00:00Z',
+      isPublic: true,
     },
   ];
 
@@ -157,6 +160,110 @@ describe('EpisodesList', () => {
     // Each episode button should have the cursor-pointer class
     episodeButtons.forEach((button) => {
       expect(button).toHaveClass('cursor-pointer');
+    });
+  });
+
+  describe('Public/Private Icon Display', () => {
+    it('should display Globe icon for public episodes', () => {
+      const publicEpisodes = mockEpisodes.filter((ep) => ep.isPublic);
+
+      const { container } = render(
+        <EpisodesList
+          podcastId={9}
+          episodes={publicEpisodes}
+          isLoading={false}
+        />
+      );
+
+      // Verify the icon container has the correct styling for public
+      const publicIcons = container.querySelectorAll('.bg-emerald-500\\/15');
+      expect(publicIcons.length).toBeGreaterThan(0);
+    });
+
+    it('should display Lock icon for private episodes', () => {
+      const privateEpisodes = mockEpisodes.filter((ep) => !ep.isPublic);
+
+      const { container } = render(
+        <EpisodesList
+          podcastId={9}
+          episodes={privateEpisodes}
+          isLoading={false}
+        />
+      );
+
+      // Verify the icon container has the correct styling for private
+      const privateIcons = container.querySelectorAll('.bg-muted\\/50');
+      expect(privateIcons.length).toBeGreaterThan(0);
+    });
+
+    it('should display both public and private icons when showing mixed episodes', () => {
+      const { container } = render(
+        <EpisodesList
+          podcastId={9}
+          episodes={mockEpisodes}
+          isLoading={false}
+        />
+      );
+
+      // Should have public episodes (emerald background)
+      const publicIcons = container.querySelectorAll('.bg-emerald-500\\/15');
+      expect(publicIcons.length).toBe(2); // Episodes 120 and 115 are public
+
+      // Should have private episodes (muted background)
+      const privateIcons = container.querySelectorAll('.bg-muted\\/50');
+      expect(privateIcons.length).toBe(1); // Episode 119 is private
+    });
+
+    it('should show correct tooltip text for public episodes', () => {
+      const publicEpisode: EpisodeListItem[] = [{
+        episodeId: 120,
+        podcastId: 9,
+        episodeNumber: 62,
+        title: 'Episode 62 Title',
+        status: 'completed',
+        audioDurationSeconds: 1193,
+        createdDate: '2025-12-13T10:00:00Z',
+        isPublic: true,
+      }];
+
+      const { container } = render(
+        <EpisodesList
+          podcastId={9}
+          episodes={publicEpisode}
+          isLoading={false}
+        />
+      );
+
+      // Verify the icon container has public styling
+      const iconContainer = container.querySelector('.bg-emerald-500\\/15');
+      expect(iconContainer).toBeInTheDocument();
+      expect(iconContainer).toHaveClass('text-emerald-400');
+    });
+
+    it('should show correct tooltip text for private episodes', () => {
+      const privateEpisode: EpisodeListItem[] = [{
+        episodeId: 119,
+        podcastId: 9,
+        episodeNumber: 61,
+        title: 'Episode 61 Title',
+        status: 'completed',
+        audioDurationSeconds: 1256,
+        createdDate: '2025-12-13T09:00:00Z',
+        isPublic: false,
+      }];
+
+      const { container } = render(
+        <EpisodesList
+          podcastId={9}
+          episodes={privateEpisode}
+          isLoading={false}
+        />
+      );
+
+      // Verify the icon container has private styling
+      const iconContainer = container.querySelector('.bg-muted\\/50');
+      expect(iconContainer).toBeInTheDocument();
+      expect(iconContainer).toHaveClass('text-muted-foreground\\/70');
     });
   });
 });

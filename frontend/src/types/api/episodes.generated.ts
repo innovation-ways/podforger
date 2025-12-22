@@ -842,6 +842,10 @@ export interface components {
             completedDate?: string | null;
             /** Format: date-time */
             publishedDate?: string | null;
+            /** F025: Public/Private Episode Publishing */
+            isPublic?: boolean;
+            /** Format: date-time */
+            publishedAt?: string | null;
             segments?: components["schemas"]["EpisodeSegmentResponse"][];
             /** @description Topics discussed in this episode with research sources */
             topics?: components["schemas"]["EpisodeTopicResponse"][];

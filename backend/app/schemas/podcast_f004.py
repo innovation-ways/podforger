@@ -31,7 +31,7 @@ class PodcastBase(BaseModel):
     title: str = Field(..., max_length=200)
     description: str | None = None
     language: str = Field(default="en", max_length=10)
-    target_duration_minutes: int = Field(default=20, ge=5, le=120)
+    target_duration_minutes: int | float = Field(default=20, ge=5, le=120)
 
 
 class PodcastCreateRequest(PodcastBase):

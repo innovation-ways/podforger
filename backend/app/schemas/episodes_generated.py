@@ -237,6 +237,9 @@ class EpisodeDetailResponse(BaseModel):
     createdDate: AwareDatetime | None = None
     completedDate: AwareDatetime | None = None
     publishedDate: AwareDatetime | None = None
+    # F025: Public/Private Episode Publishing
+    isPublic: bool = False
+    publishedAt: AwareDatetime | None = None
     segments: list[EpisodeSegmentResponse] | None = None
     topics: list[EpisodeTopicResponse] | None = Field(
         None, description='Topics discussed in this episode with research sources'

@@ -1,18 +1,22 @@
-#!/usr/bin/env python3
-"""
-PodTest - PodForger Test Infrastructure CLI
+#!/usr/bin/env bash
+# PodTest - PodForger Test Infrastructure CLI
+# Wrapper script to run podtest from project root using backend venv
 
-Wrapper script to run podtest from project root.
-"""
+# Get script directory
+SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
+
+# Activate backend venv and run Python CLI
+cd "$SCRIPT_DIR/backend" && source .venv/bin/activate && cd "$SCRIPT_DIR" && exec python3 -c "
 import sys
 from pathlib import Path
 
 # Add tests directory to Python path
-tests_dir = Path(__file__).parent / "tests"
+tests_dir = Path('$SCRIPT_DIR') / 'tests'
 sys.path.insert(0, str(tests_dir))
 
 # Import and run CLI
 from cli.main import cli
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     cli()
+" "$@"
