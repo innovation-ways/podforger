@@ -434,10 +434,11 @@ class TestHandlePaymentSucceeded:
 
     @pytest.mark.asyncio
     async def test_payment_succeeded_no_subscription(self, service, mock_db):
-        """Test payment succeeded when subscription not found."""
+        """Test payment succeeded when subscription not found by either ID or customer."""
         mock_invoice = MagicMock()
         mock_invoice.id = "in_orphan"
         mock_invoice.subscription = "sub_missing"
+        mock_invoice.customer = "cus_unknown"
 
         event = MagicMock()
         event.data.object = mock_invoice
@@ -446,10 +447,309 @@ class TestHandlePaymentSucceeded:
         service.subscription_service.get_subscription_by_stripe_id = AsyncMock(
             return_value=None
         )
+        # Also mock customer ID lookup to return None
+        service.subscription_service.get_subscription_by_customer_id = AsyncMock(
+            return_value=None
+        )
 
         await service.handle_payment_succeeded(mock_db, event)
 
         service.billing_service.create_invoice_record.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_payment_succeeded_customer_id_fallback(self, service, mock_db):
+        """Test payment succeeded uses customer ID fallback when subscription ID is missing.
+
+        This tests the fix for newer Stripe API versions (2025-11-17.clover) where
+        invoice.subscription may be None but customer ID is still present.
+        """
+        # Create mock invoice WITHOUT subscription ID but WITH customer ID
+        mock_invoice = MagicMock()
+        mock_invoice.id = "in_no_sub_id"
+        # Simulate newer Stripe API: subscription attribute raises AttributeError or is None
+        del mock_invoice.subscription  # Force getattr to return default
+        mock_invoice.customer = "cus_test_customer"
+        mock_invoice.amount_paid = 10000
+        mock_invoice.subtotal = 10000
+        mock_invoice.tax = 0
+        mock_invoice.currency = "usd"
+        mock_invoice.period_start = 1704067200
+        mock_invoice.period_end = 1706745600
+        mock_invoice.status_transitions = MagicMock(paid_at=1704070800)
+
+        event = MagicMock()
+        event.data.object = mock_invoice
+
+        service.billing_service.get_invoice_by_stripe_id = AsyncMock(return_value=None)
+
+        # subscription_by_stripe_id should return None (since subscription ID is missing)
+        service.subscription_service.get_subscription_by_stripe_id = AsyncMock(
+            return_value=None
+        )
+
+        # Customer ID lookup should succeed
+        existing_sub = MagicMock()
+        existing_sub.user_id = 42
+        existing_sub.subscription_id = 1
+        existing_sub.tier = "pro"
+        service.subscription_service.get_subscription_by_customer_id = AsyncMock(
+            return_value=existing_sub
+        )
+
+        with patch("app.services.tier_service.TierService"):
+            with patch("app.services.usage_service.UsageService") as MockUsage:
+                mock_usage = AsyncMock()
+                MockUsage.return_value = mock_usage
+
+                await service.handle_payment_succeeded(mock_db, event)
+
+        # Should have looked up by customer ID as fallback
+        service.subscription_service.get_subscription_by_customer_id.assert_called_once_with(
+            mock_db, "cus_test_customer"
+        )
+        # Should have created invoice
+        service.billing_service.create_invoice_record.assert_called_once()
+        mock_db.commit.assert_called()
+
+    @pytest.mark.asyncio
+    async def test_payment_succeeded_no_subscription_or_customer(self, service, mock_db):
+        """Test payment succeeded when both subscription ID and customer ID lookups fail."""
+        mock_invoice = MagicMock()
+        mock_invoice.id = "in_orphan_complete"
+        del mock_invoice.subscription  # No subscription ID
+        mock_invoice.customer = "cus_unknown"
+
+        event = MagicMock()
+        event.data.object = mock_invoice
+
+        service.billing_service.get_invoice_by_stripe_id = AsyncMock(return_value=None)
+        service.subscription_service.get_subscription_by_stripe_id = AsyncMock(
+            return_value=None
+        )
+        service.subscription_service.get_subscription_by_customer_id = AsyncMock(
+            return_value=None
+        )
+
+        await service.handle_payment_succeeded(mock_db, event)
+
+        # Should not create invoice since subscription not found
+        service.billing_service.create_invoice_record.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_payment_succeeded_grants_quota_pro_tier(self, service, mock_db):
+        """Test payment succeeded grants monthly quota for pro tier."""
+        mock_invoice = MagicMock()
+        mock_invoice.id = "in_pro_quota"
+        mock_invoice.subscription = "sub_pro"
+        mock_invoice.customer = "cus_pro"
+        mock_invoice.amount_paid = 10000
+        mock_invoice.subtotal = 10000
+        mock_invoice.tax = 0
+        mock_invoice.currency = "usd"
+        mock_invoice.period_start = 1704067200
+        mock_invoice.period_end = 1706745600
+        mock_invoice.status_transitions = MagicMock(paid_at=1704070800)
+
+        event = MagicMock()
+        event.data.object = mock_invoice
+
+        service.billing_service.get_invoice_by_stripe_id = AsyncMock(return_value=None)
+
+        existing_sub = MagicMock()
+        existing_sub.user_id = 42
+        existing_sub.subscription_id = 1
+        existing_sub.tier = "pro"
+        service.subscription_service.get_subscription_by_stripe_id = AsyncMock(
+            return_value=existing_sub
+        )
+
+        with patch("app.services.tier_service.TierService") as MockTier:
+            with patch("app.services.usage_service.UsageService") as MockUsage:
+                mock_usage_instance = AsyncMock()
+                MockUsage.return_value = mock_usage_instance
+
+                await service.handle_payment_succeeded(mock_db, event)
+
+                # Verify quota was granted
+                mock_usage_instance.grant_monthly_quota.assert_called_once_with(
+                    user_id=42,
+                    tier_name="pro",
+                    description="Pro tier monthly quota grant"
+                )
+
+    @pytest.mark.asyncio
+    async def test_payment_succeeded_grants_quota_creator_tier(self, service, mock_db):
+        """Test payment succeeded grants monthly quota for creator tier."""
+        mock_invoice = MagicMock()
+        mock_invoice.id = "in_creator_quota"
+        mock_invoice.subscription = "sub_creator"
+        mock_invoice.customer = "cus_creator"
+        mock_invoice.amount_paid = 20000
+        mock_invoice.subtotal = 20000
+        mock_invoice.tax = 0
+        mock_invoice.currency = "usd"
+        mock_invoice.period_start = 1704067200
+        mock_invoice.period_end = 1706745600
+        mock_invoice.status_transitions = MagicMock(paid_at=1704070800)
+
+        event = MagicMock()
+        event.data.object = mock_invoice
+
+        service.billing_service.get_invoice_by_stripe_id = AsyncMock(return_value=None)
+
+        existing_sub = MagicMock()
+        existing_sub.user_id = 99
+        existing_sub.subscription_id = 2
+        existing_sub.tier = "creator"
+        service.subscription_service.get_subscription_by_stripe_id = AsyncMock(
+            return_value=existing_sub
+        )
+
+        with patch("app.services.tier_service.TierService") as MockTier:
+            with patch("app.services.usage_service.UsageService") as MockUsage:
+                mock_usage_instance = AsyncMock()
+                MockUsage.return_value = mock_usage_instance
+
+                await service.handle_payment_succeeded(mock_db, event)
+
+                # Verify quota was granted with creator tier
+                mock_usage_instance.grant_monthly_quota.assert_called_once_with(
+                    user_id=99,
+                    tier_name="creator",
+                    description="Creator tier monthly quota grant"
+                )
+
+    @pytest.mark.asyncio
+    async def test_payment_succeeded_no_quota_free_tier(self, service, mock_db):
+        """Test payment succeeded does NOT grant quota for free tier."""
+        mock_invoice = MagicMock()
+        mock_invoice.id = "in_free_no_quota"
+        mock_invoice.subscription = "sub_free"
+        mock_invoice.customer = "cus_free"
+        mock_invoice.amount_paid = 0
+        mock_invoice.subtotal = 0
+        mock_invoice.tax = 0
+        mock_invoice.currency = "usd"
+        mock_invoice.period_start = 1704067200
+        mock_invoice.period_end = 1706745600
+        mock_invoice.status_transitions = MagicMock(paid_at=1704070800)
+
+        event = MagicMock()
+        event.data.object = mock_invoice
+
+        service.billing_service.get_invoice_by_stripe_id = AsyncMock(return_value=None)
+
+        existing_sub = MagicMock()
+        existing_sub.user_id = 1
+        existing_sub.subscription_id = 3
+        existing_sub.tier = "free"
+        service.subscription_service.get_subscription_by_stripe_id = AsyncMock(
+            return_value=existing_sub
+        )
+
+        with patch("app.services.tier_service.TierService") as MockTier:
+            with patch("app.services.usage_service.UsageService") as MockUsage:
+                mock_usage_instance = AsyncMock()
+                MockUsage.return_value = mock_usage_instance
+
+                await service.handle_payment_succeeded(mock_db, event)
+
+                # Verify quota was NOT granted for free tier
+                mock_usage_instance.grant_monthly_quota.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_payment_succeeded_safe_attribute_access(self, service, mock_db):
+        """Test payment succeeded handles missing Stripe object attributes gracefully.
+
+        Tests that getattr() is used correctly for safe access to Stripe invoice fields.
+        """
+        # Create minimal mock invoice missing optional fields
+        mock_invoice = MagicMock(spec=[])  # Empty spec = no attributes defined
+        mock_invoice.id = "in_minimal"
+        # Only set required fields, leave others to test getattr defaults
+        mock_invoice.customer = "cus_minimal"
+
+        event = MagicMock()
+        event.data.object = mock_invoice
+
+        service.billing_service.get_invoice_by_stripe_id = AsyncMock(return_value=None)
+
+        existing_sub = MagicMock()
+        existing_sub.user_id = 42
+        existing_sub.subscription_id = 1
+        existing_sub.tier = "pro"
+        service.subscription_service.get_subscription_by_stripe_id = AsyncMock(
+            return_value=None
+        )
+        service.subscription_service.get_subscription_by_customer_id = AsyncMock(
+            return_value=existing_sub
+        )
+
+        with patch("app.services.tier_service.TierService"):
+            with patch("app.services.usage_service.UsageService") as MockUsage:
+                mock_usage_instance = AsyncMock()
+                MockUsage.return_value = mock_usage_instance
+
+                # Should not raise AttributeError
+                await service.handle_payment_succeeded(mock_db, event)
+
+        # Invoice should be created with default values
+        service.billing_service.create_invoice_record.assert_called_once()
+        call_kwargs = service.billing_service.create_invoice_record.call_args[1]
+        # Verify defaults are used
+        assert call_kwargs["amount_total_cents"] == 0
+        assert call_kwargs["currency"] == "USD"
+
+    @pytest.mark.asyncio
+    async def test_payment_succeeded_quota_grant_failure_doesnt_fail_webhook(
+        self, service, mock_db
+    ):
+        """Test that quota grant failure doesn't cause webhook to fail.
+
+        The webhook should still succeed even if quota granting fails,
+        to prevent Stripe from retrying the webhook.
+        """
+        mock_invoice = MagicMock()
+        mock_invoice.id = "in_quota_fail"
+        mock_invoice.subscription = "sub_quota_fail"
+        mock_invoice.customer = "cus_quota_fail"
+        mock_invoice.amount_paid = 10000
+        mock_invoice.subtotal = 10000
+        mock_invoice.tax = 0
+        mock_invoice.currency = "usd"
+        mock_invoice.period_start = 1704067200
+        mock_invoice.period_end = 1706745600
+        mock_invoice.status_transitions = MagicMock(paid_at=1704070800)
+
+        event = MagicMock()
+        event.data.object = mock_invoice
+
+        service.billing_service.get_invoice_by_stripe_id = AsyncMock(return_value=None)
+
+        existing_sub = MagicMock()
+        existing_sub.user_id = 42
+        existing_sub.subscription_id = 1
+        existing_sub.tier = "pro"
+        service.subscription_service.get_subscription_by_stripe_id = AsyncMock(
+            return_value=existing_sub
+        )
+
+        with patch("app.services.tier_service.TierService"):
+            with patch("app.services.usage_service.UsageService") as MockUsage:
+                mock_usage_instance = AsyncMock()
+                # Make quota grant fail
+                mock_usage_instance.grant_monthly_quota.side_effect = Exception(
+                    "Database error"
+                )
+                MockUsage.return_value = mock_usage_instance
+
+                # Should NOT raise exception
+                await service.handle_payment_succeeded(mock_db, event)
+
+        # Invoice should still be created
+        service.billing_service.create_invoice_record.assert_called_once()
+        # DB should still be committed
+        mock_db.commit.assert_called()
 
 
 class TestHandlePaymentFailed:

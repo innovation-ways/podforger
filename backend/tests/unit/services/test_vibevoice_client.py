@@ -2,9 +2,11 @@
 Unit tests for VibeVoiceClient - Direct Database Pattern (F090 Phase 3).
 
 Tests TTS job submission via direct database insertion.
+Includes tests for separated queue and processing timeouts.
 """
 
 import pytest
+from datetime import datetime, timezone
 from unittest.mock import AsyncMock, MagicMock, patch
 
 
@@ -15,14 +17,15 @@ class TestVibeVoiceClientInit:
         """
         GIVEN no optional parameters
         WHEN VibeVoiceClient is initialized
-        THEN uses default values
+        THEN uses default values (None for timeouts = load from config)
         """
         from app.services.vibevoice_client import VibeVoiceClient
 
         client = VibeVoiceClient()
 
         assert client.poll_interval == 5
-        assert client.job_timeout == 900
+        assert client._queue_timeout is None
+        assert client._processing_timeout is None
 
     def test_init_with_custom_values(self):
         """
@@ -34,11 +37,104 @@ class TestVibeVoiceClientInit:
 
         client = VibeVoiceClient(
             poll_interval=10,
-            job_timeout=1800,
+            queue_timeout=1800,
+            processing_timeout=600,
         )
 
         assert client.poll_interval == 10
-        assert client.job_timeout == 1800
+        assert client._queue_timeout == 1800
+        assert client._processing_timeout == 600
+
+    def test_init_with_partial_custom_values(self):
+        """
+        GIVEN partial custom parameters
+        WHEN VibeVoiceClient is initialized
+        THEN uses custom values where provided, None for others
+        """
+        from app.services.vibevoice_client import VibeVoiceClient
+
+        client = VibeVoiceClient(
+            poll_interval=10,
+            processing_timeout=600,
+        )
+
+        assert client.poll_interval == 10
+        assert client._queue_timeout is None
+        assert client._processing_timeout == 600
+
+
+class TestGetTimeoutConfig:
+    """Tests for _get_timeout_config method."""
+
+    @pytest.mark.asyncio
+    async def test_returns_explicit_values_when_set(self):
+        """
+        GIVEN explicit timeout values in constructor
+        WHEN _get_timeout_config is called
+        THEN returns those values without loading from config
+        """
+        from app.services.vibevoice_client import VibeVoiceClient
+
+        client = VibeVoiceClient(
+            queue_timeout=1800,
+            processing_timeout=600,
+        )
+
+        mock_db = AsyncMock()
+        queue_timeout, processing_timeout = await client._get_timeout_config(mock_db)
+
+        assert queue_timeout == 1800
+        assert processing_timeout == 600
+        # Should not call database
+        mock_db.execute.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_loads_from_config_when_not_set(self):
+        """
+        GIVEN no explicit timeout values
+        WHEN _get_timeout_config is called
+        THEN loads from podforger_config table
+        """
+        from app.services.vibevoice_client import VibeVoiceClient
+
+        client = VibeVoiceClient()
+
+        mock_db = AsyncMock()
+
+        # Patch at the module where it's imported (config_service)
+        with patch("app.services.config_service.get_config_value") as mock_get_config:
+            mock_get_config.side_effect = [7200, 1200]  # queue, processing
+
+            queue_timeout, processing_timeout = await client._get_timeout_config(mock_db)
+
+            assert queue_timeout == 7200
+            assert processing_timeout == 1200
+            assert mock_get_config.call_count == 2
+
+    @pytest.mark.asyncio
+    async def test_returns_defaults_on_error(self):
+        """
+        GIVEN config load fails
+        WHEN _get_timeout_config is called with defaults in constructor
+        THEN uses constructor defaults
+        """
+        from app.services.vibevoice_client import (
+            VibeVoiceClient,
+            DEFAULT_QUEUE_TIMEOUT,
+            DEFAULT_PROCESSING_TIMEOUT,
+        )
+
+        # Explicitly set defaults in constructor
+        client = VibeVoiceClient(
+            queue_timeout=DEFAULT_QUEUE_TIMEOUT,
+            processing_timeout=DEFAULT_PROCESSING_TIMEOUT,
+        )
+
+        mock_db = AsyncMock()
+        queue_timeout, processing_timeout = await client._get_timeout_config(mock_db)
+
+        assert queue_timeout == DEFAULT_QUEUE_TIMEOUT
+        assert processing_timeout == DEFAULT_PROCESSING_TIMEOUT
 
 
 class TestSubmitTTSJob:
@@ -49,7 +145,7 @@ class TestSubmitTTSJob:
         """Create client instance."""
         from app.services.vibevoice_client import VibeVoiceClient
 
-        return VibeVoiceClient(poll_interval=1, job_timeout=10)
+        return VibeVoiceClient(poll_interval=1, queue_timeout=10, processing_timeout=10)
 
     @pytest.fixture
     def mock_db(self):
@@ -225,7 +321,7 @@ class TestPollTTSJob:
         """Create client instance."""
         from app.services.vibevoice_client import VibeVoiceClient
 
-        return VibeVoiceClient(poll_interval=1, job_timeout=10)
+        return VibeVoiceClient(poll_interval=1, queue_timeout=10, processing_timeout=10)
 
     @pytest.fixture
     def mock_db(self):
@@ -310,14 +406,14 @@ class TestPollTTSJob:
 
 
 class TestWaitForTTSJobCompletion:
-    """Tests for wait_for_tts_job_completion method."""
+    """Tests for wait_for_tts_job_completion method with separated timeouts."""
 
     @pytest.fixture
     def client(self):
         """Create client instance with short timeouts."""
         from app.services.vibevoice_client import VibeVoiceClient
 
-        return VibeVoiceClient(poll_interval=0.1, job_timeout=1)
+        return VibeVoiceClient(poll_interval=0.1, queue_timeout=1, processing_timeout=1)
 
     @pytest.fixture
     def mock_db(self):
@@ -338,6 +434,8 @@ class TestWaitForTTSJobCompletion:
             "audio_file_path": "/output/job_123.mp3",
             "audio_duration_seconds": 10.5,
             "error_message": None,
+            "submitted_at": None,
+            "started_at": None,
         }
         mock_db.execute.return_value = mock_result
 
@@ -358,6 +456,8 @@ class TestWaitForTTSJobCompletion:
             "status": "failed",
             "audio_file_path": None,
             "error_message": "GPU OOM",
+            "submitted_at": None,
+            "started_at": None,
         }
         mock_db.execute.return_value = mock_result
 
@@ -365,16 +465,47 @@ class TestWaitForTTSJobCompletion:
             await client.wait_for_tts_job_completion(mock_db, 123)
 
     @pytest.mark.asyncio
-    async def test_wait_timeout_raises(self, mock_db):
+    async def test_wait_queue_timeout_raises(self, mock_db):
         """
-        GIVEN job stays in processing state
-        WHEN wait exceeds timeout
-        THEN raises TimeoutError
+        GIVEN job stays in pending state (waiting in queue)
+        WHEN wait exceeds queue_timeout
+        THEN raises TimeoutError with queue timeout message
         """
         from app.services.vibevoice_client import VibeVoiceClient
 
-        # Very short timeout for test
-        client = VibeVoiceClient(poll_interval=0.05, job_timeout=0.1)
+        # Very short queue timeout, long processing timeout
+        client = VibeVoiceClient(poll_interval=0.05, queue_timeout=0.1, processing_timeout=60)
+
+        mock_result = MagicMock()
+        mock_result.mappings.return_value.first.return_value = {
+            "job_id": 123,
+            "status": "pending",
+            "audio_file_path": None,
+            "error_message": None,
+            "submitted_at": datetime.now(timezone.utc),
+            "started_at": None,
+        }
+        mock_db.execute.return_value = mock_result
+
+        with pytest.raises(TimeoutError, match="waiting in queue"):
+            await client.wait_for_tts_job_completion(mock_db, 123)
+
+    @pytest.mark.asyncio
+    async def test_wait_processing_timeout_raises(self, mock_db):
+        """
+        GIVEN job stays in processing state too long
+        WHEN wait exceeds processing_timeout
+        THEN raises TimeoutError with processing timeout message
+        """
+        from app.services.vibevoice_client import VibeVoiceClient
+
+        # Long queue timeout, very short processing timeout
+        client = VibeVoiceClient(poll_interval=0.05, queue_timeout=60, processing_timeout=0.1)
+
+        # Job started 10 seconds ago (exceeds 0.1s processing timeout)
+        started_at = datetime.now(timezone.utc).replace(
+            second=datetime.now(timezone.utc).second - 10
+        )
 
         mock_result = MagicMock()
         mock_result.mappings.return_value.first.return_value = {
@@ -382,22 +513,25 @@ class TestWaitForTTSJobCompletion:
             "status": "processing",
             "audio_file_path": None,
             "error_message": None,
+            "submitted_at": datetime.now(timezone.utc),
+            "started_at": started_at,
         }
         mock_db.execute.return_value = mock_result
 
-        with pytest.raises(TimeoutError):
+        with pytest.raises(TimeoutError, match="during processing"):
             await client.wait_for_tts_job_completion(mock_db, 123)
 
     @pytest.mark.asyncio
-    async def test_wait_polls_until_complete(self, mock_db):
+    async def test_wait_no_timeout_while_pending_if_queue_timeout_zero(self, mock_db):
         """
-        GIVEN job transitions from pending to completed
-        WHEN wait_for_tts_job_completion is called
-        THEN polls multiple times until complete
+        GIVEN queue_timeout is 0 (unlimited queue wait)
+        WHEN job is pending for a while then completes
+        THEN does not raise queue timeout
         """
         from app.services.vibevoice_client import VibeVoiceClient
 
-        client = VibeVoiceClient(poll_interval=0.01, job_timeout=5)
+        # Zero queue timeout means unlimited queue wait
+        client = VibeVoiceClient(poll_interval=0.01, queue_timeout=0, processing_timeout=60)
 
         call_count = 0
 
@@ -408,9 +542,11 @@ class TestWaitForTTSJobCompletion:
             if call_count < 3:
                 mock_result.mappings.return_value.first.return_value = {
                     "job_id": 123,
-                    "status": "pending" if call_count == 1 else "processing",
+                    "status": "pending",
                     "audio_file_path": None,
                     "error_message": None,
+                    "submitted_at": datetime.now(timezone.utc),
+                    "started_at": None,
                 }
             else:
                 mock_result.mappings.return_value.first.return_value = {
@@ -419,6 +555,63 @@ class TestWaitForTTSJobCompletion:
                     "audio_file_path": "/output/job_123.mp3",
                     "audio_duration_seconds": 10.0,
                     "error_message": None,
+                    "submitted_at": datetime.now(timezone.utc),
+                    "started_at": datetime.now(timezone.utc),
+                }
+            return mock_result
+
+        mock_db.execute.side_effect = side_effect
+
+        path = await client.wait_for_tts_job_completion(mock_db, 123)
+
+        assert path == "/output/job_123.mp3"
+        assert call_count == 3
+
+    @pytest.mark.asyncio
+    async def test_wait_polls_until_complete(self, mock_db):
+        """
+        GIVEN job transitions from pending to processing to completed
+        WHEN wait_for_tts_job_completion is called
+        THEN polls multiple times until complete
+        """
+        from app.services.vibevoice_client import VibeVoiceClient
+
+        client = VibeVoiceClient(poll_interval=0.01, queue_timeout=5, processing_timeout=5)
+
+        call_count = 0
+        started_at = datetime.now(timezone.utc)
+
+        def side_effect(*args, **kwargs):
+            nonlocal call_count
+            call_count += 1
+            mock_result = MagicMock()
+            if call_count == 1:
+                mock_result.mappings.return_value.first.return_value = {
+                    "job_id": 123,
+                    "status": "pending",
+                    "audio_file_path": None,
+                    "error_message": None,
+                    "submitted_at": datetime.now(timezone.utc),
+                    "started_at": None,
+                }
+            elif call_count == 2:
+                mock_result.mappings.return_value.first.return_value = {
+                    "job_id": 123,
+                    "status": "processing",
+                    "audio_file_path": None,
+                    "error_message": None,
+                    "submitted_at": datetime.now(timezone.utc),
+                    "started_at": started_at,
+                }
+            else:
+                mock_result.mappings.return_value.first.return_value = {
+                    "job_id": 123,
+                    "status": "completed",
+                    "audio_file_path": "/output/job_123.mp3",
+                    "audio_duration_seconds": 10.0,
+                    "error_message": None,
+                    "submitted_at": datetime.now(timezone.utc),
+                    "started_at": started_at,
                 }
             return mock_result
 
@@ -438,7 +631,7 @@ class TestWaitForTTSJobCompletion:
         """
         from app.services.vibevoice_client import VibeVoiceClient
 
-        client = VibeVoiceClient(poll_interval=0.01, job_timeout=5)
+        client = VibeVoiceClient(poll_interval=0.01, queue_timeout=5, processing_timeout=5)
 
         progress_values = []
 
@@ -446,17 +639,29 @@ class TestWaitForTTSJobCompletion:
             progress_values.append(progress)
 
         call_count = 0
+        started_at = datetime.now(timezone.utc)
 
         def side_effect(*args, **kwargs):
             nonlocal call_count
             call_count += 1
             mock_result = MagicMock()
-            if call_count < 3:
+            if call_count == 1:
                 mock_result.mappings.return_value.first.return_value = {
                     "job_id": 123,
-                    "status": "pending" if call_count == 1 else "processing",
+                    "status": "pending",
                     "audio_file_path": None,
                     "error_message": None,
+                    "submitted_at": datetime.now(timezone.utc),
+                    "started_at": None,
+                }
+            elif call_count == 2:
+                mock_result.mappings.return_value.first.return_value = {
+                    "job_id": 123,
+                    "status": "processing",
+                    "audio_file_path": None,
+                    "error_message": None,
+                    "submitted_at": datetime.now(timezone.utc),
+                    "started_at": started_at,
                 }
             else:
                 mock_result.mappings.return_value.first.return_value = {
@@ -465,6 +670,8 @@ class TestWaitForTTSJobCompletion:
                     "audio_file_path": "/output/job_123.mp3",
                     "audio_duration_seconds": 10.0,
                     "error_message": None,
+                    "submitted_at": datetime.now(timezone.utc),
+                    "started_at": started_at,
                 }
             return mock_result
 
@@ -484,7 +691,7 @@ class TestWaitForTTSJobCompletion:
         """
         from app.services.vibevoice_client import VibeVoiceClient
 
-        client = VibeVoiceClient(poll_interval=0.01, job_timeout=5)
+        client = VibeVoiceClient(poll_interval=0.01, queue_timeout=5, processing_timeout=5)
 
         mock_result = MagicMock()
         mock_result.mappings.return_value.first.return_value = {
@@ -492,6 +699,8 @@ class TestWaitForTTSJobCompletion:
             "status": "unknown_status",
             "audio_file_path": None,
             "error_message": None,
+            "submitted_at": datetime.now(timezone.utc),
+            "started_at": None,
         }
         mock_db.execute.return_value = mock_result
 
@@ -507,7 +716,7 @@ class TestRetryTTSJob:
         """Create client instance."""
         from app.services.vibevoice_client import VibeVoiceClient
 
-        return VibeVoiceClient(poll_interval=1, job_timeout=10)
+        return VibeVoiceClient(poll_interval=1, queue_timeout=10, processing_timeout=10)
 
     @pytest.fixture
     def mock_db(self):

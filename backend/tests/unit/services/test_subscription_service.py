@@ -88,6 +88,69 @@ class TestGetSubscriptionByStripeId:
         assert result is None
 
 
+class TestGetSubscriptionByCustomerId:
+    """Tests for get_subscription_by_customer_id method.
+
+    This method is used as a fallback when the Stripe invoice doesn't include
+    a subscription ID (behavior seen in newer Stripe API versions).
+    """
+
+    @pytest.fixture
+    def service(self):
+        """Create SubscriptionService instance."""
+        from app.services.subscription_service import SubscriptionService
+        return SubscriptionService()
+
+    @pytest.fixture
+    def mock_db(self):
+        """Mock database session."""
+        return AsyncMock()
+
+    @pytest.mark.asyncio
+    async def test_get_subscription_by_customer_id_found(self, service, mock_db):
+        """Verify subscription is returned when found by Stripe customer ID."""
+        mock_subscription = MagicMock()
+        mock_subscription.stripe_customer_id = "cus_test123"
+        mock_subscription.user_id = 42
+        mock_subscription.tier = "pro"
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = mock_subscription
+        mock_db.execute = AsyncMock(return_value=mock_result)
+
+        result = await service.get_subscription_by_customer_id(mock_db, "cus_test123")
+
+        assert result == mock_subscription
+        assert result.stripe_customer_id == "cus_test123"
+
+    @pytest.mark.asyncio
+    async def test_get_subscription_by_customer_id_not_found(self, service, mock_db):
+        """Verify None is returned when subscription not found by customer ID."""
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = None
+        mock_db.execute = AsyncMock(return_value=mock_result)
+
+        result = await service.get_subscription_by_customer_id(mock_db, "cus_nonexistent")
+
+        assert result is None
+
+    @pytest.mark.asyncio
+    async def test_get_subscription_by_customer_id_query_structure(self, service, mock_db):
+        """Verify the correct query is executed for customer ID lookup."""
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = None
+        mock_db.execute = AsyncMock(return_value=mock_result)
+
+        await service.get_subscription_by_customer_id(mock_db, "cus_query_test")
+
+        # Verify execute was called (query was made)
+        mock_db.execute.assert_called_once()
+        # Get the query that was executed
+        call_args = mock_db.execute.call_args
+        query = call_args[0][0]
+        # Verify it's a select statement (basic structure check)
+        assert "SELECT" in str(query).upper() or hasattr(query, 'element')
+
+
 class TestGetPlanById:
     """Tests for get_plan_by_id method."""
 

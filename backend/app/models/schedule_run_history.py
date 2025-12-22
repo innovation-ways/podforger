@@ -119,6 +119,7 @@ class ScheduleRunHistory(Base):
     STATUS_FAILED = "failed"
     STATUS_SKIPPED_QUOTA = "skipped_quota"
     STATUS_SKIPPED_PAUSED = "skipped_paused"
+    STATUS_SKIPPED_DUPLICATE = "skipped_duplicate"  # Episode already generating
 
     def __repr__(self) -> str:
         return (
@@ -150,8 +151,12 @@ class ScheduleRunHistory(Base):
 
     @property
     def was_skipped(self) -> bool:
-        """Check if run was skipped (quota or paused)."""
-        return self.run_status in (self.STATUS_SKIPPED_QUOTA, self.STATUS_SKIPPED_PAUSED)
+        """Check if run was skipped (quota, paused, or duplicate)."""
+        return self.run_status in (
+            self.STATUS_SKIPPED_QUOTA,
+            self.STATUS_SKIPPED_PAUSED,
+            self.STATUS_SKIPPED_DUPLICATE,
+        )
 
     def complete(
         self,

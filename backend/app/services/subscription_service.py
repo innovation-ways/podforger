@@ -89,6 +89,32 @@ class SubscriptionService:
         result = await db.execute(stmt)
         return result.scalar_one_or_none()
 
+    async def get_subscription_by_customer_id(
+        self,
+        db: AsyncSession,
+        stripe_customer_id: str,
+    ) -> Subscription | None:
+        """
+        Get subscription by Stripe customer ID.
+
+        Used as fallback when invoice doesn't include subscription ID
+        (newer Stripe API behavior).
+
+        Args:
+            db: Database session
+            stripe_customer_id: Stripe customer ID
+
+        Returns:
+            Subscription object or None if not found
+        """
+        stmt = (
+            select(Subscription)
+            .where(Subscription.stripe_customer_id == stripe_customer_id)
+            .options(selectinload(Subscription.plan))
+        )
+        result = await db.execute(stmt)
+        return result.scalar_one_or_none()
+
     async def get_plan_by_id(
         self,
         db: AsyncSession,

@@ -688,13 +688,53 @@ class EpisodeService:
         """
         Trigger asynchronous episode generation for a podcast.
 
+        Prevents duplicate generation by checking for existing in-progress episodes.
+        An episode is considered "in-progress" if its status is not terminal
+        (i.e., not 'completed' or 'failed').
+
         Args:
             podcast_id: Podcast ID to generate episode for.
 
         Returns:
             Dictionary with episode_id, podcast_id, episode_number, and status.
+
+        Raises:
+            ValueError: If an episode is already being generated for this podcast.
         """
         logger.info("triggering_episode_generation", podcast_id=podcast_id)
+
+        # Check for existing in-progress episodes to prevent duplicates
+        # Terminal statuses are 'completed' and 'failed' - all others are in-progress
+        in_progress_statuses = [
+            "pending",
+            "generating_content",
+            "generating_topics",
+            "writing_script",
+            "generating_audio",
+            "processing_audio",
+            "concatenating_audio",
+        ]
+
+        result = await self.session.execute(
+            select(Episode).where(
+                Episode.podcast_id == podcast_id,
+                Episode.status.in_(in_progress_statuses),
+            ).order_by(Episode.created_date.desc()).limit(1)
+        )
+        existing_episode = result.scalar_one_or_none()
+
+        if existing_episode:
+            logger.warning(
+                "duplicate_episode_generation_prevented",
+                podcast_id=podcast_id,
+                existing_episode_id=existing_episode.episode_id,
+                existing_status=existing_episode.status,
+            )
+            raise ValueError(
+                f"Episode {existing_episode.episode_id} is already being generated "
+                f"for this podcast (status: {existing_episode.status}). "
+                "Please wait for it to complete or fail before starting a new one."
+            )
 
         # Create episode using existing method
         episode = await self.create_episode(podcast_id=podcast_id)

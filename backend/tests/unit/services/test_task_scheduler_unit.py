@@ -5,7 +5,7 @@ Tests for TaskScheduler methods that can be tested in isolation without database
 These are TRUE unit tests that use mocks and test business logic only.
 
 Covers:
-- _expand_payload_template: Placeholder expansion logic ({date}, {timestamp})
+- _expand_payload_template: Placeholder expansion logic ({schedule_id}, {date}, {timestamp})
 """
 
 import pytest
@@ -232,3 +232,137 @@ class TestExpandPayloadTemplate:
             assert result["date"][4] == "-"
             assert result["date"][7] == "-"
             assert result["date"] == "2025-01-05"
+
+    # ==================== {schedule_id} placeholder tests ====================
+
+    def test_expand_schedule_id_placeholder(self, scheduler):
+        """Test {schedule_id} placeholder is replaced with schedule ID."""
+        template = {"podcast_id": 9, "schedule_id": "{schedule_id}"}
+
+        result = scheduler._expand_payload_template(template, schedule_id=42)
+
+        assert result["schedule_id"] == "42"
+        assert result["podcast_id"] == 9
+
+    def test_expand_schedule_id_with_none(self, scheduler):
+        """Test {schedule_id} with None results in empty string."""
+        template = {"schedule_id": "{schedule_id}"}
+
+        result = scheduler._expand_payload_template(template, schedule_id=None)
+
+        assert result["schedule_id"] == ""
+
+    def test_expand_schedule_id_without_argument(self, scheduler):
+        """Test {schedule_id} without schedule_id argument results in empty string."""
+        template = {"schedule_id": "{schedule_id}"}
+
+        result = scheduler._expand_payload_template(template)
+
+        assert result["schedule_id"] == ""
+
+    @freeze_time("2025-01-15 10:30:45")
+    def test_expand_schedule_id_with_other_placeholders(self, scheduler):
+        """Test {schedule_id} works with {date} and {timestamp}."""
+        template = {
+            "podcast_id": 9,
+            "schedule_id": "{schedule_id}",
+            "run_date": "{date}",
+            "created_at": "{timestamp}"
+        }
+
+        result = scheduler._expand_payload_template(template, schedule_id=123)
+
+        assert result["schedule_id"] == "123"
+        assert result["podcast_id"] == 9
+        assert result["run_date"] == "2025-01-15"
+        assert "2025-01-15" in result["created_at"]
+
+    def test_expand_schedule_id_in_nested_dict(self, scheduler):
+        """Test {schedule_id} in nested dictionaries."""
+        template = {
+            "metadata": {
+                "schedule_id": "{schedule_id}",
+                "nested": {
+                    "tracking_id": "{schedule_id}"
+                }
+            },
+            "podcast_id": 9
+        }
+
+        result = scheduler._expand_payload_template(template, schedule_id=456)
+
+        assert result["metadata"]["schedule_id"] == "456"
+        assert result["metadata"]["nested"]["tracking_id"] == "456"
+        assert result["podcast_id"] == 9
+
+    def test_expand_schedule_id_in_list(self, scheduler):
+        """Test {schedule_id} in list values."""
+        template = {
+            "schedule_ids": ["{schedule_id}", "{schedule_id}"],
+            "podcast_id": 9
+        }
+
+        result = scheduler._expand_payload_template(template, schedule_id=789)
+
+        assert result["schedule_ids"][0] == "789"
+        assert result["schedule_ids"][1] == "789"
+
+    def test_expand_schedule_id_multiple_occurrences(self, scheduler):
+        """Test multiple {schedule_id} placeholders in same template."""
+        template = {
+            "schedule_id": "{schedule_id}",
+            "tracking_id": "{schedule_id}",
+            "message": "Schedule {schedule_id} executed"
+        }
+
+        result = scheduler._expand_payload_template(template, schedule_id=101)
+
+        assert result["schedule_id"] == "101"
+        assert result["tracking_id"] == "101"
+        assert result["message"] == "Schedule 101 executed"
+
+    def test_expand_schedule_id_in_middle_of_string(self, scheduler):
+        """Test {schedule_id} within longer strings."""
+        template = {
+            "description": "Running schedule {schedule_id} for podcast",
+            "schedule_id": "{schedule_id}"
+        }
+
+        result = scheduler._expand_payload_template(template, schedule_id=55)
+
+        assert result["description"] == "Running schedule 55 for podcast"
+        assert result["schedule_id"] == "55"
+
+    def test_expand_schedule_id_large_number(self, scheduler):
+        """Test {schedule_id} with large schedule ID."""
+        template = {"schedule_id": "{schedule_id}"}
+
+        result = scheduler._expand_payload_template(template, schedule_id=999999999)
+
+        assert result["schedule_id"] == "999999999"
+
+    def test_expand_schedule_id_zero(self, scheduler):
+        """Test {schedule_id} with schedule_id=0."""
+        template = {"schedule_id": "{schedule_id}"}
+
+        result = scheduler._expand_payload_template(template, schedule_id=0)
+
+        assert result["schedule_id"] == "0"
+
+    @freeze_time("2025-12-22 10:00:00")
+    def test_expand_realistic_episode_schedule_payload(self, scheduler):
+        """Test realistic scheduled_episode_creation payload expansion."""
+        # This is the actual payload template used in production
+        template = {
+            "podcast_id": 9,
+            "schedule_id": "{schedule_id}",
+            "trigger": "scheduled",
+            "scheduled_date": "{date}",
+        }
+
+        result = scheduler._expand_payload_template(template, schedule_id=9)
+
+        assert result["podcast_id"] == 9
+        assert result["schedule_id"] == "9"
+        assert result["trigger"] == "scheduled"
+        assert result["scheduled_date"] == "2025-12-22"

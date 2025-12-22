@@ -567,3 +567,164 @@ async def test_process_due_schedules_with_execution_service(session: AsyncSessio
     )
     task = task_result.scalar_one()
     assert task.payload["podcast_id"] == podcast.podcast_id
+
+
+@pytest.mark.integration
+@pytest.mark.requires_db
+@pytest.mark.asyncio
+async def test_process_due_schedules_expands_schedule_id_placeholder(session: AsyncSession) -> None:
+    """
+    Test {schedule_id} placeholder is expanded in payload.
+
+    This is a regression test for the bug where {schedule_id} was not
+    replaced with the actual schedule ID, causing scheduled_episode_creation
+    tasks to fail.
+
+    Acceptance Criteria:
+    - {schedule_id} in payload_template is replaced with actual schedule_id
+    - Task payload contains integer schedule_id as string
+    - Other placeholders ({date}, {timestamp}) also work
+    """
+    from app.models.scheduled_task import ScheduledTask
+    from app.services.task_scheduler import TaskScheduler
+
+    # Create test user
+    user = User(
+        email="schedule_id_test@example.com",
+        hashed_password="test",
+        first_name="ScheduleId",
+        last_name="User",
+        is_active=True
+    )
+    session.add(user)
+    await session.flush()
+
+    # Create test podcast
+    podcast = Podcast(
+        title="Schedule ID Test Podcast",
+        user_id=user.user_id,
+        target_duration_minutes=15,
+        status="active"
+    )
+    session.add(podcast)
+    await session.flush()
+
+    # Create user-podcast ownership
+    user_podcast = UserPodcast(
+        user_id=user.user_id,
+        podcast_id=podcast.podcast_id,
+        role="owner"
+    )
+    session.add(user_podcast)
+    await session.flush()
+
+    # Create scheduled task with {schedule_id} placeholder (mimics real scenario)
+    scheduler = TaskScheduler(session)
+    schedule_id = await scheduler.create_scheduled_task(
+        task_type="scheduled_episode_creation",
+        payload_template={
+            "podcast_id": podcast.podcast_id,
+            "schedule_id": "{schedule_id}",  # This should be expanded
+            "trigger": "scheduled",
+            "scheduled_date": "{date}",  # This should also be expanded
+        },
+        cron_expression="0 10 * * *"
+    )
+
+    # Set next_run to past to make it due
+    result = await session.execute(
+        select(ScheduledTask).where(ScheduledTask.schedule_id == schedule_id)
+    )
+    schedule = result.scalar_one()
+    schedule.next_run = datetime.now(UTC) - timedelta(minutes=5)
+    await session.commit()
+
+    # Process due schedules
+    current_time = datetime.now(UTC)
+    count = await scheduler.process_due_schedules(
+        current_time=current_time,
+        use_execution_service=True
+    )
+
+    # Verify processed
+    assert count == 1
+
+    # Verify task enqueued with expanded placeholders
+    task_result = await session.execute(
+        select(TaskQueue).where(
+            TaskQueue.task_type == "scheduled_episode_creation"
+        )
+    )
+    task = task_result.scalar_one()
+
+    # Key assertion: {schedule_id} was expanded to the actual schedule ID
+    assert task.task_payload["schedule_id"] == str(schedule_id)
+    assert task.task_payload["podcast_id"] == podcast.podcast_id
+    assert task.task_payload["trigger"] == "scheduled"
+    # {date} should be expanded to YYYY-MM-DD format
+    assert len(task.task_payload["scheduled_date"]) == 10
+    assert "-" in task.task_payload["scheduled_date"]
+
+
+@pytest.mark.integration
+@pytest.mark.requires_db
+@pytest.mark.asyncio
+async def test_execute_task_directly_expands_schedule_id(session: AsyncSession) -> None:
+    """
+    Test execute_task method also expands {schedule_id} placeholder.
+
+    This tests the _execute_task method used by APScheduler callback.
+
+    Acceptance Criteria:
+    - {schedule_id} is expanded when executing via _execute_task
+    - Task payload contains correct schedule_id value
+    """
+    from app.models.scheduled_task import ScheduledTask
+    from app.services.task_scheduler import TaskScheduler
+
+    # Create test user
+    user = User(
+        email="direct_exec_test@example.com",
+        hashed_password="test",
+        first_name="DirectExec",
+        last_name="User",
+        is_active=True
+    )
+    session.add(user)
+    await session.flush()
+
+    # Create test podcast
+    podcast = Podcast(
+        title="Direct Exec Test Podcast",
+        user_id=user.user_id,
+        target_duration_minutes=15,
+        status="active"
+    )
+    session.add(podcast)
+    await session.flush()
+
+    # Create scheduled task with {schedule_id} placeholder
+    scheduler = TaskScheduler(session)
+    schedule_id = await scheduler.create_scheduled_task(
+        task_type="rss_fetch",
+        payload_template={
+            "source_id": 123,
+            "schedule_id": "{schedule_id}",
+        },
+        cron_expression="0 * * * *"
+    )
+
+    # Execute task directly
+    await scheduler._execute_task(schedule_id)
+
+    # Verify task enqueued with expanded schedule_id
+    task_result = await session.execute(
+        select(TaskQueue).where(
+            TaskQueue.task_type == "rss_fetch"
+        )
+    )
+    task = task_result.scalar_one()
+
+    # Key assertion: {schedule_id} was expanded
+    assert task.task_payload["schedule_id"] == str(schedule_id)
+    assert task.task_payload["source_id"] == 123

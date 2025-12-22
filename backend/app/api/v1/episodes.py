@@ -818,8 +818,25 @@ async def trigger_episode_generation(
         requested_duration=requested_duration
     )
 
-    # Trigger generation
-    result = await service.trigger_episode_generation(request.podcast_id)
+    # Trigger generation (with duplicate prevention check)
+    try:
+        result = await service.trigger_episode_generation(request.podcast_id)
+    except ValueError as e:
+        # Episode already being generated for this podcast
+        logger.warning(
+            "duplicate_episode_generation_rejected",
+            user_id=current_user.user_id,
+            podcast_id=request.podcast_id,
+            error=str(e),
+        )
+        raise HTTPException(
+            status_code=http_status.HTTP_429_TOO_MANY_REQUESTS,
+            detail={
+                "error": "EPISODE_GENERATION_IN_PROGRESS",
+                "message": str(e),
+                "podcast_id": request.podcast_id,
+            }
+        )
 
     # Queue async task for actual episode generation using database task queue
     from app.services.task_queue_service import TaskQueueService

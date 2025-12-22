@@ -387,8 +387,10 @@ class TaskScheduler:
             )
             scheduled = result.scalar_one()
 
-            # Expand payload template
-            payload = self._expand_payload_template(scheduled.payload_template)
+            # Expand payload template with schedule context
+            payload = self._expand_payload_template(
+                scheduled.payload_template, schedule_id=scheduled.schedule_id
+            )
 
             # Enqueue task with high priority (4 for scheduled tasks)
             task_id = await self.queue_service.enqueue(
@@ -427,16 +429,20 @@ class TaskScheduler:
                 exc_info=True,
             )
 
-    def _expand_payload_template(self, template: dict) -> dict:
+    def _expand_payload_template(
+        self, template: dict, schedule_id: int | None = None
+    ) -> dict:
         """
         Expand payload template with dynamic placeholders.
 
         Supports:
+        - {schedule_id}: The schedule's ID (integer)
         - {date}: Current date YYYY-MM-DD
         - {timestamp}: Current ISO timestamp
 
         Args:
             template: Payload template dictionary
+            schedule_id: Optional schedule ID for {schedule_id} placeholder
 
         Returns:
             Expanded payload dictionary
@@ -444,9 +450,11 @@ class TaskScheduler:
         now = datetime.now(UTC)
         date_str = now.strftime("%Y-%m-%d")
         timestamp_str = now.isoformat()
+        schedule_id_str = str(schedule_id) if schedule_id is not None else ""
 
         def expand_value(value):
             if isinstance(value, str):
+                value = value.replace("{schedule_id}", schedule_id_str)
                 value = value.replace("{date}", date_str)
                 value = value.replace("{timestamp}", timestamp_str)
                 return value
@@ -518,8 +526,10 @@ class TaskScheduler:
 
         for scheduled in due_schedules:
             try:
-                # Expand payload template
-                payload = self._expand_payload_template(scheduled.payload_template)
+                # Expand payload template with schedule context
+                payload = self._expand_payload_template(
+                    scheduled.payload_template, schedule_id=scheduled.schedule_id
+                )
 
                 if execution_service:
                     # DD-F060: Use execution service with full tracking

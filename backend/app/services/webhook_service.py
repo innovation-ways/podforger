@@ -373,32 +373,54 @@ class WebhookService:
             logger.info(f"Invoice {stripe_invoice.id} already processed")
             return
 
-        # Find subscription
+        # Find subscription (use getattr for safe access with newer Stripe API versions)
         subscription = None
-        if stripe_invoice.subscription:
+        stripe_subscription_id = getattr(stripe_invoice, 'subscription', None)
+        stripe_customer_id = getattr(stripe_invoice, 'customer', None)
+        logger.info(f"Looking up subscription for invoice {stripe_invoice.id}, subscription_id: {stripe_subscription_id}, customer_id: {stripe_customer_id}")
+
+        # Try by subscription ID first
+        if stripe_subscription_id:
             subscription = await self.subscription_service.get_subscription_by_stripe_id(
-                db, stripe_invoice.subscription
+                db, stripe_subscription_id
             )
+            logger.info(f"Subscription lookup by stripe_id result: {subscription}")
+
+        # Fallback to customer ID lookup (newer Stripe API may not include subscription in invoice)
+        if not subscription and stripe_customer_id:
+            subscription = await self.subscription_service.get_subscription_by_customer_id(
+                db, stripe_customer_id
+            )
+            logger.info(f"Subscription lookup by customer_id result: {subscription}")
 
         if not subscription:
-            logger.error(f"Subscription not found for invoice {stripe_invoice.id}")
+            logger.error(f"Subscription not found for invoice {stripe_invoice.id}, stripe_subscription_id: {stripe_subscription_id}, customer_id: {stripe_customer_id}")
             return
 
-        # Create invoice record
+        # Create invoice record (use getattr for safe access with newer Stripe API versions)
+        amount_paid = getattr(stripe_invoice, 'amount_paid', 0) or 0
+        subtotal = getattr(stripe_invoice, 'subtotal', 0) or 0
+        tax = getattr(stripe_invoice, 'tax', 0) or 0
+        currency = getattr(stripe_invoice, 'currency', 'usd') or 'usd'
+        period_start = getattr(stripe_invoice, 'period_start', None)
+        period_end = getattr(stripe_invoice, 'period_end', None)
+        status_transitions = getattr(stripe_invoice, 'status_transitions', None)
+        paid_at_ts = getattr(status_transitions, 'paid_at', None) if status_transitions else None
+
         invoice = await self.billing_service.create_invoice_record(
             db=db,
             user_id=subscription.user_id,
             subscription_id=subscription.subscription_id,
             stripe_invoice_id=stripe_invoice.id,
             invoice_type="subscription",
-            amount_total_cents=stripe_invoice.amount_paid,
-            amount_subtotal_cents=stripe_invoice.subtotal or 0,
-            amount_tax_cents=stripe_invoice.tax or 0,
-            currency=(stripe_invoice.currency or "usd").upper(),
+            amount_total_cents=amount_paid,
+            amount_subtotal_cents=subtotal,
+            amount_tax_cents=tax,
+            currency=currency.upper(),
             status="paid",
-            period_start=datetime.fromtimestamp(stripe_invoice.period_start, tz=timezone.utc) if stripe_invoice.period_start else None,
-            period_end=datetime.fromtimestamp(stripe_invoice.period_end, tz=timezone.utc) if stripe_invoice.period_end else None,
-            paid_at=datetime.fromtimestamp(stripe_invoice.status_transitions.paid_at, tz=timezone.utc) if hasattr(stripe_invoice.status_transitions, 'paid_at') else datetime.now(timezone.utc),
+            period_start=datetime.fromtimestamp(period_start, tz=timezone.utc) if period_start else None,
+            period_end=datetime.fromtimestamp(period_end, tz=timezone.utc) if period_end else None,
+            paid_at=datetime.fromtimestamp(paid_at_ts, tz=timezone.utc) if paid_at_ts else datetime.now(timezone.utc),
         )
 
         # F049: Grant monthly quota using UsageService
@@ -442,12 +464,14 @@ class WebhookService:
         """
         stripe_invoice = event.data.object
 
-        if not stripe_invoice.subscription:
+        # Use getattr for safe access with newer Stripe API versions
+        stripe_subscription_id = getattr(stripe_invoice, 'subscription', None)
+        if not stripe_subscription_id:
             logger.warning(f"Payment failed for non-subscription invoice: {stripe_invoice.id}")
             return
 
         subscription = await self.subscription_service.get_subscription_by_stripe_id(
-            db, stripe_invoice.subscription
+            db, stripe_subscription_id
         )
 
         if not subscription:

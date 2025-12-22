@@ -3,10 +3,16 @@ VibeVoice TTS Client - Direct Database Pattern (F090)
 
 Submits jobs to tts_jobs table for async processing by tts_vibevoice worker.
 Replaces legacy HTTP calls to tts-api.
+
+Timeout behavior:
+- Queue timeout: Maximum time a job can wait in 'pending' status (default: 3600s / 1 hour)
+- Processing timeout: Maximum time a job can spend in 'processing' status (default: 900s / 15 min)
+- Timeouts are configured via podforger_config table (module='worker')
 """
 
 import asyncio
 import json
+from datetime import datetime, timezone
 from typing import Optional
 
 import structlog
@@ -14,6 +20,10 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = structlog.get_logger(__name__)
+
+# Default timeout values (used if config not available)
+DEFAULT_QUEUE_TIMEOUT = 3600  # 1 hour - time job can wait in queue
+DEFAULT_PROCESSING_TIMEOUT = 900  # 15 minutes - time for actual processing
 
 
 class TTSJobStatus:
@@ -31,22 +41,59 @@ class VibeVoiceClient:
 
     Jobs are inserted into tts_jobs table and processed asynchronously
     by the tts_vibevoice worker service.
+
+    Timeout behavior:
+    - queue_timeout: Max time job can wait in 'pending' status before being picked up
+    - processing_timeout: Max time job can spend in 'processing' status (actual TTS generation)
+    - Total allowed time = queue_timeout + processing_timeout
     """
 
     def __init__(
         self,
         poll_interval: int = 5,
-        job_timeout: int = 900,  # 15 minutes default
+        queue_timeout: int | None = None,
+        processing_timeout: int | None = None,
     ):
         """
         Initialize VibeVoice client.
 
         Args:
             poll_interval: Seconds between job status polls
-            job_timeout: Maximum wait time for job completion
+            queue_timeout: Max seconds job can wait in queue (None = load from config)
+            processing_timeout: Max seconds for processing (None = load from config)
         """
         self.poll_interval = poll_interval
-        self.job_timeout = job_timeout
+        # Store None to indicate "load from config at runtime"
+        self._queue_timeout = queue_timeout
+        self._processing_timeout = processing_timeout
+
+    async def _get_timeout_config(self, db: AsyncSession) -> tuple[int, int]:
+        """
+        Get timeout configuration from podforger_config table.
+
+        Returns:
+            Tuple of (queue_timeout, processing_timeout) in seconds
+        """
+        # If explicitly set in constructor, use those values
+        if self._queue_timeout is not None and self._processing_timeout is not None:
+            return (self._queue_timeout, self._processing_timeout)
+
+        # Load from config table
+        from app.services.config_service import get_config_value
+
+        queue_timeout = self._queue_timeout
+        if queue_timeout is None:
+            queue_timeout = await get_config_value(
+                db, "worker", "tts_job_queue_timeout", DEFAULT_QUEUE_TIMEOUT
+            )
+
+        processing_timeout = self._processing_timeout
+        if processing_timeout is None:
+            processing_timeout = await get_config_value(
+                db, "worker", "tts_job_processing_timeout", DEFAULT_PROCESSING_TIMEOUT
+            )
+
+        return (int(queue_timeout), int(processing_timeout))
 
     async def submit_tts_job(
         self,
@@ -191,6 +238,11 @@ class VibeVoiceClient:
         """
         Wait for TTS job to complete by polling database.
 
+        Timeout behavior:
+        - Queue timeout: Applies while job is in 'pending' status (waiting in queue)
+        - Processing timeout: Applies while job is in 'processing' status (actual TTS work)
+        - Timeouts are loaded from podforger_config table (module='worker')
+
         Args:
             db: Database session
             job_id: Job ID from submit_tts_job()
@@ -200,23 +252,30 @@ class VibeVoiceClient:
             audio_file_path: Path to generated audio file
 
         Raises:
-            TimeoutError: If job times out
+            TimeoutError: If job times out (either queue or processing timeout)
             RuntimeError: If job fails
         """
-        start_time = asyncio.get_event_loop().time()
+        # Get timeout configuration
+        queue_timeout, processing_timeout = await self._get_timeout_config(db)
+
+        # Track when we started waiting (for queue timeout)
+        queue_start_time = asyncio.get_event_loop().time()
 
         if progress_callback:
             progress_callback(0)
 
-        while True:
-            elapsed = asyncio.get_event_loop().time() - start_time
-            if elapsed > self.job_timeout:
-                raise TimeoutError(
-                    f"TTS job {job_id} timed out after {self.job_timeout}s"
-                )
+        logger.info(
+            "tts_job_wait_started",
+            job_id=job_id,
+            queue_timeout=queue_timeout,
+            processing_timeout=processing_timeout,
+        )
 
+        while True:
             job_data = await self.poll_tts_job(db, job_id)
             status = job_data["status"]
+            submitted_at = job_data.get("submitted_at")
+            started_at = job_data.get("started_at")
 
             if status == TTSJobStatus.COMPLETED:
                 audio_file_path = job_data["audio_file_path"]
@@ -234,10 +293,53 @@ class VibeVoiceClient:
                 error_msg = job_data.get("error_message", "Unknown error")
                 raise RuntimeError(f"TTS job {job_id} failed: {error_msg}")
 
-            elif status in (TTSJobStatus.PENDING, TTSJobStatus.PROCESSING):
+            elif status == TTSJobStatus.PENDING:
+                # Check queue timeout (time waiting to be picked up)
+                if queue_timeout > 0:
+                    queue_elapsed = asyncio.get_event_loop().time() - queue_start_time
+                    if queue_elapsed > queue_timeout:
+                        raise TimeoutError(
+                            f"TTS job {job_id} timed out waiting in queue after {int(queue_elapsed)}s "
+                            f"(queue_timeout={queue_timeout}s)"
+                        )
+
                 if progress_callback:
-                    progress = 10 if status == TTSJobStatus.PENDING else 50
+                    # Show progress based on queue time (0-20%)
+                    if queue_timeout > 0:
+                        queue_elapsed = asyncio.get_event_loop().time() - queue_start_time
+                        progress = min(20, int(20 * queue_elapsed / queue_timeout))
+                    else:
+                        progress = 10
                     progress_callback(progress)
+
+                await asyncio.sleep(self.poll_interval)
+
+            elif status == TTSJobStatus.PROCESSING:
+                # Check processing timeout (time since job started processing)
+                if started_at and processing_timeout > 0:
+                    # Convert started_at to timestamp if it's a datetime
+                    if isinstance(started_at, datetime):
+                        started_ts = started_at.timestamp()
+                    else:
+                        started_ts = started_at
+
+                    now_ts = datetime.now(timezone.utc).timestamp()
+                    processing_elapsed = now_ts - started_ts
+
+                    if processing_elapsed > processing_timeout:
+                        raise TimeoutError(
+                            f"TTS job {job_id} timed out during processing after {int(processing_elapsed)}s "
+                            f"(processing_timeout={processing_timeout}s)"
+                        )
+
+                    if progress_callback:
+                        # Show progress based on processing time (20-90%)
+                        progress = min(90, 20 + int(70 * processing_elapsed / processing_timeout))
+                        progress_callback(progress)
+                else:
+                    if progress_callback:
+                        progress_callback(50)
+
                 await asyncio.sleep(self.poll_interval)
 
             else:

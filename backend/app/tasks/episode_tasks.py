@@ -188,7 +188,28 @@ async def scheduled_episode_creation_task(payload: dict) -> dict[str, Any]:
 
             # ========== 4. CREATE EPISODE ==========
             episode_service = EpisodeService(session)
-            result = await episode_service.trigger_episode_generation(podcast_id)
+            try:
+                result = await episode_service.trigger_episode_generation(podcast_id)
+            except ValueError as e:
+                # Episode already being generated - skip, don't treat as failure
+                logger.warning(
+                    "scheduled_episode_skipped_duplicate",
+                    podcast_id=podcast_id,
+                    schedule_id=schedule_id,
+                    reason=str(e)
+                )
+                await _log_run_history(
+                    session, schedule_id, podcast_id, None,
+                    ScheduleRunHistory.STATUS_SKIPPED_DUPLICATE,
+                    start_time, str(e)
+                )
+                await session.commit()
+                return {
+                    "status": "skipped",
+                    "reason": "duplicate_generation",
+                    "message": str(e)
+                }
+
             episode_id = result["episode_id"]
 
             logger.info(

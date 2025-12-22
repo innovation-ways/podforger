@@ -2,20 +2,27 @@
 Integration tests for VibeVoice TTS Client - Direct Database Pattern (F090 Phase 3).
 
 Tests TTS job submission and polling via database integration.
+Includes tests for separated queue/processing timeouts from podforger_config.
 """
 
 import asyncio
+from datetime import datetime, timezone
 
 import pytest
 from sqlalchemy import text
 
-from app.services.vibevoice_client import TTSJobStatus, VibeVoiceClient
+from app.services.vibevoice_client import (
+    DEFAULT_PROCESSING_TIMEOUT,
+    DEFAULT_QUEUE_TIMEOUT,
+    TTSJobStatus,
+    VibeVoiceClient,
+)
 
 
 @pytest.fixture
 def client():
     """Create client instance with short timeouts for testing."""
-    return VibeVoiceClient(poll_interval=0.1, job_timeout=10)
+    return VibeVoiceClient(poll_interval=0.1, queue_timeout=10, processing_timeout=10)
 
 
 class TestSubmitTTSJobIntegration:
@@ -209,14 +216,14 @@ class TestWaitForCompletionIntegration:
     """Integration tests for wait_for_tts_job_completion with real database."""
 
     @pytest.mark.asyncio
-    async def test_wait_timeout_on_pending(self, db_session):
+    async def test_wait_queue_timeout_on_pending(self, db_session):
         """
-        GIVEN job that stays pending
-        WHEN wait_for_tts_job_completion exceeds timeout
-        THEN raises TimeoutError
+        GIVEN job that stays pending (not picked up by worker)
+        WHEN queue_timeout is exceeded
+        THEN raises TimeoutError with queue timeout message
         """
-        # Use very short timeout for this test
-        client = VibeVoiceClient(poll_interval=0.05, job_timeout=0.2)
+        # Use very short queue timeout for this test
+        client = VibeVoiceClient(poll_interval=0.05, queue_timeout=0.2, processing_timeout=10)
 
         # Create a job that will stay pending
         result = await db_session.execute(
@@ -237,8 +244,124 @@ class TestWaitForCompletionIntegration:
             num_speakers=1,
         )
 
-        with pytest.raises(TimeoutError):
+        with pytest.raises(TimeoutError, match="timed out waiting in queue"):
             await client.wait_for_tts_job_completion(db_session, job_id)
+
+        # Cleanup
+        await db_session.execute(
+            text("DELETE FROM tts_jobs WHERE job_id = :job_id"),
+            {"job_id": job_id},
+        )
+        await db_session.commit()
+
+    @pytest.mark.asyncio
+    async def test_wait_processing_timeout(self, db_session):
+        """
+        GIVEN job that transitions to processing but doesn't complete
+        WHEN processing_timeout is exceeded
+        THEN raises TimeoutError with processing timeout message
+        """
+        # Use very short processing timeout for this test
+        client = VibeVoiceClient(poll_interval=0.05, queue_timeout=60, processing_timeout=0.2)
+
+        # Create a job
+        result = await db_session.execute(
+            text("SELECT segment_id FROM episode_segments LIMIT 1")
+        )
+        row = result.first()
+
+        if not row:
+            pytest.skip("No segments in test database")
+
+        segment_id = row[0]
+
+        job_id = await client.submit_tts_job(
+            db=db_session,
+            segment_id=segment_id,
+            script_text="Test processing timeout",
+            voice_files=["voice.wav"],
+            num_speakers=1,
+        )
+
+        # Immediately mark job as processing (simulating worker pickup)
+        await db_session.execute(
+            text(
+                """
+                UPDATE tts_jobs
+                SET status = 'processing',
+                    started_at = NOW()
+                WHERE job_id = :job_id
+            """
+            ),
+            {"job_id": job_id},
+        )
+        await db_session.commit()
+
+        # Wait should timeout on processing (not queue)
+        with pytest.raises(TimeoutError, match="timed out during processing"):
+            await client.wait_for_tts_job_completion(db_session, job_id)
+
+        # Cleanup
+        await db_session.execute(
+            text("DELETE FROM tts_jobs WHERE job_id = :job_id"),
+            {"job_id": job_id},
+        )
+        await db_session.commit()
+
+    @pytest.mark.asyncio
+    async def test_wait_no_queue_timeout_with_zero(self, db_session):
+        """
+        GIVEN queue_timeout=0 (unlimited queue wait)
+        WHEN job stays pending
+        THEN no TimeoutError for queue (but can still timeout on processing)
+        """
+        # Use zero queue timeout (unlimited) and very short processing timeout
+        client = VibeVoiceClient(poll_interval=0.05, queue_timeout=0, processing_timeout=0.2)
+
+        # Create a job
+        result = await db_session.execute(
+            text("SELECT segment_id FROM episode_segments LIMIT 1")
+        )
+        row = result.first()
+
+        if not row:
+            pytest.skip("No segments in test database")
+
+        segment_id = row[0]
+
+        job_id = await client.submit_tts_job(
+            db=db_session,
+            segment_id=segment_id,
+            script_text="Test zero queue timeout",
+            voice_files=["voice.wav"],
+            num_speakers=1,
+        )
+
+        # Simulate a brief wait in pending state, then move to processing
+        async def transition_to_processing():
+            await asyncio.sleep(0.15)  # Stay pending briefly
+            await db_session.execute(
+                text(
+                    """
+                    UPDATE tts_jobs
+                    SET status = 'processing',
+                        started_at = NOW()
+                    WHERE job_id = :job_id
+                """
+                ),
+                {"job_id": job_id},
+            )
+            await db_session.commit()
+
+        # Start the transition task
+        transition_task = asyncio.create_task(transition_to_processing())
+
+        # Wait should NOT timeout while pending (queue_timeout=0)
+        # but WILL timeout during processing (processing_timeout=0.2)
+        with pytest.raises(TimeoutError, match="timed out during processing"):
+            await client.wait_for_tts_job_completion(db_session, job_id)
+
+        await transition_task
 
         # Cleanup
         await db_session.execute(
@@ -254,7 +377,7 @@ class TestWaitForCompletionIntegration:
         WHEN wait_for_tts_job_completion is called
         THEN returns audio_file_path
         """
-        client = VibeVoiceClient(poll_interval=0.05, job_timeout=5)
+        client = VibeVoiceClient(poll_interval=0.05, queue_timeout=5, processing_timeout=5)
 
         # Create a job
         result = await db_session.execute(
@@ -317,7 +440,7 @@ class TestWaitForCompletionIntegration:
         WHEN wait_for_tts_job_completion is called
         THEN raises RuntimeError with error message
         """
-        client = VibeVoiceClient(poll_interval=0.05, job_timeout=5)
+        client = VibeVoiceClient(poll_interval=0.05, queue_timeout=5, processing_timeout=5)
 
         # Create a job
         result = await db_session.execute(
@@ -477,5 +600,175 @@ class TestRetryTTSJobIntegration:
         await db_session.execute(
             text("DELETE FROM tts_jobs WHERE job_id = :job_id"),
             {"job_id": job_id},
+        )
+        await db_session.commit()
+
+
+class TestTimeoutConfigIntegration:
+    """Integration tests for timeout configuration from podforger_config table."""
+
+    @pytest.mark.asyncio
+    async def test_get_timeout_config_from_database(self, db_session):
+        """
+        GIVEN timeout configs exist in podforger_config table
+        WHEN _get_timeout_config is called with None timeouts
+        THEN returns values from database
+        """
+        # First delete existing configs, then insert test values
+        await db_session.execute(
+            text(
+                """
+                DELETE FROM podforger_config
+                WHERE module = 'worker'
+                AND config_key IN ('tts_job_queue_timeout', 'tts_job_processing_timeout')
+            """
+            )
+        )
+        await db_session.execute(
+            text(
+                """
+                INSERT INTO podforger_config (module, config_key, config_value, value_type, description, is_editable, created_date, updated_date)
+                VALUES
+                    ('worker', 'tts_job_queue_timeout', '7200', 'integer', 'Test queue timeout', true, CURRENT_DATE, CURRENT_DATE),
+                    ('worker', 'tts_job_processing_timeout', '1800', 'integer', 'Test processing timeout', true, CURRENT_DATE, CURRENT_DATE)
+            """
+            )
+        )
+        await db_session.commit()
+
+        # Create client without explicit timeouts (should load from config)
+        client = VibeVoiceClient(poll_interval=1)
+
+        # Call the internal method to get config
+        queue_timeout, processing_timeout = await client._get_timeout_config(db_session)
+
+        assert queue_timeout == 7200
+        assert processing_timeout == 1800
+
+        # Cleanup - restore default values
+        await db_session.execute(
+            text(
+                """
+                UPDATE podforger_config
+                SET config_value = '3600'
+                WHERE module = 'worker' AND config_key = 'tts_job_queue_timeout'
+            """
+            )
+        )
+        await db_session.execute(
+            text(
+                """
+                UPDATE podforger_config
+                SET config_value = '900'
+                WHERE module = 'worker' AND config_key = 'tts_job_processing_timeout'
+            """
+            )
+        )
+        await db_session.commit()
+
+    @pytest.mark.asyncio
+    async def test_get_timeout_config_uses_explicit_values(self, db_session):
+        """
+        GIVEN explicit timeout values set in constructor
+        WHEN _get_timeout_config is called
+        THEN returns explicit values (ignores database)
+        """
+        # Create client with explicit timeouts
+        client = VibeVoiceClient(poll_interval=1, queue_timeout=100, processing_timeout=200)
+
+        # Call the internal method
+        queue_timeout, processing_timeout = await client._get_timeout_config(db_session)
+
+        assert queue_timeout == 100
+        assert processing_timeout == 200
+
+    @pytest.mark.asyncio
+    async def test_get_timeout_config_partial_explicit(self, db_session):
+        """
+        GIVEN only queue_timeout set explicitly
+        WHEN _get_timeout_config is called
+        THEN queue_timeout from explicit, processing_timeout from database
+        """
+        # First delete existing config, then insert test value
+        await db_session.execute(
+            text(
+                """
+                DELETE FROM podforger_config
+                WHERE module = 'worker' AND config_key = 'tts_job_processing_timeout'
+            """
+            )
+        )
+        await db_session.execute(
+            text(
+                """
+                INSERT INTO podforger_config (module, config_key, config_value, value_type, description, is_editable, created_date, updated_date)
+                VALUES ('worker', 'tts_job_processing_timeout', '999', 'integer', 'Test timeout', true, CURRENT_DATE, CURRENT_DATE)
+            """
+            )
+        )
+        await db_session.commit()
+
+        # Create client with only queue_timeout set
+        client = VibeVoiceClient(poll_interval=1, queue_timeout=500)
+
+        # Call the internal method
+        queue_timeout, processing_timeout = await client._get_timeout_config(db_session)
+
+        # queue_timeout should be explicit value
+        assert queue_timeout == 500
+        # processing_timeout should be from database
+        assert processing_timeout == 999
+
+        # Cleanup
+        await db_session.execute(
+            text(
+                """
+                UPDATE podforger_config
+                SET config_value = '900'
+                WHERE module = 'worker' AND config_key = 'tts_job_processing_timeout'
+            """
+            )
+        )
+        await db_session.commit()
+
+    @pytest.mark.asyncio
+    async def test_get_timeout_config_uses_defaults_when_not_in_db(self, db_session):
+        """
+        GIVEN timeout configs do NOT exist in database
+        WHEN _get_timeout_config is called
+        THEN returns default values
+        """
+        # Remove any existing config values temporarily
+        await db_session.execute(
+            text(
+                """
+                DELETE FROM podforger_config
+                WHERE module = 'worker'
+                AND config_key IN ('tts_job_queue_timeout', 'tts_job_processing_timeout')
+            """
+            )
+        )
+        await db_session.commit()
+
+        # Create client without explicit timeouts
+        client = VibeVoiceClient(poll_interval=1)
+
+        # Call the internal method
+        queue_timeout, processing_timeout = await client._get_timeout_config(db_session)
+
+        # Should use defaults
+        assert queue_timeout == DEFAULT_QUEUE_TIMEOUT
+        assert processing_timeout == DEFAULT_PROCESSING_TIMEOUT
+
+        # Restore config values
+        await db_session.execute(
+            text(
+                """
+                INSERT INTO podforger_config (module, config_key, config_value, value_type, description, is_editable, created_date, updated_date)
+                VALUES
+                    ('worker', 'tts_job_queue_timeout', '3600', 'integer', 'Max queue wait time', true, CURRENT_DATE, CURRENT_DATE),
+                    ('worker', 'tts_job_processing_timeout', '900', 'integer', 'Max processing time', true, CURRENT_DATE, CURRENT_DATE)
+            """
+            )
         )
         await db_session.commit()

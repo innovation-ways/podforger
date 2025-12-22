@@ -3,6 +3,10 @@ Queue Worker Process
 
 Polls the task queue database table and executes tasks in the background.
 Implements graceful shutdown and error handling with retry logic.
+
+Configuration:
+- max_concurrent_tasks: Loaded from podforger_config table (module='worker', key='max_concurrent_tasks')
+  Default: 5 if not configured
 """
 
 import asyncio
@@ -27,6 +31,9 @@ configure_mappers()
 
 logger = structlog.get_logger(__name__)
 
+# Default value if config not available
+DEFAULT_MAX_CONCURRENT_TASKS = 5
+
 
 class QueueWorker:
     """
@@ -44,7 +51,7 @@ class QueueWorker:
         self,
         worker_id: str,
         poll_interval: float = 1.0,
-        max_concurrent_tasks: int = 5,
+        max_concurrent_tasks: int | None = None,
         database_url: str | None = None,
     ):
         """
@@ -53,12 +60,14 @@ class QueueWorker:
         Args:
             worker_id: Unique worker identifier
             poll_interval: Seconds to wait between queue polls
-            max_concurrent_tasks: Maximum concurrent task execution
+            max_concurrent_tasks: Maximum concurrent task execution (None = load from config)
             database_url: Database connection URL (uses settings if not provided)
         """
         self.worker_id = worker_id
         self.poll_interval = poll_interval
-        self.max_concurrent_tasks = max_concurrent_tasks
+        # Store None to indicate "load from config at runtime"
+        self._max_concurrent_tasks_override = max_concurrent_tasks
+        self.max_concurrent_tasks = max_concurrent_tasks or DEFAULT_MAX_CONCURRENT_TASKS
         self.should_stop = False
         self.running_tasks: dict[int, asyncio.Task] = {}
 
@@ -76,21 +85,64 @@ class QueueWorker:
             "queue_worker_initialized",
             worker_id=worker_id,
             poll_interval=poll_interval,
-            max_concurrent_tasks=max_concurrent_tasks,
+            max_concurrent_tasks=self.max_concurrent_tasks,
+            from_config=max_concurrent_tasks is None,
         )
+
+    async def _load_config(self) -> None:
+        """
+        Load configuration from podforger_config table.
+
+        Called during start() to get max_concurrent_tasks from database.
+        Only loads if not explicitly set in constructor.
+        """
+        if self._max_concurrent_tasks_override is not None:
+            # Explicitly set in constructor, don't override
+            return
+
+        try:
+            async with self.async_session() as session:
+                from app.services.config_service import get_config_value
+
+                config_value = await get_config_value(
+                    session, "worker", "max_concurrent_tasks", DEFAULT_MAX_CONCURRENT_TASKS
+                )
+                self.max_concurrent_tasks = int(config_value)
+
+                logger.info(
+                    "queue_worker_config_loaded",
+                    worker_id=self.worker_id,
+                    max_concurrent_tasks=self.max_concurrent_tasks,
+                )
+        except Exception as e:
+            logger.warning(
+                "queue_worker_config_load_failed",
+                worker_id=self.worker_id,
+                error=str(e),
+                using_default=DEFAULT_MAX_CONCURRENT_TASKS,
+            )
+            self.max_concurrent_tasks = DEFAULT_MAX_CONCURRENT_TASKS
 
     async def start(self):
         """
         Start the worker process.
 
         Main entry point for worker execution.
-        Sets up signal handlers and starts the polling loop.
+        Loads configuration from database, sets up signal handlers,
+        and starts the polling loop.
         """
         # Setup signal handlers for graceful shutdown
         signal.signal(signal.SIGTERM, self._signal_handler)
         signal.signal(signal.SIGINT, self._signal_handler)
 
-        logger.info("queue_worker_starting", worker_id=self.worker_id)
+        # Load configuration from database
+        await self._load_config()
+
+        logger.info(
+            "queue_worker_starting",
+            worker_id=self.worker_id,
+            max_concurrent_tasks=self.max_concurrent_tasks,
+        )
 
         try:
             await self._run_worker_loop()

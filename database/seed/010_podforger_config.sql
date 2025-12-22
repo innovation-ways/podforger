@@ -24,4 +24,10 @@ INSERT INTO podforger_config ("module",config_key,config_value,value_type,descri
 	 ('tts','topics_delay','500','integer','Delay in ms prepended to topic segment audio',true,CURRENT_DATE, CURRENT_DATE),
 	 ('tts','quick_trans_delay','500','integer','Delay in ms prepended to quick transition segment audio',true,CURRENT_DATE, CURRENT_DATE),
 	 ('tts','outro_delay','500','integer','Delay in ms prepended to outro segment audio',true,CURRENT_DATE, CURRENT_DATE);
+
+-- Worker configuration: controls queue worker and TTS job processing behavior
+INSERT INTO podforger_config ("module",config_key,config_value,value_type,description,is_editable,created_date,updated_date) VALUES
+	 ('worker','max_concurrent_tasks','5','integer','Maximum number of tasks the queue worker can process concurrently. Increase for higher throughput, decrease to reduce resource contention.',true,CURRENT_DATE, CURRENT_DATE),
+	 ('worker','tts_job_processing_timeout','900','integer','Maximum time in seconds allowed for TTS job processing (not including queue wait time). Timer starts when job status changes to processing.',true,CURRENT_DATE, CURRENT_DATE),
+	 ('worker','tts_job_queue_timeout','3600','integer','Maximum time in seconds a TTS job can wait in queue before timing out. Set to 0 for unlimited queue wait time.',true,CURRENT_DATE, CURRENT_DATE);
      
