@@ -378,7 +378,7 @@ class EpisodeSegmentDetailResponse(BaseModel):
     audio_file_path: str | None = Field(None, serialization_alias="audioFilePath")
     audio_stream_url: str | None = Field(None, serialization_alias="audioStreamUrl")
     duration_seconds: int | None = Field(None, serialization_alias="durationSeconds")
-    start_time_seconds: int = Field(0, serialization_alias="startTimeSeconds")
+    start_time_seconds: float = Field(0.0, serialization_alias="startTimeSeconds")
     status: str
     llm_config_id: int | None = Field(None, serialization_alias="llmConfigId")
     llm_cost: Decimal | None = Field(None, serialization_alias="llmCost")

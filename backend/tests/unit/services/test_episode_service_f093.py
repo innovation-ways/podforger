@@ -429,3 +429,283 @@ class TestGetCastersForSegment:
         assert result[0].caster_id == 1
         assert result[0].caster_name == "Alice"
         assert result[0].expertise_areas == ["tech", "science"]
+
+
+class TestSegmentTimingCalculation:
+    """Tests for segment timing calculation with delays and crossfade.
+
+    The timing calculation must account for:
+    1. Silence delays added at the start of each segment during concatenation
+    2. Crossfade overlap between consecutive segments
+
+    Formula for segment N's content start time:
+    - Segment 0: delay[0]
+    - Segment N (N>0): sum(durations[0..N-1]) + sum(delays[0..N]) - N * crossfade
+    """
+
+    @pytest.fixture
+    def service(self):
+        """Create EpisodeService with mocked dependencies."""
+        from app.services.episode_service import EpisodeService
+
+        mock_session = AsyncMock()
+        with (
+            patch("app.services.episode_service.EpisodeStateMachine"),
+            patch("app.services.episode_service.ArticleSelectionService"),
+            patch("app.services.episode_service.create_storage_service"),
+        ):
+            service = EpisodeService(mock_session)
+            return service
+
+    @pytest.mark.asyncio
+    async def test_get_segment_delay_configs_fetches_all_segment_types(self, service):
+        """Delay configs are fetched for all 6 segment types."""
+        # Mock get_config_value to return different delays
+        delay_values = {
+            ("tts", "intro_delay"): 500,
+            ("tts", "news_delay"): 600,
+            ("tts", "main_trans_delay"): 400,
+            ("tts", "topics_delay"): 500,
+            ("tts", "quick_trans_delay"): 300,
+            ("tts", "outro_delay"): 500,
+        }
+
+        async def mock_get_config(*args, **kwargs):
+            key = (args[1], args[2])
+            return delay_values.get(key, kwargs.get("default", 0))
+
+        with patch("app.services.episode_service.get_config_value", new=mock_get_config):
+            result = await service._get_segment_delay_configs()
+
+        assert result["intro"] == 500
+        assert result["news"] == 600
+        assert result["main_transition"] == 400
+        assert result["topic"] == 500
+        assert result["quick_transition"] == 300
+        assert result["outro"] == 500
+
+    @pytest.mark.asyncio
+    async def test_get_segment_delay_configs_defaults_to_zero(self, service):
+        """Missing delay configs default to 0."""
+        async def mock_get_config(*args, **kwargs):
+            return kwargs.get("default", 0)  # Always return default
+
+        with patch("app.services.episode_service.get_config_value", new=mock_get_config):
+            result = await service._get_segment_delay_configs()
+
+        assert result["intro"] == 0
+        assert result["news"] == 0
+        assert result["topic"] == 0
+
+    @pytest.mark.asyncio
+    async def test_first_segment_starts_at_delay(self, service):
+        """First segment content starts after its delay."""
+        now = datetime.now(UTC)
+
+        # Create mock segment
+        mock_segment = MagicMock()
+        mock_segment.segment_id = 1
+        mock_segment.episode_id = 1
+        mock_segment.topic_id = None
+        mock_segment.segment_type = "intro"
+        mock_segment.segment_order = 1
+        mock_segment.script_text = "Intro text"
+        mock_segment.participating_casters = []
+        mock_segment.audio_file_path = None
+        mock_segment.audio_duration_seconds = 30
+        mock_segment.status = "completed"
+        mock_segment.llm_config_id = None
+        mock_segment.llm_cost = None
+        mock_segment.created_date = now
+
+        # Mock dependencies
+        service._get_news_articles = AsyncMock(return_value=[])
+        service._get_casters_for_segment = AsyncMock(return_value=[])
+
+        # Mock config values: 500ms delay, 500ms crossfade
+        async def mock_get_config(*args, **kwargs):
+            if args[2] == "intro_delay":
+                return 500
+            if args[2] == "crossfade_ms":
+                return 500
+            return kwargs.get("default", 0)
+
+        with patch("app.services.episode_service.get_config_value", new=mock_get_config):
+            result = await service._build_enhanced_segments([mock_segment], episode_id=1)
+
+        # First segment starts at delay (500ms = 0.5s)
+        assert len(result) == 1
+        assert result[0].start_time_seconds == 0.5
+
+    @pytest.mark.asyncio
+    async def test_second_segment_accounts_for_crossfade(self, service):
+        """Second segment timing accounts for delay and crossfade."""
+        now = datetime.now(UTC)
+
+        # Create mock segments
+        mock_intro = MagicMock()
+        mock_intro.segment_id = 1
+        mock_intro.episode_id = 1
+        mock_intro.topic_id = None
+        mock_intro.segment_type = "intro"
+        mock_intro.segment_order = 1
+        mock_intro.script_text = "Intro"
+        mock_intro.participating_casters = []
+        mock_intro.audio_file_path = None
+        mock_intro.audio_duration_seconds = 30
+        mock_intro.status = "completed"
+        mock_intro.llm_config_id = None
+        mock_intro.llm_cost = None
+        mock_intro.created_date = now
+
+        mock_news = MagicMock()
+        mock_news.segment_id = 2
+        mock_news.episode_id = 1
+        mock_news.topic_id = None
+        mock_news.segment_type = "news"
+        mock_news.segment_order = 2
+        mock_news.script_text = "News"
+        mock_news.participating_casters = []
+        mock_news.audio_file_path = None
+        mock_news.audio_duration_seconds = 120
+        mock_news.status = "completed"
+        mock_news.llm_config_id = None
+        mock_news.llm_cost = None
+        mock_news.created_date = now
+
+        # Mock dependencies
+        service._get_news_articles = AsyncMock(return_value=[])
+        service._get_casters_for_segment = AsyncMock(return_value=[])
+
+        # Mock config values: 500ms delays, 500ms crossfade
+        async def mock_get_config(*args, **kwargs):
+            if args[2] in ["intro_delay", "news_delay"]:
+                return 500
+            if args[2] == "crossfade_ms":
+                return 500
+            return kwargs.get("default", 0)
+
+        with patch("app.services.episode_service.get_config_value", new=mock_get_config):
+            result = await service._build_enhanced_segments(
+                [mock_intro, mock_news], episode_id=1
+            )
+
+        # Intro: starts at 0.5s (delay)
+        assert result[0].start_time_seconds == 0.5
+
+        # News: duration[0] + delay[0] + delay[1] - 1*crossfade
+        # = 30 + 0.5 + 0.5 - 0.5 = 30.5s
+        assert result[1].start_time_seconds == 30.5
+
+    @pytest.mark.asyncio
+    async def test_multiple_segments_timing_formula(self, service):
+        """Multiple segments follow the timing formula with delays and crossfade."""
+        now = datetime.now(UTC)
+
+        segments = []
+        segment_configs = [
+            ("intro", 30),
+            ("news", 120),
+            ("main_transition", 10),
+            ("topic", 180),
+        ]
+
+        for idx, (seg_type, duration) in enumerate(segment_configs, 1):
+            mock_seg = MagicMock()
+            mock_seg.segment_id = idx
+            mock_seg.episode_id = 1
+            mock_seg.topic_id = idx if seg_type == "topic" else None
+            mock_seg.segment_type = seg_type
+            mock_seg.segment_order = idx
+            mock_seg.script_text = f"{seg_type} text"
+            mock_seg.participating_casters = []
+            mock_seg.audio_file_path = None
+            mock_seg.audio_duration_seconds = duration
+            mock_seg.status = "completed"
+            mock_seg.llm_config_id = None
+            mock_seg.llm_cost = None
+            mock_seg.created_date = now
+            segments.append(mock_seg)
+
+        # Mock dependencies
+        service._get_news_articles = AsyncMock(return_value=[])
+        service._get_casters_for_segment = AsyncMock(return_value=[])
+        service._get_topic_info = AsyncMock(return_value=None)
+
+        # All segments have 500ms delay, 500ms crossfade
+        async def mock_get_config(*args, **kwargs):
+            if "delay" in args[2]:
+                return 500
+            if args[2] == "crossfade_ms":
+                return 500
+            return kwargs.get("default", 0)
+
+        with patch("app.services.episode_service.get_config_value", new=mock_get_config):
+            result = await service._build_enhanced_segments(segments, episode_id=1)
+
+        # Verify timing formula:
+        # seg[0]: delay[0] = 0.5
+        # seg[1]: dur[0] + delay[0] + delay[1] - 1*crossfade = 30 + 0.5 + 0.5 - 0.5 = 30.5
+        # seg[2]: dur[0]+dur[1] + delay[0]+delay[1]+delay[2] - 2*crossfade
+        #       = 150 + 1.5 - 1.0 = 150.5
+        # seg[3]: 150+10 + 2.0 - 1.5 = 160.5
+        assert result[0].start_time_seconds == 0.5
+        assert result[1].start_time_seconds == 30.5
+        assert result[2].start_time_seconds == 150.5
+        assert result[3].start_time_seconds == 160.5
+
+    @pytest.mark.asyncio
+    async def test_timing_with_zero_delays(self, service):
+        """Timing works correctly when delays are zero."""
+        now = datetime.now(UTC)
+
+        mock_intro = MagicMock()
+        mock_intro.segment_id = 1
+        mock_intro.episode_id = 1
+        mock_intro.topic_id = None
+        mock_intro.segment_type = "intro"
+        mock_intro.segment_order = 1
+        mock_intro.script_text = "Intro"
+        mock_intro.participating_casters = []
+        mock_intro.audio_file_path = None
+        mock_intro.audio_duration_seconds = 30
+        mock_intro.status = "completed"
+        mock_intro.llm_config_id = None
+        mock_intro.llm_cost = None
+        mock_intro.created_date = now
+
+        mock_news = MagicMock()
+        mock_news.segment_id = 2
+        mock_news.episode_id = 1
+        mock_news.topic_id = None
+        mock_news.segment_type = "news"
+        mock_news.segment_order = 2
+        mock_news.script_text = "News"
+        mock_news.participating_casters = []
+        mock_news.audio_file_path = None
+        mock_news.audio_duration_seconds = 60
+        mock_news.status = "completed"
+        mock_news.llm_config_id = None
+        mock_news.llm_cost = None
+        mock_news.created_date = now
+
+        # Mock dependencies
+        service._get_news_articles = AsyncMock(return_value=[])
+        service._get_casters_for_segment = AsyncMock(return_value=[])
+
+        # Zero delays, 500ms crossfade
+        async def mock_get_config(*args, **kwargs):
+            if args[2] == "crossfade_ms":
+                return 500
+            return 0  # All delays are 0
+
+        with patch("app.services.episode_service.get_config_value", new=mock_get_config):
+            result = await service._build_enhanced_segments(
+                [mock_intro, mock_news], episode_id=1
+            )
+
+        # With zero delays:
+        # seg[0]: delay[0] = 0
+        # seg[1]: dur[0] + 0 + 0 - 0.5 = 30 - 0.5 = 29.5
+        assert result[0].start_time_seconds == 0.0
+        assert result[1].start_time_seconds == 29.5

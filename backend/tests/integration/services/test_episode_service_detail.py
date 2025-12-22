@@ -8,6 +8,7 @@ Follows TDD Red-Green-Refactor methodology.
 import pytest
 import uuid
 from datetime import datetime, timezone
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.services.episode_service import EpisodeService
 from app.models import Episode, Podcast, User
@@ -429,3 +430,216 @@ class TestEpisodeServiceGetDetailEnhanced:
         assert result["audio_file_size_bytes"] == test_episode.audio_file_size_bytes
         assert result["total_cost_usd"] == float(test_episode.total_cost_usd)
         assert "segments" in result  # Existing segments field
+
+
+# Import additional models for timing tests
+from app.models.episode import EpisodeSegment
+from app.models.podforger_config import PodforgerConfig
+
+
+@pytest.fixture
+async def episode_with_segments(db_session: AsyncSession, test_podcast: Podcast):
+    """Create episode with multiple segments for timing tests."""
+    episode = Episode(
+        podcast_id=test_podcast.podcast_id,
+        episode_number=10,
+        title="Episode with Segments for Timing",
+        status="completed",
+        audio_file_path="file:///output/episodes/ep10/final.mp3",
+        audio_duration_seconds=120,
+        created_date=datetime.now(timezone.utc)
+    )
+    db_session.add(episode)
+    await db_session.flush()
+
+    # Create segments with specific durations
+    segment_data = [
+        ("intro", 1, 10),       # 10 seconds
+        ("news", 2, 30),        # 30 seconds
+        ("topic", 3, 45),       # 45 seconds
+        ("outro", 4, 15),       # 15 seconds
+    ]
+
+    for segment_type, order, duration in segment_data:
+        segment = EpisodeSegment(
+            episode_id=episode.episode_id,
+            segment_type=segment_type,
+            segment_order=order,
+            script_text=f"Script for {segment_type}",
+            status="completed",
+            audio_file_path=f"file:///output/segments/{order}.mp3",
+            audio_duration_seconds=duration,
+        )
+        db_session.add(segment)
+
+    await db_session.commit()
+    await db_session.refresh(episode)
+    return episode
+
+
+@pytest.fixture
+async def delay_configs(db_session: AsyncSession):
+    """Set up delay configs in podforger_config for testing."""
+    # Clear any existing delay configs first
+    await db_session.execute(
+        text("""DELETE FROM podforger_config WHERE module = 'tts'
+           AND config_key IN ('intro_delay', 'news_delay', 'topics_delay',
+                             'outro_delay', 'main_trans_delay', 'quick_trans_delay', 'crossfade_ms')""")
+    )
+    await db_session.commit()
+
+    delay_configs = [
+        ("intro_delay", "500"),
+        ("news_delay", "500"),
+        ("topics_delay", "500"),
+        ("outro_delay", "500"),
+        ("main_trans_delay", "500"),
+        ("quick_trans_delay", "500"),
+        ("crossfade_ms", "500"),
+    ]
+
+    for key, value in delay_configs:
+        config = PodforgerConfig(
+            module="tts",
+            config_key=key,
+            config_value=value,
+            config_type="int",
+            description=f"Test delay config for {key}"
+        )
+        db_session.add(config)
+
+    await db_session.commit()
+    return delay_configs
+
+
+class TestSegmentTimingIntegration:
+    """Integration tests for segment timing calculation with delays and crossfade."""
+
+    async def test_first_segment_starts_at_delay_value(
+        self, db_session: AsyncSession, episode_with_segments: Episode, delay_configs
+    ):
+        """
+        GIVEN an episode with segments and delay configs (500ms each)
+        WHEN get_episode_detail() is called
+        THEN first segment starts at its delay (0.5s for intro)
+        """
+        service = EpisodeService(db_session)
+        result = await service.get_episode_detail(episode_with_segments.episode_id)
+
+        segments = result["segments"]
+        assert len(segments) >= 1
+
+        # First segment (intro) should start at 0.5s (intro_delay = 500ms)
+        first_segment = segments[0]
+        assert first_segment["start_time_seconds"] == pytest.approx(0.5, abs=0.01)
+
+    async def test_second_segment_accounts_for_crossfade(
+        self, db_session: AsyncSession, episode_with_segments: Episode, delay_configs
+    ):
+        """
+        GIVEN an episode with segments and delay/crossfade configs (500ms each)
+        WHEN get_episode_detail() is called
+        THEN second segment accounts for crossfade overlap
+
+        Formula for segment 1 (0-indexed):
+        content_start = duration[0] + delay[0] + delay[1] - 1 * crossfade
+        = 10 + 0.5 + 0.5 - 0.5 = 10.5s
+        """
+        service = EpisodeService(db_session)
+        result = await service.get_episode_detail(episode_with_segments.episode_id)
+
+        segments = result["segments"]
+        assert len(segments) >= 2
+
+        # Second segment timing: 10 + 0.5 + 0.5 - 0.5 = 10.5s
+        second_segment = segments[1]
+        assert second_segment["start_time_seconds"] == pytest.approx(10.5, abs=0.01)
+
+    async def test_all_segments_have_correct_timing(
+        self, db_session: AsyncSession, episode_with_segments: Episode, delay_configs
+    ):
+        """
+        GIVEN an episode with 4 segments (intro=10s, news=30s, topic=45s, outro=15s)
+              and delays=500ms, crossfade=500ms
+        WHEN get_episode_detail() is called
+        THEN all segments have correctly calculated start times
+
+        Expected timing:
+        - Segment 0 (intro): 0.5s (delay)
+        - Segment 1 (news): 10 + 0.5 + 0.5 - 0.5 = 10.5s
+        - Segment 2 (topic): (10+30) + (0.5+0.5+0.5) - 2*0.5 = 40 + 1.5 - 1 = 40.5s
+        - Segment 3 (outro): (10+30+45) + (0.5+0.5+0.5+0.5) - 3*0.5 = 85 + 2.0 - 1.5 = 85.5s
+        """
+        service = EpisodeService(db_session)
+        result = await service.get_episode_detail(episode_with_segments.episode_id)
+
+        segments = result["segments"]
+        assert len(segments) == 4
+
+        expected_times = [0.5, 10.5, 40.5, 85.5]
+
+        for i, segment in enumerate(segments):
+            assert segment["start_time_seconds"] == pytest.approx(expected_times[i], abs=0.01), \
+                f"Segment {i} ({segment.get('segment_type')}) expected {expected_times[i]}, got {segment['start_time_seconds']}"
+
+    async def test_timing_with_zero_delays_from_missing_configs(
+        self, db_session: AsyncSession, episode_with_segments: Episode
+    ):
+        """
+        GIVEN an episode with segments but NO delay configs in database
+        WHEN get_episode_detail() is called
+        THEN timing defaults to simple cumulative duration
+
+        With 0 delays and 0 crossfade:
+        - Segment 0: 0 (first segment, no delay)
+        - Segment 1: 10 (just duration of seg 0)
+        - Segment 2: 40 (10 + 30)
+        - Segment 3: 85 (10 + 30 + 45)
+        """
+        # Clear all delay configs
+        await db_session.execute(
+            text("""DELETE FROM podforger_config WHERE module = 'tts'
+               AND config_key IN ('intro_delay', 'news_delay', 'topics_delay',
+                                 'outro_delay', 'main_trans_delay', 'quick_trans_delay', 'crossfade_ms')""")
+        )
+        await db_session.commit()
+
+        service = EpisodeService(db_session)
+        result = await service.get_episode_detail(episode_with_segments.episode_id)
+
+        segments = result["segments"]
+        assert len(segments) == 4
+
+        # With zero delays and crossfade, timing is simple cumulative
+        expected_times = [0.0, 10.0, 40.0, 85.0]
+
+        for i, segment in enumerate(segments):
+            assert segment["start_time_seconds"] == pytest.approx(expected_times[i], abs=0.01), \
+                f"Segment {i} expected {expected_times[i]}, got {segment['start_time_seconds']}"
+
+    async def test_segment_timing_preserves_float_precision(
+        self, db_session: AsyncSession, episode_with_segments: Episode, delay_configs
+    ):
+        """
+        GIVEN segment timing calculation with fractional seconds
+        WHEN get_episode_detail() is called
+        THEN start_time_seconds preserves decimal precision (not truncated to int)
+        """
+        service = EpisodeService(db_session)
+        result = await service.get_episode_detail(episode_with_segments.episode_id)
+
+        segments = result["segments"]
+
+        # Verify all segments have float values (not truncated integers)
+        for segment in segments:
+            start_time = segment["start_time_seconds"]
+            # First segment should be 0.5, not 0
+            if segment["segment_order"] == 1:
+                assert start_time == 0.5, "First segment should preserve 0.5s, not truncate to 0"
+            # All values should be floats with proper precision
+            assert isinstance(start_time, (int, float))
+            # Verify we have fractional components where expected
+            if segment["segment_order"] > 0:
+                # Non-first segments should have .5 fractional part with 500ms delays
+                fractional = start_time - int(start_time)
+                assert fractional == pytest.approx(0.5, abs=0.01) or fractional == pytest.approx(0.0, abs=0.01)

@@ -16,7 +16,7 @@ export default function EnhancedPodcastsPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [filter, setFilter] = useState<FilterType>(
-    (searchParams?.get('filter') as FilterType) || 'all'
+    (searchParams?.get('filter') as FilterType) || 'active'
   );
 
   // Handle filter change - update URL

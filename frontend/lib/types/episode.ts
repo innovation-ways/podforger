@@ -469,8 +469,14 @@ export interface NewsArticle {
  * Enhanced episode segment with topic/news details.
  * F093: Episode Segment Enhancement
  * Note: references are nested inside topicInfo, not at segment level
+ *
+ * Timing fields:
+ * - startTimeSeconds: Calculated by backend accounting for delays and crossfade
+ * - durationSeconds: Original segment audio duration (from parent type)
  */
 export interface EpisodeSegmentEnhanced extends EpisodeSegmentResponse {
   topicInfo?: TopicInfo | null;
   newsArticles?: NewsArticle[] | null;
+  /** Segment content start time in the concatenated audio (accounts for delays/crossfade) */
+  startTimeSeconds?: number;
 }

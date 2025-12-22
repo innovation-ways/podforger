@@ -386,6 +386,10 @@ class PublicPodcastService:
 
         F093: Adds topic_info, news_articles, casters, and start_time to segments.
 
+        Timing calculation accounts for:
+        1. Silence delays added at the start of each segment during concatenation
+        2. Crossfade overlap between consecutive segments
+
         Args:
             segments: List of EpisodeSegment objects
             episode_id: Episode ID for fetching articles
@@ -401,12 +405,20 @@ class PublicPodcastService:
         from app.services.config_service import get_config_value
 
         enhanced_segments = []
-        cumulative_duration = 0
+        cumulative_duration = 0  # Sum of segment durations
+        cumulative_delay = 0  # Sum of delays
 
         # Get min relevance threshold from config
         min_relevance = await get_config_value(
             self.session, "research", "research_min_relevance", default=75
         )
+
+        # Fetch segment delay configs and crossfade value
+        segment_delays = await self._get_segment_delay_configs()
+        crossfade_ms = await get_config_value(
+            self.session, "tts", "crossfade_ms", default=500
+        )
+        crossfade_seconds = int(crossfade_ms) / 1000.0
 
         # Pre-fetch all news articles for this episode
         articles_result = await self.session.execute(
@@ -429,7 +441,28 @@ class PublicPodcastService:
                 "article_order": idx,
             })
 
-        for seg in segments:
+        for idx, seg in enumerate(segments):
+            # Get delay for this segment type (in seconds)
+            delay_ms = segment_delays.get(seg.segment_type, 0)
+            delay_seconds = delay_ms / 1000.0
+
+            # Calculate content start time
+            # - First segment: content starts after its delay
+            # - Subsequent segments: account for crossfade overlap
+            if idx == 0:
+                content_start_time = delay_seconds
+            else:
+                # Content starts after: all previous durations + all delays so far + this delay - crossfades
+                content_start_time = (
+                    cumulative_duration
+                    + cumulative_delay
+                    + delay_seconds
+                    - (idx * crossfade_seconds)
+                )
+
+            # Round to avoid floating point precision issues
+            content_start_time = round(content_start_time, 3)
+
             segment_data = {
                 "segment_id": seg.segment_id,
                 "segment_type": seg.segment_type,
@@ -438,7 +471,7 @@ class PublicPodcastService:
                 "participating_casters": seg.participating_casters or [],
                 "audio_duration_seconds": seg.audio_duration_seconds,
                 "topic_id": seg.topic_id,
-                "start_time_seconds": cumulative_duration,
+                "start_time_seconds": content_start_time,
                 "topic_info": None,
                 "news_articles": [],
                 "casters": [],
@@ -476,9 +509,41 @@ class PublicPodcastService:
                 ]
 
             enhanced_segments.append(segment_data)
+
+            # Update cumulative values for next segment
+            cumulative_delay += delay_seconds
             cumulative_duration += seg.audio_duration_seconds or 0
 
         return enhanced_segments
+
+    async def _get_segment_delay_configs(self) -> dict[str, int]:
+        """
+        Fetch segment delay configs from podforger_config table.
+
+        Returns:
+            Dictionary mapping segment types to delay in milliseconds.
+            Missing configs default to 0.
+        """
+        from app.services.config_service import get_config_value
+
+        # Mapping of segment types to their delay config keys
+        delay_config_map = {
+            "intro": "intro_delay",
+            "news": "news_delay",
+            "main_transition": "main_trans_delay",
+            "topic": "topics_delay",
+            "quick_transition": "quick_trans_delay",
+            "outro": "outro_delay",
+        }
+
+        delays = {}
+        for segment_type, config_key in delay_config_map.items():
+            delay_ms = await get_config_value(
+                self.session, "tts", config_key, default=0
+            )
+            delays[segment_type] = int(delay_ms) if delay_ms else 0
+
+        return delays
 
     async def _get_topic_info_public(
         self, topic_id: int, min_relevance: int

@@ -318,3 +318,292 @@ class TestArticleSelectionService:
         )
 
         assert selected == []
+
+
+class TestArticleEpisodeAssociation:
+    """Integration tests for article-episode association.
+
+    These tests verify that articles are properly linked to episodes via the
+    episode_articles junction table. This is critical for ensuring the News
+    segment displays article references in the episode detail UI.
+
+    Bug Context: Episodes 181-183 had 0 articles in episode_articles, causing
+    the News segment to not display any sources. These tests ensure the
+    association workflow works correctly.
+    """
+
+    @pytest.fixture
+    async def selection_service(self, session):
+        """Provide selection service instance"""
+        return ArticleSelectionService(session)
+
+    @pytest.fixture
+    async def podcast_with_articles(self, session, factory):
+        """Create a podcast with classified articles ready for selection."""
+        from datetime import datetime, timedelta, timezone
+
+        # Create podcast with news segment enabled
+        podcast = await factory.create_podcast(
+            session,
+            title="News Test Podcast",
+            description="Podcast for testing article association",
+            topic_focus="technology,AI",
+            target_duration_minutes=30
+        )
+
+        # Create RSS source
+        source = await factory.create_rss_source(
+            session,
+            rss_name="Tech News Feed",
+            feed_url="https://example.com/tech-feed"
+        )
+
+        base_date = datetime.now(timezone.utc)
+
+        # Create 10 classified articles with high confidence
+        for i in range(10):
+            article = await factory.create_rss_article(
+                session,
+                source_id=source.rss_id,
+                title=f"Tech Article {i}: AI Innovation {i}",
+                url=f"https://example.com/article{i}",
+                published_date=base_date - timedelta(hours=i),
+                content="Technology and AI article content. " * 100
+            )
+
+            await factory.create_classification(
+                session,
+                article=article,
+                podcast=podcast,
+                is_relevant=True,
+                confidence_score=85 + i % 10,  # 85-94 confidence
+                reasoning_snippet=f"Article discusses AI and technology topic {i}"
+            )
+
+        await session.commit()
+        return podcast
+
+    @pytest.mark.asyncio
+    async def test_episode_article_association_creates_records(
+        self,
+        selection_service,
+        podcast_with_articles,
+        session,
+        factory
+    ):
+        """Test that associating articles creates episode_articles records."""
+        # Create an episode
+        episode = Episode(
+            podcast_id=podcast_with_articles.podcast_id,
+            episode_number=1,
+            status="pending"
+        )
+        session.add(episode)
+        await session.flush()
+
+        # Select articles for the episode
+        selected = await selection_service.select_articles_for_episode(
+            podcast_id=podcast_with_articles.podcast_id,
+            target_article_count=5
+        )
+
+        assert len(selected) == 5
+
+        # Create associations (simulating what EpisodeService.select_and_associate_articles does)
+        for article in selected:
+            association = EpisodeArticle(
+                episode_id=episode.episode_id,
+                article_id=article.article_id
+            )
+            session.add(association)
+
+        await session.commit()
+
+        # Verify associations exist in database
+        from sqlalchemy import select, func
+        count_query = (
+            select(func.count())
+            .select_from(EpisodeArticle)
+            .where(EpisodeArticle.episode_id == episode.episode_id)
+        )
+        result = await session.execute(count_query)
+        count = result.scalar()
+
+        assert count == 5
+
+    @pytest.mark.asyncio
+    async def test_get_episode_articles_returns_associated_articles(
+        self,
+        selection_service,
+        podcast_with_articles,
+        session
+    ):
+        """Test get_episode_articles retrieves articles linked to an episode."""
+        # Create an episode
+        episode = Episode(
+            podcast_id=podcast_with_articles.podcast_id,
+            episode_number=1,
+            status="completed"
+        )
+        session.add(episode)
+        await session.flush()
+
+        # Select and associate articles
+        selected = await selection_service.select_articles_for_episode(
+            podcast_id=podcast_with_articles.podcast_id,
+            target_article_count=3
+        )
+
+        for article in selected:
+            association = EpisodeArticle(
+                episode_id=episode.episode_id,
+                article_id=article.article_id
+            )
+            session.add(association)
+
+        await session.commit()
+
+        # Use get_episode_articles to retrieve them
+        episode_articles = await selection_service.get_episode_articles(
+            episode_id=episode.episode_id
+        )
+
+        assert len(episode_articles) == 3
+        # Verify article IDs match
+        selected_ids = {a.article_id for a in selected}
+        returned_ids = {a.article_id for a in episode_articles}
+        assert selected_ids == returned_ids
+
+    @pytest.mark.asyncio
+    async def test_multiple_episodes_get_unique_articles(
+        self,
+        selection_service,
+        podcast_with_articles,
+        session
+    ):
+        """Test that multiple episodes select different articles (no overlap)."""
+        # Create first episode and associate articles
+        episode1 = Episode(
+            podcast_id=podcast_with_articles.podcast_id,
+            episode_number=1,
+            status="completed"
+        )
+        session.add(episode1)
+        await session.flush()
+
+        selected1 = await selection_service.select_articles_for_episode(
+            podcast_id=podcast_with_articles.podcast_id,
+            target_article_count=5
+        )
+
+        for article in selected1:
+            session.add(EpisodeArticle(
+                episode_id=episode1.episode_id,
+                article_id=article.article_id
+            ))
+        await session.commit()
+
+        # Create second episode and associate articles
+        episode2 = Episode(
+            podcast_id=podcast_with_articles.podcast_id,
+            episode_number=2,
+            status="completed"
+        )
+        session.add(episode2)
+        await session.flush()
+
+        selected2 = await selection_service.select_articles_for_episode(
+            podcast_id=podcast_with_articles.podcast_id,
+            target_article_count=5
+        )
+
+        for article in selected2:
+            session.add(EpisodeArticle(
+                episode_id=episode2.episode_id,
+                article_id=article.article_id
+            ))
+        await session.commit()
+
+        # Verify no overlap between episode articles
+        episode1_ids = {a.article_id for a in selected1}
+        episode2_ids = {a.article_id for a in selected2}
+
+        assert episode1_ids.isdisjoint(episode2_ids), \
+            "Episodes should not share articles"
+
+    @pytest.mark.asyncio
+    async def test_association_survives_session_commit(
+        self,
+        selection_service,
+        podcast_with_articles,
+        session,
+        factory
+    ):
+        """Test that episode-article associations persist after session commit."""
+        # Create episode
+        episode = Episode(
+            podcast_id=podcast_with_articles.podcast_id,
+            episode_number=1,
+            status="pending"
+        )
+        session.add(episode)
+        await session.flush()
+        episode_id = episode.episode_id
+
+        # Select and associate articles
+        selected = await selection_service.select_articles_for_episode(
+            podcast_id=podcast_with_articles.podcast_id,
+            target_article_count=7
+        )
+
+        article_ids = []
+        for article in selected:
+            session.add(EpisodeArticle(
+                episode_id=episode_id,
+                article_id=article.article_id
+            ))
+            article_ids.append(article.article_id)
+
+        await session.commit()
+
+        # Clear session cache and re-query
+        session.expire_all()
+
+        # Retrieve articles using fresh query
+        from sqlalchemy import select
+        query = (
+            select(EpisodeArticle.article_id)
+            .where(EpisodeArticle.episode_id == episode_id)
+        )
+        result = await session.execute(query)
+        persisted_ids = [row[0] for row in result.all()]
+
+        assert len(persisted_ids) == len(article_ids)
+        assert set(persisted_ids) == set(article_ids)
+
+    @pytest.mark.asyncio
+    async def test_news_segment_article_count_calculation(
+        self,
+        selection_service
+    ):
+        """Test article count calculation based on news segment duration."""
+        # 14 minutes news segment at 2 min per article = 7 articles
+        count = selection_service.calculate_target_article_count(
+            target_duration_minutes=14,
+            avg_article_duration_minutes=2.0
+        )
+        assert count == 7
+
+        # 10 minutes news segment at 2 min per article = 5 articles
+        count = selection_service.calculate_target_article_count(
+            target_duration_minutes=10,
+            avg_article_duration_minutes=2.0
+        )
+        assert count == 5
+
+        # Edge case: 0 minutes should return minimum of 1
+        count = selection_service.calculate_target_article_count(
+            target_duration_minutes=0,
+            avg_article_duration_minutes=2.0
+        )
+        assert count == 1

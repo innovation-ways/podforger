@@ -31,9 +31,9 @@ interface FilterTabsProps {
 }
 
 const FILTER_OPTIONS: { value: FilterValue; label: string }[] = [
-  { value: 'all', label: 'All' },
   { value: 'active', label: 'Active' },
   { value: 'archived', label: 'Archived' },
+  { value: 'all', label: 'All' },
 ];
 
 /**

@@ -184,6 +184,29 @@ describe('PodcastListSidebar', () => {
   });
 
   describe('🔴 RED: Filter Behavior', () => {
+    test('should render filter tabs in correct order (Active, Archived, All)', async () => {
+      // Arrange
+      const { usePodcasts } = await import('@/lib/hooks/usePodcasts');
+      (usePodcasts as any).mockReturnValue({
+        data: mockPodcasts,
+        isLoading: false,
+        error: null,
+      });
+
+      // Act
+      render(
+        <PodcastListSidebar filter="active" onFilterChange={vi.fn()} selectedPodcastId={null} />,
+        { wrapper: createWrapper() }
+      );
+
+      // Assert
+      const tabs = screen.getAllByRole('tab');
+      expect(tabs).toHaveLength(3);
+      expect(tabs[0]).toHaveTextContent('Active');
+      expect(tabs[1]).toHaveTextContent('Archived');
+      expect(tabs[2]).toHaveTextContent('All');
+    });
+
     test('should call onFilterChange when filter tab clicked', async () => {
       // Arrange
       const { usePodcasts } = await import('@/lib/hooks/usePodcasts');

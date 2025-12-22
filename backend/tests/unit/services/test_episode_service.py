@@ -878,3 +878,292 @@ class TestGetNewsDurationFromSegmentMix:
         result = service._get_news_duration_from_segment_mix(mock_podcast)
         # News is disabled, should return 0 (not articles needed)
         assert result == 0
+
+
+class TestSelectAndAssociateArticles:
+    """Tests for select_and_associate_articles method.
+
+    This method is critical for linking RSS articles to episodes during generation.
+    The bug that caused missing article references in News segments was due to
+    this method not being called properly during episode generation.
+    """
+
+    @pytest.fixture
+    def service(self):
+        """Create EpisodeService with mocked dependencies."""
+        mock_session = AsyncMock()
+        with patch("app.services.episode_service.EpisodeStateMachine"), \
+             patch("app.services.episode_service.ArticleSelectionService") as MockArticleService, \
+             patch("app.services.episode_service.create_storage_service"):
+            service = EpisodeService(mock_session)
+            service.article_selector = MagicMock()
+            return service
+
+    @pytest.mark.asyncio
+    async def test_select_and_associate_articles_success(self, service):
+        """Test successful article selection and association."""
+        # Arrange
+        mock_episode = MagicMock()
+        mock_episode.episode_id = 1
+        mock_episode.podcast_id = 10
+
+        mock_podcast = MagicMock()
+        mock_podcast.podcast_id = 10
+        mock_podcast.segment_mix = {
+            "segments": {
+                "news": {"included": True, "targetMinutes": 14}
+            }
+        }
+
+        # Mock classifications
+        mock_class1 = MagicMock()
+        mock_class1.article_id = 101
+        mock_class2 = MagicMock()
+        mock_class2.article_id = 102
+
+        service.session.get = AsyncMock(side_effect=[mock_episode, mock_podcast])
+        service.article_selector.calculate_target_article_count.return_value = 7
+        service.article_selector.select_articles_for_episode = AsyncMock(
+            return_value=[mock_class1, mock_class2]
+        )
+        service.session.add = MagicMock()
+        service.session.commit = AsyncMock()
+
+        with patch("app.services.episode_service.EpisodeArticle") as MockEpisodeArticle, \
+             patch("app.services.episode_service.articles_selected"):
+            # Act
+            result = await service.select_and_associate_articles(episode_id=1)
+
+        # Assert
+        assert result["selected_count"] == 2
+        assert result["article_ids"] == [101, 102]
+        assert service.session.add.call_count == 2
+        service.session.commit.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_select_and_associate_articles_episode_not_found(self, service):
+        """Test raises ValueError when episode not found."""
+        service.session.get = AsyncMock(return_value=None)
+
+        with pytest.raises(ValueError) as exc_info:
+            await service.select_and_associate_articles(episode_id=999)
+
+        assert "Episode 999 not found" in str(exc_info.value)
+
+    @pytest.mark.asyncio
+    async def test_select_and_associate_articles_podcast_not_found(self, service):
+        """Test raises ValueError when podcast not found."""
+        mock_episode = MagicMock()
+        mock_episode.episode_id = 1
+        mock_episode.podcast_id = 999
+
+        service.session.get = AsyncMock(side_effect=[mock_episode, None])
+
+        with pytest.raises(ValueError) as exc_info:
+            await service.select_and_associate_articles(episode_id=1)
+
+        assert "Podcast 999 not found" in str(exc_info.value)
+
+    @pytest.mark.asyncio
+    async def test_select_and_associate_articles_calculates_target_from_segment_mix(self, service):
+        """Test target count is calculated from segment_mix when not provided."""
+        mock_episode = MagicMock()
+        mock_episode.episode_id = 1
+        mock_episode.podcast_id = 10
+
+        mock_podcast = MagicMock()
+        mock_podcast.podcast_id = 10
+        mock_podcast.segment_mix = {
+            "segments": {
+                "news": {"included": True, "targetMinutes": 20}
+            }
+        }
+
+        service.session.get = AsyncMock(side_effect=[mock_episode, mock_podcast])
+        service.article_selector.calculate_target_article_count.return_value = 10
+        service.article_selector.select_articles_for_episode = AsyncMock(return_value=[])
+        service.session.commit = AsyncMock()
+
+        with patch("app.services.episode_service.articles_selected"):
+            await service.select_and_associate_articles(episode_id=1)
+
+        # Verify calculate_target_article_count was called with news duration
+        service.article_selector.calculate_target_article_count.assert_called_once_with(
+            target_duration_minutes=20
+        )
+
+    @pytest.mark.asyncio
+    async def test_select_and_associate_articles_uses_provided_target_count(self, service):
+        """Test uses provided target_count instead of calculating."""
+        mock_episode = MagicMock()
+        mock_episode.episode_id = 1
+        mock_episode.podcast_id = 10
+
+        mock_podcast = MagicMock()
+        mock_podcast.podcast_id = 10
+
+        service.session.get = AsyncMock(side_effect=[mock_episode, mock_podcast])
+        service.article_selector.select_articles_for_episode = AsyncMock(return_value=[])
+        service.session.commit = AsyncMock()
+
+        with patch("app.services.episode_service.articles_selected"):
+            await service.select_and_associate_articles(episode_id=1, target_count=15)
+
+        # Verify calculate_target_article_count was NOT called
+        service.article_selector.calculate_target_article_count.assert_not_called()
+        # Verify select_articles_for_episode was called with provided count
+        service.article_selector.select_articles_for_episode.assert_called_once()
+        call_args = service.article_selector.select_articles_for_episode.call_args
+        assert call_args.kwargs["target_article_count"] == 15
+
+    @pytest.mark.asyncio
+    async def test_select_and_associate_articles_uses_min_confidence_score(self, service):
+        """Test min_confidence_score is passed to article selector."""
+        mock_episode = MagicMock()
+        mock_episode.episode_id = 1
+        mock_episode.podcast_id = 10
+
+        mock_podcast = MagicMock()
+        mock_podcast.podcast_id = 10
+
+        service.session.get = AsyncMock(side_effect=[mock_episode, mock_podcast])
+        service.article_selector.select_articles_for_episode = AsyncMock(return_value=[])
+        service.session.commit = AsyncMock()
+
+        with patch("app.services.episode_service.articles_selected"):
+            await service.select_and_associate_articles(
+                episode_id=1,
+                target_count=5,
+                min_confidence_score=80
+            )
+
+        call_args = service.article_selector.select_articles_for_episode.call_args
+        assert call_args.kwargs["min_confidence_score"] == 80
+
+    @pytest.mark.asyncio
+    async def test_select_and_associate_articles_no_articles_selected(self, service):
+        """Test handling when no articles meet selection criteria."""
+        mock_episode = MagicMock()
+        mock_episode.episode_id = 1
+        mock_episode.podcast_id = 10
+
+        mock_podcast = MagicMock()
+        mock_podcast.podcast_id = 10
+
+        service.session.get = AsyncMock(side_effect=[mock_episode, mock_podcast])
+        service.article_selector.select_articles_for_episode = AsyncMock(return_value=[])
+        service.session.commit = AsyncMock()
+
+        with patch("app.services.episode_service.articles_selected"):
+            result = await service.select_and_associate_articles(
+                episode_id=1,
+                target_count=5
+            )
+
+        assert result["selected_count"] == 0
+        assert result["article_ids"] == []
+        service.session.add.assert_not_called()
+        service.session.commit.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_select_and_associate_articles_creates_episode_article_associations(self, service):
+        """Test EpisodeArticle records are created correctly."""
+        mock_episode = MagicMock()
+        mock_episode.episode_id = 42
+        mock_episode.podcast_id = 10
+
+        mock_podcast = MagicMock()
+        mock_podcast.podcast_id = 10
+
+        mock_class1 = MagicMock()
+        mock_class1.article_id = 101
+        mock_class2 = MagicMock()
+        mock_class2.article_id = 102
+        mock_class3 = MagicMock()
+        mock_class3.article_id = 103
+
+        service.session.get = AsyncMock(side_effect=[mock_episode, mock_podcast])
+        service.article_selector.select_articles_for_episode = AsyncMock(
+            return_value=[mock_class1, mock_class2, mock_class3]
+        )
+        service.session.add = MagicMock()
+        service.session.commit = AsyncMock()
+
+        created_associations = []
+
+        with patch("app.services.episode_service.EpisodeArticle") as MockEpisodeArticle:
+            def track_creation(**kwargs):
+                created_associations.append(kwargs)
+                return MagicMock()
+            MockEpisodeArticle.side_effect = track_creation
+
+            with patch("app.services.episode_service.articles_selected"):
+                result = await service.select_and_associate_articles(
+                    episode_id=42,
+                    target_count=5
+                )
+
+        # Verify 3 associations were created
+        assert len(created_associations) == 3
+        # All associations should have episode_id=42
+        assert all(a["episode_id"] == 42 for a in created_associations)
+        # Article IDs should match
+        article_ids = [a["article_id"] for a in created_associations]
+        assert 101 in article_ids
+        assert 102 in article_ids
+        assert 103 in article_ids
+
+    @pytest.mark.asyncio
+    async def test_select_and_associate_articles_commits_session(self, service):
+        """Test session is committed after adding associations."""
+        mock_episode = MagicMock()
+        mock_episode.episode_id = 1
+        mock_episode.podcast_id = 10
+
+        mock_podcast = MagicMock()
+        mock_podcast.podcast_id = 10
+
+        mock_class = MagicMock()
+        mock_class.article_id = 101
+
+        service.session.get = AsyncMock(side_effect=[mock_episode, mock_podcast])
+        service.article_selector.select_articles_for_episode = AsyncMock(
+            return_value=[mock_class]
+        )
+        service.session.add = MagicMock()
+        service.session.commit = AsyncMock()
+
+        with patch("app.services.episode_service.EpisodeArticle"), \
+             patch("app.services.episode_service.articles_selected"):
+            await service.select_and_associate_articles(episode_id=1, target_count=5)
+
+        service.session.commit.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_select_and_associate_articles_tracks_metrics(self, service):
+        """Test Prometheus metrics are tracked."""
+        mock_episode = MagicMock()
+        mock_episode.episode_id = 1
+        mock_episode.podcast_id = 10
+
+        mock_podcast = MagicMock()
+        mock_podcast.podcast_id = 10
+
+        mock_class1 = MagicMock()
+        mock_class1.article_id = 101
+        mock_class2 = MagicMock()
+        mock_class2.article_id = 102
+
+        service.session.get = AsyncMock(side_effect=[mock_episode, mock_podcast])
+        service.article_selector.select_articles_for_episode = AsyncMock(
+            return_value=[mock_class1, mock_class2]
+        )
+        service.session.add = MagicMock()
+        service.session.commit = AsyncMock()
+
+        with patch("app.services.episode_service.EpisodeArticle"), \
+             patch("app.services.episode_service.articles_selected") as mock_metric:
+            await service.select_and_associate_articles(episode_id=1, target_count=5)
+
+        mock_metric.labels.assert_called_once_with(podcast_id="10")
+        mock_metric.labels.return_value.inc.assert_called_once_with(2)

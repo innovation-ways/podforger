@@ -1,0 +1,131 @@
+/**
+ * E2E Test: Podcast Filter Order
+ *
+ * Verifies that:
+ * - Filter tabs appear in correct order (Active, Archived, All)
+ * - Default filter is "Active" when page loads
+ * - Filter buttons work correctly
+ */
+
+import { test, expect } from "../fixtures";
+
+test.describe("Podcast Filter Order and Default Selection", () => {
+  test.beforeEach(async ({ page, loginAndNavigateToDashboard }) => {
+    // Login and go to dashboard
+    await loginAndNavigateToDashboard();
+
+    // Navigate to My Podcasts page
+    await page.goto('/dashboard/podcasts');
+    await page.waitForLoadState('networkidle');
+  });
+
+  test("should display filter tabs in correct order: Active, Archived, All", async ({ page }) => {
+    // Wait for the page to load
+    await page.waitForSelector('[role="tablist"]');
+
+    // Get all tab buttons
+    const tabs = page.locator('[role="tab"]');
+    await expect(tabs).toHaveCount(3);
+
+    // Check order
+    await expect(tabs.nth(0)).toContainText('Active');
+    await expect(tabs.nth(1)).toContainText('Archived');
+    await expect(tabs.nth(2)).toContainText('All');
+  });
+
+  test("should have 'Active' filter selected by default", async ({ page }) => {
+    // Wait for the page to load
+    await page.waitForSelector('[role="tablist"]');
+
+    // Get the Active tab
+    const activeTab = page.locator('[role="tab"]', { hasText: 'Active' });
+
+    // Check that Active is selected (aria-selected="true")
+    await expect(activeTab).toHaveAttribute('aria-selected', 'true');
+
+    // Verify URL contains filter=active or no filter parameter (defaults to active)
+    const url = page.url();
+    expect(url.includes('filter=active') || !url.includes('filter=')).toBeTruthy();
+  });
+
+  test("should change filter when clicking on a different tab", async ({ page }) => {
+    // Wait for the page to load
+    await page.waitForSelector('[role="tablist"]');
+
+    // Click on Archived tab
+    const archivedTab = page.locator('[role="tab"]', { hasText: 'Archived' });
+    await archivedTab.click();
+
+    // Wait for URL to update
+    await page.waitForURL(/filter=archived/);
+
+    // Check that Archived is now selected
+    await expect(archivedTab).toHaveAttribute('aria-selected', 'true');
+
+    // Verify Active is not selected
+    const activeTab = page.locator('[role="tab"]', { hasText: 'Active' });
+    await expect(activeTab).toHaveAttribute('aria-selected', 'false');
+  });
+
+  test("should change filter to 'All' when clicking on All tab", async ({ page }) => {
+    // Wait for the page to load
+    await page.waitForSelector('[role="tablist"]');
+
+    // Click on All tab
+    const allTab = page.locator('[role="tab"]', { hasText: 'All' });
+    await allTab.click();
+
+    // Wait for URL to update
+    await page.waitForURL(/filter=all/);
+
+    // Check that All is now selected
+    await expect(allTab).toHaveAttribute('aria-selected', 'true');
+
+    // Verify Active is not selected
+    const activeTab = page.locator('[role="tab"]', { hasText: 'Active' });
+    await expect(activeTab).toHaveAttribute('aria-selected', 'false');
+  });
+
+  test("should respect URL parameter for filter when page loads", async ({ page }) => {
+    // Navigate to page with archived filter in URL
+    await page.goto('/dashboard/podcasts?filter=archived');
+    await page.waitForLoadState('networkidle');
+
+    // Wait for the tabs to load
+    await page.waitForSelector('[role="tablist"]');
+
+    // Check that Archived is selected
+    const archivedTab = page.locator('[role="tab"]', { hasText: 'Archived' });
+    await expect(archivedTab).toHaveAttribute('aria-selected', 'true');
+
+    // Verify Active is not selected
+    const activeTab = page.locator('[role="tab"]', { hasText: 'Active' });
+    await expect(activeTab).toHaveAttribute('aria-selected', 'false');
+  });
+
+  test("should persist filter selection when navigating back from a podcast detail", async ({ page }) => {
+    // Wait for the page to load
+    await page.waitForSelector('[role="tablist"]');
+
+    // Click on Archived tab
+    const archivedTab = page.locator('[role="tab"]', { hasText: 'Archived' });
+    await archivedTab.click();
+    await page.waitForURL(/filter=archived/);
+
+    // If there are podcasts, click on one
+    const podcastLink = page.locator('a[href*="/dashboard/podcasts/"]').first();
+    const hasPodcasts = await podcastLink.count() > 0;
+
+    if (hasPodcasts) {
+      await podcastLink.click();
+      await page.waitForLoadState('networkidle');
+
+      // Go back
+      await page.goBack();
+      await page.waitForLoadState('networkidle');
+
+      // Check that Archived is still selected
+      await expect(archivedTab).toHaveAttribute('aria-selected', 'true');
+    }
+  });
+});

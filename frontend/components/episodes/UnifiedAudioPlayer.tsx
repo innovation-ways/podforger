@@ -95,15 +95,27 @@ export function UnifiedAudioPlayer({
   // Play tracking mutation (F083)
   const recordPlayMutation = useRecordPlay();
 
-  // Calculate segment timings (cumulative start times)
+  // Calculate segment timings
+  // Uses backend-provided startTimeSeconds (which accounts for delays and crossfade)
+  // Falls back to cumulative calculation if not provided
   const segmentsWithTiming = useMemo((): SegmentWithTiming[] => {
-    let cumulativeTime = 0;
+    let fallbackCumulativeTime = 0;
     let topicCounter = 0;
 
-    return segments.map((segment) => {
-      const startTime = cumulativeTime;
+    return segments.map((segment, index) => {
       const segmentDuration = segment.durationSeconds || 0;
-      cumulativeTime += segmentDuration;
+
+      // Use backend's startTimeSeconds if available (accounts for delays/crossfade)
+      // Otherwise fall back to cumulative duration calculation
+      const startTime = (segment as { startTimeSeconds?: number }).startTimeSeconds ?? fallbackCumulativeTime;
+
+      // Calculate end time for this segment
+      // Note: The actual audio may have delays, but for seeking purposes,
+      // we calculate end time as start + duration (the content duration)
+      const endTime = startTime + segmentDuration;
+
+      // Update fallback cumulative time for segments without startTimeSeconds
+      fallbackCumulativeTime += segmentDuration;
 
       // Track topic index for color variation
       const isTopicSegment = segment.segmentType === 'topic';
@@ -112,7 +124,7 @@ export function UnifiedAudioPlayer({
       return {
         ...segment,
         startTimeSeconds: startTime,
-        endTimeSeconds: cumulativeTime,
+        endTimeSeconds: endTime,
         topicIndex,
       };
     });
