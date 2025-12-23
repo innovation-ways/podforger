@@ -771,6 +771,7 @@ async def discover_topics_task(payload: dict) -> None:
         # Determine if this is a "topics only" podcast (news segment disabled)
         # If segment_mix has news.included=false, topics are generated without articles
         is_topics_only = False
+        topics_enabled = True  # Default: topics are enabled
         content_area_names: list[str] = []
         topic_focus: str | None = None
 
@@ -779,7 +780,9 @@ async def discover_topics_task(payload: dict) -> None:
             if segment_mix and isinstance(segment_mix, dict):
                 segments = segment_mix.get("segments", {})
                 news_config = segments.get("news", {})
+                topics_config = segments.get("topics", {})
                 is_topics_only = not news_config.get("included", True)
+                topics_enabled = topics_config.get("included", True)
 
             # Extract content areas and topic focus for standalone topic generation
             if episode.podcast.content_areas:
@@ -789,6 +792,7 @@ async def discover_topics_task(payload: dict) -> None:
         logger.info(
             "topic_discovery_mode",
             is_topics_only=is_topics_only,
+            topics_enabled=topics_enabled,
             content_areas=content_area_names,
             topic_focus=topic_focus,
         )
@@ -796,6 +800,42 @@ async def discover_topics_task(payload: dict) -> None:
         # Wrap entire topic discovery in episode_context
         async with episode_context(episode_id=episode_id):
             try:
+                # Early exit if topics are disabled in segment_mix configuration
+                if not topics_enabled:
+                    logger.info(
+                        "topic_discovery_skipped_disabled",
+                        episode_id=episode_id,
+                        podcast_id=podcast_id,
+                        reason="Topics disabled in segment_mix configuration",
+                    )
+
+                    # Generate title based on news content only (no topics)
+                    async with track_stage(stage_name="generate_news_only_title"):
+                        from datetime import datetime
+                        episode.title = f"{datetime.now().strftime('%b %d')}: News Update"
+                        await session.commit()
+
+                    # Transition directly to script generation
+                    async with track_stage(stage_name="transition_writing_script"):
+                        episode_service = EpisodeService(session)
+                        await episode_service.transition_state(
+                            episode_id=episode_id,
+                            new_state=EpisodeStatus.WRITING_SCRIPT.value
+                        )
+
+                    # Queue script generation task (which will skip topic segments)
+                    async with track_stage(stage_name="queue_script_generation"):
+                        from app.services.task_queue_service import TaskQueueService
+                        task_service = TaskQueueService(session)
+                        await task_service.enqueue(
+                            task_type="generate_episode_scripts",
+                            payload={"episode_id": episode_id},
+                            priority=1
+                        )
+                        logger.info("script_generation_task_queued_no_topics")
+
+                    return
+
                 topic_service = TopicDiscoveryService(session)
 
                 # Stage 1: Check for existing unused topics first (common to both modes)

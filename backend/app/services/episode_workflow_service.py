@@ -345,66 +345,75 @@ class EpisodeWorkflowService:
             )
             segments.append(news)
 
-            # Main transition to topics
-            transition = await self.script_service.generate_transition_segment(
-                episode_id=episode.episode_id,
-                transition_type="main_transition",
-                from_segment_type="news",
-                to_segment_type="topic",
-                casters=all_casters,
-            )
-            segments.append(transition)
-
-        # 3. Topic segments (always enabled, duration from config)
-        # Distribute topic duration across all topics
-        total_topic_duration = segment_config["topics"]["targetDuration"]
-        topic_count = max(len(topics), 1)
-
-        # Calculate per-topic duration respecting the configured total
-        # Use a minimum of 1 minute per topic, but don't exceed total configured duration
-        min_per_topic = 1  # Absolute minimum per topic
-        per_topic_duration = max(total_topic_duration / topic_count, min_per_topic)
-
-        # If min_per_topic * topic_count exceeds total, reduce topic count
-        # This ensures we don't exceed the configured total duration
-        if per_topic_duration * topic_count > total_topic_duration + 1:
-            # The +1 is a small tolerance for rounding
-            per_topic_duration = max(total_topic_duration / topic_count, min_per_topic)
-
-        logger.info(
-            "topic_duration_calculated",
-            total_topic_duration=total_topic_duration,
-            topic_count=topic_count,
-            per_topic_duration=per_topic_duration,
-        )
-
-        for i, topic in enumerate(topics):
-            topic_casters = await self.caster_service.match_casters_to_segment(
-                podcast_id=episode.podcast_id, segment_type="topic", topic=topic
-            )
-
-            # Get articles related to this topic
-            topic_articles = articles[:3]  # Simplified - would use topic matching
-
-            topic_segment = await self.script_service.generate_topic_segment(
-                episode_id=episode.episode_id,
-                topic=topic,
-                articles=topic_articles,
-                casters=topic_casters or all_casters,
-                target_duration_minutes=per_topic_duration,
-            )
-            segments.append(topic_segment)
-
-            # Quick transition between topics (except last)
-            if i < len(topics) - 1:
-                quick_trans = await self.script_service.generate_transition_segment(
+            # Main transition to topics (only if topics are also enabled)
+            if segment_config["topics"]["enabled"] and topics:
+                transition = await self.script_service.generate_transition_segment(
                     episode_id=episode.episode_id,
-                    transition_type="quick_transition",
-                    from_segment_type="topic",
+                    transition_type="main_transition",
+                    from_segment_type="news",
                     to_segment_type="topic",
                     casters=all_casters,
                 )
-                segments.append(quick_trans)
+                segments.append(transition)
+
+        # 3. Topic segments (only if enabled in configuration)
+        if segment_config["topics"]["enabled"] and topics:
+            # Distribute topic duration across all topics
+            total_topic_duration = segment_config["topics"]["targetDuration"]
+            topic_count = max(len(topics), 1)
+
+            # Calculate per-topic duration respecting the configured total
+            # Use a minimum of 1 minute per topic, but don't exceed total configured duration
+            min_per_topic = 1  # Absolute minimum per topic
+            per_topic_duration = max(total_topic_duration / topic_count, min_per_topic)
+
+            # If min_per_topic * topic_count exceeds total, reduce topic count
+            # This ensures we don't exceed the configured total duration
+            if per_topic_duration * topic_count > total_topic_duration + 1:
+                # The +1 is a small tolerance for rounding
+                per_topic_duration = max(total_topic_duration / topic_count, min_per_topic)
+
+            logger.info(
+                "topic_duration_calculated",
+                total_topic_duration=total_topic_duration,
+                topic_count=topic_count,
+                per_topic_duration=per_topic_duration,
+            )
+
+            for i, topic in enumerate(topics):
+                topic_casters = await self.caster_service.match_casters_to_segment(
+                    podcast_id=episode.podcast_id, segment_type="topic", topic=topic
+                )
+
+                # Get articles related to this topic
+                topic_articles = articles[:3]  # Simplified - would use topic matching
+
+                topic_segment = await self.script_service.generate_topic_segment(
+                    episode_id=episode.episode_id,
+                    topic=topic,
+                    articles=topic_articles,
+                    casters=topic_casters or all_casters,
+                    target_duration_minutes=per_topic_duration,
+                )
+                segments.append(topic_segment)
+
+                # Quick transition between topics (except last)
+                if i < len(topics) - 1:
+                    quick_trans = await self.script_service.generate_transition_segment(
+                        episode_id=episode.episode_id,
+                        transition_type="quick_transition",
+                        from_segment_type="topic",
+                        to_segment_type="topic",
+                        casters=all_casters,
+                    )
+                    segments.append(quick_trans)
+        else:
+            logger.info(
+                "topic_segments_skipped",
+                episode_id=episode.episode_id,
+                topics_enabled=segment_config["topics"]["enabled"],
+                topics_count=len(topics),
+            )
 
         # 4. Outro (if enabled)
         if segment_config["outro"]["enabled"]:
@@ -442,6 +451,11 @@ class EpisodeWorkflowService:
             raise ValueError(f"Episode {episode_id} not found")
 
         try:
+            # Get podcast to check segment configuration
+            podcast = await self.db.get(Podcast, episode.podcast_id)
+            segment_config = self._get_segment_config(podcast) if podcast else {}
+            topics_enabled = segment_config.get("topics", {}).get("enabled", True)
+
             # Get existing topic assignments
             result = await self.db.execute(
                 select(Topic)
@@ -451,8 +465,14 @@ class EpisodeWorkflowService:
             )
             topics = list(result.scalars().all())
 
-            if not topics:
+            # Only require topics if they are enabled in the configuration
+            if not topics and topics_enabled:
                 raise ValueError(f"No topics assigned to episode {episode_id}")
+            elif not topics:
+                logger.info(
+                    "Generating scripts without topics (topics disabled in configuration)",
+                    episode_id=episode_id,
+                )
 
             # Get articles
             articles = await self._select_articles_for_episode(episode)

@@ -126,7 +126,7 @@ describe('TaskQueueList', () => {
   });
 
   // ============================================================================
-  // Filtering Tests (2 tests)
+  // Filtering Tests (5 tests)
   // ============================================================================
 
   test('should filter by status', async () => {
@@ -194,7 +194,108 @@ describe('TaskQueueList', () => {
       expect(mockDataProvider.getList).toHaveBeenCalledWith(
         'task-queue',
         expect.objectContaining({
-          filter: expect.objectContaining({ task_type: 'episode_generation' }),
+          filter: expect.objectContaining({ taskType: 'episode_generation' }),
+        })
+      );
+    });
+  });
+
+  test('should filter by created date preset - Last 7 days', async () => {
+    // Arrange
+    const user = userEvent.setup();
+    mockDataProvider.getList.mockResolvedValue({
+      data: [],
+      total: 0,
+    });
+
+    // Act
+    renderWithAdmin(<TaskQueueList />);
+
+    // Find and select created date preset filter
+    await waitFor(() => {
+      const datePresetFilter = screen.getByLabelText(/created/i);
+      expect(datePresetFilter).toBeInTheDocument();
+    });
+
+    const datePresetFilter = screen.getByLabelText(/created/i);
+    await user.selectOptions(datePresetFilter, 'last_7_days');
+
+    // Assert
+    await waitFor(() => {
+      expect(mockDataProvider.getList).toHaveBeenCalledWith(
+        'task-queue',
+        expect.objectContaining({
+          filter: expect.objectContaining({ createdDatePreset: 'last_7_days' }),
+        })
+      );
+    });
+  });
+
+  test('should filter by created date preset - Last 30 days', async () => {
+    // Arrange
+    const user = userEvent.setup();
+    mockDataProvider.getList.mockResolvedValue({
+      data: [],
+      total: 0,
+    });
+
+    // Act
+    renderWithAdmin(<TaskQueueList />);
+
+    // Find and select created date preset filter
+    await waitFor(() => {
+      const datePresetFilter = screen.getByLabelText(/created/i);
+      expect(datePresetFilter).toBeInTheDocument();
+    });
+
+    const datePresetFilter = screen.getByLabelText(/created/i);
+    await user.selectOptions(datePresetFilter, 'last_30_days');
+
+    // Assert
+    await waitFor(() => {
+      expect(mockDataProvider.getList).toHaveBeenCalledWith(
+        'task-queue',
+        expect.objectContaining({
+          filter: expect.objectContaining({ createdDatePreset: 'last_30_days' }),
+        })
+      );
+    });
+  });
+
+  test('should filter by custom date range', async () => {
+    // Arrange
+    const user = userEvent.setup();
+    mockDataProvider.getList.mockResolvedValue({
+      data: [],
+      total: 0,
+    });
+
+    // Act
+    renderWithAdmin(<TaskQueueList />);
+
+    // Find and set custom date filters
+    await waitFor(() => {
+      const dateFromFilter = screen.getByLabelText(/created from/i);
+      const dateToFilter = screen.getByLabelText(/created to/i);
+      expect(dateFromFilter).toBeInTheDocument();
+      expect(dateToFilter).toBeInTheDocument();
+    });
+
+    const dateFromFilter = screen.getByLabelText(/created from/i);
+    const dateToFilter = screen.getByLabelText(/created to/i);
+
+    await user.type(dateFromFilter, '2025-11-01');
+    await user.type(dateToFilter, '2025-11-07');
+
+    // Assert
+    await waitFor(() => {
+      expect(mockDataProvider.getList).toHaveBeenCalledWith(
+        'task-queue',
+        expect.objectContaining({
+          filter: expect.objectContaining({
+            createdDateFrom: expect.stringContaining('2025-11-01'),
+            createdDateTo: expect.stringContaining('2025-11-07'),
+          }),
         })
       );
     });

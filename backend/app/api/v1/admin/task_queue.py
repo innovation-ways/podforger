@@ -72,6 +72,9 @@ async def list_tasks(
     page_size: int = Query(25, ge=1, le=100),
     status: str | None = Query(None),
     task_type: str | None = Query(None),
+    created_date_preset: str | None = Query(None, alias="createdDatePreset"),
+    created_date_from: str | None = Query(None, alias="createdDateFrom"),
+    created_date_to: str | None = Query(None, alias="createdDateTo"),
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
 ):
@@ -81,6 +84,9 @@ async def list_tasks(
     Supports filtering by:
     - status: pending, running, completed, failed, cancelled
     - task_type: episode_generation, rss_fetch, classification, etc.
+    - created_date_preset: all, last_7_days, last_30_days
+    - created_date_from: ISO date string for custom date range start
+    - created_date_to: ISO date string for custom date range end
     """
     with task_response_time.labels(endpoint="list_tasks").time():
         try:
@@ -88,7 +94,13 @@ async def list_tasks(
                 "list_tasks_started",
                 admin_id=admin.user_id,
                 page=page,
-                filters={"status": status, "task_type": task_type},
+                filters={
+                    "status": status,
+                    "task_type": task_type,
+                    "created_date_preset": created_date_preset,
+                    "created_date_from": created_date_from,
+                    "created_date_to": created_date_to,
+                },
             )
 
             # Base query
@@ -100,6 +112,43 @@ async def list_tasks(
 
             if task_type:
                 query = query.where(TaskQueue.task_type == task_type)
+
+            # Apply date filters
+            if created_date_preset and created_date_preset != "all":
+                from datetime import timedelta
+
+                now = datetime.now(UTC)
+                if created_date_preset == "last_7_days":
+                    start_date = now - timedelta(days=7)
+                    query = query.where(TaskQueue.created_date >= start_date)
+                elif created_date_preset == "last_30_days":
+                    start_date = now - timedelta(days=30)
+                    query = query.where(TaskQueue.created_date >= start_date)
+
+            # Apply custom date range filters
+            if created_date_from:
+                try:
+                    from_date = datetime.fromisoformat(created_date_from.replace("Z", "+00:00"))
+                    query = query.where(TaskQueue.created_date >= from_date)
+                except ValueError:
+                    logger.warning(
+                        "invalid_created_date_from",
+                        created_date_from=created_date_from,
+                    )
+
+            if created_date_to:
+                try:
+                    to_date = datetime.fromisoformat(created_date_to.replace("Z", "+00:00"))
+                    # Add 1 day to include the entire "to" date
+                    from datetime import timedelta
+
+                    to_date = to_date + timedelta(days=1)
+                    query = query.where(TaskQueue.created_date < to_date)
+                except ValueError:
+                    logger.warning(
+                        "invalid_created_date_to",
+                        created_date_to=created_date_to,
+                    )
 
             # Get total count
             count_query = select(func.count()).select_from(query.subquery())

@@ -1,33 +1,39 @@
 /**
  * Recent Activity Feed Component
  *
- * Refined activity timeline with modern styling and clean typography.
+ * Modern, clean activity feed with click-to-view details functionality.
+ * Displays recent system activities with color-coded badges and timestamps.
  */
 
 import React, { useState, useEffect } from 'react';
 import {
   Box,
   Typography,
-  Pagination,
+  Button,
   CircularProgress,
   alpha,
   useTheme,
+  Fade,
 } from '@mui/material';
 import { useDataProvider, useNotify } from 'react-admin';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { ActivityEntry } from './types';
 import { tokens } from '../../theme';
+import ActivityDetailModal from './ActivityDetailModal';
 
 const RecentActivityFeed: React.FC = () => {
   const [activities, setActivities] = useState<ActivityEntry[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
+  const [selectedActivity, setSelectedActivity] = useState<ActivityEntry | null>(null);
+  const [modalOpen, setModalOpen] = useState(false);
   const dataProvider = useDataProvider();
   const notify = useNotify();
   const muiTheme = useTheme();
   const isDark = muiTheme.palette.mode === 'dark';
 
-  const limit = 10;
+  const limit = 5; // Show 5 items for a cleaner, shorter display
 
   const fetchActivities = async () => {
     try {
@@ -77,6 +83,20 @@ const RecentActivityFeed: React.FC = () => {
     return tokens.slate[500];
   };
 
+  const handleActivityClick = (activity: ActivityEntry) => {
+    setSelectedActivity(activity);
+    setModalOpen(true);
+  };
+
+  const handleModalClose = () => {
+    setModalOpen(false);
+    setTimeout(() => setSelectedActivity(null), 200); // Clear after animation
+  };
+
+  const handleLoadMore = () => {
+    setPage(page + 1);
+  };
+
   if (loading) {
     return (
       <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}>
@@ -100,166 +120,164 @@ const RecentActivityFeed: React.FC = () => {
   }
 
   return (
-    <Box>
-      {/* Activity List */}
-      <Box sx={{ display: 'flex', flexDirection: 'column' }}>
-        {activities.map((activity, index) => {
-          const actionColor = getActionColor(activity.actionType);
-          const isLast = index === activities.length - 1;
+    <>
+      <Box>
+        {/* Activity List */}
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+          {activities.map((activity, index) => {
+            const actionColor = getActionColor(activity.actionType);
 
-          return (
-            <Box
-              key={activity.id}
-              sx={{
-                display: 'flex',
-                gap: 2,
-                py: 2,
-                px: 1,
-                borderBottom: isLast ? 'none' : `1px solid ${isDark ? tokens.slate[800] : tokens.slate[100]}`,
-                transition: 'background-color 0.15s ease',
-                borderRadius: 1,
-                '&:hover': {
-                  backgroundColor: isDark ? alpha(tokens.slate[800], 0.3) : alpha(tokens.slate[100], 0.5),
-                },
-              }}
-            >
-              {/* Timeline dot */}
-              <Box
-                sx={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  pt: 0.5,
-                }}
-              >
+            return (
+              <Fade in={true} timeout={300} style={{ transitionDelay: `${index * 50}ms` }} key={activity.id}>
                 <Box
+                  onClick={() => handleActivityClick(activity)}
                   sx={{
-                    width: 10,
-                    height: 10,
-                    borderRadius: '50%',
-                    backgroundColor: actionColor,
-                    boxShadow: `0 0 8px ${alpha(actionColor, 0.4)}`,
+                    display: 'flex',
+                    gap: 2,
+                    p: 2,
+                    borderRadius: 2,
+                    backgroundColor: isDark ? alpha(tokens.slate[800], 0.3) : alpha(tokens.slate[100], 0.5),
+                    border: `1px solid ${isDark ? alpha(tokens.slate[700], 0.3) : alpha(tokens.slate[200], 0.8)}`,
+                    cursor: 'pointer',
+                    transition: 'all 0.2s ease',
+                    '&:hover': {
+                      backgroundColor: isDark ? alpha(tokens.slate[800], 0.5) : alpha(tokens.slate[200], 0.7),
+                      borderColor: isDark ? tokens.slate[600] : tokens.slate[300],
+                      transform: 'translateX(4px)',
+                      boxShadow: isDark
+                        ? `0 4px 12px ${alpha(tokens.slate[950], 0.5)}`
+                        : `0 4px 12px ${alpha(tokens.slate[300], 0.3)}`,
+                    },
                   }}
-                />
-                {!isLast && (
+                >
+                  {/* Status Indicator */}
                   <Box
                     sx={{
-                      width: 2,
-                      flexGrow: 1,
-                      backgroundColor: isDark ? tokens.slate[800] : tokens.slate[200],
-                      mt: 1,
-                      borderRadius: 1,
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      pt: 0.5,
                     }}
-                  />
-                )}
-              </Box>
+                  >
+                    <Box
+                      sx={{
+                        width: 8,
+                        height: 8,
+                        borderRadius: '50%',
+                        backgroundColor: actionColor,
+                        boxShadow: `0 0 10px ${alpha(actionColor, 0.5)}`,
+                      }}
+                    />
+                  </Box>
 
-              {/* Content */}
-              <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
-                  <Typography
-                    sx={{
-                      fontWeight: 500,
-                      fontSize: '0.875rem',
-                      color: isDark ? tokens.slate[200] : tokens.slate[800],
-                    }}
-                  >
-                    {activity.userName}
-                  </Typography>
-                  <Box
-                    sx={{
-                      px: 1,
-                      py: 0.25,
-                      borderRadius: 1,
-                      backgroundColor: alpha(actionColor, isDark ? 0.15 : 0.1),
-                    }}
-                  >
+                  {/* Content */}
+                  <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                    {/* User and Action */}
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.75, flexWrap: 'wrap' }}>
+                      <Typography
+                        sx={{
+                          fontWeight: 600,
+                          fontSize: '0.875rem',
+                          color: isDark ? tokens.slate[200] : tokens.slate[800],
+                        }}
+                      >
+                        {activity.userName}
+                      </Typography>
+                      <Box
+                        sx={{
+                          px: 1.5,
+                          py: 0.5,
+                          borderRadius: 1.5,
+                          backgroundColor: alpha(actionColor, isDark ? 0.2 : 0.15),
+                          border: `1px solid ${alpha(actionColor, isDark ? 0.3 : 0.25)}`,
+                        }}
+                      >
+                        <Typography
+                          sx={{
+                            fontFamily: '"JetBrains Mono", monospace',
+                            fontSize: '0.65rem',
+                            fontWeight: 600,
+                            color: actionColor,
+                            textTransform: 'uppercase',
+                            letterSpacing: '0.06em',
+                          }}
+                        >
+                          {activity.actionType}
+                        </Typography>
+                      </Box>
+                    </Box>
+
+                    {/* Resource Info */}
+                    {activity.resourceType && (
+                      <Typography
+                        sx={{
+                          fontSize: '0.8rem',
+                          color: isDark ? tokens.slate[400] : tokens.slate[600],
+                          mb: 0.5,
+                        }}
+                      >
+                        {activity.resourceType}
+                        {activity.resourceId && (
+                          <Typography
+                            component="span"
+                            sx={{
+                              fontFamily: '"JetBrains Mono", monospace',
+                              fontSize: '0.75rem',
+                              color: isDark ? tokens.slate[500] : tokens.slate[500],
+                              ml: 0.5,
+                            }}
+                          >
+                            #{activity.resourceId}
+                          </Typography>
+                        )}
+                      </Typography>
+                    )}
+
+                    {/* Timestamp */}
                     <Typography
                       sx={{
                         fontFamily: '"JetBrains Mono", monospace',
-                        fontSize: '0.65rem',
-                        fontWeight: 500,
-                        color: actionColor,
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.05em',
+                        fontSize: '0.7rem',
+                        color: isDark ? tokens.slate[600] : tokens.slate[400],
                       }}
                     >
-                      {activity.actionType}
+                      {formatTimestamp(activity.createdAt)}
                     </Typography>
                   </Box>
                 </Box>
+              </Fade>
+            );
+          })}
+        </Box>
 
-                {activity.resourceType && (
-                  <Typography
-                    sx={{
-                      fontSize: '0.8rem',
-                      color: isDark ? tokens.slate[400] : tokens.slate[600],
-                      mb: 0.5,
-                    }}
-                  >
-                    {activity.resourceType}
-                    {activity.resourceId && (
-                      <Typography
-                        component="span"
-                        sx={{
-                          fontFamily: '"JetBrains Mono", monospace',
-                          fontSize: '0.75rem',
-                          color: isDark ? tokens.slate[500] : tokens.slate[500],
-                          ml: 0.5,
-                        }}
-                      >
-                        #{activity.resourceId}
-                      </Typography>
-                    )}
-                  </Typography>
-                )}
-
-                <Typography
-                  sx={{
-                    fontFamily: '"JetBrains Mono", monospace',
-                    fontSize: '0.7rem',
-                    color: isDark ? tokens.slate[500] : tokens.slate[400],
-                  }}
-                >
-                  {formatTimestamp(activity.createdAt)}
-                </Typography>
-              </Box>
-            </Box>
-          );
-        })}
+        {/* Load More Button */}
+        {activities.length < total && (
+          <Box sx={{ display: 'flex', justifyContent: 'center', mt: 3 }}>
+            <Button
+              onClick={handleLoadMore}
+              disabled={loading}
+              endIcon={<ExpandMoreIcon />}
+              sx={{
+                textTransform: 'none',
+                fontWeight: 500,
+                fontSize: '0.8rem',
+                color: tokens.emerald[500],
+                borderColor: isDark ? alpha(tokens.emerald[500], 0.3) : alpha(tokens.emerald[500], 0.2),
+                '&:hover': {
+                  borderColor: tokens.emerald[500],
+                  backgroundColor: alpha(tokens.emerald[500], isDark ? 0.1 : 0.05),
+                },
+              }}
+              variant="outlined"
+            >
+              Load More Activities
+            </Button>
+          </Box>
+        )}
       </Box>
 
-      {/* Pagination */}
-      {total > limit && (
-        <Box
-          sx={{
-            display: 'flex',
-            justifyContent: 'center',
-            pt: 2,
-            mt: 1,
-            borderTop: `1px solid ${isDark ? tokens.slate[800] : tokens.slate[200]}`,
-          }}
-        >
-          <Pagination
-            count={Math.ceil(total / limit)}
-            page={page}
-            onChange={(_, value) => setPage(value)}
-            size="small"
-            sx={{
-              '& .MuiPaginationItem-root': {
-                fontFamily: '"JetBrains Mono", monospace',
-                fontSize: '0.75rem',
-                color: isDark ? tokens.slate[400] : tokens.slate[600],
-                '&.Mui-selected': {
-                  backgroundColor: alpha(tokens.emerald[500], isDark ? 0.15 : 0.1),
-                  color: tokens.emerald[isDark ? 400 : 600],
-                },
-              },
-            }}
-          />
-        </Box>
-      )}
-    </Box>
+      {/* Activity Detail Modal */}
+      <ActivityDetailModal activity={selectedActivity} open={modalOpen} onClose={handleModalClose} />
+    </>
   );
 };
 

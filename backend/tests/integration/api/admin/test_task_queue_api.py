@@ -150,6 +150,163 @@ class TestTaskQueueListEndpoint:
 
         assert response.status_code == 200
 
+    async def test_list_tasks_filter_by_task_type(self, client_admin: AsyncClient, session: AsyncSession):
+        """Should filter tasks by task type."""
+        # Create tasks with different types
+        for task_type in ["episode_generation", "rss_fetch", "classification"]:
+            task = TaskQueue(
+                task_type=task_type,
+                status="pending",
+                priority=1,
+                task_payload={}
+            )
+            session.add(task)
+        await session.commit()
+
+        response = await client_admin.get(
+            "/api/v1/admin/task-queue",
+            params={"task_type": "episode_generation"}
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        # Verify only episode_generation tasks are returned
+        for task in data["data"]:
+            assert task["taskType"] == "episode_generation"
+
+    async def test_list_tasks_filter_by_created_date_preset_last_7_days(self, client_admin: AsyncClient, session: AsyncSession):
+        """Should filter tasks by created date preset - last 7 days."""
+        from datetime import datetime, UTC, timedelta
+
+        # Create tasks with different creation dates
+        now = datetime.now(UTC)
+
+        # Task from 5 days ago (should be included)
+        task1 = TaskQueue(
+            task_type="test_task",
+            status="completed",
+            priority=1,
+            task_payload={},
+            created_date=now - timedelta(days=5)
+        )
+        session.add(task1)
+
+        # Task from 10 days ago (should NOT be included)
+        task2 = TaskQueue(
+            task_type="test_task",
+            status="completed",
+            priority=1,
+            task_payload={},
+            created_date=now - timedelta(days=10)
+        )
+        session.add(task2)
+
+        await session.commit()
+
+        response = await client_admin.get(
+            "/api/v1/admin/task-queue",
+            params={"createdDatePreset": "last_7_days"}
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+
+        # Verify that only tasks from last 7 days are returned
+        returned_ids = [task["id"] for task in data["data"]]
+        assert task1.task_id in returned_ids
+        assert task2.task_id not in returned_ids
+
+    async def test_list_tasks_filter_by_created_date_preset_last_30_days(self, client_admin: AsyncClient, session: AsyncSession):
+        """Should filter tasks by created date preset - last 30 days."""
+        from datetime import datetime, UTC, timedelta
+
+        # Create tasks with different creation dates
+        now = datetime.now(UTC)
+
+        # Task from 20 days ago (should be included)
+        task1 = TaskQueue(
+            task_type="test_task",
+            status="completed",
+            priority=1,
+            task_payload={},
+            created_date=now - timedelta(days=20)
+        )
+        session.add(task1)
+
+        # Task from 40 days ago (should NOT be included)
+        task2 = TaskQueue(
+            task_type="test_task",
+            status="completed",
+            priority=1,
+            task_payload={},
+            created_date=now - timedelta(days=40)
+        )
+        session.add(task2)
+
+        await session.commit()
+
+        response = await client_admin.get(
+            "/api/v1/admin/task-queue",
+            params={"createdDatePreset": "last_30_days"}
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+
+        # Verify that only tasks from last 30 days are returned
+        returned_ids = [task["id"] for task in data["data"]]
+        assert task1.task_id in returned_ids
+        assert task2.task_id not in returned_ids
+
+    async def test_list_tasks_filter_by_custom_date_range(self, client_admin: AsyncClient, session: AsyncSession):
+        """Should filter tasks by custom date range."""
+        from datetime import datetime, UTC, timedelta
+
+        # Create tasks with different creation dates
+        now = datetime.now(UTC)
+
+        # Task from 5 days ago (should be included in 10-day range)
+        task1 = TaskQueue(
+            task_type="test_task",
+            status="completed",
+            priority=1,
+            task_payload={},
+            created_date=now - timedelta(days=5)
+        )
+        session.add(task1)
+
+        # Task from 15 days ago (should NOT be included in 10-day range)
+        task2 = TaskQueue(
+            task_type="test_task",
+            status="completed",
+            priority=1,
+            task_payload={},
+            created_date=now - timedelta(days=15)
+        )
+        session.add(task2)
+
+        await session.commit()
+
+        # Filter for tasks from 10 days ago to today
+        from_date = (now - timedelta(days=10)).isoformat()
+        to_date = now.isoformat()
+
+        response = await client_admin.get(
+            "/api/v1/admin/task-queue",
+            params={
+                "createdDateFrom": from_date,
+                "createdDateTo": to_date
+            }
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+
+        # Verify that only tasks within the date range are returned
+        returned_ids = [task["id"] for task in data["data"]]
+        assert task1.task_id in returned_ids
+        assert task2.task_id not in returned_ids
+
 
 @pytest.mark.asyncio
 class TestTaskQueueGetEndpoint:

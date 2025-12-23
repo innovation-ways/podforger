@@ -920,6 +920,171 @@ class TestGenerateAllScripts:
         intro_call = service.script_service.generate_intro_segment.call_args
         assert intro_call[1]["casters"] == mock_casters
 
+    @pytest.mark.asyncio
+    async def test_generate_all_scripts_topics_disabled_skips_topic_segments(
+        self, mock_db_session, mock_episode, mock_casters, mock_topics, mock_articles
+    ):
+        """Should skip topic segments when topics are disabled in segment_mix configuration.
+
+        This is a critical test for the bug fix where episodes were including topic segments
+        even when topics.included was set to False in the podcast configuration.
+        """
+        # Create podcast with topics DISABLED
+        mock_podcast = MagicMock(spec=Podcast)
+        mock_podcast.podcast_id = 1
+        mock_podcast.segment_mix = {
+            "segments": {
+                "intro": {"included": True, "targetMinutes": 0.5},
+                "news": {"included": True, "targetMinutes": 11},
+                "topics": {"included": False, "targetMinutes": 0},  # Topics disabled!
+                "outro": {"included": False, "targetMinutes": 0},
+            },
+            "totalDurationMinutes": 11.5,
+        }
+
+        mock_db_session.get = AsyncMock(return_value=mock_podcast)
+        mock_result = MagicMock()
+        mock_result.scalars.return_value.all.return_value = mock_casters
+        mock_db_session.execute = AsyncMock(return_value=mock_result)
+        mock_db_session.commit = AsyncMock()
+
+        mock_intro = MagicMock(spec=EpisodeSegment, segment_type="intro")
+        mock_news = MagicMock(spec=EpisodeSegment, segment_type="news")
+
+        service = EpisodeWorkflowService(mock_db_session)
+        service.caster_service.match_casters_to_segment = AsyncMock(return_value=mock_casters)
+
+        service.script_service.generate_intro_segment = AsyncMock(return_value=mock_intro)
+        service.script_service.generate_news_segment = AsyncMock(return_value=mock_news)
+        service.script_service.generate_transition_segment = AsyncMock()
+        service.script_service.generate_topic_segment = AsyncMock()
+        service.script_service.generate_outro_segment = AsyncMock()
+
+        result = await service._generate_all_scripts(mock_episode, mock_topics, mock_articles)
+
+        # Verify topic segments were NOT generated
+        service.script_service.generate_topic_segment.assert_not_called()
+
+        # Verify main_transition to topics was NOT generated (since topics are disabled)
+        service.script_service.generate_transition_segment.assert_not_called()
+
+        # Verify only intro and news segments were created
+        segment_types = [seg.segment_type for seg in result]
+        assert "intro" in segment_types
+        assert "news" in segment_types
+        assert "topic" not in segment_types
+        assert "main_transition" not in segment_types
+        assert "quick_transition" not in segment_types
+
+        # Should only have 2 segments (intro + news)
+        assert len(result) == 2
+
+    @pytest.mark.asyncio
+    async def test_generate_all_scripts_topics_disabled_no_main_transition(
+        self, mock_db_session, mock_episode, mock_casters, mock_topics, mock_articles
+    ):
+        """Should not generate main_transition when topics are disabled.
+
+        The main_transition segment is used to transition from news to topics.
+        If topics are disabled, this transition should not be generated.
+        """
+        # Create podcast with topics DISABLED but news ENABLED
+        mock_podcast = MagicMock(spec=Podcast)
+        mock_podcast.podcast_id = 1
+        mock_podcast.segment_mix = {
+            "segments": {
+                "intro": {"included": True, "targetMinutes": 0.5},
+                "news": {"included": True, "targetMinutes": 11},
+                "topics": {"included": False, "targetMinutes": 0},  # Topics disabled!
+                "outro": {"included": True, "targetMinutes": 0.5},
+            },
+            "totalDurationMinutes": 12,
+        }
+
+        mock_db_session.get = AsyncMock(return_value=mock_podcast)
+        mock_result = MagicMock()
+        mock_result.scalars.return_value.all.return_value = mock_casters
+        mock_db_session.execute = AsyncMock(return_value=mock_result)
+        mock_db_session.commit = AsyncMock()
+
+        mock_intro = MagicMock(spec=EpisodeSegment, segment_type="intro")
+        mock_news = MagicMock(spec=EpisodeSegment, segment_type="news")
+        mock_outro = MagicMock(spec=EpisodeSegment, segment_type="outro")
+
+        service = EpisodeWorkflowService(mock_db_session)
+        service.caster_service.match_casters_to_segment = AsyncMock(return_value=mock_casters)
+
+        service.script_service.generate_intro_segment = AsyncMock(return_value=mock_intro)
+        service.script_service.generate_news_segment = AsyncMock(return_value=mock_news)
+        service.script_service.generate_transition_segment = AsyncMock()
+        service.script_service.generate_topic_segment = AsyncMock()
+        service.script_service.generate_outro_segment = AsyncMock(return_value=mock_outro)
+
+        result = await service._generate_all_scripts(mock_episode, mock_topics, mock_articles)
+
+        # Verify no transition segments were generated (no main_transition or quick_transition)
+        service.script_service.generate_transition_segment.assert_not_called()
+
+        # Verify the expected segments: intro, news, outro
+        segment_types = [seg.segment_type for seg in result]
+        assert segment_types == ["intro", "news", "outro"]
+
+    @pytest.mark.asyncio
+    async def test_generate_all_scripts_topics_enabled_generates_topics(
+        self, mock_db_session, mock_episode, mock_casters, mock_topics, mock_articles
+    ):
+        """Should generate topic segments when topics are explicitly enabled.
+
+        This test confirms normal behavior when topics are enabled.
+        """
+        # Create podcast with topics ENABLED
+        mock_podcast = MagicMock(spec=Podcast)
+        mock_podcast.podcast_id = 1
+        mock_podcast.segment_mix = {
+            "segments": {
+                "intro": {"included": True, "targetMinutes": 0.5},
+                "news": {"included": True, "targetMinutes": 5},
+                "topics": {"included": True, "targetMinutes": 15},  # Topics enabled!
+                "outro": {"included": True, "targetMinutes": 0.5},
+            },
+            "totalDurationMinutes": 21,
+        }
+
+        mock_db_session.get = AsyncMock(return_value=mock_podcast)
+        mock_result = MagicMock()
+        mock_result.scalars.return_value.all.return_value = mock_casters
+        mock_db_session.execute = AsyncMock(return_value=mock_result)
+        mock_db_session.commit = AsyncMock()
+
+        mock_intro = MagicMock(spec=EpisodeSegment, segment_type="intro")
+        mock_news = MagicMock(spec=EpisodeSegment, segment_type="news")
+        mock_main_trans = MagicMock(spec=EpisodeSegment, segment_type="main_transition")
+        mock_topic_seg = MagicMock(spec=EpisodeSegment, segment_type="topic")
+        mock_quick_trans = MagicMock(spec=EpisodeSegment, segment_type="quick_transition")
+        mock_outro = MagicMock(spec=EpisodeSegment, segment_type="outro")
+
+        service = EpisodeWorkflowService(mock_db_session)
+        service.caster_service.match_casters_to_segment = AsyncMock(return_value=mock_casters)
+
+        service.script_service.generate_intro_segment = AsyncMock(return_value=mock_intro)
+        service.script_service.generate_news_segment = AsyncMock(return_value=mock_news)
+        service.script_service.generate_transition_segment = AsyncMock(
+            side_effect=[mock_main_trans, mock_quick_trans, mock_quick_trans]
+        )
+        service.script_service.generate_topic_segment = AsyncMock(return_value=mock_topic_seg)
+        service.script_service.generate_outro_segment = AsyncMock(return_value=mock_outro)
+
+        result = await service._generate_all_scripts(mock_episode, mock_topics, mock_articles)
+
+        # Verify topic segments WERE generated (3 topics)
+        assert service.script_service.generate_topic_segment.call_count == 3
+
+        # Verify transitions were generated (1 main + 2 quick between topics)
+        assert service.script_service.generate_transition_segment.call_count == 3
+
+        # Expected: intro + news + main_trans + topic*3 + quick_trans*2 + outro = 9 segments
+        assert len(result) == 9
+
 
 @pytest.mark.unit
 class TestGenerateScriptsForExistingEpisode:

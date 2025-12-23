@@ -11,7 +11,6 @@ import { useDataProvider, useNotify } from 'react-admin';
 
 import SystemStatusCards from './SystemStatusCards';
 import RecentActivityFeed from './RecentActivityFeed';
-import QuickActionsPanel from './QuickActionsPanel';
 import ChartsSection from './ChartsSection';
 import AutoRefreshToggle from './AutoRefreshToggle';
 import { DashboardStats, RefreshInterval } from './types';
@@ -150,77 +149,32 @@ export const AdminDashboard: React.FC = () => {
       {/* Status Cards */}
       <SystemStatusCards stats={stats} loading={loading} />
 
-      {/* Main Content Grid */}
+      {/* Charts Section - Moved above Recent Activity */}
+      <Box sx={{ mt: 4 }}>
+        <ChartsSection />
+      </Box>
+
+      {/* Recent Activity - Now full width without Quick Actions */}
       <Box
         sx={{
-          display: 'grid',
-          gridTemplateColumns: { xs: '1fr', lg: '1fr 1fr' },
-          gap: 3,
           mt: 4,
+          backgroundColor: isDark ? tokens.slate[900] : '#ffffff',
+          border: `1px solid ${isDark ? tokens.slate[800] : tokens.slate[200]}`,
+          borderRadius: 3,
+          overflow: 'hidden',
         }}
       >
-        {/* Recent Activity */}
         <Box
           sx={{
-            backgroundColor: isDark ? tokens.slate[900] : '#ffffff',
-            border: `1px solid ${isDark ? tokens.slate[800] : tokens.slate[200]}`,
-            borderRadius: 3,
-            overflow: 'hidden',
+            px: 3,
+            py: 2.5,
+            borderBottom: `1px solid ${isDark ? tokens.slate[800] : tokens.slate[200]}`,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
           }}
         >
-          <Box
-            sx={{
-              px: 3,
-              py: 2.5,
-              borderBottom: `1px solid ${isDark ? tokens.slate[800] : tokens.slate[200]}`,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-            }}
-          >
-            <Box>
-              <Typography
-                variant="h6"
-                sx={{
-                  fontWeight: 600,
-                  fontSize: '1rem',
-                  color: isDark ? tokens.slate[100] : tokens.slate[900],
-                }}
-              >
-                Recent Activity
-              </Typography>
-              <Typography
-                variant="caption"
-                sx={{
-                  color: isDark ? tokens.slate[500] : tokens.slate[500],
-                  fontFamily: '"JetBrains Mono", monospace',
-                }}
-              >
-                Latest system events
-              </Typography>
-            </Box>
-          </Box>
-          <Box sx={{ p: 2 }}>
-            <RecentActivityFeed />
-          </Box>
-        </Box>
-
-        {/* Quick Actions */}
-        <Box
-          sx={{
-            backgroundColor: isDark ? tokens.slate[900] : '#ffffff',
-            border: `1px solid ${isDark ? tokens.slate[800] : tokens.slate[200]}`,
-            borderRadius: 3,
-            overflow: 'hidden',
-          }}
-        >
-          <Box
-            sx={{
-              px: 3,
-              py: 2.5,
-              borderBottom: `1px solid ${isDark ? tokens.slate[800] : tokens.slate[200]}`,
-            }}
-          >
+          <Box>
             <Typography
               variant="h6"
               sx={{
@@ -229,7 +183,7 @@ export const AdminDashboard: React.FC = () => {
                 color: isDark ? tokens.slate[100] : tokens.slate[900],
               }}
             >
-              Quick Actions
+              Recent Activity
             </Typography>
             <Typography
               variant="caption"
@@ -238,18 +192,13 @@ export const AdminDashboard: React.FC = () => {
                 fontFamily: '"JetBrains Mono", monospace',
               }}
             >
-              Common operations
+              Latest system events
             </Typography>
           </Box>
-          <Box sx={{ p: 3 }}>
-            <QuickActionsPanel onActionComplete={fetchDashboardStats} />
-          </Box>
         </Box>
-      </Box>
-
-      {/* Charts Section */}
-      <Box sx={{ mt: 4 }}>
-        <ChartsSection />
+        <Box sx={{ p: 3 }}>
+          <RecentActivityFeed />
+        </Box>
       </Box>
     </Box>
   );

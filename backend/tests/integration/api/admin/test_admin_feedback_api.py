@@ -25,13 +25,16 @@ async def sample_feedback(session: AsyncSession, test_user: User) -> FeedbackSub
         message="Sample feedback message",
         email=test_user.email
     )
-    return await service.create_submission(
+    submission = await service.create_submission(
         session=session,
         data=data,
         user_id=test_user.user_id,
         ip_address="192.168.1.1",
         user_email=test_user.email
     )
+    await session.commit()
+    await session.refresh(submission)
+    return submission
 
 
 class TestListFeedback:

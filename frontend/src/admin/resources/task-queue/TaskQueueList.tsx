@@ -11,7 +11,7 @@
  * - Column order: ID, Task Type, Status, Progress, Created, Started, Completed, Retried, Error, Actions
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import {
   List,
   Datagrid,
@@ -24,10 +24,10 @@ import {
   DateInput,
   TopToolbar,
   ExportButton,
+  FilterButton,
   useUpdate,
   useRefresh,
   useNotify,
-  useListContext,
   useRecordContext,
 } from 'react-admin';
 import {
@@ -37,10 +37,6 @@ import {
   Typography,
   Tooltip,
   IconButton,
-  Paper,
-  Collapse,
-  Button,
-  Grid,
   alpha,
   useTheme,
 } from '@mui/material';
@@ -52,35 +48,30 @@ import ErrorIcon from '@mui/icons-material/Error';
 import HourglassEmptyIcon from '@mui/icons-material/HourglassEmpty';
 import PlayCircleIcon from '@mui/icons-material/PlayCircle';
 import BlockIcon from '@mui/icons-material/Block';
-import FilterListIcon from '@mui/icons-material/FilterList';
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
-import ExpandLessIcon from '@mui/icons-material/ExpandLess';
-import ClearAllIcon from '@mui/icons-material/ClearAll';
 import { TaskQueue, TaskStatus, TASK_TYPES } from './types';
 
 /**
- * Comprehensive filters for task queue list
- * All columns can be filtered
+ * Task Queue Filters
+ * Comprehensive filter set with Task Type, Task ID, Status, and Created Date
  */
-const TaskQueueFilters = [
+const taskQueueFilters = [
   <TextInput
     key="id"
     source="id"
     label="Task ID"
+    alwaysOn
     resettable
-    size="small"
-    sx={{ minWidth: 120 }}
   />,
   <SelectInput
     key="taskType"
     source="taskType"
     label="Task Type"
-    choices={TASK_TYPES.map((type) => ({
+    choices={TASK_TYPES.map(type => ({
       id: type,
-      name: type.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())
+      name: type.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()),
     }))}
-    size="small"
-    sx={{ minWidth: 160 }}
+    alwaysOn
+    resettable
   />,
   <SelectInput
     key="status"
@@ -93,305 +84,39 @@ const TaskQueueFilters = [
       { id: 'failed', name: 'Failed' },
       { id: 'cancelled', name: 'Cancelled' },
     ]}
-    size="small"
-    sx={{ minWidth: 140 }}
+    alwaysOn
+    resettable
   />,
   <SelectInput
-    key="progressPercent"
-    source="progressPercent"
-    label="Progress"
+    key="createdDatePreset"
+    source="createdDatePreset"
+    label="Created"
     choices={[
-      { id: '0', name: '0%' },
-      { id: '25', name: '25%+' },
-      { id: '50', name: '50%+' },
-      { id: '75', name: '75%+' },
-      { id: '100', name: '100%' },
+      { id: 'all', name: 'All time' },
+      { id: 'last_7_days', name: 'Last 7 days' },
+      { id: 'last_30_days', name: 'Last 30 days' },
     ]}
-    size="small"
-    sx={{ minWidth: 120 }}
+    alwaysOn
+    resettable
   />,
   <DateInput
-    key="createdDate_gte"
-    source="createdDate_gte"
-    label="Created After"
-    size="small"
-    sx={{ minWidth: 140 }}
+    key="createdDateFrom"
+    source="createdDateFrom"
+    label="Created From (Custom)"
   />,
   <DateInput
-    key="createdDate_lte"
-    source="createdDate_lte"
-    label="Created Before"
-    size="small"
-    sx={{ minWidth: 140 }}
-  />,
-  <SelectInput
-    key="retryCount"
-    source="retryCount"
-    label="Retried"
-    choices={[
-      { id: '0', name: 'Never (0)' },
-      { id: '1', name: '1+ times' },
-      { id: '2', name: '2+ times' },
-      { id: '3', name: '3+ times' },
-    ]}
-    size="small"
-    sx={{ minWidth: 130 }}
-  />,
-  <SelectInput
-    key="hasError"
-    source="hasError"
-    label="Has Error"
-    choices={[
-      { id: 'true', name: 'Yes' },
-      { id: 'false', name: 'No' },
-    ]}
-    size="small"
-    sx={{ minWidth: 120 }}
+    key="createdDateTo"
+    source="createdDateTo"
+    label="Created To (Custom)"
   />,
 ];
-
-/**
- * Collapsible Filter Panel Component
- * Elegant, organized filter UI that can be expanded/collapsed
- */
-const FilterPanel: React.FC = () => {
-  const [expanded, setExpanded] = useState(false);
-  const { filterValues, setFilters, displayedFilters } = useListContext();
-  const theme = useTheme();
-
-  const hasActiveFilters = Object.keys(filterValues).length > 0;
-  const activeFilterCount = Object.keys(filterValues).length;
-
-  const clearAllFilters = () => {
-    setFilters({}, []);
-  };
-
-  return (
-    <Paper
-      elevation={0}
-      sx={{
-        mb: 2,
-        border: `1px solid ${alpha(theme.palette.divider, 0.12)}`,
-        borderRadius: 2,
-        overflow: 'hidden',
-        backgroundColor: alpha(theme.palette.background.paper, 0.6),
-        backdropFilter: 'blur(8px)',
-      }}
-    >
-      {/* Filter Header */}
-      <Box
-        sx={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          px: 2,
-          py: 1.5,
-          borderBottom: expanded ? `1px solid ${alpha(theme.palette.divider, 0.08)}` : 'none',
-          cursor: 'pointer',
-          transition: 'background-color 0.2s ease',
-          '&:hover': {
-            backgroundColor: alpha(theme.palette.action.hover, 0.04),
-          },
-        }}
-        onClick={() => setExpanded(!expanded)}
-      >
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-          <FilterListIcon
-            sx={{
-              color: hasActiveFilters ? 'primary.main' : 'text.secondary',
-              fontSize: 20,
-            }}
-          />
-          <Typography
-            variant="subtitle2"
-            sx={{
-              fontWeight: 600,
-              color: hasActiveFilters ? 'primary.main' : 'text.primary',
-              letterSpacing: '0.02em',
-            }}
-          >
-            Filters
-          </Typography>
-          {hasActiveFilters && (
-            <Chip
-              label={activeFilterCount}
-              size="small"
-              color="primary"
-              sx={{
-                height: 20,
-                fontSize: '0.7rem',
-                fontWeight: 600,
-                '& .MuiChip-label': { px: 1 },
-              }}
-            />
-          )}
-        </Box>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          {hasActiveFilters && (
-            <Button
-              size="small"
-              startIcon={<ClearAllIcon sx={{ fontSize: 16 }} />}
-              onClick={(e) => {
-                e.stopPropagation();
-                clearAllFilters();
-              }}
-              sx={{
-                textTransform: 'none',
-                fontSize: '0.75rem',
-                color: 'text.secondary',
-                '&:hover': {
-                  color: 'error.main',
-                  backgroundColor: alpha(theme.palette.error.main, 0.08),
-                },
-              }}
-            >
-              Clear all
-            </Button>
-          )}
-          <IconButton size="small" sx={{ color: 'text.secondary' }}>
-            {expanded ? <ExpandLessIcon /> : <ExpandMoreIcon />}
-          </IconButton>
-        </Box>
-      </Box>
-
-      {/* Filter Content */}
-      <Collapse in={expanded}>
-        <Box
-          sx={{
-            px: 2,
-            py: 2,
-            backgroundColor: alpha(theme.palette.background.default, 0.4),
-          }}
-        >
-          <Grid container spacing={2}>
-            {/* Row 1: Primary filters */}
-            <Grid size={{ xs: 12, sm: 6, md: 3, lg: 2 }}>
-              <TextInput
-                source="id"
-                label="Task ID"
-                resettable
-                size="small"
-                fullWidth
-                helperText={false}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6, md: 3, lg: 2 }}>
-              <SelectInput
-                source="taskType"
-                label="Task Type"
-                choices={TASK_TYPES.map((type) => ({
-                  id: type,
-                  name: type.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())
-                }))}
-                size="small"
-                fullWidth
-                helperText={false}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6, md: 3, lg: 2 }}>
-              <SelectInput
-                source="status"
-                label="Status"
-                choices={[
-                  { id: 'pending', name: 'Pending' },
-                  { id: 'running', name: 'Running' },
-                  { id: 'completed', name: 'Completed' },
-                  { id: 'failed', name: 'Failed' },
-                  { id: 'cancelled', name: 'Cancelled' },
-                ]}
-                size="small"
-                fullWidth
-                helperText={false}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6, md: 3, lg: 2 }}>
-              <SelectInput
-                source="retryCount_gte"
-                label="Min Retries"
-                choices={[
-                  { id: '0', name: 'Any' },
-                  { id: '1', name: '1+' },
-                  { id: '2', name: '2+' },
-                  { id: '3', name: '3+' },
-                ]}
-                size="small"
-                fullWidth
-                helperText={false}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6, md: 3, lg: 2 }}>
-              <SelectInput
-                source="hasError"
-                label="Has Error"
-                choices={[
-                  { id: 'true', name: 'Yes' },
-                  { id: 'false', name: 'No' },
-                ]}
-                size="small"
-                fullWidth
-                helperText={false}
-              />
-            </Grid>
-
-            {/* Row 2: Date filters */}
-            <Grid size={{ xs: 12, sm: 6, md: 3, lg: 2 }}>
-              <DateInput
-                source="createdDate_gte"
-                label="Created After"
-                size="small"
-                fullWidth
-                helperText={false}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6, md: 3, lg: 2 }}>
-              <DateInput
-                source="createdDate_lte"
-                label="Created Before"
-                size="small"
-                fullWidth
-                helperText={false}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6, md: 3, lg: 2 }}>
-              <DateInput
-                source="startedAt_gte"
-                label="Started After"
-                size="small"
-                fullWidth
-                helperText={false}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6, md: 3, lg: 2 }}>
-              <DateInput
-                source="completedAt_gte"
-                label="Completed After"
-                size="small"
-                fullWidth
-                helperText={false}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6, md: 3, lg: 2 }}>
-              <TextInput
-                source="errorMessage"
-                label="Error Contains"
-                resettable
-                size="small"
-                fullWidth
-                helperText={false}
-              />
-            </Grid>
-          </Grid>
-        </Box>
-      </Collapse>
-    </Paper>
-  );
-};
 
 /**
  * Actions toolbar for list view
  */
 const TaskQueueListActions = () => (
   <TopToolbar>
+    <FilterButton />
     <ExportButton />
   </TopToolbar>
 );
@@ -704,9 +429,10 @@ const ActionsDisplay: React.FC = () => {
 };
 
 /**
- * Auto-refresh component for polling
+ * Hook for auto-refresh polling
+ * Used as a hook instead of component to avoid interfering with List children
  */
-const AutoRefresh = () => {
+const useAutoRefresh = () => {
   const refresh = useRefresh();
 
   useEffect(() => {
@@ -716,84 +442,75 @@ const AutoRefresh = () => {
 
     return () => clearInterval(interval);
   }, [refresh]);
-
-  return null;
 };
 
 /**
  * Scrollable table container with proper overflow handling
+ * Simplified structure matching UserList pattern for React Admin compatibility
  */
 const ScrollableTableContainer: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const theme = useTheme();
 
   return (
-    <Paper
-      elevation={0}
+    <Box
       sx={{
-        border: `1px solid ${alpha(theme.palette.divider, 0.12)}`,
-        borderRadius: 2,
-        overflow: 'hidden',
+        width: '100%',
+        maxHeight: 'calc(100vh - 340px)',
+        minHeight: 400,
+        overflowX: 'auto',
+        overflowY: 'auto',
+        // Custom scrollbar styling
+        '&::-webkit-scrollbar': {
+          width: 8,
+          height: 8,
+        },
+        '&::-webkit-scrollbar-track': {
+          backgroundColor: alpha(theme.palette.action.hover, 0.4),
+          borderRadius: 4,
+        },
+        '&::-webkit-scrollbar-thumb': {
+          backgroundColor: alpha(theme.palette.text.secondary, 0.3),
+          borderRadius: 4,
+          '&:hover': {
+            backgroundColor: alpha(theme.palette.text.secondary, 0.5),
+          },
+        },
+        // Table styles
+        '& table': {
+          minWidth: 1400,
+          borderCollapse: 'separate',
+          borderSpacing: 0,
+        },
+        '& .MuiTableCell-root': {
+          padding: '12px 16px',
+          whiteSpace: 'nowrap',
+          borderBottom: `1px solid ${alpha(theme.palette.divider, 0.08)}`,
+        },
+        '& .MuiTableCell-head': {
+          fontWeight: 600,
+          backgroundColor: alpha(theme.palette.background.paper, 0.95),
+          position: 'sticky',
+          top: 0,
+          zIndex: 2,
+          borderBottom: `2px solid ${alpha(theme.palette.primary.main, 0.2)}`,
+          fontSize: '0.8125rem',
+          letterSpacing: '0.02em',
+          color: theme.palette.text.secondary,
+          textTransform: 'uppercase',
+        },
+        '& .MuiTableRow-root:hover': {
+          backgroundColor: alpha(theme.palette.action.hover, 0.04),
+        },
+        '& .column-errorMessage .MuiTableCell-root, & td.column-errorMessage': {
+          whiteSpace: 'normal',
+          wordBreak: 'break-word',
+          minWidth: 150,
+          maxWidth: 200,
+        },
       }}
     >
-      <Box
-        sx={{
-          width: '100%',
-          maxHeight: 'calc(100vh - 340px)',
-          minHeight: 400,
-          overflow: 'auto',
-          // Custom scrollbar styling
-          '&::-webkit-scrollbar': {
-            width: 8,
-            height: 8,
-          },
-          '&::-webkit-scrollbar-track': {
-            backgroundColor: alpha(theme.palette.action.hover, 0.4),
-            borderRadius: 4,
-          },
-          '&::-webkit-scrollbar-thumb': {
-            backgroundColor: alpha(theme.palette.text.secondary, 0.3),
-            borderRadius: 4,
-            '&:hover': {
-              backgroundColor: alpha(theme.palette.text.secondary, 0.5),
-            },
-          },
-          // Table styles
-          '& table': {
-            minWidth: 1400,
-            borderCollapse: 'separate',
-            borderSpacing: 0,
-          },
-          '& .MuiTableCell-root': {
-            padding: '12px 16px',
-            whiteSpace: 'nowrap',
-            borderBottom: `1px solid ${alpha(theme.palette.divider, 0.08)}`,
-          },
-          '& .MuiTableCell-head': {
-            fontWeight: 600,
-            backgroundColor: alpha(theme.palette.background.paper, 0.95),
-            position: 'sticky',
-            top: 0,
-            zIndex: 2,
-            borderBottom: `2px solid ${alpha(theme.palette.primary.main, 0.2)}`,
-            fontSize: '0.8125rem',
-            letterSpacing: '0.02em',
-            color: theme.palette.text.secondary,
-            textTransform: 'uppercase',
-          },
-          '& .MuiTableRow-root:hover': {
-            backgroundColor: alpha(theme.palette.action.hover, 0.04),
-          },
-          '& .column-errorMessage .MuiTableCell-root, & td.column-errorMessage': {
-            whiteSpace: 'normal',
-            wordBreak: 'break-word',
-            minWidth: 150,
-            maxWidth: 200,
-          },
-        }}
-      >
-        {children}
-      </Box>
-    </Paper>
+      {children}
+    </Box>
   );
 };
 
@@ -802,9 +519,14 @@ const ScrollableTableContainer: React.FC<{ children: React.ReactNode }> = ({ chi
  * Column order: ID, Task Type, Status, Progress, Created, Started, Completed, Retried, Error, Actions
  */
 export const TaskQueueList: React.FC = () => {
+  // Enable auto-refresh polling without adding a child component
+  useAutoRefresh();
+
   return (
     <List
       actions={<TaskQueueListActions />}
+      filters={taskQueueFilters}
+      filterDefaultValues={{ createdDatePreset: 'all' }}
       sort={{ field: 'createdDate', order: 'DESC' }}
       perPage={25}
       title="Task Queue"
@@ -818,8 +540,6 @@ export const TaskQueueList: React.FC = () => {
         },
       }}
     >
-      <AutoRefresh />
-      <FilterPanel />
       <ScrollableTableContainer>
         <Datagrid
           rowClick="show"

@@ -192,6 +192,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from app.core.database import Base
 import app.models  # noqa: F401
+from app.models.user import User
 from tests.utils.factories import TestDataFactory
 
 # ============================================================================
@@ -631,6 +632,39 @@ async def test_episode(session, test_podcast, factory):
         podcast=test_podcast,
         title="Integration Test Episode"
     )
+
+
+# ============================================================================
+# Admin User Fixtures
+# ============================================================================
+
+@pytest_asyncio.fixture
+async def admin_user(session: AsyncSession, factory):
+    """Create admin user for integration tests."""
+    user = await factory.create_user(session, is_superuser=True)
+    return user
+
+
+@pytest_asyncio.fixture
+async def admin_user_token(admin_user):
+    """Generate JWT token for admin_user."""
+    from app.auth.jwt_manager import JWTManager
+
+    jwt_manager = JWTManager()
+    token = jwt_manager.create_access_token(user_id=admin_user.user_id)
+    return token
+
+
+@pytest_asyncio.fixture
+async def client_admin(async_client, admin_user_token):
+    """
+    HTTP client with JWT authentication for admin user.
+
+    This fixture provides an authenticated client for testing admin endpoints.
+    It sets the Authorization header with a valid JWT token for admin_user.
+    """
+    async_client.headers["Authorization"] = f"Bearer {admin_user_token}"
+    return async_client
 
 
 # ============================================================================

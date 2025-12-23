@@ -15,8 +15,7 @@ from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 from sqlalchemy.pool import NullPool
 
 # Register universal reporting hooks plugin (timestamped reports + auto-dashboard generation)
-# TEMPORARILY COMMENTED OUT TO TEST TIMEOUT ISSUE
-# pytest_plugins = ["tests.conftest_reporting"]
+pytest_plugins = ["tests.conftest_reporting"]
 
 # Get test database URL
 # SAFETY: ONLY read TEST_DATABASE_URL - NEVER read DATABASE_URL from environment

@@ -154,6 +154,17 @@ const snakeCaseResources = ['scheduled-tasks'];
 // Resources that need filter keys converted to snake_case
 const snakeCaseFilterResources = ['audit-logs', 'security-incidents'];
 
+// Resources that use 'limit' instead of 'page_size' and 'sort_field' instead of 'sort_by'
+const limitSortFieldResources = [
+  'episodes',
+  'casters',
+  'feedback',
+  'llm-configs',
+  'podcasts',
+  'rss-sources',
+  'users',
+];
+
 export const dataProvider: DataProvider = {
   // GET /api/v1/admin/rss-sources?page=1&page_size=20
   getList: (resource, params) => {
@@ -165,11 +176,14 @@ export const dataProvider: DataProvider = {
       ? convertKeysToSnakeCase(params.filter || {})
       : params.filter;
 
-    const query = {
+    // Build query based on resource-specific parameter names
+    const usesLimitSortField = limitSortFieldResources.includes(resource);
+    const query: Record<string, any> = {
       page: page,
-      page_size: perPage,
-      sort_by: convertSortField(resource, field),
-      sort_order: order.toLowerCase(),
+      ...(usesLimitSortField
+        ? { limit: perPage, sort_field: convertSortField(resource, field), sort_order: order.toUpperCase() }
+        : { page_size: perPage, sort_by: convertSortField(resource, field), sort_order: order.toLowerCase() }
+      ),
       ...filters,
     };
     const url = `${apiUrl}/admin/${resource}?${queryString.stringify(query)}`;
@@ -187,14 +201,25 @@ export const dataProvider: DataProvider = {
     })),
 
   // GET /api/v1/admin/rss-sources?id=1&id=2&id=3
-  getMany: (resource, params) => {
-    const query = {
-      ids: params.ids,
-    };
-    const url = `${apiUrl}/admin/${resource}?${queryString.stringify(query)}`;
-    return httpClientWithErrorHandling(url).then(({ json }) => ({
-      data: (Array.isArray(json) ? json : [json]).map((item: any) => addIdField(resource, item))
-    }));
+  // NOTE: Backend doesn't support batch fetching by IDs, so we fetch individually
+  getMany: async (resource, params) => {
+    // Fetch each record individually and combine results
+    const promises = params.ids.map((id) =>
+      httpClientWithErrorHandling(`${apiUrl}/admin/${resource}/${id}`)
+        .then(({ json }) => addIdField(resource, json))
+        .catch((error) => {
+          // If a record is not found, return null instead of failing the entire request
+          console.warn(`Failed to fetch ${resource} with id ${id}:`, error);
+          return null;
+        })
+    );
+
+    const results = await Promise.all(promises);
+
+    // Filter out null values (failed requests)
+    const data = results.filter((item) => item !== null);
+
+    return { data };
   },
 
   // GET /api/v1/admin/rss-sources?category=Technology
@@ -207,11 +232,14 @@ export const dataProvider: DataProvider = {
       ? convertKeysToSnakeCase(params.filter || {})
       : params.filter;
 
-    const query = {
+    // Build query based on resource-specific parameter names
+    const usesLimitSortField = limitSortFieldResources.includes(resource);
+    const query: Record<string, any> = {
       page: page,
-      page_size: perPage,
-      sort_by: convertSortField(resource, field),
-      sort_order: order.toLowerCase(),
+      ...(usesLimitSortField
+        ? { limit: perPage, sort_field: convertSortField(resource, field), sort_order: order.toUpperCase() }
+        : { page_size: perPage, sort_by: convertSortField(resource, field), sort_order: order.toLowerCase() }
+      ),
       [params.target]: params.id,
       ...filters,
     };
