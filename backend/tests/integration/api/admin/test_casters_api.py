@@ -113,6 +113,9 @@ class TestCastersListEndpoint:
                 is_active=True
             )
 
+            # Commit so API can see the data
+            await session.commit()
+
         response = await client_admin.get("/api/v1/admin/casters")
 
         assert response.status_code == 200
@@ -148,6 +151,9 @@ class TestCastersListEndpoint:
                 is_active=True
             )
 
+            # Commit so API can see the data
+            await session.commit()
+
         response = await client_admin.get(
             "/api/v1/admin/casters",
             params={"role": "host"}
@@ -174,6 +180,9 @@ class TestCastersGetEndpoint:
             language_code="en",
             is_active=True
         )
+
+        # Commit so API can see the data
+        await session.commit()
 
         response = await client_admin.get(f"/api/v1/admin/casters/{caster.caster_id}")
 
@@ -245,6 +254,9 @@ class TestCastersUpdateEndpoint:
             is_active=True
         )
 
+        # Commit so API can see the data
+        await session.commit()
+
         response = await client_admin.put(
             f"/api/v1/admin/casters/{caster.caster_id}",
             json={
@@ -285,6 +297,9 @@ class TestCastersDeleteEndpoint:
             language_code="en",
             is_active=True
         )
+
+        # Commit so API can see the data
+        await session.commit()
 
         response = await client_admin.delete(f"/api/v1/admin/casters/{caster.caster_id}")
 

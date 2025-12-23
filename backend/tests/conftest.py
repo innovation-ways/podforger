@@ -14,10 +14,7 @@ import pytest_asyncio
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 from sqlalchemy.pool import NullPool
 
-# Register universal reporting hooks plugin (timestamped reports + auto-dashboard generation)
-pytest_plugins = ["tests.conftest_reporting"]
-
-# Get test database URL
+# Get test database URL BEFORE importing any app code
 # SAFETY: ONLY read TEST_DATABASE_URL - NEVER read DATABASE_URL from environment
 # This prevents accidental operations on the main/production database
 TEST_DATABASE_URL = os.getenv(
@@ -27,7 +24,14 @@ TEST_DATABASE_URL = os.getenv(
 
 # CRITICAL: Set DATABASE_URL for app code that reads it (e.g., alembic, Settings)
 # We write TEST_DATABASE_URL value TO DATABASE_URL, never the reverse
+# MUST happen BEFORE importing any app code that uses settings
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
+
+# Now we can import app code after DATABASE_URL is set
+from app.core.database import Base
+
+# Register universal reporting hooks plugin (timestamped reports + auto-dashboard generation)
+pytest_plugins = ["tests.conftest_reporting"]
 
 # CRITICAL FIX 1: Force Settings to reload with test DATABASE_URL
 # Must happen BEFORE importing any app code that uses settings

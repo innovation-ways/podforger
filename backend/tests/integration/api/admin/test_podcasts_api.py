@@ -219,6 +219,9 @@ async def test_delete_podcast_archives(client_admin: AsyncClient, session: Async
         is_active=True,
     )
 
+    # Commit so API can see the data
+    await session.commit()
+
     response = await client_admin.delete(f"/api/v1/admin/podcasts/{podcast.podcast_id}")
     assert response.status_code == 200  # Returns BulkOperationResponse, not 204
 

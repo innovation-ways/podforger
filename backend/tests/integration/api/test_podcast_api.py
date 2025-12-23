@@ -358,6 +358,9 @@ class TestPodcastCollaboration:
             is_verified=True
         )
 
+        # Commit so API can see the data
+        await session.commit()
+
         # Add editor
         add_response = await client.post(
             f"/api/v1/podcasts/{podcast_id}/users",
@@ -412,6 +415,9 @@ class TestPodcastCollaboration:
             is_active=True,
             is_verified=True
         )
+
+        # Commit so API can see the data
+        await session.commit()
 
         await client.post(
             f"/api/v1/podcasts/{podcast_id}/users",
@@ -482,6 +488,9 @@ class TestPodcastStatistics:
                 status="completed",
                 audio_duration_seconds=1800  # Correct field name from Episode model
             )
+
+            # Commit so API can see the data
+            await session.commit()
 
         # Get statistics
         stats_response = await client.get(

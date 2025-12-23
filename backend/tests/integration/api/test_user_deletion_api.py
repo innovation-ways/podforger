@@ -267,6 +267,9 @@ class TestUserDeletionAPI:
             hashed_password=hash_password("NoLogin123!")
         )
 
+        # Commit so API can see the data
+        await session.commit()
+
         from app.auth.jwt_manager import JWTManager
         jwt_manager = JWTManager()
         token = jwt_manager.create_access_token(user_id=user.user_id)
@@ -316,12 +319,18 @@ class TestDeletedUserContentExclusion:
             status="active"
         )
 
+        # Commit so API can see the data
+        await session.commit()
+
         # Create a user who will be deleted with a public podcast
         deleted_user = await factory.create_user(
             session,
             email="willbedeleted@example.com",
             hashed_password=hash_password("Delete123!")
         )
+
+        # Commit so API can see the data
+        await session.commit()
         deleted_podcast = await factory.create_podcast(
             session,
             user=deleted_user,
@@ -329,6 +338,9 @@ class TestDeletedUserContentExclusion:
             is_public=True,
             status="active"
         )
+
+        # Commit so API can see the data
+        await session.commit()
 
         # Delete the second user
         from app.auth.jwt_manager import JWTManager
@@ -375,6 +387,9 @@ class TestAdminDeletionStatusAPI:
             email="statuscheck@example.com",
             hashed_password=hash_password("Status123!")
         )
+
+        # Commit so API can see the data
+        await session.commit()
         user_id = user.user_id
 
         from app.auth.jwt_manager import JWTManager

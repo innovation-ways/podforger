@@ -318,6 +318,9 @@ class TestGetPodcast:
             title="Other User's Podcast"
         )
 
+        # Commit so API can see the data
+        await session.commit()
+
         response = await authenticated_client.get(
             f"/api/v1/podcasts/{other_podcast.podcast_id}"
         )
@@ -374,6 +377,9 @@ class TestUpdatePodcast:
             title="Other Podcast"
         )
 
+        # Commit so API can see the data
+        await session.commit()
+
         response = await authenticated_client.patch(
             f"/api/v1/podcasts/{other_podcast.podcast_id}",
             json={"title": "Hacked Title"}
@@ -399,6 +405,9 @@ class TestDeletePodcast:
             user=test_user,
             title="Podcast To Delete"
         )
+
+        # Commit so API can see the data
+        await session.commit()
 
         response = await authenticated_client.delete(
             f"/api/v1/podcasts/{podcast.podcast_id}"
@@ -432,6 +441,9 @@ class TestDeletePodcast:
             user=other_user,
             title="Other Podcast"
         )
+
+        # Commit so API can see the data
+        await session.commit()
 
         response = await authenticated_client.delete(
             f"/api/v1/podcasts/{other_podcast.podcast_id}"

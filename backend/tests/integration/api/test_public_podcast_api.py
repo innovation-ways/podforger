@@ -79,6 +79,9 @@ class TestPublicPodcastDiscovery:
         # Create a public podcast for testing
         await factory.create_podcast(session, is_public=True)
 
+        # Commit so API can see the data
+        await session.commit()
+
         # First, get list to find a valid podcast ID
         list_response = await client.get("/api/v1/podcasts/public")
         assert list_response.status_code == 200

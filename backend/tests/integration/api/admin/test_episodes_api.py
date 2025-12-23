@@ -304,6 +304,9 @@ async def test_delete_episode_success(client_admin: AsyncClient, session: AsyncS
         status="pending",
     )
 
+    # Commit so API can see the data
+    await session.commit()
+
     response = await client_admin.delete(f"/api/v1/admin/episodes/{episode.episode_id}")
     assert response.status_code == 204
 

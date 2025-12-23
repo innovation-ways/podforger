@@ -103,6 +103,9 @@ async def test_list_users_pagination(client_admin: AsyncClient, session: AsyncSe
             is_verified=True,
         )
 
+        # Commit so API can see the data
+        await session.commit()
+
     # Test page 1 with limit 3
     response = await client_admin.get("/api/v1/admin/users?page=1&limit=3")
     assert response.status_code == 200
@@ -151,6 +154,9 @@ async def test_list_users_search(client_admin: AsyncClient, session: AsyncSessio
         is_verified=True,
     )
 
+    # Commit so API can see the data
+    await session.commit()
+
     # Search for unique email
     response = await client_admin.get("/api/v1/admin/users?q=uniquesearch")
     assert response.status_code == 200
@@ -174,6 +180,9 @@ async def test_list_users_filter_by_status(client_admin: AsyncClient, session: A
         is_active=False,
         is_verified=True,
     )
+
+    # Commit so API can see the data
+    await session.commit()
 
     # Filter for active users
     response = await client_admin.get("/api/v1/admin/users?status=active")
@@ -317,6 +326,9 @@ async def test_delete_user_success(client_admin: AsyncClient, session: AsyncSess
         is_verified=True,
     )
 
+    # Commit so API can see the data
+    await session.commit()
+
     user_id = user.user_id
 
     response = await client_admin.delete(f"/api/v1/admin/users/{user_id}")
@@ -363,6 +375,9 @@ async def test_bulk_delete_users(client_admin: AsyncClient, session: AsyncSessio
             is_active=True,
             is_verified=True,
         )
+
+        # Commit so API can see the data
+        await session.commit()
         users.append(user)
 
     user_ids = [user.user_id for user in users]
@@ -387,6 +402,9 @@ async def test_bulk_delete_excludes_self(client_admin: AsyncClient, session: Asy
         is_verified=True,
     )
 
+    # Commit so API can see the data
+    await session.commit()
+
     # Try to delete both admin and another user
     response = await client_admin.delete(f"/api/v1/admin/users?ids={admin_user.user_id}&ids={user.user_id}")
     assert response.status_code == 200
@@ -410,6 +428,9 @@ async def test_bulk_update_users(client_admin: AsyncClient, session: AsyncSessio
             is_active=True,
             is_verified=True,
         )
+
+        # Commit so API can see the data
+        await session.commit()
         users.append(user)
 
     user_ids = [user.user_id for user in users]

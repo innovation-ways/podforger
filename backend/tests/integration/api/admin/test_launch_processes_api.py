@@ -69,6 +69,9 @@ class TestListEndpoints:
             is_active=True
         )
 
+        # Commit so API can see the data
+        await session.commit()
+
         response = await client_admin.get("/api/v1/admin/launch-processes/rss-sources")
 
         assert response.status_code == 200
@@ -87,6 +90,9 @@ class TestListEndpoints:
             description="Test",
             is_active=True
         )
+
+        # Commit so API can see the data
+        await session.commit()
 
         response = await client_admin.get("/api/v1/admin/launch-processes/podcasts")
 
@@ -111,6 +117,9 @@ class TestRSSFetchEndpoint:
             is_active=True
         )
 
+        # Commit so API can see the data
+        await session.commit()
+
         response = await client_admin.post(
             "/api/v1/admin/launch-processes/rss-fetch",
             json={"source_ids": None}
@@ -134,6 +143,9 @@ class TestRSSFetchEndpoint:
                 feed_url=f"https://example.com/feed{i}",
                 is_active=True
             )
+
+            # Commit so API can see the data
+            await session.commit()
             sources.append(source)
 
         source_ids = [s.rss_id for s in sources]

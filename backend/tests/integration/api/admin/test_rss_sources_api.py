@@ -104,6 +104,9 @@ class TestRSSSourcesListEndpoint:
                 is_active=True
             )
 
+            # Commit so API can see the data
+            await session.commit()
+
         response = await client_admin.get("/api/v1/admin/rss-sources")
 
         assert response.status_code == 200
@@ -131,6 +134,9 @@ class TestRSSSourcesListEndpoint:
                 is_active=i == 0  # Only first is active
             )
 
+            # Commit so API can see the data
+            await session.commit()
+
         response = await client_admin.get(
             "/api/v1/admin/rss-sources",
             params={"is_active": True}
@@ -152,6 +158,9 @@ class TestRSSSourcesGetEndpoint:
             feed_url="https://technews.com/feed",
             is_active=True
         )
+
+        # Commit so API can see the data
+        await session.commit()
 
         response = await client_admin.get(f"/api/v1/admin/rss-sources/{source.rss_id}")
 
@@ -225,6 +234,9 @@ class TestRSSSourcesUpdateEndpoint:
             is_active=True
         )
 
+        # Commit so API can see the data
+        await session.commit()
+
         response = await client_admin.put(
             f"/api/v1/admin/rss-sources/{source.rss_id}",
             json={
@@ -262,6 +274,9 @@ class TestRSSSourcesDeleteEndpoint:
             is_active=True
         )
 
+        # Commit so API can see the data
+        await session.commit()
+
         response = await client_admin.delete(f"/api/v1/admin/rss-sources/{source.rss_id}")
 
         assert response.status_code == 204
@@ -280,6 +295,9 @@ class TestRSSSourcesDeleteEndpoint:
             feed_url="https://cascade.com/feed",
             is_active=True
         )
+
+        # Commit so API can see the data
+        await session.commit()
 
         # Delete should succeed even if articles exist (cascade or restrict)
         response = await client_admin.delete(f"/api/v1/admin/rss-sources/{source.rss_id}")

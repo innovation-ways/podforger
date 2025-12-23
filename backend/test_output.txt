@@ -1,0 +1,382 @@
+
+============================================================
+📊 Test Scope: integration
+📁 Reports will be saved to:
+   JSON:      test-results-integration-20251223_215043.json
+   Dashboard: test-dashboard-integration-20251223_215043.html
+   Coverage:  coverage-integration-20251223_215043/
+============================================================
+
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-8.4.2, pluggy-1.6.0 -- /mnt/c/dev/podforger/backend/.venv/bin/python
+cachedir: .pytest_cache
+metadata: {'Python': '3.12.3', 'Platform': 'Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.39', 'Packages': {'pytest': '8.4.2', 'pluggy': '1.6.0'}, 'Plugins': {'anyio': '4.11.0', 'Faker': '37.12.0', 'asyncio': '0.24.0', 'clarity': '1.0.1', 'cov': '5.0.0', 'html': '4.1.1', 'json-report': '1.5.0', 'metadata': '3.1.1', 'mock': '3.15.1', 'split': '0.10.0', 'sugar': '1.1.1', 'timeout': '2.3.1', 'xdist': '3.8.0'}}
+rootdir: /mnt/c/dev/podforger/backend
+configfile: pyproject.toml
+plugins: anyio-4.11.0, Faker-37.12.0, asyncio-0.24.0, clarity-1.0.1, cov-5.0.0, html-4.1.1, json-report-1.5.0, metadata-3.1.1, mock-3.15.1, split-0.10.0, sugar-1.1.1, timeout-2.3.1, xdist-3.8.0
+asyncio: mode=Mode.AUTO, default_loop_scope=function
+collecting ... collected 2409 items
+
+tests/integration/api/admin/test_admin_feedback_api.py::TestListFeedback::test_list_feedback_success PASSED [  0%]
+tests/integration/api/admin/test_admin_feedback_api.py::TestListFeedback::test_list_feedback_pagination FAILED [  0%]
+============================================================
+📊 Generating HTML Dashboard...
+============================================================
+
+✅ Dashboard generated: test-dashboard-integration-20251223_215043.html
+   Open with: file:///mnt/c/dev/podforger/tests/output/dashboards/test-dashboard-integration-20251223_215043.html
+
+============================================================
+📁 All reports saved:
+   JSON:      /mnt/c/dev/podforger/tests/output/reports/test-results-integration-20251223_215043.json
+   Dashboard: /mnt/c/dev/podforger/tests/output/dashboards/test-dashboard-integration-20251223_215043.html
+   Coverage:  /mnt/c/dev/podforger/tests/output/coverage/coverage-integration-20251223_215043/index.html
+============================================================
+
+
+
+=================================== FAILURES ===================================
+________________ TestListFeedback.test_list_feedback_pagination ________________
+tests/integration/api/admin/test_admin_feedback_api.py:87: in test_list_feedback_pagination
+    assert len(data["submissions"]) == 2
+E   assert == failed. [pytest-clarity diff shown]
+E     [0m
+E     [0m[32mLHS[0m vs [31mRHS[0m shown below
+E     [0m
+E     [0m[32m0[0m
+E     [0m[31m2[0m
+E     [0m
+----------------------------- Captured stdout call -----------------------------
+2025-12-23 21:51:47 [info     ] request_started                client=127.0.0.1 method=GET path=/api/v1/admin/feedback request_id=a9703e82-7842-41fd-842c-62364d0bf108
+2025-12-23 21:51:47 [info     ] admin_check                    email=user_89d53b8a@example.com is_superuser=True request_id=a9703e82-7842-41fd-842c-62364d0bf108 user_id=1504 user_role=user
+2025-12-23 21:51:47 [info     ] rbac_has_role_check            request_id=a9703e82-7842-41fd-842c-62364d0bf108 role_requested=admin user_found=True user_id=1504 user_is_superuser=True user_role=user
+2025-12-23 21:51:47 [info     ] admin_role_check               is_superuser=True request_id=a9703e82-7842-41fd-842c-62364d0bf108 result=True role=user
+2025-12-23 21:51:47 [info     ] admin_check_result             has_admin_role=True request_id=a9703e82-7842-41fd-842c-62364d0bf108
+2025-12-23 21:51:47 [info     ] request_completed              duration_ms=68.28 method=GET path=/api/v1/admin/feedback request_id=a9703e82-7842-41fd-842c-62364d0bf108 status_code=200
+--------------------------- Captured stdout teardown ---------------------------
+Error during cleanup: name 'Base' is not defined
+
+[TEARDOWN] Clearing table data for clean state...
+[TEARDOWN] Successfully cleared data from 63 tables (preserved 2 system tables)
+=============================== warnings summary ===============================
+.venv/lib/python3.12/site-packages/pydantic/fields.py:826
+.venv/lib/python3.12/site-packages/pydantic/fields.py:826
+.venv/lib/python3.12/site-packages/pydantic/fields.py:826
+.venv/lib/python3.12/site-packages/pydantic/fields.py:826
+.venv/lib/python3.12/site-packages/pydantic/fields.py:826
+.venv/lib/python3.12/site-packages/pydantic/fields.py:826
+.venv/lib/python3.12/site-packages/pydantic/fields.py:826
+  /mnt/c/dev/podforger/backend/.venv/lib/python3.12/site-packages/pydantic/fields.py:826: PydanticDeprecatedSince20: Using extra keyword arguments on `Field` is deprecated and will be removed. Use `json_schema_extra` instead. (Extra keys: 'example'). Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.9/migration/
+    warn(
+
+app/api/v1/episodes.py:1171
+  /mnt/c/dev/podforger/backend/app/api/v1/episodes.py:1171: DeprecationWarning: `regex` has been deprecated, please use `pattern` instead
+    date_from: str | None = Query(None, regex=r'^\d{4}-\d{2}-\d{2}$', description="Filter from date (YYYY-MM-DD)"),
+
+app/api/v1/episodes.py:1172
+  /mnt/c/dev/podforger/backend/app/api/v1/episodes.py:1172: DeprecationWarning: `regex` has been deprecated, please use `pattern` instead
+    date_to: str | None = Query(None, regex=r'^\d{4}-\d{2}-\d{2}$', description="Filter to date (YYYY-MM-DD)"),
+
+.venv/lib/python3.12/site-packages/pydantic/_internal/_config.py:291
+.venv/lib/python3.12/site-packages/pydantic/_internal/_config.py:291
+.venv/lib/python3.12/site-packages/pydantic/_internal/_config.py:291
+.venv/lib/python3.12/site-packages/pydantic/_internal/_config.py:291
+.venv/lib/python3.12/site-packages/pydantic/_internal/_config.py:291
+.venv/lib/python3.12/site-packages/pydantic/_internal/_config.py:291
+.venv/lib/python3.12/site-packages/pydantic/_internal/_config.py:291
+.venv/lib/python3.12/site-packages/pydantic/_internal/_config.py:291
+.venv/lib/python3.12/site-packages/pydantic/_internal/_config.py:291
+  /mnt/c/dev/podforger/backend/.venv/lib/python3.12/site-packages/pydantic/_internal/_config.py:291: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.9/migration/
+    warnings.warn(DEPRECATION_MESSAGE, DeprecationWarning)
+
+app/api/v1/admin/episodes.py:264
+  /mnt/c/dev/podforger/backend/app/api/v1/admin/episodes.py:264: DeprecationWarning: `regex` has been deprecated, please use `pattern` instead
+    sort_order: str = Query("DESC", regex="^(ASC|DESC)$", description="Sort order"),
+
+tests/integration/api/admin/test_admin_feedback_api.py::TestListFeedback::test_list_feedback_success
+tests/integration/api/admin/test_admin_feedback_api.py::TestListFeedback::test_list_feedback_pagination
+  /mnt/c/dev/podforger/backend/.venv/lib/python3.12/site-packages/httpx/_client.py:1426: DeprecationWarning: The 'app' shortcut is now deprecated. Use the explicit style 'transport=ASGITransport(app=...)' instead.
+    warnings.warn(message, DeprecationWarning)
+
+tests/integration/api/admin/test_admin_feedback_api.py::TestListFeedback::test_list_feedback_success
+tests/integration/api/admin/test_admin_feedback_api.py::TestListFeedback::test_list_feedback_pagination
+  /mnt/c/dev/podforger/backend/app/auth/jwt_manager.py:73: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now = datetime.utcnow()
+
+tests/integration/api/admin/test_admin_feedback_api.py::TestListFeedback::test_list_feedback_success
+tests/integration/api/admin/test_admin_feedback_api.py::TestListFeedback::test_list_feedback_pagination
+  /mnt/c/dev/podforger/backend/.venv/lib/python3.12/site-packages/jose/jwt.py:311: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now = timegm(datetime.utcnow().utctimetuple())
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+--------------------------------- JSON report ----------------------------------
+report saved to: /mnt/c/dev/podforger/tests/output/reports/test-results-integration-20251223_215043.json
+
+---------- coverage: platform linux, python 3.12.3-final-0 -----------
+Name                                                Stmts   Miss   Cover   Missing
+----------------------------------------------------------------------------------
+app/__init__.py                                         0      0 100.00%
+app/api/__init__.py                                     0      0 100.00%
+app/api/admin.py                                       13      5  61.54%   33-40
+app/api/dependencies.py                               140     82  41.43%   60-61, 68-74, 81, 90-105, 126-131, 149-159, 179-187, 221-249, 274, 306-327, 351-372, 396-430, 452, 476, 500, 541
+app/api/error_handlers.py                              15     10  33.33%   19-30, 46-60
+app/api/routes/__init__.py                              0      0 100.00%
+app/api/routes/auth.py                                165    132  20.00%   67-102, 125-224, 251-304, 331-379, 410-504, 536-562, 585-591, 614-620
+app/api/routes/episodes.py                             88     88   0.00%   8-238
+app/api/routes/topics.py                               78     78   0.00%   8-266
+app/api/routes/users.py                               228    162  28.95%   53-61, 77-85, 102-120, 168-188, 211-230, 241-258, 273-291, 319-403, 428-473, 490-497, 520-524, 543-552, 591-606, 630-642, 666-683, 730-755
+app/api/v1/admin/__init__.py                            0      0 100.00%
+app/api/v1/admin/analytics.py                         270    235  12.96%   109-133, 147-165, 200-321, 344-473, 498-646, 671-842
+app/api/v1/admin/audit_security.py                    255    223  12.55%   78-81, 107-109, 144-156, 230-352, 393-434, 471-598, 653-764, 810-882
+app/api/v1/admin/casters.py                           100     74  26.00%   32-34, 62-127, 140-151, 164-183, 194-231, 241-255
+app/api/v1/admin/dashboard.py                         161    128  20.50%   68-137, 166-223, 240-287, 306-358, 380-439, 455-479, 499-547
+app/api/v1/admin/episodes.py                          327    289  11.62%   62-80, 89, 123-223, 269-409, 427-461, 491-559, 594-682, 715-795, 827-884, 916-976, 1012-1085
+app/api/v1/admin/feedback.py                           35     15  57.14%   68-70, 94, 113-124, 144-162
+app/api/v1/admin/launch_processes.py                  131     62  52.67%   116-123, 140-147, 163-191, 210-250, 273-341, 360-396, 415-451
+app/api/v1/admin/llm_configs.py                        69     46  33.33%   42-71, 84-95, 107-120, 131-156, 166-180
+app/api/v1/admin/metrics.py                            28      5  82.14%   16, 28-32
+app/api/v1/admin/podcasts.py                          260    223  14.23%   50-68, 108-206, 231-243, 267-382, 402-516, 533-581, 607-717, 737-794, 808-847
+app/api/v1/admin/rss_sources.py                       104     78  25.00%   37-50, 91-160, 173-184, 201-233, 248-279, 289-303
+app/api/v1/admin/task_queue.py                        308    269  12.66%   91-186, 196-225, 242-318, 335-407, 426-492, 504-543, 553-584, 595-668, 678-726, 744-812
+app/api/v1/admin/tiers.py                              52     38  26.92%   72-138, 184-214
+app/api/v1/admin/users.py                             160    125  21.88%   47-115, 128-150, 161-214, 225-269, 279-300, 315-340, 351-382, 406-449, 481-496
+app/api/v1/admin_schedules.py                         105     79  24.76%   69-134, 161-180, 210-226, 254-320, 338-352, 372-394, 421-442
+app/api/v1/articles.py                                 21      7  66.67%   52-93
+app/api/v1/audio.py                                   105     46  56.19%   120-148, 182-218, 257-301, 328-357, 400-410
+app/api/v1/billing.py                                 225    172  23.56%   83-84, 114-115, 145-198, 238-311, 331-361, 377-455, 473-504, 520-549, 598-624, 644-645, 659-698, 713-731, 746-783, 806-814, 831-838, 867-921, 943-960
+app/api/v1/casters.py                                 137     88  35.77%   85-135, 150-165, 192-235, 261-313, 328-346, 365-392
+app/api/v1/content_areas.py                            24     13  45.83%   37-51, 71-78
+app/api/v1/episodes.py                                466    395  15.24%   96-144, 189-332, 364-369, 390-400, 419-435, 462-555, 585-671, 692-722, 746-871, 890-915, 936-965, 985-1029, 1058-1104, 1128-1157, 1184-1209, 1231-1275, 1296-1339, 1377-1508, 1545-1639, 1671-1692, 1722-1740, 1768-1790, 1812-1828
+app/api/v1/feedback.py                                 35     19  45.71%   40-48, 53, 83-112, 139-146
+app/api/v1/llm_configs.py                              71     47  33.80%   52-76, 96-105, 128-154, 175-182, 215-228, 255-258, 283-292
+app/api/v1/notifications.py                            83     59  28.92%   47-76, 90-98, 113-123, 138-163, 177-189, 210-235, 250-275
+app/api/v1/podcast_schedules.py                       153    118  22.88%   64-90, 112-155, 184-314, 333-353, 389-394, 428-475, 495-504, 526-544, 587-605, 643-709, 729-746
+app/api/v1/podcast_wizard.py                          273    221  19.05%   80-89, 112-150, 163-165, 182-279, 294-319, 336-343, 354-360, 369-374, 387-392, 408-409, 421-544, 554-567, 578-587, 598-621, 626-710, 751-783
+app/api/v1/podcasts.py                                319    272  14.73%   55-191, 208-252, 270-277, 292-294, 313-355, 377-439, 455-516, 531-547, 568-575, 594-604, 622-653, 669-692, 722-882, 906-929, 954-977, 1010-1035, 1064-1089
+app/api/v1/podcasts_f004.py                           132    102  22.73%   44-60, 74-93, 108-162, 176-193, 207-235, 250-311, 326-355, 370-384, 398-412
+app/api/v1/podcasts_f058.py                           120     83  30.83%   60-96, 113-132, 153-184, 200-214, 230-236, 254-268, 286-292, 308-323, 340-347, 363-369, 387-404
+app/api/v1/pricing.py                                  67     50  25.37%   71-91, 143-260
+app/api/v1/public_podcasts.py                          79     58  26.58%   75-119, 164-181, 213-237, 282-324, 358-408
+app/api/v1/quota.py                                    52     30  42.31%   58-64, 94-108, 157-195, 226-231, 272-283
+app/api/v1/rss_sources.py                             145     83  42.76%   193-221, 239-248, 264-293, 311-329, 349-359, 378-428, 446-468
+app/api/v1/schedule_history.py                         64     42  34.38%   39-56, 74-104, 122-152, 167-174, 190-207, 223-240
+app/api/v1/subscriptions.py                            84     55  34.52%   53-90, 116-153, 173-191, 209-235, 258-265, 289-292, 311-324, 338-344, 360-361
+app/api/v1/tiers.py                                    47     29  38.30%   76-78, 128-170, 248-270
+app/api/v1/topics.py                                   86     63  26.74%   47-68, 99-124, 158-189, 216-232, 262-303, 328-349
+app/api/v1/usage.py                                    17      3  82.35%   79-86
+app/api/v1/user_podcasts.py                           156     99  36.54%   46-58, 73-82, 98-110, 125-135, 152-176, 193-208, 224-237, 252-262, 280-283, 308-310, 377-453
+app/api/v1/webhooks.py                                 73     47  35.62%   56-79, 108-189, 211-219
+app/auth/__init__.py                                    1      0 100.00%
+app/auth/jwt_manager.py                                28      4  85.71%   59-60, 108-109
+app/auth/metrics.py                                     8      8   0.00%   5-45
+app/auth/password.py                                    8      1  87.50%   61
+app/auth/password_validator.py                         11     11   0.00%   5-40
+app/auth/permissions.py                                25     13  48.00%   39-58, 82-95
+app/auth/user_manager.py                               66     66   0.00%   2-245
+app/core/__init__.py                                    0      0 100.00%
+app/core/celery_app.py                                 10     10   0.00%   6-87
+app/core/config.py                                     70      2  97.14%   142, 155
+app/core/database.py                                   32     14  56.25%   13-15, 40-43, 49, 84-92
+app/core/episode_context.py                            19     15  21.05%   49-87
+app/core/episode_metrics.py                            14     14   0.00%   7-87
+app/core/episode_stage.py                              21     16  23.81%   46-94
+app/core/exceptions.py                                 35     22  37.14%   32-36, 40, 63-69, 73, 95-97, 115-117, 144-148, 152
+app/core/feature_gates.py                              47     36  23.40%   41-68, 91-117, 140-170, 195-230
+app/core/langfuse_client.py                            57     39  31.58%   31-48, 58, 79-95, 120-153, 178-205, 209-214
+app/core/logging.py                                    20     14  30.00%   48-112, 136
+app/core/metrics.py                                    86      0 100.00%
+app/core/nextauth.py                                   32     24  25.00%   35-67, 88-98, 114-120, 144-154
+app/core/utils.py                                      25     25   0.00%   7-77
+app/dependencies/__init__.py                            2      0 100.00%
+app/dependencies/audit.py                              28     15  46.43%   54-60, 73-82, 105, 140, 175, 211
+app/main.py                                           101     15  85.15%   68-89, 206, 212, 218-223
+app/middleware/__init__.py                              0      0 100.00%
+app/middleware/cors_middleware.py                      36     19  47.22%   45-74, 81-83
+app/middleware/request_tracing.py                      29      4  86.21%   102-116
+app/models/__init__.py                                 34      0 100.00%
+app/models/associations.py                            132     11  91.67%   45, 73, 105, 131, 160, 189, 227, 289, 333, 379, 417
+app/models/audio.py                                    52      3  94.23%   63, 110, 154
+app/models/audit.py                                    45      3  93.33%   44, 80, 109
+app/models/billing.py                                 142      7  95.07%   80, 124, 175, 216, 262, 324, 356
+app/models/caster.py                                   45     11  75.56%   111-127, 130
+app/models/caster_ref.py                               33      3  90.91%   119, 124, 127
+app/models/classification.py                           43      2  95.35%   73, 134
+app/models/consumption_record.py                       17      1  94.12%   94
+app/models/content_area.py                             35      1  97.14%   68
+app/models/email_change_request.py                     21      1  95.24%   117
+app/models/email_verification_event.py                 20      1  95.00%   116
+app/models/episode.py                                  81      2  97.53%   148, 235
+app/models/episode_status_mapping.py                   15      1  93.33%   48
+app/models/feedback_submission.py                      40      2  95.00%   187, 195
+app/models/llm.py                                      37      1  97.30%   109
+app/models/llm_extended.py                             66      4  93.94%   56, 100, 137, 172
+app/models/minute_package.py                           32      3  90.62%   113, 122, 131
+app/models/password_reset_token.py                     23      4  82.61%   56, 61, 66-67
+app/models/podcast.py                                  68     27  60.29%   155, 169-209
+app/models/podforger_config.py                         29     11  62.07%   86-97, 100
+app/models/rss.py                                      53      3  94.34%   65, 104, 148
+app/models/schedule_run_history.py                     47     11  76.60%   125, 133, 150, 155, 175-182
+app/models/scheduled_task.py                           71     30  57.75%   148, 152, 174-178, 183-191, 196, 206-209, 213-216, 225-227, 231-232
+app/models/task_queue.py                               58     13  77.59%   145, 149, 169-171, 176, 181-183, 189, 194, 199, 204
+app/models/topic.py                                    60      6  90.00%   96, 101, 104, 138, 177, 210
+app/models/tts_job.py                                  71     31  56.34%   137, 145, 152, 156-157, 166-175, 192-206, 210-216
+app/models/tts_worker.py                               42     14  66.67%   112, 130-136, 146-148, 153, 163-166
+app/models/user.py                                     72     11  84.72%   164, 175, 180-186, 191, 196
+app/models/user_episode_view.py                        21      1  95.24%   101
+app/models/user_notification.py                        47      8  82.98%   112, 121, 136, 158, 190, 220, 250, 284
+app/models/user_podcast_subscription.py                18      1  94.44%   81
+app/models/user_preference.py                          23      1  95.65%   63
+app/schemas/__init__.py                                 0      0 100.00%
+app/schemas/admin.py                                   21     21   0.00%   5-40
+app/schemas/admin/__init__.py                          22      0 100.00%
+app/schemas/admin/analytics.py                         92      3  96.74%   300-302
+app/schemas/admin/audit_security.py                   125      3  97.60%   239-241
+app/schemas/admin/dashboard.py                         69      0 100.00%
+app/schemas/admin/episodes.py                          84     18  78.57%   103-110, 151-155, 162-167, 196-200
+app/schemas/admin/podcast_admin.py                    101     26  74.26%   63-66, 72-77, 140-145, 151-156, 183-186
+app/schemas/admin/task_queue.py                       105     10  90.48%   127-131, 160-164
+app/schemas/admin_user.py                              26      0 100.00%
+app/schemas/billing.py                                298     20  93.29%   58, 86, 160-162, 210-212, 278-280, 383-385, 528-530, 536-538
+app/schemas/caster.py                                  31      0 100.00%
+app/schemas/content_area.py                            15      0 100.00%
+app/schemas/episode.py                                260      0 100.00%
+app/schemas/episodes_generated.py                     301    301   0.00%   5-506
+app/schemas/f058.py                                    67      0 100.00%
+app/schemas/feedback.py                                56      0 100.00%
+app/schemas/llm_config.py                             163     82  49.69%   57-83, 89-118, 125-138, 145-164, 255-281, 287-316, 322-339, 345-368
+app/schemas/notification.py                            81      0 100.00%
+app/schemas/password_reset.py                          34      0 100.00%
+app/schemas/podcast.py                                 87      3  96.55%   328-330
+app/schemas/podcast_f004.py                            92     13  85.87%   51-53, 58-60, 80-82, 92-94, 127
+app/schemas/podcast_wizard.py                         200     71  64.50%   55-99, 122-126, 159-162, 167-199, 232-236, 377-385
+app/schemas/pricing.py                                 72      0 100.00%
+app/schemas/public_podcast.py                         117      0 100.00%
+app/schemas/quota.py                                   85      0 100.00%
+app/schemas/rss_source.py                              56     56   0.00%   18-324
+app/schemas/scheduled_task.py                         119     27  77.31%   44-49, 78-84, 126-130, 173-178, 184-195, 220-226
+app/schemas/subscription.py                            90      0 100.00%
+app/schemas/tier.py                                    75      0 100.00%
+app/schemas/topic.py                                   34      0 100.00%
+app/schemas/usage.py                                   43      0 100.00%
+app/schemas/user.py                                   115     37  67.83%   63, 67, 84-99, 121-125, 131-137, 143-161
+app/schemas/user_deletion.py                           25      0 100.00%
+app/schemas/user_podcast.py                            57      0 100.00%
+app/schemas/user_preference.py                         43     43   0.00%   2-91
+app/schemas/user_profile.py                            46     46   0.00%   7-92
+app/seeds/prompt_templates_seed.py                      8      0 100.00%
+app/services/__init__.py                                0      0 100.00%
+app/services/article_classification_service.py        103     81  21.36%   38-63, 85-255, 265-284, 288-304
+app/services/article_selection_service.py              73     57  21.92%   45, 69-178, 194-224, 246-255, 259-266, 292-294
+app/services/audio_concatenation_service.py           192    161  16.15%   80-85, 104-112, 122-139, 158-292, 315-452, 467-512, 521-550
+app/services/audio_file_service.py                     33     25  24.24%   36-43, 68-90, 109-124
+app/services/audio_generation_service.py              197    175  11.17%   54-57, 81-324, 341, 366-428, 449-472, 493-557
+app/services/audio_processing_service.py              118    103  12.71%   48-53, 72-80, 105-210, 228-248, 270-354, 363-401
+app/services/audio_storage_service.py                  88     72  18.18%   46-50, 69-82, 104-130, 150-181, 197-214, 235-253, 272-316
+app/services/audio_streaming_service.py                88     77  12.50%   34-41, 56-79, 95-120, 140-234, 256-267
+app/services/audit_service.py                          50     39  22.00%   34, 79-125, 163-246
+app/services/billing_service.py                        96     74  22.92%   64-84, 101, 118-120, 144-159, 183-209, 231-257, 290-307, 324, 341-345, 362-368, 388-409, 425-435
+app/services/brevo_email_service.py                   118     92  22.03%   40-45, 74-77, 101-104, 135-138, 169-172, 207-215, 251-260, 292-297, 334-443, 464-517, 538-540, 601-603, 664-668, 746-748, 827-829, 918-982
+app/services/caster_matching_service.py                82     69  15.85%   23, 42-109, 125-164, 179-192, 207-217
+app/services/caster_reference_service.py               63     48  23.81%   28-44, 57, 74-80, 93-98, 112-122, 150-153, 170-178, 195-217, 231-241
+app/services/caster_service.py                        107     91  14.95%   41-42, 73-114, 126-127, 159-212, 226-233, 260-306, 333-371
+app/services/classification_job_service.py             95     76  20.00%   35-36, 60-151, 167-185, 218-271, 291-305, 327-332, 362-396
+app/services/config_service.py                         83     67  19.28%   20-21, 41-63, 92-130, 142-150, 163-182, 191-207, 229-230, 257-258, 277-278, 294
+app/services/content_extractor.py                      47     38  19.15%   38-40, 60-152
+app/services/cover_image_service.py                   120     98  18.33%   36, 54-86, 100-102, 118-132, 143-150, 163-169, 186-200, 228-272, 289-320, 337-342
+app/services/downgrade_service.py                      52     43  17.31%   36-38, 67-128, 162-194
+app/services/email_alerting.py                         81     46  43.21%   119-167, 187-251
+app/services/email_change_service.py                  112     91  18.75%   38-40, 52-53, 72-194, 210-281, 297-355
+app/services/email_verification_rate_limiter.py        43     30  30.23%   32-33, 48-97, 112-161
+app/services/episode_publishing_rate_limiter.py        24     15  37.50%   29-32, 54-105
+app/services/episode_scheduling_service.py            119    100  15.97%   52-53, 110-193, 230-239, 258-279, 299-324, 339-363, 397-423, 449-466, 507-534, 565-583
+app/services/episode_service.py                       508    455  10.43%   54-57, 72-83, 97-124, 144-171, 175-181, 201-277, 289-328, 352-399, 417-424, 432-433, 437-441, 445-449, 478-548, 563-688, 707-747, 767-797, 818-837, 849-867, 882-915, 927, 943-965, 982-1026, 1039-1049, 1081-1159, 1192-1312, 1335-1355, 1392-1412, 1432-1466, 1480-1493, 1526-1655, 1690-1779, 1790-1806, 1823-1844, 1867-1910, 1928-1957, 1973-1984
+app/services/episode_state_machine.py                  47     23  51.06%   89, 102-114, 130-149, 153-159, 163
+app/services/episode_state_service.py                  28     13  53.57%   59-69, 77, 82, 87-89, 94
+app/services/episode_view_service.py                  100     78  22.00%   28, 49-84, 105-126, 142-162, 175-189, 206-248, 269, 284-326, 332-334, 340-347, 354-367
+app/services/episode_workflow_service.py              198    198   0.00%   7-581
+app/services/expiration_service.py                     62     62   0.00%   10-215
+app/services/feedback_rate_limiter.py                  20      4  80.00%   65-67, 99
+app/services/feedback_service.py                       84     44  47.62%   30-31, 37-39, 45-47, 103, 109, 147-155, 177-194, 223-224, 227-228, 239-244, 270-292, 315-328
+app/services/fetch_job_service.py                      85     70  17.65%   44-46, 62-171, 175-178, 182-188, 197-213
+app/services/llm_clients/__init__.py                    0      0 100.00%
+app/services/llm_clients/anthropic_client.py           24     16  33.33%   20-29, 51-72
+app/services/llm_clients/ollama_client.py              22     14  36.36%   19-21, 42-63, 71
+app/services/llm_clients/openai_client.py              18     10  44.44%   20-29, 50-62
+app/services/llm_config_selector.py                    20     12  40.00%   21, 41-74
+app/services/llm_config_service.py                    149    130  12.75%   49, 92-188, 192-196, 211-219, 223-233, 258-350, 359-367, 389-447
+app/services/local_audio_storage_service.py            79     65  17.72%   42-48, 67-80, 102-132, 152-174, 190-194, 217-241, 260-301
+app/services/minute_package_service.py                 25     14  44.00%   37-43, 57-59, 85-118
+app/services/notification_service.py                   35     20  42.86%   34, 53-69, 89, 121-126, 177-182
+app/services/password_reset_service.py                 49     32  34.69%   31, 44-45, 66, 83-94, 110-136, 145-146, 158-161, 181-197, 208-214
+app/services/podcast_service.py                       288    254  11.81%   58, 93-173, 205-306, 323-337, 354-362, 380-394, 407-412, 439-523, 564-710, 722-731, 750-772, 785-815, 832-862, 884-896, 929-962, 986-996, 1022-1059
+app/services/podcast_stats_service.py                  77     60  22.08%   27, 48-73, 94-144, 166-197, 219-260, 285-321, 344-357
+app/services/podcast_subscription_service.py          148    122  17.57%   29, 47-89, 102-122, 137, 150-151, 168-248, 271-357, 380-394, 403-414, 430-469, 475-480, 486-493, 497-502, 506-513
+app/services/pricing_service.py                        84     63  25.00%   66-75, 87-88, 97-99, 114, 126-127, 152-228, 245-253, 272-290, 318-326, 338-343
+app/services/prompt_injection_validator.py             29     19  34.48%   46-57, 72-85, 99-111
+app/services/prompt_template_service.py                62     40  35.48%   64-67, 104-154, 169-189, 205-209, 218
+app/services/public_podcast_service.py                206    189   8.25%   22, 52-183, 195-248, 290, 322-361, 400-517, 527-546, 563-611, 633-705, 744-800
+app/services/quota_service.py                          69     53  23.19%   34-38, 60-84, 121-171, 191, 206, 231-262, 291-323
+app/services/rss_parser.py                             62     49  20.97%   34, 51-84, 97-112, 125-146, 165-183
+app/services/rss_source_service.py                     84     68  19.05%   40, 65-103, 115-116, 142-169, 181-188, 205-235, 255-272
+app/services/schedule_execution_service.py             86     86   0.00%   11-358
+app/services/schedule_run_history_service.py          118     95  19.49%   27, 52-65, 82-90, 111-126, 143-153, 168-176, 194-217, 238-255, 278-294, 323-349, 370-412, 440-479, 506-529
+app/services/schedule_utils.py                         75     52  30.67%   79-123, 157-165, 199-217, 245-248, 262-271, 288
+app/services/script_generation_service.py             193    193   0.00%   7-648
+app/services/security/__init__.py                       2      0 100.00%
+app/services/security/url_validator.py                 48     35  27.08%   79-164, 185-189
+app/services/segment_service.py                        26     17  34.62%   34, 51-93
+app/services/storage_factory.py                        14      8  42.86%   27-54
+app/services/stripe_service.py                        168    142  15.48%   42, 68-86, 109-140, 160-176, 194-207, 227-240, 258-268, 288-301, 328-359, 389-406, 428-441, 466-478, 508-554, 576-622, 644-658
+app/services/subscription_service.py                  158    127  19.62%   61-67, 84-90, 110-116, 133, 150-152, 169-173, 188-190, 220-243, 268-277, 295-312, 331-342, 359-366, 384-409, 432-444, 465-477, 498-507, 539-569, 594-629, 663-685
+app/services/task_executor.py                          99     99   0.00%   8-280
+app/services/task_queue_service.py                     79     63  20.25%   37, 64-94, 111-143, 152-162, 175-214, 228-241, 253-257, 267-280, 299-325
+app/services/task_scheduler.py                        209    179  14.35%   42-45, 50, 56-66, 72-78, 107-147, 156-171, 181-199, 216-234, 252-274, 291-303, 320-337, 349-357, 366-373, 379-387, 396-410, 419-461, 486-504, 536-632, 648
+app/services/tavily_client.py                          46     25  45.65%   68-70, 94-160
+app/services/tier_service.py                           38     25  34.21%   29, 50-66, 78-87, 102-108, 131-132, 141-148, 173-193
+app/services/topic_discovery_service.py               175    175   0.00%   7-646
+app/services/topic_research_service.py                120     91  24.17%   69-73, 77-79, 97-232, 260-288, 304, 329-333, 364-402, 417-420, 435-437
+app/services/tts_providers/__init__.py                  5      5   0.00%   8-13
+app/services/tts_providers/base.py                     41     41   0.00%   8-188
+app/services/tts_providers/chatterbox_provider.py      35     35   0.00%   8-175
+app/services/tts_providers/factory.py                  51     51   0.00%   8-248
+app/services/tts_providers/vibevoice_provider.py       77     77   0.00%   8-300
+app/services/tts_validator.py                          54     42  22.22%   26, 38-81, 93-109, 123-132
+app/services/usage_history_service.py                 134    114  14.93%   48-49, 75-123, 140-145, 157-178, 190-212, 227-277, 304-356, 379-401, 415-466
+app/services/usage_service.py                         161    139  13.66%   38-39, 55-77, 89-92, 106-120, 135-153, 175-202, 222-254, 274-275, 310-347, 375-391, 430-488, 513-531, 552-563, 591-631
+app/services/user_deletion_service.py                  71     52  26.76%   49, 82-194, 216-255
+app/services/user_notification_service.py             113     90  20.35%   23, 50-66, 83-94, 106-113, 130-138, 169-190, 213-224, 255-262, 293-296, 327-330, 359-380, 392-412, 429-454, 475-496, 511-530, 538
+app/services/user_podcast_service.py                  161    135  16.15%   30, 36-73, 77-96, 115-148, 154-186, 193-226, 231-250, 267-302, 307-344, 354-404, 428-462, 477-497, 510-518, 535-572
+app/services/user_profile_service.py                  161    140  13.04%   27, 38-45, 86-112, 139-185, 204-228, 266-307, 338-394, 410-417, 428-441
+app/services/vibevoice_client.py                      107     85  20.56%   65-68, 78-96, 127-183, 204-230, 259-346, 369-405
+app/services/voice_file_service.py                     55     43  21.82%   50-54, 75-145, 157-164
+app/services/webhook_service.py                       321    299   6.85%   45-62, 78-161, 177-287, 307-350, 368-447, 465-485, 503-513, 531-573, 589-600, 618-696, 716-854
+app/tasks/__init__.py                                   3      0 100.00%
+app/tasks/audio_tasks.py                              105     91  13.33%   30-56, 70-96, 112-162, 181-211, 231-339, 353-367
+app/tasks/classification_tasks.py                      76     63  17.11%   31-53, 78-112, 135-203
+app/tasks/cleanup_tasks.py                             22     12  45.45%   30-38, 58-66
+app/tasks/episode_tasks.py                            364    332   8.79%   58-328, 342-359, 370-387, 414-434, 471-664, 683-720, 743-1033, 1051-1127
+app/tasks/registry.py                                  25     10  60.00%   37, 67, 77, 92-96, 105-106
+app/tasks/rss_tasks.py                                 40     31  22.50%   28-38, 58-104
+app/tasks/subscription_tasks.py                        46     32  30.43%   42-48, 69-134, 155-158, 179-192
+app/utils/audio_paths.py                               18     11  38.89%   23-31, 56-59, 78-80, 90
+app/workers/__init__.py                                 3      0 100.00%
+app/workers/queue_worker.py                           140    115  17.86%   66-84, 99-124, 135-158, 166-219, 228-310, 317-324, 334-340, 348-381, 391-402, 406
+app/workers/scheduler_daemon.py                        63     45  28.57%   49-60, 74-90, 98-131, 141-147, 153-158, 168-176, 180
+app/workers/tts_worker.py                             186    186   0.00%   12-661
+----------------------------------------------------------------------------------
+TOTAL                                               20983  13676  34.82%
+Coverage HTML written to dir /mnt/c/dev/podforger/tests/output/coverage/coverage-integration-20251223_215043
+Coverage XML written to file /mnt/c/dev/podforger/tests/output/coverage/coverage-integration-20251223_215043.xml
+Coverage JSON written to file /mnt/c/dev/podforger/tests/output/coverage/coverage-integration-20251223_215043.json
+
+FAIL Required test coverage of 80% not reached. Total coverage: 34.82%
+=========================== short test summary info ============================
+FAILED tests/integration/api/admin/test_admin_feedback_api.py::TestListFeedback::test_list_feedback_pagination - assert == failed. [pytest-clarity diff shown]
+  [0m
+  [0m[32mLHS[0m vs [31mRHS[0m shown below
+  [0m
+  [0m[32m0[0m
+  [0m[31m2[0m
+  [0m
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+============= 1 failed, 1 passed, 25 warnings in 123.78s (0:02:03) =============

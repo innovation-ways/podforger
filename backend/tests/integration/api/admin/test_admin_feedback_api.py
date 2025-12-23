@@ -75,6 +75,9 @@ class TestListFeedback:
                 user_email=test_user.email
             )
 
+        # Commit so API can see the data
+        await session.commit()
+
         # Get first page
         response = await client_admin.get(
             "/api/v1/admin/feedback",
@@ -106,6 +109,9 @@ class TestListFeedback:
             user_email=test_user.email
         )
 
+        # Commit so API can see the data
+        await session.commit()
+
         fb2 = await service.create_submission(
             session=session,
             data=FeedbackCreate(
@@ -118,12 +124,18 @@ class TestListFeedback:
             user_email=test_user.email
         )
 
+        # Commit so API can see the data
+        await session.commit()
+
         # Update second to in_review
         await service.update_submission(
             session=session,
             feedback_id=fb2.feedback_id,
             status="in_review"
         )
+
+        # Commit so API can see the data
+        await session.commit()
 
         # Filter by status
         response = await client_admin.get(
@@ -156,6 +168,9 @@ class TestListFeedback:
                 ip_address="192.168.1.1",
                 user_email=test_user.email
             )
+
+            # Commit so API can see the data
+            await session.commit()
 
         # Filter by type
         response = await client_admin.get(
@@ -353,6 +368,9 @@ class TestFeedbackWorkflow:
             ip_address="192.168.1.1",
             user_email=test_user.email
         )
+
+        # Commit so API can see the data
+        await session.commit()
 
         # Verify it appears in list
         list_response = await client_admin.get("/api/v1/admin/feedback")

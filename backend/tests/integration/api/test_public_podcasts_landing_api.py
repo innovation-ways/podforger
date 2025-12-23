@@ -39,6 +39,9 @@ class TestLandingPagePodcastsIntegration:
         """Returns eligible podcasts correctly."""
         # Create user and podcast
         user = await factory.create_user(session)
+
+        # Commit so API can see the data
+        await session.commit()
         podcast = await factory.create_podcast(
             session,
             user=user,
@@ -47,6 +50,9 @@ class TestLandingPagePodcastsIntegration:
             is_public=True,
             landing_page_eligible=True,
         )
+
+        # Commit so API can see the data
+        await session.commit()
 
         # Act
         response = await client.get("/api/v1/podcasts/public/landing-page")
@@ -78,6 +84,9 @@ class TestLandingPagePodcastsIntegration:
         """Excludes podcasts with landing_page_eligible=False."""
         user = await factory.create_user(session)
 
+        # Commit so API can see the data
+        await session.commit()
+
         # Create eligible podcast
         eligible_podcast = await factory.create_podcast(
             session,
@@ -87,6 +96,9 @@ class TestLandingPagePodcastsIntegration:
             landing_page_eligible=True,
         )
 
+        # Commit so API can see the data
+        await session.commit()
+
         # Create ineligible podcast (landing_page_eligible=False by default)
         ineligible_podcast = await factory.create_podcast(
             session,
@@ -95,6 +107,9 @@ class TestLandingPagePodcastsIntegration:
             is_public=True,
             landing_page_eligible=False,
         )
+
+        # Commit so API can see the data
+        await session.commit()
 
         # Act
         response = await client.get("/api/v1/podcasts/public/landing-page")
@@ -117,6 +132,9 @@ class TestLandingPagePodcastsIntegration:
         """Excludes private podcasts even if landing_page_eligible=True."""
         user = await factory.create_user(session)
 
+        # Commit so API can see the data
+        await session.commit()
+
         # Create public eligible podcast
         public_podcast = await factory.create_podcast(
             session,
@@ -126,6 +144,9 @@ class TestLandingPagePodcastsIntegration:
             landing_page_eligible=True,
         )
 
+        # Commit so API can see the data
+        await session.commit()
+
         # Create private but landing-eligible podcast
         private_podcast = await factory.create_podcast(
             session,
@@ -134,6 +155,9 @@ class TestLandingPagePodcastsIntegration:
             is_public=False,
             landing_page_eligible=True,
         )
+
+        # Commit so API can see the data
+        await session.commit()
 
         # Act
         response = await client.get("/api/v1/podcasts/public/landing-page")
@@ -156,6 +180,9 @@ class TestLandingPagePodcastsIntegration:
         """Excludes archived/deleted podcasts."""
         user = await factory.create_user(session)
 
+        # Commit so API can see the data
+        await session.commit()
+
         # Create active eligible podcast
         active_podcast = await factory.create_podcast(
             session,
@@ -166,6 +193,9 @@ class TestLandingPagePodcastsIntegration:
             status="active",
         )
 
+        # Commit so API can see the data
+        await session.commit()
+
         # Create deleted eligible podcast
         deleted_podcast = await factory.create_podcast(
             session,
@@ -175,6 +205,9 @@ class TestLandingPagePodcastsIntegration:
             landing_page_eligible=True,
             status="deleted",
         )
+
+        # Commit so API can see the data
+        await session.commit()
 
         # Act
         response = await client.get("/api/v1/podcasts/public/landing-page")
@@ -209,6 +242,9 @@ class TestLandingPagePodcastsIntegration:
     ):
         """Subscriber count is included in response."""
         user = await factory.create_user(session)
+
+        # Commit so API can see the data
+        await session.commit()
         podcast = await factory.create_podcast(
             session,
             user=user,
@@ -217,6 +253,9 @@ class TestLandingPagePodcastsIntegration:
             landing_page_eligible=True,
             subscriber_count=150,
         )
+
+        # Commit so API can see the data
+        await session.commit()
 
         # Act
         response = await client.get("/api/v1/podcasts/public/landing-page")
@@ -241,6 +280,9 @@ class TestLandingPagePodcastsIntegration:
     ):
         """Total play count is included in response."""
         user = await factory.create_user(session)
+
+        # Commit so API can see the data
+        await session.commit()
         podcast = await factory.create_podcast(
             session,
             user=user,
@@ -249,6 +291,9 @@ class TestLandingPagePodcastsIntegration:
             landing_page_eligible=True,
             total_play_count=5000,
         )
+
+        # Commit so API can see the data
+        await session.commit()
 
         # Act
         response = await client.get("/api/v1/podcasts/public/landing-page")
@@ -273,6 +318,9 @@ class TestLandingPagePodcastsIntegration:
     ):
         """Response includes all required fields per schema."""
         user = await factory.create_user(session)
+
+        # Commit so API can see the data
+        await session.commit()
         await factory.create_podcast(
             session,
             user=user,
@@ -281,6 +329,9 @@ class TestLandingPagePodcastsIntegration:
             is_public=True,
             landing_page_eligible=True,
         )
+
+        # Commit so API can see the data
+        await session.commit()
 
         response = await client.get("/api/v1/podcasts/public/landing-page")
 
