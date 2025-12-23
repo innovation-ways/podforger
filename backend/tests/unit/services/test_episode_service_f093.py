@@ -115,7 +115,7 @@ class TestGetTopicInfo:
         assert len(result.references) == 1
         assert result.references[0].result_id == 10
         assert result.references[0].title == "AI Advances"
-        assert result.references[0].source == "example.com"
+        assert result.references[0].domain == "example.com"
 
 
 class TestGetTopicReferences:
@@ -189,7 +189,7 @@ class TestGetTopicReferences:
             result = await service._get_topic_references(topic_id=1, min_relevance=75)
 
         assert len(result) == 1
-        assert result[0].source == "techcrunch.com"
+        assert result[0].domain == "techcrunch.com"
 
 
 class TestGetNewsArticles:
@@ -243,7 +243,7 @@ class TestGetNewsArticles:
         assert len(result) == 1
         assert result[0].article_id == 1
         assert result[0].title == "Breaking News"
-        assert result[0].source == "cnn.com"
+        assert result[0].domain == "cnn.com"
         assert result[0].article_order == 1
 
     @pytest.mark.asyncio
@@ -374,7 +374,7 @@ class TestEnhancedEpisodeDetail:
             article_id=1,
             title="News Article",
             url="https://example.com/news",
-            source="example.com",
+            domain="example.com",
             published_date=now,
             article_order=1,
         )

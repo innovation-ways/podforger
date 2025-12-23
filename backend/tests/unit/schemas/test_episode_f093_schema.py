@@ -22,7 +22,7 @@ class TestTopicReferenceResponse:
             "result_id": 1,
             "title": "AI advances in healthcare",
             "url": "https://example.com/article",
-            "source": "example.com",
+            "domain": "example.com",
             "summary": "This article discusses...",
             "fetched_date": "2025-01-15",
             "relevance_score": 85,
@@ -32,7 +32,7 @@ class TestTopicReferenceResponse:
         assert ref.result_id == 1
         assert ref.title == "AI advances in healthcare"
         assert ref.url == "https://example.com/article"
-        assert ref.source == "example.com"
+        assert ref.domain == "example.com"
         assert ref.summary == "This article discusses..."
         assert ref.relevance_score == 85
 
@@ -44,7 +44,7 @@ class TestTopicReferenceResponse:
             "result_id": 1,
             "title": "Title",
             "url": "https://example.com",
-            "source": "example.com",
+            "domain": "example.com",
             "fetched_date": "2025-01-15",
             "relevance_score": 75,
         }
@@ -60,7 +60,7 @@ class TestTopicReferenceResponse:
             "result_id": 1,
             "title": "Title",
             "url": "https://example.com",
-            "source": "example.com",
+            "domain": "example.com",
             "fetched_date": "2025-01-15",
         }
         ref = TopicReferenceResponse(**data)
@@ -75,7 +75,7 @@ class TestTopicReferenceResponse:
             "result_id": 1,
             "title": "Title",
             "url": "https://example.com",
-            "source": "example.com",
+            "domain": "example.com",
             "fetched_date": "2025-01-15",
             "summary": "summary text",
             "relevance_score": 90,
@@ -98,7 +98,7 @@ class TestTopicInfoResponse:
             result_id=1,
             title="Ref Title",
             url="https://example.com",
-            source="example.com",
+            domain="example.com",
             fetched_date=date(2025, 1, 15),
             summary="summary",
             relevance_score=80,
@@ -185,7 +185,7 @@ class TestNewsArticleResponse:
             "article_id": 1,
             "title": "Breaking News",
             "url": "https://news.example.com/article",
-            "source": "news.example.com",
+            "domain": "news.example.com",
             "published_date": now,
             "article_order": 1,
         }
@@ -194,7 +194,7 @@ class TestNewsArticleResponse:
         assert article.article_id == 1
         assert article.title == "Breaking News"
         assert article.url == "https://news.example.com/article"
-        assert article.source == "news.example.com"
+        assert article.domain == "news.example.com"
         assert article.published_date == now
         assert article.article_order == 1
 
@@ -206,7 +206,7 @@ class TestNewsArticleResponse:
             "article_id": 1,
             "title": "Title",
             "url": "https://example.com",
-            "source": "example.com",
+            "domain": "example.com",
             "article_order": 1,
         }
         article = NewsArticleResponse(**data)
@@ -222,7 +222,7 @@ class TestNewsArticleResponse:
             "article_id": 1,
             "title": "Title",
             "url": "https://example.com",
-            "source": "example.com",
+            "domain": "example.com",
             "published_date": now,
             "article_order": 1,
         }
@@ -250,7 +250,7 @@ class TestEnhancedSegmentDetailResponse:
             result_id=1,
             title="Ref Title",
             url="https://example.com",
-            source="example.com",
+            domain="example.com",
             summary="summary",
             fetched_date=now,
             relevance_score=80,
@@ -302,7 +302,7 @@ class TestEnhancedSegmentDetailResponse:
             article_id=1,
             title="Breaking News",
             url="https://news.example.com",
-            source="news.example.com",
+            domain="news.example.com",
             published_date=now,
             article_order=1,
         )

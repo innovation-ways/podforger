@@ -87,7 +87,10 @@ class EmailVerificationEvent(Base):
                 'email_change_verification_sent',
                 'email_change_notification_sent',
                 'email_change_completed',
-                'email_change_cancelled'
+                'email_change_cancelled',
+                'password_reset_email_sent',
+                'quota_insufficient_email_sent',
+                'schedule_paused_email_sent'
             ]),
             name='ck_email_verification_events_event_type'
         ),

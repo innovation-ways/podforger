@@ -247,7 +247,7 @@ class TestContentAreaValidation:
         # Update podcast with 5 content areas (boundary test - should succeed)
         response = await client.put(
             f"/api/v1/podcasts/{podcast.podcast_id}",
-            json={"content_area_ids": content_area_ids},
+            json={"contentAreaIds": content_area_ids},
             headers={"Authorization": f"Bearer {user_token}"}
         )
 
@@ -300,7 +300,7 @@ class TestContentAreaValidation:
         # Update podcast with 6 content areas (should fail)
         response = await client.put(
             f"/api/v1/podcasts/{podcast.podcast_id}",
-            json={"content_area_ids": content_area_ids},
+            json={"contentAreaIds": content_area_ids},
             headers={"Authorization": f"Bearer {user_token}"}
         )
 
@@ -345,8 +345,8 @@ class TestScheduleValidation:
         response = await client.put(
             f"/api/v1/podcasts/{podcast.podcast_id}",
             json={
-                "episode_frequency": "daily",
-                "publication_schedule": {"time_of_day": "09:00"}
+                "episodeFrequency": "daily",
+                "publicationSchedule": {"timeOfDay": "09:00"}
             },
             headers={"Authorization": f"Bearer {user_token}"}
         )
@@ -387,10 +387,10 @@ class TestScheduleValidation:
         response = await client.put(
             f"/api/v1/podcasts/{podcast.podcast_id}",
             json={
-                "episode_frequency": "weekly",
-                "publication_schedule": {
-                    "day_of_week": 1,  # Monday
-                    "time_of_day": "09:00"
+                "episodeFrequency": "weekly",
+                "publicationSchedule": {
+                    "dayOfWeek": 1,  # Monday
+                    "timeOfDay": "09:00"
                 }
             },
             headers={"Authorization": f"Bearer {user_token}"}
@@ -432,8 +432,8 @@ class TestScheduleValidation:
         response = await client.put(
             f"/api/v1/podcasts/{podcast.podcast_id}",
             json={
-                "episode_frequency": "manual",
-                "publication_schedule": {}
+                "episodeFrequency": "manual",
+                "publicationSchedule": None
             },
             headers={"Authorization": f"Bearer {user_token}"}
         )
@@ -1115,7 +1115,7 @@ class TestSegmentMixUpdate:
                     }
                 },
                 "episodeFrequency": "weekly",
-                "publicationSchedule": {"day_of_week": 1, "time_of_day": "09:00"},
+                "publicationSchedule": {"dayOfWeek": 1, "timeOfDay": "09:00"},
             },
             headers={"Authorization": f"Bearer {user_token}"}
         )

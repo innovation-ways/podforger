@@ -372,6 +372,18 @@ async def test_grant_manual_minutes(session, test_user):
 @pytest.mark.asyncio
 async def test_quota_balance_billing_period_pro_user(session, test_user):
     """Pro user quota should use subscription billing period."""
+    # Create Free tier config (needed as fallback)
+    free_tier = TierConfiguration(
+        id=1,
+        tier_name="free",
+        display_name="Free Tier",
+        monthly_minutes_quota=30,
+        max_podcasts=3,
+        max_episode_duration_minutes=15,
+        retention_days=60,
+    )
+    session.add(free_tier)
+
     # Create Pro tier config
     pro_tier = TierConfiguration(
         id=2,
@@ -384,9 +396,11 @@ async def test_quota_balance_billing_period_pro_user(session, test_user):
     )
     session.add(pro_tier)
 
-    # Create Pro subscription with specific billing period
-    period_start = datetime(2025, 11, 15)
-    period_end = datetime(2025, 12, 15)
+    # Create Pro subscription with specific billing period (use future dates)
+    from datetime import timezone
+    now = datetime.now(timezone.utc)
+    period_start = now.replace(day=15, hour=0, minute=0, second=0, microsecond=0)
+    period_end = (period_start + timedelta(days=30)).replace(day=15)
 
     from app.models.billing import SubscriptionPlan
 

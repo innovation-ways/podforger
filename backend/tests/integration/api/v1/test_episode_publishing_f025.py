@@ -169,6 +169,11 @@ async def tier_configs(session: AsyncSession):
         session.add(config)
     await session.commit()
 
+    # Commit the underlying connection to make data visible to other sessions
+    # The session is bound to a connection in a transaction context
+    conn = await session.connection()
+    await conn.commit()
+
 
 @pytest_asyncio.fixture
 async def pro_user_token(pro_user: User) -> str:

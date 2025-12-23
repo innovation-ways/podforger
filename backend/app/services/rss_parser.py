@@ -100,7 +100,7 @@ class RSSParser:
         result = {
             "title": feed.feed.get("title", ""),
             "description": feed.feed.get("description", ""),
-            "bozo": feed.bozo,  # Flag for malformed feed
+            "bozo": bool(feed.bozo),  # Flag for malformed feed (convert to bool)
             "entries": []
         }
 

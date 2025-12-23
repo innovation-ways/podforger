@@ -17,32 +17,6 @@ pytestmark = [pytest.mark.integration, pytest.mark.asyncio]
 
 
 @pytest.fixture
-async def admin_user(session: AsyncSession, factory) -> User:
-    """Create an admin user for testing."""
-    return await factory.create_user(
-        session,
-        email="admin@example.com",
-        is_admin=True
-    )
-
-
-@pytest.fixture
-async def admin_token(admin_user: User) -> str:
-    """Generate JWT token for admin user."""
-    from app.auth.jwt_manager import JWTManager
-
-    jwt_manager = JWTManager()
-    return jwt_manager.create_access_token(user_id=admin_user.user_id)
-
-
-@pytest.fixture
-async def admin_client(async_client: AsyncClient, admin_token: str) -> AsyncClient:
-    """Create authenticated admin client."""
-    async_client.headers["Authorization"] = f"Bearer {admin_token}"
-    return async_client
-
-
-@pytest.fixture
 async def sample_feedback(session: AsyncSession, test_user: User) -> FeedbackSubmission:
     """Create sample feedback submission for testing."""
     service = FeedbackService()
@@ -64,10 +38,10 @@ class TestListFeedback:
     """Tests for GET /api/v1/admin/feedback endpoint."""
 
     async def test_list_feedback_success(
-        self, admin_client: AsyncClient, sample_feedback: FeedbackSubmission
+        self, client_admin: AsyncClient, sample_feedback: FeedbackSubmission
     ):
         """Test admin can list all feedback."""
-        response = await admin_client.get("/api/v1/admin/feedback")
+        response = await client_admin.get("/api/v1/admin/feedback")
 
         assert response.status_code == 200
         data = response.json()
@@ -78,7 +52,7 @@ class TestListFeedback:
         assert data["total"] >= 1
 
     async def test_list_feedback_pagination(
-        self, admin_client: AsyncClient, session: AsyncSession, test_user: User
+        self, client_admin: AsyncClient, session: AsyncSession, test_user: User
     ):
         """Test feedback list pagination."""
         service = FeedbackService()
@@ -99,7 +73,7 @@ class TestListFeedback:
             )
 
         # Get first page
-        response = await admin_client.get(
+        response = await client_admin.get(
             "/api/v1/admin/feedback",
             params={"limit": 2, "offset": 0}
         )
@@ -111,7 +85,7 @@ class TestListFeedback:
         assert data["total"] == 5
 
     async def test_list_feedback_filter_by_status(
-        self, admin_client: AsyncClient, session: AsyncSession, test_user: User
+        self, client_admin: AsyncClient, session: AsyncSession, test_user: User
     ):
         """Test filtering feedback by status."""
         service = FeedbackService()
@@ -149,7 +123,7 @@ class TestListFeedback:
         )
 
         # Filter by status
-        response = await admin_client.get(
+        response = await client_admin.get(
             "/api/v1/admin/feedback",
             params={"status": "new"}
         )
@@ -161,7 +135,7 @@ class TestListFeedback:
             assert sub["status"] == "new"
 
     async def test_list_feedback_filter_by_type(
-        self, admin_client: AsyncClient, session: AsyncSession, test_user: User
+        self, client_admin: AsyncClient, session: AsyncSession, test_user: User
     ):
         """Test filtering feedback by type."""
         service = FeedbackService()
@@ -181,7 +155,7 @@ class TestListFeedback:
             )
 
         # Filter by type
-        response = await admin_client.get(
+        response = await client_admin.get(
             "/api/v1/admin/feedback",
             params={"feedbackType": "newsletter"}
         )
@@ -213,10 +187,10 @@ class TestGetFeedbackStats:
     """Tests for GET /api/v1/admin/feedback/stats endpoint."""
 
     async def test_get_feedback_stats(
-        self, admin_client: AsyncClient, sample_feedback: FeedbackSubmission
+        self, client_admin: AsyncClient, sample_feedback: FeedbackSubmission
     ):
         """Test getting feedback statistics."""
-        response = await admin_client.get("/api/v1/admin/feedback/stats")
+        response = await client_admin.get("/api/v1/admin/feedback/stats")
 
         assert response.status_code == 200
         data = response.json()
@@ -237,10 +211,10 @@ class TestGetFeedbackDetail:
     """Tests for GET /api/v1/admin/feedback/{feedback_id} endpoint."""
 
     async def test_get_feedback_detail(
-        self, admin_client: AsyncClient, sample_feedback: FeedbackSubmission
+        self, client_admin: AsyncClient, sample_feedback: FeedbackSubmission
     ):
         """Test getting feedback detail."""
-        response = await admin_client.get(
+        response = await client_admin.get(
             f"/api/v1/admin/feedback/{sample_feedback.feedback_id}"
         )
 
@@ -254,10 +228,10 @@ class TestGetFeedbackDetail:
         assert "userAgent" in data
 
     async def test_get_feedback_detail_not_found(
-        self, admin_client: AsyncClient
+        self, client_admin: AsyncClient
     ):
         """Test getting non-existent feedback returns 404."""
-        response = await admin_client.get("/api/v1/admin/feedback/99999")
+        response = await client_admin.get("/api/v1/admin/feedback/99999")
 
         assert response.status_code == 404
 
@@ -276,10 +250,10 @@ class TestUpdateFeedback:
     """Tests for PATCH /api/v1/admin/feedback/{feedback_id} endpoint."""
 
     async def test_update_feedback_status(
-        self, admin_client: AsyncClient, sample_feedback: FeedbackSubmission
+        self, client_admin: AsyncClient, sample_feedback: FeedbackSubmission
     ):
         """Test updating feedback status."""
-        response = await admin_client.patch(
+        response = await client_admin.patch(
             f"/api/v1/admin/feedback/{sample_feedback.feedback_id}",
             json={"status": "in_review"}
         )
@@ -290,10 +264,10 @@ class TestUpdateFeedback:
         assert data["status"] == "in_review"
 
     async def test_update_feedback_admin_notes(
-        self, admin_client: AsyncClient, sample_feedback: FeedbackSubmission
+        self, client_admin: AsyncClient, sample_feedback: FeedbackSubmission
     ):
         """Test updating admin notes."""
-        response = await admin_client.patch(
+        response = await client_admin.patch(
             f"/api/v1/admin/feedback/{sample_feedback.feedback_id}",
             json={"adminNotes": "Investigated, issue resolved."}
         )
@@ -304,10 +278,10 @@ class TestUpdateFeedback:
         assert data["adminNotes"] == "Investigated, issue resolved."
 
     async def test_update_feedback_status_and_notes(
-        self, admin_client: AsyncClient, sample_feedback: FeedbackSubmission
+        self, client_admin: AsyncClient, sample_feedback: FeedbackSubmission
     ):
         """Test updating both status and admin notes."""
-        response = await admin_client.patch(
+        response = await client_admin.patch(
             f"/api/v1/admin/feedback/{sample_feedback.feedback_id}",
             json={
                 "status": "resolved",
@@ -322,10 +296,10 @@ class TestUpdateFeedback:
         assert data["adminNotes"] == "Issue fixed in v2.0"
 
     async def test_update_feedback_invalid_status(
-        self, admin_client: AsyncClient, sample_feedback: FeedbackSubmission
+        self, client_admin: AsyncClient, sample_feedback: FeedbackSubmission
     ):
         """Test updating with invalid status returns 422."""
-        response = await admin_client.patch(
+        response = await client_admin.patch(
             f"/api/v1/admin/feedback/{sample_feedback.feedback_id}",
             json={"status": "invalid_status"}
         )
@@ -333,10 +307,10 @@ class TestUpdateFeedback:
         assert response.status_code == 422
 
     async def test_update_feedback_not_found(
-        self, admin_client: AsyncClient
+        self, client_admin: AsyncClient
     ):
         """Test updating non-existent feedback returns 404."""
-        response = await admin_client.patch(
+        response = await client_admin.patch(
             "/api/v1/admin/feedback/99999",
             json={"status": "in_review"}
         )
@@ -359,7 +333,7 @@ class TestFeedbackWorkflow:
     """Tests for complete feedback admin workflow."""
 
     async def test_feedback_lifecycle(
-        self, admin_client: AsyncClient, session: AsyncSession, test_user: User
+        self, client_admin: AsyncClient, session: AsyncSession, test_user: User
     ):
         """Test complete feedback lifecycle: new -> in_review -> resolved."""
         service = FeedbackService()
@@ -378,11 +352,11 @@ class TestFeedbackWorkflow:
         )
 
         # Verify it appears in list
-        list_response = await admin_client.get("/api/v1/admin/feedback")
+        list_response = await client_admin.get("/api/v1/admin/feedback")
         assert list_response.status_code == 200
 
         # Move to in_review
-        review_response = await admin_client.patch(
+        review_response = await client_admin.patch(
             f"/api/v1/admin/feedback/{feedback.feedback_id}",
             json={
                 "status": "in_review",
@@ -393,7 +367,7 @@ class TestFeedbackWorkflow:
         assert review_response.json()["status"] == "in_review"
 
         # Mark as resolved
-        resolve_response = await admin_client.patch(
+        resolve_response = await client_admin.patch(
             f"/api/v1/admin/feedback/{feedback.feedback_id}",
             json={
                 "status": "resolved",
@@ -404,7 +378,7 @@ class TestFeedbackWorkflow:
         assert resolve_response.json()["status"] == "resolved"
 
         # Verify final state
-        detail_response = await admin_client.get(
+        detail_response = await client_admin.get(
             f"/api/v1/admin/feedback/{feedback.feedback_id}"
         )
         assert detail_response.status_code == 200

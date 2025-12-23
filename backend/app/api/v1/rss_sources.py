@@ -195,9 +195,8 @@ async def create_rss_source(
     try:
         rss_source = await service.create_rss_source(
             rss_name=request.rss_name,
-            feed_url=request.feed_url,
+            feed_url=str(request.feed_url),
             fetch_interval_minutes=request.fetch_interval_minutes,
-            is_active=request.is_active,
         )
 
         rss_source_operations_total.labels(operation="create", status="success").inc()
@@ -211,9 +210,18 @@ async def create_rss_source(
         return RSSSourceResponse.model_validate(rss_source)
 
     except ValueError as e:
+        await session.rollback()
         rss_source_operations_total.labels(operation="create", status="failure").inc()
         logger.warning("rss_source_creation_failed", error=str(e), user_id=current_user.id)
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e))
+    except Exception as e:
+        await session.rollback()
+        rss_source_operations_total.labels(operation="create", status="failure").inc()
+        logger.error("rss_source_creation_error", error=str(e), user_id=current_user.id, exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to create RSS source"
+        )
 
 
 @router.get(
@@ -259,9 +267,8 @@ async def update_rss_source(
         rss_source = await service.update_rss_source(
             rss_id=rss_id,
             rss_name=request.rss_name,
-            feed_url=request.feed_url,
+            feed_url=str(request.feed_url) if request.feed_url else None,
             fetch_interval_minutes=request.fetch_interval_minutes,
-            is_active=request.is_active,
         )
 
         logger.info(
@@ -273,12 +280,20 @@ async def update_rss_source(
         return RSSSourceResponse.model_validate(rss_source)
 
     except ValueError as e:
+        await session.rollback()
         if "not found" in str(e):
             logger.warning("rss_source_not_found", rss_id=rss_id, user_id=current_user.id)
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
         else:
             logger.warning("rss_source_update_failed", rss_id=rss_id, error=str(e))
             raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e))
+    except Exception as e:
+        await session.rollback()
+        logger.error("rss_source_update_error", rss_id=rss_id, error=str(e), user_id=current_user.id, exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to update RSS source"
+        )
 
 
 @router.delete(
@@ -305,8 +320,16 @@ async def delete_rss_source(
         )
 
     except ValueError as e:
+        await session.rollback()
         logger.warning("rss_source_not_found", rss_id=rss_id, user_id=current_user.id)
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+    except Exception as e:
+        await session.rollback()
+        logger.error("rss_source_deletion_error", rss_id=rss_id, error=str(e), user_id=current_user.id, exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to delete RSS source"
+        )
 
 
 @router.get(

@@ -151,7 +151,11 @@ class TestCreatePodcast:
                 "topic": 50,
                 "outro": 10
             },
-            "episodeFrequency": "weekly"
+            "episodeFrequency": "weekly",
+            "publicationSchedule": {
+                "timeOfDay": "10:00",
+                "dayOfWeek": 1
+            }
         }
 
         response = await authenticated_client.post(
@@ -199,7 +203,11 @@ class TestCreatePodcast:
                 "topic": 50,
                 "outro": 10
             },
-            "episodeFrequency": "weekly"
+            "episodeFrequency": "weekly",
+            "publicationSchedule": {
+                "timeOfDay": "10:00",
+                "dayOfWeek": 1
+            }
         }
 
         response = await authenticated_client.post(

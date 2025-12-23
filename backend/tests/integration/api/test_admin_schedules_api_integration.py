@@ -202,7 +202,7 @@ class TestAdminScheduleListing:
 
         assert response.status_code == 200
         data = response.json()
-        assert all(s["isActive"] for s in data)
+        assert all(s["is_active"] for s in data)
 
     async def test_list_schedules_as_regular_user(
         self, async_client: AsyncClient, user_token: str
@@ -466,9 +466,9 @@ class TestAdminScheduleActivation:
 
         assert response.status_code == 200
         data = response.json()
-        assert data["isActive"] is True
+        assert data["is_active"] is True
         # Should have next_run calculated
-        assert data["nextRun"] is not None
+        assert data["next_run"] is not None
 
     async def test_deactivate_schedule(
         self, async_client: AsyncClient, admin_token: str, active_schedule: ScheduledTask
@@ -481,7 +481,7 @@ class TestAdminScheduleActivation:
 
         assert response.status_code == 200
         data = response.json()
-        assert data["isActive"] is False
+        assert data["is_active"] is False
 
     async def test_activate_nonexistent_schedule(
         self, async_client: AsyncClient, admin_token: str
@@ -549,7 +549,7 @@ class TestAdminScheduleValidation:
         assert response.status_code == 201
         data = response.json()
         # Should have default values
-        assert data["isActive"] is True
+        assert data["is_active"] is True
 
     async def test_schedule_response_includes_metadata(
         self, async_client: AsyncClient, admin_token: str, session: AsyncSession
@@ -582,8 +582,8 @@ class TestAdminScheduleValidation:
         assert "cron_expression" in data
         assert "payload_template" in data
         assert "description" in data
-        assert "isActive" in data
-        assert "nextRun" in data
-        assert "lastRun" in data
-        assert "runCount" in data
-        assert "created_at" in data
+        assert "is_active" in data
+        assert "next_run" in data
+        assert "last_run" in data
+        assert "run_count" in data
+        assert "created_date" in data

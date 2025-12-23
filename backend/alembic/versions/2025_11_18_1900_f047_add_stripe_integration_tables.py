@@ -331,7 +331,7 @@ def upgrade() -> None:
     # Retention: Consider archiving events older than 90 days (cron job)
     op.create_table(
         "stripe_webhook_events",
-        sa.Column("event_id", sa.Integer(), primary_key=True, autoincrement=True, nullable=False),
+        sa.Column("webhook_event_id", sa.Integer(), primary_key=True, autoincrement=True, nullable=False),
         sa.Column("stripe_event_id", sa.String(255), nullable=False, unique=True),
         sa.Column("event_type", sa.String(100), nullable=False),
         sa.Column("api_version", sa.String(20)),

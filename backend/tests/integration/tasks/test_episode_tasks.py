@@ -37,10 +37,18 @@ class TestGenerateEpisodeContentTask:
         """Test successful episode content generation workflow."""
         # Arrange
         mock_session = AsyncMock()
+        mock_podcast = MagicMock(spec=Podcast)
+        mock_podcast.title = "Tech Podcast"
+        mock_podcast.content_areas = []
+
         mock_episode = MagicMock(spec=Episode)
         mock_episode.episode_id = 123
         mock_episode.podcast_id = 1
-        mock_session.get.return_value = mock_episode
+        mock_episode.podcast = mock_podcast
+
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = mock_episode
+        mock_session.execute.return_value = mock_result
 
         mock_service = AsyncMock()
         mock_service.transition_state.return_value = mock_episode
@@ -88,7 +96,9 @@ class TestGenerateEpisodeContentTask:
     async def test_episode_not_found_returns_error(self):
         """Test episode not found returns error response."""
         mock_session = AsyncMock()
-        mock_session.get.return_value = None
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = None
+        mock_session.execute.return_value = mock_result
 
         payload = {"episode_id": 999}
 
@@ -106,9 +116,18 @@ class TestGenerateEpisodeContentTask:
     async def test_invalid_transition_error_handled(self):
         """Test InvalidTransitionError is caught and episode marked as failed."""
         mock_session = AsyncMock()
+        mock_podcast = MagicMock(spec=Podcast)
+        mock_podcast.title = "Tech Podcast"
+        mock_podcast.content_areas = []
+
         mock_episode = MagicMock(spec=Episode)
         mock_episode.episode_id = 123
-        mock_session.get.return_value = mock_episode
+        mock_episode.podcast_id = 1
+        mock_episode.podcast = mock_podcast
+
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = mock_episode
+        mock_session.execute.return_value = mock_result
 
         mock_service = AsyncMock()
         mock_service.transition_state.side_effect = InvalidTransitionError("Invalid transition")
@@ -131,11 +150,18 @@ class TestGenerateEpisodeContentTask:
     async def test_general_exception_sends_email_alert(self):
         """Test general exception triggers email alert."""
         mock_session = AsyncMock()
+        mock_podcast = MagicMock(spec=Podcast)
+        mock_podcast.title = "Tech Podcast"
+        mock_podcast.content_areas = []
+
         mock_episode = MagicMock(spec=Episode)
         mock_episode.episode_id = 123
         mock_episode.podcast_id = 1
-        mock_episode.podcast.title = "Tech Podcast"
-        mock_session.get.return_value = mock_episode
+        mock_episode.podcast = mock_podcast
+
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = mock_episode
+        mock_session.execute.return_value = mock_result
 
         mock_service = AsyncMock()
         mock_service.select_and_associate_articles.side_effect = Exception("Database error")
@@ -161,9 +187,18 @@ class TestGenerateEpisodeContentTask:
     async def test_episode_context_used(self):
         """Test episode_context is properly used."""
         mock_session = AsyncMock()
+        mock_podcast = MagicMock(spec=Podcast)
+        mock_podcast.title = "Tech Podcast"
+        mock_podcast.content_areas = []
+
         mock_episode = MagicMock(spec=Episode)
         mock_episode.episode_id = 123
-        mock_session.get.return_value = mock_episode
+        mock_episode.podcast_id = 1
+        mock_episode.podcast = mock_podcast
+
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = mock_episode
+        mock_session.execute.return_value = mock_result
 
         mock_service = AsyncMock()
         mock_service.transition_state.return_value = mock_episode
@@ -190,9 +225,18 @@ class TestGenerateEpisodeContentTask:
     async def test_track_stage_called_for_all_stages(self):
         """Test track_stage is called for each workflow stage."""
         mock_session = AsyncMock()
+        mock_podcast = MagicMock(spec=Podcast)
+        mock_podcast.title = "Tech Podcast"
+        mock_podcast.content_areas = []
+
         mock_episode = MagicMock(spec=Episode)
         mock_episode.episode_id = 123
-        mock_session.get.return_value = mock_episode
+        mock_episode.podcast_id = 1
+        mock_episode.podcast = mock_podcast
+
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = mock_episode
+        mock_session.execute.return_value = mock_result
 
         mock_service = AsyncMock()
         mock_service.transition_state.return_value = mock_episode
@@ -223,10 +267,18 @@ class TestGenerateEpisodeContentTask:
     async def test_task_queuing_with_correct_payload(self):
         """Test topic discovery task is queued with correct payload."""
         mock_session = AsyncMock()
+        mock_podcast = MagicMock(spec=Podcast)
+        mock_podcast.title = "Tech Podcast"
+        mock_podcast.content_areas = []
+
         mock_episode = MagicMock(spec=Episode)
         mock_episode.episode_id = 123
         mock_episode.podcast_id = 456
-        mock_session.get.return_value = mock_episode
+        mock_episode.podcast = mock_podcast
+
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = mock_episode
+        mock_session.execute.return_value = mock_result
 
         mock_service = AsyncMock()
         mock_service.transition_state.return_value = mock_episode
@@ -370,11 +422,18 @@ class TestDiscoverTopicsTask:
     async def test_successful_topic_discovery_with_existing_topics(self):
         """Test successful topic discovery using existing topics."""
         mock_session = AsyncMock()
+        mock_podcast = MagicMock(spec=Podcast)
+        mock_podcast.title = "Tech Podcast"
+
         mock_episode = MagicMock(spec=Episode)
         mock_episode.episode_id = 123
         mock_episode.podcast_id = 1
+        mock_episode.podcast = mock_podcast
         mock_episode.created_date = datetime(2025, 1, 1)
-        mock_session.get.return_value = mock_episode
+
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = mock_episode
+        mock_session.execute.return_value = mock_result
 
         # Mock services
         mock_article_service = AsyncMock()
@@ -415,11 +474,18 @@ class TestDiscoverTopicsTask:
     async def test_topic_discovery_with_new_topics(self):
         """Test topic discovery when new topics need to be discovered."""
         mock_session = AsyncMock()
+        mock_podcast = MagicMock(spec=Podcast)
+        mock_podcast.title = "Tech Podcast"
+
         mock_episode = MagicMock(spec=Episode)
         mock_episode.episode_id = 123
         mock_episode.podcast_id = 1
+        mock_episode.podcast = mock_podcast
         mock_episode.created_date = datetime(2025, 1, 1)
-        mock_session.get.return_value = mock_episode
+
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = mock_episode
+        mock_session.execute.return_value = mock_result
 
         # Mock services
         mock_article_service = AsyncMock()
@@ -427,7 +493,7 @@ class TestDiscoverTopicsTask:
         mock_article_service.select_articles.return_value = [mock_classification]
 
         mock_article = MagicMock(article_id=1)
-        mock_session.get.side_effect = [mock_episode, mock_article]
+        mock_session.get.side_effect = [mock_article]
 
         mock_topic_service = AsyncMock()
         mock_topic_service.select_topics_for_episode.return_value = []  # No existing
@@ -479,7 +545,9 @@ class TestDiscoverTopicsTask:
     async def test_episode_not_found_raises_error(self):
         """Test episode not found raises ValueError."""
         mock_session = AsyncMock()
-        mock_session.get.return_value = None
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = None
+        mock_session.execute.return_value = mock_result
 
         payload = {"podcast_id": 1, "episode_id": 999}
 
@@ -493,12 +561,18 @@ class TestDiscoverTopicsTask:
     async def test_exception_sends_email_alert_and_fails_episode(self):
         """Test exception triggers email alert and fails episode."""
         mock_session = AsyncMock()
+        mock_podcast = MagicMock(spec=Podcast)
+        mock_podcast.title = "Tech Podcast"
+
         mock_episode = MagicMock(spec=Episode)
         mock_episode.episode_id = 123
         mock_episode.podcast_id = 1
-        mock_episode.podcast.title = "Tech Podcast"
+        mock_episode.podcast = mock_podcast
         mock_episode.created_date = datetime(2025, 1, 1)
-        mock_session.get.return_value = mock_episode
+
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = mock_episode
+        mock_session.execute.return_value = mock_result
 
         mock_article_service = AsyncMock()
         mock_article_service.select_articles.side_effect = Exception("Selection failed")
@@ -529,10 +603,18 @@ class TestDiscoverTopicsTask:
     async def test_topics_assigned_to_episode_in_order(self):
         """Test topics are assigned to episode in correct order."""
         mock_session = AsyncMock()
+        mock_podcast = MagicMock(spec=Podcast)
+        mock_podcast.title = "Tech Podcast"
+
         mock_episode = MagicMock(spec=Episode)
         mock_episode.episode_id = 123
+        mock_episode.podcast_id = 1
+        mock_episode.podcast = mock_podcast
         mock_episode.created_date = datetime(2025, 1, 1)
-        mock_session.get.return_value = mock_episode
+
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = mock_episode
+        mock_session.execute.return_value = mock_result
 
         # Mock services
         mock_article_service = AsyncMock()
@@ -569,10 +651,18 @@ class TestDiscoverTopicsTask:
     async def test_script_generation_task_queued_after_success(self):
         """Test script generation task is queued after successful topic discovery."""
         mock_session = AsyncMock()
+        mock_podcast = MagicMock(spec=Podcast)
+        mock_podcast.title = "Tech Podcast"
+
         mock_episode = MagicMock(spec=Episode)
         mock_episode.episode_id = 123
+        mock_episode.podcast_id = 1
+        mock_episode.podcast = mock_podcast
         mock_episode.created_date = datetime(2025, 1, 1)
-        mock_session.get.return_value = mock_episode
+
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = mock_episode
+        mock_session.execute.return_value = mock_result
 
         mock_article_service = AsyncMock()
         mock_article_service.select_articles.return_value = []
@@ -619,10 +709,18 @@ class TestGenerateEpisodeScriptsTask:
     async def test_successful_script_generation(self):
         """Test successful episode script generation."""
         mock_session = AsyncMock()
+        mock_podcast = MagicMock(spec=Podcast)
+        mock_podcast.title = "Tech Podcast"
+
         mock_episode = MagicMock(spec=Episode)
         mock_episode.episode_id = 123
+        mock_episode.podcast_id = 1
+        mock_episode.podcast = mock_podcast
         mock_episode.status = "generating_audio"
-        mock_session.get.return_value = mock_episode
+
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = mock_episode
+        mock_session.execute.return_value = mock_result
 
         mock_workflow_service = AsyncMock()
         mock_workflow_service.generate_scripts_for_existing_episode.return_value = mock_episode
@@ -658,11 +756,17 @@ class TestGenerateEpisodeScriptsTask:
     async def test_exception_sends_email_alert(self):
         """Test exception triggers email alert."""
         mock_session = AsyncMock()
+        mock_podcast = MagicMock(spec=Podcast)
+        mock_podcast.title = "Tech Podcast"
+
         mock_episode = MagicMock(spec=Episode)
         mock_episode.episode_id = 123
         mock_episode.podcast_id = 1
-        mock_episode.podcast.title = "Tech Podcast"
-        mock_session.get.return_value = mock_episode
+        mock_episode.podcast = mock_podcast
+
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = mock_episode
+        mock_session.execute.return_value = mock_result
 
         mock_workflow_service = AsyncMock()
         mock_workflow_service.generate_scripts_for_existing_episode.side_effect = Exception("Script error")
@@ -689,9 +793,17 @@ class TestGenerateEpisodeScriptsTask:
     async def test_audio_generation_task_queued_after_success(self):
         """Test audio generation task is queued after script generation."""
         mock_session = AsyncMock()
+        mock_podcast = MagicMock(spec=Podcast)
+        mock_podcast.title = "Tech Podcast"
+
         mock_episode = MagicMock(spec=Episode)
         mock_episode.episode_id = 123
-        mock_session.get.return_value = mock_episode
+        mock_episode.podcast_id = 1
+        mock_episode.podcast = mock_podcast
+
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = mock_episode
+        mock_session.execute.return_value = mock_result
 
         mock_workflow_service = AsyncMock()
         mock_workflow_service.generate_scripts_for_existing_episode.return_value = mock_episode
@@ -720,9 +832,17 @@ class TestGenerateEpisodeScriptsTask:
     async def test_episode_context_and_stage_tracking_used(self):
         """Test episode_context and track_stage are properly used."""
         mock_session = AsyncMock()
+        mock_podcast = MagicMock(spec=Podcast)
+        mock_podcast.title = "Tech Podcast"
+
         mock_episode = MagicMock(spec=Episode)
         mock_episode.episode_id = 123
-        mock_session.get.return_value = mock_episode
+        mock_episode.podcast_id = 1
+        mock_episode.podcast = mock_podcast
+
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = mock_episode
+        mock_session.execute.return_value = mock_result
 
         mock_workflow_service = AsyncMock()
         mock_workflow_service.generate_scripts_for_existing_episode.return_value = mock_episode

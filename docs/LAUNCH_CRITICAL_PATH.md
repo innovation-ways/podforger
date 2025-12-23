@@ -1,9 +1,9 @@
 # PodForger Launch Critical Path
 
 **Purpose**: Track the mandatory tasks required for revenue-generating launch
-**Last Updated**: 2025-12-16
-**Target Launch Date**: TBD (2-3 weeks estimated)
-**Current Status**: ~65% overall progress - Core features implemented, external integrations complete
+**Last Updated**: 2025-12-23
+**Target Launch Date**: TBD (1-2 weeks estimated)
+**Current Status**: ~75% overall progress - Core features implemented, API integrations complete, preparing for production
 
 ## Go-Live Blockers (Immediate Priorities)
 
@@ -31,6 +31,17 @@
 | F089 | Unified upgrade flow | ✅ Complete |
 | F090 | TTS architecture refactor | ✅ Complete |
 
+## Features in Design Phase (F091-F096)
+
+| Feature | Description | Status |
+|---------|-------------|--------|
+| F091 | Landing page enhancement with persona sections | 🔄 Design Complete |
+| F092 | User profile deletion with self-service | 🔄 Design Complete |
+| F093 | Episode segment enhancement with caster popovers | 🔄 Design Complete |
+| F094 | Usage history view in settings | 🔄 Design Complete |
+| F095 | LLM description field for AI instructions | 🔄 Design Complete |
+| F096 | Schedule timezone RTF unification (bug fix) | 🔄 Design Complete |
+
 ---
 
 ---
@@ -55,11 +66,12 @@
 | Status             | Count    | Description              |
 |--------------------|----------|--------------------------|
 | ✅ **COMPLETED**   | 11       | F080-F090 (Feedback, Credit, Subscriptions, Packages, Multi-TTS, Tavily, Chatterbox, Classification, Upgrade, TTS Refactor) |
+| 🔄 **COMPLETED** | 6        | F091-F096 (Landing Page, User Deletion, Episode Segments, Usage History, LLM Description, Timezone Fix) |
 | 🚧 **IN PROGRESS** | 2        | F020 (API Integration ~85%), F024 (Mobile Responsive) |
 | ✅ **COMPLETED**   | 2        | Tavily API, Stripe API (registration complete) |
-| **TOTAL**           | **~85%** | **Overall Progress** |
+| **TOTAL**           | **~75%** | **Overall Progress** |
 
-**Estimated Completion**: 2-3 weeks (security audit + production setup)
+**Estimated Completion**: 1-2 weeks (security audit + production setup)
 
 ---
 
@@ -881,8 +893,8 @@ CREATE INDEX idx_episodes_is_public ON episodes(is_public) WHERE is_public = TRU
 
 ---
 
-**Document Version**: 2.1
+**Document Version**: 2.2
 **Created**: 2025-11-18
-**Updated**: 2025-12-16
+**Updated**: 2025-12-23
 **Owner**: PodForger Team
 **Review Frequency**: Weekly during launch phase

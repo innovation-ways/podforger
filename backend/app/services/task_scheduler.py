@@ -109,8 +109,10 @@ class TaskScheduler:
         except Exception as e:
             raise ValueError(f"Invalid cron expression: {str(e)}") from None
 
-        # Calculate next_run
-        next_run = trigger.get_next_fire_time(None, datetime.now(UTC))
+        # Calculate next_run only for active tasks
+        next_run = None
+        if is_active:
+            next_run = trigger.get_next_fire_time(None, datetime.now(UTC))
 
         # Create scheduled task
         scheduled = ScheduledTask(
@@ -276,12 +278,43 @@ class TaskScheduler:
             next_run=scheduled.next_run.isoformat() if scheduled.next_run else None,
         )
 
+    async def update_next_run(self, schedule_id: int) -> None:
+        """
+        Update next_run for a scheduled task based on its cron expression.
+
+        Args:
+            schedule_id: ID of scheduled task
+
+        Raises:
+            ValueError: If schedule does not exist
+        """
+        result = await self.session.execute(
+            select(ScheduledTask).where(ScheduledTask.schedule_id == schedule_id)
+        )
+        scheduled = result.scalar_one_or_none()
+        if scheduled is None:
+            raise ValueError(f"Scheduled task {schedule_id} does not exist")
+
+        # Calculate next run time
+        trigger = CronTrigger.from_crontab(scheduled.cron_expression, timezone="UTC")
+        scheduled.next_run = trigger.get_next_fire_time(None, datetime.now(UTC))
+        await self.session.commit()
+
+        logger.info(
+            "scheduled_task_next_run_updated",
+            schedule_id=schedule_id,
+            next_run=scheduled.next_run.isoformat() if scheduled.next_run else None,
+        )
+
     async def delete_scheduled_task(self, schedule_id: int) -> None:
         """
         Delete scheduled task.
 
         Args:
             schedule_id: ID of scheduled task
+
+        Raises:
+            ValueError: If schedule does not exist
         """
         # Remove from APScheduler
         job_id = f"schedule_{schedule_id}"
@@ -294,7 +327,10 @@ class TaskScheduler:
         result = await self.session.execute(
             select(ScheduledTask).where(ScheduledTask.schedule_id == schedule_id)
         )
-        scheduled = result.scalar_one()
+        scheduled = result.scalar_one_or_none()
+        if scheduled is None:
+            raise ValueError(f"Scheduled task {schedule_id} does not exist")
+
         await self.session.delete(scheduled)
         await self.session.commit()
 

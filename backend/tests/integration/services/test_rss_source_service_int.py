@@ -54,7 +54,7 @@ class TestRSSSourceService:
 
     async def test_create_rss_source_invalid_url(self, rss_service: RSSSourceService):
         """Test creation with invalid URL raises ValueError."""
-        with pytest.raises(ValueError, match="Invalid URL"):
+        with pytest.raises(ValueError, match="Only http:// and https:// URLs are allowed"):
             await rss_service.create_rss_source(
                 rss_name="Invalid Feed",
                 feed_url="not-a-valid-url"
@@ -179,7 +179,7 @@ class TestRSSSourceService:
             feed_url="https://example.com/valid.xml"
         )
 
-        with pytest.raises(ValueError, match="Invalid URL"):
+        with pytest.raises(ValueError, match="Only http:// and https:// URLs are allowed"):
             await rss_service.update_rss_source(
                 rss_id=created.rss_id,
                 feed_url="not-valid-url"

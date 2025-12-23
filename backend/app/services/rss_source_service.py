@@ -148,10 +148,10 @@ class RSSSourceService:
             rss_source.rss_name = rss_name
 
         if feed_url is not None:
-            if not validators.url(feed_url):
-                raise ValueError(f"Invalid URL: {feed_url}")
             if not feed_url.startswith(("http://", "https://")):
                 raise ValueError("Only http:// and https:// URLs are allowed")
+            if not validators.url(feed_url):
+                raise ValueError(f"Invalid URL: {feed_url}")
             rss_source.feed_url = feed_url
 
         if rss_areas is not None:

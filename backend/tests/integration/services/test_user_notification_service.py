@@ -42,7 +42,7 @@ class TestCreateNotification:
 
         result = await service.create_notification(
             user_id=test_user.user_id,
-            notification_type="podcast_update",
+            notification_type="info",
             title="Podcast Updated",
             message="Your podcast has been updated",
             related_entity_type="podcast",
@@ -58,7 +58,7 @@ class TestCreateNotification:
 
         result = await service.create_notification(
             user_id=test_user.user_id,
-            notification_type="action_required",
+            notification_type="info",
             title="Action Required",
             message="Please complete your profile",
             action_url="/dashboard/settings"
@@ -233,9 +233,9 @@ class TestGetNotifications:
         )
         await service.create_notification(
             user_id=test_user.user_id,
-            notification_type="warning",
-            title="Warning",
-            message="Warning message"
+            notification_type="episode_failed",
+            title="Episode Failed",
+            message="Episode failed message"
         )
         await service.create_notification(
             user_id=test_user.user_id,

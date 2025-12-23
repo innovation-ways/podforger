@@ -109,10 +109,11 @@ async def create_admin_schedule(
             last_run=schedule.last_run,
             run_count=schedule.run_count,
             last_task_id=schedule.last_task_id,
-            created_at=schedule.created_at
+            created_at=schedule.created_date
         )
 
     except ValueError as e:
+        await session.rollback()
         logger.error(
             "invalid_admin_schedule_request",
             admin_id=admin.user_id,
@@ -121,6 +122,18 @@ async def create_admin_schedule(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e)
+        )
+    except Exception as e:
+        await session.rollback()
+        logger.error(
+            "admin_schedule_creation_failed",
+            admin_id=admin.user_id,
+            error=str(e),
+            exc_info=True
+        )
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to create schedule"
         )
 
 
@@ -145,7 +158,7 @@ async def list_admin_schedules(
     admin: User = Depends(require_admin),
 ) -> list[AdminScheduleResponse]:
     """List all system schedules."""
-    query = select(ScheduledTask).order_by(ScheduledTask.created_at.desc())
+    query = select(ScheduledTask).order_by(ScheduledTask.created_date.desc())
 
     if task_type:
         query = query.where(ScheduledTask.task_type == task_type)
@@ -176,7 +189,7 @@ async def list_admin_schedules(
             last_run=s.last_run,
             run_count=s.run_count,
             last_task_id=s.last_task_id,
-            created_at=s.created_at
+            created_at=s.created_date
         )
         for s in schedules
     ]
@@ -221,7 +234,7 @@ async def get_admin_schedule(
         last_run=schedule.last_run,
         run_count=schedule.run_count,
         last_task_id=schedule.last_task_id,
-        created_at=schedule.created_at
+        created_at=schedule.created_date
     )
 
 
@@ -287,13 +300,26 @@ async def update_admin_schedule(
             last_run=schedule.last_run,
             run_count=schedule.run_count,
             last_task_id=schedule.last_task_id,
-            created_at=schedule.created_at
+            created_at=schedule.created_date
         )
 
     except ValueError as e:
+        await session.rollback()
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e)
+        )
+    except Exception as e:
+        await session.rollback()
+        logger.error(
+            "admin_schedule_update_failed",
+            schedule_id=schedule_id,
+            error=str(e),
+            exc_info=True
+        )
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to update schedule"
         )
 
 
@@ -376,7 +402,7 @@ async def activate_admin_schedule(
         last_run=schedule.last_run,
         run_count=schedule.run_count,
         last_task_id=schedule.last_task_id,
-        created_at=schedule.created_at
+        created_at=schedule.created_date
     )
 
 
@@ -424,5 +450,5 @@ async def deactivate_admin_schedule(
         last_run=schedule.last_run,
         run_count=schedule.run_count,
         last_task_id=schedule.last_task_id,
-        created_at=schedule.created_at
+        created_at=schedule.created_date
     )

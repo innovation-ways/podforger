@@ -30,7 +30,7 @@ class TestAudioGenerationTaskOrchestration:
         episode = await factory.create_episode(
             session,
             podcast=podcast,
-            status="script_approved",
+            status="writing_script",  # Valid status (not script_approved)
         )
 
         # Create segments with script content
@@ -59,21 +59,23 @@ class TestAudioGenerationTaskOrchestration:
         episode, segments = episode_with_script
 
         # Create TTS jobs for each segment
-        for i, segment in enumerate(segments):
+        for segment in segments:
             job = TTSJob(
-                episode_id=episode.episode_id,
-                segment_index=i,
-                text=segment.script_text,
-                voice_id="default_voice",
+                segment_id=segment.segment_id,
+                script_text=segment.script_text,
+                voice_files=["default_voice.wav"],
+                num_speakers=1,
+                language_code="en",
                 status="pending",
-                priority=5,
             )
             session.add(job)
         await session.commit()
 
-        # Verify jobs created
+        # Verify jobs created (must join through segments)
         result = await session.execute(
-            select(TTSJob).where(TTSJob.episode_id == episode.episode_id)
+            select(TTSJob)
+            .join(EpisodeSegment, TTSJob.segment_id == EpisodeSegment.segment_id)
+            .where(EpisodeSegment.episode_id == episode.episode_id)
         )
         jobs = list(result.scalars().all())
 
@@ -85,12 +87,12 @@ class TestAudioGenerationTaskOrchestration:
         """Test updating episode status when audio generation starts."""
         episode, segments = episode_with_script
 
-        # Update episode status
-        episode.status = "audio_generating"
+        # Update episode status (use valid status)
+        episode.status = "generating_audio"
         await session.commit()
         await session.refresh(episode)
 
-        assert episode.status == "audio_generating"
+        assert episode.status == "generating_audio"
 
     async def test_track_audio_generation_progress(
         self, session: AsyncSession, episode_with_script
@@ -104,13 +106,13 @@ class TestAudioGenerationTaskOrchestration:
 
         for i, segment in enumerate(segments):
             job = TTSJob(
-                episode_id=episode.episode_id,
-                segment_index=i,
-                text=segment.script_text,
-                voice_id="default_voice",
+                segment_id=segment.segment_id,
+                script_text=segment.script_text,
+                voice_files=["default_voice.wav"],
+                num_speakers=1,
+                language_code="en",
                 status="completed" if i < 2 else "pending",
-                priority=5,
-                audio_path=f"/output/audio/seg_{i}.wav" if i < 2 else None,
+                audio_file_path=f"/output/audio/seg_{i}.wav" if i < 2 else None,
             )
             session.add(job)
             if i < 2:
@@ -142,19 +144,19 @@ class TestSegmentAudioGeneration:
     ):
         """Test creating a TTS job for a segment."""
         job = TTSJob(
-            episode_id=segment_for_tts.episode_id,
-            segment_index=segment_for_tts.segment_order,
-            text=segment_for_tts.script_text,
-            voice_id="voice_alice",
+            segment_id=segment_for_tts.segment_id,
+            script_text=segment_for_tts.script_text,
+            voice_files=["voice_alice.wav"],
+            num_speakers=1,
+            language_code="en",
             status="pending",
-            priority=5,
         )
         session.add(job)
         await session.commit()
         await session.refresh(job)
 
         assert job.job_id is not None
-        assert job.text == segment_for_tts.script_text
+        assert job.script_text == segment_for_tts.script_text
 
     async def test_segment_audio_path_update(
         self, session: AsyncSession, segment_for_tts: EpisodeSegment
@@ -163,13 +165,13 @@ class TestSegmentAudioGeneration:
         audio_path = "/output/audio/episode_1_segment_0.wav"
 
         segment_for_tts.audio_file_path = audio_path
-        segment_for_tts.audio_duration_seconds = 12.5
+        segment_for_tts.audio_duration_seconds = 13  # Integer, not float
         segment_for_tts.status = "completed"
         await session.commit()
         await session.refresh(segment_for_tts)
 
         assert segment_for_tts.audio_file_path == audio_path
-        assert segment_for_tts.audio_duration_seconds == 12.5
+        assert segment_for_tts.audio_duration_seconds == 13
 
 
 class TestAudioConcatenation:
@@ -182,7 +184,7 @@ class TestAudioConcatenation:
         episode = await factory.create_episode(
             session,
             podcast=podcast,
-            status="audio_generating",
+            status="generating_audio",  # Valid status
         )
 
         # Create completed segments with audio
@@ -270,19 +272,26 @@ class TestAudioQueueProcessing:
                 session,
                 podcast=podcast,
                 title=f"Episode {i + 1}",
-                status="audio_generating",
+                status="generating_audio",  # Valid status
             )
 
-            # Create TTS jobs for each episode
+            # Create segments and TTS jobs for each episode
             jobs = []
             for j in range(2):
+                segment = await factory.create_segment(
+                    session,
+                    episode=episode,
+                    segment_order=j,
+                    script_text=f"Episode {i + 1} segment {j + 1} content.",
+                )
+
                 job = TTSJob(
-                    episode_id=episode.episode_id,
-                    segment_index=j,
-                    text=f"Episode {i + 1} segment {j + 1} content.",
-                    voice_id="default_voice",
+                    segment_id=segment.segment_id,
+                    script_text=segment.script_text,
+                    voice_files=["default_voice.wav"],
+                    num_speakers=1,
+                    language_code="en",
                     status="pending",
-                    priority=i * 10 + j,  # Different priorities
                 )
                 session.add(job)
                 jobs.append(job)
@@ -302,7 +311,7 @@ class TestAudioQueueProcessing:
         result = await session.execute(
             select(TTSJob)
             .where(TTSJob.status == "pending")
-            .order_by(TTSJob.priority.asc())
+            .order_by(TTSJob.submitted_at.asc())  # Order by submission time (no priority field)
         )
         pending_jobs = list(result.scalars().all())
 
@@ -311,18 +320,18 @@ class TestAudioQueueProcessing:
     async def test_process_jobs_in_priority_order(
         self, session: AsyncSession, multiple_episodes_for_processing
     ):
-        """Test that jobs are processed in priority order."""
+        """Test that jobs are processed in chronological order."""
         result = await session.execute(
             select(TTSJob)
             .where(TTSJob.status == "pending")
-            .order_by(TTSJob.priority.asc())
+            .order_by(TTSJob.submitted_at.asc())  # Chronological order
             .limit(3)
         )
-        high_priority_jobs = list(result.scalars().all())
+        oldest_jobs = list(result.scalars().all())
 
-        # First jobs should have lowest priority numbers
-        for i in range(len(high_priority_jobs) - 1):
-            assert high_priority_jobs[i].priority <= high_priority_jobs[i + 1].priority
+        # First jobs should have earliest submission times
+        for i in range(len(oldest_jobs) - 1):
+            assert oldest_jobs[i].submitted_at <= oldest_jobs[i + 1].submitted_at
 
 
 class TestAudioTaskErrorRecovery:
@@ -333,14 +342,19 @@ class TestAudioTaskErrorRecovery:
         """Create a failed audio task for recovery testing."""
         podcast = await factory.create_podcast(session)
         episode = await factory.create_episode(session, podcast=podcast)
+        segment = await factory.create_segment(
+            session,
+            episode=episode,
+            script_text="Failed task content.",
+        )
 
         job = TTSJob(
-            episode_id=episode.episode_id,
-            segment_index=0,
-            text="Failed task content.",
-            voice_id="default_voice",
+            segment_id=segment.segment_id,
+            script_text=segment.script_text,
+            voice_files=["default_voice.wav"],
+            num_speakers=1,
+            language_code="en",
             status="failed",
-            priority=5,
             retry_count=3,
             max_retries=3,
             error_message="TTS service unavailable",
@@ -357,12 +371,12 @@ class TestAudioTaskErrorRecovery:
         """Test episode status when audio generation fails."""
         episode, job = failed_audio_task
 
-        # Update episode status to reflect failure
-        episode.status = "audio_failed"
+        # Update episode status to reflect failure (use valid status)
+        episode.status = "failed"
         await session.commit()
         await session.refresh(episode)
 
-        assert episode.status == "audio_failed"
+        assert episode.status == "failed"
 
     async def test_retry_failed_audio_task(
         self, session: AsyncSession, failed_audio_task

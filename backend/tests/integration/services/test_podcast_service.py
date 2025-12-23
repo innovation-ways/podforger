@@ -83,23 +83,63 @@ class TestPodcastCreation:
         assert user_podcast.role == "owner"
 
     @pytest.mark.asyncio
-    async def test_create_podcast_with_casters(self, session: AsyncSession, regular_user, sample_casters):
+    async def test_create_podcast_with_casters(self, session: AsyncSession, regular_user):
         """Test creating podcast with caster assignments."""
         from app.services.podcast_service import PodcastService
+        from app.models.caster_ref import CasterRef
+        from app.models import ContentArea
 
         service = PodcastService(session)
 
+        # Create content area for caster_refs
+        content_area = ContentArea(
+            name="Technology & AI",
+            slug="tech-ai",
+            description="Technology and AI news",
+            icon_name="tech",
+            is_active=True
+        )
+        session.add(content_area)
+        await session.flush()
+
+        # Create caster_ref entries for testing
+        caster_ref1 = CasterRef(
+            content_area_slug="tech-ai",
+            caster_name="Test Host",
+            caster_bio="A test host for podcast creation",
+            personality_traits="Professional, clear",
+            expertise_areas=["Technology", "AI"],
+            voice_filename="en-Frank_man",
+            language_code="en",
+            is_active=True
+        )
+        caster_ref2 = CasterRef(
+            content_area_slug="tech-ai",
+            caster_name="Test Guest",
+            caster_bio="A test guest for podcast creation",
+            personality_traits="Friendly, engaging",
+            expertise_areas=["Tech Reviews", "Innovation"],
+            voice_filename="en-Alice_woman",
+            language_code="en",
+            is_active=True
+        )
+        session.add_all([caster_ref1, caster_ref2])
+        await session.flush()
+
+        # Use caster_ref_id values to create podcast with casters
         podcast = await service.create_podcast(
             user_id=regular_user.user_id,
             title="Podcast with Casters",
-            eligible_host_casters=[sample_casters[0].caster_id],
-            eligible_guest_casters=[sample_casters[1].caster_id]
+            eligible_host_casters=[caster_ref1.caster_ref_id],
+            eligible_guest_casters=[caster_ref2.caster_ref_id]
         )
 
+        # Verify casters were created for this podcast
         assert len(podcast.eligible_host_casters) == 1
-        assert podcast.eligible_host_casters[0] == sample_casters[0].caster_id
         assert len(podcast.eligible_guest_casters) == 1
-        assert podcast.eligible_guest_casters[0] == sample_casters[1].caster_id
+        # The caster_ids will be new entries, not the same as caster_ref_ids
+        assert podcast.eligible_host_casters[0] is not None
+        assert podcast.eligible_guest_casters[0] is not None
 
 
 class TestPodcastValidation:

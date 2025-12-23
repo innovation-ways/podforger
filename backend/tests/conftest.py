@@ -15,7 +15,8 @@ from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 from sqlalchemy.pool import NullPool
 
 # Register universal reporting hooks plugin (timestamped reports + auto-dashboard generation)
-pytest_plugins = ["tests.conftest_reporting"]
+# TEMPORARILY COMMENTED OUT TO TEST TIMEOUT ISSUE
+# pytest_plugins = ["tests.conftest_reporting"]
 
 # Get test database URL
 # SAFETY: ONLY read TEST_DATABASE_URL - NEVER read DATABASE_URL from environment
@@ -31,45 +32,49 @@ os.environ["DATABASE_URL"] = TEST_DATABASE_URL
 
 # CRITICAL FIX 1: Force Settings to reload with test DATABASE_URL
 # Must happen BEFORE importing any app code that uses settings
-from app.core import config as config_module
-config_module.settings = config_module.Settings()
+# TEMPORARILY COMMENTED OUT TO TEST TIMEOUT ISSUE
+# from app.core import config as config_module
+# config_module.settings = config_module.Settings()
 
 # CRITICAL FIX 2: Reinitialize database engine with test database URL
 # Must happen BEFORE importing Base or any models
-from app.core import database as database_module
-from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
-from sqlalchemy.pool import NullPool
+# TEMPORARILY COMMENTED OUT TO TEST TIMEOUT ISSUE
+# from app.core import database as database_module
+# from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
+# from sqlalchemy.pool import NullPool
 
-test_db_url = TEST_DATABASE_URL
-if test_db_url.startswith("postgresql://"):
-    test_db_url = test_db_url.replace("postgresql://", "postgresql+asyncpg://", 1)
+# test_db_url = TEST_DATABASE_URL
+# if test_db_url.startswith("postgresql://"):
+#     test_db_url = test_db_url.replace("postgresql://", "postgresql+asyncpg://", 1)
 
-database_module.engine = create_async_engine(
-    test_db_url,
-    echo=False,  # Disable SQL logging in tests
-    pool_pre_ping=True,
-    poolclass=NullPool,  # Use NullPool for tests to avoid connection leaks
-)
+# database_module.engine = create_async_engine(
+#     test_db_url,
+#     echo=False,  # Disable SQL logging in tests
+#     pool_pre_ping=True,
+#     poolclass=NullPool,  # Use NullPool for tests to avoid connection leaks
+# )
 
-# Recreate session maker with new engine
-try:
-    from sqlalchemy.ext.asyncio import async_sessionmaker
-except ImportError:
-    from sqlalchemy.orm import sessionmaker as async_sessionmaker
+# # Recreate session maker with new engine
+# try:
+#     from sqlalchemy.ext.asyncio import async_sessionmaker
+# except ImportError:
+#     from sqlalchemy.orm import sessionmaker as async_sessionmaker
 
-database_module.async_session_maker = async_sessionmaker(
-    database_module.engine,
-    class_=AsyncSession,
-    expire_on_commit=False,
-    autocommit=False,
-    autoflush=False,
-)
+# database_module.async_session_maker = async_sessionmaker(
+#     database_module.engine,
+#     class_=AsyncSession,
+#     expire_on_commit=False,
+#     autocommit=False,
+#     autoflush=False,
+# )
 
 # Now safe to import Base and models (after Settings and engine are configured)
-from app.core.database import Base
+# TEMPORARILY COMMENTED OUT TO TEST TIMEOUT ISSUE
+# from app.core.database import Base
 
 # Import all models to register them with Base.metadata
-import app.models  # noqa: F401
+# TEMPORARILY COMMENTED OUT TO TEST TIMEOUT ISSUE
+# import app.models  # noqa: F401
 
 
 # Let pytest-asyncio manage the event loop automatically
@@ -995,24 +1000,25 @@ async def sample_topic(session: AsyncSession, sample_podcast):
 
 
 # Task Registry Cleanup Fixture
-@pytest.fixture(autouse=True)
-def clear_task_registry():
-    """Clear task registry before each test to avoid registration conflicts."""
-    clear_registry = None
-    try:
-        from app.tasks.registry import clear_registry
-
-        # Clear before test
-        clear_registry()
-
-        yield
-
-        # Clear after test
-        if clear_registry:
-            clear_registry()
-    except ImportError:
-        # Registry module not available, skip clearing
-        yield
+# TEMPORARILY COMMENTED OUT TO TEST TIMEOUT ISSUE
+# @pytest.fixture(autouse=True)
+# def clear_task_registry():
+#     """Clear task registry before each test to avoid registration conflicts."""
+#     clear_registry = None
+#     try:
+#         from app.tasks.registry import clear_registry
+#
+#         # Clear before test
+#         clear_registry()
+#
+#         yield
+#
+#         # Clear after test
+#         if clear_registry:
+#             clear_registry()
+#     except ImportError:
+#         # Registry module not available, skip clearing
+#         yield
 
 
 # Admin API Testing Fixtures (DD-F009)

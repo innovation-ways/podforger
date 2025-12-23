@@ -1118,7 +1118,7 @@ idle/processing/error → offline (on shutdown or heartbeat timeout)
 |---------------------|--------------------------|----------|---------|-----------------------------------------------|
 | notification_id     | INTEGER (PK)             | NO       | auto    | Primary key                                   |
 | user_id             | INTEGER (FK)             | NO       | -       | Foreign key to users                         |
-| notification_type   | VARCHAR(50)              | NO       | -       | Type: schedule_paused, quota_insufficient, episode_failed, episode_completed |
+| notification_type   | VARCHAR(50)              | NO       | -       | Type: schedule_paused, quota_insufficient, episode_failed, episode_completed, info |
 | title               | VARCHAR(200)             | NO       | -       | Notification title                           |
 | message             | TEXT                     | NO       | -       | Notification message body                    |
 | related_entity_type | VARCHAR(50)              | YES      | NULL    | Related entity type: podcast, episode, schedule |
@@ -1134,7 +1134,7 @@ idle/processing/error → offline (on shutdown or heartbeat timeout)
 - INDEX: `ix_user_notifications_created_date` on (created_date)
 
 **Constraints**:
-- CHECK: `ck_user_notifications_type` - notification_type IN ('schedule_paused', 'quota_insufficient', 'episode_failed', 'episode_completed')
+- CHECK: `ck_user_notifications_type` - notification_type IN ('schedule_paused', 'quota_insufficient', 'episode_failed', 'episode_completed', 'info')
 
 **Foreign Keys**:
 - user_id → users(user_id) ON DELETE CASCADE

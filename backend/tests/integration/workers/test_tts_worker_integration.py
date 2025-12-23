@@ -23,24 +23,23 @@ class TestTTSJobCreation:
     """Tests for TTS job creation and queuing."""
 
     @pytest_asyncio.fixture
-    async def podcast_with_episode(self, session: AsyncSession, factory):
-        """Create a podcast with episode for TTS testing."""
-        podcast = await factory.create_podcast(session)
-        episode = await factory.create_episode(session, podcast=podcast)
-        return podcast, episode
+    async def segment_for_tts(self, session: AsyncSession, factory):
+        """Create a segment for TTS testing."""
+        segment = await factory.create_segment(session)
+        return segment
 
     @pytest_asyncio.fixture
-    async def tts_job(self, session: AsyncSession, podcast_with_episode):
+    async def tts_job(self, session: AsyncSession, segment_for_tts):
         """Create a TTS job for testing."""
-        podcast, episode = podcast_with_episode
+        segment = segment_for_tts
 
         job = TTSJob(
-            episode_id=episode.episode_id,
-            segment_index=0,
-            text="This is a test segment for TTS processing.",
-            voice_id="default_voice",
+            segment_id=segment.segment_id,
+            script_text="This is a test segment for TTS processing.",
+            voice_files=["default_voice.wav"],
+            num_speakers=1,
+            language_code="en",
             status="pending",
-            priority=5,
             retry_count=0,
             max_retries=3,
         )
@@ -49,17 +48,17 @@ class TestTTSJobCreation:
         await session.refresh(job)
         return job
 
-    async def test_create_tts_job(self, session: AsyncSession, podcast_with_episode):
+    async def test_create_tts_job(self, session: AsyncSession, segment_for_tts):
         """Test creating a new TTS job."""
-        podcast, episode = podcast_with_episode
+        segment = segment_for_tts
 
         job = TTSJob(
-            episode_id=episode.episode_id,
-            segment_index=0,
-            text="Hello, this is a test.",
-            voice_id="voice_1",
+            segment_id=segment.segment_id,
+            script_text="Hello, this is a test.",
+            voice_files=["voice_1.wav"],
+            num_speakers=1,
+            language_code="en",
             status="pending",
-            priority=5,
         )
         session.add(job)
         await session.commit()
@@ -67,36 +66,41 @@ class TestTTSJobCreation:
 
         assert job.job_id is not None
         assert job.status == "pending"
-        assert job.text == "Hello, this is a test."
+        assert job.script_text == "Hello, this is a test."
 
-    async def test_tts_job_priority_ordering(self, session: AsyncSession, podcast_with_episode):
-        """Test that TTS jobs are ordered by priority."""
-        podcast, episode = podcast_with_episode
+    async def test_tts_job_priority_ordering(self, session: AsyncSession, factory):
+        """Test that TTS jobs are ordered by submitted_at (chronological)."""
+        # Create 3 segments
+        segments = []
+        for i in range(3):
+            seg = await factory.create_segment(session)
+            segments.append(seg)
 
-        # Create jobs with different priorities
-        for priority in [10, 1, 5]:
+        # Create jobs in reverse order (to test ordering)
+        import time
+        for i, segment in enumerate(reversed(segments)):
             job = TTSJob(
-                episode_id=episode.episode_id,
-                segment_index=priority,  # Use priority as index for tracking
-                text=f"Priority {priority} job",
-                voice_id="voice_1",
+                segment_id=segment.segment_id,
+                script_text=f"Job {i}",
+                voice_files=["voice_1.wav"],
+                num_speakers=1,
                 status="pending",
-                priority=priority,
             )
             session.add(job)
+            time.sleep(0.01)  # Small delay to ensure different timestamps
+
         await session.commit()
 
-        # Fetch jobs ordered by priority
+        # Fetch jobs ordered by submitted_at
         result = await session.execute(
             select(TTSJob)
-            .where(TTSJob.episode_id == episode.episode_id)
-            .order_by(TTSJob.priority.asc())
+            .order_by(TTSJob.submitted_at.asc())
         )
         jobs = list(result.scalars().all())
 
-        # Should be ordered 1, 5, 10
-        priorities = [j.priority for j in jobs]
-        assert priorities == sorted(priorities)
+        # Should be ordered chronologically
+        timestamps = [j.submitted_at for j in jobs]
+        assert timestamps == sorted(timestamps)
 
 
 class TestTTSJobProcessing:
@@ -105,16 +109,15 @@ class TestTTSJobProcessing:
     @pytest_asyncio.fixture
     async def pending_tts_job(self, session: AsyncSession, factory):
         """Create a pending TTS job."""
-        podcast = await factory.create_podcast(session)
-        episode = await factory.create_episode(session, podcast=podcast)
+        segment = await factory.create_segment(session)
 
         job = TTSJob(
-            episode_id=episode.episode_id,
-            segment_index=0,
-            text="Process this text for audio generation.",
-            voice_id="voice_1",
+            segment_id=segment.segment_id,
+            script_text="Process this text for audio generation.",
+            voice_files=["voice_1.wav"],
+            num_speakers=1,
+            language_code="en",
             status="pending",
-            priority=5,
             retry_count=0,
             max_retries=3,
         )
@@ -141,13 +144,13 @@ class TestTTSJobProcessing:
         """Test successful job completion."""
         pending_tts_job.status = "completed"
         pending_tts_job.completed_at = datetime.utcnow()
-        pending_tts_job.audio_path = "/output/audio/episode_1_segment_0.wav"
+        pending_tts_job.audio_file_path = "/output/audio/episode_1_segment_0.wav"
         pending_tts_job.audio_duration_seconds = 15.5
         await session.commit()
         await session.refresh(pending_tts_job)
 
         assert pending_tts_job.status == "completed"
-        assert pending_tts_job.audio_path is not None
+        assert pending_tts_job.audio_file_path is not None
         assert pending_tts_job.audio_duration_seconds == 15.5
 
     async def test_job_failure_with_retry(
@@ -184,16 +187,15 @@ class TestTTSJobErrorHandling:
     @pytest_asyncio.fixture
     async def failed_tts_job(self, session: AsyncSession, factory):
         """Create a failed TTS job."""
-        podcast = await factory.create_podcast(session)
-        episode = await factory.create_episode(session, podcast=podcast)
+        segment = await factory.create_segment(session)
 
         job = TTSJob(
-            episode_id=episode.episode_id,
-            segment_index=0,
-            text="This text caused an error.",
-            voice_id="invalid_voice",
+            segment_id=segment.segment_id,
+            script_text="This text caused an error.",
+            voice_files=["invalid_voice.wav"],
+            num_speakers=1,
+            language_code="en",
             status="failed",
-            priority=5,
             retry_count=3,
             max_retries=3,
             error_message="Voice ID 'invalid_voice' not found",
@@ -217,7 +219,7 @@ class TestTTSJobErrorHandling:
         result = await session.execute(
             select(TTSJob).where(
                 TTSJob.status == "pending",
-                TTSJob.episode_id == failed_tts_job.episode_id
+                TTSJob.segment_id == failed_tts_job.segment_id
             )
         )
         pending_jobs = list(result.scalars().all())
@@ -231,19 +233,24 @@ class TestTTSJobBatchProcessing:
     @pytest_asyncio.fixture
     async def episode_with_segments(self, session: AsyncSession, factory):
         """Create episode with multiple segments requiring TTS."""
-        podcast = await factory.create_podcast(session)
-        episode = await factory.create_episode(session, podcast=podcast)
+        episode = await factory.create_episode(session)
 
-        # Create multiple TTS jobs for the episode
+        # Create multiple segments and TTS jobs
         jobs = []
         for i in range(5):
+            segment = await factory.create_segment(
+                session,
+                episode=episode,
+                segment_order=i
+            )
+
             job = TTSJob(
-                episode_id=episode.episode_id,
-                segment_index=i,
-                text=f"Segment {i} text content for TTS.",
-                voice_id="voice_1",
+                segment_id=segment.segment_id,
+                script_text=f"Segment {i} text content for TTS.",
+                voice_files=["voice_1.wav"],
+                num_speakers=1,
+                language_code="en",
                 status="pending",
-                priority=5,
             )
             session.add(job)
             jobs.append(job)
@@ -260,8 +267,11 @@ class TestTTSJobBatchProcessing:
         """Test creating multiple TTS jobs for an episode."""
         episode, jobs = episode_with_segments
 
+        # Query via episode_segments join
         result = await session.execute(
-            select(TTSJob).where(TTSJob.episode_id == episode.episode_id)
+            select(TTSJob)
+            .join(EpisodeSegment, TTSJob.segment_id == EpisodeSegment.segment_id)
+            .where(EpisodeSegment.episode_id == episode.episode_id)
         )
         all_jobs = list(result.scalars().all())
 
@@ -274,15 +284,17 @@ class TestTTSJobBatchProcessing:
         episode, jobs = episode_with_segments
 
         # Mark all jobs as completed
-        for job in jobs:
+        for i, job in enumerate(jobs):
             job.status = "completed"
-            job.audio_path = f"/output/audio/segment_{job.segment_index}.wav"
+            job.audio_file_path = f"/output/audio/segment_{i}.wav"
         await session.commit()
 
         # Check if any pending jobs remain
         result = await session.execute(
-            select(TTSJob).where(
-                TTSJob.episode_id == episode.episode_id,
+            select(TTSJob)
+            .join(EpisodeSegment, TTSJob.segment_id == EpisodeSegment.segment_id)
+            .where(
+                EpisodeSegment.episode_id == episode.episode_id,
                 TTSJob.status.in_(["pending", "processing"])
             )
         )
@@ -300,13 +312,15 @@ class TestTTSJobBatchProcessing:
         for i, job in enumerate(jobs):
             if i < 3:
                 job.status = "completed"
-                job.audio_path = f"/output/audio/segment_{job.segment_index}.wav"
+                job.audio_file_path = f"/output/audio/segment_{i}.wav"
         await session.commit()
 
         # Check pending count
         result = await session.execute(
-            select(TTSJob).where(
-                TTSJob.episode_id == episode.episode_id,
+            select(TTSJob)
+            .join(EpisodeSegment, TTSJob.segment_id == EpisodeSegment.segment_id)
+            .where(
+                EpisodeSegment.episode_id == episode.episode_id,
                 TTSJob.status == "pending"
             )
         )
@@ -321,18 +335,17 @@ class TestTTSJobCleanup:
     @pytest_asyncio.fixture
     async def old_completed_jobs(self, session: AsyncSession, factory):
         """Create old completed TTS jobs for cleanup testing."""
-        podcast = await factory.create_podcast(session)
-        episode = await factory.create_episode(session, podcast=podcast)
-
         jobs = []
         for i in range(3):
+            segment = await factory.create_segment(session)
+
             job = TTSJob(
-                episode_id=episode.episode_id,
-                segment_index=i,
-                text=f"Old completed job {i}",
-                voice_id="voice_1",
+                segment_id=segment.segment_id,
+                script_text=f"Old completed job {i}",
+                voice_files=["voice_1.wav"],
+                num_speakers=1,
+                language_code="en",
                 status="completed",
-                priority=5,
                 completed_at=datetime.utcnow() - timedelta(days=30),
             )
             session.add(job)
@@ -364,17 +377,16 @@ class TestTTSJobCleanup:
         self, session: AsyncSession, factory
     ):
         """Test detection of stale processing jobs."""
-        podcast = await factory.create_podcast(session)
-        episode = await factory.create_episode(session, podcast=podcast)
+        segment = await factory.create_segment(session)
 
         # Create a stale processing job
         stale_job = TTSJob(
-            episode_id=episode.episode_id,
-            segment_index=0,
-            text="Stale processing job",
-            voice_id="voice_1",
+            segment_id=segment.segment_id,
+            script_text="Stale processing job",
+            voice_files=["voice_1.wav"],
+            num_speakers=1,
+            language_code="en",
             status="processing",
-            priority=5,
             started_at=datetime.utcnow() - timedelta(hours=2),
         )
         session.add(stale_job)

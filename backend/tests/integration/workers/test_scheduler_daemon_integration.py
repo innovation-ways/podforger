@@ -5,7 +5,7 @@ Tests scheduled task execution, cron parsing, next run calculation,
 and schedule management using the real database.
 """
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, UTC
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -118,7 +118,7 @@ class TestCronExpressionParsing:
         assert hourly_schedule.next_run is not None
 
         # Next run should be within the next hour
-        now = datetime.utcnow()
+        now = datetime.now(UTC)
         max_next_run = now + timedelta(hours=1, minutes=1)
 
         assert hourly_schedule.next_run <= max_next_run

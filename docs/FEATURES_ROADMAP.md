@@ -1,16 +1,17 @@
 # PodForger Features Roadmap
 
 **Purpose**: Comprehensive feature tracking for all planned PodForger functionality
-**Last Updated**: 2025-12-16
-**Status**: Pre-Launch Phase (~65% complete)
-**Current Phase**: Core features implemented, external API integrations pending
+**Last Updated**: 2025-12-23
+**Status**: Pre-Launch Phase (~75% complete)
+**Current Phase**: Core features implemented, API integrations complete, preparing for production
 
 ---
 
 ## 📊 Overview
 
-**Total Features**: 44+ (F020-F090 and beyond)
+**Total Features**: 50+ (F020-F096 and beyond)
 **Recently Completed**: F080-F090 (Feedback, Credit Consumption, Subscriptions, Packages, Multi-TTS, Tavily, Chatterbox, Classification, Upgrade Flow, TTS Refactor)
+**In Design Phase**: F091-F096 (Landing Page Enhancement, User Profile Deletion, Episode Segment Enhancement, Usage History, LLM Description, Schedule Timezone Fix)
 **Blocking Launch**: Security audit, Production setup, Final testing
 
 ### Status Summary
@@ -18,7 +19,8 @@
 | Phase | Features | Status | Timeline |
 |-------|----------|--------|----------|
 | **Recently Completed (F080-F090)** | 11 | ✅ All Complete | Done |
-| **Pre-Launch Mandatory** | ~10 | ~65% Complete | 2-3 weeks |
+| **In Design Phase (F091-F096)** | 6 | 🔄 Design Complete | Ready for implementation |
+| **Pre-Launch Mandatory** | ~10 | ~75% Complete | 1-2 weeks |
 | **Post-Launch Week 1-2** | 3 | Partially complete | Week 1-2 after launch |
 | **Post-Launch Month 1** | 8 | Some complete | Month 1 after launch |
 | **Post-Launch Month 2+** | 11 | Not started | Month 2+ after launch |
@@ -38,6 +40,17 @@
 | F088 | Integrated Classification    | ✅ Complete | Enhanced article classification pipeline |
 | F089 | Unified Upgrade Flow         | ✅ Complete | Streamlined tier upgrade experience      |
 | F090 | TTS Architecture Refactor    | ✅ Complete | Multi-provider TTS architecture          |
+
+### Features in Design Phase (F091-F096)
+
+| ID   | Feature                        | Status            | Description                                      |
+|------|--------------------------------|-------------------|--------------------------------------------------|
+| F091 | Landing Page Enhancement       | 🔄 Design Complete | Improved landing page with persona sections     |
+| F092 | User Profile Deletion          | 🔄 Design Complete | Self-service account deletion with confirmation |
+| F093 | Episode Segment Enhancement    | 🔄 Design Complete | Enhanced segment display with caster popovers   |
+| F094 | Usage History                  | 🔄 Design Complete | Usage history view in settings with timeline    |
+| F095 | LLM Description Field          | 🔄 Design Complete | Private AI generation instructions field        |
+| F096 | Schedule Timezone RTF Fix      | 🔄 Design Complete | Critical timezone conversion bug fix            |
 
 ---
 
@@ -63,10 +76,13 @@
 | F070 | NextAuth Migration  | HIGH     | 3-4d   | ✅ Complete    | httpOnly cookies, Google OAuth       |
 
 **Current Blockers**:
-1. Tavily Search API - Registration pending
-2. Stripe Payments API - Registration pending
-3. Security audit - Comprehensive review needed
-4. Production environment - Setup and configuration
+1. Security audit - Comprehensive review needed
+2. Backup/recovery procedures - Documentation and testing
+3. Production environment - Setup and configuration
+
+**Recently Resolved**:
+1. ✅ Tavily Search API - Registration complete
+2. ✅ Stripe Payments API - Registration complete
 
 ---
 
@@ -640,14 +656,16 @@ Distribution via Spotify for Podcasters. **Note**: Complex, RSS feed (F036) enab
 
 ## 🎯 Next Actions (Immediate)
 
-**Current Status**: Pre-Launch phase (~65% complete)
+**Current Status**: Pre-Launch phase (~75% complete)
 
 **Go-Live Blockers** (must resolve before launch):
-1. Tavily Search API - Registration pending
-2. Stripe Payments API - Registration pending
-3. Security audit - Comprehensive review needed
-4. Backup/Recovery - Procedures documentation
-5. Production environment - Setup and configuration
+1. Security audit - Comprehensive review needed
+2. Backup/Recovery - Procedures documentation and testing
+3. Production environment - Setup and configuration
+
+**Recently Resolved**:
+- ✅ Tavily Search API - Registration complete
+- ✅ Stripe Payments API - Registration complete
 
 **Recently Completed** (F070, F080-F090):
 - F070: NextAuth.js Migration (httpOnly cookies)
@@ -663,6 +681,14 @@ Distribution via Spotify for Podcasters. **Note**: Complex, RSS feed (F036) enab
 - F089: Unified Upgrade Flow
 - F090: TTS Architecture Refactor
 
+**In Design Phase** (F091-F096):
+- F091: Landing Page Enhancement
+- F092: User Profile Deletion
+- F093: Episode Segment Enhancement
+- F094: Usage History
+- F095: LLM Description Field
+- F096: Schedule Timezone RTF Unification
+
 **In Progress**:
 1. F020 (API Integration) - 85% complete
 2. F021 (Email Verification) - Pending
@@ -673,8 +699,8 @@ Distribution via Spotify for Podcasters. **Note**: Complex, RSS feed (F036) enab
 
 ---
 
-**Document Version**: 2.1
+**Document Version**: 2.2
 **Created**: 2025-11-18
-**Last Updated**: 2025-12-16
+**Last Updated**: 2025-12-23
 **Owner**: PodForger Team
 **Review Frequency**: Weekly during pre-launch, monthly post-launch

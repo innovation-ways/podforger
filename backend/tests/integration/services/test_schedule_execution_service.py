@@ -715,7 +715,7 @@ async def test_execute_task_directly_expands_schedule_id(session: AsyncSession) 
     )
 
     # Execute task directly
-    await scheduler._execute_task(schedule_id)
+    await scheduler._execute_scheduled_task(schedule_id)
 
     # Verify task enqueued with expanded schedule_id
     task_result = await session.execute(

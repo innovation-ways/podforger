@@ -188,7 +188,17 @@ class TaskQueue(Base):
         """Alias for task_payload"""
         return self.task_payload
 
+    @payload.setter
+    def payload(self, value: dict) -> None:
+        """Setter for task_payload alias"""
+        self.task_payload = value
+
     @property
     def scheduled_at(self) -> datetime | None:
         """Alias for scheduled_for"""
         return self.scheduled_for
+
+    @scheduled_at.setter
+    def scheduled_at(self, value: datetime | None) -> None:
+        """Setter for scheduled_for alias"""
+        self.scheduled_for = value

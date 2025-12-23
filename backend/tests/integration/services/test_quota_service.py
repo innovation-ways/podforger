@@ -647,7 +647,8 @@ async def test_quota_check_fails_when_stale_target_duration_used(
     """
     # Mock 18 a la carte minutes
     mocker.patch.object(QuotaService, "_get_alacarte_balance", return_value=18)
-    mocker.patch.object(QuotaService, "_get_monthly_usage", return_value=0)
+    # Mock monthly quota exhausted so only à la carte minutes are available
+    mocker.patch.object(QuotaService, "_get_monthly_usage", return_value=30)
 
     tier_service = TierService(session)
     quota_service = QuotaService(session, tier_service)
@@ -660,7 +661,7 @@ async def test_quota_check_fails_when_stale_target_duration_used(
         requested_duration_minutes=stale_duration
     )
 
-    # This SHOULD fail because 20 > 18 available
+    # This SHOULD fail because 20 > 18 available (18 à la carte + 0 monthly)
     assert result["allowed"] is False, (
         "Using stale 20-minute duration should fail with only 18 minutes available"
     )
