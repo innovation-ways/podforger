@@ -59,7 +59,7 @@ class TestPodforgerConfigModel:
         db_session.add(config2)
 
         with pytest.raises(Exception):  # Should raise IntegrityError
-            await db_session.commit()
+            await db_session.flush()  # Use flush() to trigger constraint check
 
     @pytest.mark.asyncio
     async def test_query_by_module_and_key(self, db_session: AsyncSession):

@@ -23,7 +23,7 @@ class TestTTSJobCreation:
     """Tests for TTS job creation and queuing."""
 
     @pytest_asyncio.fixture
-    async def segment_for_tts(self, session: AsyncSession, factory):
+    async def segment_for_tts(self, session: AsyncSession, factory, cleanup_test_data):
         """Create a segment for TTS testing."""
         segment = await factory.create_segment(session)
         return segment
@@ -48,7 +48,7 @@ class TestTTSJobCreation:
         await session.refresh(job)
         return job
 
-    async def test_create_tts_job(self, session: AsyncSession, segment_for_tts):
+    async def test_create_tts_job(self, session: AsyncSession, segment_for_tts, cleanup_test_data):
         """Test creating a new TTS job."""
         segment = segment_for_tts
 
@@ -68,7 +68,7 @@ class TestTTSJobCreation:
         assert job.status == "pending"
         assert job.script_text == "Hello, this is a test."
 
-    async def test_tts_job_priority_ordering(self, session: AsyncSession, factory):
+    async def test_tts_job_priority_ordering(self, session: AsyncSession, factory, cleanup_test_data):
         """Test that TTS jobs are ordered by submitted_at (chronological)."""
         # Create 3 segments
         segments = []
@@ -99,15 +99,17 @@ class TestTTSJobCreation:
         jobs = list(result.scalars().all())
 
         # Should be ordered chronologically
-        timestamps = [j.submitted_at for j in jobs]
-        assert timestamps == sorted(timestamps)
+        # Note: Convert to Unix timestamps to avoid timezone comparison issues
+        timestamps = [j.submitted_at.timestamp() if j.submitted_at else 0 for j in jobs]
+        for i in range(len(timestamps) - 1):
+            assert timestamps[i] <= timestamps[i + 1], f"Job {i} submitted_at ({timestamps[i]}) should be <= job {i+1} submitted_at ({timestamps[i+1]})"
 
 
 class TestTTSJobProcessing:
     """Tests for TTS job processing workflow."""
 
     @pytest_asyncio.fixture
-    async def pending_tts_job(self, session: AsyncSession, factory):
+    async def pending_tts_job(self, session: AsyncSession, factory, cleanup_test_data):
         """Create a pending TTS job."""
         segment = await factory.create_segment(session)
 
@@ -185,7 +187,7 @@ class TestTTSJobErrorHandling:
     """Tests for TTS job error handling."""
 
     @pytest_asyncio.fixture
-    async def failed_tts_job(self, session: AsyncSession, factory):
+    async def failed_tts_job(self, session: AsyncSession, factory, cleanup_test_data):
         """Create a failed TTS job."""
         segment = await factory.create_segment(session)
 
@@ -231,7 +233,7 @@ class TestTTSJobBatchProcessing:
     """Tests for batch TTS job processing."""
 
     @pytest_asyncio.fixture
-    async def episode_with_segments(self, session: AsyncSession, factory):
+    async def episode_with_segments(self, session: AsyncSession, factory, cleanup_test_data):
         """Create episode with multiple segments requiring TTS."""
         episode = await factory.create_episode(session)
 
@@ -333,7 +335,7 @@ class TestTTSJobCleanup:
     """Tests for TTS job cleanup operations."""
 
     @pytest_asyncio.fixture
-    async def old_completed_jobs(self, session: AsyncSession, factory):
+    async def old_completed_jobs(self, session: AsyncSession, factory, cleanup_test_data):
         """Create old completed TTS jobs for cleanup testing."""
         jobs = []
         for i in range(3):
@@ -374,7 +376,7 @@ class TestTTSJobCleanup:
         assert len(old_jobs) >= len(old_completed_jobs)
 
     async def test_stale_processing_jobs_detection(
-        self, session: AsyncSession, factory
+        self, session: AsyncSession, factory, cleanup_test_data
     ):
         """Test detection of stale processing jobs."""
         segment = await factory.create_segment(session)

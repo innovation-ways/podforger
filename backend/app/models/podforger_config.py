@@ -4,7 +4,7 @@ PodforgerConfig model (DD-F004 Phase 1).
 Stores system-wide configuration settings for the podcast wizard.
 """
 
-from sqlalchemy import TIMESTAMP, Boolean, CheckConstraint, Column, Integer, String, Text
+from sqlalchemy import TIMESTAMP, Boolean, CheckConstraint, Column, Integer, String, Text, UniqueConstraint
 from sqlalchemy.sql import func
 
 from app.core.database import Base
@@ -60,6 +60,10 @@ class PodforgerConfig(Base):
 
     # Constraints
     __table_args__ = (
+        UniqueConstraint(
+            "module", "config_key",
+            name="uq_podforger_config_module_key"
+        ),
         CheckConstraint(
             "value_type IN ('string', 'integer', 'float', 'boolean', 'json')",
             name="ck_podforger_config_value_type"

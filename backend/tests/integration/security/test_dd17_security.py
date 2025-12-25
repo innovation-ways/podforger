@@ -9,8 +9,9 @@ import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
-# Skip module - requires app.auth.backend module that no longer exists
-pytestmark = pytest.mark.skip(reason="Requires deprecated app.auth.backend module - needs fixture migration to JWTManager")
+# Skip module - app initialization hangs on Celery/Redis connection
+# See conftest.py for detailed root cause analysis and recommended fixes
+pytestmark = pytest.mark.skip(reason="App initialization hangs on Celery/Redis connection - see conftest.py for details")
 
 
 class TestAuthenticationRequirements:

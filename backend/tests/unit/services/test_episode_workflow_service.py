@@ -1112,7 +1112,13 @@ class TestGenerateScriptsForExistingEpisode:
         self, mock_db_session, mock_episode, mock_topics
     ):
         """Should generate scripts using existing topic assignments"""
-        mock_db_session.get = AsyncMock(return_value=mock_episode)
+        # Create mock podcast with segment_mix attribute
+        mock_podcast = MagicMock(spec=Podcast)
+        mock_podcast.segment_mix = {}
+
+        # Use side_effect to return different mocks based on call order
+        # First call gets Episode, second call gets Podcast
+        mock_db_session.get = AsyncMock(side_effect=[mock_episode, mock_podcast])
         mock_db_session.commit = AsyncMock()
 
         # Mock topic query
@@ -1155,7 +1161,13 @@ class TestGenerateScriptsForExistingEpisode:
     ):
         """Should raise error when no topics assigned"""
         mock_create_storage.return_value = MagicMock()
-        mock_db_session.get = AsyncMock(return_value=mock_episode)
+
+        # Create mock podcast with segment_mix attribute (topics enabled by default)
+        mock_podcast = MagicMock(spec=Podcast)
+        mock_podcast.segment_mix = {}
+
+        # Use side_effect to return different mocks based on call order
+        mock_db_session.get = AsyncMock(side_effect=[mock_episode, mock_podcast])
 
         # Mock empty topic query
         mock_result = MagicMock()
@@ -1174,7 +1186,13 @@ class TestGenerateScriptsForExistingEpisode:
     ):
         """Should handle errors and update episode status"""
         mock_create_storage.return_value = MagicMock()
-        mock_db_session.get = AsyncMock(return_value=mock_episode)
+
+        # Create mock podcast with segment_mix attribute
+        mock_podcast = MagicMock(spec=Podcast)
+        mock_podcast.segment_mix = {}
+
+        # Use side_effect to return different mocks based on call order
+        mock_db_session.get = AsyncMock(side_effect=[mock_episode, mock_podcast])
         mock_db_session.commit = AsyncMock()
 
         # Mock topic query

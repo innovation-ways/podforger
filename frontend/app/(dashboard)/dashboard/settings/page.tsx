@@ -15,6 +15,7 @@ import { useAuth } from '@/lib/hooks/useAuth';
 import { useUserProfile, useUpdateUserProfile } from '@/lib/hooks/useUserProfile';
 import { useUserPreferences, useUpdateUserPreferences } from '@/lib/hooks/useUserProfile';
 import { useUploadAvatar, useDeleteAvatar, useAvatarInfo } from '@/lib/hooks/useUserProfile';
+import { useUserTier } from '@/lib/hooks/useUserTier';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -122,6 +123,7 @@ function SectionHeader({
 
 /**
  * NotificationRow - Toggle row for notifications
+ * Updated for F097 to support Pro feature gating
  */
 function NotificationRow({
   id,
@@ -131,6 +133,7 @@ function NotificationRow({
   onCheckedChange,
   disabled,
   testId,
+  proFeature,
 }: {
   id: string;
   label: string;
@@ -139,16 +142,33 @@ function NotificationRow({
   onCheckedChange: (checked: boolean) => void;
   disabled?: boolean;
   testId?: string;
+  proFeature?: boolean;
 }) {
   return (
     <div
-      className="flex items-center justify-between py-3 border-b border-white/[0.04] last:border-0"
+      className={cn(
+        "flex items-center justify-between py-3 border-b border-white/[0.04] last:border-0",
+        proFeature && "opacity-60"
+      )}
       data-testid={testId}
     >
       <div className="space-y-0.5 pr-4">
-        <Label htmlFor={id} className="text-sm font-medium cursor-pointer">
-          {label}
-        </Label>
+        <div className="flex items-center gap-2">
+          <Label
+            htmlFor={id}
+            className={cn(
+              "text-sm font-medium",
+              proFeature ? "cursor-not-allowed" : "cursor-pointer"
+            )}
+          >
+            {label}
+          </Label>
+          {proFeature && (
+            <span className="px-1.5 py-0.5 text-[10px] font-medium rounded bg-primary/20 text-primary">
+              PRO
+            </span>
+          )}
+        </div>
         <p className="text-xs text-muted-foreground">{description}</p>
       </div>
       <Switch
@@ -156,7 +176,11 @@ function NotificationRow({
         checked={checked}
         onCheckedChange={onCheckedChange}
         disabled={disabled}
-        className="data-[state=checked]:bg-primary data-[state=unchecked]:bg-white/[0.1] data-[state=unchecked]:border data-[state=unchecked]:border-primary/30"
+        className={cn(
+          "data-[state=checked]:bg-primary data-[state=unchecked]:bg-white/[0.1]",
+          "data-[state=unchecked]:border data-[state=unchecked]:border-primary/30",
+          proFeature && "cursor-not-allowed"
+        )}
         data-testid={testId ? `${testId}-switch` : undefined}
       />
     </div>
@@ -208,6 +232,7 @@ export default function SettingsPage() {
   const { user, isLoading: userLoading } = useAuth();
   const { data: profile, isLoading: profileLoading } = useUserProfile();
   const { data: preferences, isLoading: preferencesLoading } = useUserPreferences();
+  const { isFree, isLoading: tierLoading } = useUserTier();
 
   // DEBUG: Log preferences to find the issue
   console.log('DEBUG preferences:', { preferences, preferencesLoading, emailOnEpisodeComplete: preferences?.emailOnEpisodeComplete });
@@ -641,7 +666,7 @@ export default function SettingsPage() {
     }
   };
 
-  const isLoading = userLoading || profileLoading || preferencesLoading;
+  const isLoading = userLoading || profileLoading || preferencesLoading || tierLoading;
 
   if (isLoading) {
     return <SettingsPageSkeleton />;
@@ -1012,46 +1037,71 @@ export default function SettingsPage() {
           />
 
           <div className="space-y-1">
+            {/* Episode Complete - Email (Pro Feature) */}
             <NotificationRow
               id="emailOnEpisodeComplete"
               label="Episode Complete"
-              description="When an episode finishes generating"
-              checked={preferences?.emailOnEpisodeComplete ?? true}
+              description={
+                isFree
+                  ? "Upgrade to Pro to receive email notifications"
+                  : "Email when an episode finishes generating"
+              }
+              checked={!isFree && (preferences?.emailOnEpisodeComplete ?? true)}
               onCheckedChange={(checked) => handleNotificationToggle('emailOnEpisodeComplete', checked)}
-              disabled={updatePreferences.isPending}
+              disabled={updatePreferences.isPending || isFree}
               testId="notification-episode-complete"
+              proFeature={isFree}
             />
 
+            {/* Episode Error - Email (Pro Feature) */}
             <NotificationRow
               id="emailOnEpisodeError"
               label="Episode Error"
-              description="When an episode generation fails"
-              checked={preferences?.emailOnEpisodeError ?? true}
+              description={
+                isFree
+                  ? "Upgrade to Pro to receive email notifications"
+                  : "Email when an episode generation fails"
+              }
+              checked={!isFree && (preferences?.emailOnEpisodeError ?? true)}
               onCheckedChange={(checked) => handleNotificationToggle('emailOnEpisodeError', checked)}
-              disabled={updatePreferences.isPending}
+              disabled={updatePreferences.isPending || isFree}
               testId="notification-episode-error"
+              proFeature={isFree}
             />
 
+            {/* Podcast Invite - Email (Pro Feature) */}
             <NotificationRow
               id="emailOnPodcastInvite"
               label="Podcast Invite"
-              description="When someone invites you to a podcast"
-              checked={preferences?.emailOnPodcastInvite ?? true}
+              description={
+                isFree
+                  ? "Upgrade to Pro to receive email notifications"
+                  : "Email when someone invites you to a podcast"
+              }
+              checked={!isFree && (preferences?.emailOnPodcastInvite ?? true)}
               onCheckedChange={(checked) => handleNotificationToggle('emailOnPodcastInvite', checked)}
-              disabled={updatePreferences.isPending}
+              disabled={updatePreferences.isPending || isFree}
               testId="notification-podcast-invite"
+              proFeature={isFree}
             />
 
+            {/* Weekly Digest - Email (Pro Feature) */}
             <NotificationRow
               id="emailWeeklyDigest"
               label="Weekly Digest"
-              description="Weekly summary of your podcast activity"
-              checked={preferences?.emailWeeklyDigest ?? false}
+              description={
+                isFree
+                  ? "Upgrade to Pro to receive email notifications"
+                  : "Weekly summary of your podcast activity"
+              }
+              checked={!isFree && (preferences?.emailWeeklyDigest ?? false)}
               onCheckedChange={(checked) => handleNotificationToggle('emailWeeklyDigest', checked)}
-              disabled={updatePreferences.isPending}
+              disabled={updatePreferences.isPending || isFree}
               testId="notification-weekly-digest"
+              proFeature={isFree}
             />
 
+            {/* Marketing - Available to all users */}
             <NotificationRow
               id="emailMarketing"
               label="Marketing"

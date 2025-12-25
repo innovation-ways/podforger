@@ -353,6 +353,101 @@ class TestDatabaseManager:
                 f"  Location: run_migrations() in database_manager.py"
             )
 
+    async def clear_alembic_version(self) -> Tuple[bool, str]:
+        """
+        Clear the alembic_version table.
+
+        Use this when the table contains an invalid/placeholder version that
+        blocks alembic operations. After clearing, you can stamp or upgrade.
+
+        Returns:
+            (success: bool, message: str)
+        """
+        try:
+            engine = create_async_engine(self.database_url, echo=False)
+            async with engine.begin() as conn:
+                # Check if alembic_version table exists
+                result = await conn.execute(text("""
+                    SELECT EXISTS (
+                        SELECT FROM information_schema.tables
+                        WHERE table_name = 'alembic_version'
+                    )
+                """))
+                exists = result.scalar()
+
+                if exists:
+                    # Clear the table
+                    await conn.execute(text("DELETE FROM alembic_version"))
+                    print("  Cleared invalid alembic_version entries")
+
+            await engine.dispose()
+            return True, "✓ Alembic version cleared"
+
+        except Exception as e:
+            return False, (
+                f"✗ Failed to clear alembic_version: {str(e)}\n"
+                f"  Location: clear_alembic_version() in database_manager.py"
+            )
+
+    async def stamp_head(self) -> Tuple[bool, str]:
+        """
+        Stamp database with latest migration version without running migrations.
+
+        Use this when tables already exist (created by SQLAlchemy models) but
+        alembic_version is not set. This tells alembic "the database is already
+        at the latest version" without actually running any migration scripts.
+
+        If alembic_version contains an invalid placeholder, it will be cleared first.
+
+        Returns:
+            (success: bool, message: str)
+        """
+        try:
+            print("Stamping database with head version...")
+
+            # First, clear any invalid placeholder versions that block alembic
+            await self.clear_alembic_version()
+
+            # Set DATABASE_URL environment variable to ensure alembic uses test database
+            env = os.environ.copy()
+            env['DATABASE_URL'] = self.database_url
+
+            result = subprocess.run(
+                [self.venv_python, "-m", "alembic", "stamp", "head"],
+                cwd=str(self.backend_path),
+                capture_output=True,
+                text=True,
+                timeout=30,
+                env=env
+            )
+
+            if result.returncode != 0:
+                return False, (
+                    f"✗ Stamp failed: {result.stderr.strip()}\n"
+                    f"  Location: stamp_head() in database_manager.py\n"
+                    f"  Command: {self.venv_python} -m alembic stamp head\n"
+                    f"  Working directory: {self.backend_path}"
+                )
+
+            # Show stamp output if verbose
+            if result.stdout.strip():
+                for line in result.stdout.strip().split('\n'):
+                    print(f"  {line}")
+
+            return True, "✓ Database stamped with head version"
+
+        except subprocess.TimeoutExpired:
+            return False, (
+                f"✗ Stamp timed out\n"
+                f"  Location: stamp_head() in database_manager.py\n"
+                f"  Issue: alembic stamp head took longer than 30 seconds"
+            )
+        except Exception as e:
+            return False, (
+                f"✗ Stamp failed: {str(e)}\n"
+                f"  Location: stamp_head() in database_manager.py"
+            )
+
     async def get_status(self) -> Dict[str, Tuple[bool, str]]:
         """
         Get comprehensive database status.

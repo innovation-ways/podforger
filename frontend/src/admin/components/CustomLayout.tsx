@@ -216,10 +216,8 @@ export const CustomLayout = (props: LayoutProps) => (
         // Hide default react-admin AppBar toolbar elements to avoid duplicates
         // Our CustomAppBar already includes these controls with better styling
         // Target specific react-admin component classes
+        // Note: UserMenu is NOT hidden - it provides the logout functionality
         '& [class*="RaToggleThemeButton-root"]': {
-          display: 'none !important',
-        },
-        '& [class*="RaUserMenu-root"]': {
           display: 'none !important',
         },
         '& [class*="RaLoadingIndicator-root"]': {

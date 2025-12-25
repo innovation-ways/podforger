@@ -308,6 +308,41 @@ async def execute_full_episode_audio_pipeline(payload: dict) -> None:
                     has_podcast=bool(episode and episode.podcast),
                 )
 
+            # Step 6: F097 - Send notifications on episode completion
+            try:
+                from app.services.episode_notification_service import EpisodeNotificationService
+
+                # Re-fetch episode with podcast relationship for notification
+                stmt = select(Episode).options(
+                    selectinload(Episode.podcast)
+                ).where(Episode.episode_id == episode_id)
+                result = await session.execute(stmt)
+                episode = result.scalar_one_or_none()
+
+                if episode and episode.podcast:
+                    notification_service = EpisodeNotificationService(session)
+                    notification_result = await notification_service.notify_episode_completed(
+                        user_id=episode.podcast.user_id,
+                        podcast_id=episode.podcast_id,
+                        podcast_title=episode.podcast.title,
+                        episode_id=episode_id,
+                        episode_title=episode.title,
+                    )
+                    logger.info(
+                        "episode_completion_notification_sent",
+                        episode_id=episode_id,
+                        notification_created=notification_result["notification_created"],
+                        email_sent=notification_result["email_sent"],
+                        email_skipped_reason=notification_result.get("email_skipped_reason"),
+                    )
+            except Exception as e:
+                # Don't fail the audio task if notification fails
+                logger.error(
+                    "failed_to_send_episode_completion_notification",
+                    episode_id=episode_id,
+                    error=str(e),
+                )
+
         logger.info(
             "full_audio_pipeline_completed",
             episode_id=episode_id,

@@ -36,8 +36,8 @@ class TestOldEpisodeCleanup:
                 podcast=podcast,
                 title=f"Episode {days_old} days old",
             )
-            # Manually set created_at to simulate age
-            episode.created_at = datetime.utcnow() - timedelta(days=days_old)
+            # Manually set created_date to simulate age
+            episode.created_date = datetime.utcnow() - timedelta(days=days_old)
             episodes.append(episode)
 
         await session.commit()
@@ -50,9 +50,7 @@ class TestOldEpisodeCleanup:
         """Test finding episodes older than threshold."""
         cutoff_date = datetime.utcnow() - timedelta(days=60)
 
-        result = await session.execute(
-            select(Episode).where(Episode.created_at < cutoff_date)
-        )
+        result = await session.execute(select(Episode).where(Episode.created_date < cutoff_date))
         old = list(result.scalars().all())
 
         # Should find episodes that are 90, 180, and 365 days old
@@ -80,8 +78,7 @@ class TestOldEpisodeCleanup:
 
         # Count by status
         result = await session.execute(
-            select(Episode.status, func.count(Episode.episode_id))
-            .group_by(Episode.status)
+            select(Episode.status, func.count(Episode.episode_id)).group_by(Episode.status)
         )
         counts = dict(result.all())
 
@@ -99,12 +96,18 @@ class TestTemporaryFileCleanup:
         episode = await factory.create_episode(session, podcast=podcast)
 
         jobs = []
-        for days_old in [30, 60, 90, 7]:
+        for i, days_old in enumerate([30, 60, 90, 7]):
+            # Create a segment for this job
+            segment = await factory.create_segment(
+                session,
+                episode=episode,
+                segment_order=i
+            )
+
             job = TTSJob(
-                episode_id=episode.episode_id,
-                segment_index=days_old,
-                text=f"Job {days_old} days old",
-                voice_id="voice_1",
+                segment_id=segment.segment_id,
+                script_text=f"Job {days_old} days old",
+                voice_files=["voice_1"],
                 status="completed",
                 priority=5,
                 completed_at=datetime.utcnow() - timedelta(days=days_old),
@@ -118,17 +121,12 @@ class TestTemporaryFileCleanup:
 
         return jobs
 
-    async def test_find_old_completed_tts_jobs(
-        self, session: AsyncSession, old_tts_jobs
-    ):
+    async def test_find_old_completed_tts_jobs(self, session: AsyncSession, old_tts_jobs):
         """Test finding old completed TTS jobs for cleanup."""
         cutoff_date = datetime.utcnow() - timedelta(days=14)
 
         result = await session.execute(
-            select(TTSJob).where(
-                TTSJob.status == "completed",
-                TTSJob.completed_at < cutoff_date
-            )
+            select(TTSJob).where(TTSJob.status == "completed", TTSJob.completed_at < cutoff_date)
         )
         old_jobs = list(result.scalars().all())
 
@@ -156,16 +154,13 @@ class TestTemporaryFileCleanup:
 
         return tasks
 
-    async def test_find_old_completed_tasks(
-        self, session: AsyncSession, old_task_queue_items
-    ):
+    async def test_find_old_completed_tasks(self, session: AsyncSession, old_task_queue_items):
         """Test finding old completed tasks for cleanup."""
         cutoff_date = datetime.utcnow() - timedelta(days=7)
 
         result = await session.execute(
             select(TaskQueue).where(
-                TaskQueue.status == "completed",
-                TaskQueue.completed_at < cutoff_date
+                TaskQueue.status == "completed", TaskQueue.completed_at < cutoff_date
             )
         )
         old_tasks = list(result.scalars().all())
@@ -185,6 +180,7 @@ class TestExpiredTokenCleanup:
     async def expired_password_reset_tokens(self, session: AsyncSession, factory):
         """Create expired password reset tokens."""
         from datetime import UTC
+
         user = await factory.create_user(session)
 
         tokens = []
@@ -192,7 +188,8 @@ class TestExpiredTokenCleanup:
             token = PasswordResetToken(
                 user_id=user.user_id,
                 token=f"reset_token_{hours_old}h",
-                expires_at=datetime.now(UTC) - timedelta(hours=hours_old - 1),  # Expired if > 1h old
+                expires_at=datetime.now(UTC)
+                - timedelta(hours=hours_old - 1),  # Expired if > 1h old
             )
             session.add(token)
             tokens.append(token)
@@ -208,12 +205,11 @@ class TestExpiredTokenCleanup:
     ):
         """Test finding expired password reset tokens."""
         from datetime import UTC
+
         now = datetime.now(UTC)
 
         result = await session.execute(
-            select(PasswordResetToken).where(
-                PasswordResetToken.expires_at < now
-            )
+            select(PasswordResetToken).where(PasswordResetToken.expires_at < now)
         )
         expired = list(result.scalars().all())
 
@@ -225,13 +221,12 @@ class TestExpiredTokenCleanup:
     ):
         """Test deleting expired password reset tokens."""
         from datetime import UTC
+
         now = datetime.now(UTC)
 
         # Get expired tokens
         result = await session.execute(
-            select(PasswordResetToken).where(
-                PasswordResetToken.expires_at < now
-            )
+            select(PasswordResetToken).where(PasswordResetToken.expires_at < now)
         )
         expired = list(result.scalars().all())
         expired_count = len(expired)
@@ -266,12 +261,18 @@ class TestCleanupReporting:
 
         # Create old TTS jobs
         episode = await factory.create_episode(session, podcast=podcast)
-        for _ in range(5):
+        for i in range(5):
+            # Create a segment for each job
+            segment = await factory.create_segment(
+                session,
+                episode=episode,
+                segment_order=i
+            )
+
             job = TTSJob(
-                episode_id=episode.episode_id,
-                segment_index=0,
-                text="Test job",
-                voice_id="voice_1",
+                segment_id=segment.segment_id,
+                script_text="Test job",
+                voice_files=["voice_1"],
                 status="completed",
                 priority=5,
                 completed_at=datetime.utcnow() - timedelta(days=30),
@@ -280,14 +281,11 @@ class TestCleanupReporting:
 
         await session.commit()
 
-    async def test_generate_cleanup_report(
-        self, session: AsyncSession, cleanup_test_data
-    ):
+    async def test_generate_cleanup_report(self, session: AsyncSession, cleanup_test_data):
         """Test generating a cleanup report."""
         # Count episodes by status
         result = await session.execute(
-            select(Episode.status, func.count(Episode.episode_id))
-            .group_by(Episode.status)
+            select(Episode.status, func.count(Episode.episode_id)).group_by(Episode.status)
         )
         episode_counts = dict(result.all())
 
@@ -295,8 +293,7 @@ class TestCleanupReporting:
         cutoff = datetime.utcnow() - timedelta(days=14)
         result = await session.execute(
             select(func.count(TTSJob.job_id)).where(
-                TTSJob.status == "completed",
-                TTSJob.completed_at < cutoff
+                TTSJob.status == "completed", TTSJob.completed_at < cutoff
             )
         )
         old_tts_count = result.scalar()
@@ -321,12 +318,18 @@ class TestCleanupSafetyChecks:
         podcast = await factory.create_podcast(session)
         episode = await factory.create_episode(session, podcast=podcast)
 
+        # Create a segment for the TTS job
+        segment = await factory.create_segment(
+            session,
+            episode=episode,
+            segment_order=0
+        )
+
         # Create recent TTS job
         job = TTSJob(
-            episode_id=episode.episode_id,
-            segment_index=0,
-            text="Recent job - do not delete",
-            voice_id="voice_1",
+            segment_id=segment.segment_id,
+            script_text="Recent job - do not delete",
+            voice_files=["voice_1"],
             status="completed",
             priority=5,
             completed_at=datetime.utcnow() - timedelta(hours=1),
@@ -337,28 +340,21 @@ class TestCleanupSafetyChecks:
 
         return episode, job
 
-    async def test_recent_data_preserved(
-        self, session: AsyncSession, recent_data
-    ):
+    async def test_recent_data_preserved(self, session: AsyncSession, recent_data):
         """Test that recent data is preserved during cleanup."""
         episode, job = recent_data
         cutoff = datetime.utcnow() - timedelta(days=7)
 
         # Try to find this job in "old" jobs
         result = await session.execute(
-            select(TTSJob).where(
-                TTSJob.job_id == job.job_id,
-                TTSJob.completed_at < cutoff
-            )
+            select(TTSJob).where(TTSJob.job_id == job.job_id, TTSJob.completed_at < cutoff)
         )
         found = result.scalar_one_or_none()
 
         # Job should NOT be found in old jobs (it's recent)
         assert found is None
 
-    async def test_running_tasks_not_cleaned(
-        self, session: AsyncSession
-    ):
+    async def test_running_tasks_not_cleaned(self, session: AsyncSession):
         """Test that running tasks are not cleaned up."""
         # Create a running task
         task = TaskQueue(
@@ -375,8 +371,7 @@ class TestCleanupSafetyChecks:
         cutoff = datetime.utcnow() - timedelta(hours=1)
         result = await session.execute(
             select(TaskQueue).where(
-                TaskQueue.status == "completed",
-                TaskQueue.completed_at < cutoff
+                TaskQueue.status == "completed", TaskQueue.completed_at < cutoff
             )
         )
         completed_tasks = list(result.scalars().all())

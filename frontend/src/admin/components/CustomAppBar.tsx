@@ -7,7 +7,7 @@
 
 'use client';
 
-import { TitlePortal, Logout, UserMenu, useSidebarState } from 'react-admin';
+import { TitlePortal, useSidebarState } from 'react-admin';
 import { useCallback } from 'react';
 import { useTheme as useNextTheme } from 'next-themes';
 import {
@@ -26,6 +26,7 @@ import Brightness4Icon from '@mui/icons-material/DarkMode';
 import Brightness7Icon from '@mui/icons-material/LightMode';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
+import LogoutIcon from '@mui/icons-material/Logout';
 import { tokens } from '../theme';
 
 /**
@@ -204,6 +205,42 @@ const StatusIndicator = () => {
 };
 
 /**
+ * Logout button for signing out of the admin panel
+ * Uses NextAuth signout endpoint for proper session cleanup
+ */
+const LogoutButton = () => {
+  const muiTheme = useTheme();
+  const isDark = muiTheme.palette.mode === 'dark';
+
+  const handleLogout = useCallback(() => {
+    // Navigate to NextAuth signout endpoint with redirect to home
+    window.location.href = '/api/auth/signout?callbackUrl=/';
+  }, []);
+
+  return (
+    <Tooltip title="Sign out">
+      <IconButton
+        onClick={handleLogout}
+        sx={{
+          color: isDark ? tokens.slate[400] : tokens.slate[600],
+          backgroundColor: isDark ? alpha(tokens.slate[800], 0.5) : alpha(tokens.slate[100], 0.8),
+          borderRadius: 2,
+          p: 1,
+          transition: 'all 0.2s ease',
+          '&:hover': {
+            backgroundColor: isDark ? alpha(tokens.rose[700], 0.3) : alpha(tokens.rose[300], 0.4),
+            color: tokens.rose[isDark ? 400 : 600],
+          },
+        }}
+        aria-label="Sign out"
+      >
+        <LogoutIcon sx={{ fontSize: 20 }} />
+      </IconButton>
+    </Tooltip>
+  );
+};
+
+/**
  * Custom AppBar with full control - uses MUI AppBar directly
  * No duplicate icons from react-admin defaults
  */
@@ -259,18 +296,15 @@ export const CustomAppBar = () => {
             <MainAppLink />
             <RefreshButton />
             <ThemeToggleButton />
-          </Box>
-
-          <Box
-            sx={{
-              ml: 1,
-              pl: 1.5,
-              borderLeft: `1px solid ${isDark ? tokens.slate[800] : tokens.slate[200]}`,
-            }}
-          >
-            <UserMenu>
-              <Logout />
-            </UserMenu>
+            <Box
+              sx={{
+                ml: 0.75,
+                pl: 0.75,
+                borderLeft: `1px solid ${isDark ? tokens.slate[800] : tokens.slate[200]}`,
+              }}
+            >
+              <LogoutButton />
+            </Box>
           </Box>
         </Box>
       </Toolbar>

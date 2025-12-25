@@ -95,7 +95,10 @@ tmp/
 # Tests
 *test-results*
 *test-dashboard*
-
+*allure-report*
+*allure-results*
+backend/tests/allure-report/*
+backend/tests/allure-results/*
 # Docker
 .dockerignore
 

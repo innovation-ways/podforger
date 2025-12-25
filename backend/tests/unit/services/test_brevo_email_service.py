@@ -629,3 +629,147 @@ class TestBrevoEmailServiceTemplates:
 
         assert "John" in html
         assert "Test Podcast" in html
+
+
+class TestBrevoEpisodeCompletedEmail:
+    """Tests for episode completed email functionality (F097)."""
+
+    @pytest.fixture
+    def mock_session(self):
+        """Create a mock database session."""
+        session = AsyncMock()
+        session.add = MagicMock()
+        return session
+
+    @pytest.fixture
+    def service(self):
+        """Create service instance."""
+        with patch("app.services.brevo_email_service.settings") as mock_settings:
+            mock_settings.BREVO_API_KEY = "test-key"
+            mock_settings.BREVO_FROM_EMAIL = "from@example.com"
+            mock_settings.BREVO_FROM_NAME = "PodForger"
+            mock_settings.FRONTEND_URL = "https://podforger.com"
+            return BrevoEmailService()
+
+    @pytest.mark.asyncio
+    async def test_send_episode_completed_email_success(self, service, mock_session):
+        """Test successful episode completed email sending."""
+        with patch("httpx.AsyncClient") as mock_client_cls:
+            mock_client = AsyncMock()
+            mock_response = MagicMock()
+            mock_response.raise_for_status = MagicMock()
+            mock_response.json.return_value = {"messageId": "msg-episode-complete"}
+            mock_client.post.return_value = mock_response
+            mock_client_cls.return_value.__aenter__.return_value = mock_client
+
+            result = await service.send_episode_completed_email(
+                user_id=1,
+                to_email="user@example.com",
+                first_name="John",
+                podcast_title="My Tech Podcast",
+                episode_title="Episode 42: AI News",
+                episode_id=100,
+                db=mock_session,
+            )
+
+            assert result is True
+            mock_session.add.assert_called_once()
+            mock_session.commit.assert_called_once()
+
+            # Verify correct event type
+            call_args = mock_session.add.call_args[0][0]
+            assert call_args.event_type == "episode_completed_email_sent"
+
+    @pytest.mark.asyncio
+    async def test_send_episode_completed_email_api_error(self, service, mock_session):
+        """Test episode completed email failure due to API error."""
+        with patch("httpx.AsyncClient") as mock_client_cls:
+            mock_client = AsyncMock()
+            mock_response = MagicMock()
+            mock_response.status_code = 500
+            mock_response.text = "Server Error"
+            mock_response.raise_for_status.side_effect = httpx.HTTPStatusError(
+                "Error", request=MagicMock(), response=mock_response
+            )
+            mock_client.post.return_value = mock_response
+            mock_client_cls.return_value.__aenter__.return_value = mock_client
+
+            result = await service.send_episode_completed_email(
+                user_id=1,
+                to_email="user@example.com",
+                first_name="John",
+                podcast_title="My Podcast",
+                episode_title="Episode 1",
+                episode_id=100,
+                db=mock_session,
+            )
+
+            assert result is False
+            mock_session.add.assert_called_once()
+            mock_session.commit.assert_called_once()
+
+            # Verify failure event
+            call_args = mock_session.add.call_args[0][0]
+            assert call_args.event_status == "failure"
+
+    def test_episode_completed_email_template_content(self, service):
+        """Test episode completed email template contains correct content."""
+        html = service._get_episode_completed_template(
+            first_name="John",
+            podcast_title="My Tech Podcast",
+            episode_title="Episode 42: AI News",
+            episode_id=100,
+        )
+
+        # Verify all required content is present
+        assert "John" in html
+        assert "My Tech Podcast" in html
+        assert "Episode 42: AI News" in html
+        assert "Listen Now" in html
+        assert "/episodes/100" in html
+        assert "settings" in html.lower()  # Link to manage notifications
+
+    def test_episode_completed_email_sanitizes_html(self, service):
+        """Test that podcast/episode titles are HTML-escaped."""
+        malicious_title = "<script>alert('xss')</script>Podcast"
+        malicious_episode = "Episode <img src=x onerror=alert(1)>"
+
+        html = service._get_episode_completed_template(
+            first_name="John",
+            podcast_title=malicious_title,
+            episode_title=malicious_episode,
+            episode_id=100,
+        )
+
+        # Verify XSS attempts are escaped
+        assert "<script>" not in html
+        assert "&lt;script&gt;" in html
+        assert "<img" not in html
+        assert "&lt;img" in html
+
+    def test_episode_completed_email_sanitizes_first_name(self, service):
+        """Test that first name is HTML-escaped."""
+        malicious_name = "John<script>alert('xss')</script>"
+
+        html = service._get_episode_completed_template(
+            first_name=malicious_name,
+            podcast_title="My Podcast",
+            episode_title="Episode 1",
+            episode_id=100,
+        )
+
+        # Verify first name XSS is escaped
+        assert "<script>" not in html
+        assert "&lt;script&gt;" in html
+
+    def test_episode_completed_email_episode_url(self, service):
+        """Test that episode URL is correctly formed."""
+        html = service._get_episode_completed_template(
+            first_name="John",
+            podcast_title="My Podcast",
+            episode_title="Episode 1",
+            episode_id=999,
+        )
+
+        # Verify URL contains episode ID
+        assert "/episodes/999" in html

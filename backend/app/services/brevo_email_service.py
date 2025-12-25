@@ -41,6 +41,7 @@ class BrevoEmailService:
         self.api_url = "https://api.brevo.com/v3/smtp/email"
         self.from_email = settings.BREVO_FROM_EMAIL
         self.from_name = settings.BREVO_FROM_NAME
+        self.frontend_url = settings.FRONTEND_URL
 
         logger.info(
             "brevo_email_service_initialized",
@@ -302,6 +303,48 @@ class BrevoEmailService:
             event_type="email_change_notification_sent",
             db=db,
             source_ip=source_ip,
+        )
+
+    async def send_episode_completed_email(
+        self,
+        user_id: int,
+        to_email: str,
+        first_name: str,
+        podcast_title: str,
+        episode_title: str,
+        episode_id: int,
+        db: AsyncSession,
+    ) -> bool:
+        """
+        Send email notification when episode generation completes (F097).
+
+        Args:
+            user_id: User ID for tracking
+            to_email: Recipient email address
+            first_name: User's first name for personalization
+            podcast_title: Name of the podcast
+            episode_title: Title of the completed episode
+            episode_id: ID for generating episode URL
+            db: Database session for event tracking
+
+        Returns:
+            True if email sent successfully, False otherwise
+        """
+        subject = f"Your episode is ready: {episode_title}"
+        html_content = self._get_episode_completed_template(
+            first_name=first_name,
+            podcast_title=podcast_title,
+            episode_title=episode_title,
+            episode_id=episode_id,
+        )
+
+        return await self._send_email(
+            user_id=user_id,
+            to_email=to_email,
+            subject=subject,
+            html_content=html_content,
+            event_type="episode_completed_email_sent",
+            db=db,
         )
 
     async def _send_email(
@@ -1029,6 +1072,85 @@ class BrevoEmailService:
             <a href="https://podforger.com/support" style="color: #667eea; text-decoration: none;">Support</a>
         </p>
     </div>
+</body>
+</html>
+"""
+
+    def _get_episode_completed_template(
+        self,
+        first_name: str,
+        podcast_title: str,
+        episode_title: str,
+        episode_id: int,
+    ) -> str:
+        """
+        HTML template for episode completion notification (F097).
+
+        Args:
+            first_name: User's first name
+            podcast_title: Title of the podcast
+            episode_title: Title of the completed episode
+            episode_id: Episode ID for generating URL
+
+        Returns:
+            HTML email content
+        """
+        # Sanitize inputs for HTML to prevent XSS
+        safe_first_name = html.escape(first_name)
+        safe_podcast_title = html.escape(podcast_title)
+        safe_episode_title = html.escape(episode_title)
+
+        episode_url = f"{self.frontend_url}/episodes/{episode_id}"
+
+        return f"""
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+<body style="margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background-color: #0a0a0a;">
+    <table width="100%" cellpadding="0" cellspacing="0" style="max-width: 600px; margin: 0 auto; padding: 20px;">
+        <tr>
+            <td style="background: linear-gradient(135deg, #667eea 0%, #1DB954 100%); padding: 30px; border-radius: 12px 12px 0 0;">
+                <h1 style="color: white; margin: 0; font-size: 24px;">Episode Ready!</h1>
+            </td>
+        </tr>
+        <tr>
+            <td style="background-color: #1a1a1a; padding: 30px; border-radius: 0 0 12px 12px;">
+                <p style="color: #e0e0e0; font-size: 16px; line-height: 1.6; margin: 0 0 20px 0;">
+                    Hi {safe_first_name},
+                </p>
+                <p style="color: #e0e0e0; font-size: 16px; line-height: 1.6; margin: 0 0 20px 0;">
+                    Great news! Your episode <strong style="color: #1DB954;">"{safe_episode_title}"</strong>
+                    for <strong>{safe_podcast_title}</strong> has finished generating and is ready to listen.
+                </p>
+                <table width="100%" cellpadding="0" cellspacing="0">
+                    <tr>
+                        <td align="center" style="padding: 20px 0;">
+                            <a href="{episode_url}"
+                               style="background-color: #1DB954; color: white; padding: 14px 32px;
+                                      text-decoration: none; border-radius: 25px; font-weight: 600;
+                                      display: inline-block;">
+                                Listen Now
+                            </a>
+                        </td>
+                    </tr>
+                </table>
+                <p style="color: #888; font-size: 14px; margin: 20px 0 0 0; text-align: center;">
+                    You can manage your email notifications in your
+                    <a href="{self.frontend_url}/dashboard/settings" style="color: #1DB954;">account settings</a>.
+                </p>
+            </td>
+        </tr>
+        <tr>
+            <td style="padding: 20px; text-align: center;">
+                <p style="color: #666; font-size: 12px; margin: 0;">
+                    PodForger - AI-Powered Podcast Generation
+                </p>
+            </td>
+        </tr>
+    </table>
 </body>
 </html>
 """

@@ -104,6 +104,7 @@ markers = [
     "slow: Slow tests (>5 seconds)",
     "requires_db: Tests that require PostgreSQL database",
     "performance: Performance tests",
+    "no_db_cleanup: Skip database cleanup for this test",
 ]
 
 [tool.coverage.run]

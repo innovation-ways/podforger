@@ -566,7 +566,7 @@ class TestRSSSourceUpdate:
         db_session.execute.return_value = mock_result
 
         # Act & Assert
-        with pytest.raises(ValueError, match="Invalid URL"):
+        with pytest.raises(ValueError, match="Only http:// and https:// URLs are allowed"):
             await rss_service.update_rss_source(
                 rss_id=rss_id,
                 feed_url="invalid-url-without-protocol"

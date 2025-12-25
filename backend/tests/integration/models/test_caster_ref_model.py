@@ -130,7 +130,7 @@ class TestCasterRefModel:
         db_session.add(caster2)
 
         with pytest.raises(Exception):  # Should raise IntegrityError
-            await db_session.commit()
+            await db_session.flush()  # Use flush() to trigger constraint check
 
     @pytest.mark.asyncio
     async def test_foreign_key_to_content_area(

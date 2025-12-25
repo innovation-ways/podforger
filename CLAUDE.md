@@ -171,10 +171,18 @@ This file provides essential context and guidance for Claude Code when working w
 ```bash
 # Development
 docker compose up backend                     # Run backend
-pytest --cov=backend --cov-report=term-missing # Tests + coverage
 alembic revision -m "description"              # Create migration
 alembic upgrade head                           # Apply migration
 ruff check backend/ && mypy backend/           # Lint + type check
+
+# Testing (Testcontainers + Allure)
+cd backend && make test-check                  # Verify test dependencies
+make allure-integration-models                 # Run models tests
+make allure-integration-services               # Run services tests
+make allure-integration-api                    # Run API tests
+make allure-integration                        # Run all integration tests
+make allure-unit                               # Run unit tests
+make allure-serve                              # View Allure dashboard
 
 # API docs
 open http://localhost:8000/docs                # OpenAPI docs

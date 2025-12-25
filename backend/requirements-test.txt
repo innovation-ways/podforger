@@ -27,3 +27,7 @@ freezegun>=1.4.0             # Time manipulation
 # Test data factories
 factory-boy>=3.3.0
 faker>=20.0.0
+
+# Testcontainers + Allure (Modern Stack)
+testcontainers>=4.10.0        # Docker-based test isolation
+allure-pytest>=2.13.0         # Rich test reporting

@@ -18,6 +18,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, TIMESTAMP
 from sqlalchemy.orm import relationship
@@ -76,6 +77,35 @@ class TTSJob(Base):
     audio_duration_seconds = Column(Float, nullable=True)
     audio_file_size_bytes = Column(BigInteger, nullable=True)
 
+    # DD-F007 Phase 2: Quality & Operations Features
+    progress_percent = Column(
+        Integer,
+        nullable=False,
+        default=0,
+        server_default="0",
+        comment="DD-F007 Phase 2: Progress tracking (0-100)"
+    )
+    priority = Column(
+        Integer,
+        nullable=False,
+        default=5,
+        server_default="5",
+        comment="DD-F007 Phase 2: Job priority (1=highest, 10=lowest)"
+    )
+    validation_attempts = Column(
+        Integer,
+        nullable=False,
+        default=0,
+        server_default="0",
+        comment="DD-F007 Phase 2: Audio validation retry count"
+    )
+    worker_id = Column(
+        String(100),
+        ForeignKey("tts_workers.worker_id", ondelete="SET NULL"),
+        nullable=True,
+        comment="DD-F007 Phase 2: Assigned worker ID"
+    )
+
     # Error Handling (set when status='failed')
     error_message = Column(Text, nullable=True)
     error_details = Column(JSONB, nullable=True)  # Full error context
@@ -128,9 +158,24 @@ class TTSJob(Base):
             "max_retries >= 0",
             name="tts_jobs_max_retries_check",
         ),
+        CheckConstraint(
+            "progress_percent >= 0 AND progress_percent <= 100",
+            name="check_progress_percent",
+        ),
+        CheckConstraint(
+            "priority >= 1 AND priority <= 10",
+            name="check_priority",
+        ),
         Index("idx_tts_jobs_status", "status"),
         Index("idx_tts_jobs_segment_id", "segment_id"),
         Index("idx_tts_jobs_submitted_at", "submitted_at"),
+        Index(
+            "idx_tts_jobs_priority_queue",
+            "status",
+            "priority",
+            "submitted_at",
+            postgresql_where=text("status = 'pending'"),
+        ),
     )
 
     def __repr__(self) -> str:

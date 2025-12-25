@@ -15,6 +15,7 @@ from sqlalchemy import (
     LargeBinary,
     String,
     Text,
+    UniqueConstraint,
 )
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import relationship
@@ -103,6 +104,10 @@ class CasterRef(Base):
 
     # Constraints
     __table_args__ = (
+        UniqueConstraint(
+            "content_area_slug", "caster_name",
+            name="uq_casters_ref_area_name"
+        ),
         CheckConstraint(
             "avatar_content_type IN ('image/jpeg', 'image/png', 'image/webp') OR avatar_content_type IS NULL",
             name="ck_casters_ref_avatar_content_type"
