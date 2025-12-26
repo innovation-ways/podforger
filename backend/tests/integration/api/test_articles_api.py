@@ -4,7 +4,10 @@ Integration tests for Articles API.
 Tests article-related endpoints including unclassified article count.
 """
 
+from datetime import datetime, timezone
+
 import pytest
+import pytest_asyncio
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -17,7 +20,7 @@ from app.models.user import User
 pytestmark = [pytest.mark.integration, pytest.mark.asyncio]
 
 
-@pytest.fixture
+@pytest_asyncio.fixture
 async def rss_source(session: AsyncSession) -> RSSSource:
     """Create a test RSS source."""
     source = RSSSource(
@@ -31,7 +34,7 @@ async def rss_source(session: AsyncSession) -> RSSSource:
     return source
 
 
-@pytest.fixture
+@pytest_asyncio.fixture
 async def podcast_with_rss(
     session: AsyncSession,
     test_user: User,
@@ -56,20 +59,23 @@ async def podcast_with_rss(
     return podcast
 
 
-@pytest.fixture
+@pytest_asyncio.fixture
 async def articles(
     session: AsyncSession,
     rss_source: RSSSource
 ) -> list[RSSArticle]:
     """Create test articles."""
     articles = []
+    base_date = datetime(2025, 1, 1, 12, 0, 0, tzinfo=timezone.utc)
+
     for i in range(5):
         article = RSSArticle(
             source_id=rss_source.rss_id,
             title=f"Test Article {i}",
             url=f"https://example.com/article-{i}",
             description=f"Description for article {i}",
-            content=f"Full content for article {i}"
+            content=f"Full content for article {i}",
+            published_date=base_date
         )
         session.add(article)
         articles.append(article)
@@ -115,7 +121,8 @@ class TestGetUnclassifiedCount:
             classification = RSSArticleClassification(
                 article_id=article.article_id,
                 podcast_id=podcast_with_rss.podcast_id,
-                classification_score=0.8,
+                status="completed",
+                confidence_score=80,
                 is_relevant=True
             )
             session.add(classification)
@@ -145,7 +152,8 @@ class TestGetUnclassifiedCount:
             classification = RSSArticleClassification(
                 article_id=article.article_id,
                 podcast_id=podcast_with_rss.podcast_id,
-                classification_score=0.5,
+                status="completed",
+                confidence_score=50,
                 is_relevant=False
             )
             session.add(classification)
@@ -276,7 +284,8 @@ class TestArticlesAPIPerPodcast:
             classification = RSSArticleClassification(
                 article_id=article.article_id,
                 podcast_id=podcast1.podcast_id,
-                classification_score=0.9,
+                status="completed",
+                confidence_score=90,
                 is_relevant=True
             )
             session.add(classification)
