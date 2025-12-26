@@ -20,6 +20,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
@@ -74,7 +75,7 @@ class Episode(Base):
     archived_at = Column(TIMESTAMP(timezone=True), nullable=True)
 
     # Publishing Control (F025 - Public/Private Episodes)
-    is_public = Column(Boolean, nullable=False, server_default="false")
+    is_public = Column(Boolean, nullable=False, server_default=text('false'))
     published_at = Column(TIMESTAMP(timezone=True), nullable=True)
 
     # Content
