@@ -17,6 +17,7 @@ from app.services.caster_reference_service import (
     build_caster_response,
 )
 from app.models.caster_ref import CasterRef
+from app.models.content_area import ContentArea
 
 pytestmark = [pytest.mark.integration, pytest.mark.asyncio]
 
@@ -25,19 +26,48 @@ class TestCasterReferenceService:
     """Tests for CasterReferenceService functions."""
 
     @pytest.fixture
-    async def sample_caster_ref(self, session: AsyncSession) -> CasterRef:
+    async def test_content_area_tech(self, session: AsyncSession) -> ContentArea:
+        """Create a test technology content area."""
+        content_area = ContentArea(
+            name="Technology",
+            slug="technology",
+            description="Tech news and updates",
+            is_active=True,
+        )
+        session.add(content_area)
+        await session.commit()
+        await session.refresh(content_area)
+        return content_area
+
+    @pytest.fixture
+    async def test_content_area_business(self, session: AsyncSession) -> ContentArea:
+        """Create a test business content area."""
+        content_area = ContentArea(
+            name="Business",
+            slug="business",
+            description="Business news and updates",
+            is_active=True,
+        )
+        session.add(content_area)
+        await session.commit()
+        await session.refresh(content_area)
+        return content_area
+
+    @pytest.fixture
+    async def sample_caster_ref(
+        self, session: AsyncSession, test_content_area_tech: ContentArea
+    ) -> CasterRef:
         """Create a sample caster reference for testing."""
         caster = CasterRef(
             content_area_slug="technology",
             caster_name="Tech Host",
             caster_bio="Expert in technology topics",
-            personality_traits=["enthusiastic", "knowledgeable"],
+            personality_traits="Enthusiastic and knowledgeable. Conversational style with tech expertise.",
             expertise_areas=["AI", "cloud computing"],
             voice_filename="tech_host.wav",
             language_code="en",
-            is_active=True,
-            has_avatar=False,
-            has_voice_sample=False
+            is_active=True
+            # has_avatar and has_voice_sample are computed properties
         )
         session.add(caster)
         await session.commit()
@@ -45,23 +75,24 @@ class TestCasterReferenceService:
         return caster
 
     @pytest.fixture
-    async def caster_with_avatar(self, session: AsyncSession) -> CasterRef:
+    async def caster_with_avatar(
+        self, session: AsyncSession, test_content_area_business: ContentArea
+    ) -> CasterRef:
         """Create a caster reference with avatar."""
         caster = CasterRef(
             content_area_slug="business",
             caster_name="Business Analyst",
             caster_bio="Expert in business analysis",
-            personality_traits=["analytical"],
+            personality_traits="Analytical and precise. Professional delivery with business focus.",
             expertise_areas=["finance"],
             voice_filename="business_host.wav",
             language_code="en",
             is_active=True,
-            has_avatar=True,
             avatar=b"\x89PNG\r\n\x1a\n" + b"\x00" * 100,  # Fake PNG data
             avatar_content_type="image/png",
-            has_voice_sample=True,
             voice_sample=b"RIFF" + b"\x00" * 100,  # Fake WAV data
             voice_sample_content_type="audio/wav"
+            # has_avatar and has_voice_sample are computed properties
         )
         session.add(caster)
         await session.commit()
@@ -69,19 +100,20 @@ class TestCasterReferenceService:
         return caster
 
     @pytest.fixture
-    async def inactive_caster(self, session: AsyncSession) -> CasterRef:
+    async def inactive_caster(
+        self, session: AsyncSession, test_content_area_tech: ContentArea
+    ) -> CasterRef:
         """Create an inactive caster reference."""
         caster = CasterRef(
             content_area_slug="technology",
             caster_name="Retired Host",
             caster_bio="Formerly active",
-            personality_traits=[],
+            personality_traits=None,
             expertise_areas=[],
             voice_filename="retired.wav",
             language_code="en",
-            is_active=False,
-            has_avatar=False,
-            has_voice_sample=False
+            is_active=False
+            # has_avatar and has_voice_sample are computed properties
         )
         session.add(caster)
         await session.commit()
@@ -353,17 +385,26 @@ class TestCasterReferenceService:
 
     async def test_caster_with_unicode_name(self, session: AsyncSession):
         """Test caster with unicode characters in name."""
+        # Create content area first
+        content_area = ContentArea(
+            name="International",
+            slug="international",
+            description="International news",
+            is_active=True,
+        )
+        session.add(content_area)
+        await session.commit()
+
         caster = CasterRef(
             content_area_slug="international",
             caster_name="Müller Björk",
             caster_bio="International correspondent",
-            personality_traits=[],
+            personality_traits=None,
             expertise_areas=[],
             voice_filename="intl.wav",
             language_code="de",
-            is_active=True,
-            has_avatar=False,
-            has_voice_sample=False
+            is_active=True
+            # has_avatar and has_voice_sample are computed properties
         )
         session.add(caster)
         await session.commit()
@@ -373,21 +414,30 @@ class TestCasterReferenceService:
 
     async def test_caster_with_empty_arrays(self, session: AsyncSession):
         """Test caster with empty personality/expertise arrays."""
+        # Create content area first
+        content_area = ContentArea(
+            name="Minimal",
+            slug="minimal",
+            description="Minimal content area",
+            is_active=True,
+        )
+        session.add(content_area)
+        await session.commit()
+
         caster = CasterRef(
             content_area_slug="minimal",
             caster_name="Minimal Host",
             caster_bio="Minimal bio",
-            personality_traits=[],
+            personality_traits=None,
             expertise_areas=[],
             voice_filename="minimal.wav",
             language_code="en",
-            is_active=True,
-            has_avatar=False,
-            has_voice_sample=False
+            is_active=True
+            # has_avatar and has_voice_sample are computed properties
         )
         session.add(caster)
         await session.commit()
 
         response = build_caster_response(caster, "https://api.example.com")
-        assert response.personalityTraits == []
+        assert response.personalityTraits is None
         assert response.expertiseAreas == []
