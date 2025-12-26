@@ -50,6 +50,7 @@ from app.api.v1.admin import episodes as admin_episodes
 from app.api.v1.admin import feedback as admin_feedback
 from app.api.v1.admin import llm_configs as admin_llm
 from app.api.v1.admin import podcasts as admin_podcasts
+from app.api.v1.admin import quota as admin_quota
 from app.api.v1.admin import rss_sources as admin_rss
 from app.api.v1.admin import tiers as admin_tiers
 from app.api.v1.admin import users as admin_users
@@ -177,6 +178,7 @@ app.include_router(task_queue.router)
 app.include_router(audit_security.router)
 app.include_router(admin_tiers.router)  # F048: Admin tier management (routes include prefix)
 app.include_router(admin_feedback.router)  # F080: Admin feedback management (routes include prefix)
+app.include_router(admin_quota.router)  # F049: Admin quota management (routes include prefix)
 
 # Mount static files for audio playback with CORS support
 # This allows frontend to access audio files via HTTP URLs

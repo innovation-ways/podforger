@@ -5,11 +5,10 @@ Tests content area listing and retrieval endpoints.
 """
 
 import pytest
-from httpx import AsyncClient, ASGITransport
+from httpx import AsyncClient
 
 from fastapi import status
 
-from app.main import app
 from app.models.content_area import ContentArea
 
 pytestmark = [pytest.mark.integration, pytest.mark.asyncio]
@@ -63,14 +62,10 @@ class TestContentAreasAPI:
     # =========================================================================
 
     async def test_get_content_areas_success(
-        self, session, content_areas: list[ContentArea]
+        self, session, content_areas: list[ContentArea], client: AsyncClient
     ):
         """Test successful retrieval of all active content areas."""
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            response = await client.get("/api/v1/admin/content-areas")
+        response = await client.get("/api/v1/admin/content-areas")
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -84,14 +79,10 @@ class TestContentAreasAPI:
         assert "deprecated" not in slugs  # Inactive should be excluded
 
     async def test_get_content_areas_ordered_by_display_order(
-        self, session, content_areas: list[ContentArea]
+        self, session, content_areas: list[ContentArea], client: AsyncClient
     ):
         """Test that content areas are ordered by display_order."""
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            response = await client.get("/api/v1/admin/content-areas")
+        response = await client.get("/api/v1/admin/content-areas")
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -101,21 +92,17 @@ class TestContentAreasAPI:
         assert display_orders == sorted(display_orders)
 
     async def test_get_content_areas_filter_by_ids(
-        self, session, content_areas: list[ContentArea]
+        self, session, content_areas: list[ContentArea], client: AsyncClient
     ):
         """Test filtering content areas by IDs."""
         # Get IDs for technology and science
         tech = next(a for a in content_areas if a.slug == "technology")
         science = next(a for a in content_areas if a.slug == "science")
 
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            response = await client.get(
-                "/api/v1/admin/content-areas",
-                params={"ids": [tech.content_area_id, science.content_area_id]}
-            )
+        response = await client.get(
+            "/api/v1/admin/content-areas",
+            params={"ids": [tech.content_area_id, science.content_area_id]}
+        )
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -127,19 +114,15 @@ class TestContentAreasAPI:
         assert "science" in slugs
         assert "business" not in slugs
 
-    async def test_get_content_areas_empty(self, session):
+    async def test_get_content_areas_empty(self, session, client: AsyncClient):
         """Test listing content areas when none exist."""
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            response = await client.get("/api/v1/admin/content-areas")
+        response = await client.get("/api/v1/admin/content-areas")
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
         assert data == []
 
-    async def test_get_content_areas_only_inactive(self, session):
+    async def test_get_content_areas_only_inactive(self, session, client: AsyncClient):
         """Test when all content areas are inactive."""
         inactive = ContentArea(
             name="Inactive Only",
@@ -151,30 +134,22 @@ class TestContentAreasAPI:
         session.add(inactive)
         await session.commit()
 
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            response = await client.get("/api/v1/admin/content-areas")
+        response = await client.get("/api/v1/admin/content-areas")
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
         assert data == []  # No active areas to return
 
     async def test_get_content_areas_filter_by_single_id(
-        self, session, content_areas: list[ContentArea]
+        self, session, content_areas: list[ContentArea], client: AsyncClient
     ):
         """Test filtering by single ID."""
         tech = next(a for a in content_areas if a.slug == "technology")
 
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            response = await client.get(
-                "/api/v1/admin/content-areas",
-                params={"ids": [tech.content_area_id]}
-            )
+        response = await client.get(
+            "/api/v1/admin/content-areas",
+            params={"ids": [tech.content_area_id]}
+        )
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -182,17 +157,13 @@ class TestContentAreasAPI:
         assert data[0]["slug"] == "technology"
 
     async def test_get_content_areas_filter_by_nonexistent_ids(
-        self, session, content_areas: list[ContentArea]
+        self, session, content_areas: list[ContentArea], client: AsyncClient
     ):
         """Test filtering by IDs that don't exist."""
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            response = await client.get(
-                "/api/v1/admin/content-areas",
-                params={"ids": [999999, 888888]}
-            )
+        response = await client.get(
+            "/api/v1/admin/content-areas",
+            params={"ids": [999999, 888888]}
+        )
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -203,18 +174,14 @@ class TestContentAreasAPI:
     # =========================================================================
 
     async def test_get_content_area_by_id_success(
-        self, session, content_areas: list[ContentArea]
+        self, session, content_areas: list[ContentArea], client: AsyncClient
     ):
         """Test successful retrieval of single content area."""
         tech = next(a for a in content_areas if a.slug == "technology")
 
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            response = await client.get(
-                f"/api/v1/admin/content-areas/{tech.content_area_id}"
-            )
+        response = await client.get(
+            f"/api/v1/admin/content-areas/{tech.content_area_id}"
+        )
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -225,30 +192,22 @@ class TestContentAreasAPI:
         assert data["displayOrder"] == 1
         assert data["isActive"] is True
 
-    async def test_get_content_area_by_id_not_found(self, session):
+    async def test_get_content_area_by_id_not_found(self, session, client: AsyncClient):
         """Test retrieval of non-existent content area."""
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            response = await client.get("/api/v1/admin/content-areas/999999")
+        response = await client.get("/api/v1/admin/content-areas/999999")
 
         assert response.status_code == status.HTTP_404_NOT_FOUND
         assert "not found" in response.json()["detail"].lower()
 
     async def test_get_content_area_inactive_still_returns(
-        self, session, content_areas: list[ContentArea]
+        self, session, content_areas: list[ContentArea], client: AsyncClient
     ):
         """Test that individual lookup can return inactive content areas."""
         deprecated = next(a for a in content_areas if a.slug == "deprecated")
 
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            response = await client.get(
-                f"/api/v1/admin/content-areas/{deprecated.content_area_id}"
-            )
+        response = await client.get(
+            f"/api/v1/admin/content-areas/{deprecated.content_area_id}"
+        )
 
         # Individual lookup doesn't filter by is_active
         assert response.status_code == status.HTTP_200_OK
@@ -261,18 +220,14 @@ class TestContentAreasAPI:
     # =========================================================================
 
     async def test_content_area_response_schema(
-        self, session, content_areas: list[ContentArea]
+        self, session, content_areas: list[ContentArea], client: AsyncClient
     ):
         """Test that response matches expected schema."""
         tech = next(a for a in content_areas if a.slug == "technology")
 
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            response = await client.get(
-                f"/api/v1/admin/content-areas/{tech.content_area_id}"
-            )
+        response = await client.get(
+            f"/api/v1/admin/content-areas/{tech.content_area_id}"
+        )
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -286,14 +241,10 @@ class TestContentAreasAPI:
         assert "isActive" in data
 
     async def test_content_area_list_response_schema(
-        self, session, content_areas: list[ContentArea]
+        self, session, content_areas: list[ContentArea], client: AsyncClient
     ):
         """Test that list response matches expected schema."""
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            response = await client.get("/api/v1/admin/content-areas")
+        response = await client.get("/api/v1/admin/content-areas")
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -308,7 +259,7 @@ class TestContentAreasAPI:
     # Edge Cases
     # =========================================================================
 
-    async def test_get_content_areas_same_display_order(self, session):
+    async def test_get_content_areas_same_display_order(self, session, client: AsyncClient):
         """Test ordering when multiple areas have same display_order."""
         areas = [
             ContentArea(
@@ -330,11 +281,7 @@ class TestContentAreasAPI:
             session.add(area)
         await session.commit()
 
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            response = await client.get("/api/v1/admin/content-areas")
+        response = await client.get("/api/v1/admin/content-areas")
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -345,7 +292,7 @@ class TestContentAreasAPI:
         assert names[0] == "Alpha Area"  # Alphabetically first with same display_order
         assert names[1] == "Zebra Area"
 
-    async def test_get_content_areas_special_characters_in_name(self, session):
+    async def test_get_content_areas_special_characters_in_name(self, session, client: AsyncClient):
         """Test content area with special characters in name."""
         area = ContentArea(
             name="Tech & Innovation (2025)",
@@ -358,19 +305,15 @@ class TestContentAreasAPI:
         await session.commit()
         await session.refresh(area)
 
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            response = await client.get(
-                f"/api/v1/admin/content-areas/{area.content_area_id}"
-            )
+        response = await client.get(
+            f"/api/v1/admin/content-areas/{area.content_area_id}"
+        )
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
         assert data["name"] == "Tech & Innovation (2025)"
 
-    async def test_get_content_areas_unicode_content(self, session):
+    async def test_get_content_areas_unicode_content(self, session, client: AsyncClient):
         """Test content area with unicode characters."""
         area = ContentArea(
             name="Технологии",  # Russian for "Technologies"
@@ -383,32 +326,24 @@ class TestContentAreasAPI:
         await session.commit()
         await session.refresh(area)
 
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            response = await client.get(
-                f"/api/v1/admin/content-areas/{area.content_area_id}"
-            )
+        response = await client.get(
+            f"/api/v1/admin/content-areas/{area.content_area_id}"
+        )
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
         assert data["name"] == "Технологии"
 
     async def test_get_content_areas_filter_ids_with_mixed_validity(
-        self, session, content_areas: list[ContentArea]
+        self, session, content_areas: list[ContentArea], client: AsyncClient
     ):
         """Test filtering with mix of valid and invalid IDs."""
         tech = next(a for a in content_areas if a.slug == "technology")
 
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            response = await client.get(
-                "/api/v1/admin/content-areas",
-                params={"ids": [tech.content_area_id, 999999]}
-            )
+        response = await client.get(
+            "/api/v1/admin/content-areas",
+            params={"ids": [tech.content_area_id, 999999]}
+        )
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()

@@ -25,15 +25,15 @@ class TestPodcastStatsService:
         return PodcastStatsService(session)
 
     @pytest.fixture
-    async def owner_user(self, session: AsyncSession, user_factory) -> dict:
+    async def owner_user(self, session: AsyncSession, factory) -> dict:
         """Create a user who will own podcasts."""
-        user = await user_factory(email="owner@example.com")
+        user = await factory.create_user(session, email="owner@example.com")
         return {"id": user.user_id, "email": user.email}
 
     @pytest.fixture
-    async def other_user(self, session: AsyncSession, user_factory) -> dict:
+    async def other_user(self, session: AsyncSession, factory) -> dict:
         """Create another user (non-owner)."""
-        user = await user_factory(email="other@example.com")
+        user = await factory.create_user(session, email="other@example.com")
         return {"id": user.user_id, "email": user.email}
 
     @pytest.fixture
@@ -100,13 +100,13 @@ class TestPodcastStatsService:
 
     @pytest.fixture
     async def subscriptions_for_podcast(
-        self, session: AsyncSession, public_podcast: Podcast, user_factory
+        self, session: AsyncSession, public_podcast: Podcast, factory
     ) -> list[UserPodcastSubscription]:
         """Create subscriptions for the public podcast over the last 30 days."""
         subscriptions = []
         # Create 10 subscribers over the last 30 days
         for i in range(10):
-            user = await user_factory(email=f"subscriber{i}@example.com")
+            user = await factory.create_user(session, email=f"subscriber{i}@example.com")
             subscription = UserPodcastSubscription(
                 user_id=user.user_id,
                 podcast_id=public_podcast.podcast_id,

@@ -118,6 +118,6 @@ async def view_only_podcast(
 
     # Assign viewer role to viewer_user
     rbac = RBACService(session)
-    await rbac.assign_podcast_role(viewer_user.user_id, podcast.podcast_id, Role.PODCAST_VIEWER)
+    await rbac.assign_podcast_role(viewer_user.user_id, podcast.podcast_id, Role.VIEWER)
 
     return podcast

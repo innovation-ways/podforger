@@ -43,11 +43,11 @@ async def list_llm_configs(
 
     # Apply provider filter
     if provider:
-        query = query.where(LLMConfiguration.provider == provider)
+        query = query.where(LLMConfiguration.provider_name == provider)
 
     # Apply enabled filter
     if enabled is not None:
-        query = query.where(LLMConfiguration.enabled == enabled)
+        query = query.where(LLMConfiguration.is_active == enabled)
 
     # Get total count
     count_query = select(func.count()).select_from(query.subquery())

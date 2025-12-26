@@ -14,26 +14,15 @@ from tests.utils.factories import TestDataFactory
 
 
 @pytest.fixture
-async def test_session():
-    """Provide test database session with cleanup"""
-    from app.core.database import async_session_maker
-
-    async with async_session_maker() as session:
-        yield session
-        await session.rollback()
-
-
-@pytest.fixture
-async def audit_service(test_session):
+async def audit_service(session):
     """Provide AuditService instance"""
-    return AuditService(test_session)
+    return AuditService(session)
 
 
 @pytest.fixture
-async def sample_user_id(test_session, factory):
+async def sample_user_id(session, factory):
     """Create a sample user and return user_id using TestDataFactory"""
-    factory = TestDataFactory()
-    user = await factory.create_user(test_session)
+    user = await factory.create_user(session)
     return user.user_id
 
 
@@ -44,7 +33,7 @@ class TestAuditService:
     async def test_log_action_creates_audit_entry(
         self,
         audit_service: AuditService,
-        test_session: AsyncSession,
+        session: AsyncSession,
         sample_user_id: int
     ):
         """Should create audit log entry with all required fields"""
@@ -65,7 +54,7 @@ class TestAuditService:
         assert isinstance(log_id, int)
 
         # Verify entry exists in database
-        result = await test_session.execute(
+        result = await session.execute(
             text("SELECT * FROM audit_logs WHERE log_id = :log_id"),
             {"log_id": log_id}
         )
@@ -86,7 +75,7 @@ class TestAuditService:
     async def test_log_action_with_failure(
         self,
         audit_service: AuditService,
-        test_session: AsyncSession,
+        session: AsyncSession,
         sample_user_id: int
     ):
         """Should log failed action with error message"""
@@ -104,7 +93,7 @@ class TestAuditService:
         )
 
         # Assert
-        result = await test_session.execute(
+        result = await session.execute(
             text("SELECT * FROM audit_logs WHERE log_id = :log_id"),
             {"log_id": log_id}
         )
@@ -116,7 +105,7 @@ class TestAuditService:
     async def test_log_action_without_user_id(
         self,
         audit_service: AuditService,
-        test_session: AsyncSession
+        session: AsyncSession
     ):
         """Should allow logging system actions without user_id"""
         # Act
@@ -132,7 +121,7 @@ class TestAuditService:
         )
 
         # Assert
-        result = await test_session.execute(
+        result = await session.execute(
             text("SELECT * FROM audit_logs WHERE log_id = :log_id"),
             {"log_id": log_id}
         )
@@ -145,7 +134,7 @@ class TestAuditService:
     async def test_get_audit_logs_by_user_id(
         self,
         audit_service: AuditService,
-        test_session: AsyncSession,
+        session: AsyncSession,
         sample_user_id: int
     ):
         """Should retrieve all audit logs for a specific user"""
@@ -174,7 +163,7 @@ class TestAuditService:
     async def test_get_audit_logs_by_resource(
         self,
         audit_service: AuditService,
-        test_session: AsyncSession,
+        session: AsyncSession,
         sample_user_id: int
     ):
         """Should retrieve audit logs for specific resource"""
@@ -227,7 +216,7 @@ class TestAuditService:
     async def test_get_audit_logs_with_filters(
         self,
         audit_service: AuditService,
-        test_session: AsyncSession,
+        session: AsyncSession,
         sample_user_id: int
     ):
         """Should filter audit logs by action type and date range"""

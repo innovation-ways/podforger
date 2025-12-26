@@ -22,19 +22,9 @@ class TestAdminQuotaAPI:
     """Tests for Admin Quota API endpoints."""
 
     @pytest.fixture
-    def admin_headers(self, admin_jwt_token) -> dict:
-        """Create admin authentication headers."""
-        return {"Authorization": f"Bearer {admin_jwt_token}"}
-
-    @pytest.fixture
-    def user_headers(self, jwt_token) -> dict:
-        """Create regular user authentication headers."""
-        return {"Authorization": f"Bearer {jwt_token}"}
-
-    @pytest.fixture
-    async def target_user(self, session, user_factory) -> User:
+    async def target_user(self, session, factory) -> User:
         """Create a target user for granting minutes."""
-        user = await user_factory(email="target@example.com")
+        user = await factory.create_user(session, email="target@example.com")
         return user
 
     @pytest.fixture
@@ -434,20 +424,20 @@ class TestAdminQuotaAPI:
         ]
 
     async def test_analytics_with_multiple_users(
-        self, session, admin_headers: dict, user_factory
+        self, session, admin_headers: dict, factory
     ):
         """Test analytics with multiple users consuming minutes."""
         now = datetime.now(timezone.utc)
 
         # Create multiple users with different consumption levels
         for i in range(3):
-            user = await user_factory(email=f"consumer{i}@example.com")
+            user = await factory.create_user(session, email=f"consumer{i}@example.com")
             for j in range(i + 1):  # User 0 has 1 record, user 1 has 2, user 2 has 3
                 record = UsageRecord(
                     user_id=user.user_id,
                     record_type="consumption",
                     minutes=-50,
-                    episode_id=300 + (i * 10) + j,
+                    episode_id=None,  # episode_id is nullable, use None for test data
                     created_at=now - timedelta(hours=j),
                 )
                 session.add(record)
@@ -511,17 +501,13 @@ class TestAdminQuotaAPI:
         assert "reason" in data
 
     async def test_analytics_response_schema(
-        self, session, admin_headers: dict
+        self, client, admin_headers: dict
     ):
         """Test that analytics response matches expected schema."""
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            response = await client.get(
-                "/api/v1/admin/users/usage/analytics",
-                headers=admin_headers,
-            )
+        response = await client.get(
+            "/api/v1/admin/users/usage/analytics",
+            headers=admin_headers,
+        )
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()

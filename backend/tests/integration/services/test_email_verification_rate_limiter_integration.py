@@ -4,7 +4,7 @@ Integration tests for Email Verification Rate Limiter.
 Tests rate limiting for email verification requests using real database.
 """
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 import pytest_asyncio
@@ -79,7 +79,7 @@ class TestEmailVerificationRateLimiting:
                 email_address=user.email,
                 event_type="verification_email_sent",
                 event_status="success",
-                created_at=datetime.utcnow() - timedelta(hours=2),
+                created_at=datetime.now(UTC) - timedelta(hours=2),
             )
             session.add(event)
         await session.commit()

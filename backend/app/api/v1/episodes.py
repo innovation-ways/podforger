@@ -1581,7 +1581,9 @@ async def unpublish_episode(
         )
 
     # Step 2: Check ownership or admin
-    is_owner = (episode.podcast.user_id == current_user.user_id)
+    # Store podcast_user_id before refresh to avoid MissingGreenlet error
+    podcast_user_id = episode.podcast.user_id
+    is_owner = (podcast_user_id == current_user.user_id)
     is_admin = current_user.is_superuser
 
     if not (is_owner or is_admin):
@@ -1589,7 +1591,7 @@ async def unpublish_episode(
             "unpublish_access_denied",
             episode_id=episode_id,
             user_id=current_user.user_id,
-            owner_id=episode.podcast.user_id,
+            owner_id=podcast_user_id,
             is_admin=is_admin
         )
         raise HTTPException(
@@ -1631,7 +1633,7 @@ async def unpublish_episode(
             "podcast_id": episode.podcast_id,
             "episode_title": episode.title,
             "admin_action": is_admin,
-            "original_owner_id": episode.podcast.user_id
+            "original_owner_id": podcast_user_id
         }
     )
 

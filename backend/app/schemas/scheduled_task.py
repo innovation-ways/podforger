@@ -144,7 +144,7 @@ class AdminScheduleCreateRequest(BaseModel):
         examples=["rss_fetch_single", "rss_fetch_all", "classify_articles", "episode_generation"]
     )
     payload_template: dict = Field(
-        ...,
+        default_factory=dict,
         description="Payload template (supports {date}, {timestamp} placeholders)",
         examples=[
             {"source_id": 1},

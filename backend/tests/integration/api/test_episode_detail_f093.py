@@ -30,7 +30,22 @@ async def f093_episode_with_data(session: AsyncSession, test_user, factory):
     - RSS articles linked via EpisodeArticle
     - Segments (topic and news types)
     - Caster for segments
+
+    Note: Sets crossfade_ms to 0 for predictable start_time_seconds calculations.
     """
+    # Configure crossfade to 0 for predictable timing in tests
+    from app.models.podforger_config import PodforgerConfig
+
+    crossfade_config = PodforgerConfig(
+        module="tts",
+        config_key="crossfade_ms",
+        config_value="0",
+        value_type="integer",
+        description="Crossfade duration for test"
+    )
+    session.add(crossfade_config)
+    await session.flush()
+
     # Create podcast
     podcast = await factory.create_podcast(session, user=test_user, title="F093 Test Podcast")
 

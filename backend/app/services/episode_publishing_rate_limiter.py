@@ -1,23 +1,31 @@
 """
 Rate limiting service for episode publishing operations.
 
-This module provides rate limiting for episode publish/unpublish operations
-to prevent abuse and ensure system stability.
+This module provides tier-based daily quota limiting for episode publishing
+to prevent abuse and ensure fair usage across subscription tiers.
 """
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 import structlog
-from sqlalchemy import text
+from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.audit import SecurityIncident
+from app.models.audit import AuditLog
 
 logger = structlog.get_logger()
 
 
 class EpisodePublishingRateLimiter:
-    """Service for managing episode publishing rate limits."""
+    """Service for managing tier-based episode publishing quotas."""
+
+    # Tier-based daily publishing limits
+    TIER_LIMITS = {
+        "free": 3,
+        "pro": 10,
+        "enterprise": 100,  # Effectively unlimited for enterprise
+    }
+    DEFAULT_TIER = "free"
 
     def __init__(self, db: AsyncSession):
         """
@@ -27,79 +35,162 @@ class EpisodePublishingRateLimiter:
             db: Database session for database operations
         """
         self.db = db
-        # Rate limit: 10 requests per minute per user
-        self.rate_limit = 10
-        self.time_window_minutes = 1
 
-    async def check_publishing_rate_limit(
+    def get_daily_limit_for_tier(self, tier: str) -> int:
+        """
+        Get the daily publishing limit for a given tier.
+
+        Args:
+            tier: Subscription tier name (free, pro, enterprise, etc.)
+
+        Returns:
+            int: Daily episode publishing limit for the tier
+        """
+        return self.TIER_LIMITS.get(tier, self.TIER_LIMITS[self.DEFAULT_TIER])
+
+    async def get_daily_publish_count(
         self,
         user_id: int,
-        ip_address: str | None = None,
-        user_agent: str | None = None,
+        podcast_id: int,
+    ) -> int:
+        """
+        Get the count of episodes published today for a user's podcast.
+
+        Args:
+            user_id: User ID to check
+            podcast_id: Podcast ID to check
+
+        Returns:
+            int: Number of episodes published today
+        """
+        # Get start of today in UTC
+        today_start = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+
+        # Count audit log entries for episode publishes today
+        query = (
+            select(func.count(AuditLog.log_id))
+            .where(
+                AuditLog.user_id == user_id,
+                AuditLog.resource_id == podcast_id,
+                AuditLog.action_type == "episode_published",
+                AuditLog.created_date >= today_start,
+            )
+        )
+
+        result = await self.db.execute(query)
+        count = result.scalar() or 0
+
+        logger.debug(
+            "daily_publish_count",
+            user_id=user_id,
+            podcast_id=podcast_id,
+            count=count,
+            today_start=today_start,
+        )
+
+        return count
+
+    async def check_rate_limit(
+        self,
+        user_id: int,
+        podcast_id: int,
+        tier: str | None = None,
     ) -> bool:
         """
-        Check if user is within episode publishing rate limit.
+        Check if user is within their daily episode publishing quota.
 
         Args:
             user_id: User ID to check rate limit for
-            ip_address: Optional IP address for security incident logging
-            user_agent: Optional user agent for security incident logging
+            podcast_id: Podcast ID to check
+            tier: Optional subscription tier (defaults to free if not provided)
 
         Returns:
             bool: True if under limit, False if exceeded
-
-        Logs to security_incidents table if rate limit is exceeded.
         """
-        # Calculate time window (last minute)
-        time_window = datetime.now(UTC) - timedelta(minutes=self.time_window_minutes)
+        # Default to free tier if not specified
+        if tier is None:
+            tier = self.DEFAULT_TIER
 
-        # Count publishing actions in the time window using audit_logs table
-        # We count both publish and unpublish actions
-        query = text("""
-            SELECT COUNT(*)
-            FROM audit_logs
-            WHERE user_id = :user_id
-            AND action_type IN ('episode_published', 'episode_unpublished')
-            AND created_date >= :time_window
-        """)
+        # Get daily limit for tier
+        daily_limit = self.get_daily_limit_for_tier(tier)
 
-        result = await self.db.execute(
-            query,
-            {"user_id": user_id, "time_window": time_window}
-        )
-        count = result.scalar() or 0
+        # Get current publish count
+        current_count = await self.get_daily_publish_count(user_id, podcast_id)
+
+        # Check if under limit
+        is_allowed = current_count < daily_limit
 
         logger.info(
-            "episode_publishing_rate_check",
+            "episode_publishing_quota_check",
             user_id=user_id,
-            count=count,
-            limit=self.rate_limit,
-            within_limit=count < self.rate_limit,
+            podcast_id=podcast_id,
+            tier=tier,
+            current_count=current_count,
+            daily_limit=daily_limit,
+            is_allowed=is_allowed,
         )
 
-        # Check if rate limit exceeded
-        if count >= self.rate_limit:
-            # Log security incident
-            incident = SecurityIncident(
-                incident_type="episode_publishing_rate_limit_exceeded",
-                severity="medium",
-                user_id=user_id,
-                source_ip=ip_address,
-                description=(
-                    f"Episode publishing rate limit exceeded. "
-                    f"Attempts in last minute: {count}, limit: {self.rate_limit}. "
-                    f"User agent: {user_agent}. Action: Request blocked."
-                ),
-            )
-            self.db.add(incident)
-            await self.db.commit()
+        return is_allowed
 
-            logger.warning(
-                "episode_publishing_rate_limit_exceeded",
-                user_id=user_id,
-                count=count,
-                limit=self.rate_limit,
-            )
-            return False
+    async def record_publish(
+        self,
+        user_id: int,
+        podcast_id: int,
+    ) -> None:
+        """
+        Record an episode publish event in the audit log.
 
-        return True
+        Creates an audit log entry to track the publish event for quota enforcement.
+
+        Args:
+            user_id: User ID recording the publish
+            podcast_id: Podcast ID for the publish
+        """
+        # Create audit log entry
+        audit_entry = AuditLog(
+            user_id=user_id,
+            action_type="episode_published",
+            resource_type="podcast",
+            resource_id=podcast_id,
+            success=1,
+        )
+        self.db.add(audit_entry)
+
+        logger.info(
+            "episode_publish_recorded",
+            user_id=user_id,
+            podcast_id=podcast_id,
+        )
+
+    async def get_remaining_publishes(
+        self,
+        user_id: int,
+        podcast_id: int,
+        tier: str,
+    ) -> int:
+        """
+        Get remaining episode publishes available for today.
+
+        Args:
+            user_id: User ID to check
+            podcast_id: Podcast ID to check
+            tier: Subscription tier
+
+        Returns:
+            int: Number of remaining publishes for today (0 if quota exceeded)
+        """
+        daily_limit = self.get_daily_limit_for_tier(tier)
+        current_count = await self.get_daily_publish_count(user_id, podcast_id)
+        remaining = max(0, daily_limit - current_count)
+
+        logger.debug(
+            "remaining_publishes",
+            user_id=user_id,
+            podcast_id=podcast_id,
+            tier=tier,
+            daily_limit=daily_limit,
+            current_count=current_count,
+            remaining=remaining,
+        )
+
+        return remaining

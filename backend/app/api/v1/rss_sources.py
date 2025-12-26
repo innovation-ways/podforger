@@ -182,12 +182,12 @@ class ManualFetchResponse(BaseModel):
     status_code=status.HTTP_201_CREATED,
     response_model=RSSSourceResponse,
     summary="Create RSS source",
-    description="Create new RSS feed source. Requires system_admin or podcast_owner role.",
+    description="Create new RSS feed source. Requires system_admin role.",
 )
 async def create_rss_source(
     request: RSSSourceCreate,
     session: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_role(["system_admin", "podcast_owner"])),
+    current_user: User = Depends(require_role(["system_admin"])),
 ) -> RSSSourceResponse:
     """Create new RSS source."""
     service = RSSSourceService(session)
@@ -252,13 +252,13 @@ async def get_rss_source(
     "/{rss_id}",
     response_model=RSSSourceResponse,
     summary="Update RSS source",
-    description="Update RSS source. Requires system_admin or podcast_owner role.",
+    description="Update RSS source. Requires system_admin role.",
 )
 async def update_rss_source(
     rss_id: int,
     request: RSSSourceUpdate,
     session: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_role(["system_admin", "podcast_owner"])),
+    current_user: User = Depends(require_role(["system_admin"])),
 ) -> RSSSourceResponse:
     """Update RSS source."""
     service = RSSSourceService(session)
@@ -300,12 +300,12 @@ async def update_rss_source(
     "/{rss_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Delete RSS source",
-    description="Soft delete RSS source (sets is_active=false). Requires system_admin or podcast_owner role.",
+    description="Soft delete RSS source (sets is_active=false). Requires system_admin role.",
 )
 async def delete_rss_source(
     rss_id: int,
     session: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_role(["system_admin", "podcast_owner"])),
+    current_user: User = Depends(require_role(["system_admin"])),
 ) -> None:
     """Soft delete RSS source."""
     service = RSSSourceService(session)
@@ -368,11 +368,11 @@ async def list_rss_sources(
     "/fetch-all",
     response_model=dict,
     summary="Trigger fetch for all active sources",
-    description="Trigger RSS feed fetch for all active sources. Requires system_admin or podcast_owner role.",
+    description="Trigger RSS feed fetch for all active sources. Requires system_admin role.",
 )
 async def trigger_fetch_all(
     session: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_role(["system_admin", "podcast_owner"])),
+    current_user: User = Depends(require_role(["system_admin"])),
 ) -> dict:
     """Trigger fetch for all active RSS sources."""
     service = RSSSourceService(session)
@@ -435,12 +435,12 @@ async def trigger_fetch_all(
     "/{rss_id}/fetch",
     response_model=ManualFetchResponse,
     summary="Trigger manual fetch",
-    description="Trigger manual RSS feed fetch. Requires system_admin or podcast_owner role.",
+    description="Trigger manual RSS feed fetch. Requires system_admin role.",
 )
 async def trigger_manual_fetch(
     rss_id: int,
     session: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_role(["system_admin", "podcast_owner"])),
+    current_user: User = Depends(require_role(["system_admin"])),
 ) -> ManualFetchResponse:
     """Trigger manual RSS feed fetch."""
     service = RSSSourceService(session)

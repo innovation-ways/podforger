@@ -1,7 +1,6 @@
 'use client';
 
-import { useParams, useRouter } from 'next/navigation';
-import Link from 'next/link';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { usePodcast } from '@/lib/hooks/usePodcasts';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -11,10 +10,38 @@ import { ScheduleList } from '@/components/schedules';
 export default function PodcastSettingsPage() {
   const router = useRouter();
   const params = useParams();
+  const searchParams = useSearchParams();
 
   const podcastId = params?.id ? parseInt(params.id as string, 10) : undefined;
 
   const { data: podcast, isLoading, error } = usePodcast(podcastId);
+
+  const handleBack = () => {
+    // Check for 'from' query parameter first
+    const from = searchParams.get('from');
+    if (from) {
+      router.push(from);
+      return;
+    }
+
+    // Check document referrer as fallback
+    if (typeof window !== 'undefined' && document.referrer) {
+      try {
+        const referrerUrl = new URL(document.referrer);
+        if (referrerUrl.pathname.includes('/dashboard/schedules')) {
+          router.push('/dashboard/schedules');
+          return;
+        }
+      } catch {
+        // Invalid referrer URL, continue to default
+      }
+    }
+
+    // Default to podcast details page
+    if (podcastId) {
+      router.push(`/podcasts/${podcastId}`);
+    }
+  };
 
   // Loading state
   if (isLoading) {
@@ -52,12 +79,10 @@ export default function PodcastSettingsPage() {
     <div className="container mx-auto py-8 px-4">
       {/* Back button */}
       <div className="mb-6">
-        <Link href={`/podcasts/${podcastId}`}>
-          <Button variant="ghost" size="sm">
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            Back to {podcast.title}
-          </Button>
-        </Link>
+        <Button variant="ghost" size="sm" onClick={handleBack}>
+          <ArrowLeft className="w-4 h-4 mr-2" />
+          Back to {podcast.title}
+        </Button>
       </div>
 
       {/* Header */}

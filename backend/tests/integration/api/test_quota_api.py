@@ -21,11 +21,6 @@ class TestQuotaAPI:
     """Tests for Quota API endpoints."""
 
     @pytest.fixture
-    def auth_headers(self, jwt_token) -> dict:
-        """Create authentication headers."""
-        return {"Authorization": f"Bearer {jwt_token}"}
-
-    @pytest.fixture
     def mock_quota_balance(self) -> dict:
         """Create mock quota balance data."""
         return {
@@ -39,15 +34,15 @@ class TestQuotaAPI:
         }
 
     @pytest.fixture
-    async def usage_records(self, session, authenticated_user) -> list[UsageRecord]:
+    async def usage_records(self, session, regular_user) -> list[UsageRecord]:
         """Create sample usage records for testing."""
         records = []
         for i in range(5):
             record = UsageRecord(
-                user_id=authenticated_user.user_id,
+                user_id=regular_user.user_id,
                 record_type="consumption",
                 minutes=-30,
-                episode_id=100 + i,
+                episode_id=None,  # Set to None since we don't need actual episodes for this test
                 description=f"Episode generation: Test Episode {i + 1}",
                 created_at=datetime.now(timezone.utc) - timedelta(days=i),
             )
@@ -59,13 +54,13 @@ class TestQuotaAPI:
         return records
 
     @pytest.fixture
-    async def expiring_records(self, session, authenticated_user) -> list[UsageRecord]:
+    async def expiring_records(self, session, regular_user) -> list[UsageRecord]:
         """Create sample expiring alacarte records."""
         records = []
         now = datetime.now(timezone.utc)
         # Record expiring in 5 days
         record1 = UsageRecord(
-            user_id=authenticated_user.user_id,
+            user_id=regular_user.user_id,
             record_type="alacarte_purchase",
             minutes=60,
             description="Purchased 60 minutes",
@@ -74,7 +69,7 @@ class TestQuotaAPI:
         )
         # Record expiring in 15 days
         record2 = UsageRecord(
-            user_id=authenticated_user.user_id,
+            user_id=regular_user.user_id,
             record_type="alacarte_purchase",
             minutes=30,
             description="Purchased 30 minutes",
@@ -94,7 +89,7 @@ class TestQuotaAPI:
     # =========================================================================
 
     async def test_check_quota_allowed(
-        self, session, auth_headers: dict
+        self, client: AsyncClient, auth_headers: dict
     ):
         """Test quota check when user has sufficient quota."""
         with patch("app.api.v1.quota.QuotaService") as mock_quota_service:
@@ -108,15 +103,11 @@ class TestQuotaAPI:
             })
             mock_quota_service.return_value = mock_instance
 
-            async with AsyncClient(
-                transport=ASGITransport(app=app),
-                base_url="http://test"
-            ) as client:
-                response = await client.get(
-                    "/api/v1/quota/check",
-                    params={"duration": 30},
-                    headers=auth_headers,
-                )
+            response = await client.get(
+                "/api/v1/quota/check",
+                params={"duration": 30},
+                headers=auth_headers,
+            )
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -125,7 +116,7 @@ class TestQuotaAPI:
         assert data["remainingMonthlyMinutes"] == 120
 
     async def test_check_quota_uses_alacarte(
-        self, session, auth_headers: dict
+        self, client: AsyncClient, auth_headers: dict
     ):
         """Test quota check when monthly quota exhausted but alacarte available."""
         with patch("app.api.v1.quota.QuotaService") as mock_quota_service:
@@ -139,15 +130,11 @@ class TestQuotaAPI:
             })
             mock_quota_service.return_value = mock_instance
 
-            async with AsyncClient(
-                transport=ASGITransport(app=app),
-                base_url="http://test"
-            ) as client:
-                response = await client.get(
-                    "/api/v1/quota/check",
-                    params={"duration": 30},
-                    headers=auth_headers,
-                )
+            response = await client.get(
+                "/api/v1/quota/check",
+                params={"duration": 30},
+                headers=auth_headers,
+            )
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -156,7 +143,7 @@ class TestQuotaAPI:
         assert data["remainingMonthlyMinutes"] == 0
 
     async def test_check_quota_denied(
-        self, session, auth_headers: dict
+        self, client: AsyncClient, auth_headers: dict
     ):
         """Test quota check when insufficient quota."""
         with patch("app.api.v1.quota.QuotaService") as mock_quota_service:
@@ -170,15 +157,11 @@ class TestQuotaAPI:
             })
             mock_quota_service.return_value = mock_instance
 
-            async with AsyncClient(
-                transport=ASGITransport(app=app),
-                base_url="http://test"
-            ) as client:
-                response = await client.get(
-                    "/api/v1/quota/check",
-                    params={"duration": 30},
-                    headers=auth_headers,
-                )
+            response = await client.get(
+                "/api/v1/quota/check",
+                params={"duration": 30},
+                headers=auth_headers,
+            )
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -186,35 +169,27 @@ class TestQuotaAPI:
         assert "Insufficient quota" in data["reason"]
 
     async def test_check_quota_invalid_duration(
-        self, session, auth_headers: dict
+        self, client: AsyncClient, regular_user, auth_headers: dict
     ):
         """Test quota check with invalid duration."""
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            # Duration below minimum
-            response = await client.get(
-                "/api/v1/quota/check",
-                params={"duration": 0},
-                headers=auth_headers,
-            )
+        # Duration below minimum
+        response = await client.get(
+            "/api/v1/quota/check",
+            params={"duration": 0},
+            headers=auth_headers,
+        )
 
         assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
 
     async def test_check_quota_duration_too_high(
-        self, session, auth_headers: dict
+        self, client: AsyncClient, regular_user, auth_headers: dict
     ):
         """Test quota check with duration exceeding maximum."""
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            response = await client.get(
-                "/api/v1/quota/check",
-                params={"duration": 150},  # > 120 max
-                headers=auth_headers,
-            )
+        response = await client.get(
+            "/api/v1/quota/check",
+            params={"duration": 150},  # > 120 max
+            headers=auth_headers,
+        )
 
         assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
 
@@ -236,7 +211,7 @@ class TestQuotaAPI:
     # =========================================================================
 
     async def test_get_my_usage_success(
-        self, session, auth_headers: dict, mock_quota_balance: dict
+        self, client: AsyncClient, auth_headers: dict, mock_quota_balance: dict
     ):
         """Test getting user's usage summary."""
         with patch("app.api.v1.quota.TierService") as mock_tier_service:
@@ -249,14 +224,10 @@ class TestQuotaAPI:
                 mock_usage_instance.get_quota_balance = AsyncMock(return_value=mock_quota_balance)
                 mock_usage_service.return_value = mock_usage_instance
 
-                async with AsyncClient(
-                    transport=ASGITransport(app=app),
-                    base_url="http://test"
-                ) as client:
-                    response = await client.get(
-                        "/api/v1/users/me/usage",
-                        headers=auth_headers,
-                    )
+                response = await client.get(
+                    "/api/v1/users/me/usage",
+                    headers=auth_headers,
+                )
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -270,7 +241,7 @@ class TestQuotaAPI:
         assert "billingPeriod" in data
 
     async def test_get_my_usage_zero_quota(
-        self, session, auth_headers: dict
+        self, client: AsyncClient, auth_headers: dict
     ):
         """Test usage summary when user has zero quota."""
         zero_balance = {
@@ -293,14 +264,10 @@ class TestQuotaAPI:
                 mock_usage_instance.get_quota_balance = AsyncMock(return_value=zero_balance)
                 mock_usage_service.return_value = mock_usage_instance
 
-                async with AsyncClient(
-                    transport=ASGITransport(app=app),
-                    base_url="http://test"
-                ) as client:
-                    response = await client.get(
-                        "/api/v1/users/me/usage",
-                        headers=auth_headers,
-                    )
+                response = await client.get(
+                    "/api/v1/users/me/usage",
+                    headers=auth_headers,
+                )
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -321,17 +288,13 @@ class TestQuotaAPI:
     # =========================================================================
 
     async def test_get_consumption_history_success(
-        self, session, auth_headers: dict, usage_records: list[UsageRecord]
+        self, client: AsyncClient, auth_headers: dict, usage_records: list[UsageRecord]
     ):
         """Test getting consumption history."""
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            response = await client.get(
-                "/api/v1/users/me/usage/history",
-                headers=auth_headers,
-            )
+        response = await client.get(
+            "/api/v1/users/me/usage/history",
+            headers=auth_headers,
+        )
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -341,18 +304,14 @@ class TestQuotaAPI:
         assert len(data["records"]) <= 20  # Default limit
 
     async def test_get_consumption_history_pagination(
-        self, session, auth_headers: dict, usage_records: list[UsageRecord]
+        self, client: AsyncClient, auth_headers: dict, usage_records: list[UsageRecord]
     ):
         """Test consumption history pagination."""
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            response = await client.get(
-                "/api/v1/users/me/usage/history",
-                params={"limit": 2, "offset": 1},
-                headers=auth_headers,
-            )
+        response = await client.get(
+            "/api/v1/users/me/usage/history",
+            params={"limit": 2, "offset": 1},
+            headers=auth_headers,
+        )
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -361,17 +320,13 @@ class TestQuotaAPI:
         assert len(data["records"]) <= 2
 
     async def test_get_consumption_history_empty(
-        self, session, auth_headers: dict
+        self, client: AsyncClient, auth_headers: dict
     ):
         """Test consumption history when no records exist."""
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            response = await client.get(
-                "/api/v1/users/me/usage/history",
-                headers=auth_headers,
-            )
+        response = await client.get(
+            "/api/v1/users/me/usage/history",
+            headers=auth_headers,
+        )
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -379,18 +334,14 @@ class TestQuotaAPI:
         assert data["totalCount"] == 0
 
     async def test_get_consumption_history_invalid_limit(
-        self, session, auth_headers: dict
+        self, client: AsyncClient, auth_headers: dict
     ):
         """Test consumption history with invalid limit."""
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            response = await client.get(
-                "/api/v1/users/me/usage/history",
-                params={"limit": 200},  # > 100 max
-                headers=auth_headers,
-            )
+        response = await client.get(
+            "/api/v1/users/me/usage/history",
+            params={"limit": 200},  # > 100 max
+            headers=auth_headers,
+        )
 
         assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
 
@@ -399,7 +350,7 @@ class TestQuotaAPI:
     # =========================================================================
 
     async def test_get_quota_balance_success(
-        self, session, auth_headers: dict, mock_quota_balance: dict
+        self, client: AsyncClient, auth_headers: dict, mock_quota_balance: dict
     ):
         """Test getting quota balance details."""
         with patch("app.api.v1.quota.TierService"):
@@ -408,14 +359,10 @@ class TestQuotaAPI:
                 mock_instance.get_quota_balance = AsyncMock(return_value=mock_quota_balance)
                 mock_usage_service.return_value = mock_instance
 
-                async with AsyncClient(
-                    transport=ASGITransport(app=app),
-                    base_url="http://test"
-                ) as client:
-                    response = await client.get(
-                        "/api/v1/users/me/quota/balance",
-                        headers=auth_headers,
-                    )
+                response = await client.get(
+                    "/api/v1/users/me/quota/balance",
+                    headers=auth_headers,
+                )
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -442,7 +389,7 @@ class TestQuotaAPI:
     # =========================================================================
 
     async def test_get_expiring_minutes_success(
-        self, session, auth_headers: dict
+        self, client: AsyncClient, auth_headers: dict
     ):
         """Test getting expiring alacarte minutes."""
         now = datetime.now(timezone.utc)
@@ -465,15 +412,11 @@ class TestQuotaAPI:
                 mock_instance.get_expiring_minutes = AsyncMock(return_value=expiring_data)
                 mock_usage_service.return_value = mock_instance
 
-                async with AsyncClient(
-                    transport=ASGITransport(app=app),
-                    base_url="http://test"
-                ) as client:
-                    response = await client.get(
-                        "/api/v1/users/me/quota/expiring",
-                        params={"days": 30},
-                        headers=auth_headers,
-                    )
+                response = await client.get(
+                    "/api/v1/users/me/quota/expiring",
+                    params={"days": 30},
+                    headers=auth_headers,
+                )
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -483,7 +426,7 @@ class TestQuotaAPI:
         assert len(data["expiringSoon"]) == 1
 
     async def test_get_expiring_minutes_custom_days(
-        self, session, auth_headers: dict
+        self, session, client, auth_headers: dict
     ):
         """Test getting expiring minutes with custom day range."""
         with patch("app.api.v1.quota.TierService"):
@@ -495,53 +438,41 @@ class TestQuotaAPI:
                 })
                 mock_usage_service.return_value = mock_instance
 
-                async with AsyncClient(
-                    transport=ASGITransport(app=app),
-                    base_url="http://test"
-                ) as client:
-                    response = await client.get(
-                        "/api/v1/users/me/quota/expiring",
-                        params={"days": 7},
-                        headers=auth_headers,
-                    )
+                response = await client.get(
+                    "/api/v1/users/me/quota/expiring",
+                    params={"days": 7},
+                    headers=auth_headers,
+                )
 
         assert response.status_code == status.HTTP_200_OK
 
     async def test_get_expiring_minutes_invalid_days(
-        self, session, auth_headers: dict
+        self, client: AsyncClient, regular_user, auth_headers: dict
     ):
         """Test expiring minutes with invalid days parameter."""
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            # Below minimum
-            response = await client.get(
-                "/api/v1/users/me/quota/expiring",
-                params={"days": 0},
-                headers=auth_headers,
-            )
+        # Below minimum
+        response = await client.get(
+            "/api/v1/users/me/quota/expiring",
+            params={"days": 0},
+            headers=auth_headers,
+        )
 
         assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
 
     async def test_get_expiring_minutes_days_too_high(
-        self, session, auth_headers: dict
+        self, client: AsyncClient, regular_user, auth_headers: dict
     ):
         """Test expiring minutes with days exceeding maximum."""
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            response = await client.get(
-                "/api/v1/users/me/quota/expiring",
-                params={"days": 100},  # > 90 max
-                headers=auth_headers,
-            )
+        response = await client.get(
+            "/api/v1/users/me/quota/expiring",
+            params={"days": 100},  # > 90 max
+            headers=auth_headers,
+        )
 
         assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
 
     async def test_get_expiring_minutes_none_expiring(
-        self, session, auth_headers: dict
+        self, client: AsyncClient, auth_headers: dict
     ):
         """Test when no minutes are expiring."""
         with patch("app.api.v1.quota.TierService"):
@@ -553,14 +484,10 @@ class TestQuotaAPI:
                 })
                 mock_usage_service.return_value = mock_instance
 
-                async with AsyncClient(
-                    transport=ASGITransport(app=app),
-                    base_url="http://test"
-                ) as client:
-                    response = await client.get(
-                        "/api/v1/users/me/quota/expiring",
-                        headers=auth_headers,
-                    )
+                response = await client.get(
+                    "/api/v1/users/me/quota/expiring",
+                    headers=auth_headers,
+                )
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -572,7 +499,7 @@ class TestQuotaAPI:
     # =========================================================================
 
     async def test_quota_check_boundary_duration(
-        self, session, auth_headers: dict
+        self, client: AsyncClient, auth_headers: dict
     ):
         """Test quota check at boundary duration values."""
         with patch("app.api.v1.quota.QuotaService") as mock_quota_service:
@@ -586,38 +513,30 @@ class TestQuotaAPI:
             })
             mock_quota_service.return_value = mock_instance
 
-            async with AsyncClient(
-                transport=ASGITransport(app=app),
-                base_url="http://test"
-            ) as client:
-                # Minimum duration (1 minute)
-                response = await client.get(
-                    "/api/v1/quota/check",
-                    params={"duration": 1},
-                    headers=auth_headers,
-                )
-                assert response.status_code == status.HTTP_200_OK
-
-                # Maximum duration (120 minutes)
-                response = await client.get(
-                    "/api/v1/quota/check",
-                    params={"duration": 120},
-                    headers=auth_headers,
-                )
-                assert response.status_code == status.HTTP_200_OK
-
-    async def test_consumption_history_record_schema(
-        self, session, auth_headers: dict, usage_records: list[UsageRecord]
-    ):
-        """Test that consumption history records have correct schema."""
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
+            # Minimum duration (1 minute)
             response = await client.get(
-                "/api/v1/users/me/usage/history",
+                "/api/v1/quota/check",
+                params={"duration": 1},
                 headers=auth_headers,
             )
+            assert response.status_code == status.HTTP_200_OK
+
+            # Maximum duration (120 minutes)
+            response = await client.get(
+                "/api/v1/quota/check",
+                params={"duration": 120},
+                headers=auth_headers,
+            )
+            assert response.status_code == status.HTTP_200_OK
+
+    async def test_consumption_history_record_schema(
+        self, client: AsyncClient, auth_headers: dict, usage_records: list[UsageRecord]
+    ):
+        """Test that consumption history records have correct schema."""
+        response = await client.get(
+            "/api/v1/users/me/usage/history",
+            headers=auth_headers,
+        )
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -631,7 +550,7 @@ class TestQuotaAPI:
             assert "createdAt" in record
 
     async def test_expiring_minute_record_schema(
-        self, session, auth_headers: dict
+        self, client: AsyncClient, auth_headers: dict
     ):
         """Test that expiring minute records have correct schema."""
         now = datetime.now(timezone.utc)
@@ -654,14 +573,10 @@ class TestQuotaAPI:
                 mock_instance.get_expiring_minutes = AsyncMock(return_value=expiring_data)
                 mock_usage_service.return_value = mock_instance
 
-                async with AsyncClient(
-                    transport=ASGITransport(app=app),
-                    base_url="http://test"
-                ) as client:
-                    response = await client.get(
-                        "/api/v1/users/me/quota/expiring",
-                        headers=auth_headers,
-                    )
+                response = await client.get(
+                    "/api/v1/users/me/quota/expiring",
+                    headers=auth_headers,
+                )
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()

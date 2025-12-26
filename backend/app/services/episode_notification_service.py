@@ -11,11 +11,12 @@ from datetime import UTC, datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import joinedload
 
 from app.models.email_verification_event import EmailVerificationEvent
 from app.models.podforger_config import PodforgerConfig
 from app.models.user import User
+from app.models.user_preference import UserPreference
 from app.services.brevo_email_service import BrevoEmailService
 from app.services.tier_service import TierService
 from app.services.user_notification_service import UserNotificationService
@@ -85,12 +86,17 @@ class EpisodeNotificationService:
             return result
 
         # 2b. Check user preference
-        user = await self._get_user_with_preferences(user_id)
-        if not user or not user.preferences:
+        # User existence already validated by tier check above
+        # Query only preferences to check email_on_episode_complete setting
+        prefs_stmt = select(UserPreference).where(UserPreference.user_id == user_id)
+        prefs_result = await self.db.execute(prefs_stmt)
+        prefs = prefs_result.scalar_one_or_none()
+
+        if not prefs:
             result["email_skipped_reason"] = "no_preferences"
             return result
 
-        if not user.preferences.email_on_episode_complete:
+        if not prefs.email_on_episode_complete:
             result["email_skipped_reason"] = "preference_disabled"
             return result
 
@@ -117,14 +123,14 @@ class EpisodeNotificationService:
         return result
 
     async def _get_user_with_preferences(self, user_id: int) -> User | None:
-        """Get user with preferences eagerly loaded"""
+        """Get user with preferences eagerly loaded using joinedload"""
         stmt = (
             select(User)
-            .options(selectinload(User.preferences))
+            .options(joinedload(User.preferences))
             .where(User.user_id == user_id)
         )
         result = await self.db.execute(stmt)
-        return result.scalar_one_or_none()
+        return result.unique().scalar_one_or_none()
 
     async def _get_email_daily_limit(self) -> int:
         """Get daily email limit from config, default to 5"""

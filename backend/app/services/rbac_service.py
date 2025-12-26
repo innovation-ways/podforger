@@ -11,9 +11,18 @@ class Role(str, Enum):
     """RBAC roles for the system."""
 
     SYSTEM_ADMIN = "admin"
-    PODCAST_OWNER = "user"  # Regular users are podcast owners
+    PODCAST_OWNER = "user"  # Regular users are podcast owners (User.role value)
     PODCAST_EDITOR = "editor"
     VIEWER = "viewer"
+
+    def to_podcast_role(self) -> str:
+        """Convert to UserPodcast role value."""
+        mapping = {
+            Role.PODCAST_OWNER: "owner",
+            Role.PODCAST_EDITOR: "editor",
+            Role.VIEWER: "viewer",
+        }
+        return mapping.get(self, self.value)
 
 
 class RBACService:
@@ -125,6 +134,35 @@ class RBACService:
             For Phase 1, this is a simplified implementation.
             Full podcast-level roles will be in future phases.
         """
-        # For Phase 1, this is a placeholder
-        # Will be implemented with podcast_users junction table later
-        pass
+        from app.models.associations import UserPodcast
+        from app.models.podcast import Podcast
+        from sqlalchemy import delete
+
+        # Remove any existing role assignment for this user-podcast pair
+        await self.session.execute(
+            delete(UserPodcast).where(
+                UserPodcast.user_id == user_id,
+                UserPodcast.podcast_id == podcast_id
+            )
+        )
+
+        # Create new role assignment in user_podcasts table
+        # Use to_podcast_role() to convert from User.role to UserPodcast.role
+        user_podcast = UserPodcast(
+            user_id=user_id,
+            podcast_id=podcast_id,
+            role=role.to_podcast_role()
+        )
+        self.session.add(user_podcast)
+
+        # If assigning owner role, also update the podcast's user_id field
+        # (for backward compatibility with can_manage_podcast)
+        if role == Role.PODCAST_OWNER:
+            result = await self.session.execute(
+                select(Podcast).where(Podcast.podcast_id == podcast_id)
+            )
+            podcast = result.scalar_one_or_none()
+            if podcast:
+                podcast.user_id = user_id
+
+        await self.session.commit()

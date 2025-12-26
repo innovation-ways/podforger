@@ -75,6 +75,12 @@ def auth_headers(user_token: str) -> dict:
     return {"Authorization": f"Bearer {user_token}"}
 
 
+@pytest.fixture
+def user_headers(user_token: str) -> dict:
+    """Alias for auth_headers for backward compatibility."""
+    return {"Authorization": f"Bearer {user_token}"}
+
+
 # ============================================================================
 # Podcast and Episode Convenience Fixtures
 # ============================================================================

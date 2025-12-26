@@ -5,7 +5,7 @@ Tests downgrade side effects: marking podcasts readonly, unpublishing, and notif
 """
 
 import pytest
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, UTC
 
 from app.services.downgrade_service import DowngradeService
 from app.services.tier_service import TierService
@@ -22,7 +22,7 @@ async def test_execute_downgrade_marks_excess_readonly(session, test_user, free_
             podcast_id=i+1,
             user_id=test_user.id,
             title=f"Podcast {i}",
-            created_date=datetime.utcnow() - timedelta(days=5-i)  # Oldest first
+            created_date=datetime.now(UTC) - timedelta(days=5-i)  # Oldest first
         )
         podcasts.append(podcast)
 
@@ -62,7 +62,7 @@ async def test_execute_downgrade_unpublishes_public_podcasts(session, test_user,
             user_id=test_user.id,
             title=f"Podcast {i}",
             is_public=(i < 2),  # First 2 are public
-            created_date=datetime.utcnow() - timedelta(days=5-i)
+            created_date=datetime.now(UTC) - timedelta(days=5-i)
         )
         podcasts.append(podcast)
 
@@ -121,7 +121,7 @@ async def test_get_affected_podcasts_preview(session, test_user, free_tier_confi
             user_id=test_user.id,
             title=f"Podcast {i}",
             is_public=(i < 2),
-            created_date=datetime.utcnow() - timedelta(days=5-i)
+            created_date=datetime.now(UTC) - timedelta(days=5-i)
         )
         for i in range(5)
     ]

@@ -33,7 +33,8 @@ sys.path.insert(0, str(project_root))
 sys.path.insert(0, str(project_root / "tests"))
 
 # Register reporting hooks plugin
-pytest_plugins = ["tests.conftest_reporting"]
+# DISABLED FOR DEBUGGING
+# pytest_plugins = ["tests.conftest_reporting"]
 
 
 # =============================================================================
@@ -153,13 +154,16 @@ def async_session_factory(async_engine):
 # Schema Setup (Create Tables)
 # =============================================================================
 
-@pytest.fixture(scope="session", autouse=True)
+@pytest.fixture(scope="session")
 def setup_database_schema(database_url, async_engine, configure_environment):
     """
     Create database schema using SQLAlchemy metadata.
 
     This is faster than Alembic for testing and avoids driver conflicts.
     For production, Alembic migrations are still used.
+
+    NOTE: Not autouse - only triggered when tests request database fixtures.
+    This prevents unnecessary container startup for unit tests.
     """
     with allure.step("Creating database schema"):
         async def create_schema():
@@ -193,6 +197,22 @@ def setup_database_schema(database_url, async_engine, configure_environment):
                     await session.rollback()
 
         asyncio.run(seed())
+
+    # Seed notification config (required by notification tests)
+    with allure.step("Seeding notification config"):
+        async def seed_notifications():
+            from app.seeds.notification_config_seed import seed_notification_config
+            session_maker = async_sessionmaker(
+                async_engine, class_=AsyncSession, expire_on_commit=False
+            )
+            async with session_maker() as session:
+                try:
+                    await seed_notification_config(session)
+                except Exception as e:
+                    print(f"[INFO] Notification config may already exist: {e}")
+                    await session.rollback()
+
+        asyncio.run(seed_notifications())
 
     yield
 
@@ -243,7 +263,7 @@ async def client(session: AsyncSession, async_engine) -> AsyncGenerator:
     Overrides FastAPI's get_db dependency to use the test session.
     This ensures the API sees the same data as the test fixtures.
     """
-    from httpx import AsyncClient
+    from httpx import AsyncClient, ASGITransport
     from app.main import app
     from app.core.database import get_db
 
@@ -253,7 +273,7 @@ async def client(session: AsyncSession, async_engine) -> AsyncGenerator:
 
     app.dependency_overrides[get_db] = override_get_db
 
-    async with AsyncClient(app=app, base_url="http://test") as ac:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
         yield ac
 
     app.dependency_overrides.clear()
@@ -826,6 +846,25 @@ async def sample_episodes(session: AsyncSession, sample_podcast):
     return episodes
 
 
+@pytest_asyncio.fixture
+async def test_episode(session: AsyncSession, test_podcast):
+    """Create test episode for test_podcast."""
+    from app.models.episode import Episode
+
+    episode = Episode(
+        podcast_id=test_podcast.podcast_id,
+        episode_number=1,
+        title="Test Episode",
+        description="Test episode description",
+        status="pending",
+        audio_duration_seconds=600,  # 10 minutes for playback tests
+    )
+    session.add(episode)
+    await session.flush()
+    await session.refresh(episode)
+    return episode
+
+
 # =============================================================================
 # RSS Fixtures
 # =============================================================================
@@ -1052,11 +1091,11 @@ async def test_db(session: AsyncSession):
 
 
 @pytest.fixture
-def mock_notification_service(mocker):
+def mock_notification_service():
     """Mock notification service for downgrade tests."""
-    from unittest.mock import AsyncMock
+    from unittest.mock import AsyncMock, MagicMock
 
-    mock_service = mocker.MagicMock()
+    mock_service = MagicMock()
     mock_service.send_downgrade_notification = AsyncMock(return_value=None)
     return mock_service
 

@@ -105,6 +105,8 @@ async def admin_user(session: AsyncSession) -> User:
 @pytest_asyncio.fixture
 async def completed_episode(session: AsyncSession, pro_user: User) -> Episode:
     """Create a completed episode owned by pro_user."""
+    from app.models.associations import UserPodcast
+
     podcast = Podcast(
         user_id=pro_user.user_id,
         title="Test Podcast",
@@ -115,6 +117,15 @@ async def completed_episode(session: AsyncSession, pro_user: User) -> Episode:
     session.add(podcast)
     await session.commit()
     await session.refresh(podcast)
+
+    # Create UserPodcast association with owner role
+    user_podcast = UserPodcast(
+        user_id=pro_user.user_id,
+        podcast_id=podcast.podcast_id,
+        role="owner"
+    )
+    session.add(user_podcast)
+    await session.commit()
 
     episode = Episode(
         podcast_id=podcast.podcast_id,
@@ -258,6 +269,8 @@ class TestPublishEndpoint:
         When: POST /episodes/{id}/publish
         Then: 403 Forbidden with tier restriction error
         """
+        from app.models.associations import UserPodcast
+
         # Create episode owned by free_user
         podcast = Podcast(
             user_id=free_user.user_id,
@@ -265,6 +278,15 @@ class TestPublishEndpoint:
             language_code="en"
         )
         session.add(podcast)
+        await session.commit()
+
+        # Create UserPodcast association with owner role
+        user_podcast = UserPodcast(
+            user_id=free_user.user_id,
+            podcast_id=podcast.podcast_id,
+            role="owner"
+        )
+        session.add(user_podcast)
         await session.commit()
 
         episode = Episode(
@@ -329,6 +351,8 @@ class TestPublishEndpoint:
         When: POST /episodes/{id}/publish
         Then: 400 Bad Request with status error
         """
+        from app.models.associations import UserPodcast
+
         # Create incomplete episode
         podcast = Podcast(
             user_id=pro_user.user_id,
@@ -336,6 +360,15 @@ class TestPublishEndpoint:
             language_code="en"
         )
         session.add(podcast)
+        await session.commit()
+
+        # Create UserPodcast association with owner role
+        user_podcast = UserPodcast(
+            user_id=pro_user.user_id,
+            podcast_id=podcast.podcast_id,
+            role="owner"
+        )
+        session.add(user_podcast)
         await session.commit()
 
         episode = Episode(
@@ -365,6 +398,7 @@ class TestPublishEndpoint:
         client: AsyncClient,
         session: AsyncSession,
         completed_episode: Episode,
+        tier_configs,
         pro_user_token: str
     ):
         """
@@ -374,9 +408,13 @@ class TestPublishEndpoint:
         When: POST /episodes/{id}/publish
         Then: 200 OK with "already published" message
         """
-        # Pre-publish episode
-        completed_episode.is_public = True
-        completed_episode.published_at = datetime.utcnow()
+        # Pre-publish episode (use fresh query to avoid MissingGreenlet)
+        result = await session.execute(
+            select(Episode).where(Episode.episode_id == completed_episode.episode_id)
+        )
+        episode = result.scalar_one()
+        episode.is_public = True
+        episode.published_at = datetime.utcnow()
         await session.commit()
 
         # Act
@@ -433,9 +471,13 @@ class TestUnpublishEndpoint:
         When: POST /episodes/{id}/unpublish
         Then: Episode unpublished, 200 OK
         """
-        # Pre-publish episode
-        completed_episode.is_public = True
-        completed_episode.published_at = datetime.utcnow()
+        # Pre-publish episode (use fresh query to avoid MissingGreenlet)
+        result = await session.execute(
+            select(Episode).where(Episode.episode_id == completed_episode.episode_id)
+        )
+        episode = result.scalar_one()
+        episode.is_public = True
+        episode.published_at = datetime.utcnow()
         await session.commit()
 
         # Act
@@ -475,9 +517,13 @@ class TestUnpublishEndpoint:
         When: POST /episodes/{id}/unpublish
         Then: Episode unpublished
         """
-        # Pre-publish episode
-        completed_episode.is_public = True
-        completed_episode.published_at = datetime.utcnow()
+        # Pre-publish episode (use fresh query to avoid MissingGreenlet)
+        result = await session.execute(
+            select(Episode).where(Episode.episode_id == completed_episode.episode_id)
+        )
+        episode = result.scalar_one()
+        episode.is_public = True
+        episode.published_at = datetime.utcnow()
         await session.commit()
 
         # Act
@@ -598,9 +644,13 @@ class TestGetEpisodeAccessControl:
         When: GET /episodes/{id}
         Then: 200 OK with episode data
         """
-        # Make episode public
-        completed_episode.is_public = True
-        completed_episode.published_at = datetime.utcnow()
+        # Make episode public (use fresh query to avoid MissingGreenlet)
+        result = await session.execute(
+            select(Episode).where(Episode.episode_id == completed_episode.episode_id)
+        )
+        episode = result.scalar_one()
+        episode.is_public = True
+        episode.published_at = datetime.utcnow()
         await session.commit()
 
         # Act
@@ -660,10 +710,14 @@ class TestStreamEpisodeAudioAccessControl:
         When: GET /episodes/{id}/audio
         Then: Audio streaming succeeds (or 404 if no audio)
         """
-        # Make episode public
-        completed_episode.is_public = True
-        completed_episode.published_at = datetime.utcnow()
-        completed_episode.audio_file_path = "/test/audio.mp3"
+        # Make episode public (use fresh query to avoid MissingGreenlet)
+        result = await session.execute(
+            select(Episode).where(Episode.episode_id == completed_episode.episode_id)
+        )
+        episode = result.scalar_one()
+        episode.is_public = True
+        episode.published_at = datetime.utcnow()
+        episode.audio_file_path = "/test/audio.mp3"
         await session.commit()
 
         # Act

@@ -7,11 +7,17 @@ and admin quota management.
 
 from datetime import datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
+from pydantic.alias_generators import to_camel
 
 
 class QuotaCheckResponse(BaseModel):
     """Response for quota pre-check endpoint."""
+
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        populate_by_name=True,
+    )
 
     allowed: bool = Field(..., description="Whether generation is allowed")
     will_use_alacarte: bool = Field(..., description="Whether a la carte minutes will be used")
@@ -19,20 +25,14 @@ class QuotaCheckResponse(BaseModel):
     remaining_alacarte_minutes: int = Field(..., description="Remaining a la carte minutes")
     reason: str | None = Field(None, description="Error reason if not allowed")
 
-    class Config:
-        json_schema_extra = {
-            "example": {
-                "allowed": True,
-                "will_use_alacarte": False,
-                "remaining_monthly_minutes": 120,
-                "remaining_alacarte_minutes": 0,
-                "reason": None
-            }
-        }
-
 
 class BillingPeriodInfo(BaseModel):
     """Billing period information."""
+
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        populate_by_name=True,
+    )
 
     start: datetime = Field(..., description="Billing period start date")
     end: datetime = Field(..., description="Billing period end date")
@@ -41,17 +41,10 @@ class BillingPeriodInfo(BaseModel):
 class UsageSummaryResponse(BaseModel):
     """Response for user usage summary endpoint."""
 
-    tier: str = Field(..., description="User's current tier")
-    monthly_quota: int = Field(..., description="Total monthly minutes quota")
-    monthly_used: int = Field(..., description="Minutes used this billing period")
-    monthly_remaining: int = Field(..., description="Minutes remaining this period")
-    alacarte_balance: int = Field(..., description="A la carte minutes balance")
-    total_available: int = Field(..., description="Total available minutes")
-    billing_period: BillingPeriodInfo = Field(..., description="Current billing period")
-    percentage_used: float = Field(..., description="Percentage of monthly quota used")
-
-    class Config:
-        json_schema_extra = {
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        populate_by_name=True,
+        json_schema_extra={
             "example": {
                 "tier": "pro",
                 "monthly_quota": 240,
@@ -66,6 +59,16 @@ class UsageSummaryResponse(BaseModel):
                 "percentage_used": 50.0
             }
         }
+    )
+
+    tier: str = Field(..., description="User's current tier")
+    monthly_quota: int = Field(..., description="Total monthly minutes quota")
+    monthly_used: int = Field(..., description="Minutes used this billing period")
+    monthly_remaining: int = Field(..., description="Minutes remaining this period")
+    alacarte_balance: int = Field(..., description="A la carte minutes balance")
+    total_available: int = Field(..., description="Total available minutes")
+    billing_period: BillingPeriodInfo = Field(..., description="Current billing period")
+    percentage_used: float = Field(..., description="Percentage of monthly quota used")
 
 
 class ManualGrantRequest(BaseModel):
@@ -113,6 +116,11 @@ class ManualGrantResponse(BaseModel):
 class TopConsumer(BaseModel):
     """Top consumer analytics data."""
 
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        populate_by_name=True,
+    )
+
     user_id: str = Field(..., description="User ID")
     email: str = Field(..., description="User email")
     total_consumed_minutes: int = Field(..., description="Total minutes consumed this month")
@@ -122,33 +130,41 @@ class TopConsumer(BaseModel):
 class UsageAnalyticsResponse(BaseModel):
     """Response for admin usage analytics."""
 
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        populate_by_name=True,
+        json_schema_extra={
+            "example": {
+                "topConsumers": [
+                    {
+                        "userId": "user-123",
+                        "email": "user@example.com",
+                        "totalConsumedMinutes": 500,
+                        "episodesGenerated": 20
+                    }
+                ],
+                "quotaExhaustionRate": 15.5,
+                "totalTtsCostEstimateCents": 10000,
+                "alacartePurchaseCount": 50,
+                "alacarteRevenueCents": 2500
+            }
+        }
+    )
+
     top_consumers: list[TopConsumer] = Field(..., description="Top 10 consumers this month")
     quota_exhaustion_rate: float = Field(..., description="% of users who hit 100% quota")
     total_tts_cost_estimate_cents: int = Field(..., description="Total TTS cost estimate in cents")
     alacarte_purchase_count: int = Field(..., description="A la carte purchase count this month")
     alacarte_revenue_cents: int = Field(..., description="A la carte revenue in cents")
 
-    class Config:
-        json_schema_extra = {
-            "example": {
-                "top_consumers": [
-                    {
-                        "user_id": "user-123",
-                        "email": "user@example.com",
-                        "total_consumed_minutes": 500,
-                        "episodes_generated": 20
-                    }
-                ],
-                "quota_exhaustion_rate": 15.5,
-                "total_tts_cost_estimate_cents": 10000,
-                "alacarte_purchase_count": 50,
-                "alacarte_revenue_cents": 2500
-            }
-        }
-
 
 class ConsumptionHistoryRecord(BaseModel):
     """Single consumption history record."""
+
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        populate_by_name=True,
+    )
 
     usage_record_id: int
     episode_id: int | None
@@ -160,6 +176,11 @@ class ConsumptionHistoryRecord(BaseModel):
 class ConsumptionHistoryResponse(BaseModel):
     """Response for consumption history endpoint."""
 
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        populate_by_name=True,
+    )
+
     records: list[ConsumptionHistoryRecord] = Field(..., description="Consumption history records")
     total_count: int = Field(..., description="Total records available")
     offset: int = Field(..., description="Current offset")
@@ -169,16 +190,10 @@ class ConsumptionHistoryResponse(BaseModel):
 class QuotaBalanceResponse(BaseModel):
     """Response for quota balance endpoint."""
 
-    monthly_quota: int = Field(..., description="Total monthly minutes quota")
-    monthly_used: int = Field(..., description="Minutes used this billing period")
-    monthly_remaining: int = Field(..., description="Minutes remaining this period")
-    alacarte_balance: int = Field(..., description="A la carte minutes balance")
-    total_available: int = Field(..., description="Total available minutes (monthly + a la carte)")
-    billing_period_start: datetime = Field(..., description="Current billing period start")
-    billing_period_end: datetime = Field(..., description="Current billing period end")
-
-    class Config:
-        json_schema_extra = {
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        populate_by_name=True,
+        json_schema_extra={
             "example": {
                 "monthly_quota": 240,
                 "monthly_used": 120,
@@ -189,10 +204,24 @@ class QuotaBalanceResponse(BaseModel):
                 "billing_period_end": "2025-12-01T00:00:00Z"
             }
         }
+    )
+
+    monthly_quota: int = Field(..., description="Total monthly minutes quota")
+    monthly_used: int = Field(..., description="Minutes used this billing period")
+    monthly_remaining: int = Field(..., description="Minutes remaining this period")
+    alacarte_balance: int = Field(..., description="A la carte minutes balance")
+    total_available: int = Field(..., description="Total available minutes (monthly + a la carte)")
+    billing_period_start: datetime = Field(..., description="Current billing period start")
+    billing_period_end: datetime = Field(..., description="Current billing period end")
 
 
 class ExpiringMinute(BaseModel):
     """Single expiring minute record."""
+
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        populate_by_name=True,
+    )
 
     usage_record_id: int = Field(..., description="Usage record ID")
     minutes: int = Field(..., description="Minutes that will expire")
@@ -204,11 +233,10 @@ class ExpiringMinute(BaseModel):
 class ExpiringMinutesResponse(BaseModel):
     """Response for expiring minutes endpoint."""
 
-    expiring_soon: list[ExpiringMinute] = Field(..., description="Minutes expiring within 30 days")
-    total_expiring_minutes: int = Field(..., description="Total minutes expiring soon")
-
-    class Config:
-        json_schema_extra = {
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        populate_by_name=True,
+        json_schema_extra={
             "example": {
                 "expiring_soon": [
                     {
@@ -222,3 +250,7 @@ class ExpiringMinutesResponse(BaseModel):
                 "total_expiring_minutes": 60
             }
         }
+    )
+
+    expiring_soon: list[ExpiringMinute] = Field(..., description="Minutes expiring within 30 days")
+    total_expiring_minutes: int = Field(..., description="Total minutes expiring soon")

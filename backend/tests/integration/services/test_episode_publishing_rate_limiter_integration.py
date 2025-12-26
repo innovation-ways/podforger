@@ -163,6 +163,8 @@ class TestEpisodePublishRateLimitReset:
                 podcast=podcast,
                 title=f"Yesterday Episode {i}",
             )
+            # Note: published_at requires is_public=true due to DB constraint
+            episode.is_public = True
             episode.published_at = yesterday
 
         await session.commit()

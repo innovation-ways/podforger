@@ -43,6 +43,45 @@ import { toast } from 'sonner';
 type StatusFilter = 'all' | 'active' | 'paused';
 type ViewMode = 'grid' | 'list';
 
+// ============================================================================
+// Podcast Cover Image Component with Error Handling
+// ============================================================================
+
+interface PodcastCoverImageProps {
+  coverUrl: string | null;
+  title: string;
+  size: number;
+}
+
+function PodcastCoverImage({ coverUrl, title, size }: PodcastCoverImageProps) {
+  const [imageError, setImageError] = useState(false);
+  const processedUrl = getCoverImageUrl(coverUrl);
+
+  // Show fallback if no URL or image failed to load
+  if (!processedUrl || imageError) {
+    return (
+      <div
+        className="bg-gradient-to-br from-primary to-primary/70 rounded-lg flex items-center justify-center flex-shrink-0"
+        style={{ width: size, height: size }}
+      >
+        <Mic className="text-white" style={{ width: size / 2, height: size / 2 }} />
+      </div>
+    );
+  }
+
+  return (
+    <Image
+      src={processedUrl}
+      alt={title}
+      width={size}
+      height={size}
+      className="rounded-lg object-cover"
+      onError={() => setImageError(true)}
+      unoptimized
+    />
+  );
+}
+
 export default function SchedulesDashboardPage() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [viewMode, setViewMode] = useState<ViewMode>('grid');
@@ -282,19 +321,11 @@ export default function SchedulesDashboardPage() {
               <Card key={podcastId}>
                 <CardHeader className="pb-4">
                   <div className="flex items-center gap-4">
-                    {getCoverImageUrl(firstSchedule.podcastCoverUrl) ? (
-                      <Image
-                        src={getCoverImageUrl(firstSchedule.podcastCoverUrl)!}
-                        alt={firstSchedule.podcastTitle}
-                        width={48}
-                        height={48}
-                        className="rounded-lg object-cover"
-                      />
-                    ) : (
-                      <div className="w-12 h-12 bg-gradient-to-br from-primary to-primary/70 rounded-lg flex items-center justify-center">
-                        <Mic className="w-6 h-6 text-white" />
-                      </div>
-                    )}
+                    <PodcastCoverImage
+                      coverUrl={firstSchedule.podcastCoverUrl}
+                      title={firstSchedule.podcastTitle}
+                      size={48}
+                    />
                     <div className="flex-1">
                       <CardTitle className="text-lg">
                         <Link
@@ -308,7 +339,7 @@ export default function SchedulesDashboardPage() {
                         {podcastSchedules.length} schedule{podcastSchedules.length > 1 ? 's' : ''}
                       </CardDescription>
                     </div>
-                    <Link href={`/podcasts/${podcastId}/settings?tab=schedules`}>
+                    <Link href={`/podcasts/${podcastId}/settings?tab=schedules&from=/dashboard/schedules`}>
                       <Button variant="ghost" size="sm">
                         <Settings className="w-4 h-4 mr-1" />
                         Manage
@@ -472,21 +503,11 @@ function ScheduleCard({
       <CardContent className="pt-6">
         <div className="flex items-start gap-4">
           {showPodcast && (
-            <>
-              {getCoverImageUrl(schedule.podcastCoverUrl) ? (
-                <Image
-                  src={getCoverImageUrl(schedule.podcastCoverUrl)!}
-                  alt={schedule.podcastTitle}
-                  width={48}
-                  height={48}
-                  className="rounded-lg object-cover"
-                />
-              ) : (
-                <div className="w-12 h-12 bg-gradient-to-br from-primary to-primary/70 rounded-lg flex items-center justify-center flex-shrink-0">
-                  <Mic className="w-6 h-6 text-white" />
-                </div>
-              )}
-            </>
+            <PodcastCoverImage
+              coverUrl={schedule.podcastCoverUrl}
+              title={schedule.podcastTitle}
+              size={48}
+            />
           )}
 
           <div className="flex-1 min-w-0">
@@ -572,7 +593,7 @@ function ScheduleCard({
                 </>
               )}
             </Button>
-            <Link href={`/podcasts/${schedule.podcastId}/settings?tab=schedules`}>
+            <Link href={`/podcasts/${schedule.podcastId}/settings?tab=schedules&from=/dashboard/schedules`}>
               <Button variant="ghost" size="icon">
                 <Settings className="w-4 h-4" />
               </Button>

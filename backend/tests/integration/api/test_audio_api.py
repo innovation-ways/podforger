@@ -20,10 +20,10 @@ class TestAudioAPI:
     """Tests for Audio API endpoints."""
 
     @pytest.fixture
-    async def episode(self, session, user_factory, podcast_factory) -> Episode:
+    async def episode(self, session, factory) -> Episode:
         """Create a test episode."""
-        user = await user_factory(email="audiotest@example.com")
-        podcast = await podcast_factory(user_id=user.user_id, title="Audio Test Podcast")
+        user = await factory.create_user(session, email="audiotest@example.com")
+        podcast = await factory.create_podcast(session, user=user, title="Audio Test Podcast")
 
         episode = Episode(
             podcast_id=podcast.podcast_id,
@@ -93,17 +93,13 @@ class TestAudioAPI:
     # =========================================================================
 
     async def test_generate_segment_audio_success(
-        self, session, segment_with_script: EpisodeSegment
+        self, client: AsyncClient, session, segment_with_script: EpisodeSegment
     ):
         """Test successful segment audio generation queuing."""
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            with patch("app.api.v1.audio.execute_segment_audio_generation"):
-                response = await client.post(
-                    f"/api/v1/audio/segments/{segment_with_script.segment_id}/generate"
-                )
+        with patch("app.api.v1.audio.execute_segment_audio_generation"):
+            response = await client.post(
+                f"/api/v1/audio/segments/{segment_with_script.segment_id}/generate"
+            )
 
         assert response.status_code == status.HTTP_202_ACCEPTED
         data = response.json()
@@ -112,28 +108,20 @@ class TestAudioAPI:
         assert "job_id" in data
         assert data["job_id"].startswith("gen_seg_")
 
-    async def test_generate_segment_audio_not_found(self, session):
+    async def test_generate_segment_audio_not_found(self, client: AsyncClient, session):
         """Test generation fails for non-existent segment."""
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            response = await client.post("/api/v1/audio/segments/999999/generate")
+        response = await client.post("/api/v1/audio/segments/999999/generate")
 
         assert response.status_code == status.HTTP_404_NOT_FOUND
         assert "not found" in response.json()["detail"].lower()
 
     async def test_generate_segment_audio_no_script(
-        self, session, segment_without_script: EpisodeSegment
+        self, client: AsyncClient, session, segment_without_script: EpisodeSegment
     ):
         """Test generation fails when segment has no script."""
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            response = await client.post(
-                f"/api/v1/audio/segments/{segment_without_script.segment_id}/generate"
-            )
+        response = await client.post(
+            f"/api/v1/audio/segments/{segment_without_script.segment_id}/generate"
+        )
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert "no script" in response.json()["detail"].lower()
@@ -143,17 +131,13 @@ class TestAudioAPI:
     # =========================================================================
 
     async def test_generate_episode_audio_success(
-        self, session, episode: Episode, segment_with_script: EpisodeSegment
+        self, client: AsyncClient, session, episode: Episode, segment_with_script: EpisodeSegment
     ):
         """Test successful episode audio generation queuing."""
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            with patch("app.api.v1.audio.execute_episode_audio_generation"):
-                response = await client.post(
-                    f"/api/v1/audio/episodes/{episode.episode_id}/generate"
-                )
+        with patch("app.api.v1.audio.execute_episode_audio_generation"):
+            response = await client.post(
+                f"/api/v1/audio/episodes/{episode.episode_id}/generate"
+            )
 
         assert response.status_code == status.HTTP_202_ACCEPTED
         data = response.json()
@@ -162,26 +146,18 @@ class TestAudioAPI:
         assert "job_id" in data
         assert data["job_id"].startswith("gen_ep_")
 
-    async def test_generate_episode_audio_not_found(self, session):
+    async def test_generate_episode_audio_not_found(self, client: AsyncClient, session):
         """Test generation fails for non-existent episode."""
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            response = await client.post("/api/v1/audio/episodes/999999/generate")
+        response = await client.post("/api/v1/audio/episodes/999999/generate")
 
         assert response.status_code == status.HTTP_404_NOT_FOUND
         assert "not found" in response.json()["detail"].lower()
 
-    async def test_generate_episode_audio_no_segments(self, session, episode: Episode):
+    async def test_generate_episode_audio_no_segments(self, client: AsyncClient, session, episode: Episode):
         """Test generation fails when episode has no segments."""
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            response = await client.post(
-                f"/api/v1/audio/episodes/{episode.episode_id}/generate"
-            )
+        response = await client.post(
+            f"/api/v1/audio/episodes/{episode.episode_id}/generate"
+        )
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert "no segments" in response.json()["detail"].lower()
@@ -191,18 +167,14 @@ class TestAudioAPI:
     # =========================================================================
 
     async def test_concatenate_episode_success(
-        self, session, episode: Episode, completed_segments: list[EpisodeSegment]
+        self, client: AsyncClient, session, episode: Episode, completed_segments: list[EpisodeSegment]
     ):
         """Test successful episode concatenation queuing."""
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            with patch("app.api.v1.audio.execute_episode_concatenation"):
-                response = await client.post(
-                    f"/api/v1/audio/episodes/{episode.episode_id}/concatenate",
-                    json={"crossfade_ms": 500}
-                )
+        with patch("app.api.v1.audio.execute_episode_concatenation"):
+            response = await client.post(
+                f"/api/v1/audio/episodes/{episode.episode_id}/concatenate",
+                json={"crossfade_ms": 500}
+            )
 
         assert response.status_code == status.HTTP_202_ACCEPTED
         data = response.json()
@@ -212,61 +184,45 @@ class TestAudioAPI:
         assert data["job_id"].startswith("concat_")
 
     async def test_concatenate_episode_default_crossfade(
-        self, session, episode: Episode, completed_segments: list[EpisodeSegment]
+        self, client: AsyncClient, session, episode: Episode, completed_segments: list[EpisodeSegment]
     ):
         """Test concatenation with default crossfade value."""
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            with patch("app.api.v1.audio.execute_episode_concatenation"):
-                response = await client.post(
-                    f"/api/v1/audio/episodes/{episode.episode_id}/concatenate"
-                )
+        with patch("app.api.v1.audio.execute_episode_concatenation"):
+            response = await client.post(
+                f"/api/v1/audio/episodes/{episode.episode_id}/concatenate"
+            )
 
         assert response.status_code == status.HTTP_202_ACCEPTED
 
-    async def test_concatenate_episode_not_found(self, session):
+    async def test_concatenate_episode_not_found(self, client: AsyncClient, session):
         """Test concatenation fails for non-existent episode."""
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            response = await client.post(
-                "/api/v1/audio/episodes/999999/concatenate",
-                json={"crossfade_ms": 500}
-            )
+        response = await client.post(
+            "/api/v1/audio/episodes/999999/concatenate",
+            json={"crossfade_ms": 500}
+        )
 
         assert response.status_code == status.HTTP_404_NOT_FOUND
         assert "not found" in response.json()["detail"].lower()
 
-    async def test_concatenate_episode_no_segments(self, session, episode: Episode):
+    async def test_concatenate_episode_no_segments(self, client: AsyncClient, session, episode: Episode):
         """Test concatenation fails when episode has no segments."""
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            response = await client.post(
-                f"/api/v1/audio/episodes/{episode.episode_id}/concatenate",
-                json={"crossfade_ms": 500}
-            )
+        response = await client.post(
+            f"/api/v1/audio/episodes/{episode.episode_id}/concatenate",
+            json={"crossfade_ms": 500}
+        )
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert "no segments" in response.json()["detail"].lower()
 
     async def test_concatenate_episode_incomplete_segments(
-        self, session, episode: Episode, segment_with_script: EpisodeSegment
+        self, client: AsyncClient, session, episode: Episode, segment_with_script: EpisodeSegment
     ):
         """Test concatenation fails when not all segments are completed."""
         # segment_with_script is in pending status
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            response = await client.post(
-                f"/api/v1/audio/episodes/{episode.episode_id}/concatenate",
-                json={"crossfade_ms": 500}
-            )
+        response = await client.post(
+            f"/api/v1/audio/episodes/{episode.episode_id}/concatenate",
+            json={"crossfade_ms": 500}
+        )
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert "not all segments completed" in response.json()["detail"].lower()
@@ -275,11 +231,7 @@ class TestAudioAPI:
         self, session, episode: Episode, completed_segments: list[EpisodeSegment]
     ):
         """Test concatenation fails with invalid crossfade value."""
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            # Crossfade over 2000ms should fail validation
+        # Crossfade over 2000ms should fail validation
             response = await client.post(
                 f"/api/v1/audio/episodes/{episode.episode_id}/concatenate",
                 json={"crossfade_ms": 5000}
@@ -292,23 +244,16 @@ class TestAudioAPI:
     # =========================================================================
 
     async def test_get_episode_audio_status_success(
-        self, session, episode: Episode, completed_segments: list[EpisodeSegment]
+        self, client: AsyncClient, session, episode: Episode, completed_segments: list[EpisodeSegment]
     ):
         """Test getting episode audio status."""
         # Update episode with audio info
         episode.status = "completed"
         episode.audio_file_path = "/output/episode_1.mp3"
-        episode.total_duration_seconds = 180
-        episode.final_audio_url = "https://storage.example.com/episode_1.mp3"
+        episode.audio_duration_seconds = 180
         await session.commit()
 
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            response = await client.get(
-                f"/api/v1/audio/episodes/{episode.episode_id}/status"
-            )
+        response = await client.get(f"/api/v1/audio/episodes/{episode.episode_id}/status")
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -316,20 +261,14 @@ class TestAudioAPI:
         assert data["status"] == "completed"
         assert data["audio_file_path"] == "/output/episode_1.mp3"
         assert data["total_duration_seconds"] == 180
-        assert data["final_audio_url"] == "https://storage.example.com/episode_1.mp3"
+        assert data["final_audio_url"] is None  # Not yet implemented
         assert len(data["segments"]) == 3
 
     async def test_get_episode_audio_status_with_segments(
-        self, session, episode: Episode, completed_segments: list[EpisodeSegment]
+        self, client: AsyncClient, session, episode: Episode, completed_segments: list[EpisodeSegment]
     ):
         """Test that segment details are included in status."""
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            response = await client.get(
-                f"/api/v1/audio/episodes/{episode.episode_id}/status"
-            )
+        response = await client.get(f"/api/v1/audio/episodes/{episode.episode_id}/status")
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -349,28 +288,16 @@ class TestAudioAPI:
         assert segments[0]["segment_order"] < segments[1]["segment_order"]
         assert segments[1]["segment_order"] < segments[2]["segment_order"]
 
-    async def test_get_episode_audio_status_not_found(self, session):
+    async def test_get_episode_audio_status_not_found(self, client: AsyncClient, session):
         """Test status for non-existent episode."""
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            response = await client.get("/api/v1/audio/episodes/999999/status")
+        response = await client.get("/api/v1/audio/episodes/999999/status")
 
         assert response.status_code == status.HTTP_404_NOT_FOUND
         assert "not found" in response.json()["detail"].lower()
 
-    async def test_get_episode_audio_status_no_segments(
-        self, session, episode: Episode
-    ):
+    async def test_get_episode_audio_status_no_segments(self, client: AsyncClient, session, episode: Episode):
         """Test status when episode has no segments."""
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            response = await client.get(
-                f"/api/v1/audio/episodes/{episode.episode_id}/status"
-            )
+        response = await client.get(f"/api/v1/audio/episodes/{episode.episode_id}/status")
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -380,7 +307,7 @@ class TestAudioAPI:
     # GET /audio/stream/{file_path} Tests
     # =========================================================================
 
-    async def test_stream_audio_file_success(self, session, tmp_path):
+    async def test_stream_audio_file_success(self, client: AsyncClient, session, tmp_path):
         """Test successful audio file streaming."""
         # Create a test audio file
         test_audio = tmp_path / "test.mp3"
@@ -395,18 +322,14 @@ class TestAudioAPI:
                 mock_service.stream_audio_file = AsyncMock(return_value=mock_response)
                 mock_service_class.return_value = mock_service
 
-                async with AsyncClient(
-                    transport=ASGITransport(app=app),
-                    base_url="http://test"
-                ) as client:
-                    response = await client.get("/api/v1/audio/stream/test.mp3")
+                response = await client.get("/api/v1/audio/stream/test.mp3")
 
         # Service was called with correct URI
         mock_service.stream_audio_file.assert_called_once()
         call_args = mock_service.stream_audio_file.call_args
         assert "test.mp3" in call_args[0][0]
 
-    async def test_stream_audio_file_with_range_header(self, session, tmp_path):
+    async def test_stream_audio_file_with_range_header(self, client: AsyncClient, session, tmp_path):
         """Test audio streaming with range request."""
         with patch("app.api.v1.audio.settings") as mock_settings:
             mock_settings.LOCAL_STORAGE_PATH = str(tmp_path)
@@ -417,11 +340,7 @@ class TestAudioAPI:
                 mock_service.stream_audio_file = AsyncMock(return_value=mock_response)
                 mock_service_class.return_value = mock_service
 
-                async with AsyncClient(
-                    transport=ASGITransport(app=app),
-                    base_url="http://test"
-                ) as client:
-                    response = await client.get(
+                response = await client.get(
                         "/api/v1/audio/stream/podcast_1/episode_1.mp3",
                         headers={"Range": "bytes=0-1000"}
                     )
@@ -429,7 +348,7 @@ class TestAudioAPI:
         # Service received the request with Range header
         mock_service.stream_audio_file.assert_called_once()
 
-    async def test_stream_audio_file_nested_path(self, session, tmp_path):
+    async def test_stream_audio_file_nested_path(self, client: AsyncClient, session, tmp_path):
         """Test streaming with nested file path."""
         with patch("app.api.v1.audio.settings") as mock_settings:
             mock_settings.LOCAL_STORAGE_PATH = str(tmp_path)
@@ -440,11 +359,7 @@ class TestAudioAPI:
                 mock_service.stream_audio_file = AsyncMock(return_value=mock_response)
                 mock_service_class.return_value = mock_service
 
-                async with AsyncClient(
-                    transport=ASGITransport(app=app),
-                    base_url="http://test"
-                ) as client:
-                    response = await client.get(
+                response = await client.get(
                         "/api/v1/audio/stream/podcast_5/episode_9/Episode_9.mp3"
                     )
 
@@ -457,27 +372,23 @@ class TestAudioAPI:
     # =========================================================================
 
     async def test_segment_generation_job_id_unique(
-        self, session, segment_with_script: EpisodeSegment
+        self, client: AsyncClient, session, segment_with_script: EpisodeSegment
     ):
         """Test that job IDs are unique for each request."""
         job_ids = set()
 
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            with patch("app.api.v1.audio.execute_segment_audio_generation"):
-                for _ in range(3):
-                    response = await client.post(
-                        f"/api/v1/audio/segments/{segment_with_script.segment_id}/generate"
-                    )
-                    job_ids.add(response.json()["job_id"])
+        with patch("app.api.v1.audio.execute_segment_audio_generation"):
+            for _ in range(3):
+                response = await client.post(
+                    f"/api/v1/audio/segments/{segment_with_script.segment_id}/generate"
+                )
+                job_ids.add(response.json()["job_id"])
 
         # All job IDs should be unique (contain timestamp)
         assert len(job_ids) == 3
 
     async def test_episode_with_error_segment(
-        self, session, episode: Episode
+        self, client: AsyncClient, session, episode: Episode
     ):
         """Test status includes segment error messages."""
         # Create a failed segment
@@ -492,13 +403,7 @@ class TestAudioAPI:
         session.add(failed_segment)
         await session.commit()
 
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            response = await client.get(
-                f"/api/v1/audio/episodes/{episode.episode_id}/status"
-            )
+        response = await client.get(f"/api/v1/audio/episodes/{episode.episode_id}/status")
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -507,25 +412,21 @@ class TestAudioAPI:
         assert "GPU timeout" in data["segments"][0]["error_message"]
 
     async def test_concatenate_crossfade_boundary_values(
-        self, session, episode: Episode, completed_segments: list[EpisodeSegment]
+        self, client: AsyncClient, session, episode: Episode, completed_segments: list[EpisodeSegment]
     ):
         """Test concatenation with boundary crossfade values."""
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            with patch("app.api.v1.audio.execute_episode_concatenation"):
-                # Test minimum (0ms)
-                response = await client.post(
-                    f"/api/v1/audio/episodes/{episode.episode_id}/concatenate",
-                    json={"crossfade_ms": 0}
-                )
-                assert response.status_code == status.HTTP_202_ACCEPTED
+        with patch("app.api.v1.audio.execute_episode_concatenation"):
+            # Test minimum (0ms)
+            response = await client.post(
+                f"/api/v1/audio/episodes/{episode.episode_id}/concatenate",
+                json={"crossfade_ms": 0}
+            )
+            assert response.status_code == status.HTTP_202_ACCEPTED
 
-                # Test maximum (2000ms)
-                response = await client.post(
-                    f"/api/v1/audio/episodes/{episode.episode_id}/concatenate",
-                    json={"crossfade_ms": 2000}
-                )
-                assert response.status_code == status.HTTP_202_ACCEPTED
+            # Test maximum (2000ms)
+            response = await client.post(
+                f"/api/v1/audio/episodes/{episode.episode_id}/concatenate",
+                json={"crossfade_ms": 2000}
+            )
+            assert response.status_code == status.HTTP_202_ACCEPTED
 

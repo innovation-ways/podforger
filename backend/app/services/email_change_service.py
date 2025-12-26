@@ -236,7 +236,7 @@ class EmailChangeService:
             )
 
         # Get the user
-        query = select(User).where(User.user_id == email_request.user_id)
+        query = select(User).where(User.id == email_request.user_id)
         result = await self.db.execute(query)
         user = result.scalar_one_or_none()
 
@@ -259,7 +259,7 @@ class EmailChangeService:
         verification_event = EmailVerificationEvent(
             user_id=user.user_id,
             email_address=email_request.new_email,
-            event_type="email_change_verified",
+            event_type="email_change_completed",
             event_status="success",
             source_ip=None,  # Would be set by API endpoint
             user_agent=None,  # Would be set by API endpoint
@@ -314,7 +314,7 @@ class EmailChangeService:
             )
 
         # Get the user
-        query = select(User).where(User.user_id == email_request.user_id)
+        query = select(User).where(User.id == email_request.user_id)
         result = await self.db.execute(query)
         user = result.scalar_one_or_none()
 

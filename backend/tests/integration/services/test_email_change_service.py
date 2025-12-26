@@ -254,10 +254,16 @@ class TestCancelEmailChange:
         self, session, test_user, email_service
     ):
         """Test successful email change cancellation."""
+        # Ensure user is committed before service operations
+        await session.commit()
+
         request = await email_service.request_email_change(
             user=test_user,
             new_email="tobecancelled@example.com"
         )
+
+        # Refresh user to ensure session state is synchronized
+        await session.refresh(test_user)
 
         result = await email_service.cancel_email_change(
             token=request.cancellation_token
@@ -337,6 +343,9 @@ class TestEmailChangeWorkflow:
         original_email = test_user.email
         new_email = "workflow@example.com"
 
+        # Ensure user is committed before service operations
+        await session.commit()
+
         # Step 1: Request change
         request = await email_service.request_email_change(
             user=test_user,
@@ -366,6 +375,9 @@ class TestEmailChangeWorkflow:
         """Test email change cancellation workflow."""
         original_email = test_user.email
         new_email = "cancelled@example.com"
+
+        # Ensure user is committed before service operations
+        await session.commit()
 
         # Step 1: Request change
         request = await email_service.request_email_change(

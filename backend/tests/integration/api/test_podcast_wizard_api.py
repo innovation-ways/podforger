@@ -144,12 +144,15 @@ class TestCreatePodcast:
             "hostCasterId": caster_ref.caster_ref_id,
             "guestCasterIds": [],
             "contentAreaIds": [content_area.content_area_id],
-            "targetDurationMinutes": 15,
+            "targetDurationMinutes": 20,
             "segmentMix": {
-                "intro": 10,
-                "news": 30,
-                "topic": 50,
-                "outro": 10
+                "totalDurationMinutes": 20,
+                "segments": {
+                    "intro": {"included": True, "estimatedMinutes": 1},
+                    "news": {"included": True, "targetMinutes": 6},
+                    "topics": {"included": True, "targetMinutes": 8},
+                    "outro": {"included": True, "estimatedMinutes": 1}
+                }
             },
             "episodeFrequency": "weekly",
             "publicationSchedule": {
@@ -196,12 +199,15 @@ class TestCreatePodcast:
             "hostCasterId": 99999,  # Invalid
             "guestCasterIds": [],
             "contentAreaIds": [content_area.content_area_id],
-            "targetDurationMinutes": 15,
+            "targetDurationMinutes": 20,
             "segmentMix": {
-                "intro": 10,
-                "news": 30,
-                "topic": 50,
-                "outro": 10
+                "totalDurationMinutes": 20,
+                "segments": {
+                    "intro": {"included": True, "estimatedMinutes": 1},
+                    "news": {"included": True, "targetMinutes": 6},
+                    "topics": {"included": True, "targetMinutes": 8},
+                    "outro": {"included": True, "estimatedMinutes": 1}
+                }
             },
             "episodeFrequency": "weekly",
             "publicationSchedule": {

@@ -388,6 +388,11 @@ class LLMConfigUpdate(BaseModel):
         alias="isDefaultForContext",
     )
     priority: int | None = Field(None, ge=1)
+    is_active: bool | None = Field(
+        None,
+        alias="isActive",
+        description="Whether this configuration is active (soft delete flag)",
+    )
     cost_per_1k_input_tokens: float | None = Field(
         None,
         ge=0.0,

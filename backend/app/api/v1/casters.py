@@ -60,6 +60,11 @@ class CasterList(BaseModel):
     page: int
     page_size: int
 
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        populate_by_name=True
+    )
+
 
 # Endpoints
 @router.post(

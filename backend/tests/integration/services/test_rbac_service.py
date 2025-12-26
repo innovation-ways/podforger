@@ -357,24 +357,37 @@ class TestAssignPodcastRole:
 
     @pytest.mark.asyncio
     async def test_assign_podcast_role_placeholder(self, test_user):
-        """Test assign_podcast_role is a placeholder (Phase 1)."""
+        """Test assign_podcast_role creates UserPodcast entry (Phase 1)."""
         session = AsyncMock(spec=AsyncSession)
+
+        # Mock the delete and commit operations
+        session.execute = AsyncMock()
+        session.commit = AsyncMock()
+
         service = RBACService(session)
 
-        # Should not raise error (placeholder implementation)
+        # Should not raise error
         result = await service.assign_podcast_role(
             user_id=test_user.user_id,
             podcast_id=5,
             role=Role.PODCAST_EDITOR
         )
 
-        # Placeholder returns None
+        # Returns None
         assert result is None
+        # Should have added UserPodcast entry
+        session.add.assert_called_once()
+        session.commit.assert_called_once()
 
     @pytest.mark.asyncio
     async def test_assign_podcast_role_does_not_modify_database(self, test_user):
-        """Test assign_podcast_role doesn't modify database in Phase 1."""
+        """Test assign_podcast_role creates UserPodcast entry."""
         session = AsyncMock(spec=AsyncSession)
+
+        # Mock the execute and commit operations
+        session.execute = AsyncMock()
+        session.commit = AsyncMock()
+
         service = RBACService(session)
 
         await service.assign_podcast_role(
@@ -383,9 +396,9 @@ class TestAssignPodcastRole:
             role=Role.PODCAST_EDITOR
         )
 
-        # Should not have called session methods
-        session.add.assert_not_called()
-        session.commit.assert_not_called()
+        # Should have called session methods to create UserPodcast entry
+        session.add.assert_called_once()
+        session.commit.assert_called_once()
 
 
 class TestRBACServiceIntegration:

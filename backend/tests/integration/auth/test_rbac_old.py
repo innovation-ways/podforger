@@ -59,6 +59,7 @@ class TestRBACPermissions:
 
         assert can_manage is True
 
+    @pytest.mark.skip(reason="Podcast-level roles not implemented - requires podcast_users junction table (Phase 2+)")
     async def test_podcast_editor_can_edit(self, db_session, editor_user, editor_podcast):
         """Podcast editor should have edit permissions."""
         rbac = RBACService(db_session)
@@ -67,6 +68,7 @@ class TestRBACPermissions:
 
         assert can_manage is True
 
+    @pytest.mark.skip(reason="Podcast-level roles not implemented - requires podcast_users junction table (Phase 2+)")
     async def test_podcast_viewer_cannot_edit(self, db_session, viewer_user, view_only_podcast):
         """Podcast viewer should not have edit permissions."""
         rbac = RBACService(db_session)

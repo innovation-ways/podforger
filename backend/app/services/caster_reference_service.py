@@ -113,10 +113,9 @@ def build_caster_response(caster: CasterRef, base_url: str) -> CasterReferenceRe
     if caster.has_avatar:
         avatar_url = f"{base_url}/casters/references/{caster.caster_ref_id}/avatar"
 
-    # Check for voice sample file on filesystem (not database)
-    has_voice_sample = has_voice_sample_file(caster.voice_filename)
+    # Check for voice sample in database
     voice_sample_url = None
-    if has_voice_sample:
+    if caster.has_voice_sample:
         voice_sample_url = f"{base_url}/casters/references/{caster.caster_ref_id}/voice-sample"
 
     return CasterReferenceResponse(
@@ -130,7 +129,7 @@ def build_caster_response(caster: CasterRef, base_url: str) -> CasterReferenceRe
         languageCode=caster.language_code,
         isActive=caster.is_active,
         hasAvatar=caster.has_avatar,
-        hasVoiceSample=has_voice_sample,
+        hasVoiceSample=caster.has_voice_sample,
         avatarUrl=avatar_url,
         voiceSampleUrl=voice_sample_url
     )
@@ -180,7 +179,7 @@ async def get_caster_avatar(db: AsyncSession, caster_ref_id: int) -> tuple[bytes
 
 async def get_caster_voice_sample(db: AsyncSession, caster_ref_id: int) -> tuple[bytes, str]:
     """
-    Get caster voice sample binary data from filesystem.
+    Get caster voice sample binary data from database.
 
     Args:
         db: Database session
@@ -197,24 +196,10 @@ async def get_caster_voice_sample(db: AsyncSession, caster_ref_id: int) -> tuple
     if not caster:
         raise ValueError(f"Caster reference {caster_ref_id} not found")
 
-    # Get voice sample from filesystem
-    voice_path = get_voice_sample_path(caster.voice_filename)
-    if not voice_path:
+    if not caster.voice_sample:
         raise ValueError(f"Caster reference {caster_ref_id} has no voice sample")
 
-    # Determine content type from file extension
-    ext = voice_path.suffix.lower()
-    content_type_map = {
-        ".wav": "audio/wav",
-        ".mp3": "audio/mpeg",
-        ".ogg": "audio/ogg",
-    }
-    content_type = content_type_map.get(ext, "audio/wav")
-
-    # Read file content
-    voice_bytes = voice_path.read_bytes()
-
-    return voice_bytes, content_type
+    return caster.voice_sample, caster.voice_sample_content_type
 
 
 async def validate_casters_exist(db: AsyncSession, caster_ids: list[int]) -> bool:

@@ -297,7 +297,7 @@ class TestConsumptionTrackingIntegration:
 
     async def test_consumption_record_has_correct_timestamp(self, session, regular_user):
         """Test that consumption record has correct created_at timestamp."""
-        from datetime import timezone
+        from datetime import timezone, timedelta
 
         # Arrange
         free_tier = TierConfiguration(
@@ -357,7 +357,14 @@ class TestConsumptionTrackingIntegration:
         if usage_record.created_at.tzinfo is None:
             before = before.replace(tzinfo=None)
             after = after.replace(tzinfo=None)
-        assert before <= usage_record.created_at <= after
+
+        # Allow small tolerance for clock skew between Python and PostgreSQL server
+        # The DB timestamp is set via func.now() which uses PostgreSQL's clock
+        # This may differ slightly from Python's datetime.now() due to:
+        # 1. Clock skew between systems
+        # 2. The timestamp being set during flush(), not at the exact capture moment
+        tolerance = timedelta(seconds=2)
+        assert before - tolerance <= usage_record.created_at <= after + tolerance
 
     async def test_consumption_does_not_expire(self, session, regular_user):
         """Test that consumption records have no expiration (expires_at is None)."""

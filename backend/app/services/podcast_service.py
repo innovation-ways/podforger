@@ -641,25 +641,41 @@ class PodcastService:
             podcast.episode_frequency = episode_frequency
 
         if publication_schedule is not None:
+            # Normalize camelCase keys to snake_case for internal consistency
+            # API accepts camelCase (timeOfDay, dayOfWeek) but we store as snake_case
+            normalized_schedule = {}
+            for key, value in publication_schedule.items():
+                if key == "timeOfDay":
+                    normalized_schedule["time_of_day"] = value
+                elif key == "dayOfWeek":
+                    normalized_schedule["day_of_week"] = value
+                elif key == "dayOfMonth":
+                    normalized_schedule["day_of_month"] = value
+                elif key == "days":
+                    normalized_schedule["days"] = value
+                else:
+                    # Keep other keys as-is (already snake_case or unknown)
+                    normalized_schedule[key] = value
+
             # Validate based on current/new frequency
             freq = episode_frequency if episode_frequency is not None else podcast.episode_frequency
 
             if freq == "daily":
-                if "time_of_day" not in publication_schedule:
+                if "time_of_day" not in normalized_schedule:
                     raise ValueError("time_of_day field is required for daily schedule (HH:MM format)")
             elif freq == "weekly":
-                if "day_of_week" not in publication_schedule or "time_of_day" not in publication_schedule:
+                if "day_of_week" not in normalized_schedule or "time_of_day" not in normalized_schedule:
                     raise ValueError("Weekly schedule requires both 'day_of_week' and 'time_of_day' fields")
             elif freq == "manual":
                 # Manual frequency should have empty schedule
-                if publication_schedule and publication_schedule != {}:
+                if normalized_schedule and normalized_schedule != {}:
                     logger.warning(
                         "manual_frequency_with_schedule",
                         podcast_id=podcast_id,
-                        schedule=publication_schedule
+                        schedule=normalized_schedule
                     )
 
-            podcast.publication_schedule = publication_schedule
+            podcast.publication_schedule = normalized_schedule
 
         # F058: Validate content areas (max 5)
         if content_area_ids is not None:

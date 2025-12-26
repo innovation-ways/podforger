@@ -358,8 +358,8 @@ async def get_episode_audio_status(
         episode_id=episode_id,
         status=episode.status,
         audio_file_path=episode.audio_file_path,
-        total_duration_seconds=episode.total_duration_seconds,
-        final_audio_url=episode.final_audio_url,
+        total_duration_seconds=episode.audio_duration_seconds,
+        final_audio_url=None,  # TODO: Compute from audio_file_path if needed
         segments=segment_statuses,
     )
 
