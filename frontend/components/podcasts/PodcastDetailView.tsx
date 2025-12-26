@@ -113,6 +113,7 @@ export function PodcastDetailView({
       const updateData: any = {
         title: data.title,
         description: data.description,
+        descriptionLlm: data.description_llm,  // F095: AI generation instructions
         episodeFrequency: data.schedule.frequency,
         publicationSchedule: {
           day_of_week: data.schedule.day_of_week,

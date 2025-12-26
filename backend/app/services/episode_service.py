@@ -1695,9 +1695,9 @@ class EpisodeService:
         # Fetch segment delay configs from podforger_config
         segment_delays = await self._get_segment_delay_configs()
 
-        # Get crossfade value (default 500ms = 0.5 seconds)
+        # Get crossfade value (default 0ms when missing)
         crossfade_ms = await get_config_value(
-            self.session, "tts", "crossfade_ms", default=500
+            self.session, "tts", "crossfade_ms", default=0
         )
         crossfade_seconds = int(crossfade_ms) / 1000.0
 

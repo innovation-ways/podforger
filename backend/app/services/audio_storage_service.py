@@ -44,6 +44,8 @@ class AudioStorageService:
             cdn_base_url: Optional CDN base URL for public URLs
         """
         self.bucket = bucket
+        self.region = region
+        self.endpoint_url = endpoint_url
         self.cdn_base_url = cdn_base_url
 
         # Initialize S3 client

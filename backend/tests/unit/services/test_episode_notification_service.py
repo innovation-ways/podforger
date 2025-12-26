@@ -58,6 +58,7 @@ class TestEpisodeNotificationService:
         user.first_name = "Test"
         user.preferences = MagicMock()
         user.preferences.email_on_episode_complete = True
+        user.typed_value = 5  # Fallback for config queries
         return user
 
     # Test 1: In-app notification always created
@@ -79,25 +80,30 @@ class TestEpisodeNotificationService:
                     mock_db.execute = AsyncMock()
                     mock_result = MagicMock()
                     mock_result.scalar_one_or_none = MagicMock(return_value=mock_user)
+                    mock_result.scalar = MagicMock(return_value=0)  # Default for count queries
+                    mock_result.unique = MagicMock(return_value=mock_result)  # Support unique() chain
                     mock_db.execute.return_value = mock_result
 
                     # Mock config fetch
-                    mock_config = MagicMock()
-                    mock_config.typed_value = 5
+                    mock_config = MagicMock(typed_value=5)
 
                     # Mock rate limit count
                     mock_count_result = MagicMock()
-                    mock_count_result.scalar = MagicMock(return_value=0)
+                    mock_count_result.scalar.return_value = 0
 
                     async def mock_execute_side_effect(stmt):
                         # Return different mocks based on the query
                         if hasattr(stmt, 'whereclause'):
                             query_str = str(stmt)
-                            if 'PodforgerConfig' in query_str:
+                            if 'user_preference' in query_str.lower():
+                                prefs_result = MagicMock()
+                                prefs_result.scalar_one_or_none = MagicMock(return_value=mock_user.preferences)
+                                return prefs_result
+                            elif 'PodforgerConfig' in query_str or 'podforger_config' in query_str.lower():
                                 config_result = MagicMock()
                                 config_result.scalar_one_or_none = MagicMock(return_value=mock_config)
                                 return config_result
-                            elif 'func.count' in query_str or 'COUNT' in query_str:
+                            elif 'count' in query_str.lower():
                                 return mock_count_result
                         return mock_result
 
@@ -139,21 +145,26 @@ class TestEpisodeNotificationService:
                     mock_db.execute = AsyncMock()
                     mock_result = MagicMock()
                     mock_result.scalar_one_or_none = MagicMock(return_value=mock_user)
+                    mock_result.scalar = MagicMock(return_value=0)  # Default for count queries
+                    mock_result.unique = MagicMock(return_value=mock_result)  # Support unique() chain
                     mock_db.execute.return_value = mock_result
 
-                    mock_config = MagicMock()
-                    mock_config.typed_value = 5
+                    mock_config = MagicMock(typed_value=5)
 
                     mock_count_result = MagicMock()
-                    mock_count_result.scalar = MagicMock(return_value=0)
+                    mock_count_result.scalar.return_value = 0
 
                     async def mock_execute_side_effect(stmt):
                         query_str = str(stmt)
-                        if 'PodforgerConfig' in query_str:
+                        if 'user_preference' in query_str.lower():
+                            prefs_result = MagicMock()
+                            prefs_result.scalar_one_or_none = MagicMock(return_value=mock_user.preferences)
+                            return prefs_result
+                        elif 'PodforgerConfig' in query_str or 'podforger_config' in query_str.lower():
                             config_result = MagicMock()
                             config_result.scalar_one_or_none = MagicMock(return_value=mock_config)
                             return config_result
-                        elif 'func.count' in query_str or 'COUNT' in query_str:
+                        elif 'count' in query_str.lower():
                             return mock_count_result
                         return mock_result
 
@@ -193,6 +204,8 @@ class TestEpisodeNotificationService:
                     mock_db.execute = AsyncMock()
                     mock_result = MagicMock()
                     mock_result.scalar_one_or_none = MagicMock(return_value=mock_user)
+                    mock_result.scalar = MagicMock(return_value=0)  # Default for count queries
+                    mock_result.unique = MagicMock(return_value=mock_result)  # Support unique() chain
                     mock_db.execute.return_value = mock_result
 
                     from app.services.episode_notification_service import EpisodeNotificationService
@@ -230,7 +243,18 @@ class TestEpisodeNotificationService:
                     mock_db.execute = AsyncMock()
                     mock_result = MagicMock()
                     mock_result.scalar_one_or_none = MagicMock(return_value=mock_user)
-                    mock_db.execute.return_value = mock_result
+                    mock_result.scalar = MagicMock(return_value=0)  # Default for count queries
+                    mock_result.unique = MagicMock(return_value=mock_result)  # Support unique() chain
+
+                    async def mock_execute_side_effect(stmt):
+                        query_str = str(stmt)
+                        if 'user_preference' in query_str.lower():
+                            prefs_result = MagicMock()
+                            prefs_result.scalar_one_or_none = MagicMock(return_value=mock_user.preferences)
+                            return prefs_result
+                        return mock_result
+
+                    mock_db.execute = AsyncMock(side_effect=mock_execute_side_effect)
 
                     from app.services.episode_notification_service import EpisodeNotificationService
 
@@ -267,20 +291,25 @@ class TestEpisodeNotificationService:
                     mock_db.execute = AsyncMock()
                     mock_result = MagicMock()
                     mock_result.scalar_one_or_none = MagicMock(return_value=mock_user)
+                    mock_result.scalar = MagicMock(return_value=0)  # Default for count queries
+                    mock_result.unique = MagicMock(return_value=mock_result)  # Support unique() chain
 
-                    mock_config = MagicMock()
-                    mock_config.typed_value = 5
+                    mock_config = MagicMock(typed_value=5)
 
                     mock_count_result = MagicMock()
-                    mock_count_result.scalar = MagicMock(return_value=3)  # 3 sent today
+                    mock_count_result.scalar.return_value = 3  # 3 sent today
 
                     async def mock_execute_side_effect(stmt):
                         query_str = str(stmt)
-                        if 'PodforgerConfig' in query_str:
+                        if 'user_preference' in query_str.lower():
+                            prefs_result = MagicMock()
+                            prefs_result.scalar_one_or_none = MagicMock(return_value=mock_user.preferences)
+                            return prefs_result
+                        elif 'PodforgerConfig' in query_str or 'podforger_config' in query_str.lower():
                             config_result = MagicMock()
                             config_result.scalar_one_or_none = MagicMock(return_value=mock_config)
                             return config_result
-                        elif 'func.count' in query_str or 'COUNT' in query_str:
+                        elif 'count' in query_str.lower():
                             return mock_count_result
                         return mock_result
 
@@ -320,20 +349,25 @@ class TestEpisodeNotificationService:
                     mock_db.execute = AsyncMock()
                     mock_result = MagicMock()
                     mock_result.scalar_one_or_none = MagicMock(return_value=mock_user)
+                    mock_result.scalar = MagicMock(return_value=0)  # Default for count queries
+                    mock_result.unique = MagicMock(return_value=mock_result)  # Support unique() chain
 
-                    mock_config = MagicMock()
-                    mock_config.typed_value = 5
+                    mock_config = MagicMock(typed_value=5)
 
                     mock_count_result = MagicMock()
-                    mock_count_result.scalar = MagicMock(return_value=5)  # 5 sent today (at limit)
+                    mock_count_result.scalar.return_value = 5  # 5 sent today (at limit)
 
                     async def mock_execute_side_effect(stmt):
                         query_str = str(stmt)
-                        if 'PodforgerConfig' in query_str:
+                        if 'user_preference' in query_str.lower():
+                            prefs_result = MagicMock()
+                            prefs_result.scalar_one_or_none = MagicMock(return_value=mock_user.preferences)
+                            return prefs_result
+                        elif 'PodforgerConfig' in query_str or 'podforger_config' in query_str.lower():
                             config_result = MagicMock()
                             config_result.scalar_one_or_none = MagicMock(return_value=mock_config)
                             return config_result
-                        elif 'func.count' in query_str or 'COUNT' in query_str:
+                        elif 'count' in query_str.lower():
                             return mock_count_result
                         return mock_result
 
@@ -374,18 +408,24 @@ class TestEpisodeNotificationService:
                     mock_db.execute = AsyncMock()
                     mock_result = MagicMock()
                     mock_result.scalar_one_or_none = MagicMock(return_value=mock_user)
+                    mock_result.scalar = MagicMock(return_value=0)  # Default for count queries
+                    mock_result.unique = MagicMock(return_value=mock_result)  # Support unique() chain
 
                     mock_count_result = MagicMock()
-                    mock_count_result.scalar = MagicMock(return_value=0)
+                    mock_count_result.scalar.return_value = 0
 
                     async def mock_execute_side_effect(stmt):
                         query_str = str(stmt)
-                        if 'PodforgerConfig' in query_str:
+                        if 'user_preference' in query_str.lower():
+                            prefs_result = MagicMock()
+                            prefs_result.scalar_one_or_none = MagicMock(return_value=mock_user.preferences)
+                            return prefs_result
+                        elif 'PodforgerConfig' in query_str or 'podforger_config' in query_str.lower():
                             # Return None for config (not found)
                             config_result = MagicMock()
                             config_result.scalar_one_or_none = MagicMock(return_value=None)
                             return config_result
-                        elif 'func.count' in query_str or 'COUNT' in query_str:
+                        elif 'count' in query_str.lower():
                             return mock_count_result
                         return mock_result
 
@@ -428,7 +468,18 @@ class TestEpisodeNotificationService:
                     mock_db.execute = AsyncMock()
                     mock_result = MagicMock()
                     mock_result.scalar_one_or_none = MagicMock(return_value=mock_user_no_prefs)
-                    mock_db.execute.return_value = mock_result
+                    mock_result.scalar = MagicMock(return_value=0)  # Default for count queries
+                    mock_result.unique = MagicMock(return_value=mock_result)  # Support unique() chain
+
+                    async def mock_execute_side_effect(stmt):
+                        query_str = str(stmt)
+                        if 'user_preference' in query_str.lower():
+                            prefs_result = MagicMock()
+                            prefs_result.scalar_one_or_none = MagicMock(return_value=None)  # No prefs
+                            return prefs_result
+                        return mock_result
+
+                    mock_db.execute = AsyncMock(side_effect=mock_execute_side_effect)
 
                     from app.services.episode_notification_service import EpisodeNotificationService
 

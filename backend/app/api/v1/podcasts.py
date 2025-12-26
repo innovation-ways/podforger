@@ -163,6 +163,7 @@ async def get_podcast_with_access_check(
         "podcast_id": podcast.podcast_id,
         "title": podcast.title,
         "description": podcast.description,
+        "description_llm": podcast.description_llm,  # F095: AI generation instructions (owner only)
         "language_code": podcast.language_code,
         "target_duration_minutes": podcast.target_duration_minutes,
         "topic_focus": podcast.topic_focus,
@@ -232,6 +233,7 @@ async def create_podcast(
             user_id=current_user.user_id,
             title=podcast_data.title,
             description=podcast_data.description,
+            description_llm=podcast_data.description_llm,  # F095
             language_code=podcast_data.language_code,
             target_duration_minutes=podcast_data.target_duration_minutes,
             topic_focus=podcast_data.topic_focus,
@@ -413,10 +415,17 @@ async def update_podcast(
         if podcast_data.guest_caster_ids is not None:
             eligible_guest_casters = podcast_data.guest_caster_ids
 
+        # F095: Only pass description_llm if it was explicitly provided in the request
+        # This allows us to distinguish between "not provided" and "set to None to clear"
+        description_llm_value = ...  # Default to Ellipsis (not provided)
+        if 'description_llm' in podcast_data.model_fields_set:
+            description_llm_value = podcast_data.description_llm
+
         podcast = await service.update_podcast(
             podcast_id=podcast_id,
             title=podcast_data.title,
             description=podcast_data.description,
+            description_llm=description_llm_value,  # F095
             language_code=podcast_data.language_code,
             target_duration_minutes=podcast_data.target_duration_minutes,
             topic_focus=podcast_data.topic_focus,
@@ -490,10 +499,17 @@ async def update_podcast_details(
         if podcast_data.guest_caster_ids is not None:
             eligible_guest_casters = podcast_data.guest_caster_ids
 
+        # F095: Only pass description_llm if it was explicitly provided in the request
+        # This allows us to distinguish between "not provided" and "set to None to clear"
+        description_llm_value = ...  # Default to Ellipsis (not provided)
+        if 'description_llm' in podcast_data.model_fields_set:
+            description_llm_value = podcast_data.description_llm
+
         podcast = await service.update_podcast(
             podcast_id=podcast_id,
             title=podcast_data.title,
             description=podcast_data.description,
+            description_llm=description_llm_value,  # F095
             language_code=podcast_data.language_code,
             target_duration_minutes=podcast_data.target_duration_minutes,
             topic_focus=podcast_data.topic_focus,

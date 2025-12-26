@@ -428,7 +428,7 @@ class TestUserPodcastsIncludesLLMDescription:
 
         # Get user podcasts
         response = await client.get(
-            "/api/v1/user-podcasts",
+            "/api/v1/users/me/podcasts",
             headers={"Authorization": f"Bearer {user_token}"}
         )
 

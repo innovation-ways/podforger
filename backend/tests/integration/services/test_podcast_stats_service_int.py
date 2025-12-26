@@ -87,6 +87,7 @@ class TestPodcastStatsService:
                 title=f"Episode {i + 1}",
                 status="completed",
                 is_active=True,
+                is_public=True,  # Required when published_at is set
                 play_count=(i + 1) * 100,  # 100, 200, 300, 400, 500
                 published_at=datetime.now(timezone.utc) - timedelta(days=5 - i),
                 audio_duration_seconds=1800 + (i * 60),  # 30, 31, 32, 33, 34 min
@@ -196,7 +197,7 @@ class TestPodcastStatsService:
         owner_user: dict,
     ):
         """Test that draft/pending episodes are not counted."""
-        # Create one completed and one draft episode
+        # Create one completed and one pending episode
         completed = Episode(
             podcast_id=public_podcast.podcast_id,
             episode_number=1,
@@ -205,15 +206,15 @@ class TestPodcastStatsService:
             is_active=True,
             play_count=100,
         )
-        draft = Episode(
+        pending = Episode(
             podcast_id=public_podcast.podcast_id,
             episode_number=2,
-            title="Draft Episode",
-            status="draft",
+            title="Pending Episode",
+            status="pending",
             is_active=True,
             play_count=0,
         )
-        session.add_all([completed, draft])
+        session.add_all([completed, pending])
         await session.commit()
 
         stats = await stats_service.get_podcast_stats(

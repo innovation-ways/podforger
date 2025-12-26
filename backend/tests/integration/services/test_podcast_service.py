@@ -571,15 +571,53 @@ class TestPodcastUpdate:
         assert updated.topic_focus == "New focus"
 
     @pytest.mark.asyncio
-    async def test_update_podcast_casters(self, session: AsyncSession, user_podcast, sample_casters):
+    async def test_update_podcast_casters(self, session: AsyncSession, user_podcast):
         """Test updating caster assignments."""
         from app.services.podcast_service import PodcastService
+        from app.models.caster_ref import CasterRef
+        from app.models import ContentArea
 
         service = PodcastService(session)
 
+        # Create content area for caster_refs
+        content_area = ContentArea(
+            name="Technology & AI",
+            slug="tech-ai",
+            description="Technology and AI news",
+            icon_name="tech",
+            is_active=True
+        )
+        session.add(content_area)
+        await session.flush()
+
+        # Create caster_ref entries for testing
+        caster_ref1 = CasterRef(
+            content_area_slug="tech-ai",
+            caster_name="Test Host 1",
+            caster_bio="A test host for podcast update",
+            personality_traits="Professional, clear",
+            expertise_areas=["Technology", "AI"],
+            voice_filename="en-Frank_man",
+            language_code="en",
+            is_active=True
+        )
+        caster_ref2 = CasterRef(
+            content_area_slug="tech-ai",
+            caster_name="Test Host 2",
+            caster_bio="Another test host for podcast update",
+            personality_traits="Friendly, engaging",
+            expertise_areas=["Tech Reviews", "Innovation"],
+            voice_filename="en-Alice_woman",
+            language_code="en",
+            is_active=True
+        )
+        session.add_all([caster_ref1, caster_ref2])
+        await session.flush()
+
+        # Update podcast with caster_ref_id values (not caster_id)
         updated = await service.update_podcast(
             podcast_id=user_podcast.podcast_id,
-            eligible_host_casters=[sample_casters[0].caster_id, sample_casters[1].caster_id]
+            eligible_host_casters=[caster_ref1.caster_ref_id, caster_ref2.caster_ref_id]
         )
 
         assert len(updated.eligible_host_casters) == 2

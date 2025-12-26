@@ -90,7 +90,8 @@ class EmailVerificationEvent(Base):
                 'email_change_cancelled',
                 'password_reset_email_sent',
                 'quota_insufficient_email_sent',
-                'schedule_paused_email_sent'
+                'schedule_paused_email_sent',
+                'episode_completed_email_sent'
             ]),
             name='ck_email_verification_events_event_type'
         ),

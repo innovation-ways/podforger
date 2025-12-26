@@ -330,19 +330,17 @@ class TestPublicPodcastEpisodeCountRegression:
         episodes with is_public=True are counted.
         """
         from app.services.public_podcast_service import PublicPodcastService
-        from app.models.podcast import Podcast
         from app.models.episode import Episode
 
-        # Create a public podcast
-        podcast = Podcast(
+        # Create a public podcast (using factory to handle user creation)
+        factory = TestDataFactory()
+        podcast = await factory.create_podcast(
+            session,
             title="Innovation Ways Podcast",
             description="Test podcast",
             is_public=True,
             is_active=True,
         )
-        session.add(podcast)
-        await session.commit()
-        await session.refresh(podcast)
 
         # Create 9 completed episodes: 3 public, 6 private
         for i in range(9):
@@ -381,19 +379,17 @@ class TestPublicPodcastEpisodeCountRegression:
         episodes regardless of is_public status.
         """
         from app.services.public_podcast_service import PublicPodcastService
-        from app.models.podcast import Podcast
         from app.models.episode import Episode
 
-        # Create a public podcast
-        podcast = Podcast(
+        # Create a public podcast (using factory to handle user creation)
+        factory = TestDataFactory()
+        podcast = await factory.create_podcast(
+            session,
             title="Test Podcast Detail",
             description="Test podcast for detail endpoint",
             is_public=True,
             is_active=True,
         )
-        session.add(podcast)
-        await session.commit()
-        await session.refresh(podcast)
 
         # Create 5 completed episodes: 2 public, 3 private
         for i in range(5):

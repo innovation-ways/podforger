@@ -232,17 +232,16 @@ async def test_delete_episode_api(
     assert response.status_code == 204  # No Content
 
     # Verify soft deletion - episode should have archived_at set
-    # Use new session to avoid transaction isolation issues
-    from app.core.database import async_session_maker
-    async with async_session_maker() as new_session:
-        from sqlalchemy import select
-        result = await new_session.execute(
-            select(Episode).where(Episode.episode_id == episode_id)
-        )
-        deleted_episode = result.scalar_one_or_none()
-        # Episode should still exist but be soft-deleted (archived_at set)
-        assert deleted_episode is not None, "Episode should still exist in DB"
-        assert deleted_episode.archived_at is not None, "Episode should be soft-deleted with archived_at set"
+    # Use same session to see changes within the transaction
+    from sqlalchemy import select
+    await session.commit()  # Ensure changes are flushed
+    result = await session.execute(
+        select(Episode).where(Episode.episode_id == episode_id)
+    )
+    deleted_episode = result.scalar_one_or_none()
+    # Episode should still exist but be soft-deleted (archived_at set)
+    assert deleted_episode is not None, "Episode should still exist in DB"
+    assert deleted_episode.archived_at is not None, "Episode should be soft-deleted with archived_at set"
 
 
 # Test 7: Unauthorized access returns 401 or 404

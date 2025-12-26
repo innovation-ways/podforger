@@ -60,6 +60,7 @@ class UserPodcastService:
                 "podcast_id": podcast.podcast_id,
                 "title": podcast.title,
                 "description": podcast.description,
+                "description_llm": podcast.description_llm,
                 "language_code": podcast.language_code,
                 "target_duration_minutes": podcast.target_duration_minutes,
                 "topic_focus": podcast.topic_focus,

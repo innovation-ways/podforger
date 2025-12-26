@@ -217,11 +217,14 @@ class TestRSSHealthEndpoint:
     async def test_rss_health_success(self, client_admin: AsyncClient, session: AsyncSession):
         """Should return RSS health metrics."""
         # Create test RSS source
+        from datetime import timezone
+
+        now = datetime.now(timezone.utc)
         source = RSSSource(
             rss_name="Test Feed",
             feed_url="https://example.com/feed",
             is_active=True,
-            last_fetched_date=datetime.utcnow()
+            last_fetched_date=now
         )
         session.add(source)
         await session.flush()
@@ -231,8 +234,8 @@ class TestRSSHealthEndpoint:
             source_id=source.rss_id,
             status="completed",
             articles_fetched=10,
-            started_at=datetime.utcnow(),
-            completed_at=datetime.utcnow()
+            started_at=now,
+            completed_at=now
         )
         session.add(job)
         await session.commit()

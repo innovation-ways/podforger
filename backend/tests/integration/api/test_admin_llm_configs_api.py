@@ -126,14 +126,14 @@ class TestAdminLLMConfigsAPI:
         """Test filtering LLM configs by provider."""
         response = await client.get(
                 "/api/v1/admin/llm-configs",
-                params={"provider_name": "openai"},
+                params={"provider": "openai"},
                 headers=admin_headers,
             )
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
         assert data["total"] == 1
-        assert data["items"][0]["provider"] == "openai"
+        assert data["items"][0]["providerName"] == "openai"
 
     async def test_list_llm_configs_filter_by_enabled(
         self, client: AsyncClient, session, admin_headers: dict, multiple_llm_configs: list[LLMConfiguration]
@@ -227,7 +227,7 @@ class TestAdminLLMConfigsAPI:
             "config_name": "Anthropic Claude Sonnet",
             "provider_name": "anthropic",
             "model_name": "claude-3-sonnet",
-            "usage_context": "summarization",
+            "usage_context": "topic_generation",
             "priority": 5,
             "cost_per_1k_input_tokens": 0.003,
             "cost_per_1k_output_tokens": 0.015,

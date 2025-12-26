@@ -44,8 +44,8 @@ class TestIntegratedClassificationFlow:
         # Arrange - Create content area
         content_area = ContentArea(
             name="Technology",
+            slug="technology",
             description="Tech news",
-            created_at=datetime.now(UTC),
         )
         async_session.add(content_area)
         await async_session.flush()
@@ -67,16 +67,14 @@ class TestIntegratedClassificationFlow:
 
         # Create RSS sources
         source_a = RSSSource(
-            name="Tech Source A",
+            rss_name="Tech Source A",
             feed_url="https://source-a.com/rss",
             is_active=True,
-            created_at=datetime.now(UTC),
         )
         source_b = RSSSource(
-            name="Other Source B",
+            rss_name="Other Source B",
             feed_url="https://source-b.com/rss",
             is_active=True,
-            created_at=datetime.now(UTC),
         )
         async_session.add_all([source_a, source_b])
         await async_session.flush()
@@ -96,7 +94,6 @@ class TestIntegratedClassificationFlow:
             url="https://source-a.com/article-1",
             content="Content for article 1",
             published_date=now - timedelta(days=1),
-            created_at=now,
         )
         article_a2 = RSSArticle(
             source_id=source_a.rss_id,
@@ -104,7 +101,6 @@ class TestIntegratedClassificationFlow:
             url="https://source-a.com/article-2",
             content="Content for article 2",
             published_date=now - timedelta(days=2),
-            created_at=now,
         )
         article_b1 = RSSArticle(
             source_id=source_b.rss_id,
@@ -112,7 +108,6 @@ class TestIntegratedClassificationFlow:
             url="https://source-b.com/article-1",
             content="Content from other source",
             published_date=now - timedelta(days=1),
-            created_at=now,
         )
         async_session.add_all([article_a1, article_a2, article_b1])
         await async_session.commit()
@@ -141,8 +136,8 @@ class TestIntegratedClassificationFlow:
         # Arrange
         content_area = ContentArea(
             name="Technology",
+            slug="technology",
             description="Tech news",
-            created_at=datetime.now(UTC),
         )
         async_session.add(content_area)
         await async_session.flush()
@@ -161,10 +156,9 @@ class TestIntegratedClassificationFlow:
         async_session.add(podcast_content_area)
 
         source = RSSSource(
-            name="Tech Source",
+            rss_name="Tech Source",
             feed_url="https://source.com/rss",
             is_active=True,
-            created_at=datetime.now(UTC),
         )
         async_session.add(source)
         await async_session.flush()
@@ -182,7 +176,6 @@ class TestIntegratedClassificationFlow:
             url="https://source.com/article-1",
             content="Content 1",
             published_date=now - timedelta(days=1),
-            created_at=now,
         )
         article2 = RSSArticle(
             source_id=source.rss_id,
@@ -190,7 +183,6 @@ class TestIntegratedClassificationFlow:
             url="https://source.com/article-2",
             content="Content 2",
             published_date=now - timedelta(days=2),
-            created_at=now,
         )
         async_session.add_all([article1, article2])
         await async_session.flush()
@@ -199,6 +191,7 @@ class TestIntegratedClassificationFlow:
         classification = RSSArticleClassification(
             article_id=article1.article_id,
             podcast_id=podcast.podcast_id,
+            status='completed',
             is_relevant=True,
             confidence_score=85,
             classified_date=now,
@@ -234,10 +227,9 @@ class TestIntegratedClassificationFlow:
         )
 
         source = RSSSource(
-            name="Tech Source",
+            rss_name="Tech Source",
             feed_url="https://source.com/rss",
             is_active=True,
-            created_at=datetime.now(UTC),
         )
         async_session.add(source)
         await async_session.flush()
@@ -251,7 +243,6 @@ class TestIntegratedClassificationFlow:
                 url=f"https://source.com/article-{i}",
                 content=f"Content {i}",
                 published_date=now - timedelta(days=1),
-                created_at=now,
             )
             async_session.add(article)
             articles.append(article)
@@ -262,6 +253,7 @@ class TestIntegratedClassificationFlow:
             classification = RSSArticleClassification(
                 article_id=article.article_id,
                 podcast_id=podcast.podcast_id,
+                status='completed',
                 is_relevant=(i < 3),  # First 3 are relevant
                 confidence_score=80 + i,
                 classified_date=now,
@@ -295,10 +287,9 @@ class TestIntegratedClassificationFlow:
         )
 
         source = RSSSource(
-            name="Tech Source",
+            rss_name="Tech Source",
             feed_url="https://source.com/rss",
             is_active=True,
-            created_at=datetime.now(UTC),
         )
         async_session.add(source)
         await async_session.flush()
@@ -312,7 +303,6 @@ class TestIntegratedClassificationFlow:
                 url=f"https://source.com/article-{i}",
                 content=f"Content {i}",
                 published_date=now - timedelta(days=1),
-                created_at=now,
             )
             async_session.add(article)
             await async_session.flush()
@@ -320,6 +310,7 @@ class TestIntegratedClassificationFlow:
             classification = RSSArticleClassification(
                 article_id=article.article_id,
                 podcast_id=podcast.podcast_id,
+                status='completed',
                 is_relevant=True,
                 confidence_score=85,
                 classified_date=now,
@@ -353,10 +344,9 @@ class TestIntegratedClassificationFlow:
         )
 
         source = RSSSource(
-            name="Tech Source",
+            rss_name="Tech Source",
             feed_url="https://source.com/rss",
             is_active=True,
-            created_at=datetime.now(UTC),
         )
         async_session.add(source)
         await async_session.flush()
@@ -370,7 +360,6 @@ class TestIntegratedClassificationFlow:
                 url=f"https://source.com/article-{i}",
                 content=f"Content {i}",
                 published_date=now - timedelta(days=1),
-                created_at=now,
             )
             async_session.add(article)
             await async_session.flush()
@@ -378,6 +367,7 @@ class TestIntegratedClassificationFlow:
             classification = RSSArticleClassification(
                 article_id=article.article_id,
                 podcast_id=podcast.podcast_id,
+                status='completed',
                 is_relevant=True,
                 confidence_score=85,
                 classified_date=now,
@@ -411,7 +401,7 @@ class TestEpisodeServiceF088Integration:
             config_name="Classification Config",
             provider_name="ollama",
             model_name="llama3.2",
-            usage_context="article_classification",
+            usage_context="classification",
             is_active=True,
             cost_per_1k_input_tokens=0.0,
             cost_per_1k_output_tokens=0.0,

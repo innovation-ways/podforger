@@ -152,25 +152,18 @@ class LLMConfigService:
             await self.session.commit()
             await self.session.refresh(config)
         except IntegrityError as e:
+            # Rollback to clear the error state and allow the session to be used again
             await self.session.rollback()
 
             # Check if it's a duplicate default constraint violation
             if is_default_for_context and "idx_llm_config_unique_default" in str(e):
-                # Query to find the existing default for better error message
-                existing_default = await self.get_default_for_context(usage_context)
-                existing_name = (
-                    existing_default.config_name if existing_default else "unknown"
-                )
-
                 logger.warning(
                     "duplicate_default_for_context",
                     usage_context=usage_context,
-                    existing_config=existing_name,
                     new_config=config_name,
                 )
                 raise ValueError(
-                    f"A default configuration already exists for context "
-                    f"'{usage_context}': {existing_name}"
+                    f"A default configuration already exists for context '{usage_context}'"
                 ) from e
 
             # Re-raise other integrity errors (e.g., unique config_name violation)
@@ -323,6 +316,7 @@ class LLMConfigService:
             await self.session.commit()
             await self.session.refresh(config)
         except IntegrityError as e:
+            # Rollback to clear the error state and allow the session to be used again
             await self.session.rollback()
 
             # Check if it's a duplicate default constraint violation

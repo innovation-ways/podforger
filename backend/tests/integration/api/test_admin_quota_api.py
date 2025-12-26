@@ -7,11 +7,9 @@ Tests manual quota grants and usage analytics endpoints.
 import pytest
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch, MagicMock, AsyncMock
-from httpx import AsyncClient, ASGITransport
 
 from fastapi import status
 
-from app.main import app
 from app.models.billing import UsageRecord
 from app.models.user import User
 
@@ -39,7 +37,7 @@ class TestAdminQuotaAPI:
                 user_id=target_user.user_id,
                 record_type="consumption",
                 minutes=-30,
-                episode_id=100 + i,
+                episode_id=None,  # episode_id is nullable, use None for test data
                 description=f"Episode generation {i + 1}",
                 created_at=now - timedelta(days=i),
             )
@@ -67,7 +65,7 @@ class TestAdminQuotaAPI:
     # =========================================================================
 
     async def test_grant_minutes_success(
-        self, session, admin_headers: dict, target_user: User
+        self, client, session, admin_headers: dict, target_user: User
     ):
         """Test successful manual minute grant."""
         with patch("app.api.v1.admin.quota.UsageService") as mock_usage_service:
@@ -78,18 +76,14 @@ class TestAdminQuotaAPI:
             mock_instance.grant_manual_minutes = AsyncMock(return_value=mock_usage_record)
             mock_usage_service.return_value = mock_instance
 
-            async with AsyncClient(
-                transport=ASGITransport(app=app),
-                base_url="http://test"
-            ) as client:
-                response = await client.post(
-                    f"/api/v1/admin/users/{target_user.user_id}/grant-minutes",
-                    json={
-                        "minutes": 60,
-                        "reason": "Compensation for downtime",
-                    },
-                    headers=admin_headers,
-                )
+            response = await client.post(
+                f"/api/v1/admin/users/{target_user.user_id}/grant-minutes",
+                json={
+                    "minutes": 60,
+                    "reason": "Compensation for downtime",
+                },
+                headers=admin_headers,
+            )
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -100,7 +94,7 @@ class TestAdminQuotaAPI:
         assert "grantedBy" in data
 
     async def test_grant_minutes_with_expiry(
-        self, session, admin_headers: dict, target_user: User
+        self, client, session, admin_headers: dict, target_user: User
     ):
         """Test granting minutes with expiration date (a la carte style)."""
         expires_at = datetime.now(timezone.utc) + timedelta(days=30)
@@ -113,19 +107,15 @@ class TestAdminQuotaAPI:
             mock_instance.grant_manual_minutes = AsyncMock(return_value=mock_usage_record)
             mock_usage_service.return_value = mock_instance
 
-            async with AsyncClient(
-                transport=ASGITransport(app=app),
-                base_url="http://test"
-            ) as client:
-                response = await client.post(
-                    f"/api/v1/admin/users/{target_user.user_id}/grant-minutes",
-                    json={
-                        "minutes": 120,
-                        "reason": "Bonus allocation",
-                        "expires_at": expires_at.isoformat(),
-                    },
-                    headers=admin_headers,
-                )
+            response = await client.post(
+                f"/api/v1/admin/users/{target_user.user_id}/grant-minutes",
+                json={
+                    "minutes": 120,
+                    "reason": "Bonus allocation",
+                    "expires_at": expires_at.isoformat(),
+                },
+                headers=admin_headers,
+            )
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -133,78 +123,62 @@ class TestAdminQuotaAPI:
         assert data["expiresAt"] is not None
 
     async def test_grant_minutes_user_not_found(
-        self, session, admin_headers: dict
+        self, client, session, admin_headers: dict
     ):
         """Test granting minutes to non-existent user."""
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            response = await client.post(
-                "/api/v1/admin/users/999999/grant-minutes",
-                json={
-                    "minutes": 60,
-                    "reason": "Test grant",
-                },
-                headers=admin_headers,
-            )
+        response = await client.post(
+            "/api/v1/admin/users/999999/grant-minutes",
+            json={
+                "minutes": 60,
+                "reason": "Test grant",
+            },
+            headers=admin_headers,
+        )
 
         assert response.status_code == status.HTTP_404_NOT_FOUND
         assert "not found" in response.json()["detail"].lower()
 
     async def test_grant_minutes_unauthorized(
-        self, session, target_user: User
+        self, client, session, target_user: User
     ):
         """Test granting minutes requires authentication."""
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            response = await client.post(
-                f"/api/v1/admin/users/{target_user.user_id}/grant-minutes",
-                json={
-                    "minutes": 60,
-                    "reason": "Test grant",
-                },
-            )
+        response = await client.post(
+            f"/api/v1/admin/users/{target_user.user_id}/grant-minutes",
+            json={
+                "minutes": 60,
+                "reason": "Test grant",
+            },
+        )
 
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
     async def test_grant_minutes_non_admin(
-        self, session, user_headers: dict, target_user: User
+        self, client, session, user_headers: dict, target_user: User
     ):
         """Test granting minutes requires admin role."""
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            response = await client.post(
-                f"/api/v1/admin/users/{target_user.user_id}/grant-minutes",
-                json={
-                    "minutes": 60,
-                    "reason": "Test grant",
-                },
-                headers=user_headers,
-            )
+        response = await client.post(
+            f"/api/v1/admin/users/{target_user.user_id}/grant-minutes",
+            json={
+                "minutes": 60,
+                "reason": "Test grant",
+            },
+            headers=user_headers,
+        )
 
         assert response.status_code == status.HTTP_403_FORBIDDEN
 
     async def test_grant_minutes_missing_required_fields(
-        self, session, admin_headers: dict, target_user: User
+        self, client, admin_headers: dict, target_user: User
     ):
         """Test granting minutes with missing required fields."""
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            # Missing minutes
-            response = await client.post(
-                f"/api/v1/admin/users/{target_user.user_id}/grant-minutes",
-                json={
-                    "reason": "Test grant",
-                },
-                headers=admin_headers,
-            )
+        # Missing minutes
+        response = await client.post(
+            f"/api/v1/admin/users/{target_user.user_id}/grant-minutes",
+            json={
+                "reason": "Test grant",
+            },
+            headers=admin_headers,
+        )
 
         assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
 
@@ -213,17 +187,13 @@ class TestAdminQuotaAPI:
     # =========================================================================
 
     async def test_get_usage_analytics_success(
-        self, session, admin_headers: dict, usage_records: list[UsageRecord]
+        self, client, session, admin_headers: dict, usage_records: list[UsageRecord]
     ):
         """Test getting usage analytics."""
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            response = await client.get(
-                "/api/v1/admin/users/usage/analytics",
-                headers=admin_headers,
-            )
+        response = await client.get(
+            "/api/v1/admin/users/usage/analytics",
+            headers=admin_headers,
+        )
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -234,17 +204,13 @@ class TestAdminQuotaAPI:
         assert "alacarteRevenueCents" in data
 
     async def test_get_usage_analytics_top_consumers(
-        self, session, admin_headers: dict, usage_records: list[UsageRecord]
+        self, client, session, admin_headers: dict, usage_records: list[UsageRecord]
     ):
         """Test that top consumers are returned correctly."""
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            response = await client.get(
-                "/api/v1/admin/users/usage/analytics",
-                headers=admin_headers,
-            )
+        response = await client.get(
+            "/api/v1/admin/users/usage/analytics",
+            headers=admin_headers,
+        )
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -256,43 +222,31 @@ class TestAdminQuotaAPI:
             assert "totalConsumedMinutes" in consumer
             assert "episodesGenerated" in consumer
 
-    async def test_get_usage_analytics_unauthorized(self, session):
+    async def test_get_usage_analytics_unauthorized(self, client, session):
         """Test analytics requires authentication."""
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            response = await client.get("/api/v1/admin/users/usage/analytics")
+        response = await client.get("/api/v1/admin/users/usage/analytics")
 
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
     async def test_get_usage_analytics_non_admin(
-        self, session, user_headers: dict
+        self, client, session, user_headers: dict
     ):
         """Test analytics requires admin role."""
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            response = await client.get(
-                "/api/v1/admin/users/usage/analytics",
-                headers=user_headers,
-            )
+        response = await client.get(
+            "/api/v1/admin/users/usage/analytics",
+            headers=user_headers,
+        )
 
         assert response.status_code == status.HTTP_403_FORBIDDEN
 
     async def test_get_usage_analytics_empty(
-        self, session, admin_headers: dict
+        self, client, admin_headers: dict
     ):
         """Test analytics when no usage data exists."""
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            response = await client.get(
-                "/api/v1/admin/users/usage/analytics",
-                headers=admin_headers,
-            )
+        response = await client.get(
+            "/api/v1/admin/users/usage/analytics",
+            headers=admin_headers,
+        )
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -301,7 +255,7 @@ class TestAdminQuotaAPI:
         assert data["alacartePurchaseCount"] == 0
 
     async def test_get_usage_analytics_cost_calculation(
-        self, session, admin_headers: dict, target_user: User
+        self, client, session, admin_headers: dict, target_user: User
     ):
         """Test that TTS cost is calculated correctly."""
         # Create consumption records totaling 100 minutes
@@ -311,20 +265,16 @@ class TestAdminQuotaAPI:
                 user_id=target_user.user_id,
                 record_type="consumption",
                 minutes=-20,  # 5 * 20 = 100 minutes
-                episode_id=200 + i,
+                episode_id=None,  # episode_id is nullable, use None for test data
                 created_at=now - timedelta(hours=i),
             )
             session.add(record)
         await session.commit()
 
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            response = await client.get(
-                "/api/v1/admin/users/usage/analytics",
-                headers=admin_headers,
-            )
+        response = await client.get(
+            "/api/v1/admin/users/usage/analytics",
+            headers=admin_headers,
+        )
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -336,21 +286,17 @@ class TestAdminQuotaAPI:
     # =========================================================================
 
     async def test_grant_zero_minutes(
-        self, session, admin_headers: dict, target_user: User
+        self, client, session, admin_headers: dict, target_user: User
     ):
         """Test granting zero minutes (should be allowed or rejected based on validation)."""
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            response = await client.post(
-                f"/api/v1/admin/users/{target_user.user_id}/grant-minutes",
-                json={
-                    "minutes": 0,
-                    "reason": "Test zero grant",
-                },
-                headers=admin_headers,
-            )
+        response = await client.post(
+            f"/api/v1/admin/users/{target_user.user_id}/grant-minutes",
+            json={
+                "minutes": 0,
+                "reason": "Test zero grant",
+            },
+            headers=admin_headers,
+        )
 
         # Depending on validation, this could be 200 or 422
         assert response.status_code in [
@@ -359,7 +305,7 @@ class TestAdminQuotaAPI:
         ]
 
     async def test_grant_negative_minutes(
-        self, session, admin_headers: dict, target_user: User
+        self, client, session, admin_headers: dict, target_user: User
     ):
         """Test granting negative minutes (deduction)."""
         # This might be allowed for corrections
@@ -371,18 +317,14 @@ class TestAdminQuotaAPI:
             mock_instance.grant_manual_minutes = AsyncMock(return_value=mock_usage_record)
             mock_usage_service.return_value = mock_instance
 
-            async with AsyncClient(
-                transport=ASGITransport(app=app),
-                base_url="http://test"
-            ) as client:
-                response = await client.post(
-                    f"/api/v1/admin/users/{target_user.user_id}/grant-minutes",
-                    json={
-                        "minutes": -30,
-                        "reason": "Correction for overallocation",
-                    },
-                    headers=admin_headers,
-                )
+            response = await client.post(
+                f"/api/v1/admin/users/{target_user.user_id}/grant-minutes",
+                json={
+                    "minutes": -30,
+                    "reason": "Correction for overallocation",
+                },
+                headers=admin_headers,
+            )
 
         # Could be valid or validation error depending on business rules
         assert response.status_code in [
@@ -391,7 +333,7 @@ class TestAdminQuotaAPI:
         ]
 
     async def test_grant_minutes_long_reason(
-        self, session, admin_headers: dict, target_user: User
+        self, client, session, admin_headers: dict, target_user: User
     ):
         """Test granting with a long reason string."""
         long_reason = "A" * 1000  # 1000 character reason
@@ -404,18 +346,14 @@ class TestAdminQuotaAPI:
             mock_instance.grant_manual_minutes = AsyncMock(return_value=mock_usage_record)
             mock_usage_service.return_value = mock_instance
 
-            async with AsyncClient(
-                transport=ASGITransport(app=app),
-                base_url="http://test"
-            ) as client:
-                response = await client.post(
-                    f"/api/v1/admin/users/{target_user.user_id}/grant-minutes",
-                    json={
-                        "minutes": 60,
-                        "reason": long_reason,
-                    },
-                    headers=admin_headers,
-                )
+            response = await client.post(
+                f"/api/v1/admin/users/{target_user.user_id}/grant-minutes",
+                json={
+                    "minutes": 60,
+                    "reason": long_reason,
+                },
+                headers=admin_headers,
+            )
 
         # Should either succeed or fail validation
         assert response.status_code in [
@@ -424,7 +362,7 @@ class TestAdminQuotaAPI:
         ]
 
     async def test_analytics_with_multiple_users(
-        self, session, admin_headers: dict, factory
+        self, client, session, admin_headers: dict, factory
     ):
         """Test analytics with multiple users consuming minutes."""
         now = datetime.now(timezone.utc)
@@ -443,14 +381,10 @@ class TestAdminQuotaAPI:
                 session.add(record)
         await session.commit()
 
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
-            response = await client.get(
-                "/api/v1/admin/users/usage/analytics",
-                headers=admin_headers,
-            )
+        response = await client.get(
+            "/api/v1/admin/users/usage/analytics",
+            headers=admin_headers,
+        )
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -465,7 +399,7 @@ class TestAdminQuotaAPI:
             )
 
     async def test_grant_response_schema(
-        self, session, admin_headers: dict, target_user: User
+        self, client, session, admin_headers: dict, target_user: User
     ):
         """Test that grant response matches expected schema."""
         with patch("app.api.v1.admin.quota.UsageService") as mock_usage_service:
@@ -476,18 +410,14 @@ class TestAdminQuotaAPI:
             mock_instance.grant_manual_minutes = AsyncMock(return_value=mock_usage_record)
             mock_usage_service.return_value = mock_instance
 
-            async with AsyncClient(
-                transport=ASGITransport(app=app),
-                base_url="http://test"
-            ) as client:
-                response = await client.post(
-                    f"/api/v1/admin/users/{target_user.user_id}/grant-minutes",
-                    json={
-                        "minutes": 60,
-                        "reason": "Test grant",
-                    },
-                    headers=admin_headers,
-                )
+            response = await client.post(
+                f"/api/v1/admin/users/{target_user.user_id}/grant-minutes",
+                json={
+                    "minutes": 60,
+                    "reason": "Test grant",
+                },
+                headers=admin_headers,
+            )
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()

@@ -164,7 +164,7 @@ def require_role(allowed_roles: list[str]) -> Callable:
     Dependency factory for role-based access control.
 
     Args:
-        allowed_roles: List of allowed role names
+        allowed_roles: List of allowed role names (system_admin, podcast_owner, etc.)
 
     Returns:
         Dependency function that checks user role
@@ -173,17 +173,29 @@ def require_role(allowed_roles: list[str]) -> Callable:
         @router.post("/admin", dependencies=[Depends(require_role(["system_admin"]))])
     """
 
-    async def check_role(user: User = Depends(get_current_user)) -> User:
-        # For DD-09, we'll use a simple check - if user is superuser, allow all roles
-        # In production, this would check user.roles against allowed_roles
-        if user.is_superuser:
-            return user
+    async def check_role(
+        user: User = Depends(get_current_user),
+        session: AsyncSession = Depends(get_db)
+    ) -> User:
+        from app.services.rbac_service import RBACService, Role
 
-        # For now, allow podcast_owner role for non-superusers
-        # This should be replaced with proper RBAC when user roles are implemented
-        if "podcast_owner" in allowed_roles:
-            return user
+        rbac = RBACService(session)
 
+        # Map role strings to Role enum values
+        role_mapping = {
+            "system_admin": Role.SYSTEM_ADMIN,
+            "podcast_owner": Role.PODCAST_OWNER,
+            "podcast_editor": Role.PODCAST_EDITOR,
+            "viewer": Role.VIEWER,
+        }
+
+        # Check if user has any of the allowed roles
+        for role_str in allowed_roles:
+            role = role_mapping.get(role_str)
+            if role and await rbac.has_role(user.user_id, role):
+                return user
+
+        # If no matching role found, raise 403
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Insufficient permissions for this operation",

@@ -62,6 +62,7 @@ class PodcastService:
         user_id: int,
         title: str,
         description: str | None = None,
+        description_llm: str | None = None,
         language_code: str = "en",
         target_duration_minutes: int = 15,
         topic_focus: str | None = None,
@@ -77,6 +78,7 @@ class PodcastService:
             user_id: Owner user ID
             title: Podcast title (required)
             description: Podcast description
+            description_llm: Private AI generation instructions (F095)
             language_code: ISO 639-1 language code (default: en)
             target_duration_minutes: Target episode duration (5-120, default: 15)
             topic_focus: Topic focus description
@@ -116,6 +118,7 @@ class PodcastService:
             user_id=user_id,  # Keep for backward compatibility
             title=title,
             description=description,
+            description_llm=description_llm,  # F095: AI generation instructions
             language_code=language_code,
             target_duration_minutes=target_duration_minutes,
             topic_focus=topic_focus,
@@ -527,6 +530,7 @@ class PodcastService:
         podcast_id: int,
         title: str | None = None,
         description: str | None = None,
+        description_llm: str | None = ...,  # Use Ellipsis to distinguish "not provided" from None
         language_code: str | None = None,
         target_duration_minutes: int | float | None = None,
         topic_focus: str | None = None,
@@ -539,12 +543,13 @@ class PodcastService:
         segment_mix: dict | None = None,
     ) -> Podcast:
         """
-        Update podcast with validation (enhanced for F058).
+        Update podcast with validation (enhanced for F058, F095).
 
         Args:
             podcast_id: Podcast ID to update
             title: New title
             description: New description
+            description_llm: Private AI generation instructions (F095), use None to clear
             language_code: New language code
             target_duration_minutes: New duration
             topic_focus: New topic focus
@@ -572,6 +577,11 @@ class PodcastService:
 
         if description is not None:
             podcast.description = description
+
+        # F095: Update description_llm (allow None to clear the field)
+        # Use Ellipsis (...) to distinguish "not provided" from "set to None"
+        if description_llm is not ...:
+            podcast.description_llm = description_llm
 
         if language_code is not None:
             if language_code not in self.VALID_LANGUAGE_CODES:
@@ -716,8 +726,9 @@ class PodcastService:
 
         await self.session.commit()
 
-        # Refresh with eager loading to ensure content_areas are loaded
-        await self.session.refresh(podcast, ["content_areas"])
+        # Re-fetch the podcast to ensure all attributes reflect database values
+        # This is important to get database-transformed values (e.g., INTEGER truncation)
+        await self.session.refresh(podcast, attribute_names=['target_duration_minutes', 'content_areas'])
 
         # Debug: Check if content_areas are loaded after refresh
         logger.debug("update_podcast_refresh", podcast_id=podcast_id, content_areas_count=len(podcast.content_areas) if podcast.content_areas else 0, content_areas_ids=[ca.content_area_id for ca in podcast.content_areas] if podcast.content_areas else [])

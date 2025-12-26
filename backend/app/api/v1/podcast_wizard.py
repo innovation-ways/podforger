@@ -435,9 +435,9 @@ async def update_podcast(
         podcast.title = request.title
     if request.description is not None:
         podcast.description = request.description
-    # F095: Update description_llm if provided (allows setting to None to clear)
-    if request.descriptionLlm is not None:
-        podcast.description_llm = request.descriptionLlm if request.descriptionLlm else None
+    # F095: Update description_llm if explicitly provided (check model_fields_set to allow clearing with None)
+    if 'descriptionLlm' in request.model_fields_set:
+        podcast.description_llm = request.descriptionLlm
     if request.language is not None:
         podcast.language_code = request.language
     if request.targetDurationMinutes is not None:

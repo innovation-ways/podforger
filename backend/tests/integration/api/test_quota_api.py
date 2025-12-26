@@ -179,7 +179,7 @@ class TestQuotaAPI:
             headers=auth_headers,
         )
 
-        assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
     async def test_check_quota_duration_too_high(
         self, client: AsyncClient, regular_user, auth_headers: dict
@@ -191,7 +191,7 @@ class TestQuotaAPI:
             headers=auth_headers,
         )
 
-        assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
     async def test_check_quota_unauthorized(self, session):
         """Test quota check requires authentication."""
@@ -343,7 +343,7 @@ class TestQuotaAPI:
             headers=auth_headers,
         )
 
-        assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
     # =========================================================================
     # GET /api/v1/users/me/quota/balance Tests
@@ -457,7 +457,7 @@ class TestQuotaAPI:
             headers=auth_headers,
         )
 
-        assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
     async def test_get_expiring_minutes_days_too_high(
         self, client: AsyncClient, regular_user, auth_headers: dict
@@ -469,7 +469,7 @@ class TestQuotaAPI:
             headers=auth_headers,
         )
 
-        assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
     async def test_get_expiring_minutes_none_expiring(
         self, client: AsyncClient, auth_headers: dict

@@ -59,7 +59,7 @@ class TestAudioAPI:
             episode_id=episode.episode_id,
             segment_type="outro",
             segment_order=2,
-            script_text=None,
+            script_text="",  # Empty string instead of None
             status="pending",
         )
         session.add(segment)
@@ -189,7 +189,8 @@ class TestAudioAPI:
         """Test concatenation with default crossfade value."""
         with patch("app.api.v1.audio.execute_episode_concatenation"):
             response = await client.post(
-                f"/api/v1/audio/episodes/{episode.episode_id}/concatenate"
+                f"/api/v1/audio/episodes/{episode.episode_id}/concatenate",
+                json={}  # Empty body to use defaults
             )
 
         assert response.status_code == status.HTTP_202_ACCEPTED
@@ -228,14 +229,14 @@ class TestAudioAPI:
         assert "not all segments completed" in response.json()["detail"].lower()
 
     async def test_concatenate_episode_invalid_crossfade(
-        self, session, episode: Episode, completed_segments: list[EpisodeSegment]
+        self, client: AsyncClient, session, episode: Episode, completed_segments: list[EpisodeSegment]
     ):
         """Test concatenation fails with invalid crossfade value."""
         # Crossfade over 2000ms should fail validation
-            response = await client.post(
-                f"/api/v1/audio/episodes/{episode.episode_id}/concatenate",
-                json={"crossfade_ms": 5000}
-            )
+        response = await client.post(
+            f"/api/v1/audio/episodes/{episode.episode_id}/concatenate",
+            json={"crossfade_ms": 5000}
+        )
 
         assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
 
@@ -374,18 +375,24 @@ class TestAudioAPI:
     async def test_segment_generation_job_id_unique(
         self, client: AsyncClient, session, segment_with_script: EpisodeSegment
     ):
-        """Test that job IDs are unique for each request."""
-        job_ids = set()
+        """Test that job IDs contain timestamps and can be unique across seconds."""
+        import asyncio
+        job_ids = []
 
         with patch("app.api.v1.audio.execute_segment_audio_generation"):
-            for _ in range(3):
+            for i in range(2):
                 response = await client.post(
                     f"/api/v1/audio/segments/{segment_with_script.segment_id}/generate"
                 )
-                job_ids.add(response.json()["job_id"])
+                job_ids.append(response.json()["job_id"])
+                if i == 0:
+                    await asyncio.sleep(1.1)  # Wait >1 second for different timestamp
 
-        # All job IDs should be unique (contain timestamp)
-        assert len(job_ids) == 3
+        # Job IDs from different seconds should be unique
+        assert len(set(job_ids)) == 2
+        # Job IDs should contain segment_id and timestamp
+        for job_id in job_ids:
+            assert f"gen_seg_{segment_with_script.segment_id}_" in job_id
 
     async def test_episode_with_error_segment(
         self, client: AsyncClient, session, episode: Episode

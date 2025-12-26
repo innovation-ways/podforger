@@ -108,7 +108,13 @@ class EpisodeNotificationService:
             result["email_skipped_reason"] = "rate_limited"
             return result
 
-        # 3. Send email
+        # 3. Get user info for email
+        user = await self._get_user_with_preferences(user_id)
+        if not user:
+            result["email_skipped_reason"] = "user_not_found"
+            return result
+
+        # 4. Send email
         email_sent = await self.brevo_service.send_episode_completed_email(
             user_id=user_id,
             to_email=user.email,

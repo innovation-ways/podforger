@@ -4,6 +4,12 @@ Test Data Factory for PodForger Integration Tests
 Creates complete database entities with automatic dependency resolution.
 Follows the database dependency order to prevent foreign key violations.
 
+IMPORTANT: Transaction Pattern
+- Uses flush() + refresh() instead of commit()
+- Compatible with test session's transaction rollback pattern
+- All changes are isolated per test and auto-rolled back
+- Never call commit() - it breaks transaction isolation
+
 Dependency Levels:
 - Level 0: users, rss_sources (no dependencies)
 - Level 1: podcasts (requires user_id)
@@ -91,7 +97,6 @@ class TestDataFactory:
         user = User(**defaults)
         session.add(user)
         await session.flush()  # Get auto-generated user_id
-        await session.commit()
         await session.refresh(user)
         return user
 
@@ -131,7 +136,6 @@ class TestDataFactory:
         source = RSSSource(**defaults)
         session.add(source)
         await session.flush()
-        await session.commit()
         await session.refresh(source)
         return source
 
@@ -198,7 +202,7 @@ class TestDataFactory:
         )
         session.add(user_podcast)
 
-        await session.commit()
+        await session.flush()
         await session.refresh(podcast)
         return podcast
 
@@ -250,7 +254,6 @@ class TestDataFactory:
         episode = Episode(**defaults)
         session.add(episode)
         await session.flush()
-        await session.commit()
         await session.refresh(episode)
         return episode
 
@@ -302,7 +305,6 @@ class TestDataFactory:
         caster = Caster(**defaults)
         session.add(caster)
         await session.flush()
-        await session.commit()
         await session.refresh(caster)
         return caster
 
@@ -352,7 +354,6 @@ class TestDataFactory:
         topic = Topic(**defaults)
         session.add(topic)
         await session.flush()
-        await session.commit()
         await session.refresh(topic)
         return topic
 
@@ -404,7 +405,6 @@ class TestDataFactory:
         segment = EpisodeSegment(**defaults)
         session.add(segment)
         await session.flush()
-        await session.commit()
         await session.refresh(segment)
         return segment
 
@@ -456,7 +456,6 @@ class TestDataFactory:
         article = RSSArticle(**defaults)
         session.add(article)
         await session.flush()
-        await session.commit()
         await session.refresh(article)
         return article
 
@@ -506,7 +505,6 @@ class TestDataFactory:
         classification = RSSArticleClassification(**defaults)
         session.add(classification)
         await session.flush()
-        await session.commit()
         await session.refresh(classification)
         return classification
 
@@ -549,7 +547,6 @@ class TestDataFactory:
         job = ClassificationJob(**defaults)
         session.add(job)
         await session.flush()
-        await session.commit()
         await session.refresh(job)
         return job
 
@@ -595,7 +592,6 @@ class TestDataFactory:
         tts_job = TTSJob(**defaults)
         session.add(tts_job)
         await session.flush()
-        await session.commit()
         await session.refresh(tts_job)
         return tts_job
 

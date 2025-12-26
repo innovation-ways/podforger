@@ -74,33 +74,28 @@ class UsageSummaryResponse(BaseModel):
 class ManualGrantRequest(BaseModel):
     """Request for manual minute grant (admin only)."""
 
-    minutes: int = Field(..., ge=1, le=10000, description="Minutes to grant")
-    reason: str = Field(..., min_length=10, max_length=500, description="Admin reason for grant")
-    expires_at: datetime | None = Field(None, description="Expiration date (null = monthly quota type)")
-
-    class Config:
-        json_schema_extra = {
+    model_config = ConfigDict(
+        json_schema_extra={
             "example": {
                 "minutes": 60,
                 "reason": "Compensation for TTS downtime on 2025-11-15",
                 "expires_at": None
             }
         }
+    )
+
+    minutes: int = Field(..., ge=1, le=10000, description="Minutes to grant")
+    reason: str = Field(..., min_length=10, max_length=500, description="Admin reason for grant")
+    expires_at: datetime | None = Field(None, description="Expiration date (null = monthly quota type)")
 
 
 class ManualGrantResponse(BaseModel):
     """Response for manual minute grant."""
 
-    usage_record_id: int = Field(..., description="Created usage record ID")
-    user_id: int = Field(..., description="User ID")
-    minutes: int = Field(..., description="Minutes granted")
-    record_type: str = Field(..., description="Record type (manual_grant)")
-    expires_at: datetime | None = Field(..., description="Expiration date")
-    granted_by: str = Field(..., description="Admin email who granted")
-    reason: str = Field(..., description="Admin reason")
-
-    class Config:
-        json_schema_extra = {
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        populate_by_name=True,
+        json_schema_extra={
             "example": {
                 "usage_record_id": 12345,
                 "user_id": 789,
@@ -111,6 +106,15 @@ class ManualGrantResponse(BaseModel):
                 "reason": "Compensation for TTS downtime"
             }
         }
+    )
+
+    usage_record_id: int = Field(..., description="Created usage record ID")
+    user_id: int = Field(..., description="User ID")
+    minutes: int = Field(..., description="Minutes granted")
+    record_type: str = Field(..., description="Record type (manual_grant)")
+    expires_at: datetime | None = Field(..., description="Expiration date")
+    granted_by: str = Field(..., description="Admin email who granted")
+    reason: str = Field(..., description="Admin reason")
 
 
 class TopConsumer(BaseModel):

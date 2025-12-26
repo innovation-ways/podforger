@@ -15,6 +15,7 @@ from fastapi import status
 from app.main import app
 from app.models.caster import Caster
 from app.models.caster_ref import CasterRef
+from app.models.content_area import ContentArea
 
 pytestmark = [pytest.mark.integration, pytest.mark.asyncio]
 
@@ -40,13 +41,27 @@ class TestCastersAPI:
         return wav_data, "voice_test.wav"
 
     @pytest.fixture
+    async def test_content_area(self, session) -> ContentArea:
+        """Create a test content area for caster references."""
+        content_area = ContentArea(
+            name="Technology",
+            slug="technology",
+            description="Tech news and innovations",
+            is_active=True
+        )
+        session.add(content_area)
+        await session.commit()
+        await session.refresh(content_area)
+        return content_area
+
+    @pytest.fixture
     async def sample_caster(self, session) -> Caster:
         """Create a sample caster for testing."""
         caster = Caster(
             caster_name="Test Caster",
             caster_bio="A test caster for API testing",
             role="host",
-            voice_file="voices/test_caster_12345.wav",
+            voice_filename="test_caster_12345.wav",
             voice_speed=100,
             voice_pitch=100,
             language_code="en",
@@ -79,7 +94,7 @@ class TestCastersAPI:
         return caster
 
     @pytest.fixture
-    async def caster_ref_with_avatar(self, session) -> CasterRef:
+    async def caster_ref_with_avatar(self, session, test_content_area: ContentArea) -> CasterRef:
         """Create a caster reference with avatar."""
         caster_ref = CasterRef(
             content_area_slug="technology",
@@ -155,9 +170,8 @@ class TestCastersAPI:
                         caster_name="New Caster",
                         caster_bio="Bio text",
                         role="host",
-                        voice_file="voices/new_caster_12345.wav",
                         voice_provider=None,
-                        voice_filename=None,
+                        voice_filename="new_caster_12345.wav",
                         voice_speed=100,
                         voice_pitch=100,
                         language_code="en",
@@ -466,6 +480,8 @@ class TestCastersAPI:
     ):
         """Test successful caster update."""
         from app.core.database import get_db
+        from datetime import datetime
+        from types import SimpleNamespace
 
         # Override get_db to use test session
         async def override_get_db():
@@ -476,21 +492,21 @@ class TestCastersAPI:
         try:
             with patch("app.api.v1.casters.VoiceFileService"):
                 with patch("app.api.v1.casters.CasterService") as mock_service:
-                    updated_caster = MagicMock()
-                    updated_caster.caster_id = sample_caster.caster_id
-                    updated_caster.caster_name = "Updated Caster"
-                    updated_caster.caster_bio = "Updated bio"
-                    updated_caster.role = "guest"
-                    updated_caster.voice_file = sample_caster.voice_file
-                    updated_caster.voice_provider = None
-                    updated_caster.voice_filename = None
-                    updated_caster.voice_speed = 100
-                    updated_caster.voice_pitch = 100
-                    updated_caster.language_code = "en"
-                    updated_caster.personality_traits = None
-                    updated_caster.expertise_areas = []
-                    updated_caster.is_active = True
-                    updated_caster.created_date = "2025-01-01T00:00:00"
+                    updated_caster = SimpleNamespace(
+                        caster_id=sample_caster.caster_id,
+                        caster_name="Updated Caster",
+                        caster_bio="Updated bio",
+                        role="guest",
+                        voice_provider=None,
+                        voice_filename=sample_caster.voice_filename,
+                        voice_speed=100,
+                        voice_pitch=100,
+                        language_code="en",
+                        personality_traits=None,
+                        expertise_areas=[],
+                        is_active=True,
+                        created_date=datetime(2025, 1, 1)
+                    )
 
                     mock_instance = MagicMock()
                     mock_instance.update_caster = AsyncMock(return_value=updated_caster)
@@ -558,6 +574,8 @@ class TestCastersAPI:
     ):
         """Test updating caster with new voice file."""
         from app.core.database import get_db
+        from datetime import datetime
+        from types import SimpleNamespace
 
         wav_data, filename = voice_file_data
 
@@ -570,21 +588,21 @@ class TestCastersAPI:
         try:
             with patch("app.api.v1.casters.VoiceFileService"):
                 with patch("app.api.v1.casters.CasterService") as mock_service:
-                    updated_caster = MagicMock()
-                    updated_caster.caster_id = sample_caster.caster_id
-                    updated_caster.caster_name = sample_caster.caster_name
-                    updated_caster.caster_bio = sample_caster.caster_bio
-                    updated_caster.role = sample_caster.role
-                    updated_caster.voice_file = "voices/updated_voice.wav"
-                    updated_caster.voice_provider = None
-                    updated_caster.voice_filename = None
-                    updated_caster.voice_speed = 100
-                    updated_caster.voice_pitch = 100
-                    updated_caster.language_code = "en"
-                    updated_caster.personality_traits = None
-                    updated_caster.expertise_areas = []
-                    updated_caster.is_active = True
-                    updated_caster.created_date = "2025-01-01T00:00:00"
+                    updated_caster = SimpleNamespace(
+                        caster_id=sample_caster.caster_id,
+                        caster_name=sample_caster.caster_name,
+                        caster_bio=sample_caster.caster_bio,
+                        role=sample_caster.role,
+                        voice_provider=None,
+                        voice_filename="updated_voice.wav",
+                        voice_speed=100,
+                        voice_pitch=100,
+                        language_code="en",
+                        personality_traits=None,
+                        expertise_areas=[],
+                        is_active=True,
+                        created_date=datetime(2025, 1, 1)
+                    )
 
                     mock_instance = MagicMock()
                     mock_instance.update_caster = AsyncMock(return_value=updated_caster)
@@ -873,9 +891,8 @@ class TestCastersAPI:
                         caster_name="Traits Caster",
                         caster_bio="Bio",
                         role="host",
-                        voice_file="voices/caster.wav",
                         voice_provider=None,
-                        voice_filename=None,
+                        voice_filename="caster.wav",
                         voice_speed=100,
                         voice_pitch=100,
                         language_code="en",

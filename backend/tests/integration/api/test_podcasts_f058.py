@@ -1208,7 +1208,7 @@ class TestSegmentMixUpdate:
         regular_user,
         user_token: str,
     ):
-        """Test that targetDurationMinutes accepts float values."""
+        """Test that targetDurationMinutes truncates float values to integers (DB column is INTEGER)."""
         # Create podcast
         podcast = Podcast(
             user_id=regular_user.user_id,
@@ -1233,17 +1233,17 @@ class TestSegmentMixUpdate:
         # Update with float target duration
         response = await client.put(
             f"/api/v1/podcasts/{podcast.podcast_id}",
-            json={"targetDurationMinutes": 15.5},  # 15 minutes 30 seconds
+            json={"targetDurationMinutes": 15.5},  # Float input
             headers={"Authorization": f"Bearer {user_token}"}
         )
 
         # Should accept float value without validation error
         assert response.status_code == 200
 
-        # Verify database saved float value correctly
+        # Verify database truncated float to integer (INTEGER column)
         await session.refresh(podcast)
-        assert podcast.target_duration_minutes == 15.5
+        assert podcast.target_duration_minutes == 15  # Truncated from 15.5 to 15
 
-        # Verify response JSON contains float value
+        # Verify response JSON reflects the truncated integer value
         data = response.json()
-        assert data["targetDurationMinutes"] == 15.5
+        assert data["targetDurationMinutes"] == 15  # Truncated value

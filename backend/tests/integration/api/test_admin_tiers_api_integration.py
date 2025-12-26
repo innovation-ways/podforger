@@ -39,11 +39,9 @@ class TestGrantProAccess:
             plan = SubscriptionPlan(
                 name="pro",
                 display_name="Pro Plan",
-                tier="pro",
-                price_monthly=999,
-                price_yearly=9990,
-                minutes_per_month=500,
-                features={"premium": True},
+                price_cents=999,
+                billing_interval="month",
+                monthly_minutes=500,
             )
             session.add(plan)
             await session.commit()
@@ -213,11 +211,9 @@ class TestGrantProWithExistingSubscription:
             free_plan = SubscriptionPlan(
                 name="free",
                 display_name="Free Plan",
-                tier="free",
-                price_monthly=0,
-                price_yearly=0,
-                minutes_per_month=30,
-                features={},
+                price_cents=0,
+                billing_interval="month",
+                monthly_minutes=30,
             )
             session.add(free_plan)
             await session.commit()
@@ -227,6 +223,7 @@ class TestGrantProWithExistingSubscription:
         subscription = Subscription(
             user_id=user.id,
             plan_id=free_plan.plan_id,
+            stripe_customer_id="cus_test_existing_sub",
             tier="free",
             status="active",
             current_period_start=datetime.utcnow(),
@@ -249,11 +246,9 @@ class TestGrantProWithExistingSubscription:
             plan = SubscriptionPlan(
                 name="pro",
                 display_name="Pro Plan",
-                tier="pro",
-                price_monthly=999,
-                price_yearly=9990,
-                minutes_per_month=500,
-                features={"premium": True},
+                price_cents=999,
+                billing_interval="month",
+                monthly_minutes=500,
             )
             session.add(plan)
             await session.commit()
@@ -315,11 +310,9 @@ class TestExtendSubscription:
             pro_plan = SubscriptionPlan(
                 name="pro",
                 display_name="Pro Plan",
-                tier="pro",
-                price_monthly=999,
-                price_yearly=9990,
-                minutes_per_month=500,
-                features={},
+                price_cents=999,
+                billing_interval="month",
+                monthly_minutes=500,
             )
             session.add(pro_plan)
             await session.commit()
@@ -330,6 +323,7 @@ class TestExtendSubscription:
         subscription = Subscription(
             user_id=user.id,
             plan_id=pro_plan.plan_id,
+            stripe_customer_id="cus_test_extend_sub",
             tier="pro",
             status="active",
             current_period_start=now,
@@ -480,11 +474,9 @@ class TestExtendWithCanceledSubscription:
             pro_plan = SubscriptionPlan(
                 name="pro",
                 display_name="Pro Plan",
-                tier="pro",
-                price_monthly=999,
-                price_yearly=9990,
-                minutes_per_month=500,
-                features={},
+                price_cents=999,
+                billing_interval="month",
+                monthly_minutes=500,
             )
             session.add(pro_plan)
             await session.commit()
@@ -494,6 +486,7 @@ class TestExtendWithCanceledSubscription:
         subscription = Subscription(
             user_id=user.id,
             plan_id=pro_plan.plan_id,
+            stripe_customer_id="cus_test_canceled_sub",
             tier="pro",
             status="canceled",  # Not active
             current_period_start=datetime.utcnow() - timedelta(days=30),
@@ -547,11 +540,9 @@ class TestTierDatabaseIntegrity:
             plan = SubscriptionPlan(
                 name="pro",
                 display_name="Pro Plan",
-                tier="pro",
-                price_monthly=999,
-                price_yearly=9990,
-                minutes_per_month=500,
-                features={},
+                price_cents=999,
+                billing_interval="month",
+                monthly_minutes=500,
             )
             session.add(plan)
             await session.commit()

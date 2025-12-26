@@ -16,6 +16,7 @@ class UserPodcastSummary(BaseModel):
     podcast_id: int = Field(..., serialization_alias="podcastId")
     title: str
     description: str | None
+    description_llm: str | None = Field(None, serialization_alias="descriptionLlm")
     language_code: str = Field(..., serialization_alias="languageCode")
     target_duration_minutes: int = Field(..., serialization_alias="targetDurationMinutes")
     topic_focus: str | None = Field(None, serialization_alias="topicFocus")

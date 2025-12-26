@@ -81,9 +81,6 @@ class TestVoiceFileService:
         self, voice_service: VoiceFileService, valid_wav_file: UploadFile, mock_s3_client: MagicMock
     ):
         """Test successful voice file upload."""
-        # Configure mock for content_type
-        valid_wav_file.content_type = "audio/wav"
-
         filename = await voice_service.upload_voice_file(valid_wav_file, "Test Caster")
 
         # Verify filename format
@@ -101,8 +98,6 @@ class TestVoiceFileService:
         self, voice_service: VoiceFileService, mp3_file: UploadFile
     ):
         """Test upload with non-WAV format raises ValueError."""
-        mp3_file.content_type = "audio/mpeg"
-
         with pytest.raises(ValueError, match="WAV format"):
             await voice_service.upload_voice_file(mp3_file, "Test Caster")
 
@@ -110,8 +105,6 @@ class TestVoiceFileService:
         self, voice_service: VoiceFileService, large_wav_file: UploadFile
     ):
         """Test upload with file exceeding size limit raises ValueError."""
-        large_wav_file.content_type = "audio/wav"
-
         with pytest.raises(ValueError, match="exceeds.*limit"):
             await voice_service.upload_voice_file(large_wav_file, "Test Caster")
 
@@ -119,8 +112,6 @@ class TestVoiceFileService:
         self, voice_service: VoiceFileService, valid_wav_file: UploadFile, mock_s3_client: MagicMock
     ):
         """Test upload handles S3 errors."""
-        valid_wav_file.content_type = "audio/wav"
-
         # Configure S3 to raise ClientError
         mock_s3_client.put_object.side_effect = ClientError(
             {"Error": {"Code": "AccessDenied", "Message": "Access Denied"}},
@@ -134,8 +125,6 @@ class TestVoiceFileService:
         self, voice_service: VoiceFileService, valid_wav_file: UploadFile, mock_s3_client: MagicMock
     ):
         """Test upload sanitizes caster name for filename."""
-        valid_wav_file.content_type = "audio/wav"
-
         filename = await voice_service.upload_voice_file(valid_wav_file, "John Doe III")
 
         # Should be lowercase, underscores, alphanumeric only
@@ -146,8 +135,6 @@ class TestVoiceFileService:
         self, voice_service: VoiceFileService, valid_wav_file: UploadFile, mock_s3_client: MagicMock
     ):
         """Test upload handles special characters in caster name."""
-        valid_wav_file.content_type = "audio/wav"
-
         filename = await voice_service.upload_voice_file(valid_wav_file, "Caster@#$%Name!")
 
         # Special characters should be removed
@@ -171,16 +158,17 @@ class TestVoiceFileService:
                 file=file_obj,
                 headers={"content-type": "audio/wav"}
             )
-            upload_file.content_type = "audio/wav"
 
             filename = await voice_service.upload_voice_file(upload_file, "Test")
             filenames.append(filename)
 
         # All filenames should include timestamp portion
         for fname in filenames:
-            parts = fname.split("_")
-            # Should have timestamp component
-            assert any(part.isdigit() for part in parts)
+            # Extract timestamp portion (between last _ and .wav)
+            # Format: voices/test_1766778543.wav
+            timestamp_part = fname.split("_")[-1].replace(".wav", "")
+            # Should be a numeric timestamp
+            assert timestamp_part.isdigit(), f"Expected numeric timestamp in {fname}"
 
     # =========================================================================
     # delete_voice_file Tests
@@ -245,8 +233,6 @@ class TestVoiceFileService:
         self, voice_service: VoiceFileService, valid_wav_file: UploadFile, mock_s3_client: MagicMock
     ):
         """Test upload with empty caster name."""
-        valid_wav_file.content_type = "audio/wav"
-
         filename = await voice_service.upload_voice_file(valid_wav_file, "")
 
         # Should still generate valid filename with timestamp
@@ -265,7 +251,6 @@ class TestVoiceFileService:
             file=file_obj,
             headers={"content-type": "audio/wav"}
         )
-        upload_file.content_type = "audio/wav"
 
         # Should succeed (at limit, not over)
         filename = await voice_service.upload_voice_file(upload_file, "Test")
@@ -275,8 +260,6 @@ class TestVoiceFileService:
         self, voice_service: VoiceFileService, valid_wav_file: UploadFile, mock_s3_client: MagicMock
     ):
         """Test upload with unicode characters in caster name."""
-        valid_wav_file.content_type = "audio/wav"
-
         # Unicode characters should be filtered out (only alphanumeric + underscore)
         filename = await voice_service.upload_voice_file(valid_wav_file, "Cäster Müller")
 

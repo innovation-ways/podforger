@@ -120,8 +120,11 @@ class RSSSourceService:
         rss_id: int,
         rss_name: str | None = None,
         feed_url: str | None = None,
+        description: str | None = None,
+        category: str | None = None,
         rss_areas: list[str] | None = None,
         fetch_interval_minutes: int | None = None,
+        is_active: bool | None = None,
     ) -> RSSSource:
         """
         Update RSS source with validation.
@@ -130,8 +133,11 @@ class RSSSourceService:
             rss_id: RSS source ID
             rss_name: New name (optional)
             feed_url: New feed URL (optional)
+            description: New description (optional)
+            category: New category (optional)
             rss_areas: New areas (optional)
             fetch_interval_minutes: New fetch interval (optional)
+            is_active: New active status (optional)
 
         Returns:
             Updated RSSSource
@@ -154,6 +160,12 @@ class RSSSourceService:
                 raise ValueError(f"Invalid URL: {feed_url}")
             rss_source.feed_url = feed_url
 
+        if description is not None:
+            rss_source.description = description
+
+        if category is not None:
+            rss_source.category = category
+
         if rss_areas is not None:
             rss_source.rss_areas = rss_areas
 
@@ -161,6 +173,9 @@ class RSSSourceService:
             if not (15 <= fetch_interval_minutes <= 1440):
                 raise ValueError("Fetch interval must be between 15 and 1440 minutes")
             rss_source.fetch_interval_minutes = fetch_interval_minutes
+
+        if is_active is not None:
+            rss_source.is_active = is_active
 
         await self.session.commit()
         await self.session.refresh(rss_source)

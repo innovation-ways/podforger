@@ -49,7 +49,6 @@ from app.schemas.episode import (
     RecentEpisodesResponse,
 )
 from app.services.audio_file_service import AudioFileService
-from app.services.episode_publishing_rate_limiter import EpisodePublishingRateLimiter
 from app.services.episode_service import EpisodeService
 from app.services.tier_service import TierService
 
@@ -1350,7 +1349,6 @@ async def stream_segment_audio(
 )
 async def publish_episode(
     episode_id: int,
-    request: Request,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
     tier_service: TierService = Depends(get_tier_service),
@@ -1375,21 +1373,6 @@ async def publish_episode(
         HTTPException 400: Invalid episode status or already published
     """
     logger.info("publish_episode_request", episode_id=episode_id, user_id=current_user.user_id)
-
-    # Check rate limit (10 requests per minute)
-    rate_limiter = EpisodePublishingRateLimiter(db)
-    ip_address = request.client.host if request.client else None
-    user_agent = request.headers.get("user-agent")
-
-    if not await rate_limiter.check_publishing_rate_limit(
-        user_id=current_user.user_id,
-        ip_address=ip_address,
-        user_agent=user_agent
-    ):
-        raise HTTPException(
-            status_code=http_status.HTTP_429_TOO_MANY_REQUESTS,
-            detail="Publishing rate limit exceeded. Maximum 10 requests per minute."
-        )
 
     # Step 1: Fetch episode with podcast relationship (eagerly loaded)
     stmt = (
@@ -1522,7 +1505,6 @@ async def publish_episode(
 )
 async def unpublish_episode(
     episode_id: int,
-    request: Request,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
     audit: AuditLogger = Depends(get_audit_logger),
@@ -1543,21 +1525,6 @@ async def unpublish_episode(
         HTTPException 404: Episode not found
     """
     logger.info("unpublish_episode_request", episode_id=episode_id, user_id=current_user.user_id)
-
-    # Check rate limit (10 requests per minute)
-    rate_limiter = EpisodePublishingRateLimiter(db)
-    ip_address = request.client.host if request.client else None
-    user_agent = request.headers.get("user-agent")
-
-    if not await rate_limiter.check_publishing_rate_limit(
-        user_id=current_user.user_id,
-        ip_address=ip_address,
-        user_agent=user_agent
-    ):
-        raise HTTPException(
-            status_code=http_status.HTTP_429_TOO_MANY_REQUESTS,
-            detail="Publishing rate limit exceeded. Maximum 10 requests per minute."
-        )
 
     # Step 1: Fetch episode with podcast relationship (eagerly loaded)
     stmt = (

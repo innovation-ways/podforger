@@ -104,8 +104,8 @@ class VoiceFileService:
 
         # Generate secure filename
         sanitized_name = caster_name.replace(" ", "_").lower()
-        # Remove special characters
-        sanitized_name = "".join(c for c in sanitized_name if c.isalnum() or c == "_")
+        # Remove special characters (keep only ASCII alphanumeric and underscore)
+        sanitized_name = "".join(c for c in sanitized_name if (c.isalnum() and c.isascii()) or c == "_")
         timestamp = int(time.time())
         filename = f"{self.s3_prefix}{sanitized_name}_{timestamp}.wav"
 

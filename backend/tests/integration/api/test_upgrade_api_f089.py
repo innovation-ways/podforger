@@ -128,15 +128,16 @@ class TestSubscriptionCheckoutEndpoint:
         await db_session.flush()
 
         # Create subscription on pro tier
-        from datetime import datetime, timedelta
+        from datetime import datetime, timedelta, timezone
 
+        now = datetime.now(timezone.utc)
         subscription = Subscription(
             user_id=test_user.user_id,
             plan_id=pro_plan.plan_id,
             tier="pro",
             status="active",
-            current_period_start=datetime.utcnow(),
-            current_period_end=datetime.utcnow() + timedelta(days=30),
+            current_period_start=now,
+            current_period_end=now + timedelta(days=30),
             stripe_subscription_id="sub_test123",
             stripe_customer_id="cus_test123",
         )
@@ -677,15 +678,16 @@ class TestUpgradeOptionsEndpoint:
         await db_session.flush()
 
         # Create subscription on creator tier
-        from datetime import datetime, timedelta
+        from datetime import datetime, timedelta, timezone
 
+        now = datetime.now(timezone.utc)
         subscription = Subscription(
             user_id=test_user.user_id,
             plan_id=creator_plan.plan_id,
             tier="creator",
             status="active",
-            current_period_start=datetime.utcnow(),
-            current_period_end=datetime.utcnow() + timedelta(days=30),
+            current_period_start=now,
+            current_period_end=now + timedelta(days=30),
             stripe_subscription_id="sub_creator",
             stripe_customer_id="cus_creator",
         )

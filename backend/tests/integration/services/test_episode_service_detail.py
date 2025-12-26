@@ -503,7 +503,7 @@ async def delay_configs(db_session: AsyncSession):
             module="tts",
             config_key=key,
             config_value=value,
-            config_type="int",
+            value_type="integer",
             description=f"Test delay config for {key}"
         )
         db_session.add(config)
@@ -531,7 +531,7 @@ class TestSegmentTimingIntegration:
 
         # First segment (intro) should start at 0.5s (intro_delay = 500ms)
         first_segment = segments[0]
-        assert first_segment["start_time_seconds"] == pytest.approx(0.5, abs=0.01)
+        assert first_segment.start_time_seconds == pytest.approx(0.5, abs=0.01)
 
     async def test_second_segment_accounts_for_crossfade(
         self, db_session: AsyncSession, episode_with_segments: Episode, delay_configs
@@ -553,7 +553,7 @@ class TestSegmentTimingIntegration:
 
         # Second segment timing: 10 + 0.5 + 0.5 - 0.5 = 10.5s
         second_segment = segments[1]
-        assert second_segment["start_time_seconds"] == pytest.approx(10.5, abs=0.01)
+        assert second_segment.start_time_seconds == pytest.approx(10.5, abs=0.01)
 
     async def test_all_segments_have_correct_timing(
         self, db_session: AsyncSession, episode_with_segments: Episode, delay_configs
@@ -579,8 +579,8 @@ class TestSegmentTimingIntegration:
         expected_times = [0.5, 10.5, 40.5, 85.5]
 
         for i, segment in enumerate(segments):
-            assert segment["start_time_seconds"] == pytest.approx(expected_times[i], abs=0.01), \
-                f"Segment {i} ({segment.get('segment_type')}) expected {expected_times[i]}, got {segment['start_time_seconds']}"
+            assert segment.start_time_seconds == pytest.approx(expected_times[i], abs=0.01), \
+                f"Segment {i} ({segment.segment_type}) expected {expected_times[i]}, got {segment.start_time_seconds}"
 
     async def test_timing_with_zero_delays_from_missing_configs(
         self, db_session: AsyncSession, episode_with_segments: Episode
@@ -596,12 +596,22 @@ class TestSegmentTimingIntegration:
         - Segment 2: 40 (10 + 30)
         - Segment 3: 85 (10 + 30 + 45)
         """
-        # Clear all delay configs
+        # Clear all delay configs and set crossfade to 0
         await db_session.execute(
             text("""DELETE FROM podforger_config WHERE module = 'tts'
                AND config_key IN ('intro_delay', 'news_delay', 'topics_delay',
                                  'outro_delay', 'main_trans_delay', 'quick_trans_delay', 'crossfade_ms')""")
         )
+        # Insert crossfade_ms=0 explicitly (default is 500ms)
+        from app.models.podforger_config import PodforgerConfig
+        crossfade_config = PodforgerConfig(
+            module="tts",
+            config_key="crossfade_ms",
+            config_value="0",
+            value_type="integer",
+            description="Test crossfade config"
+        )
+        db_session.add(crossfade_config)
         await db_session.commit()
 
         service = EpisodeService(db_session)
@@ -614,8 +624,8 @@ class TestSegmentTimingIntegration:
         expected_times = [0.0, 10.0, 40.0, 85.0]
 
         for i, segment in enumerate(segments):
-            assert segment["start_time_seconds"] == pytest.approx(expected_times[i], abs=0.01), \
-                f"Segment {i} expected {expected_times[i]}, got {segment['start_time_seconds']}"
+            assert segment.start_time_seconds == pytest.approx(expected_times[i], abs=0.01), \
+                f"Segment {i} expected {expected_times[i]}, got {segment.start_time_seconds}"
 
     async def test_segment_timing_preserves_float_precision(
         self, db_session: AsyncSession, episode_with_segments: Episode, delay_configs
@@ -632,14 +642,14 @@ class TestSegmentTimingIntegration:
 
         # Verify all segments have float values (not truncated integers)
         for segment in segments:
-            start_time = segment["start_time_seconds"]
+            start_time = segment.start_time_seconds
             # First segment should be 0.5, not 0
-            if segment["segment_order"] == 1:
+            if segment.segment_order == 1:
                 assert start_time == 0.5, "First segment should preserve 0.5s, not truncate to 0"
             # All values should be floats with proper precision
             assert isinstance(start_time, (int, float))
             # Verify we have fractional components where expected
-            if segment["segment_order"] > 0:
+            if segment.segment_order > 0:
                 # Non-first segments should have .5 fractional part with 500ms delays
                 fractional = start_time - int(start_time)
                 assert fractional == pytest.approx(0.5, abs=0.01) or fractional == pytest.approx(0.0, abs=0.01)

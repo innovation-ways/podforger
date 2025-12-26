@@ -18,7 +18,7 @@ class TestCheckAndSendQuotaNotifications:
     """Tests for check_and_send_quota_notifications method."""
 
     async def test_no_notification_under_80_percent(
-        self, session, test_user
+        self, session, test_user, free_tier_config
     ):
         """Test no notification sent when under 80% quota usage."""
         service = NotificationService(session)

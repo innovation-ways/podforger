@@ -69,6 +69,7 @@ from app.models.billing import (
     UsageRecord,
 )
 from app.models.minute_package import MinutePackage
+from app.models.password_reset_token import PasswordResetToken
 from app.models.email_change_request import EmailChangeRequest
 
 # Email verification models
@@ -185,4 +186,5 @@ __all__ = [
     "UsageRecord",
     "StripeWebhookEvent",
     "MinutePackage",
+    "PasswordResetToken",
 ]

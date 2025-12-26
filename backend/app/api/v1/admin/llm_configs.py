@@ -113,7 +113,7 @@ async def create_llm_config(
         "admin_llm_config_created",
         config_id=config.llm_config_id,
         admin_id=admin.id,
-        provider=config.provider,
+        provider=config.provider_name,
         model=config.model_name
     )
 

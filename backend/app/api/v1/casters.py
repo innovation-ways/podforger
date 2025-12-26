@@ -34,7 +34,6 @@ class CasterResponse(BaseModel):
     caster_name: str
     caster_bio: str
     role: str
-    voice_file: str | None = None
     voice_provider: str | None = None
     voice_filename: str | None = None
     voice_speed: int
@@ -72,7 +71,7 @@ class CasterList(BaseModel):
     status_code=status.HTTP_201_CREATED,
     response_model=CasterResponse,
     summary="Create caster",
-    description="Create caster with voice file upload. Requires system_admin or podcast_owner role.",
+    description="Create caster with voice file upload. Requires admin role.",
 )
 async def create_caster(
     caster_name: str = Form(..., min_length=1, max_length=200, description="Caster name"),
@@ -83,7 +82,7 @@ async def create_caster(
     personality_traits: str | None = Form(None, description="Personality traits (JSON string)"),
     expertise_areas: str | None = Form(None, description="Expertise areas (comma-separated)"),
     session: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_role(["system_admin", "podcast_owner"])),
+    current_user: User = Depends(require_role(["system_admin"])),
 ) -> CasterResponse:
     """Create caster with voice file upload."""
     # Parse expertise_areas from comma-separated string
@@ -247,7 +246,7 @@ async def get_caster_avatar(
     "/{caster_id}",
     response_model=CasterResponse,
     summary="Update caster",
-    description="Update caster with optional voice file replacement. Requires system_admin or podcast_owner role.",
+    description="Update caster with optional voice file replacement. Requires admin role.",
 )
 async def update_caster(
     caster_id: int,
@@ -259,7 +258,7 @@ async def update_caster(
     personality_traits: str | None = Form(None, description="Personality traits (JSON string)"),
     expertise_areas: str | None = Form(None, description="Expertise areas (comma-separated)"),
     session: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_role(["system_admin", "podcast_owner"])),
+    current_user: User = Depends(require_role(["system_admin"])),
 ) -> CasterResponse:
     """Update caster with optional voice file replacement."""
     # Parse expertise_areas
@@ -322,12 +321,12 @@ async def update_caster(
     "/{caster_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Delete caster",
-    description="Soft delete caster (sets is_active=false). Requires system_admin or podcast_owner role.",
+    description="Soft delete caster (sets is_active=false). Requires admin role.",
 )
 async def delete_caster(
     caster_id: int,
     session: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_role(["system_admin", "podcast_owner"])),
+    current_user: User = Depends(require_role(["system_admin"])),
 ) -> None:
     """Soft delete caster."""
     voice_service = VoiceFileService(

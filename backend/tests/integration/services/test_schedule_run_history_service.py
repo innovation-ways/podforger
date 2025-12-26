@@ -19,11 +19,11 @@ async def scheduled_task(session, test_podcast, factory):
     from app.models.scheduled_task import ScheduledTask
 
     task = ScheduledTask(
-        podcast_id=test_podcast.podcast_id,
         task_type="episode_generation",
+        payload_template={"podcast_id": test_podcast.podcast_id},
         cron_expression="0 8 * * *",
         is_active=True,
-        timezone="UTC"
+        user_timezone="UTC"
     )
     session.add(task)
     await session.commit()

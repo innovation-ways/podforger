@@ -268,7 +268,10 @@ async def update_rss_source(
             rss_id=rss_id,
             rss_name=request.rss_name,
             feed_url=str(request.feed_url) if request.feed_url else None,
+            description=request.description,
+            category=request.category,
             fetch_interval_minutes=request.fetch_interval_minutes,
+            is_active=request.is_active,
         )
 
         logger.info(
