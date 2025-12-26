@@ -9,6 +9,44 @@ from datetime import datetime, timedelta
 
 from app.models.billing import Subscription, SubscriptionPlan
 from app.models.podcast import Podcast
+from app.models.content_area import ContentArea
+from app.models.caster_ref import CasterRef
+from sqlalchemy.ext.asyncio import AsyncSession
+
+
+@pytest.fixture
+async def content_area(session: AsyncSession) -> ContentArea:
+    """Create a test content area."""
+    area = ContentArea(
+        name="Technology",
+        slug="technology",
+        description="Tech news and updates",
+        is_active=True,
+        display_order=1
+    )
+    session.add(area)
+    await session.commit()
+    await session.refresh(area)
+    return area
+
+
+@pytest.fixture
+async def caster_ref(session: AsyncSession, content_area: ContentArea) -> CasterRef:
+    """Create a test caster reference."""
+    caster = CasterRef(
+        caster_name="Test Host",
+        caster_bio="A test host bio",
+        personality_traits="friendly, informative",
+        expertise_areas=["technology"],
+        voice_filename="test_voice.wav",
+        language_code="en",
+        content_area_slug=content_area.slug,
+        is_active=True
+    )
+    session.add(caster)
+    await session.commit()
+    await session.refresh(caster)
+    return caster
 
 
 @pytest.mark.asyncio
@@ -47,8 +85,7 @@ async def test_podcast_creation_quota_free_tier(client, session, regular_user, u
 
 
 @pytest.mark.asyncio
-@pytest.mark.skip(reason="Test uses legacy API schema - podcast creation requires wizard payload with caster/content_area refs")
-async def test_podcast_creation_quota_pro_tier(client, session, regular_user, user_token, pro_tier_config):
+async def test_podcast_creation_quota_pro_tier(client, session, regular_user, user_token, pro_tier_config, content_area, caster_ref):
     """Test podcast creation quota for Pro tier (unlimited)."""
     # Create Pro subscription plan first
     plan = SubscriptionPlan(
@@ -72,25 +109,38 @@ async def test_podcast_creation_quota_pro_tier(client, session, regular_user, us
     )
     session.add(subscription)
 
-    # Create 10 podcasts (Pro has unlimited)
+    # Create 10 podcasts (Pro has unlimited) - let podcast_id auto-generate
     for i in range(10):
         podcast = Podcast(
-            podcast_id=i+1,
             user_id=regular_user.id,
             title=f"Podcast {i}"
         )
         session.add(podcast)
     await session.commit()
+    await session.flush()  # Ensure all podcasts are created before API call
 
-    # Try to create 11th podcast (should succeed)
+    # Try to create 11th podcast (should succeed) - using wizard API schema
     response = await client.post(
-        "/api/v1/podcasts/",
+        "/api/v1/podcasts",
         headers={"Authorization": f"Bearer {user_token}"},
         json={
             "title": "Eleventh Podcast",
-            "description": "Should succeed",
-            "language_code": "en",
-            "target_duration_minutes": 30
+            "description": "Should succeed with Pro tier unlimited quota",
+            "language": "en",
+            "hostCasterId": caster_ref.caster_ref_id,
+            "guestCasterIds": [],
+            "contentAreaIds": [content_area.content_area_id],
+            "targetDurationMinutes": 30,
+            "segmentMix": {
+                "totalDurationMinutes": 30,
+                "segments": {
+                    "intro": {"included": True, "estimatedMinutes": 1},
+                    "news": {"included": True, "targetMinutes": 10},
+                    "topics": {"included": True, "targetMinutes": 12},
+                    "outro": {"included": True, "estimatedMinutes": 1}
+                }
+            },
+            "episodeFrequency": "manual"
         }
     )
 

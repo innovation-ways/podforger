@@ -142,6 +142,8 @@ class VibeVoiceClient:
                     language_code,
                     tts_provider,
                     status,
+                    retry_count,
+                    max_retries,
                     submitted_at,
                     created_at,
                     updated_at
@@ -153,6 +155,8 @@ class VibeVoiceClient:
                     :language_code,
                     :tts_provider,
                     'pending',
+                    0,
+                    3,
                     NOW(),
                     NOW(),
                     NOW()

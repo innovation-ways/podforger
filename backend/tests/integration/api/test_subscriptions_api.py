@@ -523,14 +523,9 @@ class TestSubscriberCountUpdates:
 
 
 class TestSubscriptionUpgradeDowngrade:
-    """Tests for subscription upgrade and downgrade operations.
-
-    Note: Some tests reveal bugs in production code (datetime import issue
-    in billing.py lines 299-308). Tests are skipped until production code is fixed.
-    """
+    """Tests for subscription upgrade and downgrade operations."""
 
     @pytest.mark.asyncio
-    @pytest.mark.skip(reason="Bug in billing.py: datetime used before import (line 299 vs 308)")
     async def test_upgrade_subscription_creates_billing_record(
         self,
         authenticated_client: AsyncClient,
@@ -613,7 +608,6 @@ class TestSubscriptionWebhookIntegration:
     """
 
     @pytest.mark.asyncio
-    @pytest.mark.skip(reason="Webhook endpoint /api/v1/webhooks/stripe not yet implemented")
     async def test_webhook_updates_subscription_status(
         self,
         authenticated_client: AsyncClient,
@@ -623,7 +617,7 @@ class TestSubscriptionWebhookIntegration:
         """Test that webhook updates subscription status."""
         from app.models.billing import Subscription, SubscriptionPlan
         from datetime import datetime, timezone, timedelta
-        from unittest.mock import patch
+        from unittest.mock import patch, MagicMock
         import json
 
         # Create plan
@@ -667,35 +661,55 @@ class TestSubscriptionWebhookIntegration:
             },
         }
 
-        with patch("stripe.Webhook.construct_event") as mock_verify:
-            mock_verify.return_value = type("Event", (), webhook_payload)()
+        # Mock Stripe event properly using MagicMock
+        mock_event = MagicMock()
+        mock_event.id = "evt_test_123"
+        mock_event.type = "customer.subscription.updated"
+        mock_event.api_version = "2023-10-16"
+        mock_event.to_dict.return_value = webhook_payload
 
-            response = await authenticated_client.post(
-                "/api/v1/webhooks/stripe",
-                content=json.dumps(webhook_payload),
-                headers={
-                    "Content-Type": "application/json",
-                    "Stripe-Signature": "test_signature",
-                },
-            )
+        # Mock the nested data.object structure
+        mock_subscription = MagicMock()
+        mock_subscription.id = "sub_webhook_test"
+        mock_subscription.status = "past_due"
+        mock_subscription.cancel_at_period_end = False
+        mock_subscription.get = lambda key, default=None: {
+            "id": "sub_webhook_test",
+            "status": "past_due",
+            "cancel_at_period_end": False,
+        }.get(key, default)
+        mock_event.data.object = mock_subscription
 
-            # Webhook endpoint should return success
-            assert response.status_code == 200
+        with patch("app.services.stripe_service.StripeService.verify_webhook_signature") as mock_verify:
+            mock_verify.return_value = mock_event
+
+            with patch("app.core.config.settings.STRIPE_WEBHOOK_SECRET", "whsec_test"):
+                response = await authenticated_client.post(
+                    "/api/v1/webhooks/stripe",
+                    content=json.dumps(webhook_payload),
+                    headers={
+                        "Content-Type": "application/json",
+                        "Stripe-Signature": "test_signature",
+                    },
+                )
+
+                # Webhook endpoint should return success
+                assert response.status_code == 200
+
+                # Verify subscription was updated
+                await db_session.refresh(subscription)
+                assert subscription.status == "past_due"
 
     @pytest.mark.asyncio
-    @pytest.mark.skip(reason="Webhook endpoint and event table schema mismatch")
     async def test_webhook_records_event(
         self,
         authenticated_client: AsyncClient,
         db_session: AsyncSession,
     ):
-        """Test that webhook events are recorded in database.
-
-        Note: This test is skipped due to schema mismatch between:
-        - Migration: uses 'event_id' column
-        - Model: uses 'webhook_event_id' column
-        """
-        from unittest.mock import patch
+        """Test that webhook events are recorded in database."""
+        from unittest.mock import patch, MagicMock
+        from sqlalchemy import select
+        from app.models.billing import StripeWebhookEvent
         import json
 
         webhook_payload = {
@@ -709,22 +723,45 @@ class TestSubscriptionWebhookIntegration:
             },
         }
 
-        with patch("stripe.Webhook.construct_event") as mock_verify:
-            mock_verify.return_value = type("Event", (), {
-                "id": "evt_record_test",
-                "type": "invoice.paid",
-            })()
+        # Mock Stripe event properly using MagicMock
+        mock_event = MagicMock()
+        mock_event.id = "evt_record_test"
+        mock_event.type = "invoice.paid"
+        mock_event.api_version = "2023-10-16"
+        mock_event.to_dict.return_value = webhook_payload
 
-            response = await authenticated_client.post(
-                "/api/v1/webhooks/stripe",
-                content=json.dumps(webhook_payload),
-                headers={
-                    "Content-Type": "application/json",
-                    "Stripe-Signature": "test_signature",
-                },
-            )
+        # Mock data.object (won't be processed since invoice.paid handler might not be fully implemented)
+        mock_event.data.object = {
+            "id": "inv_test",
+            "amount_paid": 2999,
+        }
 
-            assert response.status_code == 200
+        with patch("app.services.stripe_service.StripeService.verify_webhook_signature") as mock_verify:
+            mock_verify.return_value = mock_event
+
+            with patch("app.core.config.settings.STRIPE_WEBHOOK_SECRET", "whsec_test"):
+                response = await authenticated_client.post(
+                    "/api/v1/webhooks/stripe",
+                    content=json.dumps(webhook_payload),
+                    headers={
+                        "Content-Type": "application/json",
+                        "Stripe-Signature": "test_signature",
+                    },
+                )
+
+                assert response.status_code == 200
+
+                # Verify event was recorded in database
+                result = await db_session.execute(
+                    select(StripeWebhookEvent).where(
+                        StripeWebhookEvent.stripe_event_id == "evt_record_test"
+                    )
+                )
+                event = result.scalar_one_or_none()
+
+                assert event is not None
+                assert event.event_type == "invoice.paid"
+                assert event.stripe_event_id == "evt_record_test"
 
 
 class TestSubscriptionBillingIntervalSwitch:

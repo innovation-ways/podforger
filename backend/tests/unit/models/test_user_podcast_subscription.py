@@ -119,7 +119,6 @@ class TestUserPodcastSubscriptionModel:
         assert hasattr(UserPodcastSubscription, "podcast")
 
 
-@pytest.mark.skip(reason="Uses test_podcast fixture from parent conftest which creates content_areas FK constraint violations")
 class TestUserPodcastSubscriptionDatabaseOperations:
     """Database integration tests for UserPodcastSubscription."""
 

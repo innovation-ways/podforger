@@ -83,7 +83,6 @@ class TestRBACPermissions:
 
         assert can_manage is True
 
-    @pytest.mark.skip(reason="PODCAST_EDITOR role not yet implemented (Phase 1 placeholder)")
     async def test_podcast_editor_can_edit(self, session: AsyncSession):
         """Podcast editor should have edit permissions."""
         factory = TestDataFactory()
@@ -92,14 +91,11 @@ class TestRBACPermissions:
         editor_podcast = await factory.create_podcast(session, user=owner_user)
 
         rbac = RBACService(session)
-        # This is a placeholder in Phase 1 - will be implemented later
         await rbac.assign_podcast_role(editor_user.user_id, editor_podcast.podcast_id, Role.PODCAST_EDITOR)
         can_manage = await rbac.can_manage_podcast(editor_user.user_id, editor_podcast.podcast_id)
 
-        # This will pass when role system is fully implemented
         assert can_manage is True
 
-    @pytest.mark.skip(reason="PODCAST_VIEWER role not yet implemented (Phase 1 placeholder)")
     async def test_podcast_viewer_cannot_edit(self, session: AsyncSession):
         """Podcast viewer should not have edit permissions."""
         factory = TestDataFactory()
@@ -108,9 +104,7 @@ class TestRBACPermissions:
         view_only_podcast = await factory.create_podcast(session, user=owner_user)
 
         rbac = RBACService(session)
-        # This is a placeholder in Phase 1 - will be implemented later
         await rbac.assign_podcast_role(viewer_user.user_id, view_only_podcast.podcast_id, Role.VIEWER)
         can_manage = await rbac.can_manage_podcast(viewer_user.user_id, view_only_podcast.podcast_id)
 
-        # This will pass when role system is fully implemented
         assert can_manage is False

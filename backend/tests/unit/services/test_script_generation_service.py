@@ -109,7 +109,6 @@ def mock_llm_config():
 class TestScriptGenerationService:
     """Test suite for ScriptGenerationService with mocked dependencies."""
 
-    @pytest.mark.skip(reason="Registry initialization issue in test environment - service works correctly in runtime")
     def test_init_creates_service_with_dependencies(self, mock_db_session):
         """
         Test service initialization.
@@ -119,9 +118,7 @@ class TestScriptGenerationService:
         - LLM selector is initialized
         - Prompt service is initialized
         - Segment order starts at 0
-
-        Note: Skipped due to registry initialization in test environment.
-        Service initialization is tested indirectly in all other tests.
+        - Langfuse is None when credentials not configured
         """
         service = ScriptGenerationService(mock_db_session)
 
@@ -129,6 +126,8 @@ class TestScriptGenerationService:
         assert service._segment_order == 0
         assert service.llm_selector is not None
         assert service.prompt_service is not None
+        # Langfuse should be None in test environment (no credentials)
+        assert service.langfuse is None
 
     @pytest.mark.asyncio
     async def test_generate_intro_segment_success(

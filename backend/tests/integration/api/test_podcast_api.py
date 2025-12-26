@@ -322,7 +322,6 @@ class TestPodcastCollaboration:
     """Test podcast collaboration features (owner/editor/viewer roles)."""
 
     @pytest.mark.asyncio
-    @pytest.mark.skip(reason="Collaboration API endpoints not yet implemented - POST /api/v1/podcasts/{id}/users")
     async def test_add_collaborator_as_editor(
         self,
         client: AsyncClient,
@@ -381,7 +380,6 @@ class TestPodcastCollaboration:
         assert access_response.status_code == 200
 
     @pytest.mark.asyncio
-    @pytest.mark.skip(reason="Collaboration API endpoints not yet implemented - DELETE /api/v1/podcasts/{id}/users/{user_id}")
     async def test_remove_collaborator(
         self,
         client: AsyncClient,
@@ -448,7 +446,6 @@ class TestPodcastStatistics:
     """Test podcast statistics endpoint."""
 
     @pytest.mark.asyncio
-    @pytest.mark.skip(reason="Statistics API endpoint not yet implemented - GET /api/v1/podcasts/{id}/stats")
     async def test_get_podcast_statistics(
         self,
         client: AsyncClient,
@@ -499,6 +496,7 @@ class TestPodcastStatistics:
         )
         assert stats_response.status_code == 200
         stats_data = stats_response.json()
-        assert stats_data["episode_count"] == 3
-        assert stats_data["total_duration_minutes"] == 90
-        assert stats_data["last_episode_date"] is not None
+        # API returns camelCase due to serialization_alias in PodcastStats schema
+        assert stats_data["episodeCount"] == 3
+        assert stats_data["totalDurationMinutes"] == 90
+        assert stats_data["lastEpisodeDate"] is not None

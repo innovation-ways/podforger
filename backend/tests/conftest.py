@@ -214,6 +214,38 @@ def setup_database_schema(database_url, async_engine, configure_environment):
 
         asyncio.run(seed_notifications())
 
+    # Seed tier configurations (required by pricing tests)
+    with allure.step("Seeding tier configurations"):
+        async def seed_tiers():
+            from app.seeds.tier_config_seed import seed_tier_configurations
+            session_maker = async_sessionmaker(
+                async_engine, class_=AsyncSession, expire_on_commit=False
+            )
+            async with session_maker() as session:
+                try:
+                    await seed_tier_configurations(session)
+                except Exception as e:
+                    print(f"[INFO] Tier configurations may already exist: {e}")
+                    await session.rollback()
+
+        asyncio.run(seed_tiers())
+
+    # Seed caster references (required by podcast caster tests)
+    with allure.step("Seeding caster references"):
+        async def seed_casters():
+            from app.seeds.caster_ref_seed import seed_caster_refs
+            session_maker = async_sessionmaker(
+                async_engine, class_=AsyncSession, expire_on_commit=False
+            )
+            async with session_maker() as session:
+                try:
+                    await seed_caster_refs(session)
+                except Exception as e:
+                    print(f"[INFO] Caster references may already exist: {e}")
+                    await session.rollback()
+
+        asyncio.run(seed_casters())
+
     yield
 
 
@@ -963,9 +995,20 @@ async def sample_topic(session: AsyncSession, sample_podcast):
 
 @pytest_asyncio.fixture
 async def free_tier_config(session: AsyncSession):
-    """Create Free tier configuration."""
+    """Get or create Free tier configuration."""
     from app.models.billing import TierConfiguration
+    from sqlalchemy import select
 
+    # Try to get existing tier first (from seed data)
+    result = await session.execute(
+        select(TierConfiguration).where(TierConfiguration.tier_name == "free")
+    )
+    tier = result.scalar_one_or_none()
+
+    if tier:
+        return tier
+
+    # Create if not exists
     tier = TierConfiguration(
         tier_name="free",
         display_name="Free Tier",
@@ -989,9 +1032,20 @@ async def free_tier_config(session: AsyncSession):
 
 @pytest_asyncio.fixture
 async def pro_tier_config(session: AsyncSession):
-    """Create Pro tier configuration."""
+    """Get or create Pro tier configuration."""
     from app.models.billing import TierConfiguration
+    from sqlalchemy import select
 
+    # Try to get existing tier first (from seed data)
+    result = await session.execute(
+        select(TierConfiguration).where(TierConfiguration.tier_name == "pro")
+    )
+    tier = result.scalar_one_or_none()
+
+    if tier:
+        return tier
+
+    # Create if not exists
     tier = TierConfiguration(
         tier_name="pro",
         display_name="Pro Tier",

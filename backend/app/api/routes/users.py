@@ -22,6 +22,7 @@ from app.schemas.user import (
     UserRead,
     UserUpdate,
 )
+from app.schemas.user_preference import UserPreferencesReplace, UserPreferencesUpdate as UserPreferencesUpdateValidated
 from app.schemas.user_deletion import (
     DeleteAccountRequest,
     DeleteAccountResponse,
@@ -191,16 +192,6 @@ async def change_password(
     )
 
 
-class UserPreferencesUpdate(BaseModel):
-    """Schema for updating user preferences."""
-    theme: str | None = None
-    email_on_episode_complete: bool | None = None
-    email_on_episode_error: bool | None = None
-    email_on_podcast_invite: bool | None = None
-    email_weekly_digest: bool | None = None
-    email_marketing: bool | None = None
-
-
 @router.get("/me/preferences", response_model=UserPreferencesRead)
 async def get_user_preferences(
     request: Request,
@@ -232,7 +223,7 @@ async def get_user_preferences(
 
 @router.patch("/me/preferences", response_model=UserPreferencesRead)
 async def update_user_preferences(
-    updates: UserPreferencesUpdate,
+    updates: UserPreferencesUpdateValidated,
     request: Request,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
@@ -258,7 +249,43 @@ async def update_user_preferences(
     return preferences
 
 
-@router.get("/me/activity")
+@router.put("/me/preferences", response_model=UserPreferencesRead)
+async def replace_user_preferences(
+    preferences_data: UserPreferencesReplace,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """
+    Replace current user's preferences (full update).
+
+    All fields are required. This replaces the entire preferences object.
+    Uses NextAuth.js cookie-based authentication.
+    """
+    stmt = select(UserPreference).where(UserPreference.user_id == user.id)
+    result = await db.execute(stmt)
+    preferences = result.scalar_one_or_none()
+
+    if not preferences:
+        # Create preferences if they don't exist
+        preferences = UserPreference(user_id=user.id)
+        db.add(preferences)
+
+    # Replace all fields (not partial update)
+    preferences.theme = preferences_data.theme
+    preferences.email_on_episode_complete = preferences_data.email_on_episode_complete
+    preferences.email_on_episode_error = preferences_data.email_on_episode_error
+    preferences.email_on_podcast_invite = preferences_data.email_on_podcast_invite
+    preferences.email_weekly_digest = preferences_data.email_weekly_digest
+    preferences.email_marketing = preferences_data.email_marketing
+
+    await db.commit()
+    await db.refresh(preferences)
+
+    return preferences
+
+
+@router.get("/me/activity", response_model_by_alias=True)
 async def get_user_activity(
     request: Request,
     db: AsyncSession = Depends(get_db),
@@ -267,33 +294,15 @@ async def get_user_activity(
     """
     Get current user's activity statistics.
 
-    Returns basic activity metrics for the authenticated user.
+    Returns comprehensive activity metrics for the authenticated user.
     Uses NextAuth.js cookie-based authentication.
     """
-    from sqlalchemy import func, select
+    from app.schemas.user_profile import UserActivityStats
+    from app.services.user_profile_service import UserProfileService
 
-    from app.models.episode import Episode
-    from app.models.podcast import Podcast
-
-    # Get podcast count
-    podcast_count_stmt = select(func.count(Podcast.podcast_id)).where(Podcast.user_id == user.id)
-    podcast_count = await db.scalar(podcast_count_stmt) or 0
-
-    # Get episode count across all user's podcasts
-    episode_count_stmt = (
-        select(func.count(Episode.episode_id))
-        .select_from(Episode)
-        .join(Podcast, Episode.podcast_id == Podcast.podcast_id)
-        .where(Podcast.user_id == user.id)
-    )
-    episode_count = await db.scalar(episode_count_stmt) or 0
-
-    return {
-        "user_id": str(user.id),
-        "podcast_count": podcast_count,
-        "episode_count": episode_count,
-        "account_created": user.created_at.isoformat() if hasattr(user, 'created_at') and user.created_at else None,
-    }
+    service = UserProfileService(db)
+    stats = await service.get_user_activity_stats(user_id=user.user_id)
+    return UserActivityStats.model_validate(stats)
 
 
 # ============================================================================

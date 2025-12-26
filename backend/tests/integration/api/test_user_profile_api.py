@@ -200,7 +200,6 @@ class TestUserActivityStats:
     """Test user activity statistics via HTTP API."""
 
     @pytest.mark.asyncio
-    @pytest.mark.skip(reason="GET /me/activity endpoint not implemented")
     async def test_get_activity_stats(
         self, client: AsyncClient, regular_user: User, user_token: str
     ):
@@ -212,11 +211,12 @@ class TestUserActivityStats:
 
         assert response.status_code == 200
         data = response.json()
-        assert "podcasts_created" in data
-        assert "podcasts_collaborating" in data
-        assert "total_episodes" in data
-        assert "total_listening_time_minutes" in data
-        assert "last_active_date" in data
+        # Response uses camelCase field names (Pydantic aliases)
+        assert "podcastsCreated" in data
+        assert "podcastsCollaborating" in data
+        assert "totalEpisodes" in data
+        assert "totalListeningTimeMinutes" in data
+        assert "lastActiveDate" in data
 
         # New user should have zero activity
         assert data["podcastsCreated"] >= 0
@@ -225,7 +225,6 @@ class TestUserActivityStats:
         assert data["totalListeningTimeMinutes"] >= 0
 
     @pytest.mark.asyncio
-    @pytest.mark.skip(reason="GET /me/activity endpoint not implemented")
     async def test_get_activity_stats_requires_auth(self, client: AsyncClient):
         """Test activity stats endpoint requires authentication."""
         response = await client.get("/api/v1/users/me/activity")
@@ -277,7 +276,6 @@ class TestUserPreferences:
         assert data["emailOnEpisodeComplete"] is False
 
     @pytest.mark.asyncio
-    @pytest.mark.skip(reason="PUT /me/preferences not implemented, only PATCH supported")
     async def test_replace_user_preferences_full(
         self, client: AsyncClient, regular_user: User, user_token: str
     ):
@@ -305,7 +303,6 @@ class TestUserPreferences:
         assert data["emailMarketing"] is False
 
     @pytest.mark.asyncio
-    @pytest.mark.skip(reason="Theme validation not implemented in Pydantic schema - allows invalid values")
     async def test_update_preferences_invalid_theme(
         self, client: AsyncClient, user_token: str
     ):

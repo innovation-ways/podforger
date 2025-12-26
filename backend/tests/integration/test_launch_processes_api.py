@@ -5,12 +5,6 @@ Tests manual triggering of RSS fetch, classification, and episode generation.
 """
 
 import pytest
-
-# Skip entire module - tests have complex fixture dependencies (sample_podcast, admin_headers)
-# that need migration to new factory-based fixtures and proper admin authentication
-pytestmark = pytest.mark.skip(
-    reason="Needs fixture migration - sample_podcast and admin_headers fixtures not properly configured"
-)
 from datetime import date
 from httpx import AsyncClient
 from sqlalchemy import select

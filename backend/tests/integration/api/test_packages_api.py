@@ -293,12 +293,10 @@ class TestPackageCheckoutEndpoint:
 class TestPackagePurchaseFlow:
     """Tests for complete package purchase flow with Stripe mocking.
 
-    Note: These tests require StripeService.create_checkout_session() to be implemented.
-    Tests will be skipped until the method is added.
+    Tests the Stripe Checkout integration for minute package purchases (F084).
     """
 
     @pytest.mark.asyncio
-    @pytest.mark.skip(reason="StripeService.create_checkout_session not yet implemented")
     async def test_checkout_creates_session(
         self, async_client: AsyncClient, db_session, auth_headers, ensure_packages
     ):
@@ -360,7 +358,6 @@ class TestPackagePurchaseFlow:
             assert response.status_code in [500, 502]
 
     @pytest.mark.asyncio
-    @pytest.mark.skip(reason="StripeService.create_checkout_session not yet implemented")
     async def test_checkout_includes_package_metadata(
         self, async_client: AsyncClient, db_session, auth_headers, ensure_packages
     ):

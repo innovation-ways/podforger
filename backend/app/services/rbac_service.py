@@ -103,7 +103,7 @@ class RBACService:
         if await self.has_role(user_id, Role.SYSTEM_ADMIN):
             return True
 
-        # Check if user owns the podcast
+        # Check if user owns the podcast (legacy direct ownership check)
         from app.models.podcast import Podcast
 
         result = await self.session.execute(
@@ -114,7 +114,22 @@ class RBACService:
         )
         podcast = result.scalar_one_or_none()
 
-        return podcast is not None
+        if podcast is not None:
+            return True
+
+        # Check if user has owner or editor role in user_podcasts table
+        from app.models.associations import UserPodcast
+
+        result = await self.session.execute(
+            select(UserPodcast).where(
+                UserPodcast.user_id == user_id,
+                UserPodcast.podcast_id == podcast_id,
+                UserPodcast.role.in_(['owner', 'editor'])
+            )
+        )
+        user_podcast = result.scalar_one_or_none()
+
+        return user_podcast is not None
 
     async def assign_podcast_role(
         self,

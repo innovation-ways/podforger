@@ -9,6 +9,7 @@ import asyncio
 from datetime import datetime, timezone
 
 import pytest
+import pytest_asyncio
 from sqlalchemy import text
 
 from app.services.vibevoice_client import (
@@ -25,27 +26,25 @@ def client():
     return VibeVoiceClient(poll_interval=0.1, queue_timeout=10, processing_timeout=10)
 
 
+@pytest_asyncio.fixture
+async def test_segment(db_session, factory):
+    """Create a test segment with all dependencies (episode, podcast, user)."""
+    # Use factory to create segment (auto-creates episode -> podcast -> user)
+    segment = await factory.create_segment(db_session)
+    return segment
+
+
 class TestSubmitTTSJobIntegration:
     """Integration tests for submit_tts_job with real database."""
 
     @pytest.mark.asyncio
-    async def test_submit_creates_job_in_database(self, client, db_session):
+    async def test_submit_creates_job_in_database(self, client, db_session, test_segment):
         """
         GIVEN valid job parameters
         WHEN submit_tts_job is called
         THEN creates job record in tts_jobs table
         """
-        # First we need a segment to reference - get or create one
-        result = await db_session.execute(
-            text("SELECT segment_id FROM episode_segments LIMIT 1")
-        )
-        row = result.first()
-
-        if not row:
-            # Skip if no segments exist in test db
-            pytest.skip("No segments in test database")
-
-        segment_id = row[0]
+        segment_id = test_segment.segment_id
 
         job_id = await client.submit_tts_job(
             db=db_session,
@@ -78,22 +77,13 @@ class TestSubmitTTSJobIntegration:
         await db_session.commit()
 
     @pytest.mark.asyncio
-    async def test_submit_stores_voice_files_as_json(self, client, db_session):
+    async def test_submit_stores_voice_files_as_json(self, client, db_session, test_segment):
         """
         GIVEN multiple voice files
         WHEN submit_tts_job is called
         THEN stores voice_files as JSON array
         """
-        # Get a segment
-        result = await db_session.execute(
-            text("SELECT segment_id FROM episode_segments LIMIT 1")
-        )
-        row = result.first()
-
-        if not row:
-            pytest.skip("No segments in test database")
-
-        segment_id = row[0]
+        segment_id = test_segment.segment_id
         voice_files = ["voice1.wav", "voice2.wav"]
 
         job_id = await client.submit_tts_job(
@@ -112,10 +102,8 @@ class TestSubmitTTSJobIntegration:
         row = result.first()
 
         assert row is not None
-        # voice_files is stored as JSON string
-        import json
-
-        stored_voices = json.loads(row[0])
+        # PostgreSQL JSON type automatically deserializes to Python list
+        stored_voices = row[0]
         assert stored_voices == voice_files
 
         # Cleanup
@@ -162,22 +150,14 @@ class TestPollTTSJobIntegration:
     """Integration tests for poll_tts_job with real database."""
 
     @pytest.mark.asyncio
-    async def test_poll_returns_job_data(self, client, db_session):
+    async def test_poll_returns_job_data(self, client, db_session, test_segment):
         """
         GIVEN existing job in database
         WHEN poll_tts_job is called
         THEN returns job data dictionary
         """
-        # Create a test job
-        result = await db_session.execute(
-            text("SELECT segment_id FROM episode_segments LIMIT 1")
-        )
-        row = result.first()
-
-        if not row:
-            pytest.skip("No segments in test database")
-
-        segment_id = row[0]
+        # Use segment from fixture
+        segment_id = test_segment.segment_id
 
         job_id = await client.submit_tts_job(
             db=db_session,
@@ -216,7 +196,7 @@ class TestWaitForCompletionIntegration:
     """Integration tests for wait_for_tts_job_completion with real database."""
 
     @pytest.mark.asyncio
-    async def test_wait_queue_timeout_on_pending(self, db_session):
+    async def test_wait_queue_timeout_on_pending(self, db_session, test_segment):
         """
         GIVEN job that stays pending (not picked up by worker)
         WHEN queue_timeout is exceeded
@@ -225,16 +205,7 @@ class TestWaitForCompletionIntegration:
         # Use very short queue timeout for this test
         client = VibeVoiceClient(poll_interval=0.05, queue_timeout=0.2, processing_timeout=10)
 
-        # Create a job that will stay pending
-        result = await db_session.execute(
-            text("SELECT segment_id FROM episode_segments LIMIT 1")
-        )
-        row = result.first()
-
-        if not row:
-            pytest.skip("No segments in test database")
-
-        segment_id = row[0]
+        segment_id = test_segment.segment_id
 
         job_id = await client.submit_tts_job(
             db=db_session,
@@ -255,7 +226,7 @@ class TestWaitForCompletionIntegration:
         await db_session.commit()
 
     @pytest.mark.asyncio
-    async def test_wait_processing_timeout(self, db_session):
+    async def test_wait_processing_timeout(self, db_session, test_segment):
         """
         GIVEN job that transitions to processing but doesn't complete
         WHEN processing_timeout is exceeded
@@ -264,16 +235,7 @@ class TestWaitForCompletionIntegration:
         # Use very short processing timeout for this test
         client = VibeVoiceClient(poll_interval=0.05, queue_timeout=60, processing_timeout=0.2)
 
-        # Create a job
-        result = await db_session.execute(
-            text("SELECT segment_id FROM episode_segments LIMIT 1")
-        )
-        row = result.first()
-
-        if not row:
-            pytest.skip("No segments in test database")
-
-        segment_id = row[0]
+        segment_id = test_segment.segment_id
 
         job_id = await client.submit_tts_job(
             db=db_session,
@@ -309,7 +271,7 @@ class TestWaitForCompletionIntegration:
         await db_session.commit()
 
     @pytest.mark.asyncio
-    async def test_wait_no_queue_timeout_with_zero(self, db_session):
+    async def test_wait_no_queue_timeout_with_zero(self, db_session, test_segment):
         """
         GIVEN queue_timeout=0 (unlimited queue wait)
         WHEN job stays pending
@@ -318,16 +280,7 @@ class TestWaitForCompletionIntegration:
         # Use zero queue timeout (unlimited) and very short processing timeout
         client = VibeVoiceClient(poll_interval=0.05, queue_timeout=0, processing_timeout=0.2)
 
-        # Create a job
-        result = await db_session.execute(
-            text("SELECT segment_id FROM episode_segments LIMIT 1")
-        )
-        row = result.first()
-
-        if not row:
-            pytest.skip("No segments in test database")
-
-        segment_id = row[0]
+        segment_id = test_segment.segment_id
 
         job_id = await client.submit_tts_job(
             db=db_session,
@@ -371,7 +324,7 @@ class TestWaitForCompletionIntegration:
         await db_session.commit()
 
     @pytest.mark.asyncio
-    async def test_wait_returns_path_on_completion(self, db_session):
+    async def test_wait_returns_path_on_completion(self, db_session, test_segment):
         """
         GIVEN job that completes during wait
         WHEN wait_for_tts_job_completion is called
@@ -379,16 +332,7 @@ class TestWaitForCompletionIntegration:
         """
         client = VibeVoiceClient(poll_interval=0.05, queue_timeout=5, processing_timeout=5)
 
-        # Create a job
-        result = await db_session.execute(
-            text("SELECT segment_id FROM episode_segments LIMIT 1")
-        )
-        row = result.first()
-
-        if not row:
-            pytest.skip("No segments in test database")
-
-        segment_id = row[0]
+        segment_id = test_segment.segment_id
 
         job_id = await client.submit_tts_job(
             db=db_session,
@@ -434,7 +378,7 @@ class TestWaitForCompletionIntegration:
         await db_session.commit()
 
     @pytest.mark.asyncio
-    async def test_wait_raises_on_failure(self, db_session):
+    async def test_wait_raises_on_failure(self, db_session, test_segment):
         """
         GIVEN job that fails
         WHEN wait_for_tts_job_completion is called
@@ -442,16 +386,7 @@ class TestWaitForCompletionIntegration:
         """
         client = VibeVoiceClient(poll_interval=0.05, queue_timeout=5, processing_timeout=5)
 
-        # Create a job
-        result = await db_session.execute(
-            text("SELECT segment_id FROM episode_segments LIMIT 1")
-        )
-        row = result.first()
-
-        if not row:
-            pytest.skip("No segments in test database")
-
-        segment_id = row[0]
+        segment_id = test_segment.segment_id
 
         job_id = await client.submit_tts_job(
             db=db_session,
@@ -498,22 +433,13 @@ class TestRetryTTSJobIntegration:
     """Integration tests for retry_tts_job with real database."""
 
     @pytest.mark.asyncio
-    async def test_retry_resets_failed_job(self, client, db_session):
+    async def test_retry_resets_failed_job(self, client, db_session, test_segment):
         """
         GIVEN failed job with retries remaining
         WHEN retry_tts_job is called
         THEN resets status to pending and increments retry_count
         """
-        # Create and fail a job
-        result = await db_session.execute(
-            text("SELECT segment_id FROM episode_segments LIMIT 1")
-        )
-        row = result.first()
-
-        if not row:
-            pytest.skip("No segments in test database")
-
-        segment_id = row[0]
+        segment_id = test_segment.segment_id
 
         job_id = await client.submit_tts_job(
             db=db_session,
@@ -553,22 +479,13 @@ class TestRetryTTSJobIntegration:
         await db_session.commit()
 
     @pytest.mark.asyncio
-    async def test_retry_max_exceeded(self, client, db_session):
+    async def test_retry_max_exceeded(self, client, db_session, test_segment):
         """
         GIVEN failed job with max retries reached
         WHEN retry_tts_job is called
         THEN raises ValueError
         """
-        # Create and fail a job with max retries
-        result = await db_session.execute(
-            text("SELECT segment_id FROM episode_segments LIMIT 1")
-        )
-        row = result.first()
-
-        if not row:
-            pytest.skip("No segments in test database")
-
-        segment_id = row[0]
+        segment_id = test_segment.segment_id
 
         job_id = await client.submit_tts_job(
             db=db_session,

@@ -270,7 +270,6 @@ async def test_bulk_delete_podcasts(client_admin: AsyncClient, test_podcasts: li
     assert response.status_code == 200
 
 
-@pytest.mark.skip(reason="Route ordering issue - /bulk needs to be before /{podcast_id} in podcasts.py:290")
 @pytest.mark.asyncio
 async def test_bulk_update_podcasts(client_admin: AsyncClient, test_podcasts: list):
     """Test bulk update podcasts."""

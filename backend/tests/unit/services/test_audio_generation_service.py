@@ -488,13 +488,14 @@ class TestMutagenDependency:
             os.unlink(temp_path)
 
 
-@pytest.mark.skipif(not HAS_MUTAGEN, reason="mutagen package not installed")
 class TestMP3DurationExtraction:
     """
     Tests for MP3 duration extraction in audio generation service.
 
     These tests verify that the audio generation service correctly
     extracts duration from MP3 files using mutagen.
+
+    Note: These tests require the mutagen package to be installed.
     """
 
     @pytest.mark.asyncio
@@ -534,38 +535,34 @@ class TestMP3DurationExtraction:
         """
         from mutagen.mp3 import MP3
         import tempfile
-        import subprocess
         import os
 
-        # Try to create a proper MP3 file using ffmpeg if available
+        # Create a minimal valid MP3 file without FFmpeg dependency
+        # This is a minimal MP3 file with a single frame (silent audio, ~0.026 seconds)
+        # MP3 header: FFFB90C4 (MPEG1 Layer3, 44.1kHz, 128kbps, mono)
+        minimal_mp3_data = bytes.fromhex(
+            # MP3 Frame Header (4 bytes) + Frame data (417 bytes total for 128kbps@44.1kHz)
+            'FFFB90C4' +  # Sync word + MPEG1 Layer3 + 44.1kHz + 128kbps
+            '00' * 413 +  # Frame data (mostly zeros for silence)
+            # Add multiple frames to get closer to 1 second (~38 frames)
+            ('FFFB90C4' + '00' * 413) * 37
+        )
+
         with tempfile.NamedTemporaryFile(suffix='.mp3', delete=False) as f:
             temp_path = f.name
+            f.write(minimal_mp3_data)
 
         try:
-            # Generate a 1-second silent MP3 using ffmpeg
-            result = subprocess.run(
-                [
-                    'ffmpeg', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo',
-                    '-t', '1', '-acodec', 'libmp3lame', '-q:a', '9', temp_path
-                ],
-                capture_output=True,
-                timeout=10
-            )
+            # Read duration using mutagen
+            audio = MP3(temp_path)
+            duration = audio.info.length
 
-            if result.returncode == 0:
-                # Read duration using mutagen
-                audio = MP3(temp_path)
-                duration = audio.info.length
+            # Verify duration is returned as a float
+            assert isinstance(duration, float)
+            # With 38 frames, duration should be approximately 0.99 seconds
+            # Each frame at 128kbps, 44.1kHz is ~0.026 seconds
+            assert 0.5 <= duration <= 1.5, f"Expected ~1s, got {duration}s"
 
-                # Duration should be approximately 1 second (±0.1s for encoding variance)
-                assert isinstance(duration, float)
-                assert 0.9 <= duration <= 1.1, f"Expected ~1s, got {duration}s"
-            else:
-                # FFmpeg not available, skip this part of the test
-                pytest.skip("FFmpeg not available for MP3 generation test")
-
-        except FileNotFoundError:
-            pytest.skip("FFmpeg not installed, skipping duration extraction test")
         finally:
             if os.path.exists(temp_path):
                 os.unlink(temp_path)

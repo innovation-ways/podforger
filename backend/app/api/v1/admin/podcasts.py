@@ -387,6 +387,59 @@ async def create_podcast(
 # ============================================================================
 
 
+@router.put("/bulk", response_model=BulkOperationResponse)
+async def bulk_update_podcasts(
+    request: BulkUpdateRequest,
+    admin: User = Depends(require_admin),
+    session: AsyncSession = Depends(get_db),
+):
+    """
+    Bulk update podcast status.
+
+    Updates status field for multiple podcasts.
+    """
+    logger.info(
+        "admin_bulk_update_podcasts_start",
+        admin_id=admin.id,
+        podcast_ids=request.ids,
+        status=request.status,
+        count=len(request.ids),
+    )
+
+    try:
+        # Update status
+        result = await session.execute(
+            update(Podcast).where(Podcast.podcast_id.in_(request.ids)).values(status=request.status)
+        )
+
+        # Create audit logs
+        for podcast_id in request.ids:
+            audit_log = AuditLog(
+                user_id=admin.id,
+                action_type="bulk_update_podcast",
+                resource_type="podcast",
+                resource_id=podcast_id,
+                action_details={"status": request.status, "bulk_count": len(request.ids)},
+                success=1,
+            )
+            session.add(audit_log)
+
+        await session.commit()
+
+        logger.info("admin_bulk_update_podcasts_success", admin_id=admin.id, count=result.rowcount)
+
+        return BulkOperationResponse(
+            success=True,
+            updated=result.rowcount,
+            message=f"Successfully updated {result.rowcount} podcasts",
+        )
+
+    except Exception as e:
+        await session.rollback()
+        logger.error("admin_bulk_update_podcasts_error", admin_id=admin.id, error=str(e))
+        raise
+
+
 @router.put("/{podcast_id}", response_model=dict)
 async def update_podcast(
     podcast_id: int,
@@ -791,57 +844,4 @@ async def bulk_delete_podcasts(
     except Exception as e:
         await session.rollback()
         logger.error("admin_bulk_delete_podcasts_error", admin_id=admin.id, error=str(e))
-        raise
-
-
-@router.put("/bulk", response_model=BulkOperationResponse)
-async def bulk_update_podcasts(
-    request: BulkUpdateRequest,
-    admin: User = Depends(require_admin),
-    session: AsyncSession = Depends(get_db),
-):
-    """
-    Bulk update podcast status.
-
-    Updates status field for multiple podcasts.
-    """
-    logger.info(
-        "admin_bulk_update_podcasts_start",
-        admin_id=admin.id,
-        podcast_ids=request.ids,
-        status=request.status,
-        count=len(request.ids),
-    )
-
-    try:
-        # Update status
-        result = await session.execute(
-            update(Podcast).where(Podcast.podcast_id.in_(request.ids)).values(status=request.status)
-        )
-
-        # Create audit logs
-        for podcast_id in request.ids:
-            audit_log = AuditLog(
-                user_id=admin.id,
-                action_type="bulk_update_podcast",
-                resource_type="podcast",
-                resource_id=podcast_id,
-                action_details={"status": request.status, "bulk_count": len(request.ids)},
-                success=1,
-            )
-            session.add(audit_log)
-
-        await session.commit()
-
-        logger.info("admin_bulk_update_podcasts_success", admin_id=admin.id, count=result.rowcount)
-
-        return BulkOperationResponse(
-            success=True,
-            updated=result.rowcount,
-            message=f"Successfully updated {result.rowcount} podcasts",
-        )
-
-    except Exception as e:
-        await session.rollback()
-        logger.error("admin_bulk_update_podcasts_error", admin_id=admin.id, error=str(e))
         raise

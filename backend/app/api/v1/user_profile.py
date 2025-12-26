@@ -90,6 +90,7 @@ async def update_user_profile(
 @router.get(
     "/activity",
     response_model=UserActivityStats,
+    response_model_by_alias=True,
     summary="Get user activity stats",
     description="Get activity statistics for authenticated user",
 )
