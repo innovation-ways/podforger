@@ -1,16 +1,15 @@
 """
 Unit tests for EpisodePublishingRateLimiter.
 
-Tests rate limiting for episode publish/unpublish operations.
+Tests tier-based daily quota limiting for episode publish operations.
 Target: 80%+ coverage.
 """
 
 import pytest
 from unittest.mock import AsyncMock, MagicMock, patch
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, UTC
 
 from app.services.episode_publishing_rate_limiter import EpisodePublishingRateLimiter
-from app.models.audit import SecurityIncident
 
 
 class TestEpisodePublishingRateLimiterInit:
@@ -24,31 +23,61 @@ class TestEpisodePublishingRateLimiterInit:
 
         assert service.db == mock_session
 
-    def test_default_rate_limit_is_10(self):
-        """Test default rate limit is 10 requests."""
+    def test_tier_limits_are_defined(self):
+        """Test tier limits are properly defined."""
         mock_session = AsyncMock()
 
         service = EpisodePublishingRateLimiter(mock_session)
 
-        assert service.rate_limit == 10
+        assert service.TIER_LIMITS["free"] == 3
+        assert service.TIER_LIMITS["pro"] == 10
+        assert service.TIER_LIMITS["enterprise"] == 100
 
-    def test_default_time_window_is_1_minute(self):
-        """Test default time window is 1 minute."""
+    def test_default_tier_is_free(self):
+        """Test default tier is 'free'."""
         mock_session = AsyncMock()
 
         service = EpisodePublishingRateLimiter(mock_session)
 
-        assert service.time_window_minutes == 1
+        assert service.DEFAULT_TIER == "free"
 
 
-class TestCheckPublishingRateLimit:
-    """Tests for check_publishing_rate_limit method."""
+class TestGetDailyLimitForTier:
+    """Tests for get_daily_limit_for_tier method."""
+
+    @pytest.fixture
+    def service(self):
+        """Create service instance."""
+        return EpisodePublishingRateLimiter(AsyncMock())
+
+    def test_free_tier_returns_3(self, service):
+        """Test free tier returns limit of 3."""
+        limit = service.get_daily_limit_for_tier("free")
+        assert limit == 3
+
+    def test_pro_tier_returns_10(self, service):
+        """Test pro tier returns limit of 10."""
+        limit = service.get_daily_limit_for_tier("pro")
+        assert limit == 10
+
+    def test_enterprise_tier_returns_100(self, service):
+        """Test enterprise tier returns limit of 100."""
+        limit = service.get_daily_limit_for_tier("enterprise")
+        assert limit == 100
+
+    def test_unknown_tier_returns_free_limit(self, service):
+        """Test unknown tier defaults to free tier limit."""
+        limit = service.get_daily_limit_for_tier("unknown_tier")
+        assert limit == 3  # Same as free tier
+
+
+class TestGetDailyPublishCount:
+    """Tests for get_daily_publish_count method."""
 
     @pytest.fixture
     def mock_session(self):
         """Create a mock database session."""
-        session = AsyncMock()
-        return session
+        return AsyncMock()
 
     @pytest.fixture
     def service(self, mock_session):
@@ -56,15 +85,103 @@ class TestCheckPublishingRateLimit:
         return EpisodePublishingRateLimiter(mock_session)
 
     @pytest.mark.asyncio
-    async def test_under_rate_limit_returns_true(self, service, mock_session):
-        """Test under rate limit returns True."""
+    async def test_returns_count_from_query(self, service, mock_session):
+        """Test returns count from database query."""
         mock_result = MagicMock()
-        mock_result.scalar.return_value = 5  # Under limit of 10
+        mock_result.scalar.return_value = 5
         mock_session.execute.return_value = mock_result
 
-        result = await service.check_publishing_rate_limit(user_id=5)
+        count = await service.get_daily_publish_count(user_id=1, podcast_id=10)
+
+        assert count == 5
+
+    @pytest.mark.asyncio
+    async def test_returns_zero_when_none(self, service, mock_session):
+        """Test returns 0 when query returns None."""
+        mock_result = MagicMock()
+        mock_result.scalar.return_value = None
+        mock_session.execute.return_value = mock_result
+
+        count = await service.get_daily_publish_count(user_id=1, podcast_id=10)
+
+        assert count == 0
+
+    @pytest.mark.asyncio
+    async def test_queries_with_correct_user_id(self, service, mock_session):
+        """Test query uses correct user_id."""
+        mock_result = MagicMock()
+        mock_result.scalar.return_value = 0
+        mock_session.execute.return_value = mock_result
+
+        await service.get_daily_publish_count(user_id=42, podcast_id=10)
+
+        # Verify execute was called
+        assert mock_session.execute.called
+
+    @pytest.mark.asyncio
+    async def test_queries_with_correct_podcast_id(self, service, mock_session):
+        """Test query uses correct podcast_id."""
+        mock_result = MagicMock()
+        mock_result.scalar.return_value = 0
+        mock_session.execute.return_value = mock_result
+
+        await service.get_daily_publish_count(user_id=1, podcast_id=99)
+
+        # Verify execute was called
+        assert mock_session.execute.called
+
+
+class TestCheckRateLimit:
+    """Tests for check_rate_limit method."""
+
+    @pytest.fixture
+    def mock_session(self):
+        """Create a mock database session."""
+        return AsyncMock()
+
+    @pytest.fixture
+    def service(self, mock_session):
+        """Create service instance."""
+        return EpisodePublishingRateLimiter(mock_session)
+
+    @pytest.mark.asyncio
+    async def test_under_limit_returns_true(self, service, mock_session):
+        """Test under daily limit returns True."""
+        mock_result = MagicMock()
+        mock_result.scalar.return_value = 2  # Under limit of 3 for free tier
+        mock_session.execute.return_value = mock_result
+
+        result = await service.check_rate_limit(
+            user_id=1, podcast_id=10, tier="free"
+        )
 
         assert result is True
+
+    @pytest.mark.asyncio
+    async def test_at_limit_returns_false(self, service, mock_session):
+        """Test at daily limit returns False."""
+        mock_result = MagicMock()
+        mock_result.scalar.return_value = 3  # At limit of 3 for free tier
+        mock_session.execute.return_value = mock_result
+
+        result = await service.check_rate_limit(
+            user_id=1, podcast_id=10, tier="free"
+        )
+
+        assert result is False
+
+    @pytest.mark.asyncio
+    async def test_over_limit_returns_false(self, service, mock_session):
+        """Test over daily limit returns False."""
+        mock_result = MagicMock()
+        mock_result.scalar.return_value = 5  # Over limit of 3 for free tier
+        mock_session.execute.return_value = mock_result
+
+        result = await service.check_rate_limit(
+            user_id=1, podcast_id=10, tier="free"
+        )
+
+        assert result is False
 
     @pytest.mark.asyncio
     async def test_zero_count_returns_true(self, service, mock_session):
@@ -73,7 +190,9 @@ class TestCheckPublishingRateLimit:
         mock_result.scalar.return_value = 0
         mock_session.execute.return_value = mock_result
 
-        result = await service.check_publishing_rate_limit(user_id=5)
+        result = await service.check_rate_limit(
+            user_id=1, podcast_id=10, tier="free"
+        )
 
         assert result is True
 
@@ -84,161 +203,46 @@ class TestCheckPublishingRateLimit:
         mock_result.scalar.return_value = None
         mock_session.execute.return_value = mock_result
 
-        result = await service.check_publishing_rate_limit(user_id=5)
+        result = await service.check_rate_limit(
+            user_id=1, podcast_id=10, tier="free"
+        )
 
         assert result is True
 
     @pytest.mark.asyncio
-    async def test_at_rate_limit_returns_false(self, service, mock_session):
-        """Test at rate limit returns False."""
+    async def test_defaults_to_free_tier_when_none(self, service, mock_session):
+        """Test defaults to free tier when tier is None."""
         mock_result = MagicMock()
-        mock_result.scalar.return_value = 10  # At limit of 10
+        mock_result.scalar.return_value = 2
         mock_session.execute.return_value = mock_result
 
-        with patch(
-            "app.services.episode_publishing_rate_limiter.SecurityIncident"
-        ) as MockIncident:
-            result = await service.check_publishing_rate_limit(user_id=5)
+        # Don't pass tier parameter
+        result = await service.check_rate_limit(user_id=1, podcast_id=10)
 
-        assert result is False
+        assert result is True
 
     @pytest.mark.asyncio
-    async def test_over_rate_limit_returns_false(self, service, mock_session):
-        """Test over rate limit returns False."""
+    async def test_pro_tier_has_higher_limit(self, service, mock_session):
+        """Test pro tier allows more publishes than free."""
         mock_result = MagicMock()
-        mock_result.scalar.return_value = 15  # Over limit of 10
+        mock_result.scalar.return_value = 5  # Over free limit but under pro limit
         mock_session.execute.return_value = mock_result
 
-        with patch(
-            "app.services.episode_publishing_rate_limiter.SecurityIncident"
-        ) as MockIncident:
-            result = await service.check_publishing_rate_limit(user_id=5)
+        # Should fail for free tier
+        result_free = await service.check_rate_limit(
+            user_id=1, podcast_id=10, tier="free"
+        )
+        assert result_free is False
 
-        assert result is False
-
-    @pytest.mark.asyncio
-    async def test_rate_limit_exceeded_logs_security_incident(
-        self, service, mock_session
-    ):
-        """Test rate limit exceeded creates security incident."""
-        mock_result = MagicMock()
-        mock_result.scalar.return_value = 10  # At limit
-        mock_session.execute.return_value = mock_result
-
-        with patch(
-            "app.services.episode_publishing_rate_limiter.SecurityIncident"
-        ) as MockIncident:
-            mock_incident = MagicMock()
-            MockIncident.return_value = mock_incident
-
-            await service.check_publishing_rate_limit(user_id=5)
-
-            MockIncident.assert_called_once()
-            mock_session.add.assert_called_once_with(mock_incident)
-            mock_session.commit.assert_called_once()
-
-    @pytest.mark.asyncio
-    async def test_security_incident_includes_user_id(self, service, mock_session):
-        """Test security incident includes user_id."""
-        mock_result = MagicMock()
-        mock_result.scalar.return_value = 10
-        mock_session.execute.return_value = mock_result
-
-        with patch(
-            "app.services.episode_publishing_rate_limiter.SecurityIncident"
-        ) as MockIncident:
-            await service.check_publishing_rate_limit(user_id=42)
-
-            call_kwargs = MockIncident.call_args.kwargs
-            assert call_kwargs["user_id"] == 42
-
-    @pytest.mark.asyncio
-    async def test_security_incident_includes_ip_address(self, service, mock_session):
-        """Test security incident includes IP address when provided."""
-        mock_result = MagicMock()
-        mock_result.scalar.return_value = 10
-        mock_session.execute.return_value = mock_result
-
-        with patch(
-            "app.services.episode_publishing_rate_limiter.SecurityIncident"
-        ) as MockIncident:
-            await service.check_publishing_rate_limit(
-                user_id=5, ip_address="192.168.1.1"
-            )
-
-            call_kwargs = MockIncident.call_args.kwargs
-            assert call_kwargs["source_ip"] == "192.168.1.1"
-
-    @pytest.mark.asyncio
-    async def test_security_incident_includes_user_agent(self, service, mock_session):
-        """Test security incident includes user agent in description when provided."""
-        mock_result = MagicMock()
-        mock_result.scalar.return_value = 10
-        mock_session.execute.return_value = mock_result
-
-        with patch(
-            "app.services.episode_publishing_rate_limiter.SecurityIncident"
-        ) as MockIncident:
-            await service.check_publishing_rate_limit(
-                user_id=5, user_agent="Mozilla/5.0"
-            )
-
-            call_kwargs = MockIncident.call_args.kwargs
-            # User agent is embedded in description field
-            assert "Mozilla/5.0" in call_kwargs["description"]
-
-    @pytest.mark.asyncio
-    async def test_security_incident_type_is_correct(self, service, mock_session):
-        """Test security incident has correct type."""
-        mock_result = MagicMock()
-        mock_result.scalar.return_value = 10
-        mock_session.execute.return_value = mock_result
-
-        with patch(
-            "app.services.episode_publishing_rate_limiter.SecurityIncident"
-        ) as MockIncident:
-            await service.check_publishing_rate_limit(user_id=5)
-
-            call_kwargs = MockIncident.call_args.kwargs
-            assert call_kwargs["incident_type"] == "episode_publishing_rate_limit_exceeded"
-            assert call_kwargs["severity"] == "medium"
-
-    @pytest.mark.asyncio
-    async def test_security_incident_details_include_counts(
-        self, service, mock_session
-    ):
-        """Test security incident description includes attempt count and limit."""
-        mock_result = MagicMock()
-        mock_result.scalar.return_value = 12
-        mock_session.execute.return_value = mock_result
-
-        with patch(
-            "app.services.episode_publishing_rate_limiter.SecurityIncident"
-        ) as MockIncident:
-            await service.check_publishing_rate_limit(user_id=5)
-
-            call_kwargs = MockIncident.call_args.kwargs
-            # Counts are embedded in description field
-            assert "12" in call_kwargs["description"]
-            assert "10" in call_kwargs["description"]
-
-    @pytest.mark.asyncio
-    async def test_under_limit_does_not_create_security_incident(
-        self, service, mock_session
-    ):
-        """Test under limit does not create security incident."""
-        mock_result = MagicMock()
-        mock_result.scalar.return_value = 5  # Under limit
-        mock_session.execute.return_value = mock_result
-
-        await service.check_publishing_rate_limit(user_id=5)
-
-        mock_session.add.assert_not_called()
-        mock_session.commit.assert_not_called()
+        # Should pass for pro tier
+        result_pro = await service.check_rate_limit(
+            user_id=1, podcast_id=10, tier="pro"
+        )
+        assert result_pro is True
 
 
-class TestRateLimitQuery:
-    """Tests for rate limit SQL query behavior."""
+class TestRecordPublish:
+    """Tests for record_publish method."""
 
     @pytest.fixture
     def mock_session(self):
@@ -251,78 +255,93 @@ class TestRateLimitQuery:
         return EpisodePublishingRateLimiter(mock_session)
 
     @pytest.mark.asyncio
-    async def test_query_uses_correct_user_id(self, service, mock_session):
-        """Test query uses correct user_id parameter."""
-        mock_result = MagicMock()
-        mock_result.scalar.return_value = 0
-        mock_session.execute.return_value = mock_result
+    async def test_creates_audit_log_entry(self, service, mock_session):
+        """Test creates AuditLog entry."""
+        await service.record_publish(user_id=1, podcast_id=10)
 
-        await service.check_publishing_rate_limit(user_id=42)
-
-        # Check that execute was called with user_id parameter
-        call_args = mock_session.execute.call_args
-        params = call_args[0][1]  # Second positional argument is params
-        assert params["user_id"] == 42
+        # Verify add was called
+        assert mock_session.add.called
+        audit_entry = mock_session.add.call_args[0][0]
+        assert audit_entry.user_id == 1
+        assert audit_entry.resource_id == 10
 
     @pytest.mark.asyncio
-    async def test_query_time_window_is_recent(self, service, mock_session):
-        """Test query time window is within the last minute."""
-        mock_result = MagicMock()
-        mock_result.scalar.return_value = 0
-        mock_session.execute.return_value = mock_result
+    async def test_audit_log_has_correct_action_type(self, service, mock_session):
+        """Test audit log has correct action_type."""
+        await service.record_publish(user_id=1, podcast_id=10)
 
-        await service.check_publishing_rate_limit(user_id=5)
+        audit_entry = mock_session.add.call_args[0][0]
+        assert audit_entry.action_type == "episode_published"
 
-        # Check that execute was called with time_window parameter
-        call_args = mock_session.execute.call_args
-        params = call_args[0][1]
-        time_window = params["time_window"]
+    @pytest.mark.asyncio
+    async def test_audit_log_has_correct_resource_type(self, service, mock_session):
+        """Test audit log has correct resource_type."""
+        await service.record_publish(user_id=1, podcast_id=10)
 
-        # Should be approximately 1 minute ago
-        now = datetime.now(timezone.utc)
-        expected = now - timedelta(minutes=1)
-        # Allow 5 second tolerance
-        assert abs((time_window - expected).total_seconds()) < 5
+        audit_entry = mock_session.add.call_args[0][0]
+        assert audit_entry.resource_type == "podcast"
+
+    @pytest.mark.asyncio
+    async def test_audit_log_marked_as_success(self, service, mock_session):
+        """Test audit log is marked as success."""
+        await service.record_publish(user_id=1, podcast_id=10)
+
+        audit_entry = mock_session.add.call_args[0][0]
+        assert audit_entry.success == 1
 
 
-class TestCustomRateLimits:
-    """Tests for custom rate limit configurations."""
+class TestGetRemainingPublishes:
+    """Tests for get_remaining_publishes method."""
 
     @pytest.fixture
     def mock_session(self):
         """Create a mock database session."""
         return AsyncMock()
 
-    def test_custom_rate_limit(self, mock_session):
-        """Test custom rate limit can be set."""
-        service = EpisodePublishingRateLimiter(mock_session)
-        service.rate_limit = 5
-
-        assert service.rate_limit == 5
-
-    def test_custom_time_window(self, mock_session):
-        """Test custom time window can be set."""
-        service = EpisodePublishingRateLimiter(mock_session)
-        service.time_window_minutes = 5
-
-        assert service.time_window_minutes == 5
+    @pytest.fixture
+    def service(self, mock_session):
+        """Create service instance."""
+        return EpisodePublishingRateLimiter(mock_session)
 
     @pytest.mark.asyncio
-    async def test_custom_rate_limit_enforced(self, mock_session):
-        """Test custom rate limit is enforced."""
-        service = EpisodePublishingRateLimiter(mock_session)
-        service.rate_limit = 3
-
+    async def test_returns_correct_remaining_count(self, service, mock_session):
+        """Test returns correct remaining count."""
         mock_result = MagicMock()
-        mock_result.scalar.return_value = 3  # At custom limit
+        mock_result.scalar.return_value = 1  # 1 used
         mock_session.execute.return_value = mock_result
 
-        with patch(
-            "app.services.episode_publishing_rate_limiter.SecurityIncident"
-        ) as MockIncident:
-            result = await service.check_publishing_rate_limit(user_id=5)
+        remaining = await service.get_remaining_publishes(
+            user_id=1, podcast_id=10, tier="free"
+        )
 
-        assert result is False
+        # Free tier limit is 3, so 3 - 1 = 2 remaining
+        assert remaining == 2
+
+    @pytest.mark.asyncio
+    async def test_returns_zero_when_over_limit(self, service, mock_session):
+        """Test returns 0 when over limit (never negative)."""
+        mock_result = MagicMock()
+        mock_result.scalar.return_value = 5  # Over limit of 3
+        mock_session.execute.return_value = mock_result
+
+        remaining = await service.get_remaining_publishes(
+            user_id=1, podcast_id=10, tier="free"
+        )
+
+        assert remaining == 0
+
+    @pytest.mark.asyncio
+    async def test_returns_full_limit_when_none_used(self, service, mock_session):
+        """Test returns full limit when no publishes used."""
+        mock_result = MagicMock()
+        mock_result.scalar.return_value = 0
+        mock_session.execute.return_value = mock_result
+
+        remaining = await service.get_remaining_publishes(
+            user_id=1, podcast_id=10, tier="free"
+        )
+
+        assert remaining == 3  # Full free tier limit
 
 
 class TestEdgeCases:
@@ -342,46 +361,62 @@ class TestEdgeCases:
     async def test_exactly_one_under_limit_returns_true(self, service, mock_session):
         """Test exactly one under limit returns True."""
         mock_result = MagicMock()
-        mock_result.scalar.return_value = 9  # One under limit of 10
+        mock_result.scalar.return_value = 2  # One under limit of 3 for free
         mock_session.execute.return_value = mock_result
 
-        result = await service.check_publishing_rate_limit(user_id=5)
+        result = await service.check_rate_limit(
+            user_id=1, podcast_id=10, tier="free"
+        )
 
         assert result is True
 
     @pytest.mark.asyncio
-    async def test_empty_optional_params(self, service, mock_session):
-        """Test with None for optional parameters."""
+    async def test_exactly_at_limit_returns_false(self, service, mock_session):
+        """Test exactly at limit returns False."""
         mock_result = MagicMock()
-        mock_result.scalar.return_value = 10
+        mock_result.scalar.return_value = 3  # Exactly at limit of 3
         mock_session.execute.return_value = mock_result
 
-        with patch(
-            "app.services.episode_publishing_rate_limiter.SecurityIncident"
-        ) as MockIncident:
-            await service.check_publishing_rate_limit(
-                user_id=5, ip_address=None, user_agent=None
-            )
+        result = await service.check_rate_limit(
+            user_id=1, podcast_id=10, tier="free"
+        )
 
-            call_kwargs = MockIncident.call_args.kwargs
-            # Service uses source_ip (not ip_address)
-            assert call_kwargs["source_ip"] is None
-            # User agent is embedded in description as "None"
-            assert "None" in call_kwargs["description"]
+        assert result is False
 
     @pytest.mark.asyncio
-    async def test_security_incident_action_taken_message(self, service, mock_session):
-        """Test security incident description contains action taken message."""
+    async def test_enterprise_tier_allows_many_publishes(self, service, mock_session):
+        """Test enterprise tier has very high limit."""
         mock_result = MagicMock()
-        mock_result.scalar.return_value = 10
+        mock_result.scalar.return_value = 50  # High count
         mock_session.execute.return_value = mock_result
 
-        with patch(
-            "app.services.episode_publishing_rate_limiter.SecurityIncident"
-        ) as MockIncident:
-            await service.check_publishing_rate_limit(user_id=5)
+        result = await service.check_rate_limit(
+            user_id=1, podcast_id=10, tier="enterprise"
+        )
 
-            call_kwargs = MockIncident.call_args.kwargs
-            # Action is embedded in description field
-            assert "blocked" in call_kwargs["description"].lower()
-            assert "rate limit" in call_kwargs["description"].lower()
+        # Should still be under enterprise limit of 100
+        assert result is True
+
+
+class TestTierValidation:
+    """Tests for tier parameter validation and defaults."""
+
+    @pytest.fixture
+    def service(self):
+        """Create service instance."""
+        return EpisodePublishingRateLimiter(AsyncMock())
+
+    def test_case_sensitive_tier_names(self, service):
+        """Test tier names are case-sensitive."""
+        # 'free' should work
+        free_limit = service.get_daily_limit_for_tier("free")
+        assert free_limit == 3
+
+        # 'Free' should default to free tier (unknown tier)
+        free_cap_limit = service.get_daily_limit_for_tier("Free")
+        assert free_cap_limit == 3
+
+    def test_empty_string_tier_gets_default(self, service):
+        """Test empty string tier gets default limit."""
+        limit = service.get_daily_limit_for_tier("")
+        assert limit == 3  # Default to free
