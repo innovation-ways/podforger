@@ -22,18 +22,22 @@ pytestmark = [pytest.mark.integration, pytest.mark.asyncio]
 
 @pytest.fixture
 async def subscription_plans(db_session):
-    """Create subscription plans for testing."""
+    """Create subscription plans for testing.
+
+    Uses unique names (free_test, pro_test, pro_annual_test) to avoid
+    conflicts with seeded plans from tier_config_seed.
+    """
     free = SubscriptionPlan(
-        name="free",
-        display_name="Free Tier",
+        name="free_test",
+        display_name="Free Tier Test",
         price_cents=0,
         monthly_minutes=60,
         is_active=True,
         billing_interval="month",
     )
     pro = SubscriptionPlan(
-        name="pro",
-        display_name="Pro Tier",
+        name="pro_test",
+        display_name="Pro Tier Test",
         price_cents=2999,
         monthly_minutes=300,
         stripe_price_id="price_pro_test",
@@ -42,8 +46,8 @@ async def subscription_plans(db_session):
         plan_group_id=1,
     )
     pro_annual = SubscriptionPlan(
-        name="pro_annual",
-        display_name="Pro Annual",
+        name="pro_annual_test",
+        display_name="Pro Annual Test",
         price_cents=29990,
         monthly_minutes=300,
         stripe_price_id="price_pro_annual_test",

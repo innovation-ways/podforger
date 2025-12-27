@@ -157,13 +157,19 @@ class LLMConfigService:
 
             # Check if it's a duplicate default constraint violation
             if is_default_for_context and "idx_llm_config_unique_default" in str(e):
+                # Get the existing default to provide a helpful error message
+                existing_default = await self.get_default_for_context(usage_context)
+                existing_name = existing_default.config_name if existing_default else "Unknown"
+
                 logger.warning(
                     "duplicate_default_for_context",
                     usage_context=usage_context,
                     new_config=config_name,
+                    existing_default=existing_name,
                 )
                 raise ValueError(
-                    f"A default configuration already exists for context '{usage_context}'"
+                    f"A default configuration already exists for context '{usage_context}'. "
+                    f"Existing default: '{existing_name}'"
                 ) from e
 
             # Re-raise other integrity errors (e.g., unique config_name violation)

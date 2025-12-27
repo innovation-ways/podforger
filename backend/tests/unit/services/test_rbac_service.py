@@ -237,7 +237,11 @@ class TestRBACServiceCanManagePodcast:
         mock_result_podcast = MagicMock()
         mock_result_podcast.scalar_one_or_none.return_value = None
 
-        mock_session.execute.side_effect = [mock_result_user, mock_result_podcast]
+        # Third call - UserPodcast role check returns None (no role assignment)
+        mock_result_user_podcast = MagicMock()
+        mock_result_user_podcast.scalar_one_or_none.return_value = None
+
+        mock_session.execute.side_effect = [mock_result_user, mock_result_podcast, mock_result_user_podcast]
 
         result = await service.can_manage_podcast(user_id=1, podcast_id=100)
 
@@ -254,7 +258,11 @@ class TestRBACServiceCanManagePodcast:
         mock_result_podcast = MagicMock()
         mock_result_podcast.scalar_one_or_none.return_value = None
 
-        mock_session.execute.side_effect = [mock_result_user, mock_result_podcast]
+        # Third call - UserPodcast role check returns None (no role assignment)
+        mock_result_user_podcast = MagicMock()
+        mock_result_user_podcast.scalar_one_or_none.return_value = None
+
+        mock_session.execute.side_effect = [mock_result_user, mock_result_podcast, mock_result_user_podcast]
 
         result = await service.can_manage_podcast(user_id=999, podcast_id=100)
 

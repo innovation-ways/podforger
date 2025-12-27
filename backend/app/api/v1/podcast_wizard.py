@@ -457,6 +457,7 @@ async def update_podcast(
     # Handle caster updates - frontend sends caster_ref_id values, but we store caster_id values
     # in eligible_host_casters/eligible_guest_casters. Need to translate ref_id -> caster_id.
     from app.models.caster import Caster
+    from app.models.caster_ref import CasterRef
 
     if request.hostCasterId is not None:
         # Look up the caster by caster_ref_id for this podcast
@@ -481,8 +482,37 @@ async def update_podcast(
             if existing_caster:
                 podcast.eligible_host_casters = [existing_caster.caster_id]
             else:
-                # Invalid caster ID - clear the selection
-                podcast.eligible_host_casters = []
+                # Check if this is a valid caster_ref_id and create a new caster
+                ref_query = select(CasterRef).where(
+                    CasterRef.caster_ref_id == request.hostCasterId,
+                    CasterRef.is_active == True
+                )
+                ref_result = await db.execute(ref_query)
+                caster_ref = ref_result.scalars().first()
+                if caster_ref:
+                    # Create new caster from reference
+                    new_caster = Caster(
+                        podcast_id=podcast.podcast_id,
+                        caster_ref_id=caster_ref.caster_ref_id,
+                        caster_name=caster_ref.caster_name,
+                        caster_bio=caster_ref.caster_bio,
+                        role="host",
+                        personality_traits=caster_ref.personality_traits,
+                        expertise_areas=caster_ref.expertise_areas,
+                        voice_provider="vibevoice",
+                        voice_filename=caster_ref.voice_filename,
+                        language_code=caster_ref.language_code,
+                        is_active=True,
+                    )
+                    db.add(new_caster)
+                    await db.flush()
+                    podcast.eligible_host_casters = [new_caster.caster_id]
+                else:
+                    # Invalid caster ID - raise error instead of silently clearing
+                    raise HTTPException(
+                        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                        detail=f"Caster reference {request.hostCasterId} not found or inactive"
+                    )
 
     if request.guestCasterIds is not None:
         guest_caster_ids = []
@@ -507,6 +537,38 @@ async def update_podcast(
                 existing_guest = existing_guest_result.scalars().first()
                 if existing_guest:
                     guest_caster_ids.append(existing_guest.caster_id)
+                else:
+                    # Check if this is a valid caster_ref_id and create a new caster
+                    ref_query = select(CasterRef).where(
+                        CasterRef.caster_ref_id == ref_id,
+                        CasterRef.is_active == True
+                    )
+                    ref_result = await db.execute(ref_query)
+                    guest_ref = ref_result.scalars().first()
+                    if guest_ref:
+                        # Create new caster from reference
+                        new_guest = Caster(
+                            podcast_id=podcast.podcast_id,
+                            caster_ref_id=guest_ref.caster_ref_id,
+                            caster_name=guest_ref.caster_name,
+                            caster_bio=guest_ref.caster_bio,
+                            role="guest",
+                            personality_traits=guest_ref.personality_traits,
+                            expertise_areas=guest_ref.expertise_areas,
+                            voice_provider="vibevoice",
+                            voice_filename=guest_ref.voice_filename,
+                            language_code=guest_ref.language_code,
+                            is_active=True,
+                        )
+                        db.add(new_guest)
+                        await db.flush()
+                        guest_caster_ids.append(new_guest.caster_id)
+                    else:
+                        # Invalid caster ID - raise error instead of silently skipping
+                        raise HTTPException(
+                            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                            detail=f"Caster reference {ref_id} not found or inactive"
+                        )
 
         podcast.eligible_guest_casters = guest_caster_ids
     if request.contentAreaIds is not None:

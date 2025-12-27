@@ -32,7 +32,17 @@ pytestmark = [pytest.mark.integration, pytest.mark.asyncio]
 
 @pytest_asyncio.fixture
 async def tier_config(db_session):
-    """Create tier configuration for testing."""
+    """Get or create Pro tier configuration for testing."""
+    # Try to get existing tier first (from seed data)
+    result = await db_session.execute(
+        select(TierConfiguration).where(TierConfiguration.tier_name == "pro")
+    )
+    tier = result.scalar_one_or_none()
+
+    if tier:
+        return tier
+
+    # Create if not exists (fallback for tests without seed data)
     tier = TierConfiguration(
         tier_name="pro",
         display_name="Pro",
@@ -55,7 +65,17 @@ async def tier_config(db_session):
 
 @pytest_asyncio.fixture
 async def subscription_plan(db_session, tier_config):
-    """Create subscription plan for testing."""
+    """Get or create Pro subscription plan for testing."""
+    # Try to get existing plan first (from seed data)
+    result = await db_session.execute(
+        select(SubscriptionPlan).where(SubscriptionPlan.name == "pro")
+    )
+    plan = result.scalar_one_or_none()
+
+    if plan:
+        return plan
+
+    # Create if not exists (fallback for tests without seed data)
     plan = SubscriptionPlan(
         name="pro",
         display_name="Pro Tier",

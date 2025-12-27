@@ -1,0 +1,7 @@
+Collecting freezegun
+  Using cached freezegun-1.5.5-py3-none-any.whl.metadata (13 kB)
+Requirement already satisfied: python-dateutil>=2.7 in ./.venv/lib/python3.12/site-packages (from freezegun) (2.9.0.post0)
+Requirement already satisfied: six>=1.5 in ./.venv/lib/python3.12/site-packages (from python-dateutil>=2.7->freezegun) (1.17.0)
+Using cached freezegun-1.5.5-py3-none-any.whl (19 kB)
+Installing collected packages: freezegun
+Successfully installed freezegun-1.5.5

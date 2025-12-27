@@ -20,6 +20,11 @@ class TestContentAreasAPI:
     @pytest.fixture
     async def content_areas(self, session) -> list[ContentArea]:
         """Create sample content areas for testing."""
+        # Delete any seeded content areas first (from caster_ref_seed)
+        from sqlalchemy import delete
+        await session.execute(delete(ContentArea))
+        await session.commit()
+
         areas = [
             ContentArea(
                 name="Technology",
@@ -116,6 +121,11 @@ class TestContentAreasAPI:
 
     async def test_get_content_areas_empty(self, session, client: AsyncClient):
         """Test listing content areas when none exist."""
+        # Delete any seeded content areas (from caster_ref_seed)
+        from sqlalchemy import delete
+        await session.execute(delete(ContentArea))
+        await session.commit()
+
         response = await client.get("/api/v1/admin/content-areas")
 
         assert response.status_code == status.HTTP_200_OK
@@ -124,6 +134,11 @@ class TestContentAreasAPI:
 
     async def test_get_content_areas_only_inactive(self, session, client: AsyncClient):
         """Test when all content areas are inactive."""
+        # Delete any seeded content areas first
+        from sqlalchemy import delete
+        await session.execute(delete(ContentArea))
+        await session.commit()
+
         inactive = ContentArea(
             name="Inactive Only",
             slug="inactive",
@@ -261,6 +276,11 @@ class TestContentAreasAPI:
 
     async def test_get_content_areas_same_display_order(self, session, client: AsyncClient):
         """Test ordering when multiple areas have same display_order."""
+        # Delete any seeded content areas first
+        from sqlalchemy import delete
+        await session.execute(delete(ContentArea))
+        await session.commit()
+
         areas = [
             ContentArea(
                 name="Alpha Area",

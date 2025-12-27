@@ -9,8 +9,6 @@ Target: 80%+ coverage
 import pytest
 from httpx import AsyncClient
 
-from app.models.billing import SubscriptionPlan
-
 
 @pytest.mark.asyncio
 class TestPricingApiF082:
@@ -22,31 +20,8 @@ class TestPricingApiF082:
         db_session,
     ):
         """Test GET /pricing returns annualPricing for Pro tier."""
-        # Create test plans with plan_group_id
-        monthly_plan = SubscriptionPlan(
-            name="pro_monthly",
-            display_name="Pro (Monthly)",
-            price_cents=1000,
-            currency="USD",
-            billing_interval="month",
-            monthly_minutes=240,
-            plan_group_id=1,
-            is_active=True,
-        )
-        annual_plan = SubscriptionPlan(
-            name="pro_annual",
-            display_name="Pro (Annual)",
-            price_cents=10000,
-            currency="USD",
-            billing_interval="year",
-            monthly_minutes=240,
-            plan_group_id=1,
-            is_active=True,
-        )
-
-        db_session.add(monthly_plan)
-        db_session.add(annual_plan)
-        await db_session.commit()
+        # Pro monthly and annual plans already exist from seed data (both with plan_group_id=1)
+        # No need to create them - just verify the API response
 
         # Make request
         response = await client.get("/api/v1/pricing")
@@ -60,14 +35,23 @@ class TestPricingApiF082:
             None
         )
 
-        # If tier exists, verify annual pricing structure
-        if pro_tier:
-            if pro_tier.get("annualPricing"):
-                assert "priceCents" in pro_tier["annualPricing"]
-                assert "monthlyCostCents" in pro_tier["annualPricing"]
-                assert "savingsPercent" in pro_tier["annualPricing"]
-                assert "savingsCents" in pro_tier["annualPricing"]
-                assert pro_tier["annualPricing"]["billingInterval"] == "year"
+        # Pro tier should exist from seed data
+        assert pro_tier is not None, "Pro tier not found in pricing response"
+
+        # Verify annual pricing structure exists and has required fields
+        assert pro_tier.get("annualPricing") is not None, "Pro tier missing annualPricing"
+        annual = pro_tier["annualPricing"]
+
+        assert "priceCents" in annual
+        assert "monthlyCostCents" in annual
+        assert "savingsPercent" in annual
+        assert "savingsCents" in annual
+        assert annual["billingInterval"] == "year"
+
+        # Verify the values make sense
+        assert annual["priceCents"] > 0, "Annual price should be positive"
+        assert annual["monthlyCostCents"] > 0, "Monthly cost should be positive"
+        assert annual["savingsPercent"] >= 0, "Savings percent should be non-negative"
 
     async def test_pricing_response_includes_plan_group_id(
         self,
@@ -75,20 +59,8 @@ class TestPricingApiF082:
         db_session,
     ):
         """Test pricing response includes planGroupId in pricing object."""
-        # Create test plan
-        plan = SubscriptionPlan(
-            name="pro_monthly",
-            display_name="Pro",
-            price_cents=1000,
-            currency="USD",
-            billing_interval="month",
-            monthly_minutes=240,
-            plan_group_id=1,
-            is_active=True,
-        )
-
-        db_session.add(plan)
-        await db_session.commit()
+        # Pro plan already exists from seed data (with plan_group_id=1)
+        # No need to create it - just verify the API response
 
         response = await client.get("/api/v1/pricing")
 
@@ -104,20 +76,8 @@ class TestPricingApiF082:
         db_session,
     ):
         """Test free tier has annualPricing as null."""
-        # Create free plan without group_id
-        free_plan = SubscriptionPlan(
-            name="free",
-            display_name="Free",
-            price_cents=0,
-            currency="USD",
-            billing_interval="month",
-            monthly_minutes=30,
-            plan_group_id=None,  # No group
-            is_active=True,
-        )
-
-        db_session.add(free_plan)
-        await db_session.commit()
+        # Free plan already exists from seed data (without plan_group_id)
+        # No need to create it - just verify the API response
 
         response = await client.get("/api/v1/pricing")
 
@@ -130,9 +90,11 @@ class TestPricingApiF082:
             None
         )
 
-        if free_tier:
-            # annualPricing should be null/None for free tier
-            assert free_tier.get("annualPricing") is None
+        # Free tier should exist from seed data
+        assert free_tier is not None, "Free tier not found in pricing response"
+
+        # annualPricing should be null/None for free tier (no annual variant)
+        assert free_tier.get("annualPricing") is None, "Free tier should not have annual pricing"
 
     async def test_pricing_caching_works(
         self,

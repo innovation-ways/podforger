@@ -429,33 +429,11 @@ class TestUpgradeOptionsEndpoint:
         test_user: User,
         auth_headers: dict,
         db_session,
+        free_tier_config: TierConfiguration,
+        pro_tier_config: TierConfiguration,
     ):
         """Test upgrade options returns plans for free user."""
-        # Arrange: Create tier configurations
-        free_tier = TierConfiguration(
-            tier_name="free",
-            display_name="Free Tier",
-            monthly_minutes_quota=30,
-            max_podcasts=1,
-            max_episode_duration_minutes=15,
-            retention_days=30,
-            sort_order=1,
-            is_active=True,
-        )
-        pro_tier = TierConfiguration(
-            tier_name="pro",
-            display_name="Pro Tier",
-            monthly_minutes_quota=240,
-            max_podcasts=None,
-            max_episode_duration_minutes=60,
-            retention_days=365,
-            can_publish_publicly=True,
-            has_analytics=True,
-            sort_order=2,
-            is_active=True,
-        )
-        db_session.add_all([free_tier, pro_tier])
-        await db_session.flush()
+        # Arrange: Use existing tier configurations from fixtures
 
         # Create subscription plans
         pro_monthly = SubscriptionPlan(
@@ -470,13 +448,13 @@ class TestUpgradeOptionsEndpoint:
             is_active=True,
         )
         pro_annual = SubscriptionPlan(
-            name="pro_annual",
+            name="pro_annual_test",  # Use unique name to avoid conflict with seed data
             display_name="Pro Annual",
             price_cents=10000,
             currency="USD",
             monthly_minutes=240,
             billing_interval="year",
-            stripe_price_id="price_pro_annual",
+            stripe_price_id="price_pro_annual_test",
             plan_group_id=1,
             is_active=True,
         )
@@ -504,52 +482,32 @@ class TestUpgradeOptionsEndpoint:
         test_user: User,
         auth_headers: dict,
         db_session,
+        free_tier_config: TierConfiguration,
+        pro_tier_config: TierConfiguration,
     ):
         """Test upgrade options includes monthly and annual pricing."""
-        # Arrange: Create tier config
-        free_tier = TierConfiguration(
-            tier_name="free",
-            display_name="Free Tier",
-            monthly_minutes_quota=30,
-            max_podcasts=1,
-            max_episode_duration_minutes=15,
-            retention_days=30,
-            sort_order=1,
-            is_active=True,
-        )
-        pro_tier = TierConfiguration(
-            tier_name="pro",
-            display_name="Pro Tier",
-            monthly_minutes_quota=240,
-            max_podcasts=None,
-            max_episode_duration_minutes=60,
-            retention_days=365,
-            sort_order=2,
-            is_active=True,
-        )
-        db_session.add_all([free_tier, pro_tier])
-        await db_session.flush()
+        # Arrange: Use existing tier configurations from fixtures
 
         # Create subscription plans
         pro_monthly = SubscriptionPlan(
-            name="pro_monthly",
+            name="pro_monthly_test",  # Use unique name to avoid conflict with seed data
             display_name="Pro Monthly",
             price_cents=1000,
             currency="USD",
             monthly_minutes=240,
             billing_interval="month",
-            stripe_price_id="price_pro_monthly",
+            stripe_price_id="price_pro_monthly_test",
             plan_group_id=1,
             is_active=True,
         )
         pro_annual = SubscriptionPlan(
-            name="pro_annual",
+            name="pro_annual_test",  # Use unique name to avoid conflict with seed data
             display_name="Pro Annual",
             price_cents=10000,
             currency="USD",
             monthly_minutes=240,
             billing_interval="year",
-            stripe_price_id="price_pro_annual",
+            stripe_price_id="price_pro_annual_test",
             plan_group_id=1,
             is_active=True,
         )
@@ -584,33 +542,11 @@ class TestUpgradeOptionsEndpoint:
         test_user: User,
         auth_headers: dict,
         db_session,
+        free_tier_config: TierConfiguration,
+        pro_tier_config: TierConfiguration,
     ):
         """Test upgrade options includes tier features."""
-        # Arrange
-        free_tier = TierConfiguration(
-            tier_name="free",
-            display_name="Free Tier",
-            monthly_minutes_quota=30,
-            max_podcasts=1,
-            max_episode_duration_minutes=15,
-            retention_days=30,
-            sort_order=1,
-            is_active=True,
-        )
-        pro_tier = TierConfiguration(
-            tier_name="pro",
-            display_name="Pro Tier",
-            monthly_minutes_quota=240,
-            max_podcasts=None,
-            max_episode_duration_minutes=60,
-            retention_days=365,
-            can_publish_publicly=True,
-            has_analytics=True,
-            sort_order=2,
-            is_active=True,
-        )
-        db_session.add_all([free_tier, pro_tier])
-        await db_session.flush()
+        # Arrange: Use existing tier configurations from fixtures
 
         pro_monthly = SubscriptionPlan(
             name="pro_monthly",
@@ -732,6 +668,8 @@ class TestUpgradeOptionsExpiredSubscription:
         test_user: User,
         auth_headers: dict,
         db_session,
+        free_tier_config: TierConfiguration,
+        pro_tier_config: TierConfiguration,
     ):
         """Test that user with expired Pro subscription sees Pro as upgrade option.
 
@@ -743,31 +681,7 @@ class TestUpgradeOptionsExpiredSubscription:
         """
         from datetime import datetime, timedelta, timezone
 
-        # Arrange: Create tier configurations
-        free_tier = TierConfiguration(
-            tier_name="free",
-            display_name="Free Tier",
-            monthly_minutes_quota=30,
-            max_podcasts=1,
-            max_episode_duration_minutes=15,
-            retention_days=30,
-            sort_order=1,
-            is_active=True,
-        )
-        pro_tier = TierConfiguration(
-            tier_name="pro",
-            display_name="Pro Tier",
-            monthly_minutes_quota=240,
-            max_podcasts=None,
-            max_episode_duration_minutes=60,
-            retention_days=365,
-            can_publish_publicly=True,
-            has_analytics=True,
-            sort_order=2,
-            is_active=True,
-        )
-        db_session.add_all([free_tier, pro_tier])
-        await db_session.flush()
+        # Arrange: Use existing tier configurations from fixtures
 
         # Create subscription plan
         pro_monthly = SubscriptionPlan(
@@ -824,6 +738,8 @@ class TestUpgradeOptionsExpiredSubscription:
         test_user: User,
         auth_headers: dict,
         db_session,
+        free_tier_config: TierConfiguration,
+        pro_tier_config: TierConfiguration,
     ):
         """Test that user with canceled subscription sees upgrade options.
 
@@ -832,29 +748,7 @@ class TestUpgradeOptionsExpiredSubscription:
         """
         from datetime import datetime, timedelta, timezone
 
-        # Arrange: Create tier configurations
-        free_tier = TierConfiguration(
-            tier_name="free",
-            display_name="Free Tier",
-            monthly_minutes_quota=30,
-            max_podcasts=1,
-            max_episode_duration_minutes=15,
-            retention_days=30,
-            sort_order=1,
-            is_active=True,
-        )
-        pro_tier = TierConfiguration(
-            tier_name="pro",
-            display_name="Pro Tier",
-            monthly_minutes_quota=240,
-            max_podcasts=None,
-            max_episode_duration_minutes=60,
-            retention_days=365,
-            sort_order=2,
-            is_active=True,
-        )
-        db_session.add_all([free_tier, pro_tier])
-        await db_session.flush()
+        # Arrange: Use existing tier configurations from fixtures
 
         # Create subscription plan
         pro_monthly = SubscriptionPlan(
@@ -906,33 +800,13 @@ class TestUpgradeOptionsExpiredSubscription:
         test_user: User,
         auth_headers: dict,
         db_session,
+        free_tier_config: TierConfiguration,
+        pro_tier_config: TierConfiguration,
     ):
         """Test that user with past_due subscription sees upgrade options."""
         from datetime import datetime, timedelta, timezone
 
-        # Arrange
-        free_tier = TierConfiguration(
-            tier_name="free",
-            display_name="Free Tier",
-            monthly_minutes_quota=30,
-            max_podcasts=1,
-            max_episode_duration_minutes=15,
-            retention_days=30,
-            sort_order=1,
-            is_active=True,
-        )
-        pro_tier = TierConfiguration(
-            tier_name="pro",
-            display_name="Pro Tier",
-            monthly_minutes_quota=240,
-            max_podcasts=None,
-            max_episode_duration_minutes=60,
-            retention_days=365,
-            sort_order=2,
-            is_active=True,
-        )
-        db_session.add_all([free_tier, pro_tier])
-        await db_session.flush()
+        # Arrange: Use existing tier configurations from fixtures
 
         pro_monthly = SubscriptionPlan(
             name="pro_monthly",
@@ -983,6 +857,8 @@ class TestUpgradeOptionsExpiredSubscription:
         test_user: User,
         auth_headers: dict,
         db_session,
+        free_tier_config: TierConfiguration,
+        pro_tier_config: TierConfiguration,
     ):
         """Test that active, non-expired Pro subscription shows correct tier.
 
@@ -990,27 +866,8 @@ class TestUpgradeOptionsExpiredSubscription:
         """
         from datetime import datetime, timedelta, timezone
 
-        # Arrange
-        free_tier = TierConfiguration(
-            tier_name="free",
-            display_name="Free Tier",
-            monthly_minutes_quota=30,
-            max_podcasts=1,
-            max_episode_duration_minutes=15,
-            retention_days=30,
-            sort_order=1,
-            is_active=True,
-        )
-        pro_tier = TierConfiguration(
-            tier_name="pro",
-            display_name="Pro Tier",
-            monthly_minutes_quota=240,
-            max_podcasts=None,
-            max_episode_duration_minutes=60,
-            retention_days=365,
-            sort_order=2,
-            is_active=True,
-        )
+        # Arrange: Use existing tier configurations from fixtures for free and pro
+        # Create creator tier manually as it's not in seed data
         creator_tier = TierConfiguration(
             tier_name="creator",
             display_name="Creator Tier",
@@ -1021,7 +878,7 @@ class TestUpgradeOptionsExpiredSubscription:
             sort_order=3,
             is_active=True,
         )
-        db_session.add_all([free_tier, pro_tier, creator_tier])
+        db_session.add(creator_tier)
         await db_session.flush()
 
         pro_monthly = SubscriptionPlan(
